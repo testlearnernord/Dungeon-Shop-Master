@@ -555,3 +555,31 @@ test("portrait closed after pickup returns real cargo at the chest without remot
   assert.deepEqual(state.shopEconomy,base.shopEconomy);
   assert.deepEqual(state.events,base.events);
 });
+
+
+test("bedtime clears visit work and uncollected claims but preserves carried stock and position",()=>{
+  const base=createStockedShopState(7351);
+  const slot=base.shopEconomy.slots.find(s=>s.id==="shelf-1-slot-3")!;
+  for(const stage of ["collect","deliver","return"] as const){
+    const worker=base.employees[0];
+    const state:GameState={...base,employees:[{...worker,
+      priorities:{cashier:1,restocking:2,charity:3},
+      pendingSince:{cashier:0,restocking:0,charity:0},
+      restock:{slotId:slot.id,itemId:"healing-herb",units:1,stage,readySince:0},
+      job:{task:"restocking",targetId:slot.id,point:{x:worker.x,z:worker.z}},
+      status:"ready"}]};
+    const store=new GameStore(state);
+    store.endDay();
+    const next=store.state, e=next.employees[0];
+    assert.equal(next.day,state.day+1);
+    assert.equal(e.x,worker.x);assert.equal(e.z,worker.z);
+    assert.equal(e.job,null);assert.equal(e.cashierReadySince,null);
+    assert.deepEqual(e.pendingSince,{cashier:null,restocking:null,charity:null});
+    assert.equal(e.restock?.stage,stage==="collect"?undefined:stage);
+    if(e.restock)assert.equal(e.restock.readySince,null);
+    assert.deepEqual(next.shopEconomy.bag,state.shopEconomy.bag);
+    assert.equal(availableBagUnits(next,"healing-herb"),
+      state.shopEconomy.bag["healing-herb"]-(stage==="collect"?0:1));
+    assert.deepEqual(parseSave(JSON.stringify(createSave(next))),next);
+  }
+});
