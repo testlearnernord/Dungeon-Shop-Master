@@ -156,6 +156,10 @@ test("V arena temporarily balances Music / SFX without overwriting shop volumes 
 
 test("table approach and departure synchronize the new ambient pair in both directions @ci-smoke",async({page})=>{
   await page.addInitScript(()=>{
+    // This is a deterministic media-clock test, not a decoder/network test.
+    // Avoid native source loading/error events racing the mocked play promise.
+    const NativeAudio=window.Audio;
+    window.Audio=new Proxy(NativeAudio,{construct:()=>new NativeAudio()});
     type Media=HTMLMediaElement&{__paused?:boolean;__time?:number};
     Object.defineProperty(HTMLMediaElement.prototype,"paused",{configurable:true,get(){return (this as Media).__paused??true;}});
     Object.defineProperty(HTMLMediaElement.prototype,"currentTime",{configurable:true,get(){return (this as Media).__time??0;},set(value:number){(this as Media).__time=value;}});
@@ -167,17 +171,23 @@ test("table approach and departure synchronize the new ambient pair in both dire
   await expect(page.locator("#day")).toHaveText("Day 1");
   await page.locator(".music-heading").click();
   const shop=page.locator("#music-shop-audio"),dungeon=page.locator("#music-dungeon-audio");
-  await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.volume)).toBeGreaterThan(.1);
+  await expect(page.locator("#music-status")).toHaveText("Playing");
+  await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
+  await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.volume),{timeout:15000}).toBeCloseTo(.35,2);
   await shop.evaluate((a:HTMLAudioElement)=>{a.currentTime=47.25;});
   await page.evaluate(async()=>{(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtGalviksTable();});
   await expect(page.locator("#music-track")).toHaveText("Beneath the Threshold V2");
   await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(47.25);
-  await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(true);
+  await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.paused),{timeout:15000}).toBe(true);
+  await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
+  expect(await shop.evaluate((a:HTMLAudioElement)=>a.volume)).toBe(0);
   await dungeon.evaluate((a:HTMLAudioElement)=>{a.currentTime=68.5;});
   await page.evaluate(async()=>{(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtBlueprintFloor();});
   await expect(page.locator("#music-track")).toHaveText("Behind the Fifth Door – Quiet Hours");
   await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(68.5);
-  await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(true);
+  await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.paused),{timeout:15000}).toBe(true);
+  await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
+  expect(await dungeon.evaluate((a:HTMLAudioElement)=>a.volume)).toBe(0);
   await page.locator("#music-variant").selectOption("1");
   await expect(page.locator("#music-track")).toHaveText("The Lean Season");
   await expect.poll(()=>page.locator("#music-shop-legacy-audio").evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);

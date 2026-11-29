@@ -6,7 +6,7 @@ The required PR pipeline is a **fast defect gate**, not a 100-day campaign and n
 
 **Build and unit tests** (one job, stable check name): `npm ci`, `npm run build`, `npm run verify:pages`, then `npm run test:unit:core`. The core script is an explicit file selection from `tests/unit/`: state/save/time, live dungeon and temporary parties, 60-Hz combat, checkout and shop traffic, one portal and right-wall seal, furniture and cellar traversal, LIVE projection and shared tabletop/minimap camera orientation. No automatic all-unit discovery on PRs.
 
-**Browser core smoke** (one job, stable check name): `npm run test:smoke`, with these ten Chromium test files (15 current smoke cases):
+**Browser core smoke** (one job, stable check name): `npm run test:smoke`, with these twelve Chromium test files (18 current smoke cases):
 
 - `cashierReceipt.spec.ts`: physical cashier and real payment authority
 - `shopTrafficReload.spec.ts`: persisted NPC routes, waits and checkout claims
@@ -18,8 +18,10 @@ The required PR pipeline is a **fast defect gate**, not a 100-day campaign and n
 - `developerCombatLab.spec.ts`: production gear controls, explicit custom fixtures, local stepping, cinematic and isolation
 - `heroBuyback.spec.ts`: physical recovered-goods chest and ownership
 - `employees.spec.ts`: persisted priorities, shelf assignment, physical checkout/credit and combined commerce
+- `mainMenu.spec.ts`: title selection and campaign persistence
+- `soundtrack.spec.ts`: temporary audio mix and synchronized bidirectional ambient transition
 
-The serial smoke job has a 20-minute overall ceiling instead of 12 minutes after repeated cancellation on slow runners. No individual Playwright timeout or acceptance assertion was relaxed. Build/unit job retains its 12-minute ceiling.
+The serial smoke job has a 30-minute overall ceiling: run 46314466410 reached the previous 20-minute ceiling after thirteen passing cases, before the final five could finish. This is aggregate runner headroom, not a speed improvement. Individual Playwright deadlines and acceptance assertions are unchanged by this adjustment. Build/unit job retains its 12-minute ceiling. Preserve the stable required check name.
 
 The explicit file names in `package.json` are authoritative. An `@ci-smoke` tag on another test does not enroll it in CI. The standalone Galvik table camera-handoff job was removed: its `observationTransition.spec.ts` remains available manually, while pure camera-orientation contracts run in the core unit gate. The advisory module graph audit also does not block every PR; run it when deleting source code or before releases.
 
@@ -40,3 +42,7 @@ The repo intentionally deletes obsolete positive Floor-6 solo-boss/per-hero-perm
 The targeted **Employee physical throughput audit** runs only when its explicit spec/workflow changes or via manual dispatch. Two matched policies use real browser callbacks; the spec skips unless `EMPLOYEE_AUDIT_POLICY` is set. This is diagnostic, not part of the ordinary required smoke gate.
 
 The exact ordinary-combat matrix is opt-in via manual dispatch or the `combat-audit` PR label. It requires identical case identities, including generated pack size and site. A geometry replacement can change those identities without changing combat rules; unmatched matrices are not a valid A/B comparison. Use the core combat regressions and targeted diagnostics for such changes. The exact-match check itself remains strict.
+
+### Targeted living-economy comparison
+
+The owner-approved package 04 uses a specific 10-day, two-seed matched comparison of `forge` (decline used gear) and `forge-used` (one explicitly accepted eligible shortage per hero/service sample, retaining 5g). The production GameStore and existing scripted storefront remain the authority; the latter idealizes arrival at the actual dock and does not model human timing or NPC walking. Both modes use the same shelf targets and material/forge policies. Audit-only code separates material, discovery and used-gear expenses and counts merchant stock (bag/shelf/unpaid cart), living/dead equipped and carried gear, gross-affordable upgrades and actual sale/credit units. It cannot trace individual fungible items back to their origin after stocking. T2 merchant stock conservation includes real used purchases. This is a short screening run, not evidence of late-campaign saturation; zero observed T2 used offers are inconclusive. The branch-specific workflow does not trigger on unrelated PRs and does not launch the long-run matrix. No production balance changes are inferred from the setup alone.

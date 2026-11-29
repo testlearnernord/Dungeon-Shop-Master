@@ -1,4 +1,5 @@
 import {expect,test} from "@playwright/test";
+import {stampAtMarker} from "./stampAtMarker";
 
 /** Physical anvil E hit + existing real customer buyback + atomic forge +
  * strict campaign Save/Load. Genuine deterministic monster drops and actual
@@ -259,21 +260,7 @@ test("adventurer sells salvage at the chest before the player forges and persist
   // Stamp both actual on-screen success zones using the production register.
   for(const stage of ["Verify the goods","Seal the receipt"]){
     await expect(cashier.locator(".cashier-stage-name")).toHaveText(stage);
-    const stamped=await page.evaluate(()=>new Promise<boolean>(resolve=>{
-      const deadline=performance.now()+10000;
-      const frame=()=>{
-        const needle=document.querySelector<HTMLElement>("#cashier-overlay .cashier-needle");
-        const target=document.querySelector<HTMLElement>("#cashier-overlay .cashier-target");
-        const button=document.querySelector<HTMLButtonElement>("#cashier-overlay .cashier-stamp");
-        if(!needle||!target||!button||performance.now()>deadline)return resolve(false);
-        if(Math.abs(parseFloat(needle.style.left)-
-          (parseFloat(target.style.left)+parseFloat(target.style.width)/2))<4){
-          button.click();return resolve(true);
-        }
-        requestAnimationFrame(frame);
-      };
-      requestAnimationFrame(frame);
-    }));
+    const stamped=await stampAtMarker(page);
     expect(stamped).toBe(true);
     if(stage==="Verify the goods"){
       const halfway=await save();

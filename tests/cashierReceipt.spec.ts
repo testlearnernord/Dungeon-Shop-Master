@@ -1,28 +1,6 @@
 import {expect,test} from "@playwright/test";
 
-/** Complete both timing actions by clicking only when the on-screen marker
- * actually overlaps the highlighted success zone. No mocked payment API. */
-async function stampAtMarker(page:import("@playwright/test").Page):Promise<boolean>{
-  return page.evaluate(async()=>{
-    return await new Promise<boolean>(resolve=>{
-      let frames=0;
-      const stamp=()=>{
-        const needle=document.querySelector<HTMLElement>("#cashier-overlay .cashier-needle");
-        const target=document.querySelector<HTMLElement>("#cashier-overlay .cashier-target");
-        const button=document.querySelector<HTMLButtonElement>("#cashier-overlay .cashier-stamp");
-        if(!needle||!target||!button)return resolve(false);
-        const position=parseFloat(needle.style.left);
-        const center=parseFloat(target.style.left)+parseFloat(target.style.width)/2;
-        if(Math.abs(position-center)<4){
-          button.click();
-          resolve(true);
-        }else if(frames++>340)resolve(false);
-        else requestAnimationFrame(stamp);
-      };
-      requestAnimationFrame(stamp);
-    });
-  });
-}
+import {stampAtMarker} from "./stampAtMarker";
 
 test("the register verifies goods, seals receipt and only then transfers gold @ci-smoke",async({page})=>{
   const errors:string[]=[];
