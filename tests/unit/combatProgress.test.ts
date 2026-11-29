@@ -7,7 +7,9 @@ const bounds={minX:-15,maxX:15,minZ:-15,maxZ:15};
 function slowEncounter():GroupCombatOptions{
   return {bounds,actors:[
     {id:"hero",team:"heroes",role:"healer",style:"ranged",x:0,z:0,
-      hp:200,maxHp:200,damage:1,armor:0,speed:0,reach:1.6},
+      // Ordinary enemies recoil on real hits. A stationary caster eventually
+      // loses range; a mobile caster keeps this fixture genuinely productive.
+      hp:200,maxHp:200,damage:1,armor:0,speed:2.8,reach:1.6},
     {id:"enemy",team:"monsters",role:"monster",style:"melee",x:0,z:6,
       hp:140,maxHp:140,damage:1,armor:0,speed:0,reach:1.6},
   ]};
@@ -15,7 +17,7 @@ function slowEncounter():GroupCombatOptions{
 test("a productive fight continues beyond both historical cutoffs",()=>{
   const s=createGroupCombat(slowEncounter());
   for(let tick=0;tick<120*60;tick++)stepGroupCombat(s);
-  assert.equal(s.outcome,"fighting");
+  assert.equal(s.outcome,"fighting",JSON.stringify({time:s.time,actors:s.actors.map(a=>({id:a.id,hp:a.hp,x:a.x,z:a.z})),progress:s.progress,tail:s.events.slice(-8)}));
   assert(s.actors.find(a=>a.id==="enemy")!.hp<140);
   assert(s.progress&&s.progress.lastAt>90);
   assert(!s.retreat);
