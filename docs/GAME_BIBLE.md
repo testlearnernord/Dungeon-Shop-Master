@@ -2,7 +2,7 @@
 
 > Current contract: Alpha v52 (Room-first Dungeon and first discovery). Current design and lore; [Architecture](ARCHITECTURE.md) and [Roadmap](ROADMAP.md) distinguish implementation and acceptance.
 
-Ordinary chambers have deterministic presentation themes: pillared hall, burial crypt, treasure vault, guardroom and eligible deep forgotten workshop. Vault chests contain two or three ordinary goods, and eligible deep Forgotten Workshops contain existing forge salvage. All rewards come from genuine physical site contact and existing party ownership. Crypt chests replace mana slots with herbs and guardrooms replace those slots with T1 gear; all chest weapon slots can yield any existing starter class weapon. The campaign-unique Surveyor's Plan is a deep treasure discovery, carried and sold to Galvik for 12 gold, enabling shop expansion tiers 2 and 3. Other future discoveries remain open.
+Ordinary chambers have deterministic presentation themes: pillared hall, burial crypt, treasure vault, guardroom and eligible deep forgotten workshop. Vault chests contain two or three ordinary goods, and eligible deep Forgotten Workshops contain existing forge salvage. All rewards come from genuine physical site contact and existing party ownership. Crypt chests replace mana slots with herbs and guardrooms replace those slots with T1 gear; all chest weapon slots can yield any existing starter class weapon. The campaign-unique Surveyor's Plan is a deep treasure discovery, carried and sold to Galvik for 12 gold, enabling shop expansion tiers 2 and 3. If the carrier dies with ordinary-floor remains, physical recovery has priority for twelve game days after death and during any active exclusive search. After the grace window, a genuine later-generation opening of the canonical source chest can transfer the single discovery to a new living finder; the old body cannot produce a duplicate. Other future discoveries remain open.
 
 
 **Combat contract:** All live encounters and the isolated Combat Lab use the same 60-Hz group motor, hero attributes, gear, tactics, defense and physical retreat policy. Enemy abilities and terrain may differ; hero rules do not. There is no elapsed-time fight cap. After 30 seconds without an effective HP cue or measurable retreat advance, the shared progress policy requests retreat; persistent blockage can resolve as a recorded stalemate. Combat can cross day boundaries. Stored positions are capped at 2,401 frames, preserving the initial frame and latest minute at 10 Hz; older positions are thinned, not the combat events.
@@ -19,7 +19,7 @@ Ordinary chambers have deterministic presentation themes: pillared hall, burial 
 
 ## 2. Implemented now
 
-**Release status:** Alpha v52 candidate campaign schema; V.002 ALPHA remains the HUD label. No final release or manual acceptance claim.
+**Release status:** Alpha v52 candidate campaign schema; V.005 ALPHA is the displayed title and HUD label. No final release or manual acceptance claim.
 
 | System | Implementation status |
 | --- | --- |

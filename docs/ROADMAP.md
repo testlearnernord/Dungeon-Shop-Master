@@ -1,6 +1,13 @@
 # Active roadmap — Alpha v52
 
-> Current contract: Alpha v52 (Room-first Dungeon, first discovery, timed remains recovery and used-equipment commerce). See [Dungeon Reforged](DUNGEON_REFORGED.md) for the matched geometry and campaign comparison, followed by visual acceptance. This is the active backlog, not a numbered PR sequence. Completed features and old experiments are not tasks. Use [Architecture](ARCHITECTURE.md) for current runtime and [Prior v48 evidence](ALPHA_V48_ACCEPTANCE.md) for evidence.
+> Current contract: Alpha v52 (Room-first Dungeon, first discovery, timed remains recovery and used-equipment commerce). See [Dungeon Reforged](DUNGEON_REFORGED.md) for the matched geometry and campaign comparison, followed by visual acceptance. The displayed release is V.005 ALPHA; the strict save schema remains v52. This is the active backlog, not a numbered PR sequence. Completed features and old experiments are not tasks. Use [Architecture](ARCHITECTURE.md) for current runtime and [Prior v48 evidence](ALPHA_V48_ACCEPTANCE.md) for evidence.
+
+## P0 / P1 — owner-approved continuation
+
+- #405 Recovery Integrity merged: a twelve-day abandoned-remains grace window and active search precedence preserve a unique Surveyor's Plan while preventing a permanent expansion lock.
+- #407 World Continuity merged: dawn releases stale employee service claims and routes, preserves collected cargo and position; wider cart/hero continuity acceptance remains open.
+- #408 V.005 title menu and adaptive soundtrack merged: 422 core tests, 18 browser cases and Pages asset verification passed; actual listening and manual gameplay acceptance remain open. No schema change.
+- Next: combat liveness and retreat geometry; then living economy, voluntary debt repayment, commerce forecast consolidation and fishing/consumable integration. Prioritize proven faults and short targeted regressions. See issue #406 for the larger queue; later content remains deferred.
 
 ## P1 — current acceptance
 
@@ -50,8 +57,8 @@ Verified CI: [#403 CI](https://github.com/testlearnernord/Dungeon-Shop-Master/ac
 
 | Priority | Finding / evidence | Next verification |
 | --- | --- | --- |
-| P0 risk | `gameStore.ts:338–343` fast-forwards pending events at bedtime; `main.ts:676–684` alone runs the physical NPC and employee callbacks. Dungeon time advances while those callbacks do not. | Compare early sleep and elapsed day with active cart, staff cargo and off-duty heroes; decide explicit closure semantics before changing anything. |
-| P0 risk | `liveDungeonRuntime.ts:654–674` blocks discovery regeneration while carrier remains exist, and searches require safe walk contact away from entrance. `fallenHeroes.ts` excludes boss-floor records. | Check ordinary-floor death tile reachability, entrance exclusions, boss carrier death, lost plan recovery and reload; prove a reproducible lock before patching. |
+| P0 partially mitigated (#407) | Bedtime fast-forwards dungeon events without physical shop callbacks; employee service claims are now cleared at closure while cargo and position survive. | Check remaining cart, off-duty hero and cross-day encounter cases. |
+| P0 mitigated (#405) | Historical risk: discovery regeneration blocked by abandoned remains. Now later real chest generation may replace a dead carrier after twelve days unless a search is active. | Validate actual end-to-end recovery, purchase and expansion in manual play. |
 | P0 risk | `combatProgress.ts` refreshes its 30-second watchdog on positive hit/heal/landing/lava cues, even without net combat progress. Frame storage is bounded by `combatRecording.ts`, not cue history. | Target a stable healing/damage cycle; measure encounter duration, actual progress and saved cue size. Do not restore an arbitrary fight cap. |
 | P1 confirmed gap | `shopCredit.ts:52–104` increases outstanding debt; `debtBookHud.ts:33` explicitly states repayment is not available. | Add an actual physically settled, auditable repayment policy only after agreeing on survival-credit priority; currently treat all credit as a subsidy, not expected revenue. |
 | P1 confirmed gap | `gameStore.ts:223–228` records fish count only. `economy.ts:10,29,64,119` still sells and starts with mana potions excluded from purchase preference; `dungeonLoot.ts` still rolls mana in some chests. | Decide a useful product from fishing and defer/remove or deliberately integrate mana. No parallel resource engine. |

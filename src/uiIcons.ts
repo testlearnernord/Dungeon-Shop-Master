@@ -60,7 +60,7 @@ const controls:readonly [string,InterfaceIcon,boolean][]=[
   ["#placement-save","check",false],
   ["#export-save","book",false],
   ["#import-save","arrow-left",false],
-  ["#new-game","spark",false],
+  ["#return-main-menu","arrow-left",false],
   ["#debt-book-close","close",false],
   ["#beggar-refuse","close",false],
   ["#beggar-close","chevron",false],

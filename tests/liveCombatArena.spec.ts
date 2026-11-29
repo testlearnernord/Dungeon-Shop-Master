@@ -151,7 +151,7 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
   expect(await record()).toEqual(before,
     "Joining LIVE cannot change world time, HP or loot");
   await expect(page.locator("#dungeon-mode-description")).toContainText("3D combat arena");
-  await expect(page.locator("#music-track")).toHaveText("No Safe Passage");
+  await expect(page.locator("#music-track")).toHaveText("Blood on Credit");
   await expect(page.locator("#dungeon-return-from-combat")).toBeVisible();
   await expect(page.locator("#dungeon-watch-live-combat")).toBeHidden();
   const arena=await page.evaluate(async()=>
@@ -215,7 +215,7 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
     __shopTestPauseWorld?:(paused:boolean)=>void
   }).__shopTestPauseWorld?.(true));
   await page.keyboard.press("Escape");
-  await expect(page.locator("#music-track")).toHaveText("Beneath the Surface");
+  await expect(page.locator("#music-track")).toHaveText("Beneath the Threshold V2");
   await expect(page.locator("#dungeon-watch-live-combat")).toBeVisible();
   await expect(page.locator("#dungeon-mode-description")).toContainText("whole-floor dungeon overview",{timeout:20000});
   // While the world is paused, advance one GENUINE 10-tick combat event.

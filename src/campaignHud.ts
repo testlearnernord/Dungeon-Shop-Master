@@ -23,6 +23,7 @@ export function setupCampaignHud(
   resetScene: () => void,
   restorePhysicalShop?:()=>void,
   onSynchronousSave?:(elapsedMs:number)=>void,
+  pauseForMenu?:(paused:boolean)=>void,
 ): void {
   const status = document.querySelector<HTMLElement>("#save-status")!;
   const file = document.querySelector<HTMLInputElement>("#save-file")!;
@@ -31,6 +32,7 @@ export function setupCampaignHud(
   let revision = 0;
   let savedState: GameState | null = campaign.continued ? store.state : null;
   let pending: Promise<void> = Promise.resolve();
+  let returningToMenu=false;
 
   const reportError = (message: string): void => {
     status.textContent = `Save error: ${message} Existing browser data is preserved. Play in memory, export to keep progress, or explicitly choose New Game / Import save.`;
@@ -95,10 +97,23 @@ export function setupCampaignHud(
     save();
     document.querySelector<HTMLCanvasElement>("#renderCanvas")!.focus();
   };
-  document.querySelector("#new-game")!.addEventListener("click", () => {
+  const returnButton=document.querySelector<HTMLButtonElement>("#return-main-menu")!;
+  returnButton.addEventListener("click",async()=>{
+    if(returningToMenu)return;
+    returningToMenu=true;
     releasePointer();
-    if (!window.confirm("Start a new campaign at Day 1? This replaces your current campaign. Export first to keep it.")) return;
-    replace(createGameState());
+    pauseForMenu?.(true);
+    const game=document.querySelector<HTMLElement>("#game")!;
+    game.inert=true;
+    await pending;
+    if(enabled&&savedState!==store.state){save();await pending;}
+    if(savedState!==store.state&&!window.confirm(
+      "The campaign could not be saved. Return to the main menu without saving current progress?")){
+      returningToMenu=false;game.inert=false;pauseForMenu?.(false);return;
+    }
+    const url=new URL(location.href);
+    if(import.meta.env.VITE_E2E==="1")url.searchParams.set("e2e-main-menu","");
+    if(url.href===location.href)location.reload();else location.assign(url.href);
   });
   document.querySelector("#export-save")!.addEventListener("click", () => {
     releasePointer();
@@ -142,8 +157,9 @@ export function setupCampaignHud(
 
   const flush = (): void => {
     // Commits are queued immediately; retry a failed last snapshot on lifecycle events.
+    if(returningToMenu)return;
     void pending.then(() => {
-      if (enabled && savedState !== store.state) save();
+      if (enabled && savedState !== store.state&&!returningToMenu) save();
     });
   };
   document.addEventListener("visibilitychange", () => {

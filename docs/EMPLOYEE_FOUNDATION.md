@@ -67,3 +67,8 @@ Matched results (three sampled opening windows, seed 7351; cashier-first / resto
 
 
 The visual-polish candidate passed all 395 core tests and 14/15 browser checks. The combined browser scenario reached its required two paid buyers, two returned/deposited herbs and two actual departures, then failed solely because periodic saved-state samples did not capture the short cashier job. The regression now uses the existing exact Tettel-attributed payment receipts rather than a sampled cashier flag, retaining the physical cargo, full-price payment, conservation, departures and no-credit/no-tip assertions. Final assertions now also emit the full failure diagnostic. No production work timing or pathfinding was changed by this correction; the next browser run remains required.
+
+
+At shop closure, visit-scoped employee jobs, routes, service timers and opportunity ages are cleared immediately. Uncollected restock reservations are released; collected cargo remains reserved at the worker's physical position, with its work timer reset. Dawn never performs a remote delivery or sale. The next physical callback replans against the new day's customers and shelves.
+
+Current closure contract (#407): dawn releases stale service claims, routes and timers while preserving collected cargo and worker position. A later real physical route delivers or returns that cargo.

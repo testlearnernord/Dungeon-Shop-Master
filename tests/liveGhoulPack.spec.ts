@@ -88,7 +88,7 @@ test("one real LIVE Ghoul pack is abstract on the floor and individually rendere
   expect(abstract.liveMapProjectiles).toBe(0);
   await page.locator("#dungeon-watch-live-combat").click();
   await expect(page.locator("#dungeon-fight-cinematic")).toBeVisible();
-  await expect(page.locator("#music-track")).toHaveText("No Safe Passage");
+  await expect(page.locator("#music-track")).toHaveText("Blood on Credit");
   const arena=await probe();
   expect(arena.isArena).toBe(true);
   expect(arena.arenaMonsters).toBe(prepared.pack);
@@ -98,7 +98,7 @@ test("one real LIVE Ghoul pack is abstract on the floor and individually rendere
   expect(await record()).toEqual(before,
     "Watching real multi-Ghoul fighters must never re-run their combat AI");
   await page.locator("#dungeon-return-from-combat").click();
-  await expect(page.locator("#music-track")).toHaveText("Beneath the Surface");
+  await expect(page.locator("#music-track")).toHaveText("Beneath the Threshold V2");
   const restored=await probe();
   expect(restored.battleMarkers).toBe(1);
   expect(restored.liveMapGhouls).toBe(0);

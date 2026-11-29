@@ -31,6 +31,7 @@ import {caveTrollPartyOptions} from "./sharedBossCombat.ts";
 import {canAttemptCaveTroll,CAVE_TROLL_FLOOR} from "./dungeonTopology.ts";
 import {appendCombatFrame} from "./combatRecording.ts";
 import {returnUnpaidCartsAtClose} from "./shopCarts.ts";
+import {closeEmployeeWork} from "./employees.ts";
 import {scheduleShopVisit} from "./shopArrivals.ts";
 import {commitShopRequestEvent} from "./shopRuntime.ts";
 import {SeededRandom} from "./random.ts";
@@ -652,10 +653,9 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     dungeonWorlds=setDungeonWorld(dungeonWorlds,floor,result.world);
     const previousDiscovery=surveyorPlan;
     fallenHeroes=recordFallenHeroes(fallenHeroes,result,day);
-    // A fallen carrier leaves the unique plan at the body. The old chest
-    // must not regenerate another copy while those remains are reachable.
-    if(!surveyorPlan||!fallenHeroes.some(f=>f.heroId===surveyorPlan?.heroId))
-      surveyorPlan=claimSurveyorPlan(surveyorPlan,state.seed,day,result,[...byId.values()]);
+    // The discovery authority gives physical body recovery precedence and
+    // permits a bounded, real regenerated-chest fallback without duplication.
+    surveyorPlan=claimSurveyorPlan(surveyorPlan,state.seed,day,result,[...byId.values()],fallenHeroes);
     // Begin one exclusive search only at a real occupied death tile.
     // Preview the pure transfer to avoid searching empty/unusable remains.
     if(!result.pendingCombat&&!threat&&!remembered&&!homeward&&
@@ -1210,7 +1210,7 @@ export function finishLiveDungeonDay(
   for(const id of state.liveDungeon.partyBossCombat?.heroIds??[])fighting.add(id);
   const day=state.day+1;
   const clock=beginNextWorldDay(state.worldClock,state.day);
-  const closed=returnUnpaidCartsAtClose(state);
+  const closed=closeEmployeeWork(returnUnpaidCartsAtClose(state),clock.tick);
   const priorPaid=manuallyPaidVisitors(state.events,state.day);
   let rngState=new SeededRandom(state.rngState).state;
   const events:WorldEvent[]=[{

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createGameState,type GameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
-import {surveyorPlanSource,claimSurveyorPlan,SURVEYOR_PLAN_PRICE} from "../../src/game/dungeonDiscovery.ts";
+import {surveyorPlanSource,claimSurveyorPlan,SURVEYOR_PLAN_PRICE,SURVEYOR_REMAINS_GRACE_DAYS} from "../../src/game/dungeonDiscovery.ts";
 import {generateExpeditionLayout,dungeonNeighbors,dungeonShortestPath} from "../../src/game/dungeonLayout.ts";
 import {advanceSpatialDungeonPartyStep,emptySpatialDungeonWorld} from "../../src/game/spatialDungeonExploration.ts";
 import {dungeonSiteCooldown} from "../../src/game/dungeonRegeneration.ts";
@@ -105,4 +105,27 @@ test("paid physical discovery unlocks expansion, conserves gold and validates sa
   const forged=JSON.parse(saved);
   forged.payload.surveyorPlan.siteId="not-a-site";
   assert.throws(()=>parseSave(JSON.stringify(forged)),/surveyorPlan/);
+});
+
+
+test("abandoned discovery remains cannot permanently lock a regenerated source, but active recovery wins",()=>{
+  const {state,source,layout,feature,at,party,result,plan}=fixture();
+  const roster=party.map(h=>h.id===plan.heroId?{...h,health:0,status:"dead" as const}:h);
+  const survivor=roster.find(h=>h.health>0)!;
+  const day=1+SURVEYOR_REMAINS_GRACE_DAYS;
+  const renewed=advanceSpatialDungeonPartyStep([survivor],{...result.world,
+    heroes:[{heroId:survivor.id,x:at.x,z:at.z,visited:[...new Set(dungeonShortestPath(layout,layout.entrance,at).map(p=>p.z*layout.width+p.x).concat(layout.entrance.z*layout.width+layout.entrance.x,at.z*layout.width+at.x))]}]},
+    state.seed,day,new Set([survivor.id]),{tacticalStep:feature});
+  const body={heroId:plan.heroId,floor:source.floor,x:layout.entrance.x,z:layout.entrance.z,day:1};
+  assert.strictEqual(claimSurveyorPlan(plan,state.seed,day,renewed,roster,[{...body,day:day-1}]),plan);
+  assert.strictEqual(claimSurveyorPlan(plan,state.seed,day,renewed,roster,[{...body,search:{heroId:survivor.id,startedTick:50}}]),plan);
+  assert.strictEqual(claimSurveyorPlan(plan,state.seed,day,result,roster,[body]),plan);
+  const recovered=claimSurveyorPlan(plan,state.seed,day,renewed,roster,[body]);
+  assert(recovered);
+  assert.equal(recovered.heroId,survivor.id);
+  assert.equal(recovered.cycle,1);
+  assert.equal(recovered.foundDay,day);
+  assert.strictEqual(claimSurveyorPlan(recovered,state.seed,day,renewed,roster,[body]),recovered);
+  const purchased={...recovered,status:"purchased" as const};
+  assert.strictEqual(claimSurveyorPlan(purchased,state.seed,day,renewed,roster,[body]),purchased);
 });
