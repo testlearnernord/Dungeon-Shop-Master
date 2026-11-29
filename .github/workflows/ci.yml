@@ -31,9 +31,10 @@ jobs:
   smoke:
     name: Browser core smoke
     runs-on: ubuntu-24.04
-    # Fifteen serial browser smokes plus install can exceed 12 minutes on slow runners.
-    # Individual Playwright deadlines remain unchanged.
-    timeout-minutes: 20
+    # Eighteen serial browser smokes exceeded the old 20-minute job ceiling
+    # in run 46314466410 while the first thirteen tests all passed.
+    # Keep every individual Playwright deadline and acceptance check intact.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
