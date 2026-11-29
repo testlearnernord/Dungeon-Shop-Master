@@ -1,6 +1,6 @@
 # Active roadmap — Alpha v52
 
-> Current contract: Alpha v52 (Room-first Dungeon and first discovery). See [Dungeon Reforged](DUNGEON_REFORGED.md) for the matched geometry and campaign comparison, followed by visual acceptance. This is the active backlog, not a numbered PR sequence. Completed features and old experiments are not tasks. Use [Architecture](ARCHITECTURE.md) for current runtime and [Prior v48 evidence](ALPHA_V48_ACCEPTANCE.md) for evidence.
+> Current contract: Alpha v52 (Room-first Dungeon, first discovery, timed remains recovery and used-equipment commerce). See [Dungeon Reforged](DUNGEON_REFORGED.md) for the matched geometry and campaign comparison, followed by visual acceptance. This is the active backlog, not a numbered PR sequence. Completed features and old experiments are not tasks. Use [Architecture](ARCHITECTURE.md) for current runtime and [Prior v48 evidence](ALPHA_V48_ACCEPTANCE.md) for evidence.
 
 ## P1 — current acceptance
 
@@ -31,7 +31,7 @@ One saved world and combat authority, physical transactions, deterministic curre
 - Validate observed threat memory against repeated evasive routes and co-located party behavior; inspect the corrected room texture on the actual Table-to-LIVE transition.
 - Autonomous boss progression verified in two matched 45-day campaigns; validate elective class/tier gear demand and post-boss trade continuity; no new content or parallel AI. Fishing and mana potion integration remain separate design tasks.
 
-- Next integration after elective resupply acceptance: remove the legacy forecast mutation adapter in favor of direct read-only planning if justified by observed defects, then resolve fishing and mana potion gameplay roles.
+- Next integration after elective resupply acceptance: resolve the gameplay roles of fishing and mana potions; assess the active forecast adapter for direct read-only planning only after proving current behavior and preserving cart/visit parity.
 
 ## Employee Management V0.001
 
@@ -41,3 +41,23 @@ One saved world and combat authority, physical transactions, deterministic curre
 - D: merged after green unit and browser CI; physical staff dock and shared front cart, three-second service timer, canonical payment without tips, manual takeover; manual visual acceptance pending.
 - E: matched credit-demand audit passed (see prior credit-demand evidence); owner approved opt-in physical credit work. Employee credit service merged after 373 core unit and 14 browser tests passed; visual acceptance pending.
 - F: combined physical commerce, collision recovery and reachable stock claims passed the initial F3 gate (382 core / 15 browser); matched two-profile physical audit passed. Final consolidated candidate awaits required CI. Manual visual acceptance and longer multi-seed balance remain open. No extra employee types planned before the core merchant progression loop is evaluated.
+
+## Alpha v52 audit checkpoint — 29 November 2026
+
+Baseline: `b7963a3e53a53c195e409d232ff20bac05a35810` (merged #403). The complete Git tree was enumerated (658 entries); selected runtime files, active docs, open issues and CI were inspected. No complete source import graph, full test execution, asset playback or human gameplay session was performed: the local execution environment could not resolve github.com. GitHub connector reads worked. This is a partial audit, not a release acceptance.
+
+Verified CI: [#403 CI](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/46146561799), head `474f098c7c24b8ffb4edb8dc91b99ce93e291f19`: build/Pages verification and 411/411 core unit tests passed; 15 browser smoke cases passed (13.1 min). Long-run audit skipped. Main [deployment](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/46152439055) succeeded. No fresh tests were executed in this audit.
+
+| Priority | Finding / evidence | Next verification |
+| --- | --- | --- |
+| P0 risk | `gameStore.ts:338–343` fast-forwards pending events at bedtime; `main.ts:676–684` alone runs the physical NPC and employee callbacks. Dungeon time advances while those callbacks do not. | Compare early sleep and elapsed day with active cart, staff cargo and off-duty heroes; decide explicit closure semantics before changing anything. |
+| P0 risk | `liveDungeonRuntime.ts:654–674` blocks discovery regeneration while carrier remains exist, and searches require safe walk contact away from entrance. `fallenHeroes.ts` excludes boss-floor records. | Check ordinary-floor death tile reachability, entrance exclusions, boss carrier death, lost plan recovery and reload; prove a reproducible lock before patching. |
+| P0 risk | `combatProgress.ts` refreshes its 30-second watchdog on positive hit/heal/landing/lava cues, even without net combat progress. Frame storage is bounded by `combatRecording.ts`, not cue history. | Target a stable healing/damage cycle; measure encounter duration, actual progress and saved cue size. Do not restore an arbitrary fight cap. |
+| P1 confirmed gap | `gameStore.ts:223–228` records fish count only. `economy.ts:10,29,64,119` still sells and starts with mana potions excluded from purchase preference; `dungeonLoot.ts` still rolls mana in some chests. | Decide a useful product from fishing and defer/remove or deliberately integrate mana. No parallel resource engine. |
+| P1 risk | `fallenHeroes.ts` recovers gear and `gearCatalog.ts` retains displaced gear; `dungeonBuyback.ts` purchases gear at half retail. Same-class/tier upgrades eventually stop. | Compare matched short v52 scenarios: equipment by source, new/used sales, forge output, gold, supplies, rejected offers and T2 saturation. No arbitrary durability. |
+| P1 debt | `shopperIntents.ts:25–66` still runs `tradeAtStartOfDay` on a virtual state; authoritative physical sale remains separate. | Verify multi-customer/cart/credit intent equivalence before replacing the projection adapter. |
+| P2 | Discovery changes `unlockShopExpansion` only; no automatic cellar unlock or new resources. Employee defaults all Off; restocking/cashier/credit are real but manual acceptance remains open. | Play the first complete merchant-to-discovery loop, including staff workload and the actual value of additional shop space. |
+| P3 | Floor 10 remains the content endpoint; 100 floors are ambition, not implementation. | No floors 11–20 or T3 until the current loop, world continuity and material demand are accepted. |
+| P4 | `replayRetention.ts` bounds footage, not event metadata; `finishLiveDungeonDay` retains dead roster and remains while spawning replacement heroes. | Profile save size, validation latency and event/roster growth at 10/30/100 days; establish an ownership-preserving retention policy if required. |
+
+Remaining audit: full module graph and dynamic references; exact save validation edge cases; NPC/employee pathing and service contention; all test fixtures/workflows and branch ancestry; asset ownership and manual visuals/audio/FPS; v52 targeted simulations and 10 actual merchant days. Do not claim these areas are verified. No gameplay or save changes are part of this documentation checkpoint.
