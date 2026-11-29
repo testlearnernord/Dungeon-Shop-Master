@@ -4,8 +4,11 @@ import {generateExpeditionLayout} from "./dungeonLayout.ts";
 import {dungeonRoomPurposeAt} from "./dungeonRoomPurpose.ts";
 import {dungeonSiteGeneration} from "./dungeonRegeneration.ts";
 import type {SpatialDungeonPartyTick} from "./spatialDungeonExploration.ts";
+import type {FallenHero} from "./fallenHeroes.ts";
 
 export const SURVEYOR_PLAN_PRICE=12;
+/** Give physical recovery priority for two maximum treasure cooldowns. */
+export const SURVEYOR_REMAINS_GRACE_DAYS=12;
 export const SURVEYOR_PLAN_NAME="Surveyor's Plan";
 export interface SurveyorPlanSource {
   readonly floor:5|6|7|8|9;
@@ -42,10 +45,17 @@ export function surveyorPlanSource(seed:number):SurveyorPlanSource{
 export function claimSurveyorPlan(
   previous:SurveyorPlan|null,seed:number,day:number,
   party:SpatialDungeonPartyTick,roster:readonly AdventurerState[],
+  fallen:readonly FallenHero[]=[],
 ):SurveyorPlan|null{
   if(previous?.status==="purchased")return previous;
   if(previous&&roster.some(h=>h.id===previous.heroId&&h.health>0&&h.status!=="dead"))
     return previous;
+  // A body is the preferred physical source. An abandoned body cannot lock
+  // the campaign forever: after the grace window a newly opened, regenerated
+  // original chest may transfer the ONE canonical discovery instead. Never
+  // displace an active exclusive search or a living/purchased owner.
+  const body=previous&&fallen.find(f=>f.heroId===previous.heroId);
+  if(body&&(body.search||day-body.day<SURVEYOR_REMAINS_GRACE_DAYS))return previous;
   const eligible=party.ticks.filter(t=>t.adventurer.health>0&&
     t.adventurer.status!=="dead"&&t.replay.floor>=5&&
     t.replay.steps.some(s=>s.action==="treasure"));
