@@ -1,4 +1,5 @@
 import type {Point2} from "./combatGeometry.ts";
+import {combatSegmentBox} from "./combatProjectile.ts";
 import type {GroupCombatState,GroupActor,CombatBounds,CombatEnvironment} from "./groupCombat.ts";
 
 /** The whole surviving team commits to a physical arena exit. No actor
@@ -37,7 +38,18 @@ export function chooseRetreatExit(s:GroupCombatState):Point2|null{
     !s.obstacles.some(o=>p.x>=o.minX-.5&&p.x<=o.maxX+.5&&p.z>=o.minZ-.5&&p.z<=o.maxZ+.5));
   const cost=(p:Point2)=>Math.max(...heroes.map(a=>Math.hypot(a.x-p.x,a.z-p.z)))-
     .6*Math.min(...monsters.map(a=>Math.hypot(a.x-p.x,a.z-p.z)));
-  return exits.sort((a,b)=>cost(a)-cost(b)||a.x-b.x||a.z-b.z)[0]??null;
+  // Prefer exits that every surviving hero can reach along an unobstructed
+  // static segment, using the same body-radius clearance as physical motion.
+  // Previously an inexpensive point across a wall could win even when a
+  // clear exit was available. Actors remain dynamic blockers for the motor.
+  // If no common straight route exists, retain the previous fallback: an
+  // actual detour may still succeed, and the inactivity watchdog remains.
+  const direct=exits.filter(p=>heroes.every(hero=>
+    p.x>=s.bounds.minX+hero.radius&&p.x<=s.bounds.maxX-hero.radius&&
+    p.z>=s.bounds.minZ+hero.radius&&p.z<=s.bounds.maxZ-hero.radius&&
+    !s.obstacles.some(o=>combatSegmentBox(hero,p,o,hero.radius)!==null)));
+  return (direct.length?direct:exits)
+    .sort((a,b)=>cost(a)-cost(b)||a.x-b.x||a.z-b.z)[0]??null;
 }
 export function atRetreatExit(actor:Point2,exit:Point2):boolean{
   return Math.hypot(actor.x-exit.x,actor.z-exit.z)<=RETREAT_EXIT_RADIUS;
