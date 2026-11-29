@@ -31,6 +31,7 @@ import {caveTrollPartyOptions} from "./sharedBossCombat.ts";
 import {canAttemptCaveTroll,CAVE_TROLL_FLOOR} from "./dungeonTopology.ts";
 import {appendCombatFrame} from "./combatRecording.ts";
 import {returnUnpaidCartsAtClose} from "./shopCarts.ts";
+import {closeEmployeeWork} from "./employees.ts";
 import {scheduleShopVisit} from "./shopArrivals.ts";
 import {commitShopRequestEvent} from "./shopRuntime.ts";
 import {SeededRandom} from "./random.ts";
@@ -1209,7 +1210,7 @@ export function finishLiveDungeonDay(
   for(const id of state.liveDungeon.partyBossCombat?.heroIds??[])fighting.add(id);
   const day=state.day+1;
   const clock=beginNextWorldDay(state.worldClock,state.day);
-  const closed=returnUnpaidCartsAtClose(state);
+  const closed=closeEmployeeWork(returnUnpaidCartsAtClose(state),clock.tick);
   const priorPaid=manuallyPaidVisitors(state.events,state.day);
   let rngState=new SeededRandom(state.rngState).state;
   const events:WorldEvent[]=[{

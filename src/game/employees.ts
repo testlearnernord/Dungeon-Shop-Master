@@ -204,6 +204,19 @@ const nextStage=(e:EmployeeState,stage:EmployeeRestock["stage"],tick:number):Emp
   ...e,restock:{...e.restock!,stage,readySince:null},job:null,cashierReadySince:null,route:[],status:"idle",nextPlanTick:tick,
 });
 
+/** Closing the shop invalidates visit-scoped work immediately, even before
+ * the next physical callback. Uncollected reservations can be released;
+ * collected cargo remains reserved at the worker's actual position.
+ * No movement, stock transfer or service is performed at dawn. */
+export function closeEmployeeWork(state:GameState,dawnTick:number):GameState{
+  return {...state,employees:state.employees.map(e=>{
+    const cleared={...clearWork(e,dawnTick),pendingSince:emptySince()};
+    return e.restock&&e.restock.stage!=="collect"
+      ? {...cleared,restock:{...e.restock,readySince:null}}
+      : cleared;
+  })};
+}
+
 /** One physical worker checkpoint and a reservation of canonical bag stock.
  * Galvik may refill/reassign a shelf while Tettel is walking. Work is
  * revalidated before collection and delivery; undelivered cargo is returned
