@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createGroupCombat,stepGroupCombat,type CombatantSpec} from "../../src/game/groupCombat.ts";
-import {shouldRetreat,validRetreatExit,atRetreatExit} from "../../src/game/combatRetreat.ts";
+import {shouldRetreat,validRetreatExit,atRetreatExit,chooseRetreatExit,combatRetreatExits} from "../../src/game/combatRetreat.ts";
+import {combatSegmentBox} from "../../src/game/combatProjectile.ts";
 
 function fixture(signature=false,herbs=0,health=22,enemyHealth=100){
   const common={maxHp:100,damage:10,armor:0,reach:1.6};
@@ -56,4 +57,42 @@ test("retreating heroes remain valid damage targets and may die",()=>{
   assert.equal(hero.hp,0);
   assert.equal(s.outcome,"monsters");
   assert(!s.events.some(e=>e.kind==="retreat"));
+});
+
+test("a cheaper exit behind a dividing wall cannot outrank a clear physical retreat",()=>{
+  const bounds={minX:-15,maxX:15,minZ:-15,maxZ:15};
+  const wall={id:"divider",minX:-.5,maxX:.5,minZ:-15,maxZ:15};
+  const common={maxHp:100,damage:10,armor:0,reach:1.6};
+  const actors:CombatantSpec[]=[
+    {...common,id:"hero",team:"heroes",role:"DPS",style:"melee",x:-4,z:0,hp:22,speed:3},
+    {...common,id:"enemy",team:"monsters",role:"monster",style:"melee",x:-8,z:2,hp:100,speed:0},
+  ];
+  const state=createGroupCombat({bounds,obstacles:[wall],actors});
+  const hero=state.actors.find(a=>a.id==="hero")!,enemy=state.actors.find(a=>a.id==="enemy")!;
+  enemy.cooldown=100;
+  // Reconstruct the prior endpoint-only ranking to prove this fixture
+  // actually selects a blocked exit under the old policy.
+  const legacy= combatRetreatExits(bounds).filter(p=>
+    !(p.x>=wall.minX-.5&&p.x<=wall.maxX+.5&&p.z>=wall.minZ-.5&&p.z<=wall.maxZ+.5))
+    .sort((a,b)=>(Math.hypot(a.x-hero.x,a.z-hero.z)-.6*Math.hypot(a.x-enemy.x,a.z-enemy.z))-
+      (Math.hypot(b.x-hero.x,b.z-hero.z)-.6*Math.hypot(b.x-enemy.x,b.z-enemy.z))||
+      a.x-b.x||a.z-b.z)[0];
+  assert(legacy.x>0);
+  assert.notEqual(combatSegmentBox(hero,legacy,wall,hero.radius),null);
+  const exit=chooseRetreatExit(state);
+  assert(exit&&exit.x<0);
+  assert.equal(combatSegmentBox(hero,exit,wall,hero.radius),null);
+  stepGroupCombat(state);
+  assert.deepEqual(state.retreat,exit);
+  for(let i=0;i<60;i++)stepGroupCombat(state);
+  const restored=JSON.parse(JSON.stringify(state));
+  for(let i=0;i<600&&state.outcome==="fighting";i++){
+    stepGroupCombat(state);stepGroupCombat(restored);
+    assert(hero.x<=wall.minX-hero.radius+1e-8,"Retreat never crosses the divider");
+  }
+  assert.deepEqual(state,restored);
+  assert.equal(state.outcome,"retreat");
+  assert(atRetreatExit(hero,exit));
+  assert.equal(hero.hp,22);
+  assert.equal(state.events.filter(c=>c.kind==="retreat-start").length,1);
 });
