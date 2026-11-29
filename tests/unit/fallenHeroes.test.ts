@@ -195,3 +195,22 @@ test("monster contact at the exact completion tick interrupts recovery before an
   assert.equal(store.state.adventurers.find(h=>h.id===survivor.id)?.gold,survivor.gold);
   assert.deepEqual(parseSave(serializeSave(store.state)),store.state);
 });
+
+
+test("a plan-only body transfers its unique ownership without manufacturing ordinary loot",()=>{
+  const {state,trap,dead,fallen}=fixture();
+  const donor={...dead,gold:0,equipment:{weapon:null,armor:null},inventory:{bread:0,healing:0}};
+  const hero={...state.adventurers[1],status:"exploring" as const,floor:1 as const};
+  const plan:SurveyorPlan={...surveyorPlanSource(state.seed),status:"carried",heroId:dead.id,cycle:0,foundDay:1};
+  const roster=new Map([[donor.id,donor]]);
+  const recovered=recoverFallenAt(fallen,roster,hero,trap,plan);
+  assert.strictEqual(recovered.hero,hero);
+  assert.equal(recovered.deceased.length,0);
+  assert.equal(recovered.plan?.heroId,hero.id);
+  const second=recoverFallenAt(fallen,roster,hero,trap,recovered.plan);
+  assert.strictEqual(second.plan,recovered.plan);
+  assert.strictEqual(second.hero,hero);
+  // The same old body cannot transfer the plan after a real fallback chest did.
+  const otherOwner={...plan,heroId:state.adventurers[2].id,cycle:1,foundDay:13};
+  assert.strictEqual(recoverFallenAt(fallen,roster,hero,trap,otherOwner).plan,otherOwner);
+});

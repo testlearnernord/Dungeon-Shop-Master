@@ -652,10 +652,9 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     dungeonWorlds=setDungeonWorld(dungeonWorlds,floor,result.world);
     const previousDiscovery=surveyorPlan;
     fallenHeroes=recordFallenHeroes(fallenHeroes,result,day);
-    // A fallen carrier leaves the unique plan at the body. The old chest
-    // must not regenerate another copy while those remains are reachable.
-    if(!surveyorPlan||!fallenHeroes.some(f=>f.heroId===surveyorPlan?.heroId))
-      surveyorPlan=claimSurveyorPlan(surveyorPlan,state.seed,day,result,[...byId.values()]);
+    // The discovery authority gives physical body recovery precedence and
+    // permits a bounded, real regenerated-chest fallback without duplication.
+    surveyorPlan=claimSurveyorPlan(surveyorPlan,state.seed,day,result,[...byId.values()],fallenHeroes);
     // Begin one exclusive search only at a real occupied death tile.
     // Preview the pure transfer to avoid searching empty/unusable remains.
     if(!result.pendingCombat&&!threat&&!remembered&&!homeward&&

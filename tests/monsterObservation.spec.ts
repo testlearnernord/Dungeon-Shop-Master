@@ -6,7 +6,10 @@ import {expect,test} from "@playwright/test";
  * fabrication or invented gameplay movement. */
 test("Galvik's Table and LIVE dungeon show the same saved Ghouls and one red tile @ci-smoke",
   async({page})=>{
-  test.setTimeout(120000);
+  // This scenario boots two real Babylon observers and waits for four
+  // rendered animation phases on software GL. Keep each assertion deadline
+  // intact, but allow their cumulative runtime plus two application boots.
+  test.setTimeout(240000);
   const pageErrors:string[]=[];
   page.on("pageerror",error=>pageErrors.push(error.message));
   await page.goto("./?e2e-pause-world=1");
