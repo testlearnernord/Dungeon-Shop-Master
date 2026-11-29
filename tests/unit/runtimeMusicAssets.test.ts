@@ -4,7 +4,8 @@ import {test} from "node:test";
 
 test("soundtrack music is served from stable Vite public paths",()=>{
   for(const name of ["the-lean-season.mp3","beneath-the-surface.mp3",
-    "no-safe-passage.mp3","desperate-measures.mp3"]){
+    "no-safe-passage.mp3","desperate-measures.mp3","the-things-that-remain.mp3",
+    "behind-the-fifth-door-quiet-hours.mp3","beneath-the-threshold-v2.mp3","blood-on-credit.mp3"]){
     assert.ok(existsSync(new URL("../../public/audio/"+name,import.meta.url)),name);
   }
   assert.equal(existsSync(new URL("../../No Safe Passage.mp3",import.meta.url)),false,

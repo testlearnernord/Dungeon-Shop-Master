@@ -1,0 +1,41 @@
+import {expect,test,type Page} from "@playwright/test";
+
+const saved=async(page:Page)=>page.evaluate(async()=>{
+  const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+  return new CampaignStorage().loadGame();
+});
+
+test("title menu starts no campaign until New Game / Load Game and preserves current save @ci-smoke",async({page})=>{
+  const errors:string[]=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto("./?e2e-main-menu&e2e-pause-world");
+  await expect(page.locator("#new-game")).toBeEnabled();
+  await expect(page.locator("#main-menu")).toBeVisible();
+  await expect(page.locator("#menu-load")).toBeDisabled();
+  await expect(page.locator("#renderCanvas")).toBeHidden();
+  await expect(page.locator("#music-track")).toHaveText("The Things That Remain");
+  expect(await saved(page)).toBeNull();
+  expect(await page.evaluate(()=>typeof (window as any).__shopTestTraffic)).toBe("undefined");
+  await page.locator("#new-game").click();
+  await expect(page.locator("#main-menu")).toBeHidden();
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  await expect(page.locator("#music-track")).toHaveText("Behind the Fifth Door – Quiet Hours");
+  const original=await saved(page);expect(original).not.toBeNull();
+  // Save & Main Menu must pause, persist and return without creating another game.
+  await page.locator("#toggle-shop-status").click();
+  await page.locator(".shop-management-details").evaluate((element:HTMLDetailsElement)=>element.open=true);
+  await page.locator(".campaign-panel").evaluate((element:HTMLDetailsElement)=>element.open=true);
+  await page.locator("#return-main-menu").click();
+  await expect(page.locator("#main-menu")).toBeVisible();
+  await expect(page.locator("#menu-load")).toHaveText("Load Game · Day 1");
+  await expect(page.locator("#menu-load")).toBeEnabled();
+  expect(await saved(page)).toEqual(original);
+  page.once("dialog",dialog=>dialog.dismiss());
+  await page.locator("#new-game").click();
+  await expect(page.locator("#main-menu")).toBeVisible();
+  expect(await saved(page)).toEqual(original);
+  await page.locator("#menu-load").click();
+  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
+  expect(await saved(page)).toEqual(original);
+  expect(errors).toEqual([]);
+});

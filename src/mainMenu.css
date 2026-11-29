@@ -40,6 +40,7 @@ body.main-menu-active #music-panel {
   right:auto !important; transform:translateX(-50%) !important;
   width:min(315px,calc(100vw - 48px));
 }
+#music-variant-row[hidden] { display:none !important; }
 #music-variant { min-width:0; flex:1; background:#241d15; color:#f2dfbd; border:1px solid #8c7049; padding:3px; }
 @media (max-height:620px) {
   #main-menu { padding:18px 24px 125px; align-items:start; }
