@@ -293,6 +293,16 @@ test("adventurer sells salvage at the chest before the player forges and persist
   expect(collected).toBeGreaterThanOrEqual(25);
   expect(collected).toBeLessThanOrEqual(27);
   expect(buyer.gold-paid.adventurers.find(h=>h.id===fixture.heroId)!.gold).toBe(collected);
+  // The save is an observation, not the transaction timestamp. A fast
+  // customer can already have exited by the time the receipt is saved.
+  // Assert durable event order relative to the actual receipt instead.
+  const receiptId=receipts[0].id;
+  const departureAfterReceipt=(saved:typeof paid)=>{
+    const index=saved.events.findIndex(e=>e.id===receiptId);
+    if(index<0)throw Error("Paid receipt disappeared");
+    return saved.events.slice(index+1).find(e=>e.type==="shop-departure"&&
+      e.adventurerId===fixture.heroId&&e.worldTick!==undefined);
+  };
   await page.keyboard.press("Escape");
   // The new recovery window can be shorter than the time between
   // persisted browser observations. Require the durable physical exit,
@@ -300,9 +310,8 @@ test("adventurer sells salvage at the chest before the player forges and persist
   try{
     await expect.poll(async()=>{
       const saved=await save();
-      return saved.events.filter(e=>e.type==="shop-departure"&&
-        e.adventurerId===fixture.heroId&&e.worldTick!==undefined).length;
-    },{timeout:45000,intervals:[500,1000,1500]}).toBeGreaterThanOrEqual(1);
+      return !!departureAfterReceipt(saved);
+    },{timeout:45000,intervals:[500,1000,1500]}).toBe(true);
   }catch(error){
     const saved=await save();
     console.log("FORGE_EXIT_DIAGNOSTIC",JSON.stringify({
@@ -315,9 +324,8 @@ test("adventurer sells salvage at the chest before the player forges and persist
   }
   const departed=await save();
   const customer=departed.adventurers.find(h=>h.id===fixture.heroId)!;
-  const exit=departed.events.find(e=>e.type==="shop-departure"&&
-    e.adventurerId===fixture.heroId&&e.worldTick!==undefined)!;
-  expect(exit.worldTick).toBeGreaterThanOrEqual(paid.worldClock.tick);
+  const exit=departureAfterReceipt(departed)!;
+  expect(exit.worldTick).toBeGreaterThanOrEqual(held.worldClock.tick);
   const reentry=departed.events.find(e=>e.type==="dungeon-live"&&
     e.adventurerId===fixture.heroId&&e.message.includes("began a new expedition")&&
     (e.worldTick??-1)>(exit.worldTick??-1));
