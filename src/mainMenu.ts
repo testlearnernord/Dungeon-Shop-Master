@@ -1,0 +1,73 @@
+import {createGameState} from "./game/gameState.ts";
+import {parseSave} from "./game/campaignSave.ts";
+import type {loadCampaign} from "./campaignHud.ts";
+
+type Campaign=Awaited<ReturnType<typeof loadCampaign>>;
+
+/** No GameStore, engine, clock or autosave exists until the player chooses. */
+export function chooseCampaign(campaign:Campaign):Promise<Campaign>{
+  const menu=document.querySelector<HTMLElement>("#main-menu")!;
+  const status=document.querySelector<HTMLElement>("#menu-status")!;
+  const load=document.querySelector<HTMLButtonElement>("#menu-load")!;
+  const start=document.querySelector<HTMLButtonElement>("#new-game")!;
+  const importButton=document.querySelector<HTMLButtonElement>("#menu-import")!;
+  const recover=document.querySelector<HTMLButtonElement>("#menu-recover")!;
+  const file=document.querySelector<HTMLInputElement>("#menu-save-file")!;
+  load.disabled=!campaign.continued;
+  start.disabled=false;
+  importButton.disabled=false;
+  recover.hidden=!campaign.error;
+  recover.disabled=false;
+  load.textContent=campaign.continued?"Load Game · Day "+campaign.state.day:"Load Game";
+  status.textContent=campaign.error?campaign.error+" Start a new game, import a valid save, or recover the backup.":
+    campaign.continued?"Your shop awaits. Saved Day "+campaign.state.day+".":"No saved campaign. Begin a new story.";
+  return new Promise(resolve=>{
+    let selected=false;
+    const finish=(choice:Campaign)=>{
+      if(selected)return;
+      selected=true;
+      for(const button of [load,start,importButton,recover])button.disabled=true;
+      hideMainMenu();
+      resolve(choice);
+    };
+    load.addEventListener("click",()=>{if(campaign.continued)finish(campaign);});
+    start.addEventListener("click",()=>{
+      if((campaign.continued||campaign.error)&&!window.confirm(
+        "Start a new campaign at Day 1? This replaces your current campaign. Export it from the shop first to keep it."))return;
+      finish({...campaign,state:createGameState(),continued:false,error:""});
+    });
+    importButton.addEventListener("click",()=>file.click());
+    file.addEventListener("change",async()=>{
+      const entry=file.files?.[0];file.value="";
+      if(!entry||selected)return;
+      try{
+        const state=parseSave(await entry.text());
+        if(selected)return;
+        if((campaign.continued||campaign.error)&&!window.confirm(
+          "Import saved Day "+state.day+"? This replaces the current campaign."))return;
+        finish({...campaign,state,continued:false,error:""});
+      }catch(error){
+        if(!selected)status.textContent="Import rejected: "+String(error)+". Existing data is unchanged.";
+      }
+    });
+    recover.addEventListener("click",async()=>{
+      if(selected)return;
+      recover.disabled=true;
+      try{
+        const state=await campaign.storage.loadBackup();
+        if(selected)return;
+        if(!state){status.textContent="No valid backup is available. Existing data is unchanged.";return;}
+        if(window.confirm("Recover previous saved Day "+state.day+"? This replaces the current campaign."))
+          finish({...campaign,state,continued:false,error:""});
+      }catch(error){
+        if(!selected)status.textContent="Recovery rejected: "+String(error);
+      }finally{if(!selected)recover.disabled=false;}
+    });
+    (campaign.continued?load:start).focus({preventScroll:true});
+  });
+}
+
+export function hideMainMenu():void{
+  document.querySelector<HTMLElement>("#main-menu")!.hidden=true;
+  document.body.classList.remove("main-menu-active");
+}
