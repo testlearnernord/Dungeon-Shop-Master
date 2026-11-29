@@ -10,6 +10,8 @@ const BASE="/Dungeon-Shop-Master/";
 const REQUIRED_MUSIC=[
   "the-lean-season.mp3","beneath-the-surface.mp3",
   "no-safe-passage.mp3","desperate-measures.mp3",
+  "the-things-that-remain.mp3","blood-on-credit.mp3",
+  "behind-the-fifth-door-quiet-hours.mp3","beneath-the-threshold-v2.mp3",
 ];
 const REQUIRED_GENERATED_MODELS=[
   "ashen-tunnel-mauler-tripo-combat.glb","dungeon-ghoul-tripo.glb",

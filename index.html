@@ -7,11 +7,28 @@
     <meta name="description" content="A first-person dungeon shop prototype." />
     <title>Dungeon Shop Master</title>
   </head>
-  <body>
+  <body class="main-menu-active">
+    <section id="main-menu" aria-labelledby="main-menu-title">
+      <div class="main-menu-inner">
+        <p class="main-menu-kicker">THE CURSED REALM · V.005 ALPHA</p>
+        <h1 id="main-menu-title">Dungeon <span>Shop Master</span></h1>
+        <hr class="main-menu-rule" />
+        <p class="main-menu-subtitle">The Things That Remain</p>
+        <nav class="main-menu-actions" aria-label="Campaign selection">
+          <button id="menu-load" type="button" disabled>Load Game</button>
+          <button id="new-game" type="button" disabled>New Game</button>
+          <button id="menu-import" type="button" disabled>Import Save</button>
+          <button id="menu-recover" type="button" hidden disabled>Recover Previous Save</button>
+          <input id="menu-save-file" type="file" accept=".json,application/json" hidden />
+        </nav>
+        <p id="menu-status" role="status">Checking saved campaign…</p>
+        <p class="main-menu-caption">CLICK OR PRESS A KEY TO HEAR THE TITLE THEME</p>
+      </div>
+    </section>
     <main id="game">
       <canvas id="renderCanvas" tabindex="0" aria-label="Dungeon shop game scene"></canvas>
       <section id="hud" aria-live="polite">
-        <div class="shop-title">GALVIK'S SHOP <span>· THE CURSED REALM · V.002 ALPHA</span></div>
+        <div class="shop-title">GALVIK'S SHOP <span>· THE CURSED REALM · V.005 ALPHA</span></div>
         <section class="day-panel" aria-label="Day clock">
           <div class="shop-hud-glance" aria-label="Shop status">
             <strong id="day">Loading…</strong>
@@ -57,7 +74,7 @@
             <button id="import-save" type="button">Import save</button>
             <input id="save-file" type="file" accept=".json,application/json" hidden />
             <button id="recover-save" type="button" hidden>Recover previous save</button>
-            <button id="new-game" type="button">New Game</button>
+            <button id="return-main-menu" type="button">Save &amp; Main Menu</button>
           </details>
             </div>
           </details>
@@ -394,13 +411,14 @@
       <aside id="music-panel" aria-label="Game audio controls">
         <div class="music-heading">
           <span aria-hidden="true">♫</span>
-          <div><strong id="music-track">The Lean Season</strong><small id="music-status" role="status">Starts after your first click</small></div>
+          <div><strong id="music-track">The Things That Remain</strong><small id="music-status" role="status">Starts after your first click</small></div>
         </div>
         <div class="music-actions">
           <button id="music-toggle" type="button" aria-pressed="false">Mute</button>
           <label for="music-volume">Music</label>
           <input id="music-volume" type="range" min="0" max="100" step="1" value="35" aria-label="Music volume" />
         </div>
+        <div id="music-variant-row" class="music-actions" hidden><label for="music-variant">Track</label><select id="music-variant" aria-label="Music track"></select></div>
         <div class="music-actions sfx-actions">
           <button id="sfx-toggle" type="button" aria-label="Toggle sound effects" aria-pressed="false">SFX on</button>
           <label for="sfx-volume">Effects</label>

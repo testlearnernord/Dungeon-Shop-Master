@@ -19,7 +19,7 @@ Ordinary chambers have deterministic presentation themes: pillared hall, burial 
 
 ## 2. Implemented now
 
-**Release status:** Alpha v52 candidate campaign schema; V.002 ALPHA remains the HUD label. No final release or manual acceptance claim.
+**Release status:** Alpha v52 candidate campaign schema; V.005 ALPHA is the displayed title and HUD label. No final release or manual acceptance claim.
 
 | System | Implementation status |
 | --- | --- |

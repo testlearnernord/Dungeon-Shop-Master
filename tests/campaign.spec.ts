@@ -140,8 +140,12 @@ test("imports validate before confirmation; new game and overwrite require confi
     expect(afterRejectedImport.seed).toBe(saved.payload.seed);
     expect(afterRejectedImport.rngState).toBe(saved.payload.rngState);
   }
+  await page.goto("./?e2e-main-menu");
+  await expect(page.locator("#menu-load")).toBeEnabled();
   page.once("dialog", (dialog) => dialog.dismiss());
   await page.locator("#new-game").click();
+  await expect(page.locator("#main-menu")).toBeVisible();
+  await page.locator("#menu-load").click();
   await expect(page.locator("#day")).toHaveText("Day 2");
   await page.evaluate(() => {
     for (let day = 3; day <= 12; day += 1) {
@@ -150,6 +154,8 @@ test("imports validate before confirmation; new game and overwrite require confi
   });
   expect((await loadSavedGame(page))?.day).toBe(12);
   await expect(page.locator("#save-status")).toHaveText("Saved Day 12.");
+  await page.goto("./?e2e-main-menu");
+  await expect(page.locator("#menu-load")).toHaveText("Load Game · Day 12");
   page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#new-game").click();
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
@@ -163,7 +169,7 @@ test("imports validate before confirmation; new game and overwrite require confi
   await expect(page.locator("#save-status")).toHaveText("Saved Day 2.");
   expect((await exportSave(page)).payload).toEqual(saved.payload);
   await expectAuthoritativeVisitors(page, saved.payload);
-  await page.reload();
+  await page.goto("./");
   await expect(page.locator("#save-status")).toHaveText("Continued saved Day 2.");
   await expectAuthoritativeVisitors(page, saved.payload);
 });
@@ -177,6 +183,8 @@ test("storage denial remains playable and exportable without destroying data", a
   await advanceTestDay(page);
   await expect(page.locator("#day")).toHaveText("Day 2");
   expect((await exportSave(page)).payload.day).toBe(2);
+  await page.goto("./?e2e-main-menu");
+  await expect(page.locator("#new-game")).toBeEnabled();
   page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#new-game").click();
   await expect(page.locator("#day")).toHaveText("Day 1");

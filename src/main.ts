@@ -59,6 +59,10 @@ import {setupExpeditionArchiveHud} from "./expeditionArchiveHud.ts";
 import { currentDayReceipts } from "./game/saleView";
 import { loadCampaign, setupCampaignHud } from "./campaignHud";
 import { setupSoundtrack } from "./soundtrack";
+import {chooseCampaign,hideMainMenu} from "./mainMenu.ts";
+import {tableMusicNear} from "./soundtrackPolicy.ts";
+import {CELLAR_FLOOR_Y} from "./game/cellarRoom.ts";
+import "./mainMenu.css";
 import { setupCashierHud } from "./cashierHud.ts";
 import { setupBeggarHud } from "./beggarHud.ts";
 import { setupDebtBookHud } from "./debtBookHud.ts";
@@ -86,6 +90,16 @@ import "./heroCard.css";
 import "./inventoryHud.css";
 
 async function startGame(): Promise<void> {
+// Existing E2E fixtures explicitly use the test build's direct boot; dedicated
+// title-screen coverage opts into the production startup path.
+const showMenu=import.meta.env.VITE_E2E!=="1"||
+  new URLSearchParams(location.search).has("e2e-main-menu");
+const soundtrack=setupSoundtrack(showMenu?"menu":"shop");
+const sfx=setupGameSfx();
+if(!showMenu)hideMainMenu();
+const loadedCampaign=await loadCampaign();
+const campaign=showMenu?await chooseCampaign(loadedCampaign):loadedCampaign;
+soundtrack.setScene("shop");
 setupInterfaceIcons();
 watchInterfaceDialogs();
 setupShopStatusToggle();
@@ -102,7 +116,6 @@ setupHudMouseMode(canvas);
 
 const statusHud = statusElement;
 setupTransientStatus(statusHud);
-const campaign = await loadCampaign();
 const engine = new Engine(canvas, true, { antialias: true, preserveDrawingBuffer: false });
 const scene = new Scene(engine);
 const renderQuality=new RenderQualityController(engine);
@@ -435,7 +448,8 @@ setupCampaignHud(store, campaign, () => {
   const catalog = document.querySelector<HTMLDialogElement>("#wholesale")!;
   if (catalog.open) catalog.close();
   statusHud.textContent = "Campaign ready. Click to enter the shop.";
-},restoreTrafficCheckpoint,ms=>runtimePerf.recordSave(ms));
+},restoreTrafficCheckpoint,ms=>runtimePerf.recordSave(ms),
+  paused=>worldClockPacer.setPaused("main-menu",paused));
 
 let isShopActive = () => true;
 let observeTable:()=>boolean=()=>false;
@@ -465,18 +479,21 @@ setupControlsHotbarClearance();
 setupShopServiceBrief(scene,store,npcVisuals,()=>isShopActive(),itemId=>{
   if(!interactions.selectItem(itemId))inventoryView?.open(itemId);
 });
-const soundtrack = setupSoundtrack();
-const sfx = setupGameSfx();
+let nearMusicTable=false;
+const ambientScene=()=>{
+  nearMusicTable=tableMusicNear(camera.position,store.state.cellarTable,CELLAR_FLOOR_Y,nearMusicTable);
+  return nearMusicTable?"dungeon" as const:"shop" as const;
+};
 fishing=setupFishingHud(canvas,camera,scene,store,sfx);
 const cashierSfx=createCashierSfx(()=>sfx.soundEnabled,()=>sfx.soundVolume);
 const arena = new CombatLabController(engine, canvas, camera, store, (active) => {
   soundtrack.setArenaMix(active);
   sfx.setArenaMix(active);
-  if(!active)soundtrack.setScene("shop");
+  if(!active)soundtrack.setScene(ambientScene());
 },sfx,(boss,cue)=>soundtrack.setScene(boss?"boss":"combat",cue),
   seconds=>soundtrack.skipCombatIntro(seconds));
 const dungeon = new DungeonViewer(engine, canvas, camera, store, (active) => {
-  soundtrack.setScene(active ? "dungeon" : "shop");
+  soundtrack.setScene(active ? "dungeon" : ambientScene());
 }, (observingFight,bossFight,live)=>{
   soundtrack.setScene(observingFight
     ?bossFight?"boss":"combat":"dungeon",observingFight
@@ -642,6 +659,10 @@ engine.runRenderLoop(() => {
   // One cinematic director advances BEFORE deciding which scene renders.
   // Both scenes continue to observe the single authoritative world clock.
   observationTransition.update(engine.getDeltaTime()/1000);
+  // Table proximity is an audio-only projection. Viewer and arena cues
+  // retain priority; entering or leaving the table does not touch world time.
+  if(!arena.isActive&&!dungeon.isActive)
+    soundtrack.setScene(observationTransition.isTransitioning?"dungeon":ambientScene());
   const frameMs=ignoreNextClockFrame?0:engine.getDeltaTime();
   ignoreNextClockFrame=false;
   // Read-only crosshair affordance. Avoid costly pointer projections at 144Hz.

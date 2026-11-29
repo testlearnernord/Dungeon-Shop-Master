@@ -6,7 +6,7 @@ A first-person dark-fantasy shopkeeping game about **Galvik**, a cursed merchant
 
 ## Current Alpha
 
-Current contract: Alpha v52, including the first unique recovered discovery, persistent fallen heroes, timed remains recovery and manual used-equipment trade. The displayed HUD label is still V.002 ALPHA; the campaign schema (v52), in-game label and npm version (0.1.0) are independent. The Living Dungeon, cellar and forge are implemented. The room-first generator replaces the DFS maze with connected chambers and alternate routes. Selected chambers have clipped or cruciform footprints and straight corridors can open into passing bays. The Table, LIVE viewer and replay share hall, crypt, vault and guardroom art; see [Dungeon Reforged](docs/DUNGEON_REFORGED.md). Manual acceptance is pending. Alpha v52 is the only supported campaign schema. Reject v51 and earlier explicitly; no migration or legacy adapter. Current-format Save/Load must be deterministic.
+Current contract: Alpha v52, including the first unique recovered discovery, persistent fallen heroes, timed remains recovery and manual used-equipment trade. The displayed release label is V.005 ALPHA; the campaign schema (v52), in-game label and npm version (0.1.0) are independent. The Living Dungeon, cellar and forge are implemented. The room-first generator replaces the DFS maze with connected chambers and alternate routes. Selected chambers have clipped or cruciform footprints and straight corridors can open into passing bays. The Table, LIVE viewer and replay share hall, crypt, vault and guardroom art; see [Dungeon Reforged](docs/DUNGEON_REFORGED.md). Manual acceptance is pending. Alpha v52 is the only supported campaign schema. Reject v51 and earlier explicitly; no migration or legacy adapter. Current-format Save/Load must be deterministic.
 
 | Area | Implemented |
 | --- | --- |
@@ -19,7 +19,8 @@ Current contract: Alpha v52, including the first unique recovered discovery, per
 | Cellar | Secret portrait passage, stairs, excavation, fishing pond, forge and Galvik's Table |
 | Observation | Knowledge-limited Board, World Echoes, Hero Cards, LIVE floor overview, table diorama and implemented matched-camera transition, opt-in 3D arenas |
 | Replay / tools | Today plus two prior days of rolling footage; up to 12 pinned recordings; V opens isolated Combat Lab using production motor |
-| Audio | Shop: The Lean Season; dungeon: Beneath the Surface; ordinary: No Safe Passage; boss: Desperate Measures |
+| Main menu | Explicit New Game / Load Game, validated import and backup recovery; the world does not start on the title screen |
+| Audio | Title: The Things That Remain; shop: Behind the Fifth Door – Quiet Hours; dungeon: Beneath the Threshold V2; combat: Blood on Credit; previous four scene scores remain selectable |
 
 All live encounters and the isolated Combat Lab use the same 60-Hz group motor, hero attributes, gear, tactics, defense and physical retreat policy. Enemy abilities and terrain may differ; hero rules do not. There is no elapsed-time fight cap. After 30 seconds without an effective HP cue or measurable retreat advance, the shared progress policy requests retreat; persistent blockage can resolve as a recorded stalemate. Combat can cross day boundaries. Stored positions are capped at 2,401 frames, preserving the initial frame and latest minute at 10 Hz; older positions are thinned, not the combat events.
 

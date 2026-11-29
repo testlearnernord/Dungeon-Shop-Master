@@ -1,0 +1,51 @@
+/* The title screen owns startup; the hidden shop cannot receive input. */
+body.main-menu-active #game > :not(#music-panel) { display:none !important; }
+#main-menu[hidden] { display:none !important; }
+#main-menu {
+  position:fixed; inset:0; z-index:1000; display:grid; place-items:center;
+  overflow:auto; padding:24px 24px 145px;
+  background:radial-gradient(ellipse at 50% 24%, #5b3e22 0%, transparent 48%),
+    radial-gradient(ellipse at 50% 80%, #251d17 0%, #100e0d 70%);
+  color:#e7d4b0; text-align:center;
+}
+#main-menu::before {
+  content:""; position:fixed; inset:16px; border:1px solid #8e6e3d66;
+  box-shadow:inset 0 0 60px #0008; pointer-events:none;
+}
+.main-menu-inner { width:min(600px,100%); position:relative; }
+.main-menu-kicker { color:#b79c72; letter-spacing:.36em; font-size:11px; }
+#main-menu h1 {
+  font:700 clamp(38px,7vw,76px)/.98 Georgia,serif; color:#f3dfb2;
+  letter-spacing:.035em; text-transform:uppercase; margin:18px 0 12px;
+  text-shadow:0 3px 4px #000,0 0 50px #c58f4240;
+}
+#main-menu h1 span { display:block; font-size:.72em; }
+.main-menu-rule { width:68%; height:1px; border:0; margin:22px auto; background:linear-gradient(90deg,transparent,#a78046,transparent); }
+.main-menu-subtitle { color:#c6ae86; font:italic 16px Georgia,serif; }
+.main-menu-actions { display:grid; gap:9px; width:min(290px,100%); margin:28px auto 16px; }
+.main-menu-actions button {
+  min-height:46px; border:1px solid #8c7049; border-radius:3px;
+  background:linear-gradient(#3c2c20,#261b15); color:#f1dfbd;
+  font:600 16px Georgia,serif; letter-spacing:.04em; cursor:pointer;
+  box-shadow:0 2px 6px #0008;
+}
+.main-menu-actions button:hover:not(:disabled), .main-menu-actions button:focus-visible {
+  border-color:#f1cd83; background:#4d3724; outline:2px solid #b18b52; outline-offset:2px;
+}
+.main-menu-actions button:disabled { opacity:.45; cursor:default; }
+#menu-status { font-size:12px; line-height:1.55; color:#ccb899; max-width:490px; margin:0 auto; overflow-wrap:anywhere; }
+.main-menu-caption { color:#947f64; font-size:11px; letter-spacing:.13em; margin:18px 0 0; }
+body.main-menu-active #music-panel {
+  z-index:1001 !important; top:auto !important; bottom:20px; left:50% !important;
+  right:auto !important; transform:translateX(-50%) !important;
+  width:min(315px,calc(100vw - 48px));
+}
+#music-variant-row[hidden] { display:none !important; }
+#music-variant { min-width:0; flex:1; background:#241d15; color:#f2dfbd; border:1px solid #8c7049; padding:3px; }
+@media (max-height:620px) {
+  #main-menu { padding:18px 24px 125px; align-items:start; }
+  #main-menu h1 { font-size:clamp(34px,6vw,52px); margin:8px 0; }
+  .main-menu-rule { margin:12px auto; }
+  .main-menu-actions { margin:16px auto 10px; }
+  .main-menu-actions button { min-height:37px; }
+}
