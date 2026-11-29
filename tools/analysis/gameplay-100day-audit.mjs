@@ -12,6 +12,7 @@ import {BUYBACK_DOCK} from "../../src/game/buybackChestPlacement.ts";
 import {FORGE_OUTPUTS,FORGE_RECIPES,isForgeOutput} from "../../src/game/cellarForge.ts";
 import {createCampaignTelemetry,createCombatExposureTelemetry,createBossExposureTelemetry} from "./campaign-progression-telemetry.mjs";
 import {equipmentEffects} from "../../src/game/gearCatalog.ts";
+import {gearEconomySnapshot,merchantStock,newBuybackMetrics,recordAuditBuyback,purchaseUsedGearForAudit,USED_GEAR_CASH_RESERVE} from "./campaign-economy-telemetry.mjs";
 import {heroProgression} from "../../src/game/heroProgression.ts";
 
 const DAYS = Number(process.env.AUDIT_DAYS ?? 100);
@@ -30,7 +31,8 @@ const slotIds = {bread:"shelf-1-slot-1","healing-herb":"shelf-1-slot-2",
   "iron-sword":"shelf-1-slot-3","leather-vest":"shelf-1-slot-4",
   spear:"shelf-2-slot-1",staff:"shelf-2-slot-2",
   ...Object.fromEntries(FORGE_OUTPUTS.map((id,i)=>[id,"shelf-3-slot-"+(i+1)]))};
-const forges=mode=>mode==="forge"||mode==="forge-credit";
+const forges=mode=>mode==="forge"||mode==="forge-credit"||mode==="forge-used";
+const buysUsedGear=mode=>mode==="forge-used";
 const grantsCredit=mode=>mode==="forge-credit";
 const buysSalvage=mode=>mode==="buyback"||forges(mode);
 const eligibleSkus = mode => forges(mode) ? [...catalog,"spear","staff",...FORGE_OUTPUTS] :
@@ -143,11 +145,7 @@ function purchaseSalvage(store,metrics){
     if(!wantsChestBuyback(store.state,hero.id))continue;
     const before=store.state;
     if(!store.buybackAtChest(hero.id,BUYBACK_DOCK))continue;
-    const receipts=store.state.events.slice(before.events.length);
-    const paid=before.shopEconomy.balance-store.state.shopEconomy.balance;
-    if(paid!==receipts.reduce((sum,e)=>sum+(e.cost??0),0))throw Error("Buyback payment mismatch");
-    metrics.buybackGold+=paid;
-    for(const receipt of receipts)add(metrics.materialsBought,receipt.itemId,receipt.quantity);
+    recordAuditBuyback(metrics,before,store.state);
   }
 }
 function actShop(store,mode,metrics){
@@ -155,6 +153,7 @@ function actShop(store,mode,metrics){
   // idealized player/NPC actions. They use actual game mutations, not direct
   // balance/HP/stat edits, but do not model a human's movement or timing.
   if(buysSalvage(mode))purchaseSalvage(store,metrics);
+  if(buysUsedGear(mode))purchaseUsedGearForAudit(store,metrics,targets,eligibleSkus(mode));
   if(mode!=="absent")restock(store,mode,metrics);
   const people=store.state.adventurers.filter(h=>h.status==="at-shop");
   for(const hero of people){
@@ -276,6 +275,9 @@ function run(mode){
     mode,seed:SEED,daysRequested:DAYS,
     model:"real GameStore, scripted storefront and autonomous boss readiness",
     stockPolicy:eligibleSkus(mode),
+    usedGearPolicy:buysUsedGear(mode)?{mode:"explicit-idealized-shortage-only",cashReserve:USED_GEAR_CASH_RESERVE}:"decline-all",
+    gearEconomyInitial:gearEconomySnapshot(store.state),gearEconomyDaily:[],
+    gearEconomyInterpretation:"End-of-day ownership and potential upgrade eligibility. Gross affordability excludes competing needs/carts; not predicted purchases. No source attribution for fungible gear after stocking. Actual accepted used receipts and crafted/wholesale units are separate flows.",
     starting:initial, startingIds:new Set(store.state.adventurers.map(h=>h.id)),
     milestones:[initial], eventTypes:{}, salesUnits:{},
     salesRevenue:{},healingUsed:{},credits:{},creditUnits:{},replayStepActions:{},
@@ -283,7 +285,7 @@ function run(mode){
       available:0,outOfStock:0,rejectedQuote:0,granted:0,byItem:{},availableByItem:{},availableStickerGold:0},
     encounterOutcomes:{}, deathCauses:{},deathFloors:{},deathRecords:[],
     wholesaleUnits:{},wholesaleSpent:0,influxGold:0,
-    buybackGold:0,materialsBought:{},materialsConsumed:{},craftedUnits:{},
+    ...newBuybackMetrics(),materialsConsumed:{},craftedUnits:{},
     lateEventTypes:{}, xpGrowthDays:[], servedCustomers:0,
     activitySamples:{living:0,offDuty:0,exploring:0,count:0},
     shortExpeditions:{completed:0,within600Ticks:0,withoutRecordedRewardOrFight:0},
@@ -344,6 +346,7 @@ function run(mode){
       metrics.xpGrowthDays.push(completed);
     classifyDeaths(metrics,before,store.state,added);
     const result=snap(store.state,completed);
+    metrics.gearEconomyDaily.push(gearEconomySnapshot(store.state));
     if([1,5,10,20,25,50,75,80,100,150,200].includes(completed)||
        completed===DAYS)metrics.milestones.push(result);
     if(completed%10===0||completed===DAYS)
@@ -358,6 +361,7 @@ function run(mode){
   reportPhase("final-snapshot");
   const final=snap(store.state,DAYS);
   metrics.final=final;
+  metrics.gearEconomyFinal=gearEconomySnapshot(store.state);
   metrics.activitySamples.offDutyShare=metrics.activitySamples.offDuty/Math.max(1,metrics.activitySamples.living);
   metrics.activitySamples.exploringShare=metrics.activitySamples.exploring/Math.max(1,metrics.activitySamples.living);
   // Final cohort turnover and death equipment are not exposure-adjusted
@@ -427,11 +431,10 @@ function run(mode){
        store.state.shopEconomy.materialStorage[id])throw Error("Material ledger imbalance: "+id);
   }
   for(const id of FORGE_OUTPUTS){
-    const onShelves=store.state.shopEconomy.slots.filter(s=>s.itemId===id)
-      .reduce((sum,s)=>sum+s.quantity,0);
-    if((metrics.craftedUnits[id]??0)!==(metrics.salesUnits[id]??0)+(metrics.creditUnits[id]??0)+
-       store.state.shopEconomy.bag[id]+onShelves)
-      throw Error("Forged merchandise ledger imbalance: "+id);
+    const acquired=(metrics.craftedUnits[id]??0)+(metrics.usedGearBought[id]??0)+
+      metrics.gearEconomyInitial.items[id].total;
+    const accounted=(metrics.salesUnits[id]??0)+(metrics.creditUnits[id]??0)+merchantStock(store.state,id).total;
+    if(acquired!==accounted)throw Error("T2 merchant stock ledger imbalance: "+id);
   }
   delete metrics.nextRequestId;
   // Daily per-hero telemetry is intentionally retained in the JSON artifact,
@@ -444,7 +447,7 @@ function logReport(metrics){
   const {byContext,bySoloRisk,...exposureSummary}=metrics.combatExposure;
   // Keep the full diagnostics in the saved artifact; bound the log even
   // when a long-lived campaign generates many death and boss records.
-  const {deathRecords,topSurvivors,milestones,...summary}=metrics;
+  const {deathRecords,topSurvivors,milestones,gearEconomyDaily,...summary}=metrics;
   const {attempts,...bossSummary}=metrics.bossExposure;
   console.log("AUDIT_REPORT "+JSON.stringify({...summary,progression:progressionSummary,
     combatExposure:exposureSummary,bossExposure:bossSummary}));

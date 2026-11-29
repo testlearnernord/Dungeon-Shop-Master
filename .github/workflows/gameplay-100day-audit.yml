@@ -178,3 +178,38 @@ jobs:
           path: gameplay-100day-audit.json
           if-no-files-found: ignore
           retention-days: 14
+
+  # One targeted comparison for the evidence-seeking living-economy PR.
+  # Not part of default PR checks or the manual long-run matrix.
+  living-economy-comparison:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'audit/living-economy-used-gear'
+    name: Living economy / ${{ matrix.mode }} / seed ${{ matrix.seed }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [42, 7351]
+        mode: [forge, forge-used]
+    env:
+      AUDIT_DAYS: "10"
+      AUDIT_SEED: ${{ matrix.seed }}
+      AUDIT_MODES: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Verify actual receipt accounting and audit-only procurement
+        run: node --experimental-strip-types --test tools/analysis/campaign-economy-telemetry.test.mjs
+      - name: Run short matched merchant comparison
+        run: node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: living-economy-${{ matrix.mode }}-${{ matrix.seed }}
+          path: gameplay-100day-audit.json
+          if-no-files-found: ignore
+          retention-days: 14
