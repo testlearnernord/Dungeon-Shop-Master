@@ -57,7 +57,7 @@ test("Temporary Party departures report separation and attrition without fake re
 function preparedDay(){
   const base=createGameState(7351);
   const layout=generateExpeditionLayout(base.seed,1);
-  const site=layout.features.find(f=>f.kind==="treasure"&&dungeonNeighbors(layout,f).length>0)!;
+  const site=layout.features.find(f=>f.kind==="monster"&&dungeonNeighbors(layout,f).length>0)!;
   assert(site);
   const approach=dungeonNeighbors(layout,site)[0];
   const openTiles=layout.tiles.flatMap((tile,index)=>tile!=="wall"&&index!==site.z*layout.width+site.x?[index]:[]);
