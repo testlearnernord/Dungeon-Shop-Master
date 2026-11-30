@@ -262,7 +262,10 @@ export function setupCashierHud(
       before.shopEconomy.balance;
     const bought=before.shopCarts.find(entry=>entry.heroId===id);
     const subtotal=bought?cartTotal(bought):0;
-    const tip=Math.max(0,cashReceived-subtotal);
+    const repaid=store.state.events.slice(before.events.length)
+      .filter(e=>e.type==="debt-repayment"&&e.adventurerId===id)
+      .reduce((sum,e)=>sum+(e.repaidGold??0),0);
+    const tip=Math.max(0,cashReceived-subtotal-repaid);
     sound("coins");
     report(outcome+" Receipt verified and sealed."+
       (misses===0?" Perfect service.":" No flawless-service tip."));
@@ -279,6 +282,7 @@ export function setupCashierHud(
       ?subtotal+"g sale + "+tip+"g customer-funded tip"
       :subtotal+"g sale · "+(misses>0
         ?"no flawless-service tip":"no additional tip on this basket");
+    if(repaid>0)settlementDetail.textContent+=" + "+repaid+"g debt repayment";
     lastNextCheck=0;
     syncNext();
     (nextButton.disabled?finishButton:nextButton).focus();

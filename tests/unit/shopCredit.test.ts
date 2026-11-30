@@ -2,7 +2,7 @@ import {createStockedShopState as createGameState} from "./shopFixtures.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { advanceDay } from "../../src/game/gameState.ts";
-import { quoteBeggingRequest, issueShopCredit } from "../../src/game/shopCredit.ts";
+import { quoteBeggingRequest, issueShopCredit, DEBT_REPAYMENT_RESERVE } from "../../src/game/shopCredit.ts";
 import { forecastShoppingIntents, shopperVisualAction } from "../../src/game/shopperIntents.ts";
 import { createSave, parseSave } from "../../src/game/campaignSave.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
@@ -10,6 +10,9 @@ import {completeObservedShopExit} from "../../src/game/shopRotation.ts";
 import {equipmentEffects,gearForItem} from "../../src/game/gearCatalog.ts";
 import {ECONOMY,ITEMS} from "../../src/game/economy.ts";
 import {craftAtCellarForge} from "../../src/game/cellarForge.ts";
+import {pickUpShopItem,payReservedShopCart,cartTotal,returnShopCart} from "../../src/game/shopCarts.ts";
+import type {GameState} from "../../src/game/gameState.ts";
+import {summarizeLedger} from "../../src/merchantLedger.ts";
 
 function hungryWithoutGold(){
   const original=createGameState(7351);
@@ -147,4 +150,82 @@ test("crafted gear credit uses canonical equipment for all roles without phantom
     assert.equal(credited.shopDebts[0].outstandingGold,ITEMS.find(i=>i.id===output)!.salePrice);
     assert.deepEqual(parseSave(JSON.stringify(createSave(credited))),credited);
   }
+});
+
+/** Explicit repeat-visit receipt fixture, matching the existing shopCarts
+ * visit regression. Real portal traversal has separate LIVE coverage. */
+function debtorCart(){
+  const {state,heroId}=hungryWithoutGold();
+  const credited=issueShopCredit(state,heroId).state;
+  assert.equal(credited.shopDebts[0].outstandingGold,4);
+  const second:GameState={...credited,
+    worldClock:{...credited.worldClock,tick:1000},
+    shopTraffic:{...credited.shopTraffic,tick:1000},
+    adventurers:credited.adventurers.map(h=>h.id===heroId?{
+      ...h,status:"at-shop",floor:"shop",gold:100}:h),
+    events:[...credited.events,{
+      id:"day-1:"+heroId+":shop-departure:100",type:"shop-departure",day:1,
+      worldTick:100,adventurerId:heroId,message:"Observed departure.",
+    },{
+      id:"day-1:"+heroId+":shop-arrival:1000",type:"shop-arrival",day:1,
+      worldTick:1000,adventurerId:heroId,message:"Observed return.",
+    }]};
+  const item=forecastShoppingIntents(second).get(heroId)!.items[0];
+  assert(item);
+  const held=pickUpShopItem(second,heroId,item.slotId).state;
+  assert.notStrictEqual(held,second);
+  return {held,heroId,total:cartTotal(held.shopCarts[0])};
+}
+test("physical checkout repays only available surplus and preserves ordinary sales accounting",()=>{
+  for(const [surplus,employee,expected] of [[2,false,2],[20,true,4],[0,false,0]] as const){
+    const {held,heroId,total}=debtorCart();
+    const tip=employee?0:Math.floor(total/10);
+    const before:GameState={...held,adventurers:held.adventurers.map(h=>h.id===heroId?
+      {...h,gold:total+tip+DEBT_REPAYMENT_RESERVE+surplus}:h)};
+    const snapshot=structuredClone(before);
+    const paid=payReservedShopCart(before,heroId,true,employee?"Tettel":undefined).state;
+    assert.notStrictEqual(paid,before);
+    assert.deepEqual(before,snapshot);
+    assert.equal(paid.adventurers.find(h=>h.id===heroId)!.gold,DEBT_REPAYMENT_RESERVE+surplus-expected);
+    assert.equal(paid.shopEconomy.balance-before.shopEconomy.balance,total+tip+expected);
+    assert.equal(paid.shopEconomy.dailySales.revenue-before.shopEconomy.dailySales.revenue,total+tip);
+    assert.equal(paid.shopDebts.find(d=>d.heroId===heroId)?.outstandingGold??0,4-expected);
+    const receipts=paid.events.filter(e=>e.type==="debt-repayment");
+    assert.equal(receipts.length,expected?1:0);
+    if(expected){assert.equal(receipts[0].repaidGold,expected);assert(receipts[0].id.endsWith(":visit:1000"));}
+    assert.equal(paid.shopCarts.length,0);
+    assert.deepEqual(parseSave(JSON.stringify(createSave(paid))),paid);
+    assert.strictEqual(payReservedShopCart(paid,heroId).state,paid);
+    const report=summarizeLedger(paid,{...paid,day:2});
+    assert.equal(report.repaidCreditGold,expected);
+    assert.equal(report.bookedRevenue,total);
+    assert.equal(report.outstandingCreditGold,4-expected);
+  }
+});
+test("returning unpaid stock and absent or fallen debtors never repay",()=>{
+  const {held,heroId}=debtorCart();
+  const returned=returnShopCart(held,heroId).state;
+  assert.equal(returned.shopEconomy.balance,held.shopEconomy.balance);
+  assert.deepEqual(returned.shopDebts,held.shopDebts);
+  assert(!returned.events.some(e=>e.type==="debt-repayment"));
+  for(const status of ["dead","returning"] as const){
+    const away:GameState={...held,adventurers:held.adventurers.map(h=>h.id===heroId?
+      {...h,status,health:status==="dead"?0:h.health}:h)};
+    assert.strictEqual(payReservedShopCart(away,heroId).state,away);
+  }
+});
+test("strict saved principal history rejects excess, duplicate, missing sale and invented balance",()=>{
+  const {held,heroId}=debtorCart();
+  const paid=payReservedShopCart(held,heroId).state;
+  const receipt=paid.events.find(e=>e.type==="debt-repayment")!;
+  assert(receipt);
+  assert.equal(paid.shopDebts.length,0);
+  assert.throws(()=>createSave({...paid,events:paid.events.map(e=>e.id===receipt.id?
+    {...e,repaidGold:5}:e)}),/principal|repayment/);
+  assert.throws(()=>createSave({...paid,events:[...paid.events,receipt]}),/unique/);
+  assert.throws(()=>createSave({...paid,events:paid.events.filter(e=>e.type!=="sale")}),/same-visit manual sale/);
+  assert.throws(()=>createSave({...paid,shopDebts:[{heroId,outstandingGold:1}]}),/shopDebts/);
+  const old=structuredClone(createSave(paid)) as any;
+  old.simulationVersion=52;old.payload.simulationVersion=52;
+  assert.throws(()=>parseSave(JSON.stringify(old)),/incompatible/);
 });

@@ -1,6 +1,7 @@
 import {currentShopVisitEvents,shopVisitSuffix} from "./npcVisitors.ts";
 import { ITEMS, type ItemId } from "./economy.ts";
 import {equipOwnedGear} from "./gearCatalog.ts";
+import {checkoutDebtRepayment} from "./shopCredit.ts";
 import type { GameState, WorldEvent } from "./gameState.ts";
 import { forecastShoppingIntents, type ShoppingInterest } from "./shopperIntents.ts";
 
@@ -211,7 +212,7 @@ export function returnUnpaidCartsAtClose(state:GameState):GameState {
 export function payReservedShopCart(state:GameState,heroId:string,perfectTiming=false,employeeName?:string):CartActionResult {
   const cart=state.shopCarts.find(entry=>entry.heroId===heroId);
   const hero=state.adventurers.find(entry=>entry.id===heroId);
-  if(!cart||!hero||hero.status!=="at-shop"||cart.day!==state.day||
+  if(!cart||!hero||hero.status!=="at-shop"||hero.health<=0||cart.day!==state.day||
       alreadyPaid(state,heroId))
     return failed(state,"This customer has no payable cart.");
   const total=cartTotal(cart);
@@ -245,17 +246,29 @@ export function payReservedShopCart(state:GameState,heroId:string,perfectTiming=
   const revenue=paid.shopEconomy.dailySales.revenue+tip;
   if(!Number.isSafeInteger(balance)||!Number.isSafeInteger(revenue))
     return failed(state,"This checkout exceeds safe economy limits.");
+  const repaid=checkoutDebtRepayment(state,heroId,hero.gold-total-tip,balance);
+  const outstanding=state.shopDebts.find(d=>d.heroId===heroId)?.outstandingGold??0;
+  const repaymentEvent:WorldEvent|null=repaid>0?{
+    id:"day-"+state.day+":"+heroId+":debt-repayment"+visit,
+    type:"debt-repayment",day:state.day,adventurerId:heroId,repaidGold:repaid,
+    message:hero.name+" repaid "+repaid+"g of principal; "+(outstanding-repaid)+"g remains."+
+      (employeeName?" Served by "+employeeName+".":""),
+  }:null;
+  if(repaymentEvent&&state.events.some(e=>e.id===repaymentEvent.id))
+    return failed(state,"This customer already repaid debt during this visit.");
   return {
     state:{...paid,
-      adventurers:tip>0?paid.adventurers.map(person=>person.id===heroId
-        ? {...person,gold:person.gold-tip}:person):paid.adventurers,
-      shopEconomy:tip>0?{...paid.shopEconomy,
-        balance,
+      adventurers:tip+repaid>0?paid.adventurers.map(person=>person.id===heroId
+        ? {...person,gold:person.gold-tip-repaid}:person):paid.adventurers,
+      shopEconomy:tip+repaid>0?{...paid.shopEconomy,
+        balance:balance+repaid,
         dailySales:{...paid.shopEconomy.dailySales,
           revenue}}:paid.shopEconomy,
+      shopDebts:repaid>0?paid.shopDebts.flatMap(debt=>debt.heroId!==heroId?[debt]:
+        outstanding===repaid?[]:[{...debt,outstandingGold:outstanding-repaid}]):paid.shopDebts,
       shopCarts:state.shopCarts.filter(entry=>entry.heroId!==heroId),
-      events:[...state.events,...events,...(tipEvent?[tipEvent]:[])]},
+      events:[...state.events,...events,...(tipEvent?[tipEvent]:[]),...(repaymentEvent?[repaymentEvent]:[])]},
     message:hero.name+" paid "+total+"g"+(tip?" + "+tip+"g tip":"")+
-      " for "+cart.lines.length+" line(s).",
+      " for "+cart.lines.length+" line(s)."+(repaid?" Repaid "+repaid+"g of debt.":""),
   };
 }

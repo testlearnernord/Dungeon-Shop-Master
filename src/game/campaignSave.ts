@@ -99,7 +99,7 @@ function unique(value: string | number, seen: Set<string | number>, path: string
 const itemIds = ITEMS.map((item) => item.id);
 const eventTypes = [
   "welcome", "day-started", "shop-arrival", "shop-stay", "shop-departure", "shop-walkout",
-  "influx", "sale", "tip", "healed", "shop-credit",
+  "influx", "sale", "tip", "healed", "shop-credit", "debt-repayment",
   "dungeon-live","hero-death-signal",
   "temporary-party-join","temporary-party-leave","hero-buyback","discovery-buyback",
 ] as const;
@@ -1489,7 +1489,7 @@ function validateState(value: unknown): asserts value is GameState {
     const event = object(value, path, ["id", "type", "day", "message"],
       ["adventurerId", "worldTick", "reportedZone", "dungeonHighlight", "shopReason", "itemId", "quantity", "revenue", "cost",
         "partyBossReplay", "dungeonReplay",
-        "dungeonGoal", "floorAction", "saleChannel", "debtGold"]);
+        "dungeonGoal", "floorAction", "saleChannel", "debtGold", "repaidGold"]);
     choice(event.type, eventTypes, `${path}.type`);
     const eventDay = integer(event.day, `${path}.day`, lastDay, day);
     if(event.worldTick!==undefined){
@@ -1563,11 +1563,11 @@ function validateState(value: unknown): asserts value is GameState {
     }
     const visit=visitSuffixes.get(visitor)??"";
     let suffix = event.type === "day-started" ? "started" : event.type;
-    if(event.type==="shop-walkout"||event.type==="shop-credit"||event.type==="tip")suffix+=visit;
+    if(event.type==="shop-walkout"||event.type==="shop-credit"||event.type==="tip"||event.type==="debt-repayment")suffix+=visit;
     if(event.type==="healed"&&event.worldTick!==undefined)suffix+=":"+event.worldTick;
     if(event.type==="shop-departure"){visitClosed.add(visitor);visitRevenue.delete(visitor);}
     if(visitClosed.has(visitor)&&(event.type==="shop-walkout"||
-      event.type==="shop-credit"||event.type==="tip"||
+      event.type==="shop-credit"||event.type==="tip"||event.type==="debt-repayment"||
       (event.type==="sale"&&event.saleChannel==="manual")))
       fail(path+".id","requires a new arrival after the prior physical departure");
     if(event.type==="hero-buyback"){
@@ -1646,6 +1646,12 @@ function validateState(value: unknown): asserts value is GameState {
       if(manualRevenue===0)fail(`${path}.type`,"tip requires a same-day manual sale");
       if((event.revenue as number)>Math.floor(manualRevenue/10))
         fail(`${path}.revenue`,"must not exceed 10% of same-day manual sales");
+    }
+    if(event.type==="debt-repayment"){
+      allowed.push("repaidGold");
+      integer(event.repaidGold,path+".repaidGold",1);
+      if(!(visitRevenue.get(visitor)!>0)||signaledDeaths.has(visitor))
+        fail(path+".type","repayment requires a living hero's same-visit manual sale");
     }
     if (event.type === "shop-credit") {
       allowed.push("itemId","quantity","debtGold");
@@ -1726,17 +1732,20 @@ function validateState(value: unknown): asserts value is GameState {
     const balances=new Map<string,number>();
     for(const raw of array(state.events,"payload.events")){
       const event=raw as RecordValue;
-      if(event.type!=="shop-credit")continue;
+      if(event.type!=="shop-credit"&&event.type!=="debt-repayment")continue;
       const id=event.adventurerId as string;
-      const total=(balances.get(id)??0)+(event.debtGold as number);
-      if(!Number.isSafeInteger(total))fail("payload.events","credit total is unsafe");
-      balances.set(id,total);
+      const prior=balances.get(id)??0;
+      const total=event.type==="shop-credit"?prior+(event.debtGold as number):
+        prior-(event.repaidGold as number);
+      if(!Number.isSafeInteger(total)||total<0)
+        fail("payload.events","credit and repayment history exceeds outstanding principal or safe limits");
+      if(total===0)balances.delete(id);else balances.set(id,total);
     }
     const owed=new Map((state.shopDebts as RecordValue[]).map(entry=>[
       entry.heroId as string,entry.outstandingGold as number]));
     if(balances.size!==owed.size ||
        [...balances].some(([id,total])=>owed.get(id)!==total))
-      fail("payload.shopDebts","must agree with all credit events");
+      fail("payload.shopDebts","must agree with all credit and repayment events");
   }
   {
     const manualPaid=manuallyPaidVisitors(state.events as GameState["events"],day);
