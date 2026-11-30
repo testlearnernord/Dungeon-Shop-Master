@@ -87,8 +87,7 @@ test("ledger never redirects a historical echo to a live or unrelated fight",()=
   const state=createGameState(7351);
   const target={kind:"recorded-fight",eventId:"tape",featureId:"site",siteCycle:2} as const;
   const tape={id:"tape",day:1,type:"dungeon-live",message:"Recorded victory",
-    dungeonReplay:{encounters:[{featureId:"site",siteCycle:2,combat:{outcome:"heroes",frames:[{t:0}]}}]}}
-    as unknown as typeof state.events[number];
+    dungeonReplay:{encounters:[{featureId:"site",siteCycle:2,combat:{outcome:"heroes",frames:[{t:0}]}}]}} as unknown as typeof state.events[number];
   const recorded={...state,events:[...state.events,tape]};
   assert.deepEqual(sleepEchoReplayTarget(recorded,target),target);
   assert.equal(sleepEchoReplayTarget(state,target),null);
