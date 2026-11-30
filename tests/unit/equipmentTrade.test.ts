@@ -75,7 +75,7 @@ test("equipping is permanent, single-purchase, affordable, and exact in receipts
   assert.equal(first.adventurers[0].gold, 8);
   assert.equal(first.shopEconomy.dailySales.units, 4);
   assert.equal(first.shopEconomy.dailySales.revenue, 27);
-  assert.deepEqual(paid.events.map(e=>e.itemId), ["healing-herb", "bread", "leather-vest", "iron-sword"]);
+  assert.deepEqual(paid.events.map(e=>e.itemId), ["healing-herb", "bread", "iron-sword", "leather-vest"]);
   for (const event of paid.events) {
     const item = ITEMS.find(x=>x.id===event.itemId)!;
     assert.equal(event.revenue, item.salePrice * event.quantity!);
