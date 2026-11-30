@@ -155,6 +155,62 @@ test("measure one full day of actual black-screen sleep without skipping world t
   await expect(rows).toHaveCount(ids.length);
   expect(await rows.evaluateAll(nodes=>nodes.map(node=>(node as HTMLElement).dataset.echoId))).toEqual(ids);
   const displayed=await rows.allTextContents();
+  // This fresh deterministic campaign must provide a genuine historical
+  // recording. Resolve against the durable dawn checkpoint, not a fixture
+  // tape or a guessed encounter. Prefer an ordinary recorded victory.
+  const link=await page.evaluate(async()=>{
+    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    const {sleepEchoReplayTarget}=await import("/Dungeon-Shop-Master/src/ledgerSleepEchoes.ts");
+    const {findCommittedDeathFootage}=await import("/Dungeon-Shop-Master/src/game/deathFootage.ts");
+    const state=await new CampaignStorage().loadGame();
+    const recap=(window as Window&{__shopTestSleepEchoRecap:()=>import("../src/game/sleepEchoCapture.ts").SleepEchoRecap}).__shopTestSleepEchoRecap();
+    if(!state)return null;
+    const available=recap.echoes.filter(e=>sleepEchoReplayTarget(state,e.entry.target));
+    const selected=available.find(e=>e.entry.target.kind==="recorded-fight")??available[0];
+    if(!selected)return null;
+    const target=selected.entry.target;
+    const tape=target.kind==="death-footage"?findCommittedDeathFootage(state,target.heroId,target.signalId):target;
+    return {echoId:selected.entry.id,tape};
+  });
+  expect(link,"Deterministic campaign must exercise a real recording link").not.toBeNull();
+  const button=rows.filter({has:page.locator(".ledger-echo-watch")});
+  expect(await button.count()).toBeGreaterThan(0);
+  const watch=rows.locator(".ledger-echo-watch");
+  const rowIds=await rows.evaluateAll(nodes=>nodes.filter(node=>node.querySelector(".ledger-echo-watch"))
+    .map(node=>(node as HTMLElement).dataset.echoId));
+  const linkIndex=rowIds.indexOf(link!.echoId);
+  expect(linkIndex).toBeGreaterThanOrEqual(0);
+  // Release the test's global pause: the real ledger and replay locks must
+  // keep world time frozen without the E2E pause masking a regression.
+  await page.evaluate(()=>(window as Window&{__shopTestPauseWorld:(paused:boolean)=>void}).__shopTestPauseWorld(false));
+  const beforeWatch=await snapshot();
+  await watch.nth(linkIndex).click();
+  await expect(page.locator("#merchant-ledger")).not.toBeVisible();
+  await expect(page.locator("#dungeon-hud")).toBeVisible();
+  if(link!.tape.kind==="recorded-fight"||link!.tape.kind==="expedition-recording"){
+    await expect(page.locator("#dungeon-replay-select")).toHaveValue(link!.tape.eventId);
+  }else if(link!.tape.kind==="party-boss-recording"){
+    await expect(page.locator("#dungeon-mode-description")).toContainText("ARCHIVED FLOOR 10");
+  }else throw Error("Historical link resolved to a non-recording target");
+  if(link!.tape.kind==="recorded-fight"){
+    await expect(page.locator("#dungeon-return-from-combat")).toBeVisible();
+  }
+  // Allow enough real time for many 50ms world slices. A paused snapshot
+  // observed only immediately after the click is not a meaningful guard.
+  await page.waitForTimeout(1000);
+  expect(await snapshot()).toEqual(beforeWatch);
+  if(await page.locator("#dungeon-return-from-combat").isVisible())
+    await page.locator("#dungeon-return-from-combat").click();
+  if(await page.locator("#dungeon-hud").isVisible())
+    await page.locator("#close-dungeon").click();
+  await expect(page.locator("#merchant-ledger")).toBeVisible({timeout:15000});
+  await expect(page.locator("#ledger-heading")).toHaveText("While You Were Sleeping");
+  await expect(watch.nth(linkIndex)).toBeFocused();
+  expect(await rows.allTextContents()).toEqual(displayed);
+  expect(await snapshot()).toEqual(beforeWatch);
+  expect(await page.locator(".world-feed-toast").evaluateAll(nodes=>nodes.map(node=>(node as HTMLElement).dataset.feedId))
+    .then(active=>active.some(id=>id!==undefined&&ids.includes(id)))).toBe(false);
+  await page.evaluate(()=>(window as Window&{__shopTestPauseWorld:(paused:boolean)=>void}).__shopTestPauseWorld(true));
   await page.reload();
   await expect(page.locator("#merchant-ledger")).toBeVisible({timeout:30000});
   await expect(page.locator("#ledger-heading")).toHaveText("While You Were Sleeping");
