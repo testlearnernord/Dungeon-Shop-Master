@@ -168,8 +168,30 @@ test("table approach and departure synchronize the new ambient pair in both dire
     HTMLMediaElement.prototype.pause=function(){(this as Media).__paused=true;};
   });
   await page.goto("./?e2e-pause-world");
-  await expect(page.locator("#day")).toHaveText("Day 1");
-  await page.locator(".music-heading").click();
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  // Prewarm scene diagnostics before unlocking media. Vite's one-time
+  // dependency optimization can reload the page; no gesture or playback
+  // assertion should straddle that navigation.
+  for(let attempt=0;attempt<3;attempt++){
+    try{
+      await page.evaluate(async()=>{
+        (await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtBlueprintFloor();
+      });
+      break;
+    }catch(error){
+      if(attempt===2)throw error;
+      await page.waitForLoadState("domcontentloaded");
+      await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+    }
+  }
+  await expect(page.locator("#music-track")).toHaveText("Behind the Fifth Door – Quiet Hours");
+  // Exercise an explicit stop/start on the initialized controller rather
+  // than relying on a global first-pointerdown racing async boot.
+  const toggle=page.locator("#music-toggle");
+  await expect(toggle).toHaveText("Mute");
+  await toggle.click();
+  await expect(toggle).toHaveText("Unmute");
+  await toggle.click();
   const shop=page.locator("#music-shop-audio"),dungeon=page.locator("#music-dungeon-audio");
   await expect(page.locator("#music-status")).toHaveText("Playing");
   await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);

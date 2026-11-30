@@ -18,7 +18,8 @@ function prepared(role:AdventurerState["role"],gold:number,healthFraction=1):
     gold,status:"at-shop" as const,floor:"shop" as const,
     inventory:{...original.inventory,bread:0,healing:0},
     equipment:{weapon:null,armor:null}};
-  const items=["iron-sword","leather-vest","bread","healing-herb"] as const;
+  const weapon=role==="tank"?"iron-sword":role==="DPS"?"spear":"staff";
+  const items=[weapon,"leather-vest","bread","healing-herb"] as const;
   const state:GameState={...initial,
     adventurers:initial.adventurers.map(h=>h.id===hero.id?hero:h),
     shopEconomy:{...initial.shopEconomy,
@@ -29,16 +30,16 @@ function prepared(role:AdventurerState["role"],gold:number,healthFraction=1):
   return {state,heroId:hero.id};
 }
 
-test("a healthy DPS buys a real sword with 9g instead of spending the budget on bread",()=>{
+test("a healthy DPS buys a real spear with 9g instead of spending the budget on bread",()=>{
   const {state,heroId}=prepared("DPS",9);
   const before=structuredClone(state);
   const plan=forecastShoppingIntents(state).get(heroId)!;
-  assert.deepEqual(plan.items.map(item=>item.itemId),["iron-sword"]);
+  assert.deepEqual(plan.items.map(item=>item.itemId),["spear"]);
   assert.equal(plan.total,9);
   assert.deepEqual(state,before,"A purchase forecast may not change physical stock");
   const checkout=payWantedItems(state,heroId);
   const hero=checkout.state.adventurers.find(h=>h.id===heroId)!;
-  assert.equal(hero.equipment.weapon,"Iron Sword");
+  assert.equal(hero.equipment.weapon,"Spear");
   assert.equal(hero.inventory.bread,0);
   assert.equal(hero.gold,0);
   assert.equal(checkout.state.shopEconomy.balance,
@@ -48,17 +49,20 @@ test("a healthy DPS buys a real sword with 9g instead of spending the budget on 
 });
 
 test("an equipped tank first protects itself with armor, not excess bread",()=>{
-  const {state,heroId}=prepared("tank",8);
+  const preparedTank=prepared("tank",8);
+  const {heroId}=preparedTank;
+  const state:GameState={...preparedTank.state,adventurers:preparedTank.state.adventurers.map(h=>h.id===heroId?
+    {...h,equipment:{weapon:"Iron Sword",armor:null}}:h)};
   const plan=forecastShoppingIntents(state).get(heroId)!;
   assert.deepEqual(preferredShopItemOrder(state.adventurers[0]),
-    ["leather-vest","iron-sword","bread","healing-herb"]);
+    ["forged-sword-shield","iron-sword","ghoul-leather-vest","leather-vest","bread","healing-herb"]);
   assert.deepEqual(plan.items.map(line=>line.itemId),["leather-vest"]);
   const purchased=payWantedItems(state,heroId).state.adventurers[0];
   assert.equal(purchased.equipment.armor,"Leather Vest");
   assert.equal(purchased.inventory.bread,0);
 });
 
-test("a gravely injured DPS buys actual treatment before a sword, without free healing",()=>{
+test("a gravely injured DPS buys actual treatment before a spear, without free healing",()=>{
   const {state,heroId}=prepared("DPS",9,0.40);
   const plan=forecastShoppingIntents(state).get(heroId)!;
   assert.deepEqual(plan.items.map(line=>line.itemId),["healing-herb"]);
@@ -83,14 +87,14 @@ test("scarcity asks Galvik for essentials first, then class gear when supplies a
     h.id===heroId?{...h,inventory:{...h.inventory,bread:2,healing:1}}:h)};
   const gearRequest=forecastShoppingIntents(supplied).get(heroId)!;
   assert.equal(gearRequest.reason,"unavailable");
-  assert.equal(gearRequest.wantedItemId,"iron-sword");
+  assert.equal(gearRequest.wantedItemId,"spear");
 });
 
 test("physical held-cart reservation honors changing needs and balances without rerolling",()=>{
   const {state,heroId}=prepared("DPS",25);
   const snapshot=structuredClone(state);
   const first=forecastShoppingIntents(state).get(heroId)!;
-  assert.equal(first.items[0].itemId,"iron-sword");
+  assert.equal(first.items[0].itemId,"spear");
   let current=state;
   for(const item of first.items){
     const next=pickUpShopItem(current,heroId,item.slotId).state;
