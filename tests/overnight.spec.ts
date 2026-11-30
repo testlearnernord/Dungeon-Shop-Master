@@ -1,7 +1,8 @@
 import {expect,test} from "@playwright/test";
 
-for(const remaining of [160,30]){
+for(const remaining of [160,60,30]){
 test(remaining===160?"real bed sleep interleaves world, shopper and worker steps behind the black screen":
+  remaining===60?"sale on the first dawn tick belongs only to the new day's accounts":
   "real staffed checkout survives dawn and reload without restarting its service timer",async({page})=>{
   test.setTimeout(120000);
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
@@ -83,6 +84,22 @@ test(remaining===160?"real bed sleep interleaves world, shopper and worker steps
       balance:fixture.balance+fixture.total,gold:100-fixture.total,tips:0,carts:0});
     expect(saved.sales).toHaveLength(1);
     expect(saved.sales?.[0]).toMatchObject({day:1,revenue:fixture.total,message:expect.stringContaining("Served by Tettel.")});
+  }else if(remaining===60){
+    expect(saved).toMatchObject({day:2,tick:28800,dayStarts:1,
+      balance:fixture.balance+fixture.total,gold:100-fixture.total,tips:0,carts:0,
+      dailySales:{revenue:fixture.total}});
+    expect(saved.sales).toHaveLength(1);
+    expect(saved.sales?.[0]).toMatchObject({day:2,revenue:fixture.total,message:expect.stringContaining("Served by Tettel.")});
+    const dawnGold=page.locator(".ledger-metric").filter({hasText:"GOLD AT DAWN"}).locator(".ledger-metric-value");
+    const previousGold=new Intl.NumberFormat("en-US").format(fixture.balance)+"g";
+    await expect(dawnGold).toHaveText(previousGold);
+    await page.locator("#ledger-next").click();
+    await expect(page.locator("#ledger-page-content")).toContainText("No receipts were posted");
+    await page.reload();
+    await expect(page.locator("#merchant-ledger")).toBeVisible({timeout:30000});
+    await expect(page.locator("#ledger-page-content")).toContainText("No receipts were posted");
+    await page.locator("#ledger-chapters button").first().click();
+    await expect(dawnGold).toHaveText(previousGold);
   }else{
     expect(saved).toMatchObject({day:2,tick:28800,dayStarts:1,
       balance:fixture.balance,gold:100,tips:0,carts:1,sales:[]});
