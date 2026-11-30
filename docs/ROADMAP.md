@@ -1,6 +1,6 @@
-# Active roadmap — Alpha v53
+# Active roadmap — Alpha v54
 
-> Current contract: Alpha v53 (Room-first Dungeon, first discovery, timed remains recovery and used-equipment commerce). See [Dungeon Reforged](DUNGEON_REFORGED.md) for the matched geometry and campaign comparison, followed by visual acceptance. The displayed release is V.005 ALPHA; the strict save schema remains v53. This is the active backlog, not a numbered PR sequence. Completed features and old experiments are not tasks. Use [Architecture](ARCHITECTURE.md) for current runtime and [Prior v48 evidence](ALPHA_V48_ACCEPTANCE.md) for evidence.
+> Current contract: Alpha v54 (Room-first Dungeon, first discovery, timed remains recovery and used-equipment commerce). See [Dungeon Reforged](DUNGEON_REFORGED.md) for the matched geometry and campaign comparison, followed by visual acceptance. The displayed release is V.005 ALPHA; the strict save schema remains v54. This is the active backlog, not a numbered PR sequence. Completed features and old experiments are not tasks. Use [Architecture](ARCHITECTURE.md) for current runtime and [Prior v48 evidence](ALPHA_V48_ACCEPTANCE.md) for evidence.
 
 ## P0 / P1 — owner-approved continuation
 
@@ -15,7 +15,7 @@
 
 - Play ten actual Galvik days; verify merchant choice, meaningful sales, shortages, credit, automatic chest intake before shopping, open/closed and insufficient funds behavior, forge-to-shelf-to-paid-sale, repeat visits and real recovery/return.
 - Verify LIVE direct entry from World Echoes and map, ordinary/boss score cue, animations, camera controls, replays and real-device FPS. Inspect the final #374 presentation changes.
-- Check fresh Alpha v53 Save/Load, current visit identity, real portal/bed/cellar clearance and cross-day encounter continuity. File reproducible bugs instead of restarting general balance research.
+- Check fresh Alpha v54 Save/Load, current visit identity, real portal/bed/cellar clearance and cross-day encounter continuity. File reproducible bugs instead of restarting general balance research.
 
 The completed two pre-chest v40 200-day Forge campaigns reached and beat Floor 10; the controlled matrix confirms T2 leverage. The owner waived waiting for the four remaining 100-day jobs. Do not restart blanket long-run audits without a specific regression or owner request. No further balance adjustment is assumed. The v41 economy and v42 movement cadence have changed; historical audit figures do not validate the new pacing. The matched v42 ten-day Forge comparison ran successfully; it is a single-seed diagnostic, not proof of final balance.
 
@@ -57,7 +57,7 @@ Verified CI: [#403 CI](https://github.com/testlearnernord/Dungeon-Shop-Master/ac
 
 | Priority | Finding / evidence | Next verification |
 | --- | --- | --- |
-| P0 partially mitigated (#407) | Bedtime fast-forwards dungeon events without physical shop callbacks; employee service claims are now cleared at closure while cargo and position survive. | Check remaining cart, off-duty hero and cross-day encounter cases. |
+| P0 addressed (#414–415) | Real black-screen shared ticks, continuous visits, reservations and worker service; cross-dawn checkout and reload verified. | Measure full-day sleep performance and verify exact-dawn ledger cutoff. |
 | P0 mitigated (#405) | Historical risk: discovery regeneration blocked by abandoned remains. Now later real chest generation may replace a dead carrier after twelve days unless a search is active. | Validate actual end-to-end recovery, purchase and expansion in manual play. |
 | P0 risk | `combatProgress.ts` refreshes its 30-second watchdog on positive hit/heal/landing/lava cues, even without net combat progress. Frame storage is bounded by `combatRecording.ts`, not cue history. | Target a stable healing/damage cycle; measure encounter duration, actual progress and saved cue size. Do not restore an arbitrary fight cap. |
 | P1 initial slice | Physical checkout now records voluntary principal repayments above a provisional supply reserve. | Verify actual frequency, partial/full settlement, manual UI and long-term credit effects before tuning. |

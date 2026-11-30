@@ -5,7 +5,7 @@ import {useHealingSupplies} from "../../src/game/adventurers.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 import {walkOutWithoutPurchase} from "../../src/game/shopWalkout.ts";
-import {scheduleShopVisit} from "../../src/game/shopArrivals.ts";
+import {lastWorldTickOfDay} from "../../src/game/worldClock.ts";
 import {completeObservedShopExit,postShopRecoveryTicks}
   from "../../src/game/shopRotation.ts";
 import {generateExpeditionLayout} from "../../src/game/dungeonLayout.ts";
@@ -110,18 +110,20 @@ test("recovery across midnight neither heals early nor restarts the saved deadli
   assert.deepEqual(parseSave(JSON.stringify(createSave(live.state))),live.state);
 });
 
-test("live night schedule does not invent a physical departure for a paid or unresolved shopper",()=>{
-  const base=createGameState(7351);
-  const hero=base.adventurers.find(h=>h.status==="at-shop")!;
-  const staying={...hero,shopStayDays:1};
-  const next=scheduleShopVisit(staying,2,100,true,true);
-  assert.equal(next.adventurer.status,"departing");
-  assert.equal(next.adventurer.floor,"shop");
-  assert.deepEqual(next.events,[],"the real exit receives its own ticked event");
-  assert.equal(next.rngState,100);
-  const old=scheduleShopVisit(staying,2,100,true);
-  assert.equal(old.adventurer.status,"returning",
-    "isolated old bedtime fixtures retain their separate legacy flow");
+test("a physical departure remains in progress across midnight until the real gate crossing",()=>{
+  const {state,hero}=exitFixture();
+  const store=new GameStore(state);
+  store.advanceWorldTime(lastWorldTickOfDay(1));
+  const before=store.state.adventurers.find(h=>h.id===hero.id)!;
+  assert.equal(before.status,"departing");
+  store.endDay();
+  assert.deepEqual(store.state.adventurers.find(h=>h.id===hero.id),before);
+  assert.equal(store.state.events.filter(e=>e.type==="shop-departure"&&e.adventurerId===hero.id).length,0);
+  assert(store.completePhysicalShopExit(hero.id,13));
+  assert.equal(store.state.events.filter(e=>e.type==="shop-departure"&&e.adventurerId===hero.id).length,1);
+  assert.equal(store.state.adventurers.find(h=>h.id===hero.id)?.status,"off-duty");
+  assert.deepEqual(parseSave(JSON.stringify(createSave(store.state))),store.state);
+
 });
 
 test("severe injury spends additional owned doses on later recovery ticks, not on the same tick",()=>{

@@ -102,11 +102,3 @@ export function commitShopRequestEvent(state:GameState,event:ScheduledWorldEvent
     ?walkOutWithoutPurchase(remaining,request.heroId,request.reason):remaining;
 }
 
-/** The shop closes without carrying physical petitions into the next day.
- * Future visitor notifications for an obsolete visit cannot fire after sleep.
- */
-export function closeShopRequests(state:GameState):GameState {
-  let next=state;
-  for(const request of state.shopRequests)next=withoutRequest(next,request.heroId);
-  return next;
-}
