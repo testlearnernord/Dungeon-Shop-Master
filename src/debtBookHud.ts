@@ -26,11 +26,12 @@ export function setupDebtBookHud(
     <div class="debt-book-tools"><label for="debt-book-filter">Accounts</label>
       <select id="debt-book-filter">
         <option value="all">All outstanding</option>
+        <option value="settled">Settled accounts</option>
         <option value="living">Living debtors</option>
         <option value="dead">Fallen debtors</option>
       </select></div>
     <div id="debt-book-entries" class="debt-book-entries"></div>
-    <p class="debt-book-footnote">Credit is not payment. Gold enters the till only when a debt is actually settled. Repayments are not available yet.</p>
+    <p class="debt-book-footnote">Credit is not payment. Gold enters the till only when a debt is actually settled. Living debtors may repay principal after a paid basket while keeping a supply reserve.</p>
   </div>`;
   document.body.append(dialog);
   const totals=dialog.querySelector<HTMLElement>("#debt-book-totals")!;
@@ -53,22 +54,28 @@ export function setupDebtBookHud(
       const detail=document.createElement("small");detail.textContent=caption;
       block.append(label,amount,detail);return block;
     };
+    const accountHistory=state.events.filter(e=>e.type==="shop-credit"||e.type==="debt-repayment");
+    const recovered=accountHistory.reduce((sum,e)=>sum+(e.repaidGold??0),0);
     totals.replaceChildren(
       summary("Outstanding",money(total),"Recorded obligations, not gold"),
       summary("Debtors",String(state.shopDebts.length),"Unique heroes"),
       summary("Fallen",money(badDebt),dead.length+" uncollectable for now"),
+      summary("Repaid",money(recovered),"Principal actually received"),
     );
-    const filtered=state.shopDebts
-      .filter(debt=>filter.value==="all"||
-        (filter.value==="dead")===(heroes.get(debt.heroId)?.status==="dead"))
+    const accounts=[...new Set(accountHistory.map(e=>e.adventurerId!))].map(heroId=>
+      ({heroId,outstandingGold:state.shopDebts.find(d=>d.heroId===heroId)?.outstandingGold??0}));
+    const filtered=accounts
+      .filter(debt=>filter.value==="settled"?debt.outstandingGold===0:
+        debt.outstandingGold>0&&(filter.value==="all"||
+        (filter.value==="dead")===(heroes.get(debt.heroId)?.status==="dead")))
       .slice().sort((a,b)=>b.outstandingGold-a.outstandingGold||a.heroId.localeCompare(b.heroId));
     entries.replaceChildren();
     if(!filtered.length){
       const blank=document.createElement("p");
       blank.className="debt-book-empty";
-      blank.textContent=state.shopDebts.length===0
+      blank.textContent=accounts.length===0
         ?"No debts entered. Galvik is either rich or insufficiently gullible."
-        :"No debtors match this page.";
+        :"No accounts match this page.";
       entries.append(blank);return;
     }
     for(const debt of filtered){
@@ -81,22 +88,24 @@ export function setupDebtBookHud(
       display.textContent=displayNames.get(debt.heroId)??hero?.name??debt.heroId;
       const condition=document.createElement("small");
       const isDead=hero?.status==="dead";
-      condition.textContent=isDead?"FALLEN · DEBT UNPAID":"ACTIVE · DEBT UNPAID";
-      condition.className=isDead?"debt-book-dead":"";
+      condition.textContent=debt.outstandingGold===0?"SETTLED":
+        isDead?"FALLEN · DEBT UNPAID":"ACTIVE · DEBT UNPAID";
+      condition.className=isDead&&debt.outstandingGold>0?"debt-book-dead":"";
       identity.append(display,condition);
       const balance=document.createElement("b");balance.textContent=money(debt.outstandingGold);balance.prepend(goldIcon());
       heading.append(identity,balance);
       section.append(heading);
       const history=document.createElement("ol");
-      const creditEvents=state.events.filter(event=>
-        event.type==="shop-credit"&&event.adventurerId===debt.heroId);
+      const creditEvents=accountHistory.filter(event=>event.adventurerId===debt.heroId);
       for(const event of creditEvents){
         const item=ITEMS.find(product=>product.id===event.itemId);
         const line=document.createElement("li");
         const detail=document.createElement("span");
-        detail.textContent="Day "+event.day+" · "+(item?.name??event.itemId??"Supplies")+
-          " ×"+(event.quantity??1);
-        const cost=document.createElement("strong");cost.textContent=money(event.debtGold??0);cost.prepend(goldIcon());
+        const repayment=event.type==="debt-repayment";
+        detail.textContent="Day "+event.day+" · "+(repayment?"Principal repaid":
+          (item?.name??event.itemId??"Supplies")+" ×"+(event.quantity??1));
+        const cost=document.createElement("strong");cost.textContent=(repayment?"−":"+")+
+          money(repayment?event.repaidGold??0:event.debtGold??0);cost.prepend(goldIcon());
         line.append(item?itemIcon(item.id,"ui-item-icon"):uiIcon("receipt"),detail,cost);
         history.append(line);
       }

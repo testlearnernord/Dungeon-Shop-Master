@@ -1,6 +1,6 @@
 # Dungeon Shop Master — living Game Bible
 
-> Current contract: Alpha v52 (Room-first Dungeon and first discovery). Current design and lore; [Architecture](ARCHITECTURE.md) and [Roadmap](ROADMAP.md) distinguish implementation and acceptance.
+> Current contract: Alpha v53 (Room-first Dungeon and first discovery). Current design and lore; [Architecture](ARCHITECTURE.md) and [Roadmap](ROADMAP.md) distinguish implementation and acceptance.
 
 Ordinary chambers have deterministic presentation themes: pillared hall, burial crypt, treasure vault, guardroom and eligible deep forgotten workshop. Vault chests contain two or three ordinary goods, and eligible deep Forgotten Workshops contain existing forge salvage. All rewards come from genuine physical site contact and existing party ownership. Crypt chests replace mana slots with herbs and guardrooms replace those slots with T1 gear; all chest weapon slots can yield any existing starter class weapon. The campaign-unique Surveyor's Plan is a deep treasure discovery, carried and sold to Galvik for 12 gold, enabling shop expansion tiers 2 and 3. If the carrier dies with ordinary-floor remains, physical recovery has priority for twelve game days after death and during any active exclusive search. After the grace window, a genuine later-generation opening of the canonical source chest can transfer the single discovery to a new living finder; the old body cannot produce a duplicate. Other future discoveries remain open.
 
@@ -19,7 +19,7 @@ Ordinary chambers have deterministic presentation themes: pillared hall, burial 
 
 ## 2. Implemented now
 
-**Release status:** Alpha v52 candidate campaign schema; V.005 ALPHA is the displayed title and HUD label. No final release or manual acceptance claim.
+**Release status:** Alpha v53 candidate campaign schema; V.005 ALPHA is the displayed title and HUD label. No final release or manual acceptance claim.
 
 | System | Implementation status |
 | --- | --- |
@@ -65,7 +65,7 @@ The [Living Dungeon design](THE_LIVING_DUNGEON.md) supplies the deeper current c
 - **IMPLEMENTED core:** from any ordinary floor an upward/return choice may lead by physically connected, saved backtracking and timed portal transit to Galvik's shop. This is an expedition abort, not a free teleport; actual 3D crossing/reentry still requires playtesting.
 - Returning customers recover outside both shop and dungeon for an initial **20–240 unpaused seconds** (initial tuning), then resume at their remembered floor entrance. Checkout, credit and walkout eligibility follow the current actual shop visit.
 - Common opponents, traps and chests refresh on saved intervals across ordinary Floors 1–9; unique boss victories and persistent discoveries do not respawn as common loot.
-- **IMPLEMENTED gate:** ordinary Floors 1–9 lead to the **Floor-10 Cave Troll**, which requires a real saved Temporary Party of two or three independently ready heroes. They evaluate actual preparation and reach the lower stair together; the merchant has no permission action. Alpha v52 is the only supported campaign schema. Reject v51 and earlier explicitly; no migration or legacy adapter. Current-format Save/Load must be deterministic. Authored variety and manual gameplay acceptance remain open.
+- **IMPLEMENTED gate:** ordinary Floors 1–9 lead to the **Floor-10 Cave Troll**, which requires a real saved Temporary Party of two or three independently ready heroes. They evaluate actual preparation and reach the lower stair together; the merchant has no permission action. Alpha v53 is the only supported campaign schema. Reject v52 and earlier explicitly; no migration or legacy adapter. Current-format Save/Load must be deterministic. Authored variety and manual gameplay acceptance remain open.
 - Full 100-floor progression is a long-range fiction/ambition, **not** a claim of implemented, promised or budgeted launch content.
 
 ## 5. Galvik and the story

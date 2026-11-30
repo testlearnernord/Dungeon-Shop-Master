@@ -11,7 +11,7 @@
 #debt-book-dialog button,#debt-book-dialog select{border:1px solid #8e7550;border-radius:4px;padding:8px;background:#ebd7ab;color:#3c2b20}
 #debt-book-dialog button{cursor:pointer;font-weight:700}
 #debt-book-dialog button:focus-visible,#debt-book-dialog select:focus-visible{outline:3px solid #806334}
-#debt-book-dialog .debt-book-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:18px 0}
+#debt-book-dialog .debt-book-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:18px 0}
 #debt-book-dialog .debt-book-totals>div{display:flex;flex-direction:column;gap:4px}
 #debt-book-dialog .debt-book-totals span{font:700 10px system-ui;text-transform:uppercase;letter-spacing:.08em}
 #debt-book-dialog .debt-book-totals strong{font:bold 26px Georgia,serif;color:#63351e}

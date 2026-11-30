@@ -20,6 +20,8 @@ export interface LedgerSummary {
   readonly newCreditGold: number;
   readonly outstandingCreditGold: number;
   readonly credits: readonly WorldEvent[];
+  readonly repayments: readonly WorldEvent[];
+  readonly repaidCreditGold: number;
   /** Physical goods Galvik purchased from returning adventurers. */
   readonly buybacks: readonly WorldEvent[];
   readonly buybackCost: number;
@@ -42,6 +44,10 @@ export function summarizeLedger(before: GameState, after: GameState): LedgerSumm
   const credits = [
     ...before.events.filter(e=>e.day===before.day&&e.type==="shop-credit"),
     ...newlyBooked.filter(e=>e.type==="shop-credit"),
+  ];
+  const repayments=[
+    ...before.events.filter(e=>e.day===before.day&&e.type==="debt-repayment"),
+    ...newlyBooked.filter(e=>e.type==="debt-repayment"),
   ];
   const buybacks = [
     ...before.events.filter(e=>e.day===before.day&&(e.type==="hero-buyback"||e.type==="discovery-buyback")),
@@ -73,7 +79,8 @@ export function summarizeLedger(before: GameState, after: GameState): LedgerSumm
     bookedRevenue:receipts.reduce((sum,r)=>sum+r.revenue,0),
     soldUnits:receipts.reduce((sum,r)=>sum+r.quantity,0),
     newCreditGold:credits.reduce((sum,event)=>sum+(event.debtGold??0),0),
-    outstandingCreditGold,credits,buybacks,
+    outstandingCreditGold,credits,buybacks,repayments,
+    repaidCreditGold:repayments.reduce((sum,e)=>sum+(e.repaidGold??0),0),
     buybackCost:buybacks.reduce((sum,event)=>sum+(event.cost??0),0),receipts,
     visited:before.adventurers.filter(h=>h.status==="at-shop").length,
     arrivals:newlyBooked.filter(e=>e.type==="shop-arrival").length,
@@ -275,6 +282,7 @@ export function setupMerchantLedger(
       content.append(line("Recorded sales",gold(summary.bookedRevenue),"Includes daytime manual sales"));
       content.append(line("Dungeon goods bought",gold(summary.buybackCost),"Gold paid to returning adventurers"));
       content.append(line("New goods issued on credit",gold(summary.newCreditGold),"No gold received"));
+      content.append(line("Principal repaid",gold(summary.repaidCreditGold),"Cash received, not sales"));
       content.append(line("Total outstanding hero debt",gold(summary.outstandingCreditGold),"Unpaid receivables"));
       content.append(line("Visitors at closing",String(summary.visited)));
       content.append(node("p","ledger-footnote",
@@ -317,6 +325,13 @@ export function setupMerchantLedger(
             event.type==="discovery-buyback"?description+" · Surveyor\u0027s Plan":description,"-"+gold(event.cost??0),"PURCHASED"));
         }
         content.append(purchaseRows);
+      }
+      if(summary.repayments.length){
+        content.append(node("h3","ledger-subhead","DEBT REPAYMENTS · PRINCIPAL RECEIVED"));
+        const rows=node("div","ledger-receipts");
+        for(const event of summary.repayments.slice(-30))
+          rows.append(line(event.message,"+"+gold(event.repaidGold??0),"REPAID"));
+        content.append(rows);
       }
       if(summary.credits.length){
         content.append(node("h3","ledger-subhead","ITEMS LOANED · GALVIK'S DEBT BOOK"));

@@ -26,7 +26,7 @@ import {createEmployees,type EmployeeState} from "./employees.ts";
 export type { AdventurerState } from "./adventurers.ts";
 import type {SurveyorPlan} from "./dungeonDiscovery.ts";
 import type {FallenHero} from "./fallenHeroes.ts";
-export const SIMULATION_VERSION = 52;
+export const SIMULATION_VERSION = 53;
 
 export interface ShopEconomyState {
   readonly balance: number;
@@ -51,7 +51,7 @@ export interface WorldEvent {
   readonly id: string;
   readonly type: "welcome" | "day-started" | "shop-arrival" | "shop-stay" |
     "shop-departure" | "shop-walkout" | "influx" | "sale" | "tip" | "healed" |
-    "shop-credit" | "dungeon-live" | "hero-death-signal" |
+    "shop-credit" | "debt-repayment" | "dungeon-live" | "hero-death-signal" |
     "temporary-party-join" | "temporary-party-leave" | "hero-buyback" | "discovery-buyback";
   readonly day: number;
   readonly message: string;
@@ -78,6 +78,8 @@ export interface WorldEvent {
   readonly saleChannel?: "manual" | "reserved";
   /** Face value written to the merchant debt ledger; no cash was earned. */
   readonly debtGold?: number;
+  /** Cash received against existing principal; never merchandise revenue. */
+  readonly repaidGold?: number;
 }
 
 /** Per-hero outstanding credit. Never counted as received cash. */

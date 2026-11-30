@@ -226,6 +226,7 @@ function summarizeEvents(metrics,added,knownDead){
       add(metrics.salesRevenue,e.itemId??"unknown",e.revenue??0);
     }
     if(e.type==="healed")add(metrics.healingUsed,e.itemId??"unknown",e.quantity??0);
+    if(e.type==="debt-repayment")metrics.debtRepaidGold+=e.repaidGold??0;
     if(e.type==="shop-credit"){
       add(metrics.credits,e.itemId??"unknown",e.debtGold??0);
       add(metrics.creditUnits,e.itemId??"unknown",e.quantity??0);
@@ -280,7 +281,7 @@ function run(mode){
     gearEconomyInterpretation:"End-of-day ownership and potential upgrade eligibility. Gross affordability excludes competing needs/carts; not predicted purchases. No source attribution for fungible gear after stocking. Actual accepted used receipts and crafted/wholesale units are separate flows.",
     starting:initial, startingIds:new Set(store.state.adventurers.map(h=>h.id)),
     milestones:[initial], eventTypes:{}, salesUnits:{},
-    salesRevenue:{},healingUsed:{},credits:{},creditUnits:{},replayStepActions:{},
+    salesRevenue:{},healingUsed:{},credits:{},creditUnits:{},debtRepaidGold:0,replayStepActions:{},
     begging:{policy:grantsCredit(mode)?"approve-available":"decline-all",requests:0,
       available:0,outOfStock:0,rejectedQuote:0,granted:0,byItem:{},availableByItem:{},availableStickerGold:0},
     encounterOutcomes:{}, deathCauses:{},deathFloors:{},deathRecords:[],
@@ -404,6 +405,8 @@ function run(mode){
   metrics.paidUnits=sum(Object.values(metrics.salesUnits),x=>x);
   metrics.paidGold=sum(Object.values(metrics.salesRevenue),x=>x);
   metrics.debtOutstanding=sum(store.state.shopDebts,d=>d.outstandingGold);
+  if(sum(Object.values(metrics.credits),n=>n)-metrics.debtRepaidGold!==metrics.debtOutstanding)
+    throw Error("Debt principal ledger imbalance");
   metrics.begging.resolvedVisits=metrics.servedCustomers+metrics.unservedCustomers+metrics.begging.granted;
   metrics.begging.shareOfResolvedVisits=metrics.begging.requests/Math.max(1,metrics.begging.resolvedVisits);
   if(metrics.begging.available+metrics.begging.outOfStock!==metrics.begging.requests||
