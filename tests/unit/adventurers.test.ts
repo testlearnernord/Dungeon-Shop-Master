@@ -15,7 +15,7 @@ import { advanceDay, createGameState, SIMULATION_VERSION } from "../../src/game/
 import { createSave, parseSave } from "../../src/game/campaignSave.ts";
 import { SeededRandom } from "../../src/game/random.ts";
 import {heroProgression} from "../../src/game/heroProgression.ts";
-import { scheduleShopVisit } from "../../src/game/shopArrivals.ts";
+import {lastWorldTickOfDay} from "../../src/game/worldClock.ts";
 
 function explorer(seed=7351, floor:1|2|3|4=1):AdventurerState {
   const base=generateAdventurer(1,seed).adventurer;
@@ -161,19 +161,16 @@ test("Alpha v34 rejects missing canonical floor worlds instead of migrating", ()
   assert.throws(()=>parseSave(JSON.stringify(malformed)),/dungeonWorlds/);
 });
 
-test("a confirmed shop visit does not re-roll purchases, and dead heroes cannot return", () => {
-  const hero=explorer();
-  const dead={...hero,status:"dead" as const,health:0};
-  assert.deepEqual(scheduleShopVisit(dead,3,1),
-    {adventurer:dead,events:[],rngState:1});
-  const shopHero={...hero,status:"traveling" as const,floor:"transit" as const};
-  const arrival=scheduleShopVisit(shopHero,3,1);
-  assert.equal(arrival.adventurer.status,"at-shop");
-  assert.equal(arrival.adventurer.floor,"shop");
-  const departed=scheduleShopVisit(arrival.adventurer,4,1,true);
-  assert.equal(departed.adventurer.status,"returning");
-  assert.equal(departed.adventurer.floor,"transit");
-  assert.equal(departed.events.length,1);
+test("the actual calendar boundary neither rerolls a visitor nor revives a dead hero",()=>{
+  const base=createGameState(7351),tick=lastWorldTickOfDay(1);
+  const visitor=base.adventurers[0],dead={...base.adventurers[1],status:"dead" as const,health:0};
+  const state={...base,worldClock:{...base.worldClock,tick},shopTraffic:{...base.shopTraffic,tick},
+    adventurers:base.adventurers.map(h=>h.id===dead.id?dead:h)};
+  const dawn=advanceDay(state).state;
+  assert.deepEqual(dawn.adventurers.find(h=>h.id===visitor.id),visitor);
+  assert.deepEqual(dawn.adventurers.find(h=>h.id===dead.id),dead);
+  assert(!dawn.events.some(e=>e.day===2&&["shop-stay","shop-departure","shop-arrival"].includes(e.type)));
+
 });
 
 test("multi-day play and save/reload are deterministic with real shared encounters", () => {

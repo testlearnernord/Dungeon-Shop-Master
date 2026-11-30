@@ -81,6 +81,37 @@ export function summarizeLedger(before: GameState, after: GameState): LedgerSumm
   };
 }
 
+/** A tab-scoped read-only accounting marker. Store only scalar boundaries;
+ * never serialize a second campaign or reconstruct cash from merchandise. */
+export interface LedgerBoundary {
+  seed:number;day:number;beforeGold:number;visitorCount:number;
+  afterGold:number;outstandingCreditGold:number;beforeEvents:number;afterEvents:number;
+}
+export function captureLedgerBoundary(before:GameState,after:GameState):LedgerBoundary{
+  return {seed:after.seed,day:after.day,beforeGold:before.shopEconomy.balance,
+    visitorCount:before.adventurers.filter(h=>h.status==="at-shop").length,
+    afterGold:after.shopEconomy.balance,
+    outstandingCreditGold:after.shopDebts.reduce((sum,d)=>sum+d.outstandingGold,0),
+    beforeEvents:before.events.length,afterEvents:after.events.length};
+}
+export function restoreLedgerSummary(marker:unknown,current:GameState):LedgerSummary|null{
+  if(!marker||typeof marker!=="object")return null;
+  const p=marker as Partial<LedgerBoundary>;
+  const safe=(n:unknown):n is number=>typeof n==="number"&&Number.isSafeInteger(n)&&n>=0;
+  if(p.seed!==current.seed||p.day!==current.day||current.day<2||
+    !safe(p.beforeGold)||!safe(p.afterGold)||!safe(p.visitorCount)||
+    !safe(p.outstandingCreditGold)||!safe(p.beforeEvents)||!safe(p.afterEvents)||
+    p.beforeEvents>p.afterEvents||p.afterEvents>current.events.length||
+    current.events[p.afterEvents-1]?.day!==current.day)return null;
+  const prior:GameState={...current,day:current.day-1,
+    events:current.events.slice(0,p.beforeEvents),
+    shopEconomy:{...current.shopEconomy,balance:p.beforeGold}};
+  const dawn:GameState={...current,events:current.events.slice(0,p.afterEvents),
+    shopEconomy:{...current.shopEconomy,balance:p.afterGold}};
+  return {...summarizeLedger(prior,dawn),visited:p.visitorCount,
+    outstandingCreditGold:p.outstandingCreditGold};
+}
+
 export interface MerchantLedger {
   open(before: GameState, after: GameState): void;
   close(): void;
@@ -163,9 +194,7 @@ export function setupMerchantLedger(
   let soundContext:AudioContext|null=null;
   /** Snapshot the accounting boundary once; navigating the book must not
    * require rerunning a day or inventing a pre-sleep GameState. */
-  let pendingBoundary:{
-    seed:number;day:number;beforeGold:number;visitorCount:number;
-  }|null=null;
+  let pendingBoundary:LedgerBoundary|null=null;
   function persistPending():void {
     if(!pendingBoundary||!summary)return;
     try{
@@ -262,8 +291,8 @@ export function setupMerchantLedger(
         "The candles burn low. Every coin has a story. Most have an owner who will never return."));
       const metrics=node("div","ledger-metrics");
       metrics.append(
-        metric("GOLD AT CLOSING",gold(summary.beforeGold),"Before overnight settlement"),
-        metric("GOLD AT DAWN",gold(summary.afterGold),"Authoritative treasury"),
+        metric("GOLD BEFORE REST",gold(summary.beforeGold),"Before accelerated world time"),
+        metric("GOLD AT DAWN",gold(summary.afterGold),"Before new-day physical services"),
         metric("OVERNIGHT CHANGE",(summary.overnightChange>=0?"+":"")+gold(summary.overnightChange),
           "Excludes sales paid earlier in the day"));
       content.append(metrics);
@@ -391,11 +420,7 @@ export function setupMerchantLedger(
   return {
     open(before,after){
       summary=summarizeLedger(before,after);
-      pendingBoundary={
-        seed:after.seed,day:after.day,
-        beforeGold:before.shopEconomy.balance,
-        visitorCount:summary.visited,
-      };
+      pendingBoundary=captureLedgerBoundary(before,after);
       page=0;
       suspended=false;
       restoreFocus=document.activeElement instanceof HTMLElement?document.activeElement:null;
@@ -427,34 +452,14 @@ export function setupMerchantLedger(
         data=JSON.parse(raw);
       }catch{return false;}
       if(!data||typeof data!=="object")return false;
-      const pending=data as {
-        seed?:unknown;day?:unknown;beforeGold?:unknown;visitorCount?:unknown;
-        page?:unknown;animationSkipped?:unknown;
-      };
-      if(pending.seed!==current.seed||pending.day!==current.day||
-         !Number.isSafeInteger(pending.beforeGold)||!Number.isSafeInteger(pending.visitorCount)||
-         current.day<2){
-        clearPending();
-        return false;
-      }
-      // Reconstruct the transaction boundary using the saved events. The
-      // treasury and visitor count before sleeping are in a tiny tab-scoped
-      // marker; nothing here mutates persistent GameState.
-      const prior:GameState={
-        ...current,day:current.day-1,
-        events:current.events.filter(e=>e.day<current.day),
-        shopEconomy:{...current.shopEconomy,balance:pending.beforeGold as number},
-      };
-      // Construct the verified folio BEFORE rendering it. The old code
-      // called open() here, briefly painting post-night hero information
-      // from a reconstructed state before restoring the safe snapshot.
-      const rebuilt=summarizeLedger(prior,current);
-      summary={...rebuilt,visited:pending.visitorCount as number};
-      pendingBoundary={
-        seed:current.seed,day:current.day,
-        beforeGold:pending.beforeGold as number,
-        visitorCount:pending.visitorCount as number,
-      };
+      const pending=data as LedgerBoundary&{page?:unknown;animationSkipped?:unknown};
+      const rebuilt=restoreLedgerSummary(pending,current);
+      if(!rebuilt){clearPending();return false;}
+      summary=rebuilt;
+      pendingBoundary={seed:pending.seed,day:pending.day,beforeGold:pending.beforeGold,
+        afterGold:pending.afterGold,visitorCount:pending.visitorCount,
+        outstandingCreditGold:pending.outstandingCreditGold,
+        beforeEvents:pending.beforeEvents,afterEvents:pending.afterEvents};
       const view=restoreLedgerView(pending.page,pending.animationSkipped,labels.length);
       page=view.page;
       animationSkipped=view.animationSkipped;

@@ -330,8 +330,8 @@ if(import.meta.env.VITE_E2E==="1"){
     return structuredClone(store.state.shopTraffic);
   };
 }
-// The forecast is read-only. It uses exactly the same purchase decisions
-// as the confirmed next-day transaction. Stock changes trigger replanning.
+// The forecast is read-only. Only actual reserved checkout transfers gold.
+// Stock changes trigger replanning.
 let lastShoppingState:typeof store.state|null=null;
 const refreshShoppingIntents = () => {
   const state=store.state;
@@ -709,11 +709,15 @@ engine.runRenderLoop(() => {
         // Dawn itself is one committed tick, including physical motion.
         // No two-tick gap can restart a cashier's existing service timer.
         shopTickInProgress=true;
+        let dawn:typeof store.state;
         try{
           profile("world-step",()=>dayClock.endDayFromBed());
+          // Freeze accounting before new-day physical services. A cashier
+          // can legitimately complete on this very first tick of day N+1.
+          dawn=store.state;
           advanceSharedPhysicalStep();
         }finally{shopTickInProgress=false;}
-        ledger!.open(session.before,store.state);
+        ledger!.open(session.before,dawn);
         statusHud.textContent="Day closed. The merchant's ledger is open.";
         finishSleep(session);
       }
