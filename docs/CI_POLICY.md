@@ -1,27 +1,26 @@
-# CI Policy (V.004, lean PR gate)
+# CI Policy (V.005, impact-aware PR gate)
 
 The required PR pipeline is a **fast defect gate**, not a 100-day campaign and not a cosmetic screenshot inspection. A passing PR gate does not certify every gameplay or rendering system.
 
 ## Required on each pull request
 
-**Build and unit tests** (one job, stable check name): `npm ci`, `npm run build`, `npm run verify:pages`, then `npm run test:unit:core`. The core script is an explicit file selection from `tests/unit/`: state/save/time, live dungeon and temporary parties, 60-Hz combat, checkout and shop traffic, one portal and right-wall seal, furniture and cellar traversal, LIVE projection and shared tabletop/minimap camera orientation. No automatic all-unit discovery on PRs.
+**Build and unit tests** (stable required check name): every PR runs the impact-policy tests, `npm ci`, `npm run build` (including TypeScript), `npm run verify:pages`, and the selected unit contracts. Even documentation-only PRs retain seven quick foundational unit files: world clock, combat encounter, cart settlement, save cadence, Pages assets, music assets and soundtrack policy. The complete existing curated core suite remains mandatory for gameplay changes outside the narrowly listed presentation scopes, and for unknown or shared inputs.
 
-**Browser core smoke** (one job, stable check name): `npm run test:smoke`, with these twelve Chromium test files (18 current smoke cases):
+**Browser core smoke** (stable required check name): the job always reports a check; if the impact policy selects no browser work it explicitly reports that fact without installing Chromium. The canonical full gate is still `npm run test:smoke` (12 files, 18 smoke cases). No test files or assertions were removed.
 
-- `cashierReceipt.spec.ts`: physical cashier and real payment authority
-- `shopTrafficReload.spec.ts`: persisted NPC routes, waits and checkout claims
-- `liveDungeonClock.spec.ts`: persisted in-day world/dungeon progression
-- `liveCombatArena.spec.ts`: opt-in combat arena observes the same real fight
-- `singleShopPortal.spec.ts`: only one valid physical entry/exit
-- `monsterObservation.spec.ts`: real committed monster observation
-- `cellarForge.spec.ts`: physical forge and material flow
-- `developerCombatLab.spec.ts`: production gear controls, explicit custom fixtures, local stepping, cinematic and isolation
-- `heroBuyback.spec.ts`: physical recovered-goods chest and ownership
-- `employees.spec.ts`: persisted priorities, shelf assignment, physical checkout/credit and combined commerce
-- `mainMenu.spec.ts`: title selection and campaign persistence
-- `soundtrack.spec.ts`: temporary audio mix and synchronized bidirectional ambient transition
+| Scope | Unit selection | Browser selection |
+| --- | --- | --- |
+| Documentation | Foundational | None |
+| Offline analysis | Foundational + audit tests | None; explicit campaign workflow still applies |
+| Known audio presentation | Foundational + audio tests | Audio, menu, arena, lab and cashier |
+| Known main-menu, commerce or combat modules | Entire curated core + relevant extra units | Explicit related smoke files |
+| Changed unit or browser spec | Foundational + changed unit files | Changed browser specs in full |
+| Shared state, main entry, global styling, assets, packages, CI, fixtures or unknown files | Entire curated core | Entire curated smoke |
+| `full-ci` PR label | Entire curated core | Entire curated smoke |
 
-The serial smoke job has a 30-minute overall ceiling: run 46314466410 reached the previous 20-minute ceiling after thirteen passing cases, before the final five could finish. This is aggregate runner headroom, not a speed improvement. Individual Playwright deadlines and acceptance assertions are unchanged by this adjustment. Build/unit job retains its 12-minute ceiling. Preserve the stable required check name.
+Scopes are unioned, never first-match for the whole PR. Exact file mapping lives in `tools/maintenance/ci_scope.mjs`; a new/unclassified runtime file intentionally triggers the broad gate until reviewed. A removed runtime file also triggers the broad gate. The selector compares the actual synthetic PR merge tree against its first parent, with rename detection disabled so old and new paths are included. Missing ancestry or diff errors fall back to the full gate. Each job prints the selected files and reasons. Changes to CI itself deliberately exercise the entire curated gate. Apply `full-ci` to demand the broad gate, or run the manual full regression before substantial releases. The label is not permission to bypass tests.
+
+The browser job retains its 30-minute aggregate budget, and individual Playwright deadlines remain unchanged. The unit job has a 15-minute aggregate budget for full-core plus explicitly changed tests; no new runtime cap. No blanket campaign simulations. Report measured performance only after actual runs.
 
 The explicit file names in `package.json` are authoritative. An `@ci-smoke` tag on another test does not enroll it in CI. The standalone Galvik table camera-handoff job was removed: its `observationTransition.spec.ts` remains available manually, while pure camera-orientation contracts run in the core unit gate. The advisory module graph audit also does not block every PR; run it when deleting source code or before releases.
 
