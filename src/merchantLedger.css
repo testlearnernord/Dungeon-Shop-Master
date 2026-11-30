@@ -460,3 +460,12 @@
 .ledger-receipt-item-icon{width:28px;height:28px;flex:0 0 28px;
   filter:drop-shadow(0 1px 2px #37271949)}
 .ledger-receipts .ledger-receipt-item-icon{width:25px;height:25px;flex-basis:25px}
+
+/* Canonical missed World Echoes, in the existing parchment folio. */
+.ledger-echoes{display:grid;gap:12px}
+.ledger-echo{display:grid;gap:5px;border-bottom:1px solid #80624655;padding:10px 0;overflow-wrap:anywhere}
+.ledger-echo-meta{font:10px ui-sans-serif,system-ui,sans-serif;letter-spacing:.08em;color:#82694b}
+.ledger-echo-title{color:#463018;font-size:14px}
+.ledger-echo-detail{font-size:13px;margin:0;color:#62472d}
+#merchant-ledger .ledger-echo-watch{justify-self:start;background:#ead3a6;color:#463018;border:1px solid #937854;padding:6px 12px;border-radius:4px;cursor:pointer;font:12px ui-sans-serif,system-ui,sans-serif}
+#merchant-ledger .ledger-echo-watch:disabled{opacity:.6;cursor:default}

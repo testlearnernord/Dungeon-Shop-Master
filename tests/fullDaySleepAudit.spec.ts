@@ -149,4 +149,14 @@ test("measure one full day of actual black-screen sleep without skipping world t
     return {day:s?.day,tick:s?.worldClock.tick,dayStarts:s?.events.filter(e=>e.type==="day-started").length};
   });
   expect(saved).toEqual({day:2,tick:28800,dayStarts:1});
+  await page.locator("#ledger-chapters button").nth(2).click();
+  await expect(page.locator("#ledger-heading")).toHaveText("While You Were Sleeping");
+  const rows=page.locator(".ledger-echo");
+  await expect(rows).toHaveCount(ids.length);
+  expect(await rows.evaluateAll(nodes=>nodes.map(node=>(node as HTMLElement).dataset.echoId))).toEqual(ids);
+  const displayed=await rows.allTextContents();
+  await page.reload();
+  await expect(page.locator("#merchant-ledger")).toBeVisible({timeout:30000});
+  await expect(page.locator("#ledger-heading")).toHaveText("While You Were Sleeping");
+  expect(await rows.allTextContents()).toEqual(displayed);
 });

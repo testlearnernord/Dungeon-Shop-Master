@@ -48,6 +48,8 @@ import "./employeeHud.css";
 import { buildWorld } from "./game/world";
 import { setupDayHud } from "./dayHud";
 import {setupWorldEventFeed} from "./worldEventFeedHud.ts";
+import type {WorldFeedTarget} from "./game/worldFeedProjection.ts";
+import {sleepEchoReplayTarget} from "./ledgerSleepEchoes.ts";
 import {BOSS_INTRO_SECONDS,GROUP_COMBAT_INTRO_SECONDS} from "./game/groupCombatIntro.ts";
 import {WorldHeroCards} from "./worldHeroCards.ts";
 import {findCommittedDeathFootage} from "./game/deathFootage.ts";
@@ -509,7 +511,7 @@ observeTable=()=>observationTransition.enter();
 watchLiveHero=id=>dungeon.openLive(id);
 // Exactly one global event layer, shared by the shop, LIVE floors and both
 // combat stages. Its projections never schedule, settle or simulate events.
-const worldFeed=setupWorldEventFeed(store,target=>{
+function jumpToWorldEcho(target:WorldFeedTarget):boolean{
   if(target.kind==="death-footage"){
     const tape=findCommittedDeathFootage(store.state,
       target.heroId,target.signalId);
@@ -553,7 +555,8 @@ const worldFeed=setupWorldEventFeed(store,target=>{
     return dungeon.openFloorSite(target.floor,target.x,target.z);
   if(target.kind==="hero")return watchLiveHero(target.heroId);
   return false;
-});
+}
+const worldFeed=setupWorldEventFeed(store,jumpToWorldEcho);
 setupExpeditionArchiveHud(canvas,camera,store,
   (eventId,seconds)=>dungeon.openReplayAt(eventId,seconds),
   eventId=>dungeon.openRecordedPartyBoss(eventId));
@@ -630,13 +633,17 @@ window.addEventListener("keydown",event=>{
 ledger=setupMerchantLedger(()=>{
   camera.attachControl(canvas,true);
   statusHud.textContent="Morning has come. The shop is open.";
-},(event)=>{
-  if(event.type==="dungeon-live"&&event.dungeonReplay){
-    // The night ledger opens the separately archived tape directly.
-    // The default LIVE floor selector never mixes historical recordings.
-    return dungeon.openReplayAt(event.id);
+},target=>sleepEchoReplayTarget(store.state,target)!==null,target=>{
+  const historical=sleepEchoReplayTarget(store.state,target);
+  if(!historical)return false;
+  let opened=false;
+  try{
+    opened=jumpToWorldEcho(historical);
+    return opened;
+  }finally{
+    if(!opened&&dungeon.isActive)dungeon.close();
+    if(!opened)camera.detachControl();
   }
-  return false;
 },()=>sfx.soundEnabled,()=>sfx.soundVolume);
 if(ledger.resumePending(store.state))camera.detachControl();
 // Foreground and sleep share the identical ordered physical step. No
@@ -737,7 +744,7 @@ engine.runRenderLoop(() => {
           worldFeed.finishSleepCapture(dawn.worldClock.tick,true);
           advanceSharedPhysicalStep();
         }finally{shopTickInProgress=false;}
-        ledger!.open(session.before,dawn);
+        ledger!.open(session.before,dawn,worldFeed.lastSleep);
         statusHud.textContent="Day closed. The merchant's ledger is open.";
         finishSleep(session);
       }
@@ -769,7 +776,7 @@ engine.runRenderLoop(() => {
   // Cashier is a live, non-modal HUD, not a paused alternate game scene.
   // LIVE spectator is a camera only: the saved world and physical shop
   // customers must continue on the one authoritative 50ms clock.
-  const paused=document.hidden||
+  const paused=document.hidden||!!ledger?.isSuspended||
     (!isShopActive()&&!(fishing?.isActive??false)&&
        !dungeon.isWatchingLive&&!observationTransition.isTransitioning)||
     !!document.querySelector("dialog[open]:not(#cashier-overlay)")||
