@@ -1,0 +1,53 @@
+# World Echoes, sleep and replay consolidation
+
+Audit checkpoint: main `fc73b1608d20578cceb8fc18c1fb92b1459bf04f` (2026-11-30). Runtime unchanged by this audit. Findings are based on the source entry points and repository code search; do not treat search absence as a whole-program dead-code proof.
+
+## Ownership and retirement candidates
+
+| Surface / source | Current responsibility | Disposition |
+| --- | --- | --- |
+| `src/game/gameState.ts` / GameStore | Authoritative committed WorldEvent list, dungeon state and saved recording IDs | Keep. No second simulation or recording authority. |
+| `src/game/worldFeedProjection.ts` | Projects committed events and successive state deltas into WorldFeedEntry/WorldFeedTarget; nine existing categories | Keep as canonical presentation semantics. |
+| `src/worldEventFeedHud.ts` | Global toast subscriber, category preferences, seen IDs, pending queue capped at ten | Keep UI; split collection from rendering. The cap applies to toasts only, not missed events. |
+| `src/dayHud.ts`, `src/reportPresentation.ts`, index.html | Latest three events, latest 100 current-day events and category counts; also visitor reconciliation, day and roster UI | Retire redundant event panels only after replacement. Preserve visitor reconciliation and physical customer callbacks. Preserve access to meaningful commerce and survival facts not currently covered by World Echoes. |
+| `src/merchantLedger.ts` | Frozen accounting, ledger persistence/navigation. `safeChronicle`, `relevantEvents` are constructed but not displayed; `_onWatch` is unused | Keep accounting. Replace old chronology with canonical missed echoes. Remove test-only legacy fields and dead callback after migration. |
+| `src/replayDisclosure.ts` | Session-based spoiler concealment used by day HUD; viewer marks recordings observed | Review removal with old day reports. Preserve any intentional disclosure behavior elsewhere before deleting. |
+| `src/expeditionArchiveHud.ts`, `src/game/expeditionArchive.ts` | H archive, search, saved highlights, replay bookmarks | Keep canonical historical library. It is not a second recorder. |
+| `src/game/dungeonViewer.ts`, `dungeonReplayScene.ts`, `dungeonReplayPlayback.ts` | Live map, hero following, historical expedition playback, recorded encounter entry points | Keep shared runtime. Review redundant archive picker/preview UX only after replacement and test migration. The scene name does not imply obsolete code. |
+| `partyBossReplay`, `dungeonReplay`, `groupReplayPresentation.ts` | Different recorded data scopes, shared group combat frame presentation | Keep both until an explicit compatibility and semantic equivalence review; no format rewrite just for naming symmetry. |
+| `src/immersiveUi.css` selector #level6-expedition-events | Search found only CSS reference, no current markup | Candidate for deletion after checking generated/dynamic markup. |
+
+Prior legacy audit already records the retirement of the solo Floor-6 boss replay and separate day-batch simulation. Do not revive either. The V Combat Lab is an intentional developer tool, not a production replay fallback.
+
+## Exact sleep boundary and data flow
+
+- `src/main.ts` already captures the pre-rest state in SleepSession and advances the shared physical/world tick pipeline, then commits dawn. The ledger currently opens with the pre-rest and dawn snapshots; accounting is deliberately frozen before new-day physical services. Preserve that boundary.
+- Collect canonical echo projections at the same successive committed state boundaries as the live feed. A single start/end comparison is insufficient: combat start/end, party changes, level-up and reward deltas can occur between snapshots. Do not recreate missed notices from raw event messages using a second classifier.
+- During the black screen, route projected entries to an ordered deduplicated sleep collection, not the toast queue or its seen/expiry lifecycle. Add explicit occurrence time from authoritative world tick; do not infer it from browser time. Do not instantiate toast DOM or timers while resting. Handle interruption, new game and campaign load explicitly.
+- Record the actual sleep interval (including the committed dawn boundary, excluding subsequent new-day physical actions). Reuse the frozen accounting boundary, rather than redefining sales as overnight-only. Distinguish day totals from overnight deltas.
+- Existing categories omit normal transactions; keep these in the ledger. Do not promise full coverage of raw WorldEvents by the nine current echo categories. Assess uncovered user-important facts before deleting old panels.
+- Use one shared target router (currently in `main.ts`) for live toasts and ledger entries. An ended fight must link to the exact recorded event/encounter, not a stale live fight ID or another fight at its location. Death links use existing committed death-footage lookup. For expired or absent footage, show the truthful fallback with no resimulation. Preserve hero inspection and live location targets as distinct from historical footage.
+- Ledger replay navigation must suspend the current page and restore it on return, without settling a second day or accidentally resuming the physical clock. The current ledger already tracks pending view state; verify replay navigation and error handling explicitly.
+- Save/reload currently restores ledger accounting via LedgerBoundary indices. Ephemeral projected deltas cannot necessarily be reconstructed from those indices. Before wiring a persistent recap, verify whether existing save contracts can represent exact recap data. If a schema change is required, stop for an explicit decision rather than silently dropping data or manufacturing it. No save version change in this audit.
+- Retention currently keeps today plus two completed days and up to twelve pinned recordings. Keep these rules; do not make a second replay store.
+
+## Dependency and test migration checklist
+
+Code-search hits at the audit checkpoint:
+- #world-events: index.html, dayHud.ts, styles.css, uiTheme.css, immersiveUi.css; browser contracts hudMouseMode and temporaryParties.
+- #day-history: index.html, dayHud.ts, styles.css, immersiveUi.css; economy and campaign browser contracts.
+- reportPresentation: dayHud.ts and unit/reportPresentation and temporaryPartyFeedback.
+- safeChronicle/relevantEvents: merchantLedger.ts and unit/bedtimeLedger. _onWatch: merchantLedger.ts declaration only; main supplies an unused callback.
+- hasObservedReplay: replayDisclosure and dayHud; observeReplay: replayDisclosure and dungeonViewer; expedition-observed: replayDisclosure and dayHud.
+- #dungeon-replay-select: index.html, styles.css, dungeonViewer and browser contracts dungeonReplay, temporaryParties, ghoulCrypt, liveBoardSignals, liveFloorSpectator. Migrate useful coverage before removing the secondary selector. Do not delete the replay viewer because these tests reference older navigation.
+
+## Ordered implementation gates
+
+1. Finish #418–420 and verify exact-head CI and full-day sleep audit; reconcile stacked branches.
+2. Extract canonical echo collection and routing from toast rendering; maintain live behavior. Unit tests: successive deltas, per-occurrence deduplication, campaign reset and >10 missed entries.
+3. Connect sleep start/finish/interruption to collection, no DOM/timers; test no skipped physical/world ticks, no duplicate wake toasts and correct dawn boundary.
+4. Add a missed-echoes chapter to the existing ledger, exact replay links and ledger return. Establish persistence contract before shipping.
+5. Remove obsolete event surfaces and spoiler-only hooks once their meaningful coverage is replaced; keep required shop reconciliation and financial information. Consolidate archive navigation only where redundant. Remove associated CSS and migrate tests.
+6. Measure again using one representative full-day performance audit and targeted overnight/replay browser contracts. Compare like-for-like seed, start tick and workloads. No arbitrary long simulation sweep or gameplay balancing.
+
+Acceptance: identical authoritative state evolution for equivalent tick/input sequences, accurate missed echoes, immutable recordings, no repeated settlement, no hidden paint, no duplicate notifications. No new gameplay, balance change, assets, save version or replay format migration in this audit.
