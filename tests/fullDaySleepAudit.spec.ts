@@ -1,8 +1,8 @@
-import {expect,test} from "@playwright/test";
+import {expect,test,errors as playwrightErrors} from "@playwright/test";
 
 test("measure one full day of actual black-screen sleep without skipping world ticks",async({page})=>{
   test.skip(process.env.FULL_DAY_SLEEP_AUDIT!=="1","Explicit timing audit only");
-  test.setTimeout(300000);
+  test.setTimeout(330000);
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
   await page.goto("./?e2e-pause-world");
   const saveStatus=page.locator("#save-status");
@@ -16,9 +16,34 @@ test("measure one full day of actual black-screen sleep without skipping world t
     await page.reload();
   }
   await expect(saveStatus).toHaveText(/^(Saved Day 1\.|Continued saved Day 1)/,{timeout:30000});
-  await expect.poll(async()=>page.evaluate(async()=>{
-    try{(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtBed();return true;}catch{return false;}
-  }),{timeout:30000}).toBe(true);
+  // A cold Vite import can trigger a full reload. Import and observe
+  // readiness in one document; do not make a short locator call between
+  // two navigations. Missing DOM/hooks mean "not ready", not test failure.
+  let readyDocument:number|null=null;
+  await expect.poll(async()=>{
+    try{
+      const documentStart=await page.evaluate(async()=>{
+        const scene=await import("/Dungeon-Shop-Master/tests/scene.ts");
+        if(!scene.shopSceneReady())return null;
+        const hooks=window as Window&{__shopTestEmployeeAuditSnapshot?:()=>unknown;
+          __shopTestReadProfile?:()=>unknown};
+        if(!hooks.__shopTestEmployeeAuditSnapshot||!hooks.__shopTestReadProfile)return null;
+        scene.aimAtBed();
+        const status=document.querySelector("#save-status")?.textContent??"";
+        const prompt=document.querySelector<HTMLElement>("#sleep-bed-prompt");
+        if(!/^(Saved Day 1\.|Continued saved Day 1)/.test(status)||
+          !prompt||prompt.getClientRects().length===0||getComputedStyle(prompt).visibility==="hidden")
+          return null;
+        return performance.timeOrigin;
+      });
+      const stable=documentStart!==null&&readyDocument===documentStart;
+      readyDocument=documentStart;
+      return stable;
+    }catch(error){
+      if(!/Execution context was destroyed|Cannot find context|navigation/.test(String(error)))throw error;
+      readyDocument=null;return false;
+    }
+  },{timeout:60000,intervals:[250,500,1000]}).toBe(true);
   await expect(page.locator("#sleep-bed-prompt")).toBeVisible();
   const snapshot=()=>page.evaluate(()=>(window as Window&{__shopTestEmployeeAuditSnapshot:()=>any}).__shopTestEmployeeAuditSnapshot());
   const profile=()=>page.evaluate(()=>(window as Window&{__shopTestReadProfile:()=>Record<string,{ms:number;calls:number;maxMs:number}>}).__shopTestReadProfile());
@@ -29,11 +54,38 @@ test("measure one full day of actual black-screen sleep without skipping world t
   await expect(page.locator("#sleep-fade")).toHaveClass(/active/);
   const start=Date.now();
   await page.keyboard.up("e");
-  let complete=true;
-  try{await page.locator("#merchant-ledger").waitFor({state:"visible",timeout:180000});}
-  catch{complete=false;}
+  // A bounded audit must retain useful measurements even if it cannot
+  // finish. Read counters in intervals, merge additive totals and maxima,
+  // and never retry or restart the simulation during the timed period.
+  const phases:Record<string,{ms:number;calls:number;maxMs:number}>={};
+  const collect=async()=>{
+    const sample=await profile();
+    for(const [name,value] of Object.entries(sample)){
+      const total=phases[name]??{ms:0,calls:0,maxMs:0};
+      phases[name]={ms:total.ms+value.ms,calls:total.calls+value.calls,
+        maxMs:Math.max(total.maxMs,value.maxMs)};
+    }
+  };
+  let complete=false;
+  const deadline=start+180000;
+  while(Date.now()<deadline&&!complete){
+    try{
+      await page.locator("#merchant-ledger").waitFor({state:"visible",
+        timeout:Math.min(15000,Math.max(1,deadline-Date.now()))});
+      complete=true;
+    }catch(error){
+      if(!(error instanceof playwrightErrors.TimeoutError))throw error;
+    }
+    await collect();
+    const progress=await snapshot();
+    console.log("FULL_DAY_SLEEP_PROGRESS "+JSON.stringify({
+      elapsedMs:Date.now()-start,tick:progress.tick,day:progress.day,
+      complete,phases
+    }));
+  }
   const elapsedMs=Date.now()-start;
-  const after=await snapshot(),phases=await profile();
+  const after=await snapshot();
+  await collect();
   console.log("FULL_DAY_SLEEP_AUDIT "+JSON.stringify({
     scenario:"fresh campaign; default employee priorities",complete,elapsedMs,
     startTick:before.tick,endTick:after.tick,day:after.day,
