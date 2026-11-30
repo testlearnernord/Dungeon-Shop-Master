@@ -16,13 +16,17 @@ import {rosterBoardProblem} from "./rosterBoardPlacement.ts";
 import {wallPortraitProblem} from "./wallPortraitPlacement.ts";
 import {wallClockProblem} from "./wallClockPlacement.ts";
 import { advanceWorldUntil, lastWorldTickOfDay,
-  WORLD_TICKS_PER_GAME_MINUTE } from "./worldClock.ts";
-import {activateLiveDungeon,commitLiveWorldEvent,type DungeonDiagnosticSink} from "./liveDungeonRuntime.ts";
+  WORLD_TICKS_PER_GAME_MINUTE,type ScheduledWorldEvent } from "./worldClock.ts";
+import {activateLiveDungeon,commitLiveWorldEvent,LIVE_COMBAT_EVENT_SUBJECT,DUNGEON_WORLD_EVENT_SUBJECT,type DungeonDiagnosticSink} from "./liveDungeonRuntime.ts";
 import {containsReplay,MAX_SAVED_REPLAYS} from "./replayRetention.ts";
 import {completeObservedShopExit} from "./shopRotation.ts";
 import {advanceEmployees,setEmployeePriority,type EmployeeTask} from "./employees.ts";
 import {clearResolvedShopRequests,commitShopRequestEvent,
   requestRemainingTicks,shortenShopRequestForTest,startShopRequest} from "./shopRuntime.ts";
+
+/** Optional diagnostic wrapper. It must execute the supplied work exactly
+ * once and return its result. The ordinary store never installs one. */
+export type StoreProfiler=<T>(phase:string,work:()=>T)=>T;
 
 export class GameStore {
   private current: GameState;
@@ -31,6 +35,9 @@ export class GameStore {
   private liveDungeonRequested=false;
 
   private readonly dungeonDiagnostic?:DungeonDiagnosticSink;
+  private profiler?:StoreProfiler;
+
+  setPerformanceProfiler(profiler?:StoreProfiler):void{this.profiler=profiler;}
 
   constructor(state = createGameState(),dungeonDiagnostic?:DungeonDiagnosticSink) {
     this.current = state;
@@ -80,7 +87,7 @@ export class GameStore {
     this.replace(this.liveDungeonRequested?activateLiveDungeon(state):state);
   }
 
-  private replace(state: GameState): void {
+  private replace(state: GameState,source="other"): void {
     if (state === this.current) return;
     // Pure shop request reconciliation after meaningful state changes only.
     // One clock tick must not re-run all shopping forecasts.
@@ -88,8 +95,17 @@ export class GameStore {
       state.shopEconomy!==this.current.shopEconomy||
       state.shopCarts!==this.current.shopCarts||
       state.events!==this.current.events||state.shopDebts!==this.current.shopDebts;
-    this.current=needsRefresh?clearResolvedShopRequests(state):state;
-    for (const listener of this.listeners) listener();
+    const profiler=this.profiler;
+    this.current=needsRefresh?(profiler?
+      profiler("store-"+source+"-request-reconcile",()=>clearResolvedShopRequests(state)):
+      clearResolvedShopRequests(state)):state;
+    if(profiler){
+      profiler("store-"+source+"-notify",()=>{
+        for(const listener of this.listeners)listener();
+      });
+    }else{
+      for(const listener of this.listeners)listener();
+    }
   }
 
   /** The physical shop motor calls this only at the genuine outside gate. */
@@ -322,14 +338,23 @@ export class GameStore {
     const oldTick=this.current.worldClock.tick;
     const target=Math.min(lastWorldTickOfDay(this.current.day),oldTick+ticks);
     if(target===oldTick)return;
-    const advanced=advanceWorldUntil(this.current,target,
-      this.current.liveDungeon.enabled?
-        (state,event)=>commitLiveWorldEvent(state,event,this.dungeonDiagnostic):commitShopRequestEvent);
+    const profiler=this.profiler;
+    const commit=this.current.liveDungeon.enabled?
+      (state:GameState,event:ScheduledWorldEvent)=>commitLiveWorldEvent(state,event,this.dungeonDiagnostic):
+      commitShopRequestEvent;
+    const advanced=profiler?profiler("world-scheduler",()=>
+      advanceWorldUntil(this.current,target,(state,event)=>{
+        const kind=event.lane==="expedition"?
+          event.subjectId===LIVE_COMBAT_EVENT_SUBJECT?"combat":
+          event.subjectId===DUNGEON_WORLD_EVENT_SUBJECT?"movement":"other-expedition":
+          event.lane;
+        return profiler("world-event-"+kind,()=>commit(state,event));
+      })):advanceWorldUntil(this.current,target,commit);
     // Keep saveable clock/checkpoint identities aligned while the committed
     // shop step finishes. The caller replaces the position checkpoint after
     // actually moving the customers.
     this.replace({...advanced,shopTraffic:{
-      ...advanced.shopTraffic,tick:advanced.worldClock.tick}});
+      ...advanced.shopTraffic,tick:advanced.worldClock.tick}},"world");
 
   }
 
@@ -337,6 +362,9 @@ export class GameStore {
     // One boundary owner: activation, remaining queued time, request
     // closure and dawn all belong to advanceDay. Do not fast-forward here
     // first; inactive fixtures otherwise skip the dungeon until dusk.
-    this.replace(advanceDay(this.current,this.dungeonDiagnostic).state);
+    const state=this.profiler?this.profiler("dawn-reducer",
+      ()=>advanceDay(this.current,this.dungeonDiagnostic).state):
+      advanceDay(this.current,this.dungeonDiagnostic).state;
+    this.replace(state,"dawn");
   }
 }

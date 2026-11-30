@@ -95,6 +95,13 @@ test("measure one full day of actual black-screen sleep without skipping world t
   expect(errors).toEqual([]);
   expect(complete,"180s measurement budget exhausted; inspect reported committed tick and phase timings").toBe(true);
   expect(after.tick).toBe(28800);expect(after.day).toBe(2);
+  // Inclusive child timings are attributed separately. They overlap their
+  // parent counters; do not sum them as independent elapsed phases.
+  expect(phases["world-scheduler"]?.calls).toBe(28799);
+  expect(phases["store-world-notify"]?.calls).toBe(28799);
+  expect(phases["dawn-reducer"]?.calls).toBe(1);
+  expect(phases["world-event-movement"]?.calls).toBeGreaterThan(0);
+  expect(phases["hud-day-render"]?.calls).toBeGreaterThan(0);
   for(const name of ["world-step","npc-step","employee-step"])expect(phases[name]?.calls).toBe(28800);
   await expect(page.locator("#save-status")).toHaveText("Saved Day 2.",{timeout:20000});
   const saved=await page.evaluate(async()=>{

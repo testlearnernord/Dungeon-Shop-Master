@@ -11,6 +11,10 @@ test("V developer lab swaps real 3-Ghoul fights, stage, hero stats and frame ste
   // completed save message is not itself proof of a gameplay mutation.
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
   const save="Saved Day 1.";
+  const unexpectedNavigations:string[]=[];
+  page.on("framenavigated",frame=>{
+    if(frame===page.mainFrame())unexpectedNavigations.push(frame.url());
+  });
   await page.locator("#open-arena").click();
   await expect(page.locator("#arena-hud")).toHaveAttribute("data-dev-lab","true");
   await expect(page.locator("#arena-lab-panel")).toBeVisible();
@@ -106,5 +110,6 @@ test("V developer lab swaps real 3-Ghoul fights, stage, hero stats and frame ste
   await expect(page.locator("#merchant-gold")).toHaveText(gold!);
   await expect(page.locator("#save-status")).toHaveText(save!);
   await expect(page.locator("#day")).toHaveText("Day 1");
+  expect(unexpectedNavigations,"The late scene probe must not reload the active campaign").toEqual([]);
   expect(errors).toEqual([]);
 });

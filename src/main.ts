@@ -164,6 +164,8 @@ const profile=<T>(phase:string,work:()=>T):T=>{
   }
 };
 
+if(import.meta.env.VITE_E2E==="1")store.setPerformanceProfiler(profile);
+
 let ignoreNextClockFrame=false;
 document.addEventListener("visibilitychange",()=>{
   worldClockPacer.reset();
@@ -233,6 +235,7 @@ const dayClock=setupDayHud(
     npcVisuals.reconcile(current, previous);
   },
   () => npcVisuals.showSales(currentDayReceipts(store.state)),
+  import.meta.env.VITE_E2E==="1"?profile:undefined,
 );
 /** E2E-only access to the existing authoritative transition.
  * No player-facing shortcut or production build entry point is created. */

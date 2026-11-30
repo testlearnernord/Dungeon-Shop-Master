@@ -15,18 +15,21 @@ test("adventurer sells salvage at the chest before the player forges and persist
   // graph. Preload them BEFORE buying any hero goods: the one-time optimize
   // dependency scan can legitimately trigger a dev-only full-page reload.
   // Never let that reload interrupt the real buyback/crafting transaction.
-  for(let attempt=0;attempt<3;attempt++){
+  await expect.poll(async()=>{
     try{
-      await page.evaluate(async()=>{
+      return await page.evaluate(async()=>{
         const probe=await import("/Dungeon-Shop-Master/tests/scene.ts");
-        return probe.shopSceneReady();
+        const status=document.querySelector("#save-status")?.textContent??"";
+        return probe.shopSceneReady()&&/^(Saved Day 1\.|Continued saved Day 1)/.test(status);
       });
-      break;
     }catch(error){
-      if(attempt===2)throw error;
-      await page.waitForLoadState("domcontentloaded");
+      // A dev-server navigation can outlive several immediate retries.
+      // Poll only this transient boot race; surface all other errors.
+      if(error instanceof Error&&/Execution context was destroyed|Cannot find context with specified id/.test(error.message))
+        return false;
+      throw error;
     }
-  }
+  },{timeout:30000,intervals:[250,500,1000]}).toBe(true);
   const fixture=await page.evaluate(async()=>{
     const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
