@@ -1,6 +1,6 @@
 # Dungeon Shop Master · Monster Asset Pipeline
 
-> Reviewed against Alpha v40, main after #374 (25 November 2026). Ghouls and the unique Cave Troll are integrated; visual/audio acceptance remains separate.
+> Current asset pipeline; the original visual audit dates to Alpha v40. Ghouls and the unique Cave Troll are integrated; visual/audio acceptance remains separate.
 
 ## Identity comes before code
 

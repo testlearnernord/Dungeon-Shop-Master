@@ -1,66 +1,30 @@
 # Documentation index
 
-> Current contract: Alpha v54 (Room-first Dungeon). Read [Dungeon Reforged](DUNGEON_REFORGED.md) for the current generator and acceptance gate before editing. Historical reports are evidence, not implementation instructions. Source/tests and explicit owner decisions outrank prose.
+Current source checkpoint: [`2ffe545`](https://github.com/testlearnernord/Dungeon-Shop-Master/commit/2ffe54525d01077a4f4153774823dcd44700dc60), 2026-11-30. **V.005 ALPHA, strict campaign schema v54.** Source, tests and explicit owner decisions outrank prose. Open PRs are not merged functionality.
 
-## Current contracts
+## Start here
 
-- [ARCHITECTURE](ARCHITECTURE.md)
-- [ASSET OWNERSHIP](ASSET_OWNERSHIP.md)
-- [CELLAR FORGE V01](CELLAR_FORGE_V01.md)
-- [CI POLICY](CI_POLICY.md)
-- [EQUIPMENT PRESENTATION V02](EQUIPMENT_PRESENTATION_V02.md)
-- [FLOOR SPECTATOR CONTRACT](FLOOR_SPECTATOR_CONTRACT.md)
-- [GAME BIBLE](GAME_BIBLE.md)
-- [HERO PROGRESSION](HERO_PROGRESSION.md)
-- [INVENTORY QUICKBAR](INVENTORY_QUICKBAR.md)
-- [LEGACY OBSOLESCENCE AUDIT](LEGACY_OBSOLESCENCE_AUDIT.md)
-- [LIVE BOARD LEDGER AUDIT](LIVE_BOARD_LEDGER_AUDIT.md)
-- [LIVE DUNGEON REFRESH](LIVE_DUNGEON_REFRESH.md)
-- [LIVING WORLD CLOCK](LIVING_WORLD_CLOCK.md)
-- [MONSTER ASSET PIPELINE](MONSTER_ASSET_PIPELINE.md)
-- [ROADMAP](ROADMAP.md)
-- [SHOP PORTAL MINING CONTRACT](SHOP_PORTAL_MINING_CONTRACT.md)
-- [THE LIVING DUNGEON](THE_LIVING_DUNGEON.md)
-- [UI DESIGN SYSTEM](UI_DESIGN_SYSTEM.md)
-- [Prior v48 evidence](ALPHA_V48_ACCEPTANCE.md)
+- [Game Bible](GAME_BIBLE.md) — player experience, design and lore.
+- [Architecture](ARCHITECTURE.md) — runtime authority and module boundaries.
+- [Roadmap](ROADMAP.md) — current priorities, acceptance and open decisions.
+- [Contributor contract](../AGENTS.md) — working rules.
+- [CI policy](CI_POLICY.md) — required checks and targeted diagnostics.
 
-## Employee management
+## Active specialist contracts
 
-- [Employee Management V0.001](EMPLOYEE_FOUNDATION.md)
+| Domain | Contract |
+| --- | --- |
+| World and time | [Living World Clock](LIVING_WORLD_CLOCK.md), [Living Dungeon](THE_LIVING_DUNGEON.md) |
+| Dungeon geometry | [Dungeon Reforged](DUNGEON_REFORGED.md), [LIVE map](LIVE_DUNGEON_REFRESH.md) |
+| Observation, records and sleep | [Board, World Echoes and ledger](LIVE_BOARD_LEDGER_AUDIT.md), [Floor spectator](FLOOR_SPECTATOR_CONTRACT.md) |
+| Progression | [Hero progression](HERO_PROGRESSION.md) |
+| Merchant and workshop | [Inventory and quickbar](INVENTORY_QUICKBAR.md), [Cellar forge](CELLAR_FORGE_V01.md), [Shop portal and mining](SHOP_PORTAL_MINING_CONTRACT.md) |
+| Staff | [Employee foundation](EMPLOYEE_FOUNDATION.md) |
+| Presentation | [UI design](UI_DESIGN_SYSTEM.md), [Equipment presentation](EQUIPMENT_PRESENTATION_V02.md), [Monster asset pipeline](MONSTER_ASSET_PIPELINE.md), [Asset ownership](ASSET_OWNERSHIP.md) |
+| Retired runtime | [Legacy boundaries](LEGACY_OBSOLESCENCE_AUDIT.md) |
 
-## Historical reports and provenance
+## Evidence, not requirements
 
-- [Alpha v47 employee restocking evidence](ALPHA_V47_ACCEPTANCE.md)
-
-- [Alpha v46 employee foundation evidence](ALPHA_V46_ACCEPTANCE.md)
-
-- [Alpha v45 elective resupply evidence](ALPHA_V45_ACCEPTANCE.md)
-
-- [Alpha v44 autonomous boss progression evidence](ALPHA_V44_ACCEPTANCE.md)
-
-- [Alpha v43 threat memory and room surface scope](ALPHA_V43_ACCEPTANCE.md)
-
-- [Alpha v42 pacing acceptance scope](ALPHA_V42_ACCEPTANCE.md)
-
-- [Alpha v41 intake acceptance scope](ALPHA_V41_ACCEPTANCE.md)
-
-- [Alpha v40 evidence (pre-chest baseline)](ALPHA_V40_ACCEPTANCE.md)
-
-- [CLEANUP AUDIT](CLEANUP_AUDIT.md)
-- [CODE CLEANUP C1](CODE_CLEANUP_C1.md)
-- [CODE CLEANUP C2](CODE_CLEANUP_C2.md)
-- [CODE CLEANUP C3](CODE_CLEANUP_C3.md)
-- [CODE CLEANUP D1](CODE_CLEANUP_D1.md)
-- [GAMEPLAY 100DAY AUDIT](GAMEPLAY_100DAY_AUDIT.md)
-- [GAMEPLAY 100DAY V36](GAMEPLAY_100DAY_V36.md)
-- [GAMEPLAY DEPTH AND FORGE COMPARISON](GAMEPLAY_DEPTH_AND_FORGE_COMPARISON.md)
-- [GAMEPLAY NAVIGATION CONTINUITY](GAMEPLAY_NAVIGATION_CONTINUITY.md)
-- [GAMEPLAY PROGRESSION TELEMETRY V38](GAMEPLAY_PROGRESSION_TELEMETRY_V38.md)
-- [GAMEPLAY VETERAN PARTY BALANCE](GAMEPLAY_VETERAN_PARTY_BALANCE.md)
-- [GREAT CLEANUP CLOSEOUT](GREAT_CLEANUP_CLOSEOUT.md)
-- [LIVING WORLD ACCEPTANCE](LIVING_WORLD_ACCEPTANCE.md)
-- [PERFORMANCE INVESTIGATION](PERFORMANCE_INVESTIGATION.md)
-- [TRIPO GHOUL ASSET AUDIT](TRIPO_GHOUL_ASSET_AUDIT.md)
-- [TRIPO TROLL ASSET AUDIT](TRIPO_TROLL_ASSET_AUDIT.md)
-
-Original historical text and asset provenance remain accessible. Do not interpret archived pending tasks as current work.
+- [Historical evidence index](HISTORY.md) links the original documents at an immutable Git revision. They are intentionally absent from the active tree.
+- [World Echoes and sleep consolidation audit](WORLD_ECHOES_SLEEP_AUDIT.md) is the implementation record for the current PR series. Consult actual PR status for pending work.
+- [Ghoul asset provenance](TRIPO_GHOUL_ASSET_AUDIT.md) and [Troll asset provenance](TRIPO_TROLL_ASSET_AUDIT.md) remain available for source ownership and animation inspection; their dated runtime claims are not current contracts.

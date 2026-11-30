@@ -77,7 +77,7 @@ Autonomous heroes and co-located Temporary Parties may flee on actual adjacent t
 ## Remaining Alpha acceptance
 
 1. 10-day hands-on campaign: shops, customers, hero identities, combat and return cycles remain intelligible and fun.
-2. Review the completed campaign and controlled matrix evidence in [Prior v48 evidence](ALPHA_V48_ACCEPTANCE.md). No new general audit unless justified.
+2. Review current matched movement and combat evidence before the merchant-loop audit; historical evidence is only a comparison reference.
 3. Legitimate *in-world* Floor-9-to-10 party attempt, recovered/replayed after strict Save/Load, with no second combat simulation.
 4. Actual browser NPC walking, one-portal access, cashier traffic, credit/request deadlines and cellar traversal through real obstacles.
 5. Real-device combat animation, sounds, camera/focus, HUD and frame pacing evaluated independently from green CI.
@@ -101,3 +101,9 @@ A level-4+ hero with at least 65% HP can consider replacing owned, compatible T1
 ### Retreat liveness verification
 
 A retreat candidate's endpoint alone is not proof of reachability. Prefer a canonical exit with a clear static segment for every surviving hero, using body-radius wall clearance; retain the existing fallback ranking only if no common direct route exists. Actual movement still uses the shared collision integrator and can be obstructed by other actors. No new navigation engine, schema field, duration limit or invulnerability. The blocked-exit regression reconstructs the former endpoint-only ranking and exercises the real shared motor through JSON checkpoint reload. Combat herbs and innate magic both have finite, decrementing charges; an unbounded healing cycle is not established by the current cue-based inactivity rule. Existing progress and retreat tests are now in core CI. Cue-history growth and more complex detours remain separate audit questions.
+
+### Current P0 acceptance: movement and combat
+
+Owner-observed solo and Temporary Party advance/retreat/LOS oscillation needs a reproducible movement trace. Preserve known-route and sight constraints, party cohesion and real retreat while removing proven loops. Diagnose map movement separately from arena combat. Current ordinary Ghoul HP uses the shared `ghoulPack.ts` profile; compare mixed parties and solo roles against actual packs before changing durability and damage. No replay padding. See [Roadmap](ROADMAP.md) and issue #428.
+
+The canonical World Echoes projection observes successive committed states (`worldFeedProjection.ts`, `worldFeedCollection.ts`). During rest, `sleepEchoCapture.ts` routes every collected echo into an uncapped chronological recap instead of live toasts. Capture freezes after the dawn reducer and before new-day physical services. The Merchant Ledger shows three chapters: The Reckoning, Goods & Receipts, and While You Were Sleeping. Exact available recordings use the existing viewer; no matching recording means no replay link. Viewing from the ledger suspends its page and pauses the world, then returns to the same chapter. Same-tab reload restores the pending recap through the validated ledger session marker; cross-session recap persistence is not implemented. Interrupted rest returns committed partial notices to the live feed. No second simulation or save schema change.
