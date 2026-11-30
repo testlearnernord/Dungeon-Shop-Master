@@ -4,7 +4,7 @@ import {createCellarRoom,DEFAULT_CELLAR_CHEST,DEFAULT_CELLAR_TABLE,
 import {createWorldClock,advanceWorldUntil,lastWorldTickOfDay,MAX_WORLD_DAY,type WorldClockState} from "./worldClock.ts";
 import {emptyShopTraffic,type ShopTrafficCheckpoint} from "./shopTraffic.ts";
 import {activateLiveDungeon,createLiveDungeonState,finishLiveDungeonDay,
-  commitLiveWorldEvent,type LiveDungeonState} from "./liveDungeonRuntime.ts";
+  commitLiveWorldEvent,type LiveDungeonState,type DungeonDiagnosticSink} from "./liveDungeonRuntime.ts";
 import {closeShopRequests,type ShopRequest} from "./shopRuntime.ts";
 import { generateStartingPopulation, type AdventurerState } from "./adventurers.ts";
 import { createEconomy, type ItemId, type MaterialItemId, type Slot } from "./economy.ts";
@@ -190,7 +190,7 @@ export function createGameState(seed = DEFAULT_SEED, config: Partial<PopulationC
  * A pure fixture entering without a LIVE flag activates the same production
  * motor; it does not invoke an alternative seeded day-long loot/combat roll.
  */
-export function advanceDay(state:GameState):{state:GameState;events:readonly WorldEvent[]}{
+export function advanceDay(state:GameState,diagnostic?:DungeonDiagnosticSink):{state:GameState;events:readonly WorldEvent[]}{
   if(state.simulationVersion!==SIMULATION_VERSION)
     throw new RangeError("Unsupported simulation version.");
   if(!Number.isSafeInteger(state.day)||state.day<1||state.day>=MAX_WORLD_DAY)
@@ -199,7 +199,7 @@ export function advanceDay(state:GameState):{state:GameState;events:readonly Wor
     throw new RangeError("Only Floor 10 supports boss expedition status.");
   const live=state.liveDungeon.enabled?state:activateLiveDungeon(state);
   const settled=advanceWorldUntil(live,lastWorldTickOfDay(live.day),
-    commitLiveWorldEvent);
+    (current,event)=>commitLiveWorldEvent(current,event,diagnostic));
   const finished=finishLiveDungeonDay(closeShopRequests(settled));
   const priorIds=new Set(state.events.map(event=>event.id));
   return {state:finished.state,events:finished.state.events.filter(event=>

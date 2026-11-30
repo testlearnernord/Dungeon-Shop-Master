@@ -21,7 +21,7 @@ import {activateLiveDungeon,commitLiveWorldEvent,type DungeonDiagnosticSink} fro
 import {containsReplay,MAX_SAVED_REPLAYS} from "./replayRetention.ts";
 import {completeObservedShopExit} from "./shopRotation.ts";
 import {advanceEmployees,setEmployeePriority,type EmployeeTask} from "./employees.ts";
-import {clearResolvedShopRequests,commitShopRequestEvent,closeShopRequests,
+import {clearResolvedShopRequests,commitShopRequestEvent,
   requestRemainingTicks,shortenShopRequestForTest,startShopRequest} from "./shopRuntime.ts";
 
 export class GameStore {
@@ -334,12 +334,9 @@ export class GameStore {
   }
 
   endDay(): void {
-    // Fast-forward pending visitor deadlines using the SAME event executor.
-    // No late-night unserved customer can buy stock on the following morning.
-    const atClose=advanceWorldUntil(this.current,
-      lastWorldTickOfDay(this.current.day),
-      this.current.liveDungeon.enabled?
-        (state,event)=>commitLiveWorldEvent(state,event,this.dungeonDiagnostic):commitShopRequestEvent);
-    this.replace(advanceDay(closeShopRequests(atClose)).state);
+    // One boundary owner: activation, remaining queued time, request
+    // closure and dawn all belong to advanceDay. Do not fast-forward here
+    // first; inactive fixtures otherwise skip the dungeon until dusk.
+    this.replace(advanceDay(this.current,this.dungeonDiagnostic).state);
   }
 }

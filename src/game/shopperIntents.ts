@@ -1,12 +1,11 @@
 import {manuallyPaidVisitors} from "./npcVisitors.ts";
-import { ECONOMY, ITEMS, preferredShopItemOrder, tradeAtStartOfDay, type ItemId } from "./economy.ts";
+import { ECONOMY, ITEMS, preferredShopItemOrder, type ItemId, type Slot } from "./economy.ts";
 import {equipOwnedGear} from "./gearCatalog.ts";
 import type { GameState } from "./gameState.ts";
+import type { AdventurerState } from "./adventurers.ts";
 
-/** Read-only shopping intent planning based on the deterministic inventory
- * preferences of the former day projection. The projection NEVER sells or
- * settles goods; only the physical cart and cashier commit real business.
- */
+/** Read-only shopping intent planning. Only real physical cart pickup and
+ * staffed checkout can transfer stock, ownership, gold or receipts. */
 export interface ShoppingInterest {
   readonly itemId: ItemId;
   readonly slotId: string;
@@ -22,6 +21,44 @@ export interface ShoppingIntent {
   /** Requested sprite when unmet affordable needs have no stock. */
   readonly wantedItemId?: ItemId;
 }
+/** Plan actual shelf choices in stable roster/slot order against a private
+ * quantity budget. No fabricated day, economy, revenue or sale events.
+ * Gear ownership and gold are projected locally only to bound the plan. */
+function planShelfChoices(heroes:readonly AdventurerState[],slots:readonly Slot[]):Map<string,ShoppingInterest[]>{
+  const remaining=new Map(slots.map(s=>[s.id,s.quantity]));
+  const choices=new Map<string,ShoppingInterest[]>();
+  for(const hero of heroes){
+    if(hero.status!=="at-shop"||hero.health<=0)continue;
+    const preferences=preferredShopItemOrder(hero);
+    const rank=(id:ItemId|null)=>{
+      const index=id===null?-1:preferences.indexOf(id);
+      return index<0?preferences.length:index;
+    };
+    let gold=hero.gold,bread=hero.inventory.bread,healing=hero.inventory.healing;
+    let gearOwner=hero;
+    const items:ShoppingInterest[]=[];
+    for(const slot of [...slots].sort((a,b)=>rank(a.itemId)-rank(b.itemId))){
+      const item=ITEMS.find(i=>i.id===slot.itemId);
+      const available=remaining.get(slot.id)??0;
+      if(!item||available<1)continue;
+      const upgrade=equipOwnedGear(gearOwner,item.id);
+      const need=item.id==="bread"?Math.max(0,ECONOMY.breadTarget-bread):
+        item.id==="healing-herb"?Math.max(0,ECONOMY.healingTarget-healing):upgrade?1:0;
+      const quantity=Math.min(need,available,Math.floor(gold/item.salePrice));
+      if(quantity<=0)continue;
+      const subtotal=quantity*item.salePrice;
+      gold-=subtotal;
+      if(item.id==="bread")bread+=quantity;
+      if(item.id==="healing-herb")healing+=quantity;
+      if(upgrade)gearOwner=upgrade;
+      remaining.set(slot.id,available-quantity);
+      items.push({slotId:slot.id,itemId:item.id,quantity,subtotal});
+    }
+    if(items.length)choices.set(hero.id,items);
+  }
+  return choices;
+}
+
 export function forecastShoppingIntents(state: GameState): ReadonlyMap<string, ShoppingIntent> {
   // Treat unpaid carried items as a virtual part of their buyer's inventory
   // and budget, so the next forecast cannot sell the same need or gold twice.
@@ -49,21 +86,7 @@ export function forecastShoppingIntents(state: GameState): ReadonlyMap<string, S
     return { ...gearOwner, gold: hero.gold - reservedGold,
       inventory: {...gearOwner.inventory, bread, healing} };
   });
-  const planningState = { ...state, adventurers: virtualHeroes };
-  const projected = tradeAtStartOfDay(planningState, state.day+1);
-  const byHero = new Map<string, ShoppingInterest[]>();
-  const slotById = new Map(state.shopEconomy.slots.map(slot=>[slot.id,slot]));
-  for(const event of projected.events){
-    if(event.type!=="sale"||!event.adventurerId||!event.itemId||
-      !event.quantity||!event.revenue)continue;
-    const slotId=event.id.substring(event.id.lastIndexOf(":sale:")+6);
-    const slot=slotById.get(slotId);
-    if(!slot||slot.itemId!==event.itemId)continue;
-    const current=byHero.get(event.adventurerId)??[];
-    current.push({slotId,itemId:event.itemId,quantity:event.quantity,
-      subtotal:event.revenue});
-    byHero.set(event.adventurerId,current);
-  }
+  const byHero=planShelfChoices(virtualHeroes,state.shopEconomy.slots);
   const results=new Map<string,ShoppingIntent>();
   for(const hero of state.adventurers){
     if(hero.status!=="at-shop"||hero.health<=0)continue;
@@ -80,7 +103,6 @@ export function forecastShoppingIntents(state: GameState): ReadonlyMap<string, S
         if(item.id==="healing-herb")return projectedHero.inventory.healing<ECONOMY.healingTarget;
         if(item.kind==="weapon"||item.kind==="armor")
           return equipOwnedGear(projectedHero,item.id)!==null;
-        return false;
         return false;
       });
       if(!needs.length)reason="no-need";
