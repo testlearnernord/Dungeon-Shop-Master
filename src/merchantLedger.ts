@@ -1,5 +1,9 @@
 import {goldIcon,itemIcon,uiIcon,setIconButtonLabel} from "./uiIcons.ts";
 import {restoreLedgerView} from "./ledgerViewState.ts";
+import type {SleepEchoRecap} from "./game/sleepEchoCapture.ts";
+import type {WorldFeedTarget} from "./game/worldFeedProjection.ts";
+import {restoreSleepEchoRecap} from "./ledgerSleepEchoes.ts";
+import {WORLD_TICKS_PER_DAY,WORLD_TICKS_PER_GAME_MINUTE} from "./game/worldClock.ts";
 import type { GameState, WorldEvent } from "./game/gameState.ts";
 import { ITEMS } from "./game/economy.ts";
 import type { SaleReceipt } from "./game/saleView.ts";
@@ -113,7 +117,7 @@ export function restoreLedgerSummary(marker:unknown,current:GameState):LedgerSum
 }
 
 export interface MerchantLedger {
-  open(before: GameState, after: GameState): void;
+  open(before: GameState, after: GameState,recap:SleepEchoRecap|null): void;
   close(): void;
   get isOpen(): boolean;
   /** True while a spectator recording is active and the ledger is suspended. */
@@ -124,12 +128,13 @@ export interface MerchantLedger {
 }
 
 const LEDGER_SESSION_KEY="dungeon-shop:pending-merchant-ledger";
-const labels=["The Reckoning","Goods & Receipts"] as const;
-const motifs=["✧","◈"] as const;
+const labels=["The Reckoning","Goods & Receipts","While You Were Sleeping"] as const;
+const motifs=["✧","◈","✦"] as const;
 
 export function setupMerchantLedger(
   onNextMorning:()=>void,
-  _onWatch:(event:WorldEvent)=>boolean,
+  canWatch:(target:WorldFeedTarget)=>boolean,
+  onWatch:(target:WorldFeedTarget)=>boolean,
   soundEnabled:()=>boolean=()=>false,
   soundVolume:()=>number=()=>0,
 ):MerchantLedger {
@@ -187,6 +192,8 @@ export function setupMerchantLedger(
   const begin=find<HTMLButtonElement>("#ledger-begin");
   const skip=find<HTMLButtonElement>("#ledger-skip");
   let summary:LedgerSummary|null=null;
+  let sleepRecap:SleepEchoRecap|null=null;
+  let replayFocus:HTMLButtonElement|null=null;
   let page=0;
   let suspended=false;
   let restoreFocus:HTMLElement|null=null;
@@ -200,7 +207,7 @@ export function setupMerchantLedger(
     try{
       sessionStorage.setItem(LEDGER_SESSION_KEY,JSON.stringify({
         ...pendingBoundary,
-        page,animationSkipped,
+        page,animationSkipped,sleepRecap,
       }));
     }catch{ /* Session recovery is best effort if browser storage is denied. */ }
   }
@@ -266,6 +273,29 @@ export function setupMerchantLedger(
       caption.prepend(itemIcon(itemId,"ledger-receipt-item-icon"));
     }
     return row;
+  }
+  function watch(target:WorldFeedTarget,button:HTMLButtonElement):void{
+    if(!summary||suspended)return;
+    if(!canWatch(target)){
+      button.disabled=true;button.textContent="Recording no longer available";return;
+    }
+    suspended=true;replayFocus=button;
+    persistPending();
+    dialog.close();
+    let opened=false;
+    try{opened=onWatch(target);}
+    finally{
+      if(!opened){
+        suspended=false;replayFocus=null;
+        dialog.showModal();
+        button.disabled=true;button.textContent="Recording could not be opened";
+        heading.focus({preventScroll:true});
+      }
+    }
+  }
+  function clock(tick:number):string{
+    const minutes=Math.floor((tick%WORLD_TICKS_PER_DAY)/WORLD_TICKS_PER_GAME_MINUTE);
+    return String(Math.floor(minutes/60)).padStart(2,"0")+":"+String(minutes%60).padStart(2,"0");
   }
   function renderPage():void{
     if(!summary)return;
@@ -367,6 +397,32 @@ export function setupMerchantLedger(
         }
         content.append(creditRows);
       }
+    }else if(page===2){
+      content.append(node("p","ledger-page-intro","The dungeon never sleeps. These echoes reached the world while Galvik rested."));
+      if(!sleepRecap){
+        content.append(empty("No captured sleep report is available for this folio."));
+      }else{
+        content.append(node("p","ledger-footnote",
+          "Rest interval · "+clock(sleepRecap.startTick)+" – dawn · "+
+          sleepRecap.echoes.length+" echoes. Times mark committed observations."));
+        if(!sleepRecap.echoes.length)content.append(empty("No World Echoes were recorded during this rest."));
+        const list=node("div","ledger-echoes");
+        for(const echo of sleepRecap.echoes){
+          const entry=echo.entry,row=node("article","ledger-echo");
+          row.dataset.echoId=entry.id;
+          row.append(node("small","ledger-echo-meta",clock(echo.observedTick)+" · "+entry.category.toUpperCase()),
+            node("strong","ledger-echo-title",entry.title),node("p","ledger-echo-detail",entry.detail));
+          if(canWatch(entry.target)){
+            const button=document.createElement("button");
+            button.type="button";button.className="ledger-echo-watch";
+            button.textContent="Watch recording";
+            button.addEventListener("click",()=>watch(entry.target,button));
+            row.append(button);
+          }else row.append(node("small","ledger-footnote","No exact recording available."));
+          list.append(row);
+        }
+        content.append(list);
+      }
     }
     if(animationSkipped){
       content.classList.add("ledger-no-animation");
@@ -403,6 +459,7 @@ export function setupMerchantLedger(
     if(!summary||suspended)return;
     dialog.close();
     summary=null;
+    sleepRecap=null;replayFocus=null;
     pendingBoundary=null;
     clearPending();
     onNextMorning();
@@ -418,8 +475,10 @@ export function setupMerchantLedger(
     if(event.code==="End"){event.preventDefault();changePage(labels.length-1);}
   });
   return {
-    open(before,after){
+    open(before,after,recap){
       summary=summarizeLedger(before,after);
+      sleepRecap=restoreSleepEchoRecap(recap,after.day);
+      replayFocus=null;
       pendingBoundary=captureLedgerBoundary(before,after);
       page=0;
       suspended=false;
@@ -432,6 +491,7 @@ export function setupMerchantLedger(
     },
     close(){
       suspended=false;summary=null;
+      sleepRecap=null;replayFocus=null;
       pendingBoundary=null;
       clearPending();
       if(dialog.open)dialog.close();
@@ -442,7 +502,8 @@ export function setupMerchantLedger(
       if(!suspended||!summary)return;
       suspended=false;
       if(!dialog.open)dialog.showModal();
-      heading.focus({preventScroll:true});
+      (replayFocus??heading).focus({preventScroll:true});
+      replayFocus=null;
     },
     resumePending(current){
       let data:unknown;
@@ -452,10 +513,12 @@ export function setupMerchantLedger(
         data=JSON.parse(raw);
       }catch{return false;}
       if(!data||typeof data!=="object")return false;
-      const pending=data as LedgerBoundary&{page?:unknown;animationSkipped?:unknown};
+      const pending=data as LedgerBoundary&{page?:unknown;animationSkipped?:unknown;sleepRecap?:unknown};
       const rebuilt=restoreLedgerSummary(pending,current);
       if(!rebuilt){clearPending();return false;}
       summary=rebuilt;
+      sleepRecap=restoreSleepEchoRecap(pending.sleepRecap,current.day);
+      replayFocus=null;
       pendingBoundary={seed:pending.seed,day:pending.day,beforeGold:pending.beforeGold,
         afterGold:pending.afterGold,visitorCount:pending.visitorCount,
         outstandingCreditGold:pending.outstandingCreditGold,
