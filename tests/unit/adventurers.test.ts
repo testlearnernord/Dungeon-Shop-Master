@@ -94,7 +94,14 @@ test("real trap damage, not a death dice roll, can kill a weakened early-floor h
 });
 
 test("strategic choices respond to actual HP, equipment, loot and map knowledge", () => {
-  const hero=explorer(7351,2);
+  // Current risk policy requires a class weapon beyond Floor 2 and
+  // experience before entering Floor 5. A naked level-one hero is not
+  // a valid fixture for the prepared descent expectation.
+  const novice=explorer(7351,2);
+  const armed:AdventurerState={...novice,level:4,xp:300,
+    equipment:{weapon:novice.role==="tank"?"Iron Sword":novice.role==="DPS"?"Spear":"Staff",
+      armor:"Leather Vest"}};
+  const hero={...armed,health:heroProgression(armed).maxHealth};
   const progress:SpatialDungeonHeroProgress={
     heroId:hero.id,x:1,z:1,visited:Array.from({length:26},(_,i)=>i+1),
   };
@@ -104,6 +111,9 @@ test("strategic choices respond to actual HP, equipment, loot and map knowledge"
     steps:[{x:1,z:1,t:0,action:"enter",hp:hero.health}],
     encounters:[],outcome:"exploring",
   };
+  const unprepared:AdventurerState={...novice,traits:{...novice.traits,negative:"greedy"}};
+  assert.equal(chooseHeroDungeonDecision(unprepared,progress,replay).action,"ascend",
+    "Known tiles alone cannot make an unarmed novice ready for deeper floors.");
   assert.equal(chooseHeroDungeonDecision(hero,progress,replay).action,"descend");
   const injured={...hero,health:1};
   assert.deepEqual(chooseHeroDungeonDecision(injured,progress,replay),

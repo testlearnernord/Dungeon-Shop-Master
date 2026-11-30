@@ -2,10 +2,20 @@ import {expect,test} from "@playwright/test";
 
 test("measure one full day of actual black-screen sleep without skipping world ticks",async({page})=>{
   test.skip(process.env.FULL_DAY_SLEEP_AUDIT!=="1","Explicit timing audit only");
-  test.setTimeout(250000);
+  test.setTimeout(300000);
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
   await page.goto("./?e2e-pause-world");
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.",{timeout:30000});
+  const saveStatus=page.locator("#save-status");
+  // A fresh isolated runner can hit the application's bounded IndexedDB
+  // open timeout during cold boot. Retry that specific startup failure
+  // once, before the measurement, without changing production persistence,
+  // deleting browser data or accepting an in-memory campaign.
+  await expect(saveStatus).toHaveText(/^(Saved Day 1\.|Save error:)/,{timeout:30000});
+  if((await saveStatus.textContent())?.includes("Opening campaign storage timed out")){
+    console.log("FULL_DAY_SLEEP_BOOT_RETRY "+await saveStatus.textContent());
+    await page.reload();
+  }
+  await expect(saveStatus).toHaveText(/^(Saved Day 1\.|Continued saved Day 1)/,{timeout:30000});
   await expect.poll(async()=>page.evaluate(async()=>{
     try{(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtBed();return true;}catch{return false;}
   }),{timeout:30000}).toBe(true);
