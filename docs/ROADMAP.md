@@ -1,13 +1,13 @@
-# Active roadmap — Alpha v52
+# Active roadmap — Alpha v53
 
-> Current contract: Alpha v52 (Room-first Dungeon, first discovery, timed remains recovery and used-equipment commerce). See [Dungeon Reforged](DUNGEON_REFORGED.md) for the matched geometry and campaign comparison, followed by visual acceptance. The displayed release is V.005 ALPHA; the strict save schema remains v52. This is the active backlog, not a numbered PR sequence. Completed features and old experiments are not tasks. Use [Architecture](ARCHITECTURE.md) for current runtime and [Prior v48 evidence](ALPHA_V48_ACCEPTANCE.md) for evidence.
+> Current contract: Alpha v53 (Room-first Dungeon, first discovery, timed remains recovery and used-equipment commerce). See [Dungeon Reforged](DUNGEON_REFORGED.md) for the matched geometry and campaign comparison, followed by visual acceptance. The displayed release is V.005 ALPHA; the strict save schema remains v53. This is the active backlog, not a numbered PR sequence. Completed features and old experiments are not tasks. Use [Architecture](ARCHITECTURE.md) for current runtime and [Prior v48 evidence](ALPHA_V48_ACCEPTANCE.md) for evidence.
 
 ## P0 / P1 — owner-approved continuation
 
 - #405 Recovery Integrity merged: a twelve-day abandoned-remains grace window and active search precedence preserve a unique Surveyor's Plan while preventing a permanent expansion lock.
 - #407 World Continuity merged: dawn releases stale employee service claims and routes, preserves collected cargo and position; wider cart/hero continuity acceptance remains open.
 - #408 V.005 title menu and adaptive soundtrack merged: 422 core tests, 18 browser cases and Pages asset verification passed; actual listening and manual gameplay acceptance remain open. No schema change.
-- Next: combat liveness and retreat geometry; then living economy, voluntary debt repayment, commerce forecast consolidation and fishing/consumable integration. Prioritize proven faults and short targeted regressions. See issue #406 for the larger queue; later content remains deferred.
+- Next: commerce forecast consolidation and fishing/consumable integration after the initial combat liveness, economy instrumentation and physical repayment slices. Verify debt frequency and reserve adequacy before tuning. Prioritize proven faults and short targeted regressions. See issue #406 for the larger queue; later content remains deferred.
 
 ## P1 — current acceptance
 
@@ -15,7 +15,7 @@
 
 - Play ten actual Galvik days; verify merchant choice, meaningful sales, shortages, credit, automatic chest intake before shopping, open/closed and insufficient funds behavior, forge-to-shelf-to-paid-sale, repeat visits and real recovery/return.
 - Verify LIVE direct entry from World Echoes and map, ordinary/boss score cue, animations, camera controls, replays and real-device FPS. Inspect the final #374 presentation changes.
-- Check fresh Alpha v52 Save/Load, current visit identity, real portal/bed/cellar clearance and cross-day encounter continuity. File reproducible bugs instead of restarting general balance research.
+- Check fresh Alpha v53 Save/Load, current visit identity, real portal/bed/cellar clearance and cross-day encounter continuity. File reproducible bugs instead of restarting general balance research.
 
 The completed two pre-chest v40 200-day Forge campaigns reached and beat Floor 10; the controlled matrix confirms T2 leverage. The owner waived waiting for the four remaining 100-day jobs. Do not restart blanket long-run audits without a specific regression or owner request. No further balance adjustment is assumed. The v41 economy and v42 movement cadence have changed; historical audit figures do not validate the new pacing. The matched v42 ten-day Forge comparison ran successfully; it is a single-seed diagnostic, not proof of final balance.
 
@@ -60,7 +60,7 @@ Verified CI: [#403 CI](https://github.com/testlearnernord/Dungeon-Shop-Master/ac
 | P0 partially mitigated (#407) | Bedtime fast-forwards dungeon events without physical shop callbacks; employee service claims are now cleared at closure while cargo and position survive. | Check remaining cart, off-duty hero and cross-day encounter cases. |
 | P0 mitigated (#405) | Historical risk: discovery regeneration blocked by abandoned remains. Now later real chest generation may replace a dead carrier after twelve days unless a search is active. | Validate actual end-to-end recovery, purchase and expansion in manual play. |
 | P0 risk | `combatProgress.ts` refreshes its 30-second watchdog on positive hit/heal/landing/lava cues, even without net combat progress. Frame storage is bounded by `combatRecording.ts`, not cue history. | Target a stable healing/damage cycle; measure encounter duration, actual progress and saved cue size. Do not restore an arbitrary fight cap. |
-| P1 confirmed gap | `shopCredit.ts:52–104` increases outstanding debt; `debtBookHud.ts:33` explicitly states repayment is not available. | Add an actual physically settled, auditable repayment policy only after agreeing on survival-credit priority; currently treat all credit as a subsidy, not expected revenue. |
+| P1 initial slice | Physical checkout now records voluntary principal repayments above a provisional supply reserve. | Verify actual frequency, partial/full settlement, manual UI and long-term credit effects before tuning. |
 | P1 confirmed gap | `gameStore.ts:223–228` records fish count only. `economy.ts:10,29,64,119` still sells and starts with mana potions excluded from purchase preference; `dungeonLoot.ts` still rolls mana in some chests. | Decide a useful product from fishing and defer/remove or deliberately integrate mana. No parallel resource engine. |
 | P1 risk | `fallenHeroes.ts` recovers gear and `gearCatalog.ts` retains displaced gear; `dungeonBuyback.ts` purchases gear at half retail. Same-class/tier upgrades eventually stop. | Compare matched short v52 scenarios: equipment by source, new/used sales, forge output, gold, supplies, rejected offers and T2 saturation. No arbitrary durability. |
 | P1 debt | `shopperIntents.ts:25–66` still runs `tradeAtStartOfDay` on a virtual state; authoritative physical sale remains separate. | Verify multi-customer/cart/credit intent equivalence before replacing the projection adapter. |
