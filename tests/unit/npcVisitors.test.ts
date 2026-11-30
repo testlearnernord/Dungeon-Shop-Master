@@ -68,7 +68,7 @@ test("paid customer departing for an expedition exits just once", () => {
 });
 
 
-test("only committed manual same-day sales trigger physical departure",()=>{
+test("only committed manual sales in a still-open visit trigger physical departure",()=>{
   const events=[
     {day:1,type:"sale",saleChannel:"manual",adventurerId:"old"},
     {day:2,type:"sale",saleChannel:"reserved",adventurerId:"reserved"},
@@ -76,7 +76,7 @@ test("only committed manual same-day sales trigger physical departure",()=>{
     {day:2,type:"sale",saleChannel:"manual",adventurerId:"paid"},
     {day:2,type:"tip",adventurerId:"paid"},
   ];
-  assert.deepEqual([...manuallyPaidVisitors(events,2)],["paid"]);
+  assert.deepEqual([...manuallyPaidVisitors(events,2)],["paid","old"]);
   assert.deepEqual([...manuallyPaidVisitors(events,1)],["old"]);
 });
 

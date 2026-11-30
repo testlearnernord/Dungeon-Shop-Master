@@ -112,8 +112,8 @@ test("manual payment closes a shop visit instead of randomly sending the buyer b
   };
   const next=advanceDay(state);
   const updated=next.state.adventurers.find(person=>person.id===buyer.id)!;
-  assert.equal(updated.status,"departing",
-    "Payment does not physically move an NPC across the door");
+  assert.equal(updated.status,"at-shop",
+    "Midnight does not physically move a paid NPC across the door");
   assert.equal(updated.floor,"shop");
   assert.equal(updated.shopStayDays,0);
   assert.equal(next.events.filter(e=>e.adventurerId===buyer.id&&e.type==="shop-stay").length,0);
@@ -122,7 +122,7 @@ test("manual payment closes a shop visit instead of randomly sending the buyer b
   assert.deepEqual(advanceDay(state),next,"a saved day tick must not reroll customer departures");
 });
 
-test("bed returns unpaid stock without a sale; a solo visitor never teleports to a boss",()=>{
+test("bed preserves unpaid stock without a sale; a solo visitor never teleports to a boss",()=>{
   const initial=createStockedShopState(9321);
   const buyer=initial.adventurers[0];
   const visiting={...initial,
@@ -136,8 +136,8 @@ test("bed returns unpaid stock without a sale; a solo visitor never teleports to
       slot.id==="shelf-1-slot-2"?{...slot,quantity:2}:slot)},
   };
   const settled=advanceDay(visiting);
-  assert.equal(settled.state.shopCarts.length,0);
-  assert.equal(settled.state.shopEconomy.slots.find(s=>s.id==="shelf-1-slot-2")!.quantity,3);
+  assert.deepEqual(settled.state.shopCarts,visiting.shopCarts.map(c=>({...c,day:2})));
+  assert.equal(settled.state.shopEconomy.slots.find(s=>s.id==="shelf-1-slot-2")!.quantity,2);
   assert(!settled.events.some(e=>e.type==="sale"),
     "An unprocessed cart cannot pay itself while Galvik sleeps");
   const next=advanceDay(visiting);
@@ -145,5 +145,5 @@ test("bed returns unpaid stock without a sale; a solo visitor never teleports to
   assert.notEqual(visitor.status,"expedition");
   assert(!next.events.some(e=>e.adventurerId===buyer.id&&
     ["level6-departure","level7-departure","level6-combat"].includes(e.type)));
-  assert.deepEqual(next.state.shopCarts,[]);
+  assert.deepEqual(next.state.shopCarts,settled.state.shopCarts);
 });

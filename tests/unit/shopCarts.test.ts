@@ -84,7 +84,7 @@ test("multiple items accumulate and can be returned without money or inventory l
   assert.deepEqual(latest,before);
   assert.deepEqual(parseSave(JSON.stringify(createSave(returned.state))),returned.state);
 });
-test("bedtime returns held goods without a receipt; manual settlement stays separate",()=>{
+test("bedtime preserves held goods without a receipt; manual settlement stays separate",()=>{
   const state=customers();
   const first=state.adventurers[0];
   const firstLine=forecastShoppingIntents(state).get(first.id)!.items[0];
@@ -99,7 +99,7 @@ test("bedtime returns held goods without a receipt; manual settlement stays sepa
   assert.equal(preview.state.adventurers[0].gold,first.gold-firstLine.subtotal);
   assert.deepEqual(reserved.shopCarts[0].lines,[firstLine]);
   const transition=advanceDay(reserved);
-  assert.equal(transition.state.shopCarts.length,0);
+  assert.deepEqual(transition.state.shopCarts,reserved.shopCarts.map(c=>({...c,day:2})));
   assert.equal(transition.state.shopEconomy.dailySales.day,2);
   assert.equal(transition.state.shopEconomy.dailySales.revenue,0);
   assert.equal(transition.state.shopEconomy.balance,reserved.shopEconomy.balance);
@@ -108,7 +108,7 @@ test("bedtime returns held goods without a receipt; manual settlement stays sepa
     "The picked hero has not passed the register; no payment exists.");
   const restored=transition.state.shopEconomy.slots.find(slot=>slot.id===firstLine.slotId)!;
   const original=state.shopEconomy.slots.find(slot=>slot.id===firstLine.slotId)!;
-  assert.equal(restored.quantity,original.quantity);
+  assert.equal(restored.quantity,original.quantity-firstLine.quantity);
   const ids=transition.state.events.map(event=>event.id);
   assert.equal(new Set(ids).size,ids.length);
   assert.deepEqual(parseSave(JSON.stringify(createSave(transition.state))),transition.state);
@@ -148,33 +148,24 @@ test("GameStore emits one update per real pickup and preserves carts over export
   const saved=parseSave(JSON.stringify(createSave(store.state)));
   assert.deepEqual(saved.shopCarts,store.state.shopCarts);
   store.endDay();
-  assert.equal(store.state.shopCarts.length,0);
+  assert.deepEqual(store.state.shopCarts,saved.shopCarts.map(c=>({...c,day:2})));
   assert.equal(notifications,2);
 });
 
-test("unpaid items are returned at bed and do not block later shop visits",()=>{
-  const state=customers();
-  const hero=state.adventurers[0];
-  const first=forecastShoppingIntents(state).get(hero.id)!.items[0];
-  const reserved=pickUpShopItem(state,hero.id,first.slotId).state;
-  const day2=advanceDay(reserved).state;
-  const receipt=day2.events.find(event=>event.type==="sale"&&
-    event.adventurerId===hero.id);
-  assert.equal(receipt,undefined,"A cart never settled at the till is not a sale.");
-  // Simulate a subsequent shop visit with empty supplies and fresh stock.
-  const visiting={...day2,adventurers:day2.adventurers.map(h=>h.id===hero.id
-    ? {...h,status:"at-shop" as const,floor:"shop" as const,
-      inventory:{...h.inventory,bread:0},shopStayDays:0}
-    :h)};
-  const breadSlot=visiting.shopEconomy.slots.find(x=>x.itemId==="bread")!;
-  const stocked={...visiting,shopEconomy:{...visiting.shopEconomy,
-    slots:visiting.shopEconomy.slots.map(x=>x.id===breadSlot.id?
-      {...x,itemId:"bread" as const,quantity:Math.max(2,breadSlot.quantity)}:x)}};
-  const next=forecastShoppingIntents(stocked).get(hero.id);
-  assert(next?.items.some(line=>line.itemId==="bread"),
-    "Day 2 shop forecasts should not exclude the previous checkout at start of Day 2");
-  const pick=pickUpShopItem(stocked,hero.id,breadSlot.id);
-  assert.notStrictEqual(pick.state,stocked);
+test("a held cart crosses midnight and can be paid exactly once after dawn",()=>{
+  const state=customers(),hero=state.adventurers[0];
+  const line=forecastShoppingIntents(state).get(hero.id)!.items[0];
+  const held=pickUpShopItem(state,hero.id,line.slotId).state;
+  const dawn=advanceDay(held).state;
+  assert.deepEqual(dawn.shopCarts,held.shopCarts.map(c=>({...c,day:2})));
+  const loaded=parseSave(JSON.stringify(createSave(dawn)));
+  const paid=payReservedShopCart(loaded,hero.id).state;
+  assert.equal(paid.shopEconomy.balance,held.shopEconomy.balance+line.subtotal);
+  assert.equal(paid.shopEconomy.dailySales.revenue,line.subtotal);
+  assert.equal(paid.events.filter(e=>e.type==="sale"&&e.adventurerId===hero.id).length,1);
+  assert.strictEqual(payReservedShopCart(paid,hero.id).state,paid);
+  assert.deepEqual(parseSave(JSON.stringify(createSave(paid))),paid);
+
 });
 test("imported cart cannot also have a manual receipt for the same visit",()=>{
   const state=customers();

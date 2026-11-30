@@ -82,15 +82,15 @@ test("service claims roundtrip without recomputing routes or stealing another re
   assert.equal(spots.claim(heroId),null);
 });
 
-test("day sleep clears old physical visitors and starts a clean uninitialized tick",()=>{
+test("day boundary preserves actual physical visitor checkpoint",()=>{
   const {state,checkpoint}=shopFixture();
   const store=new GameStore({...state,shopTraffic:checkpoint});
   store.endDay();
   assert.equal(store.state.day,2);
-  assert.equal(store.state.shopTraffic.initialized,false);
+  assert.equal(store.state.shopTraffic.initialized,true);
   assert.equal(store.state.shopTraffic.day,2);
   assert.equal(store.state.shopTraffic.tick,store.state.worldClock.tick);
-  assert.deepEqual(store.state.shopTraffic.actors,[]);
+  assert.deepEqual(store.state.shopTraffic,{...checkpoint,day:2,tick:store.state.worldClock.tick});
   assert.deepEqual(parseSave(JSON.stringify(createSave(store.state))),
     store.state);
 });

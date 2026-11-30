@@ -61,7 +61,7 @@ test("real bed sleep interleaves world, shopper and worker steps behind the blac
   await expect(page.locator("#day")).toHaveText("Day 2");
   const profile=await readProfile();
   for(const phase of ["world-step","npc-step","employee-step"])
-    expect(profile[phase]?.calls).toBe(160);
+    expect(profile[phase]?.calls).toBe(161);
   await expect(page.locator("#sleep-fade")).not.toHaveClass(/active/);
   // Durable IndexedDB acknowledgement is still mandatory. Slow CI may
   // finish the transaction after the modal appears; no assertion is skipped.
