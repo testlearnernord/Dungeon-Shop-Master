@@ -1,5 +1,6 @@
 import type {ShopServiceClaim} from "./shopServiceSpots.ts";
-import type {WaypointProgress} from "./npcTraffic.ts";
+import {ENTRANCE_SPAWN_MAX_Z,type WaypointProgress} from "./npcTraffic.ts";
+import {SHOP_PORTAL_X,PORTAL_HALF_CLEARANCE} from "./shopPortal.ts";
 import type {GateSide} from "./npcVisitors.ts";
 import type {ShopPoint} from "./shopperNavigation.ts";
 import {ITEMS,type ItemId} from "./economy.ts";
@@ -85,10 +86,16 @@ const str=(v:unknown,path:string,max=120):string=>{
   if(typeof v!=="string"||v.length>max)fail(path,"must be a bounded string");
   return v as string;
 };
-const point=(raw:unknown,path:string):void=>{
+// Only a real portal travel lane may extend past the indoor 40m bounds.
+// Service stations, furniture and ordinary indoor routes retain the old range.
+const trafficPosition=(x:unknown,z:unknown,path:string,portalTravel=false):void=>{
+  const px=bounded(x,path+".x",-40,40);
+  const outer=portalTravel&&Math.abs(px-SHOP_PORTAL_X)<=PORTAL_HALF_CLEARANCE;
+  bounded(z,path+".z",-40,outer?ENTRANCE_SPAWN_MAX_Z:40);
+};
+const point=(raw:unknown,path:string,portalTravel=false):void=>{
   const p=obj(raw,path,["x","z"]);
-  bounded(p.x,path+".x",-40,40);
-  bounded(p.z,path+".z",-40,40);
+  trafficPosition(p.x,p.z,path,portalTravel);
 };
 const unique=(id:string,seen:Set<string>,path:string):void=>{
   if(!id||seen.has(id))fail(path,"must be a distinct nonempty ID");
@@ -137,7 +144,8 @@ export function validateShopTraffic(
     const slot=int(actor.slot,p+".slot",0,100);
     if(slots.has(slot))fail(p+".slot","must not be shared");
     slots.add(slot);
-    for(const key of ["x","z"])bounded(actor[key],p+"."+key,-40,40);
+    const portalTravel=actor.phase==="entering"||actor.phase==="leaving";
+    trafficPosition(actor.x,actor.z,p,portalTravel);
     bounded(actor.yaw,p+".yaw",-10000,10000);
     if(actor.gateSide!=="portal")
       fail(p+".gateSide","is not a gate");
@@ -148,7 +156,7 @@ export function validateShopTraffic(
       str(actor.shoppingTargetSlot,p+".shoppingTargetSlot");
     int(actor.checkoutQueueIndex,p+".checkoutQueueIndex",-1,100);
     const route=arr(actor.route,p+".route",512);
-    route.forEach((v,j)=>point(v,p+".route["+j+"]"));
+    route.forEach((v,j)=>point(v,p+".route["+j+"]",portalTravel));
     int(actor.waypoint,p+".waypoint",0,route.length);
     if(typeof actor.toQueue!=="boolean")fail(p+".toQueue","must be boolean");
     str(actor.intentKey,p+".intentKey",30000);
@@ -162,7 +170,7 @@ export function validateShopTraffic(
     if(actor.routeProgress!==null){
       const rp=obj(actor.routeProgress,p+".routeProgress",[
         "target","closest","stagnantSeconds"]);
-      point(rp.target,p+".routeProgress.target");
+      point(rp.target,p+".routeProgress.target",portalTravel);
       bounded(rp.closest,p+".routeProgress.closest",0,100000);
       bounded(rp.stagnantSeconds,p+".routeProgress.stagnantSeconds",0,100000);
     }
