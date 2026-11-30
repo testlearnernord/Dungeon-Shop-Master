@@ -7,7 +7,9 @@ test("management reports can be opened by pointer without the HUD swallowing cli
   await page.locator("#toggle-shop-status").click();
   await expect(page.locator("#shop-status-content")).toBeVisible();
   await expect(management).toHaveAttribute("open", "");
-  await expect(page.locator("#world-events")).toBeVisible();
+  await expect(page.locator("#sales-ledger")).toBeVisible();
+  await expect(page.locator("#world-events, #day-history")).toHaveCount(0);
+  await expect(page.locator("#world-event-feed")).toHaveCount(1);
   await management.locator(":scope > summary").click();
   await expect(management).not.toHaveAttribute("open", "");
 });
