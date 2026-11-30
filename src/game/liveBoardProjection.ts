@@ -30,7 +30,7 @@ export interface LiveBoardHero {
 
 const knownType=new Set<WorldEvent["type"]>([
   "shop-arrival","shop-stay","shop-departure","shop-walkout",
-  "sale","shop-credit","tip","influx",
+  "sale","shop-credit","debt-repayment","tip","influx",
   "dungeon-live","temporary-party-join","temporary-party-leave",
   "hero-death-signal",
 ]);
@@ -60,7 +60,7 @@ function summary(event:WorldEvent):{text:string;source:LiveBoardSource;location:
     case "shop-walkout":
       return {text:"Seen heading toward the shop exit",source:"shop",
         location:"Galvik's shop · departing",status:"at-shop"};
-    case "sale":case "shop-credit":case "tip":
+    case "sale":case "shop-credit":case "debt-repayment":case "tip":
       return {text:"Observed merchant transaction",source:"shop",
         location:"Galvik's shop · last seen",status:"last-seen"};
     default:return {text:"Adventurer registered",source:"registry",

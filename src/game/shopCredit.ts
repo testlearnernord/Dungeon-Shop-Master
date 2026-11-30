@@ -1,5 +1,5 @@
 import {currentShopVisitEvents,shopVisitSuffix} from "./npcVisitors.ts";
-import { ITEMS, availableBagUnits, type ItemId } from "./economy.ts";
+import { ECONOMY, ITEMS, availableBagUnits, type ItemId } from "./economy.ts";
 import type { GameState } from "./gameState.ts";
 import { forecastShoppingIntents } from "./shopperIntents.ts";
 import {equipOwnedGear} from "./gearCatalog.ts";
@@ -103,4 +103,23 @@ export function issueShopCredit(state:GameState,heroId:string,servedBy?:string):
     },
     message:`${hero.name} owes Galvik ${quote.previousDebt+quote.price}g. 1 ${item.name} issued on credit.`,
   };
+}
+
+/** Voluntary principal repayment after a real paid basket and optional tip.
+ * Reserve a complete ordinary supply refill at retail even if the hero already
+ * owns supplies. This is a conservative provisional liquidity policy, not a
+ * daily levy or forced new shopping intent. */
+export const DEBT_REPAYMENT_RESERVE=
+  ECONOMY.breadTarget*ITEMS.find(i=>i.id==="bread")!.salePrice+
+  ECONOMY.healingTarget*ITEMS.find(i=>i.id==="healing-herb")!.salePrice;
+export function checkoutDebtRepayment(state:GameState,heroId:string,remainingGold:number,treasury:number):number{
+  const hero=state.adventurers.find(h=>h.id===heroId);
+  const outstanding=state.shopDebts.find(d=>d.heroId===heroId)?.outstandingGold??0;
+  if(!hero||hero.status!=="at-shop"||hero.health<=0||outstanding<=0||
+    !Number.isSafeInteger(remainingGold)||!Number.isSafeInteger(treasury)||
+    remainingGold<0||treasury<0||
+    currentShopVisitEvents(state.events,state.day,heroId).some(e=>e.type==="debt-repayment"||
+      e.type==="shop-credit"||e.type==="shop-walkout"||e.type==="sale"&&e.saleChannel==="manual"))return 0;
+  return Math.max(0,Math.min(outstanding,remainingGold-DEBT_REPAYMENT_RESERVE,
+    Number.MAX_SAFE_INTEGER-treasury));
 }
