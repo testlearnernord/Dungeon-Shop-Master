@@ -3,6 +3,7 @@ name: CI
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 concurrency:
   group: pr-ci-${{ github.event.pull_request.number }}
@@ -11,42 +12,61 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  CI_FORCE_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
+
 jobs:
   verify:
     name: Build and unit tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - name: Verify impact policy
+        run: node --test tools/maintenance/ci_scope.test.mjs
+      - name: Select checks from exact PR merge tree
+        id: scope
+        run: node tools/maintenance/ci_scope.mjs plan
       - run: npm ci
       - run: npm run build
       - run: npm run verify:pages
-      # Stable gameplay contracts; full suite remains a manual diagnostic.
-      - run: npm run test:unit:core
+      - name: Run selected unit contracts
+        env:
+          CI_PLAN: ${{ steps.scope.outputs.plan }}
+        run: node tools/maintenance/ci_scope.mjs unit "$CI_PLAN"
 
   smoke:
     name: Browser core smoke
     runs-on: ubuntu-24.04
-    # Eighteen serial browser smokes exceeded the old 20-minute job ceiling
-    # in run 46314466410 while the first thirteen tests all passed.
-    # Keep every individual Playwright deadline and acceptance check intact.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install chromium
-      # Explicit package.json whitelist; no blanket @ci-smoke discovery.
-      - run: xvfb-run -a npm run test:smoke
+      - name: Select checks from exact PR merge tree
+        id: scope
+        run: node tools/maintenance/ci_scope.mjs plan
+      - name: Install Node dependencies
+        if: steps.scope.outputs.browser == 'true'
+        run: npm ci
+      - name: Install Chromium
+        if: steps.scope.outputs.browser == 'true'
+        run: npx playwright install chromium
+      - name: Run selected browser contracts
+        env:
+          CI_PLAN: ${{ steps.scope.outputs.plan }}
+        run: node tools/maintenance/ci_scope.mjs browser "$CI_PLAN"
       - name: Upload browser failure diagnostics
-        if: failure()
+        if: failure() && steps.scope.outputs.browser == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: browser-core-failure-${{ github.run_id }}
