@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {createStockedShopState} from "./shopFixtures.ts";
 import {forecastShoppingIntents,type ShoppingInterest} from "../../src/game/shopperIntents.ts";
-import {tradeAtStartOfDay,ITEMS,type ItemId} from "../../src/game/economy.ts";
+import {ITEMS,type ItemId} from "../../src/game/economy.ts";
+import {historicalTradeProjection} from "./legacyTradeOracle.ts";
 import {equipOwnedGear} from "../../src/game/gearCatalog.ts";
 import {manuallyPaidVisitors} from "../../src/game/npcVisitors.ts";
 import {pickUpShopItem,payReservedShopCart} from "../../src/game/shopCarts.ts";
@@ -29,7 +30,7 @@ function legacyChoices(state:GameState){
     return {...owner,gold,inventory:{...owner.inventory,bread,healing}};
   });
   const result=new Map<string,ShoppingInterest[]>();
-  for(const e of tradeAtStartOfDay({...state,adventurers},state.day+1).events){
+  for(const e of historicalTradeProjection({...state,adventurers},state.day+1).events){
     if(e.type!=="sale"||!e.adventurerId||!e.itemId||!e.quantity||!e.revenue)continue;
     const lines=result.get(e.adventurerId)??[];
     lines.push({slotId:e.id.slice(e.id.lastIndexOf(":sale:")+6),itemId:e.itemId,

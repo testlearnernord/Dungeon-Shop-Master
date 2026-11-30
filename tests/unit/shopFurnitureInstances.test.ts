@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createGameState,advanceDay,SIMULATION_VERSION} from "../../src/game/gameState.ts";
-import {createEmptyShelfSlots,tradeAtStartOfDay} from "../../src/game/economy.ts";
+import {createEmptyShelfSlots} from "../../src/game/economy.ts";
 import {nextShelfId,replaceShelfPlacement,MAX_SHOP_SHELVES} from "../../src/game/shopLayout.ts";
 import {SHELF_SLOT_COUNT,shelfServicePoint} from "../../src/game/furnitureRegistry.ts";
 import {createShopRoomGeometry,excavateShopRoomCell,type ShopRoomGeometry} from "../../src/game/shopRoomGeometry.ts";
 import {shopServiceReachabilityProblem} from "../../src/game/shopServiceReachability.ts";
 import {createShopRoutePlanner,pathToShelfAccess,pathToShopGoal,isObstructed} from "../../src/game/shopperNavigation.ts";
 import {forecastShoppingIntents} from "../../src/game/shopperIntents.ts";
+import {payWantedItems} from "./physicalCheckoutFixture.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 import {shopPortalServicePoint} from "../../src/game/shopPortal.ts";
 
@@ -83,9 +84,13 @@ test("buying from newly constructed shelf drives forecast, sale and day simulati
   assert.equal(store.transfer("shelf-1-slot-2","bread","stock"),"Placed Waybread.");
   const plan=forecastShoppingIntents(store.state).get(store.state.adventurers[0].id);
   assert(plan?.items.some(item=>item.slotId==="shelf-1-slot-2"));
-  const daily=tradeAtStartOfDay(store.state,store.state.day+1);
-  assert(daily.events.some(event=>event.type==="sale"&&
-    event.id.endsWith(":sale:shelf-1-slot-2")));
+  const before=store.state;
+  const paid=payWantedItems(before,before.adventurers[0].id);
+  assert(paid.events.some(event=>event.type==="sale"&&event.saleChannel==="manual"&&
+    event.id.includes(":sale:shelf-1-slot-2:manual")));
+  assert.equal(paid.held.shopEconomy.balance,before.shopEconomy.balance);
+  assert.equal(paid.state.shopEconomy.balance,before.shopEconomy.balance+4);
+  assert.equal(paid.state.shopEconomy.slots.find(s=>s.id==="shelf-1-slot-2")?.quantity,0);
   assert.equal(advanceDay(store.state).state.shopEconomy.slots.length,4);
   assert(parseSave(JSON.stringify(createSave(store.state)))
     .shopEconomy.slots.some(slot=>slot.id==="shelf-1-slot-2"&&slot.quantity===1));
