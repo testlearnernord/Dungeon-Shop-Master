@@ -33,8 +33,6 @@ export interface LedgerSummary {
   readonly visited: number;
   readonly arrivals: number;
   readonly departures: number;
-  readonly relevantEvents: readonly WorldEvent[];
-  readonly safeChronicle: readonly WorldEvent[];
 }
 
 export function summarizeLedger(before: GameState, after: GameState): LedgerSummary {
@@ -63,10 +61,6 @@ export function summarizeLedger(before: GameState, after: GameState): LedgerSumm
       quantity:event.quantity,revenue:event.revenue,
     }];
   });
-  // Do not announce death, victory, loot, health or exploration outcome here.
-  const safeTypes: ReadonlySet<WorldEvent["type"]> = new Set([
-    "shop-arrival","shop-departure","shop-stay","influx",
-  ]);
   return {
     closingDay:before.day,morningDay:after.day,
     beforeGold:before.shopEconomy.balance,afterGold:after.shopEconomy.balance,
@@ -80,8 +74,6 @@ export function summarizeLedger(before: GameState, after: GameState): LedgerSumm
     visited:before.adventurers.filter(h=>h.status==="at-shop").length,
     arrivals:newlyBooked.filter(e=>e.type==="shop-arrival").length,
     departures:newlyBooked.filter(e=>e.type==="shop-departure").length,
-    relevantEvents:newlyBooked,
-    safeChronicle:newlyBooked.filter(e=>safeTypes.has(e.type)),
   };
 }
 
