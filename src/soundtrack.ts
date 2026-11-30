@@ -35,6 +35,7 @@ export class SceneSoundtrack {
   private enabled:boolean;
   private volume:number;
   private arenaMixActive=false;
+  private resting=false;
   private arenaVolume=.16;
   private started=false;
   private error:string|null=null;
@@ -104,6 +105,12 @@ export class SceneSoundtrack {
   private allTracks():HTMLAudioElement[]{return [...this.tracks.values()].flat();}
   private pauseAll():void{for(const audio of this.allTracks()){audio.pause();audio.volume=0;}}
   get soundEnabled():boolean{return this.enabled;}
+  /** Transient sleep presentation; do not overwrite saved music settings. */
+  setResting(active:boolean):void{
+    if(active===this.resting)return;
+    this.resting=active;
+    for(const audio of this.allTracks())audio.muted=active;
+  }
   get soundVolume():number{return this.arenaMixActive?this.arenaVolume:this.volume;}
   setArenaMix(active:boolean):void{
     if(active===this.arenaMixActive)return;
