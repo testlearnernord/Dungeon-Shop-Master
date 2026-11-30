@@ -16,10 +16,9 @@ test("measure one full day of actual black-screen sleep without skipping world t
     await page.reload();
   }
   await expect(saveStatus).toHaveText(/^(Saved Day 1\.|Continued saved Day 1)/,{timeout:30000});
-  // Importing the scene diagnostic can trigger Vite's one-time dependency
-  // discovery and a full-page navigation. Catch evaluation failure OUTSIDE
-  // the browser context as well as an unready scene inside it. Only accept
-  // two consecutive ready observations of the same document, before timing.
+  // A cold Vite import can trigger a full reload. Import and observe
+  // readiness in one document; do not make a short locator call between
+  // two navigations. Missing DOM/hooks mean "not ready", not test failure.
   let readyDocument:number|null=null;
   await expect.poll(async()=>{
     try{
@@ -30,21 +29,21 @@ test("measure one full day of actual black-screen sleep without skipping world t
           __shopTestReadProfile?:()=>unknown};
         if(!hooks.__shopTestEmployeeAuditSnapshot||!hooks.__shopTestReadProfile)return null;
         scene.aimAtBed();
+        const status=document.querySelector("#save-status")?.textContent??"";
+        const prompt=document.querySelector<HTMLElement>("#sleep-bed-prompt");
+        if(!/^(Saved Day 1\.|Continued saved Day 1)/.test(status)||
+          !prompt||prompt.getClientRects().length===0||getComputedStyle(prompt).visibility==="hidden")
+          return null;
         return performance.timeOrigin;
       });
-      const status=await saveStatus.textContent({timeout:2000});
-      const prompt=await page.locator("#sleep-bed-prompt").isVisible();
-      if(documentStart===null||!prompt||!(/^(Saved Day 1\.|Continued saved Day 1)/.test(status??""))){
-        readyDocument=null;return false;
-      }
-      const stable=readyDocument===documentStart;
+      const stable=documentStart!==null&&readyDocument===documentStart;
       readyDocument=documentStart;
       return stable;
     }catch(error){
-      if(!/Execution context was destroyed|Cannot find context|navigation|Target page, context or browser has been closed/.test(String(error)))throw error;
+      if(!/Execution context was destroyed|Cannot find context|navigation/.test(String(error)))throw error;
       readyDocument=null;return false;
     }
-  },{timeout:30000,intervals:[250,500,1000]}).toBe(true);
+  },{timeout:60000,intervals:[250,500,1000]}).toBe(true);
   await expect(page.locator("#sleep-bed-prompt")).toBeVisible();
   const snapshot=()=>page.evaluate(()=>(window as Window&{__shopTestEmployeeAuditSnapshot:()=>any}).__shopTestEmployeeAuditSnapshot());
   const profile=()=>page.evaluate(()=>(window as Window&{__shopTestReadProfile:()=>Record<string,{ms:number;calls:number;maxMs:number}>}).__shopTestReadProfile());
