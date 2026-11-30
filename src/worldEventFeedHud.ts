@@ -259,10 +259,9 @@ export function setupWorldEventFeed(
     },
     finishSleepCapture(endTick,completed){
       const recap=capture.finish(endTick,completed);
-      // Transitional delivery until the ledger owns the recap (#424).
-      // Capture stays complete; only the ordinary toast queue is capped.
-      // Keep interrupted sleep notices too; committed time cannot be undone.
-      if(recap)enqueue(recap.echoes.map(echo=>echo.entry));
+      // Completed captures belong to the ledger, not the live toast queue.
+      // Interrupted rests have no closing folio; keep their committed notices.
+      if(recap&&!recap.completed)enqueue(recap.echoes.map(echo=>echo.entry));
     },
     resumeAfterSleep(){
       if(!resting)return;
