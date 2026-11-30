@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {createGameState} from "../../src/game/gameState.ts";
 import {shouldQueueCampaignSave} from "../../src/game/campaignSaveCadence.ts";
+import {createLatestSaveQueue} from "../../src/game/latestSaveQueue.ts";
 import {WORLD_TICKS_PER_GAME_MINUTE,scheduleWorldEvent} from "../../src/game/worldClock.ts";
 
 test("20 world-motion ticks cost at most one autosave, but user actions persist immediately",()=>{
@@ -57,4 +58,43 @@ test("worker locomotion and cashier timers share the one-second save cadence; pr
     restock:{...e.restock!,stage:"deliver" as const}}))};
   assert(shouldQueueCampaignSave(reserved,carried,100));
   assert(shouldQueueCampaignSave(carried,configured,100));
+});
+
+test("accelerated autosaves retain only the latest pending snapshot and drain through dawn",async()=>{
+  const written:number[]=[],success:number[]=[],failure:unknown[]=[];
+  const release:Array<()=>void>=[];
+  const queue=createLatestSaveQueue<number>(n=>{
+    written.push(n);
+    return new Promise<void>(resolve=>release.push(resolve));
+  },n=>success.push(n),(_n,error)=>failure.push(error));
+  const pending=queue.request(1);
+  await Promise.resolve();
+  assert.deepEqual(written,[1]);
+  for(let n=2;n<=100;n++)assert.strictEqual(queue.request(n),pending);
+  assert.deepEqual(written,[1]);
+  release.shift()!();
+  await Promise.resolve();
+  assert.deepEqual(written,[1,100]);
+  release.shift()!();
+  await pending;
+  assert.deepEqual(success,[1,100]);
+  assert.deepEqual(failure,[]);
+  const later=queue.request(101);
+  await Promise.resolve();release.shift()!();await later;
+  assert.deepEqual(written,[1,100,101]);
+});
+test("failed in-flight snapshot cannot prevent a newer snapshot from being saved",async()=>{
+  const written:number[]=[],success:number[]=[],failure:number[]=[];
+  let rejectFirst:(error:Error)=>void=()=>{};
+  const queue=createLatestSaveQueue<number>(n=>{
+    written.push(n);
+    if(n===1)return new Promise<void>((_resolve,reject)=>{rejectFirst=reject;});
+    return Promise.resolve();
+  },n=>success.push(n),n=>failure.push(n));
+  const first=queue.request(1);await Promise.resolve();
+  assert.strictEqual(queue.request(2),first);
+  rejectFirst(new Error("storage failed"));
+  await first;
+  assert.deepEqual(written,[1,2]);
+  assert.deepEqual(success,[2]);assert.deepEqual(failure,[1]);
 });

@@ -17,7 +17,8 @@ import {loadQuickbar,setupInventoryHud} from "./inventoryHud.ts";
 
 import { GameStore } from "./game/gameStore";
 import { WorldClockPacer } from "./game/worldClockPacer.ts";
-import {WORLD_TICKS_PER_GAME_MINUTE} from "./game/worldClock.ts";
+import {WORLD_TICKS_PER_GAME_MINUTE,lastWorldTickOfDay} from "./game/worldClock.ts";
+import {advanceSleepSlice} from "./game/sleepAdvance.ts";
 import {advancePhysicalShopWorldTicks} from "./game/shopWorldAdvance.ts";
 import { InteractionSystem } from "./game/interactionSystem";
 import { NpcVisualSystem } from "./game/npcVisualSystem";
@@ -636,15 +637,57 @@ ledger=setupMerchantLedger(()=>{
   return false;
 },()=>sfx.soundEnabled,()=>sfx.soundVolume);
 if(ledger.resumePending(store.state))camera.detachControl();
+// Foreground and sleep share the identical ordered physical step. No
+// render-only or overnight trade/employee shortcut is allowed.
+function advanceSharedWorldTicks(ticks:number):void{
+  // One committed timeline drives both store mutations and physical motion.
+  // Shopper/stock events caused by physical arrival occur in this fixed-step
+  // callback, never during Babylon scene.render().
+  shopTickInProgress=true;
+  try{
+    advancePhysicalShopWorldTicks(ticks,
+      ()=>store.state.worldClock.tick,
+      ()=>profile("world-step",()=>store.advanceWorldTime(1)),
+      ()=>{
+        profile("npc-step",()=>npcVisuals.advanceWorldTicks(1));
+        syncTrafficCheckpointAfterStep();
+        for(const exit of npcVisuals.drainCompletedExits())
+          store.completePhysicalShopExit(exit.heroId,exit.outerGateZ);
+        profile("employee-step",()=>store.advancePhysicalEmployees(cashier?.isOpen??false,beggarHud?.activeHeroId??null));
+      });
+  }finally{
+    shopTickInProgress=false;
+  }
+}
+type SleepSession={
+  before:typeof store.state;target:number;signal:AbortSignal;
+  progress:(tick:number,start:number,target:number)=>void;
+  resolve:()=>void;reject:(error:unknown)=>void;
+};
+let overnight:SleepSession|null=null;
+function finishSleep(session:SleepSession,error?:unknown):void{
+  overnight=null;
+  npcVisuals.setWorldPaused(true);
+  worldClockPacer.reset();
+  ignoreNextClockFrame=true;
+  lastResolutionFrame=0;
+  soundtrack.setResting(false);
+  sfx.setResting(false);
+  if(error!==undefined)session.reject(error);else session.resolve();
+}
 bedtime=setupBedtime(scene,canvas,camera,
   ()=>!arena.isActive&&!dungeon.isActive,
-  ()=>{
+  (signal,progress)=>new Promise<void>((resolve,reject)=>{
+    if(overnight)throw Error("A sleep session is already running.");
     const before=store.state;
-    dayClock.endDayFromBed();
+    overnight={before,target:lastWorldTickOfDay(before.day),signal,progress,resolve,reject};
     worldClockPacer.reset();
-    ledger!.open(before,store.state);
-    statusHud.textContent="Day closed. The merchant's ledger is open.";
-  },
+    npcVisuals.setWorldPaused(false);
+    npcVisuals.setWishBubblesVisible(false);
+    soundtrack.setResting(true);
+    sfx.setResting(true);
+    progress(before.worldClock.tick,before.worldClock.tick,overnight.target);
+  }),
   ()=>!!ledger&&(ledger.isOpen||ledger.isSuspended));
 cashier=setupCashierHud(canvas,camera,store,()=>npcVisuals.readyCheckoutHeroId(),isShopActive,
   (heroId,perfectTiming)=>{
@@ -656,6 +699,28 @@ cashier=setupCashierHud(canvas,camera,store,()=>npcVisuals.readyCheckoutHeroId()
 
 let lastResolutionFrame=0;
 engine.runRenderLoop(() => {
+  if(overnight){
+    const session=overnight;
+    try{
+      if(session.signal.aborted){finishSleep(session,new Error("Sleep interrupted."));return;}
+      if(document.hidden)return; // foreground-only, no hidden-tab catch-up
+      if(store.state.day!==session.before.day)throw Error("Day changed during sleep.");
+      npcVisuals.setWorldPaused(false);
+      advanceSleepSlice(()=>store.state.worldClock.tick,session.target,
+        ()=>advanceSharedWorldTicks(1),()=>performance.now());
+      session.progress(store.state.worldClock.tick,session.before.worldClock.tick,session.target);
+      if(store.state.worldClock.tick===session.target){
+        // No remaining daytime ticks for the legacy boundary to fast-forward.
+        dayClock.endDayFromBed();
+        ledger!.open(session.before,store.state);
+        statusHud.textContent="Day closed. The merchant's ledger is open.";
+        finishSleep(session);
+      }
+    }catch(error){finishSleep(session,error);}
+    // No Babylon scene rendering, camera movement, table redraw or foreground
+    // pacer while the black screen is active. The next frame yields naturally.
+    return;
+  }
   // One cinematic director advances BEFORE deciding which scene renders.
   // Both scenes continue to observe the single authoritative world clock.
   observationTransition.update(engine.getDeltaTime()/1000);
@@ -689,24 +754,7 @@ engine.runRenderLoop(() => {
   let stepped=0;
   worldClockPacer.step(frameMs,paused,ticks=>{
     stepped=ticks;
-    // One committed timeline drives both store mutations and physical motion.
-    // Shopper/stock events caused by physical arrival occur in this fixed-step
-    // callback, never during Babylon scene.render().
-    shopTickInProgress=true;
-    try{
-      advancePhysicalShopWorldTicks(ticks,
-        ()=>store.state.worldClock.tick,
-        ()=>profile("world-step",()=>store.advanceWorldTime(1)),
-        ()=>{
-          profile("npc-step",()=>npcVisuals.advanceWorldTicks(1));
-          syncTrafficCheckpointAfterStep();
-          for(const exit of npcVisuals.drainCompletedExits())
-            store.completePhysicalShopExit(exit.heroId,exit.outerGateZ);
-          profile("employee-step",()=>store.advancePhysicalEmployees(cashier?.isOpen??false,beggarHud?.activeHeroId??null));
-        });
-    }finally{
-      shopTickInProgress=false;
-    }
+    advanceSharedWorldTicks(ticks);
   });
   const worldElapsed=performance.now()-worldStarted;
   npcVisuals.setWishBubblesVisible(!arena.isActive&&!dungeon.isActive);

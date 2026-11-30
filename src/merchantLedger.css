@@ -134,6 +134,12 @@
 #sleep-fade{position:fixed;inset:0;z-index:1350;background:#020201;
   pointer-events:none;opacity:0;transition:opacity 850ms ease}
 #sleep-fade.active{opacity:1;pointer-events:auto}
+#sleep-fade .sleep-night{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:22px;color:#bfa279;text-align:center;
+  font:500 14px Georgia,serif;letter-spacing:.14em}
+#sleep-clock{color:#f0e2c9;font:500 clamp(44px,9vw,88px) Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+#sleep-night-progress{width:min(300px,72vw);height:5px;accent-color:#bfa279}
+#sleep-fade .sleep-night small{font-size:12px;letter-spacing:.06em;color:#9e8a70}
 #sleep-bed-prompt{position:fixed;bottom:27%;left:50%;transform:translateX(-50%);z-index:18;
   min-width:240px;text-align:center;padding:14px 22px;
   border:1px solid #9d774f;background:linear-gradient(#25201adf,#0e0e0ce9);

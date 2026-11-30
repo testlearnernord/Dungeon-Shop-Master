@@ -109,9 +109,14 @@ export class GameSfx {
     this.render();
   }
 
-  get soundEnabled(): boolean { return this.enabled; }
+  private resting=false;
+  setResting(active:boolean):void{
+    if(active===this.resting)return;
+    this.resting=active;this.syncMaster();this.syncAmbient();
+  }
+  get soundEnabled(): boolean { return this.enabled&&!this.resting; }
   get soundVolume(): number {
-    return this.arenaMixActive ? this.arenaVolume : this.volume;
+    return this.resting?0:this.arenaMixActive ? this.arenaVolume : this.volume;
   }
 
   /** The arena SFX preset changes only the active preview mix. Exiting V
