@@ -2,7 +2,8 @@ import type { ShopRoomGeometry } from "./shopRoomGeometry.ts";
 import {getCounterPlacement,type ShopLayout} from "./shopLayout.ts";
 import {shelfServicePoint} from "./furnitureRegistry.ts";
 import type { GateSide } from "./npcVisitors.ts";
-import {SHOP_PORTAL_X,SHOP_PORTAL_GATE,SHOP_PORTAL_STAGING_Z,
+import {SHOP_PORTAL_X,SHOP_PORTAL_GATE,SHOP_PORTAL_STAGING_Z,SHOP_PORTAL_OUTER_Z,
+  SHOP_PORTAL_ENTRANCE_HEADWAY,SHOP_PORTAL_ENTRANCE_SPAWN_SLOTS,SHOP_PORTAL_ENTRANCE_MAX_Z,
   shopPortalTravelLane,insideShopPortalCorridor,inShopPortalThroat}
   from "./shopPortal.ts";
 import * as navigation from "./shopperNavigation.ts";
@@ -71,15 +72,15 @@ export function isInExitCorridor(position:ShopPoint,innerZ:number):boolean {
 
 /** An arriving group needs more room than the bare collision radius; exact
  * 1.1m spawning behind a 1.02m body leaves virtually no headway at corners. */
-export const ENTRANCE_SPAWN_HEADWAY=1.5;
+export const ENTRANCE_SPAWN_HEADWAY=SHOP_PORTAL_ENTRANCE_HEADWAY;
 /** The outside staging lane can be longer than the indoor shop bounds.
  * Share the existing spawn search limit with the strict checkpoint validator. */
-export const ENTRANCE_SPAWN_SLOTS=120;
-export const ENTRANCE_SPAWN_MAX_Z=13+ENTRANCE_SPAWN_SLOTS*ENTRANCE_SPAWN_HEADWAY;
+export const ENTRANCE_SPAWN_SLOTS=SHOP_PORTAL_ENTRANCE_SPAWN_SLOTS;
+export const ENTRANCE_SPAWN_MAX_Z=SHOP_PORTAL_ENTRANCE_MAX_Z;
 /** Stagger new entrants along their lane so a burst never spawns overlapping bodies. */
 export function nextEntranceSpawnZ(laneX:number,occupied:readonly ShopPoint[]):number {
   for(let i=0;i<ENTRANCE_SPAWN_SLOTS;i++){
-    const z=13+i*ENTRANCE_SPAWN_HEADWAY;
+    const z=SHOP_PORTAL_OUTER_Z+i*ENTRANCE_SPAWN_HEADWAY;
     if(occupied.every(p=>Math.hypot(p.x-laneX,p.z-z)>=NPC_CENTER_CLEARANCE))return z;
   }
   return ENTRANCE_SPAWN_MAX_Z;
