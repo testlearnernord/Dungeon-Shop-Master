@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { advanceTestDay } from "./advanceTestDay";
 import type { GameState } from "../src/game/gameState";
 
 async function loadSavedGame(page: Page): Promise<GameState | null> {
@@ -36,6 +35,7 @@ async function expectAuthoritativeVisitors(page: Page, state: GameState) {
 }
 
 async function campaignMenu(page: Page) {
+  if(await page.locator("#shop-status-content").isHidden())await page.locator("#toggle-shop-status").click();
   await page.locator(".shop-management-details").evaluate((element: HTMLDetailsElement) => { element.open = true; });
   await page.locator(".campaign-panel").evaluate((element: HTMLDetailsElement) => { element.open = true; });
 }
@@ -65,261 +65,257 @@ async function confirmImport(page: Page, content: string, accept = true) {
   await selecting;
 }
 
-test("committed economy and day state autosave, reload exactly and continue deterministically", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("./");
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  await page.locator("#open-wholesale").click();
-  await page.getByRole("button", { name: "Buy 1 Waybread", exact: true }).click();
+// Persistence tests deliberately isolate material mutations at a paused
+// world tick. Real continuous dawn, physical movement and saved traffic are
+// covered by overnight, fullDaySleepAudit and shopTrafficReload. Do not
+// simulate 24 calendar days without moving the physical customers.
+const boot=async(page:Page)=>{
+  await page.goto("./?e2e-pause-world");
+  await expect(page.locator("#save-status")).toHaveText(/^(Saved Day 1\.|Continued saved Day 1\.)/,{timeout:30000});
+};
+const buy=async(page:Page)=>{
+  if(await page.locator("#wholesale").isHidden())
+    await page.locator("#open-wholesale").click();
+  await page.getByRole("button",{name:"Buy 1 Waybread",exact:true}).click();
+  await expect(page.locator("#wholesale-message")).toContainText("Bought 1 Waybread");
   await page.locator("#close-wholesale").click();
-  await page.evaluate(async () => {
-    const path = "/Dungeon-Shop-Master/tests/scene.ts";
-    (await import(path)).aimAtShelfSlot();
+};
+async function awaitBalance(page:Page,balance:number){
+  await expect.poll(async()=>(await loadSavedGame(page))?.shopEconomy.balance,
+    {timeout:30000}).toBe(balance);
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.",{timeout:30000});
+}
+
+test("committed inventory and economy autosave, reload exactly and continue deterministically",async({page})=>{
+  const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
+  await boot(page);
+  await page.evaluate(async()=>{
+    const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
+    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    const {withStockedSmallShelf}=await import("/Dungeon-Shop-Master/tests/browserShelfFixture.ts");
+    await new CampaignStorage().saveGame(withStockedSmallShelf(createGameState()));
   });
-  await page.locator("#renderCanvas").click();
-  await page.mouse.up();
-  await page.evaluate(() => document.exitPointerLock());
-  await page.evaluate(() => {
-    for (let day = 2; day <= 12; day += 1) {
-      (window as Window & {__shopTestAdvanceDay:()=>void}).__shopTestAdvanceDay();
-    }
-  });
-  const persisted = await loadSavedGame(page);
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 12.");
-  const saved = await exportSave(page);
-  expect(persisted).toEqual(saved.payload);
-  expect(saved.payload.shopEconomy.dailySales.day).toBe(12);
-  expect(saved.payload.events.some((event: { type: string }) => event.type === "sale")).toBe(false);
-  // Buying wholesale and sleeping through twelve shop days are not sales.
-  // No hero physically visited the checkout in this browser test.
-  const expectedNext = await page.evaluate(async (state) => {
-    const path = "/Dungeon-Shop-Master/src/game/gameState.ts";
-    return (await import(path)).advanceDay(state).state;
-  }, saved.payload);
   await page.reload();
-  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 12.");
-  expect((await exportSave(page)).payload).toEqual(saved.payload);
-  const visitorIds = await page.evaluate(async () => {
-    const path = "/Dungeon-Shop-Master/tests/scene.ts";
-    return (await import(path)).inspectNpcVisuals().visitors.map((hero: { id: string }) => hero.id).sort();
-  });
-  expect(visitorIds).toEqual(saved.payload.adventurers
-    .filter((hero: { status: string }) => hero.status === "at-shop")
-    .map((hero: { id: string }) => hero.id).sort());
-  // Invalid/no-op clicks and cosmetic frames must not enqueue saves.
-  await page.keyboard.press("z"); // Confirm alone must not advance.
-  await page.waitForTimeout(400);
-  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 12.");
-  await advanceTestDay(page);
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 13.");
-  expect((await exportSave(page)).payload).toEqual(expectedNext);
+  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
+  await buy(page);
+  await awaitBalance(page,18);
+  const stock=await page.evaluate(()=>(window as Window&{__shopTestStockItem:(slot:string,item:string)=>string})
+    .__shopTestStockItem("shelf-1-slot-1","bread"));
+  expect(stock).toContain("Waybread");
+  await expect.poll(async()=>(await loadSavedGame(page))?.shopEconomy.slots.find(s=>s.id==="shelf-1-slot-1")?.quantity,
+    {timeout:30000}).toBe(1);
+  const prior=await exportSave(page);
+  expect(await loadSavedGame(page)).toEqual(prior.payload);
+  expect(prior.payload.events.filter((e:{type:string})=>e.type==="sale")).toHaveLength(0);
+  await page.reload();
+  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
+  expect((await exportSave(page)).payload).toEqual(prior.payload);
+  await expectAuthoritativeVisitors(page,prior.payload);
+  const expected=await page.evaluate(async(state)=>{
+    const {GameStore}=await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
+    const store=new GameStore(state);
+    store.purchase("bread",1,1000);
+    return store.state.shopEconomy;
+  },prior.payload);
+  await page.locator("#toggle-shop-status").click();
+  await buy(page);
+  await awaitBalance(page,16);
+  const after=(await exportSave(page)).payload;
+  expect(after.shopEconomy).toEqual(expected);
+  expect(after.worldClock).toEqual(prior.payload.worldClock);
+  expect(await loadSavedGame(page)).toEqual(after);
   expect(errors).toEqual([]);
 });
 
-test("imports validate before confirmation; new game and overwrite require confirmation", async ({ page }) => {
-  await page.goto("./");
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  const initial = (await exportSave(page)).payload;
-  await advanceTestDay(page);
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 2.");
-  const saved = await exportSave(page);
-  for (const content of [
-    "{broken",
-    JSON.stringify({ ...saved, schemaVersion: 999 }),
-    JSON.stringify({ ...saved, payload: { ...saved.payload, rngState: -1 } }),
-  ]) {
-    await importSave(page, content);
+test("imports validate before confirmation; new game and overwrite require confirmation",async({page})=>{
+  await boot(page);
+  const initial=await exportSave(page);
+  await page.locator("#toggle-shop-status").click();
+  await buy(page);await awaitBalance(page,18);
+  const saved=await exportSave(page);
+  for(const content of ["{broken",JSON.stringify({...saved,schemaVersion:999}),
+    JSON.stringify({...saved,payload:{...saved.payload,rngState:-1}})]){
+    await importSave(page,content);
     await expect(page.locator("#save-status")).toContainText("Import rejected:");
-    await expect(page.locator("#day")).toHaveText("Day 2");
-    // Shop customers continue shopping while import validation runs. Assert that
-    // invalid imports cannot replace the campaign identity or day, without
-    // mistaking legitimate background purchases for imported save data.
-    const afterRejectedImport = (await exportSave(page)).payload;
-    expect(afterRejectedImport.day).toBe(saved.payload.day);
-    expect(afterRejectedImport.seed).toBe(saved.payload.seed);
-    expect(afterRejectedImport.rngState).toBe(saved.payload.rngState);
+    expect((await exportSave(page)).payload).toEqual(saved.payload);
   }
-  await page.goto("./?e2e-main-menu");
+  await page.goto("./?e2e-main-menu&e2e-pause-world");
   await expect(page.locator("#menu-load")).toBeEnabled();
-  page.once("dialog", (dialog) => dialog.dismiss());
+  page.once("dialog",dialog=>dialog.dismiss());
   await page.locator("#new-game").click();
   await expect(page.locator("#main-menu")).toBeVisible();
+  expect(await loadSavedGame(page)).toEqual(saved.payload);
   await page.locator("#menu-load").click();
-  await expect(page.locator("#day")).toHaveText("Day 2");
-  await page.evaluate(() => {
-    for (let day = 3; day <= 12; day += 1) {
-      (window as Window & {__shopTestAdvanceDay:()=>void}).__shopTestAdvanceDay();
-    }
-  });
-  expect((await loadSavedGame(page))?.day).toBe(12);
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 12.");
-  await page.goto("./?e2e-main-menu");
-  await expect(page.locator("#menu-load")).toHaveText("Load Game · Day 12");
-  page.once("dialog", (dialog) => dialog.accept());
-  await page.locator("#new-game").click();
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  await expect(page.locator("#adventurer-roster li")).toHaveCount(10);
-  await expect(page.locator("#shop-visitors")).toContainText("Shop visitors (3)");
-  expect((await exportSave(page)).payload).toEqual(initial);
-  await expectAuthoritativeVisitors(page, initial);
-  await confirmImport(page, JSON.stringify(saved), false);
-  await expect(page.locator("#day")).toHaveText("Day 1");
-  await confirmImport(page, JSON.stringify(saved));
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 2.");
+  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
   expect((await exportSave(page)).payload).toEqual(saved.payload);
-  await expectAuthoritativeVisitors(page, saved.payload);
-  await page.goto("./");
-  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 2.");
-  await expectAuthoritativeVisitors(page, saved.payload);
+  await page.goto("./?e2e-main-menu&e2e-pause-world");
+  await expect(page.locator("#menu-load")).toBeEnabled();
+  page.once("dialog",dialog=>dialog.accept());
+  await page.locator("#new-game").click();
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  expect((await exportSave(page)).payload).toEqual(initial.payload);
+  await confirmImport(page,JSON.stringify(saved),false);
+  expect((await exportSave(page)).payload).toEqual(initial.payload);
+  await confirmImport(page,JSON.stringify(saved));
+  await awaitBalance(page,18);
+  expect((await exportSave(page)).payload).toEqual(saved.payload);
+  await page.goto("./?e2e-pause-world");
+  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
+  expect((await exportSave(page)).payload).toEqual(saved.payload);
+  await expectAuthoritativeVisitors(page,saved.payload);
 });
 
-test("storage denial remains playable and exportable without destroying data", async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, "indexedDB", { get() { throw new DOMException("Storage denied", "SecurityError"); } });
+test("storage denial remains playable and exportable without destroying data",async({page})=>{
+  await page.addInitScript(()=>{
+    Object.defineProperty(window,"indexedDB",{get(){throw new DOMException("Storage denied","SecurityError");}});
   });
-  await page.goto("./");
-  await expect(page.locator("#save-status")).toContainText("Save error:");
-  await advanceTestDay(page);
-  await expect(page.locator("#day")).toHaveText("Day 2");
-  expect((await exportSave(page)).payload.day).toBe(2);
-  await page.goto("./?e2e-main-menu");
+  await page.goto("./?e2e-pause-world");
+  await expect(page.locator("#save-status")).toContainText("Save error:",{timeout:30000});
+  await buy(page);
+  expect((await exportSave(page)).payload.shopEconomy.balance).toBe(18);
+  await page.goto("./?e2e-main-menu&e2e-pause-world");
   await expect(page.locator("#new-game")).toBeEnabled();
-  page.once("dialog", (dialog) => dialog.accept());
+  page.once("dialog",dialog=>dialog.accept());
   await page.locator("#new-game").click();
   await expect(page.locator("#day")).toHaveText("Day 1");
   await expect(page.locator("#save-status")).toContainText("Save error:");
 });
 
-test("220-day campaigns retain history with bounded HUD and survive reload", async ({ page }) => {
-  await page.goto("./");
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  const content = await page.evaluate(async () => {
-    const statePath = "/Dungeon-Shop-Master/src/game/gameState.ts";
-    const savePath = "/Dungeon-Shop-Master/src/game/campaignSave.ts";
-    const { createGameState, advanceDay } = await import(statePath);
-    const { createSave } = await import(savePath);
-    let state = createGameState();
-    for (let index = 0; index < 220; index += 1) state = advanceDay(state).state;
+test("a 220-day metadata history survives import and reload without a parallel event HUD",async({page})=>{
+  await boot(page);
+  // A deliberately authored validation fixture for large historical metadata,
+  // not a claim that 220 days of combat/economy have been simulated.
+  const content=await page.evaluate(async()=>{
+    const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
+    const {createSave}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    const {emptyShopTraffic}=await import("/Dungeon-Shop-Master/src/game/shopTraffic.ts");
+    const {firstWorldTickOfDay}=await import("/Dungeon-Shop-Master/src/game/worldClock.ts");
+    const {activateLiveDungeon}=await import("/Dungeon-Shop-Master/src/game/liveDungeonRuntime.ts");
+    const base=createGameState(),day=221,tick=firstWorldTickOfDay(day);
+    const state=activateLiveDungeon({...base,day,
+      worldClock:{...base.worldClock,tick},
+      shopTraffic:emptyShopTraffic(day,tick),
+      shopEconomy:{...base.shopEconomy,dailySales:{day,units:0,revenue:0}},
+      events:[...base.events,...Array.from({length:220},(_,i)=>({
+        id:"day-"+(i+2)+":started",type:"day-started" as const,day:i+2,
+        message:"Day "+(i+2)+" began.",
+      }))],
+    });
     return JSON.stringify(createSave(state));
   });
-  await confirmImport(page, content);
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 221.");
-  expect(await page.locator("#day-history li").count()).toBeLessThanOrEqual(100);
+  await confirmImport(page,content);
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 221.",{timeout:30000});
+  const imported=await exportSave(page);
+  expect(imported.payload.events).toEqual(JSON.parse(content).payload.events);
+  expect(imported.payload.day).toBe(221);
+  await expect(page.locator("#day-history, #world-events")).toHaveCount(0);
+  await expect(page.locator("#world-event-feed")).toHaveCount(1);
   expect(await page.locator("#adventurer-roster li").count()).toBeLessThanOrEqual(20);
   await page.reload();
   await expect(page.locator("#save-status")).toHaveText("Continued saved Day 221.");
-  expect((await exportSave(page)).payload).toEqual(JSON.parse(content).payload);
+  expect((await exportSave(page)).payload).toEqual(imported.payload);
 });
 
-test("corrupt latest stays untouched until explicit backup recovery", async ({ page }) => {
-  await page.goto("./");
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  await advanceTestDay(page);
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 2.");
-  await page.evaluate(async () => {
-    await new Promise<void>((resolve, reject) => {
-      const open = indexedDB.open("dungeon-shop-master-campaign", 1);
-      open.onerror = () => reject(open.error);
-      open.onsuccess = () => {
-        const db = open.result;
-        const transaction = db.transaction("saves", "readwrite");
-        const store = transaction.objectStore("saves");
-        const get = store.get("campaign");
-        get.onsuccess = () => store.put({ ...get.result, latest: "{corrupt" }, "campaign");
-        transaction.oncomplete = () => { db.close(); resolve(); };
-        transaction.onabort = () => { db.close(); reject(transaction.error); };
+test("corrupt latest stays untouched until explicit backup recovery",async({page})=>{
+  await boot(page);
+  const original=await loadSavedGame(page);expect(original).not.toBeNull();
+  await buy(page);await awaitBalance(page,18);
+  await page.evaluate(async()=>{
+    await new Promise<void>((resolve,reject)=>{
+      const open=indexedDB.open("dungeon-shop-master-campaign",1);
+      open.onerror=()=>reject(open.error);
+      open.onsuccess=()=>{
+        const db=open.result,transaction=db.transaction("saves","readwrite");
+        const store=transaction.objectStore("saves"),get=store.get("campaign");
+        get.onsuccess=()=>store.put({...get.result,latest:"{corrupt"},"campaign");
+        transaction.oncomplete=()=>{db.close();resolve();};
+        transaction.onabort=()=>{db.close();reject(transaction.error);};
       };
     });
   });
   await page.reload();
   await expect(page.locator("#save-status")).toContainText("Save error:");
-  await advanceTestDay(page);
-  await expect(page.locator("#day")).toHaveText("Day 2");
+  await buy(page);
+  expect((await exportSave(page)).payload.shopEconomy.balance).toBe(18);
   await page.reload();
-  // Fresh in-memory play must not overwrite the corrupt record or its backup.
   await expect(page.locator("#save-status")).toContainText("Save error:");
-  await expect(page.locator("#day")).toHaveText("Day 1");
-  await page.evaluate(() => {
-    for (let day = 2; day <= 12; day += 1) {
-      (window as Window & {__shopTestAdvanceDay:()=>void}).__shopTestAdvanceDay();
-    }
-  });
-  await expect(page.locator("#day")).toHaveText("Day 12");
+  expect((await exportSave(page)).payload.shopEconomy.balance).toBe(20);
   await campaignMenu(page);
-  page.once("dialog", (dialog) => dialog.accept());
+  page.once("dialog",dialog=>dialog.accept());
   await page.locator("#recover-save").click();
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  const recovered = await loadSavedGame(page);
-  expect(recovered).not.toBeNull();
-  await expectAuthoritativeVisitors(page, recovered!);
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.",{timeout:30000});
+  expect(await loadSavedGame(page)).toEqual(original);
   await page.reload();
   await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
-  expect(await loadSavedGame(page)).toEqual(recovered);
-  await expectAuthoritativeVisitors(page, recovered!);
+  expect((await exportSave(page)).payload).toEqual(original);
 });
 
-test("rapid End Days wait for blocked storage and reload the latest queued snapshot", async ({ page }) => {
-  await page.goto("./");
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  const release = await page.evaluateHandle(async () => {
-    return new Promise<() => void>((resolve, reject) => {
-      const open = indexedDB.open("dungeon-shop-master-campaign", 1);
-      open.onerror = () => reject(open.error);
-      open.onsuccess = () => {
-        const db = open.result;
-        const transaction = db.transaction("saves", "readwrite");
-        let holding = true;
-        // Keep a real transaction ahead of autosaves until the test explicitly releases it.
-        const keepAlive = () => {
-          const get = transaction.objectStore("saves").get("campaign");
-          get.onsuccess = () => { if (holding) keepAlive(); };
+test("rapid material commits wait for blocked storage and reload the latest queued snapshot",async({page})=>{
+  await boot(page);
+  const initial=await loadSavedGame(page);expect(initial).not.toBeNull();
+  const release=await page.evaluateHandle(async()=>{
+    return new Promise<()=>void>((resolve,reject)=>{
+      const open=indexedDB.open("dungeon-shop-master-campaign",1);
+      open.onerror=()=>reject(open.error);
+      open.onsuccess=()=>{
+        const db=open.result,transaction=db.transaction("saves","readwrite");
+        let holding=true;
+        const keepAlive=()=>{
+          const get=transaction.objectStore("saves").get("campaign");
+          get.onsuccess=()=>{if(holding)keepAlive();};
         };
-        transaction.oncomplete = transaction.onabort = () => db.close();
-        keepAlive();
-        resolve(() => { holding = false; });
+        transaction.oncomplete=transaction.onabort=()=>db.close();
+        keepAlive();resolve(()=>{holding=false;});
       };
     });
   });
-  try {
-    await page.evaluate(() => {
-      for (let day = 2; day <= 25; day += 1) {
-        (window as Window & {__shopTestAdvanceDay:()=>void}).__shopTestAdvanceDay();
-      }
-    });
-    await expect(page.locator("#day")).toHaveText("Day 25");
-    await expect(page.locator("#save-status")).toHaveText("Saving Day 25…");
-  } finally {
-    await release.evaluate((unlock) => unlock());
+  try{
+    await buy(page);
+    await expect(page.locator("#save-status")).toHaveText("Saving Day 1…");
+    await buy(page);
+    await buy(page);
+    await expect(page.locator("#merchant-gold")).toHaveText("Merchant gold: 14g");
+    await expect(page.locator("#save-status")).toHaveText("Saving Day 1…");
+  }finally{
+    await release.evaluate(unlock=>unlock());
     await release.dispose();
   }
-  const persisted = await loadSavedGame(page);
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 25.");
-  const saved = await exportSave(page);
-  expect(persisted).toEqual(saved.payload);
-  expect(saved.payload.day).toBe(25);
+  await awaitBalance(page,14);
+  const saved=await exportSave(page);
+  expect(saved.payload.shopEconomy.bag.bread).toBe(initial!.shopEconomy.bag.bread+3);
+  expect(await loadSavedGame(page)).toEqual(saved.payload);
   await page.reload();
-  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 25.");
+  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
   expect((await exportSave(page)).payload).toEqual(saved.payload);
-  await expectAuthoritativeVisitors(page, saved.payload);
+  await expectAuthoritativeVisitors(page,saved.payload);
 });
 
-test("quota failures preserve memory and later writes recover without a stale snapshot", async ({ page }) => {
-  await page.goto("./");
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  await page.evaluate(() => {
-    const original = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function (...args) {
-      IDBObjectStore.prototype.put = original;
-      throw new DOMException(`Quota exceeded for ${args[1]}`, "QuotaExceededError");
+test("quota failures preserve memory and later writes recover without a stale snapshot",async({page})=>{
+  await boot(page);
+  await page.evaluate(()=>{
+    const original=IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put=function(...args){
+      IDBObjectStore.prototype.put=original;
+      throw new DOMException("Quota exceeded","QuotaExceededError");
     };
   });
-  await advanceTestDay(page);
-  await expect(page.locator("#day")).toHaveText("Day 2");
-  await expect(page.locator("#save-status")).toContainText("Save error:");
-  expect((await exportSave(page)).payload.day).toBe(2);
-  await advanceTestDay(page);
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 3.");
+  await test.step("failed write leaves the purchased goods in memory",async()=>{
+    await buy(page);
+    await expect(page.locator("#save-status")).toContainText("Save error:",{timeout:30000});
+    await expect(page.locator("#save-status")).toContainText("Quota exceeded");
+    await expect(page.locator("#merchant-gold")).toHaveText("Merchant gold: 18g");
+  });
+  await test.step("the error must not block export or overwrite the durable save",async()=>{
+    expect((await exportSave(page)).payload.shopEconomy.balance).toBe(18);
+    expect((await loadSavedGame(page))?.shopEconomy.balance).toBe(20);
+  });
+  await test.step("another real purchase saves the newest snapshot",async()=>{
+    if(await page.locator("#shop-status-content").isVisible())
+      await page.locator("#toggle-shop-status").click();
+    await buy(page);await awaitBalance(page,16);
+  });
+  const saved=await exportSave(page);
   await page.reload();
-  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 3.");
+  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
+  expect((await exportSave(page)).payload).toEqual(saved.payload);
 });

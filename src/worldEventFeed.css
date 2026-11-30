@@ -156,3 +156,8 @@
 #world-event-feed .world-feed-toast[data-category="levelup"]{
   border-left-color:#9dd2ba;
 }
+
+/* Management is an explicit player interaction, not a notification target.
+ * Lift its existing HUD stacking context only while details are open;
+ * toasts remain visible outside the panel and keep their original timers. */
+#hud:has(#shop-status-content:not([hidden])){z-index:1007}

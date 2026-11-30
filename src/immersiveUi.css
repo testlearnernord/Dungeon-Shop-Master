@@ -98,7 +98,7 @@
 #hud .shop-management-details{margin-top:8px}
 #hud .shop-management-content{gap:6px}
 #hud .shop-management-content details{padding:7px 0}
-#hud .shop-management-content #world-events{max-height:115px}
+
 #hud .bedtime-tip{margin:8px 0 0;font-size:11px;line-height:1.5;color:#c6b9a7}
 
 /* Campaign errors must remain visible even when shop details are collapsed.
@@ -108,9 +108,11 @@
   margin:0;padding:0;border:0;pointer-events:none
 }
 #hud #save-status[data-error="true"]{
-  position:fixed;z-index:56;left:50%;top:65px;transform:translateX(-50%);
-  width:min(630px,calc(100vw - 22px));max-height:28dvh;overflow:auto;
-  margin:0;padding:12px 18px;background:rgba(49,20,19,.94);
+  /* Keep the error readable and scrollable in the normal shop panel flow.
+   * The warning must never sit on top of a purchase or recovery button. */
+  position:relative;z-index:auto;left:auto;top:auto;transform:none;
+  width:auto;max-height:min(20dvh,120px);overflow:auto;
+  margin:6px 0;padding:8px;background:rgba(49,20,19,.94);
   border:1px solid var(--ui-danger);border-radius:11px;
   color:#ffdbce;box-shadow:0 18px 55px #000b;
   font-size:12px;line-height:1.5;text-shadow:none
@@ -831,68 +833,40 @@
   margin:0;padding:7px 0 3px;font:750 12px/1.4 system-ui,sans-serif;
   color:#f3e0b7;border:0
 }
-#hud #shop-status-content .report-caption{font-size:10px;font-weight:500;color:#a99d8b}
-#hud #shop-status-content :is(.day-report,.expedition-ledger,.sales-ledger,.campaign-panel){
+
+#hud #shop-status-content :is(.expedition-ledger,.sales-ledger,.campaign-panel){
   border:1px solid rgba(208,167,103,.19);border-radius:10px;
   padding:0;background:rgba(24,32,32,.52);margin:0;overflow:clip
 }
-#hud #shop-status-content :is(.day-report,.expedition-ledger,.sales-ledger,.campaign-panel)>summary{
+#hud #shop-status-content :is(.expedition-ledger,.sales-ledger,.campaign-panel)>summary{
   padding:11px 13px;margin:0;display:flex;align-items:center;
   font:700 12px/1.3 system-ui,sans-serif;color:#edcf99;
   cursor:pointer;background:rgba(49,53,43,.12)
 }
-#hud #shop-status-content :is(.day-report,.expedition-ledger,.sales-ledger,.campaign-panel)[open]>summary{
+#hud #shop-status-content :is(.expedition-ledger,.sales-ledger,.campaign-panel)[open]>summary{
   border-bottom:1px solid rgba(208,167,103,.22);background:rgba(105,84,49,.20)
 }
-#hud #shop-status-content #world-events,
-#hud #shop-status-content #day-history,
 #hud #shop-status-content #level6-expedition-events{
   margin:0;padding:5px 8px;list-style:none;max-height:none;overflow:visible!important
 }
-#hud #shop-status-content #day-history{max-height:min(42dvh,350px);overflow-y:auto!important}
-#hud #shop-status-content .report-event{
-  display:flex;align-items:flex-start;gap:9px;margin:0;padding:10px 6px;
-  border-bottom:1px solid rgba(185,155,110,.13);
-  font:500 11px/1.45 system-ui,sans-serif;color:#e8e0d1
-}
-#hud #shop-status-content .report-event:last-child{border:0}
-#hud #shop-status-content .report-event .ui-icon{width:17px;height:17px;margin-top:3px;color:#e8bf7d}
-#hud #shop-status-content .report-event-dungeon .ui-icon{color:#b8d1ce}
-#hud #shop-status-content .report-event-other .ui-icon{color:#acb2ae}
-#hud #shop-status-content .report-event-copy{min-width:0;display:grid;gap:4px;flex:1}
-#hud #shop-status-content .report-event-meta{
-  letter-spacing:.11em;font:700 9px/1 system-ui,sans-serif;color:#c5a777
-}
-#hud #shop-status-content .report-event-dungeon .report-event-meta{color:#a1cbce}
-#hud #shop-status-content .report-event-other .report-event-meta{color:#aeb4ae}
-#hud #shop-status-content .day-report-overview{
-  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;
-  padding:10px 10px 0
-}
-#hud #shop-status-content .report-count{
-  display:grid;place-items:center;gap:3px;padding:8px 3px;
-  border:1px solid rgba(217,176,107,.16);border-radius:7px;background:#0f161baa
-}
-#hud #shop-status-content .report-count strong{
-  color:#f3d49c;font:750 18px/1.15 system-ui,sans-serif;font-variant-numeric:tabular-nums
-}
-#hud #shop-status-content .report-count small{
-  font:700 9px/1.2 system-ui,sans-serif;letter-spacing:.05em;color:#a8aba4
-}
-#hud #shop-status-content .day-history-filters{
-  display:flex;gap:5px;flex-wrap:wrap;padding:11px 10px 7px
-}
-#hud #shop-status-content .day-history-filters button{
-  border:1px solid rgba(207,175,119,.20);border-radius:7px;
-  padding:6px 11px;background:rgba(31,36,34,.72);
-  color:#d8cfb9;font:700 10px/1.2 system-ui,sans-serif;cursor:pointer
-}
-#hud #shop-status-content .day-history-filters button[aria-pressed="true"]{
-  color:#231c12;background:#e0b775;border-color:#f1d49f
-}
-#hud #shop-status-content .report-empty{
-  list-style:none;padding:15px;color:#c0b3a2;font:500 11px/1.5 system-ui,sans-serif
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #hud #shop-status-content :is(#level6-progress-counts,#sales-receipts,.sales-hint){margin:8px 12px;line-height:1.5}
 #hud #shop-status-content #level6-expedition-events>li{
   margin:0;padding:8px 6px;border-bottom:1px solid rgba(212,174,112,.15);line-height:1.5
@@ -1259,4 +1233,8 @@
 }
 .group-combat-cinematic[data-kind="boss"] .arena-cinematic-copy strong{
   font-size:clamp(27px,4vw,50px);
+}
+
+#hud .day-panel:has(#save-status[data-error="true"]) #shop-status-content{
+  max-height:min(39dvh,340px);
 }

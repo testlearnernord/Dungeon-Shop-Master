@@ -5,6 +5,7 @@ import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {validateShopTraffic,emptyShopTraffic,type ShopTrafficCheckpoint} from "../../src/game/shopTraffic.ts";
 import {ShopServiceSpots} from "../../src/game/shopServiceSpots.ts";
+import {gateTravelLane,nextEntranceSpawnZ,ENTRANCE_SPAWN_MAX_Z} from "../../src/game/npcTraffic.ts";
 
 function shopFixture(){
   const state=createGameState(98123);
@@ -100,4 +101,27 @@ test("new campaign starts with a uniquely typed, empty checkpoint",()=>{
   assert.deepEqual(state.shopTraffic,emptyShopTraffic(state.day,state.worldClock.tick));
   assert.deepEqual(parseSave(JSON.stringify(createSave(state))).shopTraffic,
     state.shopTraffic);
+});
+
+test("real exterior arrival staging beyond indoor bounds roundtrips without accepting forged positions",()=>{
+  const {state,checkpoint}=shopFixture();
+  const x=gateTravelLane("portal","entering"),occupied:{x:number;z:number}[]=[];
+  for(let i=0;i<24;i++)occupied.push({x,z:nextEntranceSpawnZ(x,occupied)});
+  const z=occupied.at(-1)!.z;
+  assert(z>40&&z<=ENTRANCE_SPAWN_MAX_Z);
+  const actor={...checkpoint.actors[0],x,z,phase:"entering" as const,
+    shoppingPhase:"walking-in",route:[{x,z:6},{x,z:4.65}],waypoint:0,
+    routeProgress:null,requestActive:false};
+  const traffic={...checkpoint,actors:[actor],claims:[]};
+  const store=new GameStore(state);
+  store.commitShopTraffic(traffic);
+  assert.deepEqual(parseSave(JSON.stringify(createSave(store.state))).shopTraffic,traffic);
+  const invalid=(patch:Partial<typeof actor>)=>assert.throws(
+    ()=>validateShopTraffic({...traffic,actors:[{...actor,...patch}]},
+      1,0,new Set([actor.heroId]),new Set()),/bounded finite number/);
+  invalid({z:ENTRANCE_SPAWN_MAX_Z+1});
+  invalid({x:0});
+  assert.throws(()=>validateShopTraffic({...traffic,actors:[{...actor,phase:"browsing"}]},
+    1,0,new Set([actor.heroId]),new Set()),/bounded finite number/);
+  invalid({route:[{x:0,z}]});
 });

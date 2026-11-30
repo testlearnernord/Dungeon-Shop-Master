@@ -6,11 +6,12 @@ import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 import {
   temporaryPartyChanges,type DungeonPartyState,
 } from "../../src/game/dungeonParties.ts";
-import {generateExpeditionLayout} from "../../src/game/dungeonLayout.ts";
+import {generateExpeditionLayout,dungeonNeighbors} from "../../src/game/dungeonLayout.ts";
+import {DUNGEON_STEP_INTERVAL_TICKS} from "../../src/game/dungeonPacing.ts";
 import {
   partySizeLabel,temporaryPartyNumber,rosterPartyDetails,
 } from "../../src/game/rosterView.ts";
-import {reportCategory,reportIcon} from "../../src/reportPresentation.ts";
+import {projectWorldFeedChanges} from "../../src/game/worldFeedProjection.ts";
 
 const a="adventurer-1",b="adventurer-2",c="adventurer-3";
 const party=(ids:readonly string[],floor:1|2=1,day=2):DungeonPartyState=>({
@@ -56,17 +57,20 @@ test("Temporary Party departures report separation and attrition without fake re
 function preparedDay(){
   const base=createGameState(7351);
   const layout=generateExpeditionLayout(base.seed,1);
-  const openTiles=layout.tiles.flatMap((tile,index)=>tile!=="wall"?[index]:[]);
+  const site=layout.features.find(f=>f.kind==="monster"&&dungeonNeighbors(layout,f).length>0)!;
+  assert(site);
+  const approach=dungeonNeighbors(layout,site)[0];
+  const openTiles=layout.tiles.flatMap((tile,index)=>tile!=="wall"&&index!==site.z*layout.width+site.x?[index]:[]);
   const two=base.adventurers.slice(0,2).map(hero=>({
-    ...hero,status:"exploring" as const,floor:1 as const,shopStayDays:0,
+    ...hero,role:"tank" as const,status:"exploring" as const,floor:1 as const,shopStayDays:0,
     health:hero.stats.maxHealth,
     traits:{...hero.traits,negative:"stubborn"},
     equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
   }));
   const world={
-    resolvedFeatureIds:layout.features.map(feature=>feature.id),
+    resolvedFeatureIds:layout.features.filter(f=>f.id!==site.id).map(feature=>feature.id),
     heroes:two.map(hero=>({
-      heroId:hero.id,...layout.entrance,visited:openTiles,
+      heroId:hero.id,...approach,visited:openTiles,
     })),
   };
   return {...base,
@@ -82,14 +86,15 @@ function preparedDay(){
 test("a genuine LIVE movement tick forms and reports a real Temporary Party",()=>{
   const initial=preparedDay(),store=new GameStore(initial);
   store.enableLiveDungeon();
-  store.advanceWorldTime(200);
+  store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
   const state=store.state;
   const joins=state.events.filter(event=>event.type==="temporary-party-join");
   assert.deepEqual(joins.map(event=>event.adventurerId),[a,b]);
-  assert(joins.every(event=>event.worldTick===200),
+  assert(joins.every(event=>event.worldTick===DUNGEON_STEP_INTERVAL_TICKS),
     "Formation is committed on the real scheduled world clock");
-  assert(joins.every(event=>reportCategory(event)==="dungeon"));
-  assert(joins.every(event=>reportIcon(event)==="swords"));
+  const echoes=projectWorldFeedChanges(initial,state).filter(entry=>entry.category==="party");
+  assert.equal(echoes.length,1,"The canonical feed coalesces both member joins");
+  assert.equal(echoes[0].title,"TEMPORARY PARTY FORMED");
   const group=state.dungeonParties?.find(p=>
     p.memberIds.includes(a)&&p.memberIds.includes(b));
   assert(group,"Two co-located consenting heroes must form a saved party");

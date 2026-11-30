@@ -65,15 +65,9 @@ body,
   font-size: 18px;
 }
 
-#world-events {
-  padding: 0;
-  list-style: none;
-  color: #c9bda9;
-}
 
-#world-events li + li {
-  margin-top: 4px;
-}
+
+
 
 .day-panel button {
   pointer-events: auto;
@@ -92,21 +86,14 @@ body,
   outline-offset: 2px;
 }
 
-.day-report,
 .campaign-panel {
   pointer-events: auto;
   margin-top: 8px;
 }
 
-#day-history {
-  padding-left: 18px;
-  max-height: 180px;
-  overflow: auto;
-}
 
-#day-history li + li {
-  margin-top: 6px;
-}
+
+
 
 #wholesale {
   width: min(520px, calc(100vw - 32px));
@@ -861,7 +848,7 @@ body.dungeon-active #music-panel { top: 119px; }
   line-height: 1.45;
 }
 #day { color: var(--ui-gold); font-size: 19px; }
-#world-events, .inventory-row, .simulation-note { color: var(--ui-muted); }
+.inventory-row, .simulation-note { color: var(--ui-muted); }
 .day-panel button, #open-roster {
   min-height: 34px;
   border: 1px solid var(--ui-border);
@@ -922,12 +909,7 @@ body.dungeon-active #music-panel { top: 119px; }
   margin: 9px 0;
   font-variant-numeric: tabular-nums;
 }
-#shop-status-content > #world-events {
-  margin: 10px 0;
-  padding: 9px 0 9px 13px;
-  border-top: 1px solid var(--ui-border);
-  border-bottom: 1px solid var(--ui-border);
-}
+
 
 
 /* Shop NPC restock request: crisp item atlas symbol shared with the hotbar. */

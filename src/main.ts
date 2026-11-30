@@ -55,7 +55,6 @@ import {WorldHeroCards} from "./worldHeroCards.ts";
 import {findCommittedDeathFootage} from "./game/deathFootage.ts";
 import { setupMerchantLedger, type MerchantLedger } from "./merchantLedger.ts";
 import { setupBedtime, type BedtimeController } from "./bedtime.ts";
-import { resetReplayDisclosure } from "./replayDisclosure.ts";
 import { setupEconomyHud } from "./economyHud";
 import { setupSalesHud } from "./salesHud";
 import {setupExpeditionArchiveHud} from "./expeditionArchiveHud.ts";
@@ -437,7 +436,6 @@ setupCampaignHud(store, campaign, () => {
   dungeon.close();
   bedtime?.reset();
   ledger?.close();
-  resetReplayDisclosure();
   cashier?.close();
   forgeHud.close();
   employeeHud.close();

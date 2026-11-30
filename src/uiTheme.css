@@ -325,18 +325,8 @@
   font-size: 12px;
   font-weight: 700;
 }
-#hud .shop-management-content #world-events {
-  max-height: 160px;
-  overflow: auto;
-  margin: 0;
-  padding: 8px 0;
-  border-top: 1px solid var(--ui-border);
-  border-bottom: 1px solid var(--ui-border);
-}
-#hud .shop-management-content #world-events li {
-  padding: 3px 0;
-  line-height: 1.5;
-}
+
+
 #hud .shop-management-content details {
   margin: 0;
   padding: 7px 0;

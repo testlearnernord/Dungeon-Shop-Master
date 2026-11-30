@@ -1,11 +1,19 @@
 import { expect, test } from "@playwright/test";
-import { advanceTestDay } from "./advanceTestDay";
 import { ITEMS } from "../src/game/economy";
 
-test("wholesale, stocking and confirmed sales share stock and gold without modal input leaking", async ({ page }) => {
+test("wholesale and physical stocking preserve stock and gold without modal input leaking", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("./");
+  await page.goto("./?e2e-pause-world");
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  await page.evaluate(async()=>{
+    const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
+    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    const {withStockedSmallShelf}=await import("/Dungeon-Shop-Master/tests/browserShelfFixture.ts");
+    await new CampaignStorage().saveGame(withStockedSmallShelf(createGameState()));
+  });
+  await page.reload();
+  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
   await expect(page.locator("#merchant-gold")).toHaveText("Merchant gold: 20g");
   await page.locator("#renderCanvas").click();
   await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBe("renderCanvas");
@@ -49,18 +57,19 @@ test("wholesale, stocking and confirmed sales share stock and gold without modal
   await expect(page.locator("#shelf-supplies")).toContainText("Waybread 4");
   const balanceBeforeSale = 20 - 2 * bread.wholesaleCost;
   await expect(page.locator("#merchant-gold")).toHaveText(`Merchant gold: ${balanceBeforeSale}g`);
-  await advanceTestDay(page);
-  await expect(page.locator("#day")).toHaveText("Day 2");
-  await expect(page.locator("#daily-sales")).toHaveText(`Last End Day: 4 sold · earned ${4 * bread.salePrice}g`);
-  await expect(page.locator("#merchant-gold")).toHaveText(`Merchant gold: ${balanceBeforeSale + 4 * bread.salePrice}g`);
-  await expect(page.locator("#shelf-supplies")).toContainText("Waybread 0");
+  // Stocking is not a paid transaction; the production register is covered
+  // by cashierReceipt.spec.ts. The retired automatic day-sale expectation
+  // was incompatible with actual carts and staffed checkout.
   await page.evaluate(() => document.exitPointerLock());
-  await page.locator(".shop-management-details").evaluate((el: HTMLDetailsElement) => { el.open = true; });
-  await page.getByText("Full day report", { exact: true }).click();
-  await expect(page.locator("#day-history")).toContainText("bought");
-  await expect(page.locator("#day-history")).toContainText("ate");
+  await page.locator("#toggle-shop-status").click();
+  await expect(page.locator("#sales-ledger")).toBeVisible();
+  await page.locator("#sales-ledger-summary").click();
+  await expect(page.locator("#sales-receipts .sales-receipt")).toHaveCount(0);
+  await expect(page.locator("#merchant-gold")).toHaveText(`Merchant gold: ${balanceBeforeSale}g`);
+  await expect(page.locator("#world-events, #day-history")).toHaveCount(0);
+  await page.locator("#toggle-shop-status").click();
 
-  // Restock after a complete sell-out, at a smaller laptop viewport too.
+  // Verify wholesale and discard at a smaller laptop viewport too.
   await page.setViewportSize({ width: 1024, height: 640 });
   await page.getByRole("button", { name: "Wholesale (B)", exact: true }).click();
   await buy.click();

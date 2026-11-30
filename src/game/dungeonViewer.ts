@@ -15,7 +15,6 @@ import type { HeroVisual } from "./heroVisual.ts";
 import { DungeonReplayScene, type DungeonTileMesh, type DungeonMarkerMesh, type DungeonRoomDecoration } from "./dungeonReplayScene.ts";
 import {buildDungeonPlayback} from "./dungeonReplayPlayback.ts";
 import type { SpatialDungeonReplay,SpatialDungeonFloor } from "./spatialDungeonExploration.ts";
-import { observeReplay } from "../replayDisclosure.ts";
 import {selectLiveSpectatorFrame,type LiveSpectatorFrame} from "./liveSpectator.ts";
 import {
   selectLiveFloorSpectatorFrame,LIVE_SPECTATOR_FLOORS,
@@ -1063,7 +1062,6 @@ export class DungeonViewer {
     this.liveProjectionCache=null;
     const record=this.availableReplays().find(e=>e.id===id)?.record??null;
     this.replaySelector.value=record?id:"preview";
-    if(record)observeReplay(id);
     // A historical early-floor recording needs its own saved floor geometry,
     // never the Level 7 layout that the original viewer previewed.
     const requestedFloor=record?.floor??7;
