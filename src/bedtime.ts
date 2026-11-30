@@ -179,6 +179,9 @@ export function setupBedtime(
         fade.setAttribute("aria-hidden","true");
         fade.classList.remove("active");
         busy=false; // the open ledger is now the interaction lock
+        // The modal was opened while input was blocked. Restore accessible
+        // keyboard focus only after releasing explicit inert on the body.
+        document.querySelector<HTMLElement>("#ledger-heading")?.focus({preventScroll:true});
       }catch(error){
         if(session.signal.aborted)return;
         reset();

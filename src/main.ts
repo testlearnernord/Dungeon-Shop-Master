@@ -670,6 +670,7 @@ function finishSleep(session:SleepSession,error?:unknown):void{
   npcVisuals.setWorldPaused(true);
   worldClockPacer.reset();
   ignoreNextClockFrame=true;
+  lastResolutionFrame=0;
   soundtrack.setResting(false);
   sfx.setResting(false);
   if(error!==undefined)session.reject(error);else session.resolve();
