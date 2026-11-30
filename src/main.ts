@@ -509,7 +509,7 @@ observeTable=()=>observationTransition.enter();
 watchLiveHero=id=>dungeon.openLive(id);
 // Exactly one global event layer, shared by the shop, LIVE floors and both
 // combat stages. Its projections never schedule, settle or simulate events.
-setupWorldEventFeed(store,target=>{
+const worldFeed=setupWorldEventFeed(store,target=>{
   if(target.kind==="death-footage"){
     const tape=findCommittedDeathFootage(store.state,
       target.heroId,target.signalId);
@@ -663,8 +663,15 @@ type SleepSession={
   resolve:()=>void;reject:(error:unknown)=>void;
 };
 let overnight:SleepSession|null=null;
+if(import.meta.env.VITE_E2E==="1"){
+  (window as Window&{__shopTestSleepEchoRecap?:()=>unknown})
+    .__shopTestSleepEchoRecap=()=>structuredClone(worldFeed.lastSleep);
+}
 function finishSleep(session:SleepSession,error?:unknown):void{
   overnight=null;
+  // Idempotent after a successful dawn capture; interrupted ticks are real.
+  worldFeed.finishSleepCapture(store.state.worldClock.tick,false);
+  worldFeed.resumeAfterSleep();
   npcVisuals.setWorldPaused(true);
   worldClockPacer.reset();
   ignoreNextClockFrame=true;
@@ -682,6 +689,7 @@ bedtime=setupBedtime(scene,canvas,camera,
   (signal,progress)=>new Promise<void>((resolve,reject)=>{
     if(overnight)throw Error("A sleep session is already running.");
     const before=store.state;
+    worldFeed.beginSleep(before.worldClock.tick);
     overnight={before,target:lastWorldTickOfDay(before.day),signal,progress,resolve,reject};
     worldClockPacer.reset();
     npcVisuals.setWorldPaused(false);
@@ -724,6 +732,9 @@ engine.runRenderLoop(() => {
           // Freeze accounting before new-day physical services. A cashier
           // can legitimately complete on this very first tick of day N+1.
           dawn=store.state;
+          // Same boundary as the accounting ledger: dawn is included,
+          // new-day physical services are not, even at the same tick.
+          worldFeed.finishSleepCapture(dawn.worldClock.tick,true);
           advanceSharedPhysicalStep();
         }finally{shopTickInProgress=false;}
         ledger!.open(session.before,dawn);

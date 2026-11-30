@@ -5,6 +5,7 @@ import {initialWorldFeedCritical,projectWorldFeedChanges}
   from "../../src/game/worldFeedProjection.ts";
 import type {LiveDungeonCombat} from "../../src/game/liveDungeonRuntime.ts";
 import {createWorldFeedCollection} from "../../src/game/worldFeedCollection.ts";
+import {createSleepEchoCapture} from "../../src/game/sleepEchoCapture.ts";
 
 test("one authentic magical death is a critical event with no hidden death cause",()=>{
   const before=createGameState(7351),hero=before.adventurers[0];
@@ -304,4 +305,52 @@ test("campaign reset clears deduplication and restores only the initial critical
   const other=createGameState(9999);
   assert.equal(collection.observe(other).reset,true);
   assert.equal(collection.observe(other).reset,false);
+});
+
+test("sleep routes every committed echo without toast limits and freezes before same-tick dawn service",()=>{
+  const initial=createGameState(7351),hero=initial.adventurers[0];
+  const collection=createWorldFeedCollection(initial),capture=createSleepEchoCapture();
+  assert.deepEqual(capture.route(collection.initial),[]);
+  capture.begin(initial.worldClock.tick);
+  let state=initial;
+  for(let i=1;i<=12;i++){
+    const next={...state,worldClock:{...state.worldClock,tick:i},
+      adventurers:state.adventurers.map(h=>h.id===hero.id?
+        {...h,level:h.level+1,xp:h.xp+100}:h)};
+    assert.deepEqual(capture.route(collection.observe(next)),[]);
+    state=next;
+  }
+  const dawn={...state,day:2,worldClock:{...state.worldClock,tick:28800},
+    events:[...state.events,{id:"dawn-return",day:2,type:"shop-arrival" as const,
+      adventurerId:hero.id,message:"Dawn arrival"}]};
+  assert.deepEqual(capture.route(collection.observe(dawn)),[]);
+  const recap=capture.finish(28800,true)!;
+  assert.equal(recap.echoes.length,13);
+  assert.equal(recap.echoes.at(-1)?.entry.id,"dawn-return");
+  assert.deepEqual(recap.echoes.map(e=>e.observedTick),[1,2,3,4,5,6,7,8,9,10,11,12,28800]);
+  assert.equal(capture.latest,recap);
+  const service={...dawn,events:[...dawn.events,{id:"new-day-return",day:2,
+    type:"shop-arrival" as const,adventurerId:hero.id,message:"After dawn service"}]};
+  assert.deepEqual(capture.route(collection.observe(service)).map(e=>e.id),["new-day-return"]);
+  assert.equal(recap.echoes.length,13);
+  assert.equal(capture.finish(28800,false),null,"Wake cannot deliver the capture twice");
+});
+
+test("interrupted sleep releases committed echoes once, while a campaign reset discards the old capture",()=>{
+  const state=createGameState(7351),hero=state.adventurers[0];
+  const collection=createWorldFeedCollection(state),capture=createSleepEchoCapture();
+  capture.begin(state.worldClock.tick);
+  const after={...state,events:[...state.events,{id:"interrupt-return",day:1,
+    type:"shop-arrival" as const,adventurerId:hero.id,message:"Returned"}]};
+  assert.deepEqual(capture.route(collection.observe(after)),[]);
+  const partial=capture.finish(state.worldClock.tick,false)!;
+  assert.equal(partial.completed,false);
+  assert.equal(partial.echoes[0].entry.id,"interrupt-return");
+  assert.equal(capture.latest,null);
+  assert.equal(capture.finish(state.worldClock.tick,false),null);
+  capture.begin(state.worldClock.tick);
+  const other=createGameState(9999);
+  capture.route(collection.observe(other));
+  assert.equal(capture.finish(other.worldClock.tick,true),null);
+  assert.equal(capture.latest,null);
 });
