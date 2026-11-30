@@ -205,7 +205,7 @@ worldItems.push({id:"cellar-fishing-pond",mesh:pondMesh,kind:"cellar-pond"});
 const shop = new Shop(scene, store);
 const buybackChest=createBuybackChest(scene,store);
 worldItems.push({id:"recovered-goods-chest",mesh:buybackChest.mesh,kind:"buyback-chest"});
-const board = createRosterBoard(scene, store);
+const board = createRosterBoard(scene, store,import.meta.env.VITE_E2E==="1"?profile:undefined);
 const portraitMeshes=setupWallPortraitVisuals(scene,store);
 worldItems.push(...portraitMeshes.map(mesh=>({id:mesh.name,mesh,kind:"cellar-door" as const})));
 worldItems.push({ id: "adventurer-roster-board", mesh: board.mesh, kind: "roster-board" });
@@ -671,6 +671,10 @@ function finishSleep(session:SleepSession,error?:unknown):void{
   lastResolutionFrame=0;
   soundtrack.setResting(false);
   sfx.setResting(false);
+  // Flush only read-only projections, before the screen becomes visible.
+  // Gameplay listeners and all committed physical ticks were never paused.
+  board.setResting(false);
+  dayClock.setResting(false);
   if(error!==undefined)session.reject(error);else session.resolve();
 }
 bedtime=setupBedtime(scene,canvas,camera,
@@ -684,6 +688,8 @@ bedtime=setupBedtime(scene,canvas,camera,
     npcVisuals.setWishBubblesVisible(false);
     soundtrack.setResting(true);
     sfx.setResting(true);
+    board.setResting(true);
+    dayClock.setResting(true);
     progress(before.worldClock.tick,before.worldClock.tick,overnight.target);
   }),
   ()=>!!ledger&&(ledger.isOpen||ledger.isSuspended));

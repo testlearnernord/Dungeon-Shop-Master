@@ -7,14 +7,15 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Scene } from "@babylonjs/core/scene";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { DEFAULT_ROSTER_BOARD } from "./rosterBoardPlacement.ts";
-import type { GameStore } from "./gameStore.ts";
+import type { GameStore,StoreProfiler } from "./gameStore.ts";
 import {portraitIndex} from "./rosterView.ts";
 import {liveRosterCards,rosterActivityLabel} from "./heroCardView.ts";
 import {gearFromName} from "./gearCatalog.ts";
 import {portraitSourceRect} from "./portraitAtlas.ts";
 
 /** Read-only projection of the authoritative heroes onto the shop's front wall. */
-export function createRosterBoard(scene: Scene, store: GameStore): { mesh: Mesh } {
+export function createRosterBoard(scene: Scene, store: GameStore,profiler?:StoreProfiler): { mesh: Mesh;setResting(active:boolean):void } {
+  let resting=false;
   const board = MeshBuilder.CreatePlane("adventurer-roster-board", { width: 3.25, height: 2.02 }, scene);
   // The bedroom side wall reaches forward to z=-6.655. Keep the entire
   // board, including its frame, outside that wall and inside the front-wall
@@ -28,15 +29,15 @@ export function createRosterBoard(scene: Scene, store: GameStore): { mesh: Mesh 
   board.isPickable = true;
   board.metadata = { kind: "roster-board" };
   const texture = new DynamicTexture("roster-board-texture", { width: 1536, height: 960 }, scene, false);
-  const paint = new StandardMaterial("roster-board-paint", scene);
-  paint.diffuseTexture = texture;
-  paint.emissiveColor = new Color3(0.85, 0.76, 0.65);
-  paint.disableLighting = true;
-  paint.backFaceCulling = false;
-  board.material = paint;
+  const boardMaterial = new StandardMaterial("roster-board-paint", scene);
+  boardMaterial.diffuseTexture = texture;
+  boardMaterial.emissiveColor = new Color3(0.85, 0.76, 0.65);
+  boardMaterial.disableLighting = true;
+  boardMaterial.backFaceCulling = false;
+  board.material = boardMaterial;
   const portraits = new Image();
   portraits.src = import.meta.env.BASE_URL + "assets/hero-portraits.webp";
-  portraits.addEventListener("load", () => draw());
+  portraits.addEventListener("load", () => {if(!resting)paint();});
   const wood = new StandardMaterial("roster-board-wood", scene);
   wood.diffuseColor = new Color3(0.38, 0.23, 0.11);
   const frames:Mesh[]=[];
@@ -68,6 +69,10 @@ export function createRosterBoard(scene: Scene, store: GameStore): { mesh: Mesh 
   };
   store.subscribe(syncPlacement);
   syncPlacement();
+  function paint():void{
+    if(profiler)profiler("roster-board-paint",draw);
+    else draw();
+  }
   function draw(): void {
     const state=store.state,ctx=texture.getContext();
     const active=[...liveRosterCards(state,"active")];
@@ -131,14 +136,19 @@ export function createRosterBoard(scene: Scene, store: GameStore): { mesh: Mesh 
   // sampled at most once per game second, with immediate roster changes.
   let previousDay=-1,previousTick=-1;
   let previousHeroes:typeof store.state.adventurers|null=null;
-  const redrawOnContentChange=()=>{
+  const redrawOnContentChange=(force=false)=>{
+    if(resting)return;
     const state=store.state;
-    if(state.day===previousDay&&state.adventurers===previousHeroes&&
+    if(!force&&state.day===previousDay&&state.adventurers===previousHeroes&&
       state.worldClock.tick>=previousTick&&state.worldClock.tick-previousTick<20)return;
     previousDay=state.day;previousTick=state.worldClock.tick;previousHeroes=state.adventurers;
-    draw();
+    paint();
   };
-  store.subscribe(redrawOnContentChange);
+  store.subscribe(()=>redrawOnContentChange());
   redrawOnContentChange();
-  return { mesh: board };
+  return {mesh:board,setResting(active){
+    if(active===resting)return;
+    resting=active;
+    if(!active)redrawOnContentChange(true);
+  }};
 }

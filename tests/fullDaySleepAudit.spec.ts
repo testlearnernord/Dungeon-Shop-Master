@@ -101,7 +101,13 @@ test("measure one full day of actual black-screen sleep without skipping world t
   expect(phases["store-world-notify"]?.calls).toBe(28799);
   expect(phases["dawn-reducer"]?.calls).toBe(1);
   expect(phases["world-event-movement"]?.calls).toBeGreaterThan(0);
-  expect(phases["hud-day-render"]?.calls).toBeGreaterThan(0);
+  // Only a final projection flush is needed behind the black screen.
+  // An asynchronous portrait load during the initial fade may add a
+  // pre-session board paint; it cannot repaint during the timed ticks.
+  expect(phases["hud-day-render"]?.calls).toBe(1);
+  expect(phases["roster-board-paint"]?.calls).toBeGreaterThanOrEqual(1);
+  expect(phases["roster-board-paint"]?.calls).toBeLessThanOrEqual(2);
+  expect(phases["hud-visitor-reconcile"]?.calls).toBeGreaterThan(0);
   for(const name of ["world-step","npc-step","employee-step"])expect(phases[name]?.calls).toBe(28800);
   await expect(page.locator("#save-status")).toHaveText("Saved Day 2.",{timeout:20000});
   const saved=await page.evaluate(async()=>{
