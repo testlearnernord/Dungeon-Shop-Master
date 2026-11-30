@@ -205,7 +205,7 @@ test("220-day campaigns retain history with bounded HUD and survive reload", asy
   });
   await confirmImport(page, content);
   await expect(page.locator("#save-status")).toHaveText("Saved Day 221.");
-  expect(await page.locator("#day-history li").count()).toBeLessThanOrEqual(100);
+  await expect(page.locator("#day-history, #world-events")).toHaveCount(0);
   expect(await page.locator("#adventurer-roster li").count()).toBeLessThanOrEqual(20);
   await page.reload();
   await expect(page.locator("#save-status")).toHaveText("Continued saved Day 221.");
