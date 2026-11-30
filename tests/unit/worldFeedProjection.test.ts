@@ -4,6 +4,7 @@ import {createGameState,type WorldEvent} from "../../src/game/gameState.ts";
 import {initialWorldFeedCritical,projectWorldFeedChanges}
   from "../../src/game/worldFeedProjection.ts";
 import type {LiveDungeonCombat} from "../../src/game/liveDungeonRuntime.ts";
+import {createWorldFeedCollection} from "../../src/game/worldFeedCollection.ts";
 
 test("one authentic magical death is a critical event with no hidden death cause",()=>{
   const before=createGameState(7351),hero=before.adventurers[0];
@@ -245,4 +246,62 @@ test("retired Floor-6 solo tapes cannot impersonate a current boss victory",()=>
   const entries=projectWorldFeedChanges(before,after);
   assert(!entries.some(entry=>entry.category==="boss"),
     "A retired Solo-F6 event cannot impersonate the live Floor-10 party boss");
+});
+
+test("headless collection preserves intermediate committed deltas and is not a capped toast queue",()=>{
+  const initial=createGameState(7351),hero=initial.adventurers[0];
+  const collection=createWorldFeedCollection(initial);
+  assert.deepEqual(collection.initial,{reset:true,observedTick:initial.worldClock.tick,entries:[]});
+  let state=initial;
+  const entries=[];
+  for(let i=1;i<=12;i++){
+    const next={...state,worldClock:{...state.worldClock,tick:i},
+      adventurers:state.adventurers.map(h=>h.id===hero.id?
+        {...h,level:h.level+1,xp:h.xp+100}:h)};
+    const batch=collection.observe(next);
+    assert.equal(batch.reset,false);
+    assert.equal(batch.observedTick,i);
+    assert.deepEqual(batch.entries,projectWorldFeedChanges(state,next));
+    assert.equal(batch.entries.length,1);
+    entries.push(...batch.entries);
+    assert.deepEqual(collection.observe(next).entries,[]);
+    state=next;
+  }
+  assert.equal(entries.length,12);
+  assert.equal(new Set(entries.map(e=>e.id)).size,12);
+  assert.equal(projectWorldFeedChanges(initial,state).length,1,
+    "A final-only snapshot cannot replace successive observation");
+});
+
+test("collection deduplicates already announced IDs across committed snapshots",()=>{
+  const initial=createGameState(7351),hero=initial.adventurers[0];
+  const event:WorldEvent={id:"return-once",type:"shop-arrival",day:1,
+    adventurerId:hero.id,message:"Returned to the shop"};
+  const collection=createWorldFeedCollection(initial);
+  const added={...initial,events:[...initial.events,event]};
+  assert.equal(collection.observe(added).entries.length,1);
+  assert.deepEqual(collection.observe({...added,events:[...initial.events]}).entries,[]);
+  assert.deepEqual(collection.observe(added).entries,[],
+    "The same canonical ID remains seen even after event list compaction");
+});
+
+test("campaign reset clears deduplication and restores only the initial critical warning",()=>{
+  const initial=createGameState(7351),hero=initial.adventurers[0];
+  const death:WorldEvent={id:"death-reset",day:1,type:"hero-death-signal",
+    adventurerId:hero.id,message:"Life-signature extinguished"};
+  const atTick={...initial,worldClock:{...initial.worldClock,tick:20},
+    events:[...initial.events,death]};
+  const collection=createWorldFeedCollection(atTick);
+  assert.equal(collection.initial.reset,true);
+  assert.equal(collection.initial.entries[0].id,death.id);
+  assert.deepEqual(collection.observe(atTick).entries,[]);
+  const rewound={...atTick,worldClock:{...atTick.worldClock,tick:0}};
+  const reset=collection.observe(rewound);
+  assert.equal(reset.reset,true);
+  assert.equal(reset.observedTick,0);
+  assert.deepEqual(reset.entries,collection.initial.entries);
+  assert.deepEqual(collection.observe(rewound).entries,[]);
+  const other=createGameState(9999);
+  assert.equal(collection.observe(other).reset,true);
+  assert.equal(collection.observe(other).reset,false);
 });

@@ -2,8 +2,8 @@ import type {GameStore} from "./game/gameStore.ts";
 import {hoverHeroId,hideHeroHover} from "./worldHeroCards.ts";
 import type {WorldFeedCategory,WorldFeedEntry,WorldFeedTarget}
   from "./game/worldFeedProjection.ts";
-import {initialWorldFeedCritical,projectWorldFeedChanges,WORLD_FEED_CATEGORIES}
-  from "./game/worldFeedProjection.ts";
+import {WORLD_FEED_CATEGORIES} from "./game/worldFeedProjection.ts";
+import {createWorldFeedCollection,type WorldFeedBatch} from "./game/worldFeedCollection.ts";
 
 export type WorldFeedLevel="minimal"|"standard"|"detailed";
 export type WorldFeedSeconds=5|7|10;
@@ -110,7 +110,6 @@ export function setupWorldEventFeed(
 
   const pending:WorldFeedEntry[]=[];
   const active=new Map<string,{node:HTMLElement;clear:()=>void}>();
-  const seen=new Set<string>();
   const saveSettings=()=>{
     settings={level:level.value as WorldFeedLevel,
       seconds:Number(duration.value) as WorldFeedSeconds,
@@ -217,8 +216,6 @@ export function setupWorldEventFeed(
   }
   function enqueue(entries:readonly WorldFeedEntry[]):void{
     for(const item of entries){
-      if(seen.has(item.id))continue;
-      seen.add(item.id);
       if(!settings.enabled.includes(item.category))continue;
       pending.push(item);
     }
@@ -230,30 +227,14 @@ export function setupWorldEventFeed(
     }
     drain();
   }
-  let previous=store.state;
-  const critical=initialWorldFeedCritical(previous);
-  if(critical)enqueue([critical]);
-  store.subscribe(()=>{
-    const next=store.state;
-    // Loading a different campaign or starting a New Game is not a stream
-    // of new events in the old campaign. Clear the old queue and IDs first.
-    if(next.seed!==previous.seed||next.day<previous.day||
-       next.worldClock.tick<previous.worldClock.tick){
+  const collection=createWorldFeedCollection(store.state);
+  function present(batch:WorldFeedBatch):void{
+    if(batch.reset){
       for(const item of active.values()){item.clear();item.node.remove();}
-      active.clear();pending.length=0;seen.clear();
-      previous=next;
-      const first=initialWorldFeedCritical(next);
-      if(first)enqueue([first]);
-      return;
+      active.clear();pending.length=0;
     }
-    if(next.events===previous.events&&
-       next.adventurers===previous.adventurers&&
-       next.liveDungeon.combats===previous.liveDungeon.combats&&
-       next.liveDungeon.partyBossCombat===previous.liveDungeon.partyBossCombat){
-      previous=next;return;
-    }
-    const entries=projectWorldFeedChanges(previous,next);
-    previous=next;
-    enqueue(entries);
-  });
+    enqueue(batch.entries);
+  }
+  present(collection.initial);
+  store.subscribe(()=>present(collection.observe(store.state)));
 }
