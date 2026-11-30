@@ -4,6 +4,7 @@ import type {WorldFeedCategory,WorldFeedEntry,WorldFeedTarget}
   from "./game/worldFeedProjection.ts";
 import {WORLD_FEED_CATEGORIES} from "./game/worldFeedProjection.ts";
 import {createWorldFeedCollection,type WorldFeedBatch} from "./game/worldFeedCollection.ts";
+import {createSleepEchoCapture,type SleepEchoRecap} from "./game/sleepEchoCapture.ts";
 
 export type WorldFeedLevel="minimal"|"standard"|"detailed";
 export type WorldFeedSeconds=5|7|10;
@@ -36,10 +37,17 @@ function loadSettings():FeedSettings{
 
 /** One global overlay across shop, LIVE floor and both combat stages.
  * Does not mutate the GameStore or create a second reporting authority. */
+export interface WorldEventFeed {
+  beginSleep(startTick:number):void;
+  finishSleepCapture(endTick:number,completed:boolean):void;
+  resumeAfterSleep():void;
+  readonly lastSleep:SleepEchoRecap|null;
+}
+
 export function setupWorldEventFeed(
   store:GameStore,
   onJump:(target:WorldFeedTarget)=>boolean,
-):void{
+):WorldEventFeed{
   const root=document.createElement("aside");
   root.id="world-event-feed";
   root.setAttribute("aria-label","Living World events and notification settings");
@@ -109,7 +117,9 @@ export function setupWorldEventFeed(
   document.body.append(root);
 
   const pending:WorldFeedEntry[]=[];
-  const active=new Map<string,{node:HTMLElement;clear:()=>void}>();
+  const active=new Map<string,{node:HTMLElement;clear:()=>void;arm:()=>void}>();
+  const capture=createSleepEchoCapture();
+  let resting=false;
   const saveSettings=()=>{
     settings={level:level.value as WorldFeedLevel,
       seconds:Number(duration.value) as WorldFeedSeconds,
@@ -138,6 +148,7 @@ export function setupWorldEventFeed(
   });
 
   function drain():void{
+    if(resting)return;
     while(active.size<2&&pending.length){
       const item=pending.shift()!;
       if(!settings.enabled.includes(item.category))continue;
@@ -179,7 +190,7 @@ export function setupWorldEventFeed(
         stop();
         // Critical death warnings are meaningful until acknowledged.
         // A slow save reload cannot make the only death signal disappear.
-        if(item.category!=="death")
+        if(!resting&&item.category!=="death")
           timer=setTimeout(dispose,settings.seconds*1000);
       };
       toast.addEventListener("mouseenter",stop);
@@ -210,7 +221,7 @@ export function setupWorldEventFeed(
       });
       close.addEventListener("click",dispose);
       stack.prepend(toast);
-      active.set(item.id,{node:toast,clear:stop});
+      active.set(item.id,{node:toast,clear:stop,arm});
       arm();
     }
   }
@@ -233,8 +244,32 @@ export function setupWorldEventFeed(
       for(const item of active.values()){item.clear();item.node.remove();}
       active.clear();pending.length=0;
     }
-    enqueue(batch.entries);
+    const live=capture.route(batch);
+    if(live.length)enqueue(live);
   }
   present(collection.initial);
   store.subscribe(()=>present(collection.observe(store.state)));
+  return {
+    get lastSleep(){return capture.latest;},
+    beginSleep(startTick){
+      capture.begin(startTick);
+      resting=true;
+      root.dataset.resting="true";
+      for(const item of active.values())item.clear();
+    },
+    finishSleepCapture(endTick,completed){
+      const recap=capture.finish(endTick,completed);
+      // Transitional delivery until the ledger owns the recap (#424).
+      // Capture stays complete; only the ordinary toast queue is capped.
+      // Keep interrupted sleep notices too; committed time cannot be undone.
+      if(recap)enqueue(recap.echoes.map(echo=>echo.entry));
+    },
+    resumeAfterSleep(){
+      if(!resting)return;
+      resting=false;
+      root.dataset.resting="false";
+      for(const item of active.values())item.arm();
+      drain();
+    },
+  };
 }

@@ -50,6 +50,24 @@ test("measure one full day of actual black-screen sleep without skipping world t
   const before=await snapshot();
   expect(before.day).toBe(1);expect(before.tick).toBe(0);
   await profile();
+  await page.evaluate(()=>{
+    const root=document.querySelector<HTMLElement>("#world-event-feed")!;
+    let resting=root.dataset.resting==="true",createdWhileResting=0;
+    const observer=new MutationObserver(records=>{
+      for(const record of records){
+        if(record.type==="attributes")resting=record.oldValue!=="true";
+        else if(resting)for(const node of record.addedNodes)
+          if(node instanceof HTMLElement&&node.classList.contains("world-feed-toast"))
+            createdWhileResting++;
+      }
+    });
+    observer.observe(root,{subtree:true,childList:true,attributes:true,
+      attributeFilter:["data-resting"],attributeOldValue:true});
+    (window as Window&{__readSleepToastAudit?:()=>number}).__readSleepToastAudit=()=>{
+      observer.disconnect();
+      return createdWhileResting;
+    };
+  });
   await page.keyboard.down("e");
   await expect(page.locator("#sleep-fade")).toHaveClass(/active/);
   const start=Date.now();
@@ -95,6 +113,21 @@ test("measure one full day of actual black-screen sleep without skipping world t
   expect(errors).toEqual([]);
   expect(complete,"180s measurement budget exhausted; inspect reported committed tick and phase timings").toBe(true);
   expect(after.tick).toBe(28800);expect(after.day).toBe(2);
+  const echoes=await page.evaluate(()=>{
+    const hooks=window as Window&{
+      __shopTestSleepEchoRecap:()=>{startTick:number;endTick:number;completed:boolean;echoes:{observedTick:number;entry:{id:string}}[]};
+      __readSleepToastAudit:()=>number;
+    };
+    return {recap:hooks.__shopTestSleepEchoRecap(),createdWhileResting:hooks.__readSleepToastAudit()};
+  });
+  expect(echoes.createdWhileResting).toBe(0);
+  expect(echoes.recap).toMatchObject({startTick:0,endTick:28800,completed:true});
+  expect(echoes.recap.echoes.length).toBeGreaterThan(0);
+  const ids=echoes.recap.echoes.map(e=>e.entry.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  const ticks=echoes.recap.echoes.map(e=>e.observedTick);
+  expect(ticks.every(t=>t>=0&&t<=28800)).toBe(true);
+  expect(ticks).toEqual([...ticks].sort((a,b)=>a-b));
   // Inclusive child timings are attributed separately. They overlap their
   // parent counters; do not sum them as independent elapsed phases.
   expect(phases["world-scheduler"]?.calls).toBe(28799);
