@@ -14,7 +14,8 @@ export function setupDayHud(
   onVisitorsChanged: (current: readonly VisitorSnapshot[], previous: readonly VisitorSnapshot[]) => void = () => {},
   onConfirmedDay: () => void = () => {},
   profiler?:StoreProfiler,
-): {endDayFromBed:()=>void} {
+): {endDayFromBed:()=>void;setResting(active:boolean):void} {
+  let resting=false;
   const day = document.querySelector<HTMLElement>("#day");
   const events = document.querySelector<HTMLOListElement>("#world-events");
   const roster = document.querySelector<HTMLUListElement>("#adventurer-roster");
@@ -34,7 +35,7 @@ export function setupDayHud(
       activeFilter=button.dataset.reportFilter as ReportCategory|"all";
       for(const choice of reportFilters)
         choice.setAttribute("aria-pressed",String(choice===button));
-      render();
+      paint();
     });
   }
   const visibleMessage=(event:typeof store.state.events[number]):string=>
@@ -139,6 +140,14 @@ export function setupDayHud(
     }));
   };
 
+  // This is only DOM painting. Never defer the visitor snapshots below:
+  // they reconcile physical NPCs and are part of the shared tick path.
+  function paint():void{
+    if(resting)return;
+    if(profiler)profiler("hud-day-render",render);
+    else render();
+  }
+
   let previousAdventurers = store.state.adventurers;
   let previousDay=store.state.day;
   let previousEvents=store.state.events;
@@ -158,16 +167,20 @@ export function setupDayHud(
       previousDay=state.day;
       previousEvents=state.events;
       previousAdventurers=state.adventurers;
-      if(profiler)profiler("hud-day-render",render);
-      else render();
+      paint();
     }
   });
-  window.addEventListener("expedition-observed",render);
-  render();
+  window.addEventListener("expedition-observed",paint);
+  paint();
   const initialVisitors = snapshotVisitors();
   onVisitorsChanged(initialVisitors, previousVisitors);
   previousVisitors = initialVisitors;
   return {
+    setResting(active){
+      if(active===resting)return;
+      resting=active;
+      if(!active)paint();
+    },
     // Only the bed controller invokes this. The modal controls navigation
     // after settlement; neither navigation nor replay can trigger another day.
     endDayFromBed(){
