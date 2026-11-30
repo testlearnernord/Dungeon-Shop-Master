@@ -131,11 +131,14 @@ test("one customer cannot steal reserved bread; a later buyer can use only actua
   assert.deepEqual(parseSave(JSON.stringify(createSave(paidAgain))),paidAgain);
 });
 
-test("sleep never invents a sale or pays an abandoned physical cart",()=>{
+test("sleep never invents a sale and retains the actual unpaid reservation",()=>{
   const state=shopState(),hero=state.adventurers[0];
   const picked=reserveWantedItems(state,hero.id).state;
   const transition=advanceDay(picked);
-  assert.equal(transition.state.shopCarts.length,0);
+  assert.deepEqual(transition.state.shopCarts,picked.shopCarts.map(cart=>({...cart,day:2})));
+  assert.deepEqual(transition.state.shopEconomy.slots,picked.shopEconomy.slots);
+  assert.deepEqual(transition.state.adventurers.find(h=>h.id===hero.id),
+    picked.adventurers.find(h=>h.id===hero.id));
   assert.equal(transition.state.shopEconomy.balance,state.shopEconomy.balance);
   assert.equal(transition.state.shopEconomy.dailySales.revenue,0);
   assert(!transition.state.events.some(e=>e.type==="sale"&&e.adventurerId===hero.id));

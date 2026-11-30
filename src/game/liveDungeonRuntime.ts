@@ -1,7 +1,6 @@
 import {gearForItem} from "./gearCatalog.ts";
 import {DUNGEON_STEP_INTERVAL_TICKS} from "./dungeonPacing.ts";
 export {DUNGEON_STEP_INTERVAL_TICKS} from "./dungeonPacing.ts";
-import {manuallyPaidVisitors} from "./npcVisitors.ts";
 import type {GameState,WorldEvent} from "./gameState.ts";
 import {dungeonWorldAt,setDungeonWorld} from "./dungeonWorldState.ts";
 import {advanceDungeonMonsterWorld} from "./dungeonMonsterWorld.ts";
@@ -30,9 +29,6 @@ import {createGroupCombat,stepGroupCombat,captureGroupCombatFrame,
 import {caveTrollPartyOptions} from "./sharedBossCombat.ts";
 import {canAttemptCaveTroll,CAVE_TROLL_FLOOR} from "./dungeonTopology.ts";
 import {appendCombatFrame} from "./combatRecording.ts";
-import {returnUnpaidCartsAtClose} from "./shopCarts.ts";
-import {closeEmployeeWork} from "./employees.ts";
-import {scheduleShopVisit} from "./shopArrivals.ts";
 import {commitShopRequestEvent} from "./shopRuntime.ts";
 import {SeededRandom} from "./random.ts";
 import {compactReplayFootage} from "./replayRetention.ts";
@@ -1206,38 +1202,16 @@ export function finishLiveDungeonDay(
 ):{state:GameState;events:readonly WorldEvent[]}{
   if(!state.liveDungeon.enabled)
     throw new RangeError("Cannot close an inactive live dungeon.");
-  const fighting=new Set(state.liveDungeon.combats.flatMap(c=>c.heroIds));
-  for(const id of state.liveDungeon.partyBossCombat?.heroIds??[])fighting.add(id);
   const day=state.day+1;
   const clock=beginNextWorldDay(state.worldClock,state.day);
-  const closed=closeEmployeeWork(returnUnpaidCartsAtClose(state),clock.tick);
-  const priorPaid=manuallyPaidVisitors(state.events,state.day);
-  let rngState=new SeededRandom(state.rngState).state;
+  let rngState=state.rngState;
   const events:WorldEvent[]=[{
     id:`day-${day}:started`,type:"day-started",day,
     message:`Day ${day} begins.`,
   }];
-  const adventurers=closed.adventurers.map(hero=>{
-    // Resting heroes consume medicine at their scheduled return, not
-    // again at midnight. Other heroes retain the existing daily first aid.
-    if(fighting.has(hero.id)||hero.status==="off-duty")return hero;
-    const healed=useHealingSupplies(hero,day);
-    events.push(...healed.events);
-    const ready=healed.adventurer;
-    if(ready.status==="returning"&&typeof ready.floor==="number"&&
-       ready.floor>=1&&ready.floor<=9)
-      return {...ready,status:"exploring" as const};
-    // Sleeping cannot complete a portal journey which is still scheduled
-    // for a subsequent live world tick.
-    if(ready.status==="traveling")return ready;
-    // Readiness cannot silently teleport a visitor to a boss at dawn.
-    // Every new journey begins only after the real door crossing + downtime.
-    const shop=scheduleShopVisit(ready,day,rngState,
-      priorPaid.has(hero.id),true);
-    rngState=shop.rngState;
-    events.push(...shop.events);
-    return shop.adventurer;
-  });
+  // Midnight is accounting, not an adventurer action. No healing, visitor
+  // reroll, synthetic exit, cart cancellation or employee reset.
+  const adventurers=[...state.adventurers];
   const active=adventurers.filter(hero=>hero.status!=="dead").length;
   const influx=Math.min(state.populationConfig.dailyInflux,
     Math.max(0,state.populationConfig.maxActive-active));
@@ -1253,10 +1227,12 @@ export function finishLiveDungeonDay(
     });
   }
   const next:GameState={
-    ...closed,day,worldClock:clock,
-    shopTraffic:{day,tick:clock.tick,initialized:false,actors:[],
-      claims:[],shelfOwners:[],doorY:{portal:0}},
-    shopEconomy:{...closed.shopEconomy,
+    ...state,day,worldClock:clock,
+    // Preserve the actual last committed physical checkpoint. Pure callers
+    // have no Babylon motor; never fabricate movement in this reducer.
+    shopTraffic:{...state.shopTraffic,day,tick:clock.tick},
+    shopCarts:state.shopCarts.map(cart=>({...cart,day})),
+    shopEconomy:{...state.shopEconomy,
       dailySales:{day,units:0,revenue:0}},
     adventurers,rngState,
     nextAdventurerId:state.nextAdventurerId+influx,

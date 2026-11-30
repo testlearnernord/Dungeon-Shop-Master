@@ -1080,7 +1080,7 @@ function validateState(value: unknown): asserts value is GameState {
     choice(entry.reason,["unavailable","cannot-afford"],path+".reason");
     choice(entry.itemId,itemIds,path+".itemId");
     const started=integer(entry.startedTick,path+".startedTick",
-      firstWorldTickOfDay(day),clockTick);
+      Math.max(0,clockTick-SHOP_REQUEST_TICKS),clockTick);
     const due=integer(entry.dueTick,path+".dueTick",clockTick+1,started+SHOP_REQUEST_TICKS);
     const eventId=text(entry.eventId,path+".eventId");
     const scheduled=pendingById.get(eventId);
@@ -1483,6 +1483,7 @@ function validateState(value: unknown): asserts value is GameState {
   let lastDay = 1;
   const visitSuffixes=new Map<string,string>();
   const visitRevenue=new Map<string,number>();
+  const visitSaleDay=new Map<string,number>();
   const visitClosed=new Set<string>();
   array(state.events, "payload.events").forEach((value, index) => {
     const path = `payload.events[${index}]`;
@@ -1502,7 +1503,6 @@ function validateState(value: unknown): asserts value is GameState {
         event.type!=="hero-death-signal"&&event.type!=="healed")
         fail(path+".worldTick","is not allowed for this event type");
     }
-    if(eventDay!==lastDay){visitSuffixes.clear();visitRevenue.clear();visitClosed.clear();}
     lastDay = eventDay;
     text(event.message, `${path}.message`);
     const id = text(event.id, `${path}.id`);
@@ -1559,13 +1559,14 @@ function validateState(value: unknown): asserts value is GameState {
     if(event.type==="shop-arrival"){
       visitSuffixes.set(visitor,event.worldTick===undefined?"":":visit:"+event.worldTick);
       visitRevenue.delete(visitor);
+      visitSaleDay.delete(visitor);
       visitClosed.delete(visitor);
     }
     const visit=visitSuffixes.get(visitor)??"";
     let suffix = event.type === "day-started" ? "started" : event.type;
     if(event.type==="shop-walkout"||event.type==="shop-credit"||event.type==="tip"||event.type==="debt-repayment")suffix+=visit;
     if(event.type==="healed"&&event.worldTick!==undefined)suffix+=":"+event.worldTick;
-    if(event.type==="shop-departure"){visitClosed.add(visitor);visitRevenue.delete(visitor);}
+    if(event.type==="shop-departure"){visitClosed.add(visitor);visitRevenue.delete(visitor);visitSaleDay.delete(visitor);}
     if(visitClosed.has(visitor)&&(event.type==="shop-walkout"||
       event.type==="shop-credit"||event.type==="tip"||event.type==="debt-repayment"||
       (event.type==="sale"&&event.saleChannel==="manual")))
@@ -1643,14 +1644,14 @@ function validateState(value: unknown): asserts value is GameState {
       allowed.push("revenue");
       integer(event.revenue,`${path}.revenue`,1,1000000);
       const manualRevenue=visitRevenue.get(visitor)??0;
-      if(manualRevenue===0)fail(`${path}.type`,"tip requires a same-day manual sale");
+      if(manualRevenue===0||visitSaleDay.get(visitor)!==eventDay)fail(`${path}.type`,"tip requires a same-day manual sale");
       if((event.revenue as number)>Math.floor(manualRevenue/10))
         fail(`${path}.revenue`,"must not exceed 10% of same-day manual sales");
     }
     if(event.type==="debt-repayment"){
       allowed.push("repaidGold");
       integer(event.repaidGold,path+".repaidGold",1);
-      if(!(visitRevenue.get(visitor)!>0)||signaledDeaths.has(visitor))
+      if(!(visitRevenue.get(visitor)!>0)||visitSaleDay.get(visitor)!==eventDay||signaledDeaths.has(visitor))
         fail(path+".type","repayment requires a living hero's same-visit manual sale");
     }
     if (event.type === "shop-credit") {
@@ -1678,7 +1679,13 @@ function validateState(value: unknown): asserts value is GameState {
       const marker=":manual"+visit;
       const slotId=manualSuffix&&receiptSlot.endsWith(marker)?
         receiptSlot.slice(0,-marker.length):receiptSlot;
-      if(manualSuffix)visitRevenue.set(visitor,(visitRevenue.get(visitor)??0)+(event.revenue as number));
+      if(manualSuffix){
+        const priorDay=visitSaleDay.get(visitor);
+        if(priorDay!==undefined&&priorDay!==eventDay)
+          fail(path+".id","a paid visit cannot settle again after midnight without a new arrival");
+        visitSaleDay.set(visitor,eventDay);
+        visitRevenue.set(visitor,(visitRevenue.get(visitor)??0)+(event.revenue as number));
+      }
       if (!slotIds.has(slotId) || (manualSuffix&&!receiptSlot.endsWith(marker)))
         fail(`${path}.id`, "must link to the sale's shelf slot");
     } else {

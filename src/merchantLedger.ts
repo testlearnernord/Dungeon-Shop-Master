@@ -37,22 +37,13 @@ export function summarizeLedger(before: GameState, after: GameState): LedgerSumm
   if (after.day !== before.day + 1) throw new RangeError("A ledger requires one settled day transition.");
   const priorIds = new Set(before.events.map(event => event.id));
   const newlyBooked = after.events.filter(event => !priorIds.has(event.id));
-  // Manual purchases are booked on the closing day. Automatic cart settlement
-  // is committed on the *new* day. Both belong to the same closing ledger.
-  const sales = [...before.events.filter(e => e.day === before.day && e.type === "sale"),
-    ...newlyBooked.filter(e => e.type === "sale")];
-  const credits = [
-    ...before.events.filter(e=>e.day===before.day&&e.type==="shop-credit"),
-    ...newlyBooked.filter(e=>e.type==="shop-credit"),
-  ];
-  const repayments=[
-    ...before.events.filter(e=>e.day===before.day&&e.type==="debt-repayment"),
-    ...newlyBooked.filter(e=>e.type==="debt-repayment"),
-  ];
-  const buybacks = [
-    ...before.events.filter(e=>e.day===before.day&&(e.type==="hero-buyback"||e.type==="discovery-buyback")),
-    ...newlyBooked.filter(e=>(e.type==="hero-buyback"||e.type==="discovery-buyback")),
-  ];
+  // Receipts belong to their actual committed day, including overnight
+  // work. A sale at the first tick of dawn belongs to tomorrow's folio.
+  const closingEvents=after.events.filter(e=>e.day===before.day);
+  const sales=closingEvents.filter(e=>e.type==="sale");
+  const credits=closingEvents.filter(e=>e.type==="shop-credit");
+  const repayments=closingEvents.filter(e=>e.type==="debt-repayment");
+  const buybacks=closingEvents.filter(e=>e.type==="hero-buyback"||e.type==="discovery-buyback");
   const outstandingCreditGold=after.shopDebts.reduce(
     (sum,debt)=>sum+debt.outstandingGold,0);
   const names = new Map(after.adventurers.map(h => [h.id,h.name]));

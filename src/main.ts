@@ -22,7 +22,7 @@ import {advanceSleepSlice} from "./game/sleepAdvance.ts";
 import {advancePhysicalShopWorldTicks} from "./game/shopWorldAdvance.ts";
 import { InteractionSystem } from "./game/interactionSystem";
 import { NpcVisualSystem } from "./game/npcVisualSystem";
-import { manuallyPaidVisitors,type VisitorSnapshot } from "./game/npcVisitors.ts";
+import { manuallyPaidVisitors,currentShopVisitEvents,type VisitorSnapshot } from "./game/npcVisitors.ts";
 import { forecastShoppingIntents } from "./game/shopperIntents.ts";
 import { setupNpcTrafficDebug } from "./game/npcTrafficDebug.ts";
 import { CombatLabController } from "./game/combatLabController.ts";
@@ -366,9 +366,8 @@ const refreshShoppingIntents = () => {
       return remaining===null?null:remaining/WORLD_TICKS_PER_GAME_MINUTE;
     },
     shortenE2E:(heroId,seconds)=>store.shortenShopRequestForE2E(heroId,seconds),
-    expiredWithoutStock:heroId=>store.state.events.some(event=>
-      event.day===store.state.day&&event.type==="shop-walkout"&&
-      event.adventurerId===heroId&&event.shopReason==="unavailable"),
+    expiredWithoutStock:heroId=>currentShopVisitEvents(store.state.events,store.state.day,heroId)
+      .some(event=>event.type==="shop-walkout"&&event.shopReason==="unavailable"),
   },{heroes:new Set(state.adventurers.filter(h=>wantsChestBuyback(state,h.id)||wantsUsedGearVisit(state,h.id)).map(h=>h.id)),
     sell:(heroId,position)=>store.buybackAtChest(heroId,position),
     offer:heroId=>wantsUsedGearVisit(store.state,heroId)?availableUsedGear(store.state,heroId)[0]:undefined,
@@ -639,25 +638,21 @@ ledger=setupMerchantLedger(()=>{
 if(ledger.resumePending(store.state))camera.detachControl();
 // Foreground and sleep share the identical ordered physical step. No
 // render-only or overnight trade/employee shortcut is allowed.
+function advanceSharedPhysicalStep():void{
+  profile("npc-step",()=>npcVisuals.advanceWorldTicks(1));
+  syncTrafficCheckpointAfterStep();
+  for(const exit of npcVisuals.drainCompletedExits())
+    store.completePhysicalShopExit(exit.heroId,exit.outerGateZ);
+  profile("employee-step",()=>store.advancePhysicalEmployees(cashier?.isOpen??false,beggarHud?.activeHeroId??null));
+}
 function advanceSharedWorldTicks(ticks:number):void{
-  // One committed timeline drives both store mutations and physical motion.
-  // Shopper/stock events caused by physical arrival occur in this fixed-step
-  // callback, never during Babylon scene.render().
   shopTickInProgress=true;
   try{
     advancePhysicalShopWorldTicks(ticks,
       ()=>store.state.worldClock.tick,
       ()=>profile("world-step",()=>store.advanceWorldTime(1)),
-      ()=>{
-        profile("npc-step",()=>npcVisuals.advanceWorldTicks(1));
-        syncTrafficCheckpointAfterStep();
-        for(const exit of npcVisuals.drainCompletedExits())
-          store.completePhysicalShopExit(exit.heroId,exit.outerGateZ);
-        profile("employee-step",()=>store.advancePhysicalEmployees(cashier?.isOpen??false,beggarHud?.activeHeroId??null));
-      });
-  }finally{
-    shopTickInProgress=false;
-  }
+      advanceSharedPhysicalStep);
+  }finally{shopTickInProgress=false;}
 }
 type SleepSession={
   before:typeof store.state;target:number;signal:AbortSignal;
@@ -711,7 +706,13 @@ engine.runRenderLoop(() => {
       session.progress(store.state.worldClock.tick,session.before.worldClock.tick,session.target);
       if(store.state.worldClock.tick===session.target){
         // No remaining daytime ticks for the legacy boundary to fast-forward.
-        dayClock.endDayFromBed();
+        // Dawn itself is one committed tick, including physical motion.
+        // No two-tick gap can restart a cashier's existing service timer.
+        shopTickInProgress=true;
+        try{
+          profile("world-step",()=>dayClock.endDayFromBed());
+          advanceSharedPhysicalStep();
+        }finally{shopTickInProgress=false;}
         ledger!.open(session.before,store.state);
         statusHud.textContent="Day closed. The merchant's ledger is open.";
         finishSleep(session);

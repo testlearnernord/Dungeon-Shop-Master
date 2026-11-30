@@ -557,7 +557,7 @@ test("portrait closed after pickup returns real cargo at the chest without remot
 });
 
 
-test("bedtime clears visit work and uncollected claims but preserves carried stock and position",()=>{
+test("midnight retains employee work, reservations, age, cargo and physical position",()=>{
   const base=createStockedShopState(7351);
   const slot=base.shopEconomy.slots.find(s=>s.id==="shelf-1-slot-3")!;
   for(const stage of ["collect","deliver","return"] as const){
@@ -573,13 +573,10 @@ test("bedtime clears visit work and uncollected claims but preserves carried sto
     const next=store.state, e=next.employees[0];
     assert.equal(next.day,state.day+1);
     assert.equal(e.x,worker.x);assert.equal(e.z,worker.z);
-    assert.equal(e.job,null);assert.equal(e.cashierReadySince,null);
-    assert.deepEqual(e.pendingSince,{cashier:null,restocking:null,charity:null});
-    assert.equal(e.restock?.stage,stage==="collect"?undefined:stage);
-    if(e.restock)assert.equal(e.restock.readySince,null);
+    assert.deepEqual(e,state.employees[0]);
     assert.deepEqual(next.shopEconomy.bag,state.shopEconomy.bag);
     assert.equal(availableBagUnits(next,"healing-herb"),
-      state.shopEconomy.bag["healing-herb"]-(stage==="collect"?0:1));
+      state.shopEconomy.bag["healing-herb"]-1);
     assert.deepEqual(parseSave(JSON.stringify(createSave(next))),next);
   }
 });
