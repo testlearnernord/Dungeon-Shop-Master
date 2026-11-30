@@ -2,8 +2,8 @@ import type { AdventurerState } from "./adventurers.ts";
 import { HEALING_HERB_HP, WAYBREAD_HP } from "./combatVitality.ts";
 import {heroProgression} from "./heroProgression.ts";
 import {SHELF_SLOT_COUNT} from "./furnitureRegistry.ts";
-import {gearForItem,needsGearUpgrade,gearFromName,equipOwnedGear} from "./gearCatalog.ts";
-import type { GameState, ShopEconomyState, WorldEvent } from "./gameState.ts";
+import {gearForItem,needsGearUpgrade,gearFromName} from "./gearCatalog.ts";
+import type { GameState, ShopEconomyState } from "./gameState.ts";
 
 export const ITEMS = [
   { id: "healing-herb", name: "Healing Herb", color: "#64a84b", wholesaleCost: 3, salePrice: 6, kind: "healing", healing: HEALING_HERB_HP },
@@ -234,70 +234,4 @@ export function transferShelf(
       : units === 1 ? `Returned ${item.name} to your inventory.`
         : `Returned ${units} ${item.name} to your inventory.`,
   };
-}
-
-/** @deprecated Historical projection, retained temporarily as the independent
- * parity oracle for the intent refactor and existing legacy unit fixtures.
- * No runtime caller may settle or plan purchases through this function.
- * Remove after parity is verified and the legacy fixtures are migrated. */
-export function tradeAtStartOfDay(state: GameState, day: number): {
-  economy: ShopEconomyState; adventurers: readonly AdventurerState[]; events: WorldEvent[];
-} {
-  const events: WorldEvent[] = [];
-  let economy: ShopEconomyState = {
-    ...state.shopEconomy,
-    slots: state.shopEconomy.slots.map((slot) => ({ ...slot })),
-    dailySales: state.shopEconomy.dailySales.day === day
-      ? {...state.shopEconomy.dailySales}
-      : { day, units: 0, revenue: 0 },
-  };
-  // Array order breaks ties. Only customers already here may buy; new arrivals wait until tomorrow.
-  const adventurers = state.adventurers.map((hero) => {
-    if (hero.status !== "at-shop" || hero.health <= 0) return hero;
-    let gold = hero.gold;
-    let bread = hero.inventory.bread;
-    let healing = hero.inventory.healing;
-    let gearOwner=hero;
-    // Sort the physical slots by THIS hero's condition and class.
-    // The original slot order remains the stable tie-breaker. Forecasts
-    // and the real cashier both read these exact same priorities.
-    const preferences=preferredShopItemOrder(hero);
-    const rank=(id:ItemId|null):number=>{
-      if(id===null)return preferences.length;
-      const index=preferences.indexOf(id);
-      return index<0?preferences.length:index;
-    };
-    const prioritized=[...economy.slots].sort((a,b)=>
-      rank(a.itemId)-rank(b.itemId));
-    for (const slot of prioritized) {
-      const item = ITEMS.find((entry) => entry.id === slot.itemId);
-      if (!item || slot.quantity < 1) continue;
-      const upgrade=equipOwnedGear(gearOwner,item.id);
-      const need = item.id === "bread" ? Math.max(0, ECONOMY.breadTarget - bread)
-        : item.id === "healing-herb"
-          ? Math.max(0, ECONOMY.healingTarget - healing)
-          : upgrade?1:0;
-      const quantity = Math.min(need, slot.quantity, Math.floor(gold / item.salePrice));
-      if (quantity <= 0) continue;
-      const revenue = quantity * item.salePrice;
-      gold -= revenue;
-      if (item.id === "bread") bread += quantity;
-      if (item.id === "healing-herb") healing += quantity;
-      if(upgrade)gearOwner=upgrade;
-      slot.quantity -= quantity;
-      economy = {
-        ...economy, balance: economy.balance + revenue,
-        dailySales: { day, units: economy.dailySales.units + quantity, revenue: economy.dailySales.revenue + revenue },
-      };
-      events.push({
-        id: `day-${day}:${hero.id}:sale:${slot.id}`, type: "sale", day, adventurerId: hero.id,
-        itemId: item.id, quantity, revenue,
-        message: `${hero.name} bought ${quantity} ${item.name} for ${revenue} gold.`,
-      });
-    }
-    return gold === hero.gold ? hero : {
-      ...gearOwner, gold, inventory: { ...gearOwner.inventory, bread, healing },
-    };
-  });
-  return { economy, adventurers, events };
 }

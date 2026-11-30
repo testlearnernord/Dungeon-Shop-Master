@@ -112,7 +112,7 @@ export function returnShopCart(
 }
 
 /** Atomic held-cart settlement core, called by the real staffed till ONLY.
- * End Day must always RETURN unpaid goods, never fabricate a payment.
+ * Midnight preserves unpaid carts; only the staffed till can settle them.
  */
 export function settleHeldShopCarts(
   state: GameState, nextDay: number,
@@ -209,8 +209,8 @@ export function payReservedShopCart(state:GameState,heroId:string,perfectTiming=
     ? Math.floor(total/10):0;
   const isolated={...state,shopCarts:[cart]};
   const settled=settleHeldShopCarts(isolated,state.day);
-  // Manual receipts need their own stable identity. Legacy/End Day receipts
-  // may already exist for this hero and shelf on the same day.
+  // Manual receipts carry the actual visit identity; the intermediate
+  // reserved receipt is never committed as a second sale.
   const visit=shopVisitSuffix(state.events,state.day,heroId);
   const events=settled.events.map(event=>({...event,
     id:event.id+":manual"+visit,saleChannel:"manual" as const,

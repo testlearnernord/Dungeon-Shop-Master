@@ -1,18 +1,58 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {GameStore} from "../../src/game/gameStore.ts";
-import {createGameState,advanceDay,SIMULATION_VERSION} from "../../src/game/gameState.ts";
-import {createEmptyShelfSlots,tradeAtStartOfDay} from "../../src/game/economy.ts";
+import {createGameState,advanceDay,SIMULATION_VERSION,type GameState} from "../../src/game/gameState.ts";
+import {createEmptyShelfSlots} from "../../src/game/economy.ts";
 import {nextShelfId,replaceShelfPlacement,MAX_SHOP_SHELVES} from "../../src/game/shopLayout.ts";
 import {SHELF_SLOT_COUNT,shelfServicePoint} from "../../src/game/furnitureRegistry.ts";
 import {createShopRoomGeometry,excavateShopRoomCell,type ShopRoomGeometry} from "../../src/game/shopRoomGeometry.ts";
 import {shopServiceReachabilityProblem} from "../../src/game/shopServiceReachability.ts";
 import {createShopRoutePlanner,pathToShelfAccess,pathToShopGoal,isObstructed} from "../../src/game/shopperNavigation.ts";
 import {forecastShoppingIntents} from "../../src/game/shopperIntents.ts";
+import {payWantedItems} from "./physicalCheckoutFixture.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 import {shopPortalServicePoint} from "../../src/game/shopPortal.ts";
+import {surveyorPlanSource,claimSurveyorPlan} from "../../src/game/dungeonDiscovery.ts";
+import {generateExpeditionLayout,dungeonNeighbors,dungeonShortestPath} from "../../src/game/dungeonLayout.ts";
+import {advanceSpatialDungeonPartyStep,emptySpatialDungeonWorld} from "../../src/game/spatialDungeonExploration.ts";
+import {buybackAtChest} from "../../src/game/dungeonBuyback.ts";
+import {BUYBACK_DOCK} from "../../src/game/buybackChestPlacement.ts";
 
 const origin=shopPortalServicePoint("entering");
+
+/** Build a legal expanded-shop fixture from the real discovery source and
+ * paid buyback. Only the test's initial dungeon positioning is arranged;
+ * no synthetic discovery receipt or bypass of the expansion guard. */
+function unlockedCampaign(seed=7351):GameState{
+  const state=createGameState(seed),source=surveyorPlanSource(seed);
+  const layout=generateExpeditionLayout(seed,source.floor);
+  const feature=layout.features.find(f=>f.id===source.siteId)!;
+  const at=dungeonNeighbors(layout,feature).find(p=>!layout.features.some(f=>f.x===p.x&&f.z===p.z))!;
+  assert(at);
+  const party=state.adventurers.slice(0,2).map(h=>({...h,status:"exploring" as const,
+    floor:source.floor,shopStayDays:0}));
+  const world={...emptySpatialDungeonWorld(),heroes:party.map(h=>({
+    heroId:h.id,x:at.x,z:at.z,
+    visited:[...new Set(dungeonShortestPath(layout,layout.entrance,at)
+      .map(p=>p.z*layout.width+p.x).concat(layout.entrance.z*layout.width+layout.entrance.x,at.z*layout.width+at.x))],
+  }))};
+  const result=advanceSpatialDungeonPartyStep(party,world,seed,1,
+    new Set(party.map(h=>h.id)),{tacticalStep:feature});
+  const plan=claimSurveyorPlan(null,seed,1,result,party);
+  assert(plan);
+  // Arrange the returning seller at the shop for this commerce/furniture
+  // fixture; the dedicated discovery tests cover the source ownership.
+  const atShop:GameState={...state,surveyorPlan:plan,
+    dungeonWorlds:[{floor:source.floor,world:{...result.world,heroes:[]}}],
+    adventurers:state.adventurers.map(h=>h.id===plan.heroId?
+      {...h,status:"at-shop",floor:"shop",inventory:{...h.inventory,finds:{}}}:h)};
+  const purchased=buybackAtChest(atShop,plan.heroId,BUYBACK_DOCK);
+  assert.equal(purchased.surveyorPlan?.status,"purchased");
+  const store=new GameStore(purchased);
+  for(const tier of [1,2,3])assert.equal(store.unlockShopExpansion(tier),"Shop expansion unlocked.");
+  assert.deepEqual(parseSave(JSON.stringify(createSave(store.state))),store.state);
+  return store.state;
+}
 function openWing():ShopRoomGeometry{
   let room:ShopRoomGeometry={...createShopRoomGeometry(),expansionTier:3};
   for(let x=8;x<=13;x++)for(let z=-5;z<=5;z++){
@@ -44,7 +84,7 @@ test("new-game shop starts with NO fixed shelves, no display stock and a usable 
 });
 
 test("first built shelf in a real mined wing has four empty, stable slots and movable stock",()=>{
-  const room=openWing(),initial=createGameState(7351);
+  const room=openWing(),initial=unlockedCampaign();
   const store=new GameStore({...initial,shopRoom:room});
   assert.equal(store.previewFurniturePlacement(first),null);
   assert.equal(store.placeFurniture(first),"Shelf placement saved.");
@@ -72,7 +112,7 @@ test("first built shelf in a real mined wing has four empty, stable slots and mo
 });
 
 test("buying from newly constructed shelf drives forecast, sale and day simulation",()=>{
-  const base=createGameState(7351),room=openWing();
+  const base=unlockedCampaign(),room=openWing();
   const store=new GameStore({...base,shopRoom:room,
     adventurers:base.adventurers.map((hero,index)=>index===0
       ?{...hero,status:"at-shop" as const,floor:"shop" as const,
@@ -83,12 +123,17 @@ test("buying from newly constructed shelf drives forecast, sale and day simulati
   assert.equal(store.transfer("shelf-1-slot-2","bread","stock"),"Placed Waybread.");
   const plan=forecastShoppingIntents(store.state).get(store.state.adventurers[0].id);
   assert(plan?.items.some(item=>item.slotId==="shelf-1-slot-2"));
-  const daily=tradeAtStartOfDay(store.state,store.state.day+1);
-  assert(daily.events.some(event=>event.type==="sale"&&
-    event.id.endsWith(":sale:shelf-1-slot-2")));
-  assert.equal(advanceDay(store.state).state.shopEconomy.slots.length,4);
-  assert(parseSave(JSON.stringify(createSave(store.state)))
-    .shopEconomy.slots.some(slot=>slot.id==="shelf-1-slot-2"&&slot.quantity===1));
+  const before=store.state;
+  const paid=payWantedItems(before,before.adventurers[0].id);
+  assert(paid.events.some(event=>event.type==="sale"&&event.saleChannel==="manual"&&
+    event.id.includes(":sale:shelf-1-slot-2:manual")));
+  assert.equal(paid.held.shopEconomy.balance,before.shopEconomy.balance);
+  assert.equal(paid.state.shopEconomy.balance,before.shopEconomy.balance+4);
+  assert.equal(paid.state.shopEconomy.slots.find(s=>s.id==="shelf-1-slot-2")?.quantity,0);
+  const dawn=advanceDay(paid.state).state;
+  assert.equal(dawn.shopEconomy.slots.length,4);
+  assert(parseSave(JSON.stringify(createSave(dawn)))
+    .shopEconomy.slots.some(slot=>slot.id==="shelf-1-slot-2"&&slot.quantity===0));
 });
 
 test("invalid new shelves are atomic and strict persistence rejects any orphan, missing or duplicate slots",()=>{
@@ -99,7 +144,7 @@ test("invalid new shelves are atomic and strict persistence rejects any orphan, 
   assert.notEqual(store.placeFurniture(first),"Shelf placement saved.",
     "a new shelf cannot be built inside unmined rock");
   assert.strictEqual(store.state,initial);
-  const room=openWing(),built=new GameStore({...initial,shopRoom:room});
+  const room=openWing(),built=new GameStore({...unlockedCampaign(initial.seed),shopRoom:room});
   assert.equal(built.placeFurniture(first),"Shelf placement saved.");
   const valid=createSave(built.state),clone=()=>structuredClone(valid);
   const missing=clone();
@@ -119,7 +164,7 @@ test("invalid new shelves are atomic and strict persistence rejects any orphan, 
 });
 
 test("three deliberately built shelves use the same real mined-floor routes after rearranging",()=>{
-  const room=openWing(),base=createGameState(7351);
+  const room=openWing(),base=unlockedCampaign();
   const store=new GameStore({...base,shopRoom:room});
   const startShelves=[
     {id:"shelf-1" as const,x:-7,z:0,rotation:0 as const},
