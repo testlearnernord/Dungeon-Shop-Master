@@ -56,9 +56,8 @@ test("wholesale, stocking and confirmed sales share stock and gold without modal
   await expect(page.locator("#shelf-supplies")).toContainText("Waybread 0");
   await page.evaluate(() => document.exitPointerLock());
   await page.locator(".shop-management-details").evaluate((el: HTMLDetailsElement) => { el.open = true; });
-  await page.getByText("Full day report", { exact: true }).click();
-  await expect(page.locator("#day-history")).toContainText("bought");
-  await expect(page.locator("#day-history")).toContainText("ate");
+  await expect(page.locator("#sales-ledger")).toBeVisible();
+  await expect(page.locator("#world-events, #day-history")).toHaveCount(0);
 
   // Restock after a complete sell-out, at a smaller laptop viewport too.
   await page.setViewportSize({ width: 1024, height: 640 });
