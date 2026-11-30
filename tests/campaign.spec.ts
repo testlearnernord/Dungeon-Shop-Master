@@ -299,12 +299,21 @@ test("quota failures preserve memory and later writes recover without a stale sn
       throw new DOMException("Quota exceeded","QuotaExceededError");
     };
   });
-  await buy(page);
-  await expect(page.locator("#save-status")).toContainText("Save error:",{timeout:30000});
-  expect((await exportSave(page)).payload.shopEconomy.balance).toBe(18);
-  expect((await loadSavedGame(page))?.shopEconomy.balance).toBe(20);
-  await page.locator("#toggle-shop-status").click();
-  await buy(page);await awaitBalance(page,16);
+  await test.step("failed write leaves the purchased goods in memory",async()=>{
+    await buy(page);
+    await expect(page.locator("#save-status")).toContainText("Save error:",{timeout:30000});
+    await expect(page.locator("#save-status")).toContainText("Quota exceeded");
+    await expect(page.locator("#merchant-gold")).toHaveText("Merchant gold: 18g");
+  });
+  await test.step("the error must not block export or overwrite the durable save",async()=>{
+    expect((await exportSave(page)).payload.shopEconomy.balance).toBe(18);
+    expect((await loadSavedGame(page))?.shopEconomy.balance).toBe(20);
+  });
+  await test.step("another real purchase saves the newest snapshot",async()=>{
+    if(await page.locator("#shop-status-content").isVisible())
+      await page.locator("#toggle-shop-status").click();
+    await buy(page);await awaitBalance(page,16);
+  });
   const saved=await exportSave(page);
   await page.reload();
   await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
