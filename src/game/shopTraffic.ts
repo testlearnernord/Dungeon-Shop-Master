@@ -1,6 +1,6 @@
 import type {ShopServiceClaim} from "./shopServiceSpots.ts";
-import {ENTRANCE_SPAWN_MAX_Z,type WaypointProgress} from "./npcTraffic.ts";
-import {SHOP_PORTAL_X,PORTAL_HALF_CLEARANCE} from "./shopPortal.ts";
+import type {WaypointProgress} from "./npcTraffic.ts";
+import {SHOP_PORTAL_X,PORTAL_HALF_CLEARANCE,SHOP_PORTAL_ENTRANCE_MAX_Z} from "./shopPortal.ts";
 import type {GateSide} from "./npcVisitors.ts";
 import type {ShopPoint} from "./shopperNavigation.ts";
 import {ITEMS,type ItemId} from "./economy.ts";
@@ -91,7 +91,7 @@ const str=(v:unknown,path:string,max=120):string=>{
 const trafficPosition=(x:unknown,z:unknown,path:string,portalTravel=false):void=>{
   const px=bounded(x,path+".x",-40,40);
   const outer=portalTravel&&Math.abs(px-SHOP_PORTAL_X)<=PORTAL_HALF_CLEARANCE;
-  bounded(z,path+".z",-40,outer?ENTRANCE_SPAWN_MAX_Z:40);
+  bounded(z,path+".z",-40,outer?SHOP_PORTAL_ENTRANCE_MAX_Z:40);
 };
 const point=(raw:unknown,path:string,portalTravel=false):void=>{
   const p=obj(raw,path,["x","z"]);
