@@ -3,26 +3,32 @@ import {expect,test} from "@playwright/test";
 test("Temporary Party persists in committed events, roster and saved dungeon footage",async({page})=>{
   const errors:string[]=[];
   page.on("pageerror",err=>errors.push(err.message));
-  await page.goto("./");
+  await page.goto("./?e2e-pause-world");
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
   await page.evaluate(async()=>{
-    const {createGameState,advanceDay}=await import(
+    const {createGameState}=await import(
       "/Dungeon-Shop-Master/src/game/gameState.ts");
-    const {generateExpeditionLayout}=await import(
+    const {generateExpeditionLayout,dungeonNeighbors}=await import(
       "/Dungeon-Shop-Master/src/game/dungeonLayout.ts");
     const {CampaignStorage}=await import(
       "/Dungeon-Shop-Master/src/game/campaignSave.ts");
     const base=createGameState(7351);
     const map=generateExpeditionLayout(base.seed,1);
-    const visited=map.tiles.flatMap((t,i)=>t!=="wall"?[i]:[]);
+    const {GameStore}=await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
+    const {DUNGEON_STEP_INTERVAL_TICKS}=await import("/Dungeon-Shop-Master/src/game/dungeonPacing.ts");
+    const site=map.features.find(f=>f.kind==="monster"&&dungeonNeighbors(map,f).length>0);
+    if(!site)throw Error("Fixture requires a real Ghoul contact");
+    const approach=dungeonNeighbors(map,site)[0];
+    const visited=map.tiles.flatMap((t,i)=>t!=="wall"&&i!==site.z*map.width+site.x?[i]:[]);
     const pair=base.adventurers.slice(0,2).map(hero=>({
-      ...hero,status:"exploring" as const,floor:1 as const,
+      ...hero,role:"tank" as const,status:"exploring" as const,floor:1 as const,
       health:hero.stats.maxHealth,shopStayDays:0,
       equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
       traits:{...hero.traits,negative:"stubborn"},
     }));
-    const world={resolvedFeatureIds:map.features.map(f=>f.id),
+    const world={resolvedFeatureIds:map.features.filter(f=>f.id!==site.id).map(f=>f.id),
       heroes:pair.map(hero=>({
-        heroId:hero.id,...map.entrance,visited,
+        heroId:hero.id,...approach,visited,
       }))};
     const prepared={...base,
       adventurers:base.adventurers.map(hero=>
@@ -31,11 +37,17 @@ test("Temporary Party persists in committed events, roster and saved dungeon foo
         }),
       dungeonWorlds:[{floor:1 as const,world}],
     };
-    const confirmed=advanceDay(prepared).state;
-    await new CampaignStorage().saveGame(confirmed);
+    const store=new GameStore(prepared);
+    store.enableLiveDungeon();
+    store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+    if(!store.state.dungeonParties?.some(p=>p.memberIds.length===2))
+      throw Error("Real movement must form a party");
+    if(!store.state.liveDungeon.combats.some(f=>f.heroIds.length===2))
+      throw Error("Real movement must enter the prepared encounter");
+    await new CampaignStorage().saveGame(store.state);
   });
   await page.reload();
-  await expect(page.locator("#day")).toHaveText("Day 2");
+  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
   const joins=await page.evaluate(async()=>{
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
     return (await new CampaignStorage().loadGame())?.events.filter(e=>e.type==="temporary-party-join").length??0;
@@ -52,13 +64,33 @@ test("Temporary Party persists in committed events, roster and saved dungeon foo
   await expect(members.first().locator(".roster-party-details li")).toHaveCount(1);
   await page.locator("#close-roster").click();
 
+  // Advance only the actual shared scheduler until its real encounter
+  // settles, then persist and reload the resulting immutable tapes.
+  const recorded=await page.evaluate(async()=>{
+    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    const {GameStore}=await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
+    const storage=new CampaignStorage(),state=await storage.loadGame();
+    if(!state)throw Error("Missing saved active party");
+    const store=new GameStore(state);
+    const fight=state.liveDungeon.combats.find(f=>f.heroIds.length===2)!;
+    for(let i=0;i<2400&&store.state.liveDungeon.combats.some(f=>f.id===fight.id);i++)
+      store.advanceWorldTime(10);
+    const tapes=store.state.events.filter(e=>e.dungeonReplay?.partyMemberIds?.length===2&&
+      e.dungeonReplay.encounters.length>0);
+    if(!tapes.length)throw Error("No committed party combat tape");
+    await storage.saveGame(store.state);
+    return tapes.map(e=>e.id);
+  });
+  await page.reload();
+  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
   await page.locator("#open-dungeon").click();
   await page.locator("#dungeon-open-archive").click();
   const options=page.locator("#dungeon-replay-select option");
-  await expect(options.filter({hasText:"Temporary Party (2)"})).toHaveCount(2);
+  await expect(options.filter({hasText:"Temporary Party (2)"})).toHaveCount(recorded.length);
+  await page.locator("#dungeon-replay-select").selectOption(recorded[0]);
   await expect(page.locator("#dungeon-temporary-party")).toBeVisible();
   await expect(page.locator("#dungeon-temporary-party-heading"))
-    .toContainText("Temporary Party · 2 adventurers · Day 2");
+    .toContainText("Temporary Party · 2 adventurers · Day 1");
   await expect(page.locator("#dungeon-temporary-party-members li")).toHaveCount(2);
   await expect(page.locator("#dungeon-temporary-party-members li[data-focused='true']"))
     .toHaveCount(1);
@@ -87,6 +119,7 @@ test("Temporary Party persists in committed events, roster and saved dungeon foo
   await page.reload();
   await page.locator("#open-dungeon").click();
   await page.locator("#dungeon-open-archive").click();
+  await page.locator("#dungeon-replay-select").selectOption(recorded[0]);
   await expect(page.locator("#dungeon-temporary-party")).toBeVisible();
   expect(errors).toEqual([]);
 });
