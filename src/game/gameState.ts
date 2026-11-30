@@ -5,7 +5,7 @@ import {createWorldClock,advanceWorldUntil,lastWorldTickOfDay,MAX_WORLD_DAY,type
 import {emptyShopTraffic,type ShopTrafficCheckpoint} from "./shopTraffic.ts";
 import {activateLiveDungeon,createLiveDungeonState,finishLiveDungeonDay,
   commitLiveWorldEvent,type LiveDungeonState,type DungeonDiagnosticSink} from "./liveDungeonRuntime.ts";
-import {closeShopRequests,type ShopRequest} from "./shopRuntime.ts";
+import type {ShopRequest} from "./shopRuntime.ts";
 import { generateStartingPopulation, type AdventurerState } from "./adventurers.ts";
 import { createEconomy, type ItemId, type MaterialItemId, type Slot } from "./economy.ts";
 import {type HeroDungeonGoal,type HeroFloorAction} from "./dungeonDecisions.ts";
@@ -26,7 +26,7 @@ import {createEmployees,type EmployeeState} from "./employees.ts";
 export type { AdventurerState } from "./adventurers.ts";
 import type {SurveyorPlan} from "./dungeonDiscovery.ts";
 import type {FallenHero} from "./fallenHeroes.ts";
-export const SIMULATION_VERSION = 53;
+export const SIMULATION_VERSION = 54;
 
 export interface ShopEconomyState {
   readonly balance: number;
@@ -200,7 +200,7 @@ export function advanceDay(state:GameState,diagnostic?:DungeonDiagnosticSink):{s
   const live=state.liveDungeon.enabled?state:activateLiveDungeon(state);
   const settled=advanceWorldUntil(live,lastWorldTickOfDay(live.day),
     (current,event)=>commitLiveWorldEvent(current,event,diagnostic));
-  const finished=finishLiveDungeonDay(closeShopRequests(settled));
+  const finished=finishLiveDungeonDay(settled);
   const priorIds=new Set(state.events.map(event=>event.id));
   return {state:finished.state,events:finished.state.events.filter(event=>
     !priorIds.has(event.id))};

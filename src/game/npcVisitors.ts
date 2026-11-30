@@ -41,9 +41,8 @@ export function reconcileVisitors(
   };
 }
 
-/** Visit boundaries are the actual saved arrivals and departures.
- * A visit may span midnight; daily uncompleted shopper decisions retain
- * their existing day semantics. Repeated arrivals reset the current receipt. */
+/** Only actual arrivals and departures delimit a visit, not midnight.
+ * The day argument is a historical upper bound, not a reset boundary. */
 type VisitEvent={readonly day:number;readonly type:string;
   readonly adventurerId?:string;readonly saleChannel?:string;readonly worldTick?:number};
 export function currentShopVisitEvents<T extends VisitEvent>(
@@ -52,8 +51,7 @@ export function currentShopVisitEvents<T extends VisitEvent>(
   const visit:T[]=[];
   for(let i=events.length-1;i>=0;i--){
     const e=events[i];
-    if(e.day<day)break;
-    if(e.day!==day||e.adventurerId!==heroId)continue;
+    if(e.day>day||e.adventurerId!==heroId)continue;
     if(e.type==="shop-departure")break;
     visit.push(e);
     if(e.type==="shop-arrival")break;
@@ -68,8 +66,7 @@ export function manuallyPaidVisitors(events:readonly VisitEvent[],day:number):Re
   const paid=new Set<string>(),closed=new Set<string>();
   for(let i=events.length-1;i>=0;i--){
     const e=events[i],id=e.adventurerId;
-    if(e.day<day)break;
-    if(e.day!==day||!id||closed.has(id))continue;
+    if(e.day>day||!id||closed.has(id))continue;
     if(e.type==="shop-arrival"||e.type==="shop-departure")closed.add(id);
     else if(e.type==="sale"&&e.saleChannel==="manual")paid.add(id);
   }
