@@ -1,4 +1,4 @@
-import { GameStore } from "./game/gameStore";
+import { GameStore,type StoreProfiler } from "./game/gameStore";
 import {heroProgression} from "./game/heroProgression.ts";
 import { type VisitorSnapshot } from "./game/npcVisitors";
 import { heroDisplayNames } from "./game/heroIdentity.ts";
@@ -13,6 +13,7 @@ export function setupDayHud(
   store: GameStore,
   onVisitorsChanged: (current: readonly VisitorSnapshot[], previous: readonly VisitorSnapshot[]) => void = () => {},
   onConfirmedDay: () => void = () => {},
+  profiler?:StoreProfiler,
 ): {endDayFromBed:()=>void} {
   const day = document.querySelector<HTMLElement>("#day");
   const events = document.querySelector<HTMLOListElement>("#world-events");
@@ -144,16 +145,21 @@ export function setupDayHud(
   store.subscribe(() => {
     const state=store.state;
     if (state.adventurers !== previousAdventurers) {
-      const currentVisitors = snapshotVisitors();
-      onVisitorsChanged(currentVisitors, previousVisitors);
-      previousVisitors = currentVisitors;
+      const refreshVisitors=()=>{
+        const currentVisitors=snapshotVisitors();
+        onVisitorsChanged(currentVisitors,previousVisitors);
+        previousVisitors=currentVisitors;
+      };
+      if(profiler)profiler("hud-visitor-reconcile",refreshVisitors);
+      else refreshVisitors();
     }
     if(state.day!==previousDay||state.events!==previousEvents||
        state.adventurers!==previousAdventurers){
       previousDay=state.day;
       previousEvents=state.events;
       previousAdventurers=state.adventurers;
-      render();
+      if(profiler)profiler("hud-day-render",render);
+      else render();
     }
   });
   window.addEventListener("expedition-observed",render);

@@ -111,3 +111,32 @@ test("restoring a campaign publishes once and resets transaction deduplication",
   assert.match(store.purchase("bread", 1, 1), /^Bought/);
   assert.equal(notifications, 2);
 });
+
+test("optional world profiling preserves committed state, notification order and scheduler ownership",()=>{
+  const base=createGameState(7351);
+  const control=new GameStore(base),observed=new GameStore(base);
+  const phases:string[]=[];
+  observed.setPerformanceProfiler((phase,work)=>{
+    phases.push(phase);
+    return work();
+  });
+  const a:number[]=[],b:number[]=[];
+  control.subscribe(()=>a.push(control.state.worldClock.tick));
+  observed.subscribe(()=>b.push(observed.state.worldClock.tick));
+  control.enableLiveDungeon();observed.enableLiveDungeon();
+  for(let i=0;i<101;i++){
+    control.advanceWorldTime(1);
+    observed.advanceWorldTime(1);
+  }
+  assert.deepEqual(observed.state,control.state);
+  assert.deepEqual(a,b);
+  assert.equal(phases.filter(p=>p==="world-scheduler").length,101);
+  assert.equal(phases.filter(p=>p==="store-world-notify").length,101);
+  assert(phases.includes("world-event-movement"));
+  observed.setPerformanceProfiler(undefined);
+  const count=phases.length;
+  observed.advanceWorldTime(1);control.advanceWorldTime(1);
+  assert.equal(phases.length,count);
+  assert.deepEqual(observed.state,control.state);
+  assert.deepEqual(a,b);
+});
