@@ -46,7 +46,9 @@ function eventEntry(event:WorldEvent,state:GameState):WorldFeedEntry|null{
       p.memberIds.includes(event.adventurerId!));
     const names=(party?.memberIds??[event.adventurerId]).map(id=>
       heroName(state,id));
-    return {id:party?"party:"+event.day+":"+
+    // Two members joining on one committed movement tick are one echo.
+    // The same group forming again on a later tick is a new occurrence.
+    return {id:party?"party:"+event.day+":"+(event.worldTick??state.worldClock.tick)+":"+
         [...party.memberIds].sort().join("+"):event.id,
       category:"party",priority:2,title:"TEMPORARY PARTY FORMED",
       detail:names.join(" + ")+
