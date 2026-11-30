@@ -72,13 +72,17 @@ export function isInExitCorridor(position:ShopPoint,innerZ:number):boolean {
 /** An arriving group needs more room than the bare collision radius; exact
  * 1.1m spawning behind a 1.02m body leaves virtually no headway at corners. */
 export const ENTRANCE_SPAWN_HEADWAY=1.5;
+/** The outside staging lane can be longer than the indoor shop bounds.
+ * Share the existing spawn search limit with the strict checkpoint validator. */
+export const ENTRANCE_SPAWN_SLOTS=120;
+export const ENTRANCE_SPAWN_MAX_Z=13+ENTRANCE_SPAWN_SLOTS*ENTRANCE_SPAWN_HEADWAY;
 /** Stagger new entrants along their lane so a burst never spawns overlapping bodies. */
 export function nextEntranceSpawnZ(laneX:number,occupied:readonly ShopPoint[]):number {
-  for(let i=0;i<120;i++){
+  for(let i=0;i<ENTRANCE_SPAWN_SLOTS;i++){
     const z=13+i*ENTRANCE_SPAWN_HEADWAY;
     if(occupied.every(p=>Math.hypot(p.x-laneX,p.z-z)>=NPC_CENTER_CLEARANCE))return z;
   }
-  return 13+120*ENTRANCE_SPAWN_HEADWAY;
+  return ENTRANCE_SPAWN_MAX_Z;
 }
 
 /** Re-entering a shop during an outbound animation must not cross the
