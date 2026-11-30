@@ -19,7 +19,7 @@ Ordinary chambers have deterministic presentation themes: pillared hall, burial 
 
 ## 2. Implemented now
 
-**Release status:** Alpha v54 candidate campaign schema; V.005 ALPHA is the displayed title and HUD label. No final release or manual acceptance claim.
+**Release status:** Alpha v54 campaign schema; V.005 ALPHA is the displayed title and HUD label. No final release or manual acceptance claim.
 
 | System | Implementation status |
 | --- | --- |
@@ -29,7 +29,7 @@ Ordinary chambers have deterministic presentation themes: pillared hall, burial 
 | Heroes and renewable dungeon | **IMPLEMENTED core, PARTIAL art/content:** saved autonomous goals, real class-dependent capped progression, seeded connected **ordinary Floors 1–9**, common-site regeneration, Temporary Parties and physically connected shop-return journeys. Unique authored deep-floor content and full-run tuning remain unfinished |
 | Boss | **IMPLEMENTED LIVE:** one Cave Troll on **Floor 10**, fought by an actual prepared **2–3-hero Temporary Party** in the shared 60-Hz motor; saved event/replay, telegraphs, dodge/parry, grabs, throws and lava. |
 | LIVE information and observer | **IMPLEMENTED core:** global World Feed, worldwide Hero Cards, in-world Board, bounded magical death signals, history, read-only LIVE spectator for ordinary Floors **1–9**, optional 3D fights and authentic Floor-10 party recordings. Observation never controls a hero |
-| Replay and night accounts | **IMPLEMENTED core:** immutable recorded fights, three-day rolling event/footage window plus up to 12 player-pinned recordings; two-page nightly merchant accounts |
+| Replay and night accounts | **IMPLEMENTED core:** immutable recorded fights, today plus two prior days of rolling footage and up to 12 player-pinned recordings; three-chapter nightly merchant accounts and missed World Echoes |
 | Quality and tooling | **IMPLEMENTED trial:** real Tripo Ghoul, crypt arena, multi-Ghoul fights, V Developer Combat Lab and interpolated presentation, 21 Ghoul WAV + 11 Troll MP3 samples, distinct battle music |
 | Release acceptance | **PARTIAL:** two 200-day Forge campaigns completed with genuine boss victories; manual shop, combat, visual/audio/FPS acceptance remains open |
 
@@ -37,7 +37,7 @@ Ordinary chambers have deterministic presentation themes: pillared hall, burial 
 
 ## 3. Core gameplay rules — LOCKED
 
-Ordinary combat and autonomy: All live encounters and the isolated Combat Lab use the same 60-Hz group motor, hero attributes, gear, tactics, defense and physical retreat policy. Enemy abilities and terrain may differ; hero rules do not. There is no elapsed-time fight cap. After 30 seconds without an effective HP cue or measurable retreat advance, the shared progress policy requests retreat; persistent blockage can resolve as a recorded stalemate. Combat can cross day boundaries. Stored positions are capped at 2,401 frames, preserving the initial frame and latest minute at 10 Hz; older positions are thinned, not the combat events. Visible pack composition, HP, gear, experience and traits guide hunting and pursuit. Shopkeeper influence remains indirect. [Prior v48 evidence](ALPHA_V48_ACCEPTANCE.md) and [issue #294](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/294).
+Ordinary combat and autonomy: All live encounters and the isolated Combat Lab use the same 60-Hz group motor, hero attributes, gear, tactics, defense and physical retreat policy. Enemy abilities and terrain may differ; hero rules do not. There is no elapsed-time fight cap. After 30 seconds without an effective HP cue or measurable retreat advance, the shared progress policy requests retreat; persistent blockage can resolve as a recorded stalemate. Combat can cross day boundaries. Stored positions are capped at 2,401 frames, preserving the initial frame and latest minute at 10 Hz; older positions are thinned, not the combat events. Visible pack composition, HP, gear, experience and traits guide hunting and pursuit. Shopkeeper influence remains indirect. [Prior v48 evidence](https://github.com/testlearnernord/Dungeon-Shop-Master/blob/2ffe54525d01077a4f4153774823dcd44700dc60/docs/ALPHA_V48_ACCEPTANCE.md) and [issue #294](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/294).
 
 ### Shop
 
@@ -60,7 +60,7 @@ Ordinary combat and autonomy: All live encounters and the isolated Combat Lab us
 
 The [Living Dungeon design](THE_LIVING_DUNGEON.md) supplies the deeper current contract.
 
-- **IMPLEMENTED design topology:** the shop is Galvik's single cursed, **unnumbered realm**, not ordinary Dungeon Floor 5. Normal arrivals and exits use one physical threshold, and the saved `shopRoom` and hero `"shop"` location are already canonical in Alpha v50. Historic room names are source-module labels, not extra saved doors or a numbered shop.
+- **IMPLEMENTED design topology:** the shop is Galvik's single cursed, **unnumbered realm**, not ordinary Dungeon Floor 5. Normal arrivals and exits use one physical threshold, and the saved `shopRoom` and hero `"shop"` location are canonical in Alpha v54. Historic room names are source-module labels, not extra saved doors or a numbered shop.
 - Heroes choose **stay / deeper / higher** based on individual medium-term goals such as farming, testing gear, survival or progress. Plans and actual inter-floor movement persist; authored deep-floor variety remains open.
 - **IMPLEMENTED core:** from any ordinary floor an upward/return choice may lead by physically connected, saved backtracking and timed portal transit to Galvik's shop. This is an expedition abort, not a free teleport; actual 3D crossing/reentry still requires playtesting.
 - Returning customers recover outside both shop and dungeon for an initial **20–240 unpaused seconds** (initial tuning), then resume at their remembered floor entrance. Checkout, credit and walkout eligibility follow the current actual shop visit.
@@ -96,3 +96,9 @@ Gameplay changes must update the **existing** status lines rather than prepend a
 Tettel (prototype name) is Galvik's first employee, outwardly almost identical to the dungeon Ghoul. Non-aggressive and persistent, he returned despite Galvik's initial hostility. Galvik hid him in the cellar when he frightened customers. Over decades of watching Galvik he learned basic shelf and register work. He is reliable but slower than the player, and frightened customers never tip him. His tasks are restocking, cashier service and optional charity. C2 adds actual physical restocking from the shared bag through the cellar chest. Tettel never sets shelf assignments; he reserves matching units, carries them to a reachable assigned slot, and returns unused stock if Galvik takes over. D adds autonomous cashier service at the real register. Tettel earns no customer tip; Galvik's manual checkout takes precedence. E adds opt-in charity as existing full-price credit, not a gift: Tettel approaches a waiting petitioner, rechecks need and available stock, and grants one item through the same debt ledger as Galvik. Manual conversation takes precedence. See [Employee Foundation](EMPLOYEE_FOUNDATION.md).
 
 **The Fallen:** Ordinary-floor dead heroes leave persistent physical remains. Living adventurers may search for five seconds on safe contact; a fight interrupts the search. Actual recovered equipment can improve the hero, while replaced or unusable gear travels to Galvik as merchandise. Used gear is a manual purchase at the Recovered Goods chest, unlike automatic materials. Price, demand and presentation remain subject to playtesting.
+
+### Sleep, observation and gameplay priorities
+
+The canonical World Echoes projection observes successive committed states (`worldFeedProjection.ts`, `worldFeedCollection.ts`). During rest, `sleepEchoCapture.ts` routes every collected echo into an uncapped chronological recap instead of live toasts. Capture freezes after the dawn reducer and before new-day physical services. The Merchant Ledger shows three chapters: The Reckoning, Goods & Receipts, and While You Were Sleeping. Exact available recordings use the existing viewer; no matching recording means no replay link. Viewing from the ledger suspends its page and pauses the world, then returns to the same chapter. Same-tab reload restores the pending recap through the validated ledger session marker; cross-session recap persistence is not implemented. Interrupted rest returns committed partial notices to the live feed. No second simulation or save schema change.
+
+The owner prioritizes purposeful dungeon movement and believable party decisions over new content. Legitimate caution and retreat remain important; repeated advance/withdrawal with no progress is a defect to investigate. Ordinary battles should offer meaningful exchanges and role contributions; duration, Ghoul HP and damage remain balance questions, not established targets in the runtime. See [Roadmap](ROADMAP.md).

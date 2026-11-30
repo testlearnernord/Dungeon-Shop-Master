@@ -1,6 +1,6 @@
 # Asset ownership — runtime, sources and generated outputs
 
-> B1 merged as PR #237; B2 merged as PR #238 with byte-exact relocation of the required Troll Grab/Throw source. This is an asset path/provenance contract, not an audio/visual quality sign-off. See [Great Cleanup audit](CLEANUP_AUDIT.md) and [Monster Asset Pipeline](MONSTER_ASSET_PIPELINE.md).
+> Current asset ownership contract. Historical B1/B2 moves are preserved in Git history. This is an asset path/provenance contract, not an audio/visual quality sign-off. See [Great Cleanup audit](https://github.com/testlearnernord/Dungeon-Shop-Master/blob/2ffe54525d01077a4f4153774823dcd44700dc60/docs/CLEANUP_AUDIT.md) and [Monster Asset Pipeline](MONSTER_ASSET_PIPELINE.md).
 
 ## Runtime soundtrack: exact stable paths
 

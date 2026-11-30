@@ -6,13 +6,13 @@ A first-person dark-fantasy shopkeeping game about **Galvik**, a cursed merchant
 
 ## Current Alpha
 
-Current contract: Alpha v54, including the first unique recovered discovery, persistent fallen heroes, timed remains recovery and manual used-equipment trade. The displayed release label is V.005 ALPHA; the campaign schema (v54), in-game label and npm version (0.1.0) are independent. The Living Dungeon, cellar and forge are implemented. The room-first generator replaces the DFS maze with connected chambers and alternate routes. Selected chambers have clipped or cruciform footprints and straight corridors can open into passing bays. The Table, LIVE viewer and replay share hall, crypt, vault and guardroom art; see [Dungeon Reforged](docs/DUNGEON_REFORGED.md). Manual acceptance is pending. Alpha v54 is the only supported campaign schema. Reject v53 and earlier explicitly; no migration or legacy adapter. Current-format Save/Load must be deterministic.
+Current contract: V.005 ALPHA, strict campaign schema v54 (npm version and display label are independent). The Living Dungeon, physical shop, cellar, forge, Tettel, discovery and remains recovery are implemented. The room-first generator has connected chambers and alternate routes; all observers share the same geometry. Current-format Save/Load must be deterministic; no migration from v53 or earlier. Automated verification does not imply manual balance, visuals or audio acceptance. See [Roadmap](docs/ROADMAP.md) for active priorities.
 
 | Area | Implemented |
 | --- | --- |
 | Shop | First-person physical shop, mining, movable furniture, four-slot shelves, 24-unit bag, TAB inventory and six editable quickbar slots |
 | Commerce | Wholesale T1 stock, actual physical customers, unpaid carts, staffed LIVE cashier, receipts, credit/debt, restock waits and automatic physical material buyback and explicit used-equipment purchase |
-| World | One 50-ms saved world tick; 28,800 ticks per day (24 unpaused real minutes). Galvik's movable wall clock reads it. Bed ends the day |
+| World | One 50-ms saved world tick; 28,800 ticks per day (24 unpaused real minutes). Galvik's movable wall clock reads it. Bed accelerates the same ticks to dawn; three-chapter ledger with missed World Echoes |
 | Dungeon | Ordinary Floors 1–9, connected seeded layouts, autonomous individual heroes, voluntary Temporary Parties, actual loot, traps, renewable Ghoul packs, pursuit and returns |
 | Boss | Floor-10 Cave Troll for eligible 2–3-hero parties; shared combat engine, unique grabs/throws and lava |
 | Forge | Real ore/coal/Ghoul Leather buyback into workshop reserve; T2 class weapons and vest crafted into bag, then stocked and sold physically |
@@ -48,8 +48,8 @@ Build shelves with N, buy wholesale stock with B, organize your bag/quickbar wit
 | U / Shift+U | Mine exposed rock / unlock another expansion tier (shop tiers 2–3 require the purchased Surveyor's Plan), including in the cellar. Exposed stone and flagstone now share world-aligned UVs with the original shop and dungeon viewer |
 | E at revealed cellar pond | Cast a line; perform three quick accurate mouse flicks to catch a fish |
 | R outside placement | Adventurer roster |
-| G | Dungeon spectator, LIVE or historical |
-| V | Developer Combat Lab and asset inspector |
+| G / H | Dungeon spectator / Expedition Archive |
+| J / V | Employee priorities / Developer Combat Lab and asset inspector |
 | M / Esc | Cursor mode / dismiss interaction |
 
 The controls are context-sensitive; in-game prompts take priority. See [UI Design System](docs/UI_DESIGN_SYSTEM.md).
@@ -79,7 +79,7 @@ The asset generators run before dev/build. Preserve original source GLBs, approv
 - [Contributor contract](AGENTS.md)
 - [Documentation index](docs/README.md): current contracts and explicitly historical evidence
 - [Architecture](docs/ARCHITECTURE.md) · [Game Bible](docs/GAME_BIBLE.md) · [Roadmap](docs/ROADMAP.md)
-- [Prior v48 evidence](docs/ALPHA_V48_ACCEPTANCE.md)
+- [Historical evidence](docs/HISTORY.md)
 
 Current source and tests outrank old prose. Historical reports are not implementation instructions. No extra simulation, fake rewards, hunger or old-save migrations.
 
@@ -87,21 +87,9 @@ Current source and tests outrank old prose. Historical reports are not implement
 
 The fixed chest reads **SELL LOOT HERE**. E or left-click toggles the actual hinged lid and saved intake state. Customers with affordable Iron Ore, Coal or Ghoul Leather visit the chest before shopping. Gold transfers through the existing buyback authority, and materials go directly into the workshop reserve. The campaign-unique Surveyor's Plan can also be purchased at the dock for 12 gold; carried used equipment requires Galvik's explicit acceptance (half its regular sale price, rounded down). Other finds remain owned. The former offers menu is a read-only Buyback log. No overdraft or fake income. A fresh v54 campaign is required.
 
-### Living Dungeon V0.005 — pacing
+### Dungeon autonomy
 
-Hero and party tiles commit every 2.5 unpaused seconds, monster tiles no faster than every 5 seconds. The world day remains 24 minutes and combat still runs at 60 Hz. This changes real offscreen simulation, not just spectator playback. A fresh v54 campaign is required; balance and device acceptance remain open.
-
-### Observed threats and room surfaces
-
-Solo heroes and voluntary parties remember the last genuinely observed dangerous pack for up to 50 seconds. They use the existing known-route and frontier searches to avoid the remembered exposure zone, retreat upstairs if safe, or wait when no safe route exists. A capable newly formed party may reconsider. The full LIVE viewer uses the actual baked flagstone texture for room and corridor materials, matching the Table's shared texture source. A fresh v54 campaign is required.
-
-### Autonomous Floor-10 progression
-
-Heroes choose to challenge the Cave Troll through experience, real equipment, supplies, health, personality and a willing co-located party. The shop no longer issues boss permissions. Actual Floor-9 stair travel and the shared combat motor remain mandatory; weak builds remain testable in Combat Lab. A fresh v54 campaign is required.
-
-### Elective resupply
-
-Prepared veterans deliberately consider an affordable forged upgrade when they earn a real reward or exhaust a route. A saved actual shop exit prevents immediate elective repeat trips. Fully equipped heroes with a real haul may return from exhausted Floor 9 after the boss is cleared. Shelf stock remains unknown remotely; ordinary physical service, prices and recovery are unchanged. A fresh v54 campaign is required.
+Hero and party tiles commit every 2.5 unpaused seconds, monsters no faster than every 5 seconds; arena combat runs at 60 Hz. Heroes remember actually seen threats and choose their own expeditions, resupply and boss readiness. The owner has prioritized the reported repeated LOS/retreat oscillations and ordinary combat pacing before the next economic comparison. See [issue #428](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/428) and the [Roadmap](docs/ROADMAP.md).
 
 ### Employee Management V0.001 A–E
 
@@ -113,4 +101,4 @@ Living debtors automatically offer a partial or full principal payment after a r
 
 ### Continuous rest
 
-Hold E at Galvik's bed to accelerate the ordinary world ticks behind the rest screen. The shop and dungeon share one timeline; Tettel continues enabled work. Midnight preserves visitor identity, baskets, requests and physical employee state. No calendar-driven healing or visit reroll. The ledger reports the closing day's committed receipts, with its treasury cutoff before the first new-day physical service. Alpha v54 is required.
+Hold E at Galvik's bed to accelerate the ordinary world ticks behind the rest screen. The shop and dungeon share one timeline; Tettel continues enabled work. Midnight preserves visitor identity, baskets, requests and physical employee state. No calendar-driven healing or visit reroll. The canonical World Echoes projection observes successive committed states (`worldFeedProjection.ts`, `worldFeedCollection.ts`). During rest, `sleepEchoCapture.ts` routes every collected echo into an uncapped chronological recap instead of live toasts. Capture freezes after the dawn reducer and before new-day physical services. The Merchant Ledger shows three chapters: The Reckoning, Goods & Receipts, and While You Were Sleeping. Exact available recordings use the existing viewer; no matching recording means no replay link. Viewing from the ledger suspends its page and pauses the world, then returns to the same chapter. Same-tab reload restores the pending recap through the validated ledger session marker; cross-session recap persistence is not implemented. Interrupted rest returns committed partial notices to the live feed. No second simulation or save schema change. See [Board, World Echoes and ledger](docs/LIVE_BOARD_LEDGER_AUDIT.md).

@@ -1,6 +1,6 @@
 # Floor LIVE Spectator — current contract
 
-> Current contract: Alpha v45 (Elective Resupply). Current read-only projection contract.
+> Current contract: Alpha v54. Current read-only projection contract.
 
 ## One source of truth
 
@@ -41,3 +41,5 @@
 - Validate physical rendering and performance with browser smoke and manual real-device inspection; unit tests alone cannot approve quality.
 
 [Architecture](ARCHITECTURE.md) · [Game Bible](GAME_BIBLE.md) · [Legacy audit](LEGACY_OBSOLESCENCE_AUDIT.md)
+
+Ledger historical navigation shares the same recording targets and viewer as World Echoes; only exact available recordings are offered. The folio suspends and world time pauses during its historical playback. See [Board, World Echoes and ledger](LIVE_BOARD_LEDGER_AUDIT.md).
