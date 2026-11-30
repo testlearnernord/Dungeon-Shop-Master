@@ -10,7 +10,7 @@ import {generateExpeditionLayout} from "../../src/game/dungeonLayout.ts";
 import {
   partySizeLabel,temporaryPartyNumber,rosterPartyDetails,
 } from "../../src/game/rosterView.ts";
-import {reportCategory,reportIcon} from "../../src/reportPresentation.ts";
+import {projectWorldFeedChanges} from "../../src/game/worldFeedProjection.ts";
 
 const a="adventurer-1",b="adventurer-2",c="adventurer-3";
 const party=(ids:readonly string[],floor:1|2=1,day=2):DungeonPartyState=>({
@@ -88,8 +88,9 @@ test("a genuine LIVE movement tick forms and reports a real Temporary Party",()=
   assert.deepEqual(joins.map(event=>event.adventurerId),[a,b]);
   assert(joins.every(event=>event.worldTick===200),
     "Formation is committed on the real scheduled world clock");
-  assert(joins.every(event=>reportCategory(event)==="dungeon"));
-  assert(joins.every(event=>reportIcon(event)==="swords"));
+  const echoes=projectWorldFeedChanges(initial,state).filter(entry=>entry.category==="party");
+  assert.equal(echoes.length,1,"The canonical feed coalesces both member joins");
+  assert.equal(echoes[0].title,"TEMPORARY PARTY FORMED");
   const group=state.dungeonParties?.find(p=>
     p.memberIds.includes(a)&&p.memberIds.includes(b));
   assert(group,"Two co-located consenting heroes must form a saved party");
