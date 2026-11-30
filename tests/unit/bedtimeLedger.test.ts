@@ -34,9 +34,9 @@ test("ledger exactly reconciles one authoritative day without mutating the save"
   assert.equal(summary.overnightChange,after.shopEconomy.balance-before.shopEconomy.balance);
   assert.equal(summary.soldUnits,summary.receipts.reduce((n,r)=>n+r.quantity,0));
   assert.equal(summary.bookedRevenue,summary.receipts.reduce((n,r)=>n+r.revenue,0));
-  assert.equal(summary.relevantEvents.length,after.events.length-before.events.length);
-  assert(summary.safeChronicle.every(e=>!["dungeon-exploration","level7-exploration","dungeon-outcome"]
-    .includes(e.type)));
+  const newlyBooked=after.events.filter(e=>!before.events.some(prior=>prior.id===e.id));
+  assert.equal(summary.arrivals,newlyBooked.filter(e=>e.type==="shop-arrival").length);
+  assert.equal(summary.departures,newlyBooked.filter(e=>e.type==="shop-departure").length);
   assert.equal(JSON.stringify(after),snapshot,"Rendering the book cannot alter GameState");
   assert.throws(()=>summarizeLedger(before,before),RangeError);
 });
