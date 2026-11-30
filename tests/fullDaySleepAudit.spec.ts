@@ -45,6 +45,9 @@ test("measure one full day of actual black-screen sleep without skipping world t
     }
   },{timeout:60000,intervals:[250,500,1000]}).toBe(true);
   await expect(page.locator("#sleep-bed-prompt")).toBeVisible();
+  await expect(page.locator("#world-events, #day-history")).toHaveCount(0);
+  await expect(page.locator("#world-event-feed")).toHaveCount(1);
+  await expect(page.locator("#sales-ledger")).toHaveCount(1);
   const snapshot=()=>page.evaluate(()=>(window as Window&{__shopTestEmployeeAuditSnapshot:()=>any}).__shopTestEmployeeAuditSnapshot());
   const profile=()=>page.evaluate(()=>(window as Window&{__shopTestReadProfile:()=>Record<string,{ms:number;calls:number;maxMs:number}>}).__shopTestReadProfile());
   const before=await snapshot();
@@ -215,4 +218,14 @@ test("measure one full day of actual black-screen sleep without skipping world t
   await expect(page.locator("#merchant-ledger")).toBeVisible({timeout:30000});
   await expect(page.locator("#ledger-heading")).toHaveText("While You Were Sleeping");
   expect(await rows.allTextContents()).toEqual(displayed);
+  // A restored folio still owns its pending day transition. Closing it is
+  // a UI action, not another day settlement. The normal clock must resume.
+  expect((await snapshot()).tick).toBe(28800);
+  await page.locator("#ledger-begin").click();
+  await expect(page.locator("#merchant-ledger")).not.toBeVisible();
+  expect(await page.evaluate(()=>sessionStorage.getItem("dungeon-shop:pending-merchant-ledger"))).toBeNull();
+  await page.evaluate(()=>(window as Window&{__shopTestPauseWorld:(paused:boolean)=>void}).__shopTestPauseWorld(false));
+  await expect.poll(async()=>(await snapshot()).tick,{timeout:15000}).toBeGreaterThan(28810);
+  expect((await snapshot()).day).toBe(2);
+  expect(errors).toEqual([]);
 });

@@ -354,3 +354,33 @@ test("interrupted sleep releases committed echoes once, while a campaign reset d
   assert.equal(capture.finish(other.worldClock.tick,true),null);
   assert.equal(capture.latest,null);
 });
+
+test("same-day party reformation produces a second missed echo, not a duplicate member alert",()=>{
+  const initial=createGameState(7351),[a,b]=initial.adventurers;
+  const collection=createWorldFeedCollection(initial),capture=createSleepEchoCapture();
+  capture.begin(initial.worldClock.tick);
+  const party={memberIds:[a.id,b.id],floor:1 as const,formedDay:1};
+  const form=(state:typeof initial,tick:number):typeof initial=>({
+    ...state,worldClock:{...state.worldClock,tick},dungeonParties:[party],
+    events:[...state.events,...[a,b].map(hero=>({
+      id:"day-1:"+hero.id+":temporary-party-join:"+tick,
+      type:"temporary-party-join" as const,day:1,worldTick:tick,
+      adventurerId:hero.id,message:"Joined the party",
+    }))],
+  });
+  const first=form(initial,200);
+  const firstBatch=collection.observe(first);
+  assert.equal(firstBatch.entries.length,1);
+  capture.route(firstBatch);
+  assert.deepEqual(collection.observe(first).entries,[]);
+  const separated={...first,worldClock:{...first.worldClock,tick:400},dungeonParties:[]};
+  capture.route(collection.observe(separated));
+  const second=form(separated,600);
+  const secondBatch=collection.observe(second);
+  assert.equal(secondBatch.entries.length,1);
+  assert.notEqual(secondBatch.entries[0].id,firstBatch.entries[0].id);
+  capture.route(secondBatch);
+  assert.deepEqual(collection.observe(second).entries,[]);
+  const recap=capture.finish(28800,true)!;
+  assert.deepEqual(recap.echoes.map(e=>e.observedTick),[200,600]);
+});
