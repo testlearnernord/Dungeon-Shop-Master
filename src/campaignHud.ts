@@ -2,6 +2,7 @@ import { CampaignStorage, createSave, parseSave } from "./game/campaignSave";
 import { createGameState, type GameState } from "./game/gameState";
 import { GameStore } from "./game/gameStore";
 import {shouldQueueCampaignSave} from "./game/campaignSaveCadence.ts";
+import {createLatestSaveQueue} from "./game/latestSaveQueue.ts";
 
 export async function loadCampaign() {
   const storage = new CampaignStorage();
@@ -37,21 +38,26 @@ export function setupCampaignHud(
   const reportError = (message: string): void => {
     status.textContent = `Save error: ${message} Existing browser data is preserved. Play in memory, export to keep progress, or explicitly choose New Game / Import save.`;
   };
+  const writes=createLatestSaveQueue<{state:GameState;revision:number}>(
+    async({state})=>{
+      const saveStarted=performance.now();
+      const operation=campaign.storage.saveGame(state);
+      onSynchronousSave?.(performance.now()-saveStarted);
+      await operation;
+    },
+    ({state,revision:completed})=>{
+      savedState=state;
+      if(revision===completed)status.textContent=`Saved Day ${state.day}.`;
+    },
+    ({revision:completed},error)=>{
+      if(revision===completed)reportError(describe(error));
+    });
   const save = (): void => {
     if (!enabled) return;
-    const state = store.state;
-    const currentRevision = ++revision;
-    status.textContent = `Saving Day ${state.day}…`;
-    const saveStarted=performance.now();
-    const operation=campaign.storage.saveGame(state);
-    onSynchronousSave?.(performance.now()-saveStarted);
-    pending = operation.then(() => {
-      if (revision !== currentRevision) return;
-      savedState = state;
-      status.textContent = `Saved Day ${state.day}.`;
-    }).catch((error: unknown) => {
-      if (revision === currentRevision) reportError(describe(error));
-    });
+    const state=store.state;
+    const currentRevision=++revision;
+    status.textContent=`Saving Day ${state.day}…`;
+    pending=writes.request({state,revision:currentRevision});
   };
   let lastObserved=store.state;
   let lastQueuedTick=store.state.worldClock.tick;

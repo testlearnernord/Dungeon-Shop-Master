@@ -5,7 +5,11 @@ import {
 } from "../../src/sfxCatalog.ts";
 
 test("every registered effect has one explicit owner and audible category",()=>{
-  assert.equal(SFX_CATALOG.length,35);
+  // Forge added two legitimate cues; do not make catalog size a brittle
+  // substitute for semantic coverage of the actual registered effects.
+  assert.equal(SFX_CATALOG.find(e=>e.id==="forge-hammer")?.owner,"world");
+  assert.equal(SFX_CATALOG.find(e=>e.id==="forge-leather")?.family,"environment");
+  assert.equal(SFX_CATALOG.length,37);
   assert.equal(new Set(SFX_CATALOG.map(entry=>entry.id)).size,SFX_CATALOG.length);
   for(const entry of SFX_CATALOG){
     assert.ok(SFX_OWNERS.some(o=>o.id===entry.owner),entry.id+" owner");

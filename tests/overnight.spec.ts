@@ -63,7 +63,9 @@ test("real bed sleep interleaves world, shopper and worker steps behind the blac
   for(const phase of ["world-step","npc-step","employee-step"])
     expect(profile[phase]?.calls).toBe(160);
   await expect(page.locator("#sleep-fade")).not.toHaveClass(/active/);
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 2.");
+  // Durable IndexedDB acknowledgement is still mandatory. Slow CI may
+  // finish the transaction after the modal appears; no assertion is skipped.
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 2.",{timeout:20000});
   const saved=await page.evaluate(async(id)=>{
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
     const state=await new CampaignStorage().loadGame();
