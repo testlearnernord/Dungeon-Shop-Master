@@ -1,6 +1,6 @@
 import {expect,test} from "@playwright/test";
 
-test("Temporary Party appears in day feed, both roster and saved dungeon footage",async({page})=>{
+test("Temporary Party persists in committed events, roster and saved dungeon footage",async({page})=>{
   const errors:string[]=[];
   page.on("pageerror",err=>errors.push(err.message));
   await page.goto("./");
@@ -36,7 +36,11 @@ test("Temporary Party appears in day feed, both roster and saved dungeon footage
   });
   await page.reload();
   await expect(page.locator("#day")).toHaveText("Day 2");
-  await expect(page.locator("#world-events")).toContainText("joined a Temporary Party");
+  const joins=await page.evaluate(async()=>{
+    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    return (await new CampaignStorage().loadGame())?.events.filter(e=>e.type==="temporary-party-join").length??0;
+  });
+  expect(joins).toBeGreaterThan(0);
   await page.locator("#open-roster").click();
   await expect(page.locator("#roster-totals")).toContainText("1 Temporary Parties");
   const members=page.locator("#roster-detail-list details[data-temporary-party='1']");
@@ -89,7 +93,7 @@ test("Temporary Party appears in day feed, both roster and saved dungeon footage
 
 test("empty preview has no invented Temporary Party or join events",async({page})=>{
   await page.goto("./");
-  await expect(page.locator("#world-events")).not.toContainText("Temporary Party");
+  await expect(page.locator("#world-event-feed .world-feed-toast[data-category='party']")).toHaveCount(0);
   await page.locator("#open-dungeon").click();
   await page.locator("#dungeon-open-archive").click();
   await expect(page.locator("#dungeon-temporary-party")).toBeHidden();
