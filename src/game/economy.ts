@@ -236,6 +236,10 @@ export function transferShelf(
   };
 }
 
+/** @deprecated Historical projection, retained temporarily as the independent
+ * parity oracle for the intent refactor and existing legacy unit fixtures.
+ * No runtime caller may settle or plan purchases through this function.
+ * Remove after parity is verified and the legacy fixtures are migrated. */
 export function tradeAtStartOfDay(state: GameState, day: number): {
   economy: ShopEconomyState; adventurers: readonly AdventurerState[]; events: WorldEvent[];
 } {

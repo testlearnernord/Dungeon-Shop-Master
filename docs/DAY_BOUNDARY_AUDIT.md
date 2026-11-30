@@ -1,0 +1,33 @@
+# Day boundary audit — current LIVE simulation
+
+Source baseline: main `7719f5259d2a2bd0637a28081964f36915c23c58` (Alpha v52). This is a targeted static review of existing runtime ownership and closing contracts, not a full playtest or proof of balance. #412 debt repayment is independently pending; the audit does not assume it is merged.
+
+## Current actual path
+
+1. `bedtime.ts`: uninterrupted 1500 ms E hold in reach, then a latched 900 ms fade. Input and ledger block repeated closure. `main.ts` pauses foreground ticks while the controller blocks.
+2. `main.ts` → `dayHud.endDayFromBed` → `GameStore.endDay`. The latter used to advance queued work to tick 28,799 and clear requests; `gameState.advanceDay` then repeated both calls. For LIVE this was a redundant empty second scheduler pass, not duplicated fights or rewards. With an inactive pure/test store, the first pass only handled visitor events, then activated LIVE at dusk, unlike direct `advanceDay`. This PR delegates the boundary once and forwards diagnostics; inactive callers now follow the same activation contract.
+3. `advanceWorldUntil` consumes scheduled events before dispatch and maintains tick order. `commitLiveWorldEvent` owns dungeon movement, 60Hz combat bursts and real portal returns, plus visitor expiry. Pending combat due exactly at dawn is committed through the existing queue. No second committed daily dungeon solver was found in the closing call chain.
+4. Foreground progression instead calls `advancePhysicalShopWorldTicks` in `main.ts`: for each committed 50ms tick it runs NPC movement, persists traffic, drains real exit crossings, then advances physical employees. None of those callbacks run in the current bedtime fast-forward. A portal return may commit during the skipped interval, but its actual shopper and worker steps do not. This is an ownership mismatch, not evidence that automatic bedtime sales exist.
+5. `finishLiveDungeonDay`: returns unpaid carts, cancels remaining requests via the caller, closes employee work (preserves collected cargo and location), skips healing active fighters/off-duty heroes, uses one owned healing supply for other injured heroes, changes legacy returning numeric-floor status to exploring, calls `scheduleShopVisit`, introduces population up to the daily cap, resets daily sales, updates party relationships, compacts replay footage, and schedules dawn. The persisted shop traffic is initially empty/uninitialized; the actual browser subscriber reconciles existing visuals and writes a new checkpoint. Pure Store and browser checkpoint semantics therefore differ; a universal visible teleport has not been demonstrated.
+6. `merchantLedger.summarizeLedger` reads pre/post committed events and treasury. It is not a second transaction owner. It displays daytime receipts and new events; it does not call trade. The resume path reconstructs the boundary for display only. Preserve the ledger and distinguish genuinely closed-shop time from daytime business.
+
+## Existing features and disposition
+
+| Existing system | Finding | Action |
+| --- | --- | --- |
+| World clock and live combat | Canonical scheduled owner; no duplicate reward path found at bedtime | Keep; add exact boundary parity guard |
+| Physical shopping / Tettel | Foreground step skipped at bed; collected employee cargo preserved by #407 | P0 design and browser test: explicit closed interval or same physical callbacks, never remote work |
+| Shop requests | Queued deadlines can expire while NPCs are frozen; future requests cleared at dawn | Align request cancellation and physical closure to a single chosen policy |
+| Healing | Active fights and off-duty excluded; other heroes consume actual supplies at dawn, in addition to live recovery/combat consumption paths | Review daily first aid versus time-based recovery; no invented free HP; do not silently rebalance |
+| Visitor lifetime | `scheduleShopVisit` still uses 35% daily stay and day-scoped receipt helpers; actual exit/downtime exists separately | Remove old reroll only after physical overnight policy and cross-midnight identity tested |
+| Commerce | `tradeAtStartOfDay` only runtime consumer was `forecastShoppingIntents`, with synthetic sale events on a virtual state | Replace with direct read-only shelf choice calculation. Keep old projection temporarily as independent parity oracle; migrate legacy tests and delete after verified parity |
+| Paid cart settlement | `settleHeldShopCarts` is active helper of `payReservedShopCart`, despite legacy reserved receipt naming | Do not delete active settlement; no invisible payment at bed |
+| Fishing / mana | Prior audit found count-only catch and no regular mana purchase/consumption; no new feature in this PR | Reinspect actual owners and usage before deciding integration or removal |
+| Discovery / remains / forge | Existing physical owners; no direct second settlement in closing call chain | Reinspect recovery, ownership, stock and demand before expanding content |
+| Save / archive | Dawn compacts replay footage, retains events and debt history | Profile size/latency and exact browser reload; no blind deletion |
+
+## Recommended follow-up: agree on the meaning of sleep
+
+Keep 24-minute fixed days and one world timeline. Explicitly model a closed-shop interval when Galvik sleeps early; cancel merchant-only services/held carts at closing, keep physical visitor identity and exit/arrival state consistent, and allow only genuinely enabled autonomous work according to the agreed closed-shop policy. Do not fast-forward employee timers or award remote cash. If autonomous shop activity is meant to continue, it must use the same physical tick/exit/service callbacks in a bounded, observable advance, not a second overnight simulation. Do not unconditionally simulate 28,800 heavy Babylon steps on the UI thread. Decide treatment of new portal arrivals, Tettel's allowed work and existing healing before changing night semantics. An early-close versus late-close fixture with identical committed input, active combat, portal arrival, reserved cart, collected worker cargo and reload should establish the expected invariants.
+
+This PR deliberately does **not** change production LIVE overnight policy, fixed day duration, dawn healing, visitor stay chance, save shape, commerce prices, or add gameplay features. The direct/Store boundary tests cover the previously divergent activation path and single expiry; the shopping parity fixtures cover ordered choices, real reservations and paid visits. No full manual overnight acceptance, frame-time profile or long-run economy claim. The old test oracle is a temporary remaining cleanup item.
