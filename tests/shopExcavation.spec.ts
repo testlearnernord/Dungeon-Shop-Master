@@ -105,7 +105,8 @@ test("N builds then P moves the first compact shelf onto excavated floor @ci-smo
       if(!next.ok)throw new Error(next.reason);
       room=next.room;
     }
-    await storage.saveGame({...state,shopRoom:room});
+    const {withPurchasedSurveyorPlan}=await import("/Dungeon-Shop-Master/tests/surveyorFixture.ts");
+    await storage.saveGame({...withPurchasedSurveyorPlan(state),shopRoom:room});
   });
   await page.reload();
   // No original shelf exists. Construct an actual one through the player
@@ -167,7 +168,8 @@ test("contextual P mounts the board on freshly excavated stone and survives a re
       if(!mined.ok)throw new Error(mined.reason);
       room=mined.room;
     }
-    await storage.saveGame({...state,shopRoom:room});
+    const {withPurchasedSurveyorPlan}=await import("/Dungeon-Shop-Master/tests/surveyorFixture.ts");
+    await storage.saveGame({...withPurchasedSurveyorPlan(state),shopRoom:room});
   });
   await page.reload();
   await expect(page.locator("#day")).toHaveText("Day 1");
@@ -217,7 +219,8 @@ test("build the first four-slot shelf with N on mined floor and persist every re
       if(!cut.ok)throw new Error(cut.reason);
       room=cut.room;
     }
-    await storage.saveGame({...state,shopRoom:room});
+    const {withPurchasedSurveyorPlan}=await import("/Dungeon-Shop-Master/tests/surveyorFixture.ts");
+    await storage.saveGame({...withPurchasedSurveyorPlan(state),shopRoom:room});
   });
   await page.reload();
   await expect(page.locator("#day")).toHaveText("Day 1");
@@ -264,64 +267,54 @@ test("build the first four-slot shelf with N on mined floor and persist every re
   expect(errors).toEqual([]);
 });
 
-test("the portrait hangs using the FPS wall blueprint, moves onto mined stone and reloads textured",async({page})=>{
-  test.setTimeout(120000);
-  const errors:string[]=[];
-  page.on("pageerror",error=>errors.push(error.message));
+test("the secret portrait is fixed architecture rather than movable wall furniture",async({page})=>{
   await page.goto("./");
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  await page.locator("#build-portrait").click();
-  await expect(page.locator("#blueprint-panel")).toBeVisible();
-  const face=await page.evaluate(async()=>(
-    await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtPortraitWall(4.25));
-  expect(face).toBe("front-right-wall");
-  await expect.poll(()=>page.locator("#blueprint-panel .blueprint-status").textContent(),
-    {timeout:12000}).toContain("Valid placement");
-  await page.mouse.click(400,300);
+  await expect(page.locator("#build-portrait")).toHaveCount(0);
+  await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtCellarPortrait());
+  await page.keyboard.press("p");
   await expect(page.locator("#blueprint-panel")).toBeHidden();
-  const pose=()=>page.evaluate(async()=>{
+  await page.keyboard.press("e");
+  await expect.poll(async()=>page.evaluate(async()=>{
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
-    return (await new CampaignStorage().loadGame())?.wallPortrait;
-  });
-  await expect.poll(pose).toEqual({x:4.25,z:-6.45,rotation:2});
-  await expect.poll(async()=>(
-    await page.evaluate(async()=>(
-      await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectWallPortrait())
-    )).toMatchObject({enabled:true,x:4.25,textured:true});
+    return (await new CampaignStorage().loadGame())?.cellarDoorOpen;
+  }),{timeout:12000}).toBe(true);
+  await page.reload();
+  await expect.poll(async()=>page.evaluate(async()=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectCellarGate().blocked
+  ),{timeout:15000}).toBe(false);
+});
 
-  // Re-use the existing real excavation topology fixture, never a fake wall.
+test("excavated corner joins block exterior rays on all four shop corners",async({page})=>{
+  await page.goto("./");
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
   await page.evaluate(async()=>{
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
     const {excavateShopRoomCell}=await import("/Dungeon-Shop-Master/src/game/shopRoomGeometry.ts");
     const storage=new CampaignStorage(),state=await storage.loadGame();
     if(!state)throw Error("Missing campaign");
-    let room={...state.shopRoom,expansionTier:2};
-    for(let x=8;x<=9;x++)for(let z=-3;z<=3;z++){
-      const next=excavateShopRoomCell(room,{x,z});
-      if(!next.ok)throw Error(next.reason);
-      room=next.room;
-    }
+    let room={...state.shopRoom,expansionTier:1};
+    for(const sx of [-1,1])for(const sz of [-1,1])
+      for(const x of [8,9])for(const z of [6,7]){
+        const next=excavateShopRoomCell(room,{x:sx*x,z:sz*z});
+        if(!next.ok)throw Error(next.reason);
+        room=next.room;
+      }
     await storage.saveGame({...state,shopRoom:room});
   });
   await page.reload();
-  await expect.poll(pose).toEqual({x:4.25,z:-6.45,rotation:2});
-  await page.evaluate(async()=>(
-    await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtWallPortrait());
-  await page.keyboard.press("p");
+  await expect.poll(async()=>page.evaluate(async()=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectShopCornerRays()
+  ),{timeout:15000}).toEqual([true,true,true,true]);
+});
+
+test("bedroom masonry occludes the actual shelf blueprint ray",async({page})=>{
+  await page.goto("./");
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  await page.locator("#build-shelf").click();
   await expect(page.locator("#blueprint-panel")).toBeVisible();
-  const mined=await page.evaluate(async()=>(
-    await import("/Dungeon-Shop-Master/tests/scene.ts"))
-      .aimAtExcavatedBoardWall(10,0));
-  expect(mined).toContain("excavation-rock-face-9.5:");
-  await expect.poll(()=>page.locator("#blueprint-panel .blueprint-status").textContent(),
-    {timeout:12000}).toContain("Valid placement");
-  await page.mouse.click(400,300);
-  await expect(page.locator("#blueprint-panel")).toBeHidden();
-  await expect.poll(pose).toEqual({x:9.25,z:0,rotation:1});
-  await page.reload();
-  await expect.poll(pose).toEqual({x:9.25,z:0,rotation:1});
-  await expect.poll(async()=>page.evaluate(async()=>(
-    await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectWallPortrait()
-  )).toMatchObject({enabled:true,x:9.25,z:0,textured:true});
-  expect(errors).toEqual([]);
+  const picked=await page.evaluate(async()=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).aimThroughBedroomWall());
+  expect(picked).toBe("bedroom-right-wall");
+  await expect(page.locator("#blueprint-panel .blueprint-status")).toContainText("cannot be mounted");
 });

@@ -8,6 +8,7 @@ import {shopServiceReachabilityProblem} from "../../src/game/shopServiceReachabi
 import {blueprintAtSurface} from "../../src/game/furnitureBlueprint.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
+import {withPurchasedSurveyorPlan} from "../surveyorFixture.ts";
 
 test("seven actual adjoining rock cells support shelf relocation; one cell cannot",()=>{
   let room={...createShopRoomGeometry(),expansionTier:1};
@@ -44,7 +45,7 @@ test("a valid cashier on mined floor is accepted by the same preview and GameSto
     assert(result.ok,"every cell is connected to the existing side tunnel");
     room=result.room;
   }
-  const state=createGameState(7351);
+  const state=withPurchasedSurveyorPlan(createGameState(7351));
   const store=new GameStore({...state,shopRoom:room});
   const counter={id:"counter" as const,x:9.25,z:0,rotation:0 as const};
   const proposed=replaceCounterPlacement(state.shopLayout,counter,room);

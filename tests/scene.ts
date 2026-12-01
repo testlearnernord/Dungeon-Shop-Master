@@ -5,7 +5,7 @@ import type {Scene} from "@babylonjs/core/scene";
 import { Vector3,Matrix } from "@babylonjs/core/Maths/math.vector";
 import {Ray} from "@babylonjs/core/Culling/ray";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
-import {surfaceFromMesh} from "../src/game/furnitureBlueprint.ts";
+import {surfaceFromMesh,isBlueprintRaySurface} from "../src/game/furnitureBlueprint.ts";
 import {counterDockPoint,type ShopLayout} from "../src/game/shopLayout.ts";
 import {BUYBACK_DOCK} from "../src/game/buybackChestPlacement.ts";
 
@@ -848,10 +848,14 @@ export function inspectDungeonSurfaces() {
   return {
     floorUVMax:(()=>{
       const uv=at("stone-floor")?.getVerticesData("uv")??[];
-      return {u:Math.max(...uv.filter((_,i)=>i%2===0)),
-        v:Math.max(...uv.filter((_,i)=>i%2===1))};
+      const normals=at("stone-floor")?.getVerticesData("normal")??[];
+      const topU:number[]=[],topV:number[]=[];
+      for(let i=0;i<normals.length/3;i++)if(normals[i*3+1]>.9){
+        topU.push(uv[i*2]);topV.push(uv[i*2+1]);
+      }
+      return {u:Math.max(...topU),v:Math.max(...topV)};
     })(),
-    textureCount:scene.textures.filter(t=>t.name.startsWith("dungeon-")&&t.name.endsWith("-diffuse")).length,
+    textureCount:new Set(scene.textures.filter(t=>t.name.startsWith("dungeon-")&&t.name.endsWith("-diffuse")).map(t=>t.name)).size,
     surfaceCount:props.filter(textured).length,
     requestedCount:props.length,
     sharedWall:material("left-wall")===material("bedroom-left-wall"),
@@ -1692,4 +1696,31 @@ export function inspectDungeonSiteStates(){
         hinge:children.find(m=>m.name==="chest-hinge-"+id)?.rotation.x??null,
         raisedSpikes:children.filter(m=>m.name.startsWith("trap-spike-"+id+"-")&&m.isEnabled()).length};
     }).sort((a,b)=>a.id.localeCompare(b.id));
+}
+
+/** Real scene rays, mirrored across all four excavated corner joins. */
+export function inspectShopCornerRays():boolean[]{
+  const scene=currentTestScene();
+  if(!scene)return [];
+  const hits:boolean[]=[];
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+    if(!scene.getMeshByName(`excavated-floor-${sx*8},${sz*7}`))return [];
+    const origin=new Vector3(sx*8.5,1.7,sz*6.5);
+    const target=new Vector3(sx*7,1.7,sz*7.625);
+    const delta=target.subtract(origin);
+    const hit=scene.pickWithRay(new Ray(origin,delta.normalizeToNew(),delta.length()),
+      mesh=>mesh.isEnabled()&&mesh.isVisible&&mesh.checkCollisions&&
+        (mesh.name.startsWith("excavation-rock-face-")||surfaceFromMesh(mesh.name)==="front-wall"||surfaceFromMesh(mesh.name)==="back-wall"));
+    hits.push(!!hit?.hit);
+  }
+  return hits;
+}
+
+export function aimThroughBedroomWall():string{
+  const scene=currentTestScene()!;
+  const camera=scene.activeCamera as UniversalCamera;
+  camera.position.set(2,1.7,-9.5);
+  camera.setTarget(new Vector3(5,1.7,-6.8));
+  camera.cameraDirection.setAll(0);camera.cameraRotation.setAll(0);
+  return scene.pickWithRay(camera.getForwardRay(48),isBlueprintRaySurface)?.pickedMesh?.name??"none";
 }

@@ -43,3 +43,5 @@ Alpha v54 is the only supported campaign schema. Reject v53 and earlier explicit
 - Bedroom masonry and floor skin use that same world projection; obsolete overlay slabs and the floating bedroom entrance sign are removed. Stone/floor texture courses and noise repeat across tile edges. Shelf numbers and assignment notes face the local customer side.
 - Shelf blueprints use the shared exposed-rock wall resolver, then normal floor footprint and service checks; the HUD ignores invisible mining proxy meshes and rejects cross-level surface hits. Private and public service objects retain their intentional room policies. Full wall/furniture modularization is tracked separately.
 - Manual visual acceptance of texture repeat, corner geometry, label orientation and placement remains required.
+
+- Review follow-up: the first exposed shop end cap overlaps the original front/rear wall at all four corners without changing logical rock-face coordinates or the cellar. Recognized visible structural meshes occlude blueprint rays even when ordinary interaction picking is disabled. Browser regressions exercise both real rays.

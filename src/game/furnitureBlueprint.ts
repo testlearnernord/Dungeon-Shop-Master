@@ -54,6 +54,12 @@ export function surfaceFromMesh(name:string):BlueprintSurface|null {
   return null;
 }
 
+/** Structural surfaces occlude the editor even when intentionally excluded
+ * from ordinary gameplay interaction picks (e.g. bedroom masonry). */
+export function isBlueprintRaySurface(mesh:{name:string;isEnabled():boolean;isVisible:boolean;visibility:number}):boolean{
+  return mesh.isEnabled()&&mesh.isVisible&&mesh.visibility>.001&&surfaceFromMesh(mesh.name)!==null;
+}
+
 /** Reject a picked surface from another floor before projecting a 2D pose.
  * Do not filter the wrong surface out of the ray and pick geometry behind it. */
 export function surfaceForFurniture(id:FurnitureId,meshName:string):BlueprintSurface|null{

@@ -7,10 +7,7 @@ async function waitForWorld(page:import("@playwright/test").Page){
   await expect.poll(async()=>page.evaluate(async()=>{
     try{
       const scene=await import("/Dungeon-Shop-Master/tests/scene.ts");
-      const material=scene.inspectDungeonSurfaces();
-      return material.textureCount===3&&
-        material.surfaceCount===material.requestedCount&&
-        scene.inspectBedroom().exists;
+      return scene.shopSceneReady()&&scene.inspectBedroom().exists;
     }catch{return false;}
   }),{timeout:15000}).toBe(true);
 }
@@ -66,11 +63,10 @@ test("Galvik closes a day by holding E at his bed, then reads the ledger @ci-smo
   await page.locator("#ledger-next").click();
   await expect(page.locator("#ledger-heading")).toHaveText("Goods & Receipts");
   await expect(page.locator("#ledger-page-content")).toContainText("No receipts were posted");
-  // Bedtime no longer contains a redundant hero dashboard or a forced
-  // sealed-replay chapter. Those belong to the LIVE Board and optional Timeline.
-  await expect(page.locator("#ledger-pages")).toHaveText("02 / 02");
-  await expect(page.locator("#ledger-chapters button")).toHaveCount(2);
-  await expect(page.locator("#ledger-next")).toBeDisabled();
+  // The third chapter contains the captured sleep recap, not a second hero dashboard.
+  await expect(page.locator("#ledger-pages")).toHaveText("02 / 03");
+  await expect(page.locator("#ledger-chapters button")).toHaveCount(3);
+  await expect(page.locator("#ledger-next")).toBeEnabled();
   await expect(page.locator(".ledger-hero-card,.ledger-record")).toHaveCount(0);
   await page.locator("#ledger-skip").click();
   await expect(page.locator("#ledger-skip")).toHaveAttribute("aria-pressed","true");
@@ -80,7 +76,7 @@ test("Galvik closes a day by holding E at his bed, then reads the ledger @ci-smo
   await expect(page.locator("#merchant-ledger")).toBeVisible();
   await expect(page.locator("#day")).toHaveText("Day 2");
   await expect(page.locator("#ledger-heading")).toHaveText("Goods & Receipts");
-  await expect(page.locator("#ledger-pages")).toHaveText("02 / 02");
+  await expect(page.locator("#ledger-pages")).toHaveText("02 / 03");
   await expect(page.locator("#ledger-skip")).toHaveAttribute("aria-pressed","true");
   await expect(page.locator("#ledger-page-content")).toHaveClass(/ledger-no-animation/);
   await page.reload();
@@ -88,7 +84,9 @@ test("Galvik closes a day by holding E at his bed, then reads the ledger @ci-smo
   await page.keyboard.press("Home");
   await expect(page.locator("#ledger-heading")).toHaveText("The Reckoning");
   await page.keyboard.press("End");
-  await expect(page.locator("#ledger-heading")).toHaveText("Goods & Receipts");
+  await expect(page.locator("#ledger-heading")).toHaveText("While You Were Sleeping");
+  await expect(page.locator("#ledger-pages")).toHaveText("03 / 03");
+  await expect(page.locator("#ledger-next")).toBeDisabled();
   await page.locator("#ledger-chapters button").first().click();
   await expect(page.locator("#ledger-heading")).toHaveText("The Reckoning");
   await page.locator("#ledger-skip").click();
@@ -103,13 +101,14 @@ test("Galvik closes a day by holding E at his bed, then reads the ledger @ci-smo
   expect(errors).toEqual([]);
 });
 
-test("bedtime is accounting only; historical footage stays optional in the live timeline",async({page})=>{
+test("bedtime includes the sleep recap; historical footage stays optional in the live timeline",async({page})=>{
   await page.goto("./");
+  await waitForWorld(page);
   await moveToBed(page);
   await page.keyboard.down("e");
   await expect(page.locator("#merchant-ledger")).toBeVisible({timeout:10000});
   await page.keyboard.up("e");
-  await expect(page.locator("#ledger-chapters button")).toHaveCount(2);
+  await expect(page.locator("#ledger-chapters button")).toHaveCount(3);
   await expect(page.locator(".ledger-record,.ledger-hero-card")).toHaveCount(0);
   await page.locator("#ledger-begin").click();
   await expect(page.locator("#merchant-ledger")).toBeHidden();

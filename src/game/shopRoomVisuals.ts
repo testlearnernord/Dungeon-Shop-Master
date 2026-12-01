@@ -81,10 +81,18 @@ export function createShopRoomVisuals(scene:Scene,scope:"shop"|"cellar"="shop") 
         ensure(key,()=>{
           // Stable topology-based names replace old index-based identities.
           // A neighbour's index used to change whenever a cell was mined.
+          // The shop's original front/rear walls are centred at Z=±7,
+          // not the cell rim (±7.5). Extend only the first exposed end
+          // cap into that join, preserving the original mounting planes,
+          // logical face identity and the cellar's different geometry.
+          const joinsShopCorner=!cellar&&Math.abs(face.x)===8&&
+            Math.abs(face.z)===7.5&&face.width===1&&face.depth===.4;
           const wall=MeshBuilder.CreateBox(prefix+"excavation-rock-face-"+key.slice(5),
-            {width:untouched?face.width*.1:face.width,height:4,depth:face.depth},scene);
-          wall.position.set(untouched?(side===0?-7.24:7.24):face.x,
-            floorY+2,face.z+originZ);
+            {width:untouched?face.width*.1:face.width+(joinsShopCorner?.2:0),
+              height:4,depth:face.depth+(joinsShopCorner?.15:0)},scene);
+          wall.position.set(untouched?(side===0?-7.24:7.24):
+            face.x-(joinsShopCorner?Math.sign(face.x)*.1:0),
+            floorY+2,face.z+originZ-(joinsShopCorner?Math.sign(face.z)*.075:0));
           const damp=cellar&&!!face.mineCell&&isPondBasinCell(face.mineCell);
           wall.material=damp&&dampStone?dampStone:surfaces.stone;
           wall.checkCollisions=!untouched;
