@@ -9,6 +9,18 @@ const total=o=>Object.values(o??{}).reduce((n,v)=>n+v,0);
 const gear=(r,tier)=>Object.values(r.gearEconomyFinal.items).filter(i=>i.tier===tier)
   .reduce((n,i)=>n+i.livingEquipped,0);
 const round=n=>Math.round(n*1000)/1000;
+function noviceSummary(rows=[]){
+  const intervals=rows.reduce((n,h)=>n+h.noviceIntervals,0);
+  const fraction=key=>intervals?round(rows.reduce((n,h)=>n+h[key],0)/intervals):null;
+  return {observedHeroes:rows.length,intervals,partyShare:fraction("novicePartyIntervals"),
+    unaffordableShare:fraction("noviceUnaffordableIntervals"),noXpShare:fraction("noviceNoXpIntervals"),
+    neverObservedArmed:rows.filter(h=>h.firstArmedTick===null).length,
+    longestStagnation:rows.filter(h=>h.noviceIntervals>0).sort((a,b)=>
+      b.longestNoviceNoXpTicks-a.longestNoviceNoXpTicks||a.heroId.localeCompare(b.heroId))
+      .slice(0,4).map(h=>({heroId:h.heroId,role:h.role,traits:h.traits,
+        longestNoXpTicks:h.longestNoviceNoXpTicks,portalArrivals:h.portalArrivals,
+        firstArmedTick:h.firstArmedTick,final:h.final}))};
+}
 function summarize(r){
   const l=r.progressionLoop,p=r.progression,e=r.combatExposure,f=r.final;
   if(!l||!p||!e)throw Error("Missing progression telemetry");
@@ -29,6 +41,7 @@ function summarize(r){
       reversals:l.reversals,repeatedReversals:l.repeatedReversals,
       returningReversals:l.returningReversals,
       reversalsPer100Moves:l.adjacentMoves?round(100*l.reversals/l.adjacentMoves):null},
+    novices:noviceSummary(l.individuals),
     portalArrivals:l.portalArrivals,arrivalsWithFinds:l.arrivalsWithFinds,
     arrivalsWithMaterials:l.arrivalsWithMaterials,carriedMaterialUnits:l.carriedMaterialUnits,
     shortReturns:r.shortExpeditions,materialsBought:r.materialsBought,
