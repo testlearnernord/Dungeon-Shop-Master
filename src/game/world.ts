@@ -3,7 +3,6 @@ import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Scene } from "@babylonjs/core/scene";
@@ -42,21 +41,6 @@ function box(
      surface===getDungeonSurfaces(scene).floor)applyCaveWorldUV(mesh);
   mesh.checkCollisions = collides;
   return mesh;
-}
-
-function sign(scene: Scene, name: string, text: string, position: Vector3): Mesh {
-  const board = MeshBuilder.CreatePlane(name, { width: 1.7, height: 0.72 }, scene);
-  board.position.copyFrom(position);
-  const texture = new DynamicTexture(`${name}-texture`, { width: 512, height: 216 }, scene, false);
-  texture.hasAlpha = true;
-  texture.drawText(text, null, 150, "bold 44px monospace", "#f2d69a", "#292018", true);
-  const boardMaterial = new StandardMaterial(`${name}-material`, scene);
-  boardMaterial.diffuseTexture = texture;
-  boardMaterial.emissiveColor = new Color3(0.25, 0.18, 0.08);
-  boardMaterial.backFaceCulling = false;
-  board.material = boardMaterial;
-  board.isPickable = false;
-  return board;
 }
 
 export function buildWorld(scene: Scene): WorldInteractable[] {
@@ -113,8 +97,6 @@ export function buildWorld(scene: Scene): WorldInteractable[] {
   }
   box(scene, "corridor-end-left-outer", { width: 0.2, height: 4, depth: 0.4 }, new Vector3(-5.2, 2, 12.2), rock, true, surfaces.stone);
   box(scene, "corridor-end-left-inner", { width: 0.2, height: 4, depth: 0.4 }, new Vector3(-2.8, 2, 12.2), rock, true, surfaces.stone);
-  sign(scene, "cursed-threshold-sign", "THE CURSED THRESHOLD",
-    new Vector3(SHOP_PORTAL_X,2.8,6.73));
   const portalDoor=box(scene,"cursed-portal-door",
     {width:2.2,height:1.8,depth:0.25},
     new Vector3(SHOP_PORTAL_X,0.9,SHOP_PORTAL_DOOR_Z),
