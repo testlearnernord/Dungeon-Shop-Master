@@ -368,11 +368,20 @@ export function setupBlueprintHud(
        isBedroomFurnitureId(p.id)?p.id:"shelf";
     const state=store.state;
     const inCellar=p.id==="cellar-chest"||p.id==="cellar-table"||p.id==="cellar-forge"||p.id==="cellar-pond";
+    // Blueprint mode pauses the world, but the same editor cache survives
+    // closing/reopening it. Live service claims and employee positions must
+    // invalidate occupancy-dependent decisions after the world resumes.
+    const employeePositions=()=>state.employees.map(({x,z})=>[x,z]);
+    const revision=p.id==="adventurer-board"||p.id==="galvik-portrait"||p.id==="world-clock"?
+      state.wallClock:isWallTorchId(p.id)?state.wallTorches:inCellar?
+      JSON.stringify([state.cellarChest,state.cellarTable,state.cellarForge,state.cellarPond,
+        p.id==="cellar-forge"||p.id==="cellar-pond"?employeePositions():null]):
+      p.id==="recovered-goods-chest"?JSON.stringify([state.shopTraffic.claims,
+        state.shopTraffic.actors.map(({x,z,shoppingPhase})=>[x,z,shoppingPhase]),employeePositions()]):
+      state.bedroomFurniture;
     const staticCheck=validator.evaluate(p,state.shopLayout,
       isWallTorchId(p.id)?torchRoom(p.id,state):inCellar?state.cellarRoom:state.shopRoom,
-      performance.now(),immediate,
-      p.id==="adventurer-board"||p.id==="galvik-portrait"||p.id==="world-clock"?
-        state.wallClock:isWallTorchId(p.id)?state.wallTorches:inCellar?JSON.stringify([state.cellarChest,state.cellarTable,state.cellarForge,state.cellarPond]):state.bedroomFurniture);
+      performance.now(),immediate,revision);
     const occupied=occupiedBy(p);
     const isChecking=!staticCheck.ready&&!occupied;
     reason=occupied??(staticCheck.ready
