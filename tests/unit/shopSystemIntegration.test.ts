@@ -95,9 +95,9 @@ test("bedroom, bed and board stay independent of retail navigation in an enlarge
   const store=new GameStore({...initial,shopRoom:room});
   assert.equal(store.placeFurniture({id:"adventurer-board",x:-5,z:-6.45,rotation:2}),
     "Adventurer board placed.");
-  assert.equal(store.placeFurniture({id:"desk",x:-2.25,z:-9.75,rotation:1}),
+  assert.equal(store.placeFurniture({id:"desk",x:-0.75,z:-9.25,rotation:1}),
     "Bedroom furniture placed.");
-  assert.equal(store.placeFurniture({id:"bed",x:0.75,z:-10,rotation:0}),
+  assert.equal(store.placeFurniture({id:"bed",x:1.25,z:-10,rotation:0}),
     "Bedroom furniture placed.");
   assert.equal(getBedroomFurniture(store.state.bedroomFurniture,"bed").z,-10);
   assert.equal(shopServiceReachabilityProblem(store.state.shopLayout,room),null);

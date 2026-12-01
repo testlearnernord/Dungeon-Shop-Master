@@ -11,16 +11,16 @@ test("the original bedroom remains valid and all three modules can move independ
   const initial=createBedroomFurnitureLayout();
   assert.equal(bedroomFurnitureProblem(initial),null);
   assert.deepEqual(initial,BEDROOM_DEFAULTS);
-  const moved=replaceBedroomFurniture(initial,{id:"chest",x:-2.25,z:-10.25,rotation:1});
+  const moved=replaceBedroomFurniture(initial,{id:"chest",x:-1.5,z:-8.25,rotation:0});
   assert.equal(moved.message,"Bedroom furniture placed.");
   assert.notEqual(moved.layout,initial);
   assert.equal(bedroomFurnitureProblem(moved.layout),null);
-  assert.equal(getBedroomFurniture(moved.layout,"chest").z,-10.25);
-  assert.equal(getBedroomFurniture(initial,"chest").z,-11.3);
-  assert.equal(getBedroomFurniture(moved.layout,"desk").z,-9.08);
-  assert.equal(getBedroomFurniture(moved.layout,"candle").z,-10.95);
+  assert.equal(getBedroomFurniture(moved.layout,"chest").x,-1.5);
+  assert.equal(getBedroomFurniture(initial,"chest").z,-8.25);
+  assert.equal(getBedroomFurniture(moved.layout,"desk").z,-9.25);
+  assert.equal(getBedroomFurniture(moved.layout,"candle").z,-8);
   assert(bedroomFurnitureOverlapsActor(
-    getBedroomFurniture(moved.layout,"chest"),{x:-2.25,z:-10.25,radius:0.35}));
+    getBedroomFurniture(moved.layout,"chest"),{x:-1.5,z:-8.25,radius:0.35}));
 });
 
 test("invalid placements cannot block the sleeping bed, doorway, wall or other fixtures",()=>{
@@ -41,9 +41,9 @@ test("invalid placements cannot block the sleeping bed, doorway, wall or other f
 test("bedroom movement preserves inventory, hero simulation, and strict v13 saves",()=>{
   const initial=createGameState(7351);
   const store=new GameStore(initial);
-  const changed=store.placeFurniture({id:"desk",x:-2.25,z:-9.75,rotation:1});
+  const changed=store.placeFurniture({id:"desk",x:-0.75,z:-9.25,rotation:1});
   assert.equal(changed,"Bedroom furniture placed.");
-  assert.equal(getBedroomFurniture(store.state.bedroomFurniture,"desk").z,-9.75);
+  assert.equal(getBedroomFurniture(store.state.bedroomFurniture,"desk").x,-0.75);
   assert.equal(store.state.shopEconomy,initial.shopEconomy);
   assert.equal(store.state.adventurers,initial.adventurers);
   const roundTrip=parseSave(JSON.stringify(createSave(store.state)));
@@ -67,13 +67,13 @@ test("strict saves reject tampered bedroom placement coordinates and duplicate I
 test("Galvik's bed is a required movable part of the v13 bedroom",()=>{
   const base=createBedroomFurnitureLayout();
   assert.equal(base.length,4);
-  const changed=replaceBedroomFurniture(base,{id:"bed",x:0.75,z:-10,rotation:0});
+  const changed=replaceBedroomFurniture(base,{id:"bed",x:1.25,z:-10,rotation:0});
   assert.equal(changed.message,"Bedroom furniture placed.");
   assert.equal(getBedroomFurniture(changed.layout,"bed").z,-10);
   assert.equal(bedroomFurnitureProblem(changed.layout),null);
   assert.equal(replaceBedroomFurniture(base,{id:"bed",x:-2.25,z:-9,rotation:0}).layout,base);
   assert.equal(replaceBedroomFurniture(base,{id:"bed",x:0,z:-8,rotation:0}).layout,base);
   assert.equal(replaceBedroomFurniture(base,{id:"bed",x:0.75,z:-10,rotation:1}).layout,base,
-    "rotated bed would intersect the stool");
+    "rotated bed would obstruct the secret passage");
   assert.match(bedroomFurnitureProblem(base.filter(furniture=>furniture.id!=="bed"))!,/bed/);
 });
