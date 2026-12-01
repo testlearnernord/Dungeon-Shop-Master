@@ -14,9 +14,10 @@ import {WORLD_TICKS_PER_DAY,lastWorldTickOfDay}
   from "../../src/game/worldClock.ts";
 import {generateExpeditionLayout,dungeonDownStair,dungeonNeighbors,dungeonShortestPath,tileAt}
   from "../../src/game/dungeonLayout.ts";
-import {emptySpatialDungeonWorld,chooseKnownReturnStep,SPATIAL_DUNGEON_COMBAT_SECONDS} from "../../src/game/spatialDungeonExploration.ts";
+import {emptySpatialDungeonWorld,chooseKnownReturnStep,SPATIAL_DUNGEON_COMBAT_SECONDS,prepareSpatialDungeonCombat} from "../../src/game/spatialDungeonExploration.ts";
 import {advanceDungeonMonsterWorld} from "../../src/game/dungeonMonsterWorld.ts";
 import {hasDungeonLineOfSight} from "../../src/game/heroPerception.ts";
+import {createGroupCombat,captureGroupCombatFrame} from "../../src/game/groupCombat.ts";
 
 test("real world-clock event advances one dungeon step during shop play, not at bedtime",()=>{
   const store=new GameStore(createGameState(7351));
@@ -1098,4 +1099,38 @@ test("a fully equipped hero on the exhausted final ordinary floor returns with a
   assert.notEqual(decide(false,ELECTIVE_SHOP_REVISIT_TICKS-1).action,"shop");
   assert.equal(decide(false,ELECTIVE_SHOP_REVISIT_TICKS).action,"shop");
   assert.equal(reasons.at(-1),"expedition-haul-resupply");
+});
+
+test("a fight started with the previous exact Ghoul profile survives save/load and continues without rescaling",()=>{
+  const store=activeFightFixture();
+  store.enableLiveDungeon();
+  store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  const current=store.state.liveDungeon.combats[0];
+  assert(current&&current.state.time===0);
+  const encounter=current.encounter;
+  const layout=generateExpeditionLayout(store.state.seed,encounter.floor);
+  const feature=layout.features.find(f=>f.id===encounter.featureId)!;
+  const members=current.heroIds.map(id=>store.state.adventurers.find(h=>h.id===id)!);
+  const previous=prepareSpatialDungeonCombat(members,{...feature,x:encounter.x,z:encounter.z},
+    layout.seed,layout,current.arrivals[0].steps[0],encounter.siteCycle,true,"pre-pacing");
+  assert.notDeepEqual(previous.options,encounter.options);
+  const combat=createGroupCombat(previous.options);
+  const historical={...current,encounter:{...encounter,options:previous.options},
+    state:combat,frames:[captureGroupCombatFrame(combat)]};
+  const snapshot={...store.state,liveDungeon:{...store.state.liveDungeon,
+    combats:store.state.liveDungeon.combats.map(f=>f.id===current.id?historical:f)}};
+  const saved=createSave(snapshot);
+  const restored=parseSave(JSON.stringify(saved));
+  assert.deepEqual(restored,snapshot);
+  const a=new GameStore(restored),b=new GameStore(snapshot);
+  a.advanceWorldTime(LIVE_COMBAT_INTERVAL_TICKS*3);
+  b.advanceWorldTime(LIVE_COMBAT_INTERVAL_TICKS*3);
+  assert.deepEqual(a.state,b.state);
+  assert.equal(a.state.liveDungeon.combats.find(f=>f.id===current.id)?.state.actors
+    .find(actor=>actor.team==="monsters")?.maxHp,
+    previous.options.actors.find(actor=>actor.team==="monsters")!.maxHp);
+  const tampered=structuredClone(saved) as any;
+  tampered.payload.liveDungeon.combats.find((f:any)=>f.id===current.id)
+    .encounter.options.actors.find((actor:any)=>actor.team==="monsters").damage+=1;
+  assert.throws(()=>parseSave(JSON.stringify(tampered)),/encounter.options/);
 });

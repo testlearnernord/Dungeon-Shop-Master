@@ -103,12 +103,16 @@ export function observeFight(scenario,variant,horizonSeconds=90){
   const stats={heroAttacks:0,monsterAttacks:0,heroHits:0,monsterHits:0,
     damageDealt:0,damageTaken:0,healingReceived:0,heroParries:0,heroDodges:0,
     stalemates:0,retreatStarts:0};
-  let lastProgress=0,longestGap=0,steps=0;
+  let lastProgress=0,longestGap=0,steps=0,monsterAliveFrames=0,monsterHurtFrames=0;
   // Censor long trials without turning an unresolved battle into a fake
   // draw. The observation horizon is NOT a new runtime fight limit.
   while(state.outcome==="fighting"&&steps<horizonSeconds*60){
     const cues=stepGroupCombat(state,COMBAT_STEP_SECONDS);
     steps++;
+    for(const actor of state.actors)if(actor.team==="monsters"&&actor.hp>0){
+      monsterAliveFrames++;
+      if(actor.phase==="hurt")monsterHurtFrames++;
+    }
     for(const cue of cues){
       const hero=heroIds.has(cue.actorId),targetHero=heroIds.has(cue.targetId);
       if(cue.kind==="attack"||cue.kind==="cast")stats[hero?"heroAttacks":"monsterAttacks"]++;
@@ -136,7 +140,8 @@ export function observeFight(scenario,variant,horizonSeconds=90){
     outcome:state.outcome==="fighting"?"censored":state.outcome,
     heroDeaths:heroes.filter(a=>a.hp<=0).length,
     totalHeroes:heroes.length,exitHp:heroes.map(a=>({id:a.id,hp:round(a.hp)})),
-    longestNoHpChangeSeconds:round(longestGap),...stats};
+    longestNoHpChangeSeconds:round(longestGap),monsterAliveFrames,monsterHurtFrames,
+    monsterHurtShare:monsterAliveFrames?round(monsterHurtFrames/monsterAliveFrames):0,...stats};
 }
 export function summarize(rows){
   const percentile=(xs,p)=>{
@@ -161,12 +166,14 @@ export function summarize(rows){
     meanDamageDealt:avg("damageDealt"),meanDamageTaken:avg("damageTaken"),
     meanHealing:avg("healingReceived"),meanHeroAttacks:avg("heroAttacks"),
     meanMonsterAttacks:avg("monsterAttacks"),
+    meanMonsterHurtShare:avg("monsterHurtShare"),
+    noMonsterAttackCases:rows.filter(r=>r.monsterAttacks===0).length,
     stalemates:rows.reduce((n,r)=>n+r.stalemates,0),
     p90NoHpChange:percentile(rows.map(r=>r.longestNoHpChangeSeconds),.9)};
 }
-export function runMatrix(seeds=[7351,42],floors=[1,4,8]){
+export function runMatrix(seeds=[7351,42],floors=[1,4,8],selectedVariants=variants){
   const scenarios=seeds.flatMap(seed=>floors.flatMap(floor=>collectCases(seed,floor)));
-  const rows=scenarios.flatMap(s=>variants.map(v=>observeFight(s,v)));
+  const rows=scenarios.flatMap(s=>selectedVariants.map(v=>observeFight(s,v)));
   const groups=new Map();
   for(const row of rows){
     for(const key of [
@@ -186,7 +193,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const floors=process.argv[3]?process.argv[3].split(",").map(Number):[1,4,8];
   if(seeds.some(s=>!Number.isSafeInteger(s)||s<0||s>0xffffffff)||
     floors.some(f=>!Number.isSafeInteger(f)||f<1||f>9))throw Error("Invalid seed/floor");
-  const report=runMatrix(seeds,floors);
+  const report=runMatrix(seeds,floors,process.env.DSM_PACING_PRODUCTION_ONLY==="1"?[variants[0]]:variants);
   for(const [key,value] of Object.entries(report.summaries)){
     if(key.split("|").length===3)console.error("PACING "+key+" "+JSON.stringify(value));
   }

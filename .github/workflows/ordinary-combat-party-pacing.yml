@@ -9,6 +9,11 @@ on:
       - 'src/game/ghoulPack.ts'
       - '.github/workflows/ordinary-combat-party-pacing.yml'
   workflow_dispatch:
+    inputs:
+      baseline_ref:
+        description: 'Exact comparison baseline (branch, tag or SHA)'
+        required: true
+        default: main
 concurrency:
   group: party-pacing-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -25,12 +30,24 @@ jobs:
         floor: [1, 4, 8]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || inputs.baseline_ref }}
+          path: baseline
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: candidate/package-lock.json
       - run: npm ci --ignore-scripts
+        working-directory: candidate
+      - run: npm ci --ignore-scripts
+        working-directory: baseline
       - name: Verify the observation harness
+        working-directory: candidate
         run: node --experimental-strip-types --test tools/analysis/ordinary-combat-party-pacing.test.mjs
       - name: Measure matched production encounters
         env:
@@ -38,9 +55,14 @@ jobs:
           FLOOR: ${{ matrix.floor }}
         run: |
           mkdir -p reports
-          node --experimental-strip-types tools/analysis/ordinary-combat-party-pacing.mjs "$SEED" "$FLOOR" > reports/party-pacing.json
+          cp candidate/tools/analysis/ordinary-combat-party-pacing.mjs baseline/tools/analysis/
+          for version in baseline candidate; do
+            echo "PRODUCTION_PACING_VERSION $version"
+            (cd "$version" && DSM_PACING_PRODUCTION_ONLY=1 node --experimental-strip-types tools/analysis/ordinary-combat-party-pacing.mjs "$SEED" "$FLOOR") > "reports/$version.json"
+          done
+          node --input-type=module -e 'import fs from "node:fs";const a=JSON.parse(fs.readFileSync("reports/baseline.json","utf8")),b=JSON.parse(fs.readFileSync("reports/candidate.json","utf8"));if(a.rows.length!==b.rows.length||a.rows.some((r,i)=>r.key!==b.rows[i].key))throw Error("Unmatched production pacing cases");console.log("MATCHED_PRODUCTION_CASES "+a.rows.length);for(const [key,value] of Object.entries(a.summaries)){if(key.split("|").length===3)console.log("PRODUCTION_COMPARE "+key+" "+JSON.stringify({before:value,after:b.summaries[key]}));}'
       - uses: actions/upload-artifact@v4
         with:
           name: party-pacing-${{ matrix.seed }}-floor-${{ matrix.floor }}
-          path: reports/party-pacing.json
+          path: reports/*.json
           retention-days: 14
