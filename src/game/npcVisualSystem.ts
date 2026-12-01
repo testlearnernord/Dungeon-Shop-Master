@@ -141,7 +141,7 @@ function paintIdentity(npc:NpcVisual,atlas:HTMLImageElement):void {
   ctx.lineWidth=3;
   ctx.strokeRect(9,11,622,130);
   setHeroVisualEquipment(npc.model,npc.visitor.equipment??{weapon:null,armor:null});
-  const index=heroPortraitIndex(npc.visitor.id);
+  const index=heroPortraitIndex(npc.visitor.id,npc.visitor.name);
   ctx.save();
   ctx.beginPath();
   ctx.arc(71,75,50,0,Math.PI*2);

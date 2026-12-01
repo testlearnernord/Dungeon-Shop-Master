@@ -15,7 +15,7 @@ test("same hero has consistent original portrait, unique display name and level 
   for (const visitor of (await inspect()).visitors) {
     const hero = state.adventurers.find(h => h.id === visitor.id)!;
     expect(visitor.displayName).toBe(names.get(hero.id));
-    expect(visitor.portraitIndex).toBe(heroPortraitIndex(hero.id));
+    expect(visitor.portraitIndex).toBe(heroPortraitIndex(hero.id,hero.name));
     expect(visitor.level).toBe(hero.level);
   }
   await page.keyboard.press("r");
@@ -23,7 +23,7 @@ test("same hero has consistent original portrait, unique display name and level 
     const card = page.locator('#roster-detail-list .roster-card[data-hero-id="' + hero.id + '"]');
     await expect(card.locator("summary .hero-card-name")).toContainText(names.get(hero.id)!);
     await expect(card.locator("summary .hero-card-name")).toContainText("Lv " + hero.level);
-    await expect(card.locator("summary .roster-portrait")).toHaveAttribute("data-portrait-id", String(heroPortraitIndex(hero.id)));
+    await expect(card.locator("summary .roster-portrait")).toHaveAttribute("data-portrait-id", String(heroPortraitIndex(hero.id,hero.name)));
   }
   await page.locator("#close-roster").click();
   await page.reload();
@@ -31,7 +31,7 @@ test("same hero has consistent original portrait, unique display name and level 
   await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
   await expect.poll(async () => (await inspect()).visitors.every(v => v.portraitReady)).toBe(true);
   for (const v of (await inspect()).visitors) {
-    expect(v.portraitIndex).toBe(heroPortraitIndex(v.id));
+    expect(v.portraitIndex).toBe(heroPortraitIndex(v.id,state.adventurers.find(h=>h.id===v.id)!.name));
     expect(v.displayName).toBe(names.get(v.id));
   }
   expect(errors).toEqual([]);

@@ -32,9 +32,9 @@ const item=(id:string,count:string,title:string)=>{
 };
 const label=(text:string)=>make("small","hero-card-overline",text);
 
-function portrait(hero:HeroCardView):HTMLElement {
+export function renderHeroPortrait(hero:Pick<HeroCardView,"id"|"name">):HTMLElement {
   const node=make("span","hero-card-portrait roster-portrait");
-  const index=heroPortraitIndex(hero.id);
+  const index=heroPortraitIndex(hero.id,hero.name);
   node.dataset.portraitId=String(index);
   node.setAttribute("aria-hidden","true");
   node.style.backgroundImage="url('"+import.meta.env.BASE_URL+
@@ -57,7 +57,7 @@ function identity(hero:HeroCardView):HTMLElement{
   const sigil=pict(hero.role==="tank"?"shield":
     hero.role==="healer"?"heart":"swords",hero.role);
   sigil.classList.add("hero-card-role");
-  row.append(portrait(hero),info,sigil);
+  row.append(renderHeroPortrait(hero),info,sigil);
   return row;
 }
 function vitals(hero:HeroCardView):HTMLElement{

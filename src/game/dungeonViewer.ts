@@ -35,8 +35,8 @@ import {GhoulMapInstances,type GhoulMapSite}
   from "./dungeonGhoulMapInstances.ts";
 import {dungeonPreviewExplanation} from "./dungeonIntentPreview.ts";
 import {liveHeroCard,recordedHeroCard} from "./heroCardView.ts";
-import {renderHeroCard} from "../heroCard.ts";
-import {hoverHeroId,hideHeroHover} from "../worldHeroCards.ts";
+import {renderHeroCard,renderHeroPortrait} from "../heroCard.ts";
+import {hoverHeroId,hideHeroHover,inspectHeroId,closeInspectedHero} from "../worldHeroCards.ts";
 import {minimapPointFromClient,isKnownMinimapCell}
   from "./dungeonMinimapNavigation.ts";
 import {DUNGEON_WORLD_TILE_SIZE,DUNGEON_DEFAULT_PITCH,
@@ -130,6 +130,9 @@ export class DungeonViewer {
   private readonly heroLocatorLabel=document.querySelector<HTMLElement>("#dungeon-hero-locator-label")!;
   private readonly heroLocator=document.querySelector<HTMLSelectElement>("#dungeon-hero-locator")!;
   private heroLocatorSignature="";
+  private readonly heroStrip=document.querySelector<HTMLElement>("#dungeon-hero-strip")!;
+  private stripSignature="";
+  private stripInspectedHero:string|null=null;
   private readonly fightLocatorLabel=document.querySelector<HTMLElement>("#dungeon-fight-locator-label")!;
   private readonly fightLocator=document.querySelector<HTMLSelectElement>("#dungeon-fight-locator")!;
   private fightLocatorSignature="";
@@ -588,6 +591,7 @@ export class DungeonViewer {
     };
     if(!this.liveArena.watch(view,"recorded"))return false;
     // A completed recording is not affected by the changing LIVE floor.
+    this.clearHeroStrip();
     this.liveFloor=null;this.liveHeroId=null;
     this.liveFloorFightId=null;this.liveFloorProjectionCache=null;
     this.archivedPartyBoss={view,time:0};
@@ -661,6 +665,7 @@ export class DungeonViewer {
   close(): void {
     if (!this.active) return;
     this.active = false;
+    this.clearHeroStrip();
     this.keys.clear();
     this.orbitPointer=null;
     this.hoverTooltip.hidden=true;
@@ -1044,6 +1049,7 @@ export class DungeonViewer {
     else this.startFloor(entryFloor);
   }
   private selectReplay(id:string):void {
+    this.clearHeroStrip();
     this.leaveLiveCombat();
     this.liveCombatPanel.hidden=true;
     this.liveCombatDetails.textContent="";
@@ -1098,6 +1104,7 @@ export class DungeonViewer {
     const view=selectLiveFloorSpectatorFrame(this.store.state,floor);
     if(!view)return false;
     this.leaveLiveCombat();
+    this.clearHeroStrip();
     this.liveFloor=floor;
     this.mapStatus.hidden=false;
     this.liveFloorFightId=null;
@@ -1154,11 +1161,15 @@ export class DungeonViewer {
 
   /** Entire floor stays observable while the *same* autonomous game runs. */
   /** Explicit selection never issues hero orders or world-clock events. */
-  private selectFloorHero(heroId:string|null):void {
+  private selectFloorHero(heroId:string|null,globalProfile=false):void {
     if(this.liveFloor===null)return;
     const view=selectLiveFloorSpectatorFrame(this.store.state,this.liveFloor);
     if(!view)return;
     const confirmed=heroId&&view.heroes.some(h=>h.id===heroId)?heroId:null;
+    if(this.stripInspectedHero&&(!globalProfile||this.stripInspectedHero!==confirmed)){
+      closeInspectedHero(this.stripInspectedHero);this.stripInspectedHero=null;
+    }
+    if(globalProfile&&confirmed){this.stripInspectedHero=confirmed;inspectHeroId(confirmed);}
     this.selectedFloorHeroId=confirmed;
     this.heroLocator.value=confirmed??"";
     this.followActor=confirmed;
@@ -1169,6 +1180,7 @@ export class DungeonViewer {
     this.focusLabel.textContent="TAB focus: "+
       (confirmed??"all adventurers")+" · Floor "+view.floor;
     this.updateTemporaryPartyFocus();
+    this.syncHeroStrip(view);
   }
 
   private paintFloorVisionLabel(view:LiveFloorSpectatorFrame):void {
@@ -1185,7 +1197,7 @@ export class DungeonViewer {
 
   private renderFloorHeroDetail(view:LiveFloorSpectatorFrame):void {
     const hero=view.heroes.find(h=>h.id===this.selectedFloorHeroId);
-    this.heroDetailPanel.hidden=!hero||this.liveArena.isActive;
+    this.heroDetailPanel.hidden=!hero||this.liveArena.isActive||this.stripInspectedHero===hero.id;
     if(!hero){this.heroDetailValues.replaceChildren();return;}
     // The same worldwide card used by Shop, World Echoes, Roster and
     // combat. Dungeon-specific observations are read-only and depend on
@@ -1224,6 +1236,73 @@ export class DungeonViewer {
     const card=renderHeroCard({...source,observations},"expanded");
     this.heroDetailTitle.textContent="HERO PROFILE";
     this.heroDetailValues.replaceChildren(card);
+  }
+
+  private clearHeroStrip():void{
+    if(this.stripInspectedHero)closeInspectedHero(this.stripInspectedHero);
+    this.stripInspectedHero=null;this.stripSignature="";
+    this.heroStrip.hidden=true;this.heroStrip.replaceChildren();
+  }
+
+  /** All physically present heroes on the LIVE floor; no inferred actors.
+   * Keep stable buttons when the world clock advances, including keyboard
+   * focus and hover. The global inspector remains the only popup opened here. */
+  private syncHeroStrip(view:LiveFloorSpectatorFrame):void{
+    this.heroStrip.hidden=false;
+    const names=new Map(floorHeroLocatorOptions(view.heroes).map(o=>[o.id,o.label]));
+    const heroes=[...view.heroes].sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true}));
+    const signature=JSON.stringify(heroes.map(h=>[h.id,h.name,h.role,h.level]));
+    if(signature!==this.stripSignature){
+      this.stripSignature=signature;
+      const existing=new Map([...this.heroStrip.querySelectorAll<HTMLButtonElement>("button[data-hero-id]")]
+        .map(button=>[button.dataset.heroId,button]));
+      const nodes=heroes.map(hero=>{
+        const old=existing.get(hero.id),key=JSON.stringify([hero.name,hero.role,hero.level]);
+        if(old?.dataset.identity===key)return old;
+        const button=document.createElement("button");button.type="button";
+        button.className="dungeon-hero-portrait-button";button.dataset.heroId=hero.id;
+        button.dataset.identity=key;button.dataset.role=hero.role;
+        button.title=names.get(hero.id)??hero.name;
+        button.setAttribute("aria-label","Focus and inspect "+hero.name+" · Level "+hero.level+" · "+hero.role);
+        const level=document.createElement("small");level.className="dungeon-hero-portrait-level";
+        level.textContent=String(hero.level);
+        button.append(renderHeroPortrait(hero),level);
+        button.addEventListener("click",()=>this.focusStripHero(hero.id));
+        button.addEventListener("pointerenter",e=>hoverHeroId(hero.id,e.clientX,e.clientY));
+        button.addEventListener("pointerleave",hideHeroHover);
+        return button;
+      });
+      const keep=new Set(nodes);
+      for(const child of [...this.heroStrip.children])if(!keep.has(child as HTMLButtonElement))child.remove();
+      nodes.forEach((node,i)=>{
+        if(this.heroStrip.children[i]!==node)this.heroStrip.insertBefore(node,this.heroStrip.children[i]??null);
+      });
+      if(!nodes.length){const empty=document.createElement("span");empty.textContent="No adventurers on this floor";this.heroStrip.append(empty);}
+    }
+    for(const button of this.heroStrip.querySelectorAll<HTMLButtonElement>("button[data-hero-id]")){
+      const hero=heroes.find(h=>h.id===button.dataset.heroId);
+      button.setAttribute("aria-pressed",String(hero?.id===this.selectedFloorHeroId));
+      button.dataset.combat=String(!!hero?.inCombat);
+    }
+  }
+
+  private focusStripHero(id:string):void{
+    if(!this.active||this.liveFloor===null)return;
+    const view=selectLiveFloorSpectatorFrame(this.store.state,this.liveFloor);
+    if(!view?.heroes.some(h=>h.id===id))return;
+    if(this.liveArena.isActive){
+      const fight=view.fights.find(f=>f.id===this.liveArena.observedFightId);
+      if(fight?.heroIds.includes(id)){
+        this.liveArena.focusHero(id);
+        if(this.stripInspectedHero&&this.stripInspectedHero!==id)closeInspectedHero(this.stripInspectedHero);
+        this.stripInspectedHero=id;this.selectedFloorHeroId=id;inspectHeroId(id);
+        this.syncHeroStrip(view);return;
+      }
+      // A hero elsewhere on this floor has no body in the current arena.
+      // Return to the real floor rather than pointing at a nonexistent actor.
+      this.leaveLiveCombat();this.paintFloor(view);
+    }
+    this.selectFloorHero(id,true);
   }
 
   /** Options are based only on this saved floor projection. Changes to
@@ -1276,10 +1355,12 @@ export class DungeonViewer {
     this.replayScene?.showLiveFloor(view);
     if(this.selectedFloorHeroId&&!view.heroes.some(hero=>
        hero.id===this.selectedFloorHeroId)){
-      this.selectedFloorHeroId=null;this.followActor=null;
+      if(this.stripInspectedHero)closeInspectedHero(this.stripInspectedHero);
+      this.stripInspectedHero=null;this.selectedFloorHeroId=null;this.followActor=null;
     }
     this.replayScene?.setSelectedFloorHero(this.selectedFloorHeroId);
     this.syncHeroLocator(view);
+    this.syncHeroStrip(view);
     this.syncFightLocator(view);
     this.renderFloorHeroDetail(view);
     this.paintFloorVisionLabel(view);
@@ -1337,6 +1418,7 @@ export class DungeonViewer {
     this.liveFloor=null;this.liveFloorFightId=null;
     this.liveFloorProjectionCache=null;
     this.archiveControls.hidden=true;
+    this.clearHeroStrip();
     this.liveHeroId=heroId;
     this.heroLocatorLabel.hidden=true;
     this.fightLocatorLabel.hidden=true;
