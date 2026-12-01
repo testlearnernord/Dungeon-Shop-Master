@@ -11,11 +11,12 @@ export function setupShopRewardFeedback(scene:Scene,camera:UniversalCamera,store
   const feedback=createFloatingRewardFeedback(scene);
   const unsubscribe=store.subscribeCommitted((before,after,source)=>{
     if(source==="restore"){feedback.clear();return;}
+    if(before.shopLayout!==after.shopLayout||before.cellarForge!==after.cellarForge||before.cellarPond!==after.cellarPond)feedback.clear();
     if(!canPresent()||document.hidden)return;
     for(const reward of projectShopRewards(before,after,source)){
-      feedback.show(new Vector3(reward.x,reward.y,reward.z),reward.label,reward.tokens);
       if(reward.registerCash)sfx.play("register-cash",{x:reward.x,z:reward.z,y:1.05},
         {x:camera.position.x,z:camera.position.z,y:camera.position.y,yaw:camera.rotation.y});
+      feedback.show(new Vector3(reward.x,reward.y,reward.z),reward.label,reward.tokens);
     }
   });
   scene.onDisposeObservable.add(unsubscribe);

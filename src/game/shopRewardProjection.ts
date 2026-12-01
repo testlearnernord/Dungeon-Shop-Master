@@ -1,5 +1,5 @@
 import type {GameState,WorldEvent} from "./gameState.ts";
-import {ITEMS,type ItemId} from "./economy.ts";
+import {ITEMS} from "./economy.ts";
 import {getCounterPlacement} from "./shopLayout.ts";
 import {shelfServicePoint} from "./furnitureRegistry.ts";
 import {buybackDock} from "./buybackChestPlacement.ts";
@@ -60,7 +60,7 @@ export function projectShopRewards(before:GameState,after:GameState,source:strin
   if((source==="employee"||source==="shelf-transfer")&&before.shopEconomy!==after.shopEconomy){
     for(const slot of after.shopEconomy.slots){
       const old=before.shopEconomy.slots.find(s=>s.id===slot.id);
-      if(!old||!slot.itemId||old.itemId!==slot.itemId)continue;
+      if(!old||!slot.itemId||(old.itemId!==slot.itemId&&!(old.itemId===null&&old.quantity===0)))continue;
       const amount=slot.quantity-old.quantity;
       if(amount<=0)continue;
       const worker=before.employees.find(e=>e.restock?.stage==="deliver"&&e.restock.slotId===slot.id&&e.restock.itemId===slot.itemId);

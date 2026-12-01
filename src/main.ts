@@ -565,7 +565,7 @@ isShopActive=()=>!arena.isActive&&!dungeon.isActive&&
   !observationTransition.isTransitioning&&
   !(bedtime?.isBlocking??false)&&!(fishing?.isActive??false);
 setupShopRewardFeedback(scene,camera,store,sfx,()=>!replacingCampaign&&!arena.isActive&&!dungeon.isActive&&
-  !observationTransition.isTransitioning&&!(bedtime?.isBlocking??false)&&sfx.soundVolume>=0);
+  !observationTransition.isTransitioning&&!(bedtime?.isBlocking??false));
 store.subscribeCommitted((before,after,source)=>{
   if(source==="world"&&!replacingCampaign&&!(bedtime?.isBlocking??false))dungeon.showSupplementalRewards(before,after);
 });

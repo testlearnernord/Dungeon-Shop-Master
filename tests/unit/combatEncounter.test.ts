@@ -107,3 +107,16 @@ test("real ordinary group combat uses the same 60Hz driver without changing repl
   if(manual.outcome==="fighting")manual.outcome="draw";
   assert.deepEqual(a.state,manual);
 });
+
+import {combatHealUsesHerb} from "../../src/game/rewardTokens.ts";
+test("combat feedback identifies only actually consumed herbs, not later innate heals",()=>{
+  const specs=[{id:"healer",healCharges:1},{id:"other",healCharges:0}] as unknown as import("../../src/game/groupCombat.ts").CombatantSpec[];
+  const cues=[
+    {t:1,actorId:"healer",kind:"heal" as const,targetId:"other",amount:10},
+    {t:2,actorId:"other",kind:"heal" as const,targetId:"other",amount:8},
+    {t:3,actorId:"healer",kind:"heal" as const,targetId:"other",amount:15},
+  ];
+  assert(combatHealUsesHerb(specs,cues,0));
+  assert(!combatHealUsesHerb(specs,cues,1));
+  assert(!combatHealUsesHerb(specs,cues,2));
+});

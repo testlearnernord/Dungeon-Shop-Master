@@ -6,6 +6,8 @@ import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {projectShopRewards} from "../../src/game/shopRewardProjection.ts";
 import {registerSoundGain} from "../../src/game/registerAudio.ts";
+import {craftAtCellarForge} from "../../src/game/cellarForge.ts";
+import {issueShopCredit} from "../../src/game/shopCredit.ts";
 import {transferShelf} from "../../src/game/economy.ts";
 import {forecastShoppingIntents} from "../../src/game/shopperIntents.ts";
 import {cartTotal,payReservedShopCart,pickUpShopItem}
@@ -181,15 +183,12 @@ test("cash feedback is one actual paid checkout for Galvik or Tettel, never a he
     assert.deepEqual(projectShopRewards(held,paid,"restore"),[]);
   }
   const store=new GameStore(held);
-  let commits=0;
+  const observed:number[]=[];
   store.subscribeCommitted((before,after,source)=>{
-    if(source==="checkout"){
-      commits++;
-      assert.equal(projectShopRewards(before,after,source).length,1);
-    }
+    if(source==="checkout")observed.push(projectShopRewards(before,after,source).length);
   });
   store.payReservedCart(hero.id);store.payReservedCart(hero.id);
-  assert.equal(commits,1);
+  assert.deepEqual(observed,[1]);
 });
 test("register sound has full near-field volume, decreasing reach and a finite cutoff",()=>{
   assert.equal(registerSoundGain(0),1);
@@ -197,4 +196,31 @@ test("register sound has full near-field volume, decreasing reach and a finite c
   assert(registerSoundGain(9)>registerSoundGain(15));
   assert(registerSoundGain(15)>0);
   assert.equal(registerSoundGain(20),0);
+});
+
+test("real credit is silent; cash and repayment are grouped into a single paid receipt",()=>{
+  const base=shopState(),hero=base.adventurers[0],id=hero.id;
+  const hungry={...base,adventurers:base.adventurers.map(h=>h.id===id?{...h,gold:0}:h)};
+  const credit=issueShopCredit(hungry,id).state;
+  assert.notStrictEqual(credit,hungry);
+  assert(!projectShopRewards(hungry,credit,"credit").some(r=>r.registerCash));
+  const owing={...base,shopDebts:[{heroId:id,outstandingGold:7}]};
+  const {state:held,cart}=reserveWantedItems(owing,id);
+  const paid=payReservedShopCart(held,id,false,"Tettel").state;
+  const reward=projectShopRewards(held,paid,"employee")[0];
+  const principal=paid.events.slice(held.events.length).reduce((sum,e)=>sum+(e.repaidGold??0),0);
+  assert(principal>0);
+  assert.equal(reward.registerCash,cartTotal(cart)+principal);
+  assert.deepEqual(reward.tokens.find(t=>t.kind==="debt"),{kind:"debt",amount:-principal});
+});
+test("forge feedback reports actual consumed inputs and created output, not unsuccessful attempts",()=>{
+  const base=shopState();
+  const stocked={...base,shopEconomy:{...base.shopEconomy,materialStorage:{"iron-ore":1,coal:1,"ghoul-leather":0}}};
+  const crafted=craftAtCellarForge(stocked,"forged-staff").state;
+  assert.notStrictEqual(crafted,stocked);
+  const reward=projectShopRewards(stocked,crafted,"forge")[0];
+  assert.deepEqual(reward.tokens.filter(t=>t.kind==="item").map(t=>[t.itemId,t.amount]).sort(),
+    [["coal",-1],["forged-staff",1],["iron-ore",-1]]);
+  assert.deepEqual(projectShopRewards(base,craftAtCellarForge(base,"forged-staff").state,"forge"),[]);
+  assert.deepEqual(projectShopRewards(base,{...base,cellarFishCaught:1},"fish")[0].tokens,[{kind:"fish",amount:1}]);
 });

@@ -262,7 +262,7 @@ export function projectWorldFeedChanges(
   }
   for(const levelUp of heroLevelUps(before,after)){
     // Show XP once if a victory already displays the same hero\x27s gain.
-    const rewards=levelUp.rewards.map(r=>results.some(e=>e.rewards?.some(other=>other.heroId===r.heroId&&other.tokens.some(t=>t.kind==="xp")))?
+    const rewards=(levelUp.rewards??[]).map(r=>results.some(e=>e.rewards?.some(other=>other.heroId===r.heroId&&other.tokens.some(t=>t.kind==="xp")))?
       {...r,tokens:r.tokens.filter(t=>t.kind!=="xp")}:r);
     if(!unique.has(levelUp.id)){
       results.push({...levelUp,rewards});unique.add(levelUp.id);

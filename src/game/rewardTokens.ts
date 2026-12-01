@@ -1,5 +1,6 @@
 import type {GameState,WorldEvent} from "./gameState.ts";
 import type {AdventurerState} from "./adventurers.ts";
+import type {CombatantSpec,GroupCombatCue} from "./groupCombat.ts";
 import {ITEMS,type ItemId} from "./economy.ts";
 import {GEAR_BY_ITEM} from "./gearCatalog.ts";
 
@@ -57,4 +58,18 @@ export function buybackRewardTokens(receipts:readonly WorldEvent[]):RewardToken[
     if(e.cost&&e.cost>0)tokens.push({kind:"gold",amount:e.cost});
   }
   return mergeRewardTokens(tokens);
+}
+
+/** The committed combat motor spends available herbs before innate spells.
+ * Reconstruct the item from the original charges and complete cue stream,
+ * never from a current hero inventory or an approximate animation/HP delta. */
+export function combatHealUsesHerb(specs:readonly CombatantSpec[],events:readonly GroupCombatCue[],index:number):boolean{
+  const cue=events[index];
+  if(cue?.kind!=="heal"||!(cue.amount&&cue.amount>0))return false;
+  const charges=specs.find(s=>s.id===cue.actorId)?.healCharges??0;
+  if(!charges)return false;
+  let prior=0;
+  for(let i=0;i<index;i++)
+    if(events[i].actorId===cue.actorId&&events[i].kind==="heal"&&(events[i].amount??0)>0)prior++;
+  return prior<charges;
 }
