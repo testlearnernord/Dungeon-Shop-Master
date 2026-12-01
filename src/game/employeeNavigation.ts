@@ -1,5 +1,5 @@
 import type {GameState} from "./gameState.ts";
-import {CELLAR_ENTRY_X,CELLAR_FLOOR_Y,CELLAR_FORGE_CLEARANCE,isCellarFloor} from "./cellarRoom.ts";
+import {CELLAR_ENTRY_X,CELLAR_FLOOR_Y,cellarForgeClearance,isCellarFloor} from "./cellarRoom.ts";
 import {POND_CENTER,POND_WIDTH,POND_LENGTH,isCellarPondUncovered} from "./cellarPond.ts";
 import {furnitureTouchesActor,pointTouchesShopBounds,turnShopOffset} from "./furnitureRegistry.ts";
 import {counterDockPoint} from "./shopLayout.ts";
@@ -27,7 +27,7 @@ export function employeeWalkable(state:GameState,p:ShopPoint):boolean{
   }
   for(const dx of [-r,r])for(const dz of [-r,r])
     if(!isCellarFloor(state.cellarRoom,x+dx,z+dz))return false;
-  if(pointTouchesShopBounds(CELLAR_FORGE_CLEARANCE,p,r)||
+  if(pointTouchesShopBounds(cellarForgeClearance(state.cellarForge),p,r)||
      furnitureTouchesActor(state.cellarChest,{...p,radius:r})||
      furnitureTouchesActor(state.cellarTable,{...p,radius:r}))return false;
   if(isCellarPondUncovered(state.cellarRoom)&&
@@ -149,7 +149,7 @@ export function employeeRoute(state:GameState,from:ShopPoint,to:ShopPoint,avoidC
 type RestockAccessCache={
   room:GameState["shopRoom"];cellar:GameState["cellarRoom"];
   bedroom:GameState["bedroomFurniture"];chest:GameState["cellarChest"];
-  table:GameState["cellarTable"];door:boolean;targets:Map<string,boolean>;
+  table:GameState["cellarTable"];forge:GameState["cellarForge"];door:boolean;targets:Map<string,boolean>;
 };
 const restockAccessCache=new WeakMap<GameState["shopLayout"],RestockAccessCache>();
 export function employeeRestockAccessible(state:GameState,target:ShopPoint):boolean{
@@ -159,9 +159,9 @@ export function employeeRestockAccessible(state:GameState,target:ShopPoint):bool
   let cache=restockAccessCache.get(state.shopLayout);
   if(!cache||cache.room!==state.shopRoom||cache.cellar!==state.cellarRoom||
     cache.bedroom!==state.bedroomFurniture||cache.chest!==state.cellarChest||
-    cache.table!==state.cellarTable||cache.door!==state.cellarDoorOpen){
+    cache.table!==state.cellarTable||cache.forge!==state.cellarForge||cache.door!==state.cellarDoorOpen){
     cache={room:state.shopRoom,cellar:state.cellarRoom,bedroom:state.bedroomFurniture,
-      chest:state.cellarChest,table:state.cellarTable,door:state.cellarDoorOpen,targets:new Map()};
+      chest:state.cellarChest,table:state.cellarTable,forge:state.cellarForge,door:state.cellarDoorOpen,targets:new Map()};
     restockAccessCache.set(state.shopLayout,cache);
   }
   const key=target.x+":"+target.z;

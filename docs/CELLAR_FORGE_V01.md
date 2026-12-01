@@ -78,7 +78,7 @@ Initial, deliberately small recipes:
   occupant in the same combat tick. Saving before the next movement step is
   valid; the strict validator is not relaxed to accept a defeated pack.
 
-- The fixed workshop and its positive-Z working approach are reserved by the shared cellar furniture placement rules. Preview, commit and strict save validation reject chest/table overlap; the renderer shares the same workshop position. Other supported cellar placements remain movable.
+- The unique workshop moves and rotates through the existing P furniture editor. The entire rotated footprint and local positive-Z working approach must have floor support and remain free of other furniture, the stair landing and the pond basin. Preview, commit, save validation and employee navigation share that placement; the anvil, hearth, collision bodies, flame, light and craft sparks follow one visual root. The optional saved pose means default placement until the first move; no additional forge or recipe state is created.
 
 ## Automatic physical intake (introduced in Alpha v41)
 

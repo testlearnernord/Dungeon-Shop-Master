@@ -174,7 +174,7 @@ document.addEventListener("visibilitychange",()=>{
 });
 setupBedroomFurnitureVisuals(scene,store);
 setupCellarFurnitureVisuals(scene,store);
-const forgeVisuals=setupCellarForgeVisuals(scene);
+const forgeVisuals=setupCellarForgeVisuals(scene,store);
 worldItems.push({id:"cellar-forge-anvil",mesh:forgeVisuals.anvil,kind:"cellar-forge"});
 const forgeHud=setupCellarForgeHud(store,output=>{
   if(output==="ghoul-leather-vest")sfx.play("forge-leather");

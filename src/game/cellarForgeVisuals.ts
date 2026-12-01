@@ -5,16 +5,27 @@ import {PointLight} from "@babylonjs/core/Lights/pointLight";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
 import type {Mesh} from "@babylonjs/core/Meshes/mesh";
 import type {Scene} from "@babylonjs/core/scene";
-import {CELLAR_FLOOR_Y,CELLAR_FORGE_POSITION} from "./cellarRoom.ts";
+import {CELLAR_FLOOR_Y,cellarForgePose} from "./cellarRoom.ts";
+import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
+import type {GameStore} from "./gameStore.ts";
 import {getDungeonSurfaces} from "./dungeonSurfaces.ts";
 
 export {CELLAR_FORGE_POSITION} from "./cellarRoom.ts";
 
-/** One fixed physical workbench. Detailed stone, hot coals and tools sit
+/** One movable physical workbench. Detailed stone, hot coals and tools sit
  * inside the original collider footprint; only the anvil accepts E/click.
  * Fire and craft sparks are bounded presentation, never a crafting timer. */
-export function setupCellarForgeVisuals(scene:Scene){
-  const surfaces=getDungeonSurfaces(scene),p=CELLAR_FORGE_POSITION;
+export function setupCellarForgeVisuals(scene:Scene,store:GameStore){
+  const surfaces=getDungeonSurfaces(scene);
+  const root=new TransformNode("cellar-forge-root",scene);
+  let pose=cellarForgePose(store.state);
+  const sync=()=>{
+    pose=cellarForgePose(store.state);
+    root.position.set(pose.x,CELLAR_FLOOR_Y,pose.z);
+    root.rotation.y=pose.rotation*Math.PI/2;
+  };
+  sync();
+  store.subscribe(()=>{if(cellarForgePose(store.state)!==pose)sync();});
   const mat=(name:string,color:Color3,glow?:Color3)=>{
     const value=new StandardMaterial("cellar-forge-"+name,scene);
     value.diffuseColor=color;
@@ -32,7 +43,7 @@ export function setupCellarForgeVisuals(scene:Scene){
   const spark=mat("spark",new Color3(.94,.66,.18),new Color3(1,.73,.12));
   const lit:Mesh[]=[];
   const part=(mesh:Mesh,x:number,y:number,z:number,material:StandardMaterial,solid=false)=>{
-    mesh.position.set(p.x+x,CELLAR_FLOOR_Y+y,p.z+z);
+    mesh.parent=root;mesh.position.set(x,y,z);
     mesh.material=material;mesh.checkCollisions=solid;mesh.isPickable=false;
     lit.push(mesh);
     return mesh;
@@ -83,7 +94,8 @@ export function setupCellarForgeVisuals(scene:Scene){
   });
   // A single short-range light only illuminates the forge assembly.
   const light=new PointLight("cellar-forge-hearth-light",
-    new Vector3(p.x,CELLAR_FLOOR_Y+1.12,p.z-.38),scene);
+    new Vector3(0,1.12,-.38),scene);
+  light.parent=root;
   light.diffuse=new Color3(1,.40,.13);light.range=1.75;
   light.intensity=.65;light.includedOnlyMeshes=lit;
   let flashed=-Infinity;
@@ -92,7 +104,7 @@ export function setupCellarForgeVisuals(scene:Scene){
     if(!camera)return;
     const now=performance.now(),elapsed=now-flashed;
     const nearby=camera.position.y<CELLAR_FLOOR_Y+3&&
-      Math.hypot(camera.position.x-p.x,camera.position.z-p.z)<10;
+      Math.hypot(camera.position.x-pose.x,camera.position.z-pose.z)<10;
     if(nearby){
       for(let i=0;i<flames.length;i++)
         flames[i].scaling.y=.8+.26*Math.sin(now*.008+i*2.1);
@@ -103,9 +115,9 @@ export function setupCellarForgeVisuals(scene:Scene){
       if(m.isEnabled()!==active)m.setEnabled(active);
       if(!active)continue;
       const t=elapsed/450,angle=i*Math.PI/3;
-      m.position.set(p.x+Math.cos(angle)*t*.42,
-        CELLAR_FLOOR_Y+1.28+Math.sin(Math.PI*t)*.32,
-        p.z+.19+Math.sin(angle)*t*.42);
+      m.position.set(Math.cos(angle)*t*.42,
+        1.28+Math.sin(Math.PI*t)*.32,
+        .19+Math.sin(angle)*t*.42);
       m.scaling.setAll(1-t*.7);
     }
   });
