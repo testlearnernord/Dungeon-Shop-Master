@@ -129,7 +129,22 @@
 #roster-dialog .roster-card>summary>.hero-card{flex:1;border:0;
   box-shadow:none;padding:6px;background:transparent}
 #roster-dialog .roster-card-extended{display:grid;gap:10px}
-#roster-dialog .roster-card-extended>.hero-card{max-width:none;max-height:none}
+#roster-dialog .roster-card-extended>.hero-card{
+  max-width:none;max-height:none;overflow:visible;overscroll-behavior:auto;
+  padding:8px;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr));
+  box-shadow:none;
+}
+#roster-dialog .hero-card--expanded>.hero-card-identity,
+#roster-dialog .hero-card--expanded>.hero-card-events{grid-column:1/-1}
+#roster-dialog .hero-card--expanded .hero-card-portrait{width:42px;height:42px;flex-basis:42px}
+#roster-dialog .hero-card--expanded .hero-card-item-art{width:24px;height:24px}
+#roster-dialog .hero-card--expanded .hero-card-slot{padding:4px;gap:4px}
+#roster-dialog .hero-card--expanded .hero-card-stats .hero-card-metric{padding:4px}
+#roster-dialog .hero-card--expanded .hero-card-chip{padding:2px 6px}
+#roster-dialog .hero-card--expanded .hero-card-overline{margin-bottom:2px}
+@media(max-width:520px){
+  #roster-dialog .roster-card-extended>.hero-card{grid-template-columns:minmax(0,1fr)}
+}
 #roster-dialog .roster-card .hero-card-portrait{
   background-repeat:no-repeat!important}
 #roster-dialog .roster-card .hero-card-vital-track{min-height:6px}
