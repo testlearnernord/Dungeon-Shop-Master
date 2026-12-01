@@ -3,7 +3,7 @@ import test from "node:test";
 import { createGameState } from "../../src/game/gameState.ts";
 import { GameStore } from "../../src/game/gameStore.ts";
 import { createSave,parseSave } from "../../src/game/campaignSave.ts";
-import {BEDROOM_DEFAULTS,BEDROOM_AUTHORED_ANCHORS,bedroomSecretPassageProblem,bedroomFurnitureProblem,
+import {BEDROOM_DEFAULTS,bedroomFurnitureProblem,
   createBedroomFurnitureLayout,bedroomFurnitureOverlapsActor,
   getBedroomFurniture,replaceBedroomFurniture} from "../../src/game/bedroomFurniture.ts";
 
@@ -29,7 +29,7 @@ test("invalid placements cannot block the sleeping bed, doorway, wall or other f
     {id:"chest" as const,x:0.75,z:-10.5,rotation:0 as const},
     {id:"desk" as const,x:0,z:-8,rotation:0 as const},
     {id:"candle" as const,x:3,z:-11,rotation:0 as const},
-    {id:"chest" as const,x:-2.25,z:-9.25,rotation:0 as const},
+    {id:"chest" as const,x:-2.25,z:-8.25,rotation:0 as const},
     {id:"chest" as const,x:-2.23,z:-10,rotation:0 as const},
   ]){
     const result=replaceBedroomFurniture(base,candidate);
@@ -74,26 +74,7 @@ test("Galvik's bed is a required movable part of the v13 bedroom",()=>{
   assert.equal(replaceBedroomFurniture(base,{id:"bed",x:-2.25,z:-9,rotation:0}).layout,base);
   assert.equal(replaceBedroomFurniture(base,{id:"bed",x:0,z:-8,rotation:0}).layout,base);
   assert.equal(replaceBedroomFurniture(base,{id:"bed",x:1.75,z:-9.25,rotation:1}).layout,base,
-    "rotated bed would intersect the stool");
+    "rotated bed would intersect the side wall");
   assert.match(bedroomFurnitureProblem(base.filter(furniture=>furniture.id!=="bed"))!,/bed/);
 });
 
-test("new bedroom clears the full portrait sweep, and preview/commit reject future obstruction",()=>{
-  const base=createGameState(7351),store=new GameStore(base);
-  assert.equal(bedroomSecretPassageProblem(base.bedroomFurniture),null);
-  const bad={id:"chest" as const,x:-2.25,z:-11.25,rotation:0 as const};
-  const problem=store.previewFurniturePlacement(bad);
-  assert.match(problem!,/portrait|staircase/);
-  assert.equal(store.placeFurniture(bad),problem);
-  assert.strictEqual(store.state,base);
-  assert.match(store.toggleCellarDoor(),/swings aside/);
-  assert.equal(store.state.cellarDoorOpen,true);
-  assert.match(store.toggleCellarDoor(),/concealed/);
-  const existing=new GameStore({...base,bedroomFurniture:BEDROOM_AUTHORED_ANCHORS});
-  assert.match(existing.toggleCellarDoor(),/Move the chest first/);
-  assert.equal(existing.state.cellarDoorOpen,false);
-  // Same schema and original authored off-grid anchors remain loadable;
-  // moving furniture is explicit, never a hidden migration.
-  assert.deepEqual(parseSave(JSON.stringify(createSave(existing.state))).bedroomFurniture,
-    BEDROOM_AUTHORED_ANCHORS);
-});

@@ -1,3 +1,4 @@
+import {BEDROOM_AUTHORED_ANCHORS,bedroomSecretPassageProblem} from "../../src/game/bedroomFurniture.ts";
 import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
@@ -116,4 +117,24 @@ test("shelf blueprints align to real excavated stone and reject other levels",()
   assert.equal(surfaceForFurniture("cellar-chest","stone-floor"),null);
   assert.equal(surfaceForFurniture("cellar-chest","cellar-excavated-floor-8,0"),"floor");
   assert.equal(surfaceForFurniture("chest","bedroom-floor-skin"),"floor");
+});
+
+test("new bedroom clears the full portrait sweep, and preview/commit reject future obstruction",()=>{
+  const base=createGameState(7351),store=new GameStore(base);
+  assert.equal(bedroomSecretPassageProblem(base.bedroomFurniture),null);
+  const bad={id:"chest" as const,x:-2.25,z:-11.25,rotation:0 as const};
+  const problem=store.previewFurniturePlacement(bad);
+  assert.match(problem!,/portrait|staircase/);
+  assert.equal(store.placeFurniture(bad),problem);
+  assert.strictEqual(store.state,base);
+  assert.match(store.toggleCellarDoor(),/swings aside/);
+  assert.equal(store.state.cellarDoorOpen,true);
+  assert.match(store.toggleCellarDoor(),/concealed/);
+  const existing=new GameStore({...base,bedroomFurniture:BEDROOM_AUTHORED_ANCHORS});
+  assert.match(existing.toggleCellarDoor(),/Move the chest first/);
+  assert.equal(existing.state.cellarDoorOpen,false);
+  // Same schema and original authored off-grid anchors remain loadable;
+  // moving furniture is explicit, never a hidden migration.
+  assert.deepEqual(parseSave(JSON.stringify(createSave(existing.state))).bedroomFurniture,
+    BEDROOM_AUTHORED_ANCHORS);
 });

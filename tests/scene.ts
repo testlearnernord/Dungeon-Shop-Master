@@ -1,3 +1,4 @@
+import type {PointLight} from "@babylonjs/core/Lights/pointLight";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import {EngineStore} from "@babylonjs/core/Engines/engineStore";
 import type { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
@@ -256,7 +257,7 @@ export function aimAtRosterBoard() {
 
 /** Aim the FPS camera at the actual mattress, not nearby bedroom props. */
 export function aimAtBed() {
-  inspectPlayer({ x: 0.6, y: 1.7, z: -8.95 });
+  inspectPlayer({ x: 0.25, y: 1.7, z: -9.5 });
   const scene = currentTestScene()!;
   (scene.activeCamera as UniversalCamera).setTarget(scene.getMeshByName("galvik-bed")!.getAbsolutePosition());
 }
@@ -267,7 +268,7 @@ export function aimAtDebtBook():void {
   const scene=currentTestScene()!;
   const camera=scene.activeCamera as UniversalCamera;
   const book=scene.getMeshByName("bedroom-account-pages")!;
-  camera.position.set(-1.7,1.7,-8.0);
+  camera.position.set(-.85,1.7,-8.65);
   camera.setTarget(book.getAbsolutePosition());
   camera.cameraDirection.setAll(0);
   camera.cameraRotation.setAll(0);
@@ -1719,8 +1720,56 @@ export function inspectShopCornerRays():boolean[]{
 export function aimThroughBedroomWall():string{
   const scene=currentTestScene()!;
   const camera=scene.activeCamera as UniversalCamera;
-  camera.position.set(2,1.7,-9.5);
+  camera.position.set(1.4,1.7,-11.45);
   camera.setTarget(new Vector3(5,1.7,-6.8));
   camera.cameraDirection.setAll(0);camera.cameraRotation.setAll(0);
   return scene.pickWithRay(camera.getForwardRay(48),isBlueprintRaySurface)?.pickedMesh?.name??"none";
+}
+
+/** Verify the same actual illuminated mesh module in all seven mounts.
+ * A short backward ray must find solid wall behind every bracket. */
+export function inspectWallTorchModules(){
+  const scene=currentTestScene();
+  if(!scene)return null;
+  const names=[
+    ...[0,1,2].map(i=>["torch-"+i,"torch-flame-"+i,"torch-bracket-"+i]),
+    ["bedroom-door-torch-light","bedroom-torch-flame","bedroom-door-torch-bracket"],
+    ...[0,1,2].map(i=>["cellar-torch-"+i,"cellar-flame-"+i,"cellar-torch-bracket-"+i]),
+  ];
+  return names.map(([lightName,flameName,bracketName])=>{
+    const bracket=scene.getMeshByName(bracketName),flame=scene.getMeshByName(flameName);
+    const light=scene.getLightByName(lightName) as PointLight|null;
+    if(!bracket||!flame||!light)return null;
+    const normal=new Vector3(Math.sin(bracket.rotation.y),0,Math.cos(bracket.rotation.y));
+    const ray=new Ray(bracket.position.add(normal.scale(.1)),normal.scale(-1),.3);
+    const hit=scene.pickWithRay(ray,m=>m.isEnabled()&&m.isVisible&&m.visibility>.001&&m.checkCollisions&&
+      (m.name.includes("wall")||m.name.includes("excavation-rock-face-")));
+    return {name:lightName,wall:hit?.pickedMesh?.name??null,
+      mountX:Math.round(bracket.position.x*1000)/1000,
+      flameX:Math.round(flame.position.x*1000)/1000,
+      model:flame.material?.name==="wall-torch-flame"&&
+        bracket.material?.name==="wall-torch-iron"&&
+        !!scene.getMeshByName(bracketName+"-handle"),
+      inert:!bracket.isPickable&&!flame.isPickable&&!bracket.checkCollisions&&!flame.checkCollisions,
+      illuminated:Vector3.Distance(light.position,flame.position)<.1};
+  });
+}
+export function inspectOpenPortraitFurniture(){
+  const scene=currentTestScene();
+  const hinge=scene?.getTransformNodeByName("galvik-portrait-secret-hinge");
+  if(!scene||!hinge)return null;
+  const panel=scene.getTransformNodeByName("galvik-portrait-secret-panel");
+  const furniture=["bedroom-furniture-collider-desk","bedroom-furniture-collider-chest",
+    "bedroom-furniture-collider-candle-stool","bed-frame","galvik-bed"];
+  const meshes=furniture.map(name=>scene.getMeshByName(name));
+  if(!panel||meshes.some(m=>!m))return null;
+  const collisions:string[]=[];
+  for(const piece of panel.getChildMeshes()){
+    piece.computeWorldMatrix(true);
+    for(const mesh of meshes){
+      mesh!.computeWorldMatrix(true);
+      if(piece.intersectsMesh(mesh!,true))collisions.push(mesh!.name);
+    }
+  }
+  return {angle:hinge.rotation.y,collisions};
 }

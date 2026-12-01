@@ -264,9 +264,34 @@ test("build the first four-slot shelf with N on mined floor and persist every re
   expect(errors).toEqual([]);
 });
 
-test("the secret portrait is fixed architecture rather than movable wall furniture",async({page})=>{
+test("excavated corner joins block exterior rays on all four shop corners @ci-smoke",async({page})=>{
+  const cells:{x:number;z:number}[]=[];
+  for(const sx of [-1,1])for(const sz of [-1,1])
+    for(const x of [8,9])for(const z of [6,7])cells.push({x:sx*x,z:sz*z});
+  for(const sx of [-1,1])for(const x of [8,9])cells.push({x:sx*x,z:1});
+  await openExcavatedFixture(page,1,cells);
+  await expect.poll(async()=>page.evaluate(async()=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectShopCornerRays()
+  ),{timeout:15000}).toEqual([true,true,true,true]);
+  const torches=await page.evaluate(async()=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectWallTorchModules());
+  expect(torches).toHaveLength(7);
+  expect(torches?.every(t=>t?.wall&&t.model&&t.inert&&t.illuminated)).toBe(true);
+  expect(torches?.[0]?.flameX).toBeCloseTo(-8.92,2);
+  expect(torches?.[1]?.flameX).toBeCloseTo(8.92,2);
+});
+
+test("bedroom masonry occludes shelf blueprints and its secret portrait clears furniture @ci-smoke",async({page})=>{
   await page.goto("./");
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  await page.locator("#build-shelf").click();
+  await expect(page.locator("#blueprint-panel")).toBeVisible();
+  const picked=await page.evaluate(async()=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).aimThroughBedroomWall());
+  expect(picked).toBe("bedroom-right-wall");
+  await expect(page.locator("#blueprint-panel .blueprint-status")).toContainText("cannot be mounted");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#blueprint-panel")).toBeHidden();
   await expect(page.locator("#build-portrait")).toHaveCount(0);
   await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtCellarPortrait());
   await page.keyboard.press("p");
@@ -280,25 +305,8 @@ test("the secret portrait is fixed architecture rather than movable wall furnitu
   await expect.poll(async()=>page.evaluate(async()=>
     (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectCellarGate().blocked
   ),{timeout:15000}).toBe(false);
-});
-
-test("excavated corner joins block exterior rays on all four shop corners @ci-smoke",async({page})=>{
-  const cells:{x:number;z:number}[]=[];
-  for(const sx of [-1,1])for(const sz of [-1,1])
-    for(const x of [8,9])for(const z of [6,7])cells.push({x:sx*x,z:sz*z});
-  await openExcavatedFixture(page,1,cells);
-  await expect.poll(async()=>page.evaluate(async()=>
-    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectShopCornerRays()
-  ),{timeout:15000}).toEqual([true,true,true,true]);
-});
-
-test("bedroom masonry occludes the actual shelf blueprint ray @ci-smoke",async({page})=>{
-  await page.goto("./");
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  await page.locator("#build-shelf").click();
-  await expect(page.locator("#blueprint-panel")).toBeVisible();
-  const picked=await page.evaluate(async()=>
-    (await import("/Dungeon-Shop-Master/tests/scene.ts")).aimThroughBedroomWall());
-  expect(picked).toBe("bedroom-right-wall");
-  await expect(page.locator("#blueprint-panel .blueprint-status")).toContainText("cannot be mounted");
+  const door=await page.evaluate(async()=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectOpenPortraitFurniture());
+  expect(door?.angle).toBeCloseTo(-1.64,2);
+  expect(door?.collisions).toEqual([]);
 });

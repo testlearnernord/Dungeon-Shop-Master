@@ -3,8 +3,11 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
 import {WORLD_TICKS_PER_DAY,WORLD_TICKS_PER_GAME_MINUTE} from "./game/worldClock.ts";
 
-export const BED_X=0.8;
-export const BED_Z=-10.6;
+import {BEDROOM_DEFAULTS,getBedroomFurniture} from "./game/bedroomFurniture.ts";
+
+const defaultBed=getBedroomFurniture(BEDROOM_DEFAULTS,"bed");
+export const BED_X=defaultBed.x;
+export const BED_Z=defaultBed.z;
 export const BED_HOLD_MS=1500;
 export const BED_REACH=2.35;
 

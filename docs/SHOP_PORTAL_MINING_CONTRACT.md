@@ -45,3 +45,11 @@ Alpha v54 is the only supported campaign schema. Reject v53 and earlier explicit
 - Manual visual acceptance of texture repeat, corner geometry, label orientation and placement remains required.
 
 - Review follow-up: the first exposed shop end cap overlaps the original front/rear wall at all four corners without changing logical rock-face coordinates or the cellar. Recognized visible structural meshes occlude blueprint rays even when ordinary interaction picking is disabled. Browser regressions exercise both real rays.
+
+## Quality pass: wall lighting and secret passage (B02/B07)
+
+- `wallTorch.ts` provides one low-poly wall bracket, timber handle, iron cup, emissive flame and existing-count PointLight design in the shop, bedroom, cellar and stair corridor. No particles, extra lights or per-frame torch callbacks. Original decorative flames and unsupported globes are replaced; the independent bedside candle remains unchanged.
+- Side sconces are architectural modules that follow the first connected rock face in their authored row after topology changes. They are not yet player-movable furniture; that extension is separate from the visual/support correction. No new saved lighting state.
+- The full-size fixed portrait retains its actual hinge and door animation. `secretPassage.ts` owns the shared dimensions and conservative complete angular sweep plus stair landing clearance. New placement rejects obstructions through the same preview/commit validator; opening or closing an obstructed existing layout is refused with a specific furniture hint.
+- New games place the desk and chest along the front-left wall, the bed clear of the landing on the right, and the candle near the rear-right corner. Old authored coordinates remain loadable in v54, with no silent repositioning. Existing obstructed layouts need manual P relocation before the door can operate; this does not migrate or rewrite a campaign.
+- Focused contracts are integrated into the existing furniture/room unit suites and seven-case browser gate. Actual wall rays verify all seven mounts and the two side sconces on mined rock; the real portrait opens and reloads without intersecting furniture. Manual art/lighting acceptance remains required.

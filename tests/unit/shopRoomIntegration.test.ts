@@ -1,3 +1,4 @@
+import {sideWallTorchMount} from "../../src/game/wallTorchMount.ts";
 import {createStockedShopLayout as createShopLayout} from "./shopFixtures.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -78,4 +79,22 @@ test("corner rows are mineable and the fully opened wing has no old side-wall st
   assert(faces.some(f=>f.x===9.5&&f.z===7&&!f.mineCell));
   assert.equal(isValidShopRoomGeometry(room),true);
   assert.equal(excavateShopRoomCell(room,{x:8,z:8}).ok,false);
+});
+test("side fixtures follow the same connected rock boundary on both sides and floors",()=>{
+  for(const side of [-1,1] as const){
+    let room={...createShopRoomGeometry(),expansionTier:2};
+    const start=sideWallTorchMount(room,side,.8,0,0);
+    assert.deepEqual(start,{x:side*7.3,y:2.42,z:.8,nx:side===1?-1:1,nz:0});
+    for(const x of [8,9]){
+      const next=excavateShopRoomCell(room,{x:side*x,z:1});
+      assert(next.ok);
+      if(next.ok)room=next.room;
+    }
+    const next=sideWallTorchMount(room,side,.8,-4.4,-27);
+    assert.equal(next.x,side*9.3);
+    assert.equal(next.z,-26.2);
+    assert(Math.abs(next.y+1.98)<1e-8);
+    assert.equal(next.nx,start.nx);
+    assert.equal(sideWallTorchMount(room,side,2,0,0).x,start.x);
+  }
 });
