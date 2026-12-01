@@ -35,10 +35,22 @@ function load(key:string):Promise<HTMLImageElement|null>{
     const atlas=await loadAtlas(file);
     const symbol=atlas?.getElementById(symbolId);
     if(!symbol)return null;
-    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="'+
-      (symbol.getAttribute("viewBox")??(semantic?"0 0 24 24":"0 0 48 48"))+
-      '" fill="none" stroke-linecap="round" stroke-linejoin="round" color="#e5c785">'+
-      symbol.innerHTML+'</svg>';
+    // A standalone image must retain presentation attributes inherited
+    // from the original symbol, including currentColor stroke and fill.
+    const svgRoot=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    svgRoot.setAttribute("width","96");svgRoot.setAttribute("height","96");
+    svgRoot.setAttribute("viewBox",semantic?"0 0 24 24":"0 0 48 48");
+    svgRoot.setAttribute("fill","none");
+    svgRoot.setAttribute("stroke-linecap","round");
+    svgRoot.setAttribute("stroke-linejoin","round");
+    svgRoot.setAttribute("color","#e5c785");
+    for(const attr of Array.from(symbol.attributes)){
+      if(attr.name!=="id"&&attr.name!=="width"&&attr.name!=="height")
+        svgRoot.setAttribute(attr.name,attr.value);
+    }
+    for(const child of Array.from(symbol.childNodes))
+      svgRoot.appendChild(document.importNode(child,true));
+    const svg=new XMLSerializer().serializeToString(svgRoot);
     return decode("data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg));
   })().then(img=>{if(img)ready.set(key,img);return img;}).catch(()=>null);
   images.set(key,promise);return promise;
