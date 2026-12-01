@@ -194,8 +194,8 @@ test("bedroom dressing preserves the collision-safe alcove and interactable bed"
   });
   // Parenting a movable bed uses Babylon's float32 world matrix; exact
   // decimal equality is not a meaningful placement invariant.
-  expect(room.bed.x).toBeCloseTo(0.8,4);
-  expect(room.bed.z).toBeCloseTo(-10.6,4);
+  expect(room.bed.x).toBeCloseTo(1.75,4);
+  expect(room.bed.z).toBeCloseTo(-9.5,4);
   expect(room.bed).toMatchObject({collides:true,pickable:true,kind:"bed"});
   expect(room.entryClear).toBe(true);
   expect(room.entrancePiers).toBe(true);

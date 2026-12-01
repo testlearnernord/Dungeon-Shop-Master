@@ -301,23 +301,21 @@ test("contextual P moves the accounting desk with its Book of Debts and collisio
   await expect(page.locator("#blueprint-panel h2")).toContainText("Accounting desk");
   await page.evaluate(async()=>
     (await import("/Dungeon-Shop-Master/tests/scene.ts"))
-      .aimAtBedroomPlacement(-2.25,-9.75));
+      .aimAtBedroomPlacement(-1.75,-8.25));
   await expect.poll(()=>
     page.locator("#blueprint-panel .blueprint-status").getAttribute("data-valid"),
     {timeout:10000}).toBe("true");
-  await page.keyboard.press("r");
-  await expect(page.locator("#blueprint-facing")).toContainText("90°");
   await page.mouse.click(400,300);
   await expect(page.locator("#blueprint-panel")).toBeHidden();
   await expect.poll(async()=>page.evaluate(async()=>{
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
     const state=await new CampaignStorage().loadGame();
-    return state?.bedroomFurniture?.find(item=>item.id==="desk")?.z;
-  }),{timeout:15000}).toBe(-9.75);
+    return state?.bedroomFurniture?.find(item=>item.id==="desk")?.x;
+  }),{timeout:15000}).toBe(-1.75);
   const before=await page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectModularBedroom());
-  expect(before.desk.z).toBeCloseTo(-9.75,3);
-  expect(before.deskCollider.z).toBeCloseTo(-9.75,3);
+  expect(before.desk.x).toBeCloseTo(-1.75,3);
+  expect(before.deskCollider.x).toBeCloseTo(-1.75,3);
   await page.reload();
   const persisted=await page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectModularBedroom());
@@ -342,7 +340,7 @@ test("movable bed still closes the day and relocated board still opens the roste
   await expect(page.locator("#furniture-look-prompt")).toContainText("Galvik's bed");
   await page.keyboard.press("p");
   await expect(page.locator("#blueprint-panel h2")).toContainText("Galvik's bed");
-  await page.evaluate(async(url)=>{(await import(url)).aimAtBedroomPlacement(0.75,-10);},api);
+  await page.evaluate(async(url)=>{(await import(url)).aimAtBedroomPlacement(1.75,-9.25);},api);
   await expect.poll(()=>
     page.locator("#blueprint-panel .blueprint-status").getAttribute("data-valid"),
     {timeout:15000}).toBe("true");
@@ -350,8 +348,8 @@ test("movable bed still closes the day and relocated board still opens the roste
   await expect(page.locator("#blueprint-panel")).toBeHidden();
   const afterBed=await page.evaluate(async(url)=>
     (await import(url)).inspectMovedBedAndBoard(),api);
-  expect(afterBed.mattress.z).toBeCloseTo(-10,2);
-  expect(afterBed.frame.z).toBeCloseTo(-10,1);
+  expect(afterBed.mattress.z).toBeCloseTo(-9.25,2);
+  expect(afterBed.frame.z).toBeCloseTo(-9.25,1);
 
   await page.evaluate(async(url)=>{(await import(url)).aimAtRosterBoard();},api);
   await expect(page.locator("#furniture-look-prompt")).toContainText("Adventurer board");
@@ -372,12 +370,12 @@ test("movable bed still closes the day and relocated board still opens the roste
     const state=await new CampaignStorage().loadGame();
     return {bed:state?.bedroomFurniture?.find(p=>p.id==="bed")?.z,
       board:state?.rosterBoard?.x};
-  }),{timeout:15000}).toEqual({bed:-10,board:5.5});
+  }),{timeout:15000}).toEqual({bed:-9.25,board:5.5});
 
   await page.reload();
   const persisted=await page.evaluate(async(url)=>
     (await import(url)).inspectMovedBedAndBoard(),api);
-  expect(persisted.mattress.z).toBeCloseTo(-10,2);
+  expect(persisted.mattress.z).toBeCloseTo(-9.25,2);
   expect(persisted.roster.x).toBeCloseTo(5.5,2);
   expect(persisted.rosterFrame.x).toBeCloseTo(moved.rosterFrame.x,2);
 

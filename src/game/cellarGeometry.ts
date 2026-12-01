@@ -1,7 +1,4 @@
-import {PointLight} from "@babylonjs/core/Lights/pointLight";
-import {Color3} from "@babylonjs/core/Maths/math.color";
-import {Vector3} from "@babylonjs/core/Maths/math.vector";
-import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
+import {createWallTorch,createSideWallTorch} from "./wallTorch.ts";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import type {Mesh} from "@babylonjs/core/Meshes/mesh";
 import type {Scene} from "@babylonjs/core/scene";
@@ -79,20 +76,12 @@ export function buildCellarGeometry(scene:Scene,surfaces:DungeonSurfaces):void{
     CELLAR_ENTRY_X,1.38,-12.35);
   barrier.visibility=0;
   barrier.isPickable=false;
-  // Just enough local light to read the winding passage and the empty cellar.
-  for(const [index,z,y] of [[0,-15,-1],[1,-22,CELLAR_FLOOR_Y+2.8],
-    [2,-31,CELLAR_FLOOR_Y+2.8]] as const){
-    const lamp=new PointLight("cellar-torch-"+index,
-      new Vector3(index===0?CELLAR_ENTRY_X:6.5,y,z),scene);
-    lamp.diffuse=new Color3(1,.53,.22);
-    lamp.intensity=index===0?1.35:1.7;
-    lamp.range=11;
-    const flame=MeshBuilder.CreateSphere("cellar-flame-"+index,
-      {diameter:.18,segments:8},scene);
-    flame.position.copyFrom(lamp.position);
-    const material=new StandardMaterial("cellar-flame-mat-"+index,scene);
-    material.diffuseColor=new Color3(1,.56,.14);
-    material.emissiveColor=new Color3(.8,.38,.08);
-    flame.material=material;flame.isPickable=false;
-  }
+  // Actual masonry mounts: the stair sconce is attached to the right
+  // wall above the sloping rail; cellar sconces follow excavated rock.
+  createWallTorch(scene,{light:"cellar-torch-0",flame:"cellar-flame-0",bracket:"cellar-torch-bracket-0"},
+    {x:CELLAR_ENTRY_X+1.16-.175,y:.75,z:-15,nx:-1,nz:0},1.35,11);
+  for(const [index,z] of [[1,-22],[2,-31]] as const)
+    createSideWallTorch(scene,{light:"cellar-torch-"+index,flame:"cellar-flame-"+index,
+      bracket:"cellar-torch-bracket-"+index},"cellar",1,z-CELLAR_ORIGIN_Z,
+      CELLAR_FLOOR_Y,CELLAR_ORIGIN_Z,1.7,11);
 }

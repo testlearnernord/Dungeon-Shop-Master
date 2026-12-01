@@ -1,4 +1,5 @@
 import {furnitureBounds,furnitureBoundsOverlap,furnitureTouchesActor} from "./furnitureRegistry.ts";
+import {secretPassagePlacementProblem} from "./secretPassage.ts";
 /** Galvik's private-room furniture uses the shared furniture geometry while
  * retaining room-specific doorway and bed-access rules. */
 export type BedroomFurnitureId="desk"|"chest"|"candle"|"bed";
@@ -9,11 +10,20 @@ export interface BedroomFurniturePlacement{
   readonly rotation:0|1|2|3;
 }
 export type BedroomFurnitureLayout=readonly BedroomFurniturePlacement[];
-export const BEDROOM_DEFAULTS:BedroomFurnitureLayout=[
+/** Original authored mesh anchors and valid off-grid saved positions. */
+export const BEDROOM_AUTHORED_ANCHORS:BedroomFurnitureLayout=[
   {id:"desk",x:-2.27,z:-9.08,rotation:0},
   {id:"chest",x:-2.15,z:-11.3,rotation:0},
   {id:"candle",x:2.25,z:-10.95,rotation:0},
   {id:"bed",x:0.8,z:-10.6,rotation:0},
+] as const;
+/** Clear the full portrait sweep and the stair landing on new campaigns.
+ * Meshes are still authored at the original anchors and moved as modules. */
+export const BEDROOM_DEFAULTS:BedroomFurnitureLayout=[
+  {id:"desk",x:-2.25,z:-8.25,rotation:0},
+  {id:"chest",x:-2.25,z:-9.25,rotation:0},
+  {id:"candle",x:2.25,z:-11.5,rotation:0},
+  {id:"bed",x:1.75,z:-9.5,rotation:0},
 ] as const;
 
 export function createBedroomFurnitureLayout():BedroomFurnitureLayout{
@@ -63,7 +73,7 @@ export function bedroomFurnitureProblem(layout:BedroomFurnitureLayout):string|nu
     if(!Number.isFinite(p.x)||!Number.isFinite(p.z)||
        !Number.isInteger(p.rotation)||p.rotation<0||p.rotation>3)
       return "Invalid bedroom furniture coordinates or rotation.";
-    const original=BEDROOM_DEFAULTS.find(entry=>entry.id===p.id)!;
+    const original=BEDROOM_AUTHORED_ANCHORS.find(entry=>entry.id===p.id)!;
     const unchanged=p.x===original.x&&p.z===original.z;
     if(!unchanged&&(!quarter(p.x)||!quarter(p.z)))
       return "Use 0.25m grid positions for bedroom furniture.";
@@ -93,6 +103,13 @@ export function bedroomFurnitureOverlapsActor(
      !Number.isFinite(actor.radius)||actor.radius<0)return false;
   return furnitureTouchesActor(placement,actor);
 }
+export function bedroomSecretPassageProblem(layout:BedroomFurnitureLayout):string|null{
+  for(const p of layout){
+    const problem=secretPassagePlacementProblem(bounds(p));
+    if(problem)return problem+" Move the "+p.id+" first.";
+  }
+  return null;
+}
 export function replaceBedroomFurniture(
   layout:BedroomFurnitureLayout,placement:BedroomFurniturePlacement,
 ):{layout:BedroomFurnitureLayout;message:string}{
@@ -106,7 +123,7 @@ export function replaceBedroomFurniture(
   const next=current.some(p=>p.id===placement.id)
     ?current.map(p=>p.id===placement.id?{...placement}:p)
     :[...current,{...placement}];
-  const problem=bedroomFurnitureProblem(next);
+  const problem=bedroomFurnitureProblem(next)??secretPassagePlacementProblem(bounds(placement));
   return problem?{layout:current,message:problem}:
     {layout:next,message:"Bedroom furniture placed."};
 }
