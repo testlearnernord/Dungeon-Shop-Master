@@ -270,4 +270,5 @@ body.dungeon-active:not(.arena-active) #game #music-panel{
 .dungeon-hero-portrait-level{position:absolute;bottom:1px;right:1px;border-radius:3px;
   padding:0 3px;color:#f5e1b4;background:#101817e8;font:bold 10px/14px system-ui}
 body.dungeon-active #world-hero-card{top:var(--world-hero-dungeon-top,180px)}
+body.dungeon-active #world-hero-card>.hero-card{max-height:calc(100dvh - var(--world-hero-dungeon-top,180px) - 12px)}
 @media(max-width:600px){#dungeon-hero-strip{max-width:85vw}}

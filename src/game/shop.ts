@@ -7,6 +7,7 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import { ITEMS, isShelfGood, type ItemId, type Slot } from "./economy.ts";
+import {canvasItemIcon} from "../canvasSpriteIcons.ts";
 import { cloneShopStockModel, getShopStockTemplates } from "./shopStockAssets.ts";
 import { GameStore } from "./gameStore";
 import { getDungeonSurfaces } from "./dungeonSurfaces";
@@ -222,29 +223,19 @@ export class Shop {
     note.isPickable=false;note.checkCollisions=false;
     note.metadata={kind:"shelf-assignment-note",slotId:slot.id,itemId:slot.itemId};
     const texture=new DynamicTexture(slot.id+"-assignment-paper",{width:512,height:192},this.scene,false);
-    const ctx=texture.getContext();
-    ctx.fillStyle="#d9c38b";ctx.fillRect(0,0,512,192);
-    ctx.strokeStyle="#9f8355";ctx.lineWidth=7;ctx.strokeRect(4,4,504,184);
-    ctx.fillStyle="#4a3220";ctx.font="bold 38px Georgia";
-    const centerText=(text:string,y:number)=>ctx.fillText(text,(512-ctx.measureText(text).width)/2,y);
-    centerText("•  "+(slot.index+1)+"  •",48);
-    const words=item.name.split(" ");
-    let font=56;ctx.font="bold "+font+"px Georgia";
-    let lines:string[]=[item.name];
-    if(ctx.measureText(item.name).width>470&&words.length>1){
-      let split=1,best=Infinity;
-      for(let i=1;i<words.length;i++){
-        const a=words.slice(0,i).join(" "),b=words.slice(i).join(" ");
-        const width=Math.max(ctx.measureText(a).width,ctx.measureText(b).width);
-        if(width<best){best=width;split=i;}
-      }
-      lines=[words.slice(0,split).join(" "),words.slice(split).join(" ")];
-    }
-    while(lines.some(line=>ctx.measureText(line).width>470)&&font>24){
-      font-=2;ctx.font="bold "+font+"px Georgia";
-    }
-    for(let i=0;i<lines.length;i++)centerText(lines[i],lines.length===1?127:108+i*57);
-    texture.update();
+    const ctx=texture.getContext() as unknown as CanvasRenderingContext2D;
+    const paint=(image:HTMLImageElement|null)=>{
+      if(note.isDisposed())return;
+      ctx.fillStyle="#d9c38b";ctx.fillRect(0,0,512,192);
+      ctx.strokeStyle="#9f8355";ctx.lineWidth=7;ctx.strokeRect(4,4,504,184);
+      ctx.fillStyle="#4a3220";ctx.font="bold 72px Georgia";ctx.textAlign="center";
+      ctx.fillText(String(slot.index+1),73,120);
+      ctx.strokeStyle="#9f8355";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(132,22);ctx.lineTo(132,170);ctx.stroke();
+      if(image)ctx.drawImage(image,238,12,168,168);
+      else{ctx.font="bold 40px Georgia";ctx.fillText(item.name,322,110,350);}
+      texture.update();
+    };
+    paint(null);void canvasItemIcon(slot.itemId).then(paint);
     const material=new StandardMaterial(slot.id+"-assignment-material",this.scene);
     material.diffuseTexture=texture;material.emissiveColor=new Color3(.36,.30,.18);
     material.specularColor=Color3.Black();material.backFaceCulling=true;

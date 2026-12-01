@@ -36,6 +36,8 @@ import {GhoulMapInstances,type GhoulMapSite}
 import {dungeonPreviewExplanation} from "./dungeonIntentPreview.ts";
 import {liveHeroCard,recordedHeroCard} from "./heroCardView.ts";
 import {renderHeroCard,renderHeroPortrait} from "../heroCard.ts";
+import {createFloatingRewardFeedback} from "./floatingRewardFeedback.ts";
+import type {WorldFeedEntry} from "./worldFeedProjection.ts";
 import {hoverHeroId,hideHeroHover,inspectHeroId,closeInspectedHero} from "../worldHeroCards.ts";
 import {minimapPointFromClient,isKnownMinimapCell}
   from "./dungeonMinimapNavigation.ts";
@@ -70,6 +72,7 @@ const isInteractiveTarget=(target:EventTarget|null):boolean=>
  */
 export class DungeonViewer {
   private scene: Scene | null = null;
+  private rewardFeedback:ReturnType<typeof createFloatingRewardFeedback>|null=null;
   private camera: UniversalCamera | null = null;
   private layout: DungeonLayout | null = null;
   private roomThemes:ReadonlyMap<number,DungeonRoomTheme>=new Map();
@@ -476,8 +479,11 @@ export class DungeonViewer {
   private alignHudPanels():void {
     if(this.panel.hidden)return;
     const bottom=this.toolbar.getBoundingClientRect().bottom;
-    if(bottom>0)this.panel.style.setProperty(
-      "--dungeon-panels-top",Math.ceil(bottom+12)+"px");
+    if(bottom>0){
+      const top=Math.ceil(bottom+12)+"px";
+      this.panel.style.setProperty("--dungeon-panels-top",top);
+      document.body.style.setProperty("--world-hero-dungeon-top",top);
+    }
   }
 
   open(initialReplayId?:string,entryFloor:SpatialDungeonFloor=1): void {
@@ -696,6 +702,7 @@ export class DungeonViewer {
     this.liveCombatPanel.hidden=true;
     this.scene?.dispose();
     this.scene = null;
+    this.rewardFeedback=null;
     this.camera = null;
     this.layout = null;
     this.landmarks = [];
@@ -827,6 +834,7 @@ export class DungeonViewer {
     this.scene?.dispose();
     const scene = new Scene(this.engine);
     this.scene = scene;
+    this.rewardFeedback=createFloatingRewardFeedback(scene);
     scene.clearColor = new Color4(0.025,0.033,0.030,1);
     const camera = new UniversalCamera("dungeon-camera",
       new Vector3(0,66,-22), scene);
@@ -1238,7 +1246,23 @@ export class DungeonViewer {
     this.heroDetailValues.replaceChildren(card);
   }
 
+  /** Existing committed World Echo stream, not another event scanner. */
+  showWorldRewards(entries:readonly WorldFeedEntry[]):void{
+    if(!this.active||this.liveFloor===null||!this.layout||!this.rewardFeedback)return;
+    const slots=new Map<string,number>();
+    for(const entry of entries)for(const reward of entry.rewards??[]){
+      if(reward.floor!==this.liveFloor)continue;
+      const at=getWorld(this.layout,{x:reward.x,z:reward.z});
+      const tile=reward.x+":"+reward.z;
+      const index=slots.get(tile)??0;slots.set(tile,index+1);
+      const name=this.store.state.adventurers.find(h=>h.id===reward.heroId)?.name??"Hero";
+      const label=name+" · "+(entry.category==="treasure"?"LOOT":"VICTORY");
+      this.rewardFeedback.show(new Vector3(at.x+(index%2)*1.5,2.4+index*.8,at.z-index*.7),label,reward.tokens);
+    }
+  }
+
   private clearHeroStrip():void{
+    this.rewardFeedback?.clear();
     if(this.stripInspectedHero)closeInspectedHero(this.stripInspectedHero);
     this.stripInspectedHero=null;this.stripSignature="";
     this.heroStrip.hidden=true;this.heroStrip.replaceChildren();

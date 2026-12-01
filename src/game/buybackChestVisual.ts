@@ -1,4 +1,5 @@
 import {Color3} from "@babylonjs/core/Maths/math.color";
+import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
@@ -7,10 +8,10 @@ import {DynamicTexture} from "@babylonjs/core/Materials/Textures/dynamicTexture"
 import type {Scene} from "@babylonjs/core/scene";
 import type {GameStore} from "./gameStore.ts";
 import {BUYBACK_CHEST as C,buybackPose, buybackDock} from "./buybackChestPlacement.ts";
-import {ITEMS} from "./economy.ts";
-import {SURVEYOR_PLAN_NAME} from "./dungeonDiscovery.ts";
+import {createFloatingRewardFeedback} from "./floatingRewardFeedback.ts";
+import {buybackRewardTokens} from "./rewardTokens.ts";
 
-export function createBuybackChest(scene:Scene,store:GameStore){
+export function createBuybackChest(scene:Scene,store:GameStore,canPresent:()=>boolean=()=>true){
   const root=new TransformNode("recovered-goods-root",scene);
   let pose=buybackPose(store.state.shopLayout);
   root.position.set(pose.x,0,pose.z);root.rotation.y=pose.rotation*Math.PI/2;
@@ -64,35 +65,26 @@ export function createBuybackChest(scene:Scene,store:GameStore){
   mesh.metadata={kind:"buyback-chest"};
   let prior=store.state.buybackChestOpen,seen=store.state.events;
   hinge.rotation.x=prior?-Math.PI*.57:0;paint();
-  const bubble=MeshBuilder.CreatePlane("buyback-receipt",{width:2.55,height:.72},scene);
-  bubble.position.set(pose.x,1.8,pose.z+.25);bubble.billboardMode=Mesh.BILLBOARDMODE_ALL;bubble.isPickable=false;bubble.setEnabled(false);
-  const bt=new DynamicTexture("buyback-receipt-text",{width:1024,height:288},scene,false);
-  bt.hasAlpha=true;const bm=mat("receipt","#ffffff");bm.diffuseTexture=bt;bm.useAlphaFromDiffuseTexture=true;bm.disableLighting=true;bm.emissiveColor=Color3.White();bubble.material=bm;
-  let remaining=0;
+  const feedback=createFloatingRewardFeedback(scene);
   store.subscribe(()=>{
     const state=store.state;
     const next=buybackPose(state.shopLayout);
     if(next!==pose){pose=next;root.position.set(pose.x,0,pose.z);root.rotation.y=pose.rotation*Math.PI/2;
-      const dock=buybackDock(state.shopLayout);bubble.position.x=(pose.x+dock.x)/2;bubble.position.z=(pose.z+dock.z)/2;}
+      feedback.clear();}
     if(prior!==state.buybackChestOpen){prior=state.buybackChestOpen;paint();}
     if(state.events===seen)return;
     const old=seen;seen=state.events;
     if(state.events.length<=old.length||state.events[old.length-1]?.id!==old.at(-1)?.id)return;
     const sales=state.events.slice(old.length).filter(e=>e.type==="hero-buyback"||e.type==="discovery-buyback");
     if(!sales.length)return;
-    const counts=new Map<string,number>();
-    for(const e of sales)if(e.itemId)counts.set(e.itemId,(counts.get(e.itemId)??0)+(e.quantity??1));
-    const ctx=bt.getContext() as unknown as CanvasRenderingContext2D;ctx.clearRect(0,0,1024,288);ctx.fillStyle="#16201f";ctx.fillRect(0,0,1024,288);
-    ctx.textAlign="center";ctx.font="bold 43px sans-serif";ctx.fillStyle="#e8c687";
-    ctx.fillText("−"+sales.reduce((v,e)=>v+(e.cost??0),0)+"g  ·  RECOVERED GOODS",512,55);
-    ctx.fillStyle="#b4e0b8";ctx.font="bold 43px sans-serif";let y=116;
-    if(sales.some(e=>e.type==="discovery-buyback")){ctx.fillText("+"+SURVEYOR_PLAN_NAME,512,y);y+=57;}
-    for(const [id,count] of counts){ctx.fillText("+"+count+" "+ITEMS.find(i=>i.id===id)?.name,512,y);y+=57;}
-    bt.update();remaining=4;bubble.setEnabled(true);
+    if(!canPresent()||document.hidden)return;
+    const dock=buybackDock(state.shopLayout);
+    const tokens=buybackRewardTokens(sales);
+    feedback.show(new Vector3(dock.x,2.4,dock.z),"HERO SOLD · RECOVERED GOODS",tokens);
   });
   return {mesh,update(dt:number){
     const target=prior?-Math.PI*.57:0;
     hinge.rotation.x+=(target-hinge.rotation.x)*Math.min(1,dt*9);
-    if(remaining>0){remaining-=dt;bubble.position.y=1.8+(4-remaining)*.13;if(remaining<=0)bubble.setEnabled(false);}
+
   }};
 }
