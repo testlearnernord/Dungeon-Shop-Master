@@ -831,7 +831,7 @@ function validateLivePlans(
   const roster=array(state.adventurers,"payload.adventurers") as RecordValue[];
   for(const [index,raw] of rawPlans.entries()){
     const path="payload.liveDungeon.plans["+index+"]";
-    const plan=object(raw,path,["heroId","floor","goal","action","updatedTick"],["threatMemory"]);
+    const plan=object(raw,path,["heroId","floor","goal","action","updatedTick"],["threatMemory","depthWithdrawal"]);
     const id=text(plan.heroId,path+".heroId");
     unique(id,ids,path+".heroId");
     choice(plan.floor,[1,2,3,4,5,6,7,8,9],path+".floor");
@@ -840,6 +840,16 @@ function validateLivePlans(
       path+".goal");
     choice(plan.action,["stay","ascend","descend","shop"],path+".action");
     integer(plan.updatedTick,path+".updatedTick",0,clockTick);
+    if(plan.depthWithdrawal!==undefined){
+      const retreat=object(plan.depthWithdrawal,path+".depthWithdrawal",
+        ["fromFloor","atTick","health","readiness"]);
+      const from=integer(retreat.fromFloor,path+".depthWithdrawal.fromFloor",2,9);
+      if(from!==(plan.floor as number)+1||plan.goal!=="caution"||plan.action!=="stay")
+        fail(path+".depthWithdrawal","must record the adjacent voluntary upper-floor reconsideration");
+      integer(retreat.atTick,path+".depthWithdrawal.atTick",0,plan.updatedTick as number);
+      validNumber(retreat.health,path+".depthWithdrawal.health",1,10000);
+      integer(retreat.readiness,path+".depthWithdrawal.readiness",1,100000);
+    }
     if(plan.threatMemory!==undefined){
       const m=object(plan.threatMemory,path+".threatMemory",["monsterId","x","z","seenTick"]);
       const map=generateExpeditionLayout(state.seed as number,plan.floor as number);

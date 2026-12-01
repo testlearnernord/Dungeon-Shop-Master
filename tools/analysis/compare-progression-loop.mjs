@@ -20,6 +20,10 @@ function summarize(r){
     combatDeaths:total(Object.fromEntries(Object.entries(e.byRole).map(([role,v])=>[role,v.deaths]))),
     stairCrossings:p.crossingStability.participantCrossings,
     rapidStairReversals:total(p.crossingStability.rapidReversals),
+    stairReversalExamples:p.crossingStability.rapidReversalExamples?.slice(0,4)??[],
+    withdrawalDecisions:Object.values(p.depthDecisions).reduce((n,rows)=>
+      n+Object.entries(rows).filter(([key])=>key.endsWith(":recent-depth-withdrawal"))
+        .reduce((sum,[,count])=>sum+count,0),0),
     movement:{eligibleIntervals:l.eligibleIntervals,adjacentMoves:l.adjacentMoves,
       stationaryIntervals:l.stationaryIntervals,newVisitedIntervals:l.newVisitedIntervals,
       reversals:l.reversals,repeatedReversals:l.repeatedReversals,

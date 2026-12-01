@@ -15,6 +15,7 @@ import {recordFallenHeroes,recoverFallenAt,REMAINS_LOOT_TICKS} from "./fallenHer
 import {chooseLiveHeroDungeonDecision,selectKnownResourceSite,carriedDungeonFindCount,
   salvageReturnThreshold,isBossExpeditionCandidate,isBossExpeditionParty,
   needsHealthResupply,unresolvedRecoveryPlan,canRiskOrdinaryDescent,
+  ordinaryExpeditionReadiness,awaitingDepthReassessment,type DepthWithdrawal,
   type HeroDungeonDecision,type DungeonDecisionReason} from "./dungeonDecisions.ts";
 import {choosePersistentDungeonParty,chooseBossRendezvous,negotiatePartyFloorDecisions,
   settlePersistentDungeonParties,temporaryPartyChanges,
@@ -119,6 +120,7 @@ export interface LiveDungeonPlan {
   readonly action:HeroDungeonDecision["action"];
   readonly updatedTick:number;
   readonly threatMemory?:DungeonThreatMemory;
+  readonly depthWithdrawal?:DepthWithdrawal;
 }
 export interface LiveDungeonState {
   readonly enabled:boolean;
@@ -253,6 +255,8 @@ function recordLivePlan(
     heroId:hero.id,floor:hero.floor as SpatialDungeonFloor,
     goal:decision.goal,action:decision.action,updatedTick:tick,
     ...(previous?.floor===hero.floor&&previous.threatMemory?{threatMemory:previous.threatMemory}:{}),
+    ...(previous?.floor===hero.floor&&previous.depthWithdrawal&&
+      decision.goal==="caution"&&decision.action==="stay"?{depthWithdrawal:previous.depthWithdrawal}:{}),
   });
   return changed;
 }
@@ -425,9 +429,14 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
         // supply use or injury. Reuse the same current readiness decision
         // before committing the ordinary physical crossing.
         if(floor<9&&priorPlan.action==="descend"&&
-          crossing.some(member=>!canRiskOrdinaryDescent(member))){
-          for(const member of crossing)
-            if(!canRiskOrdinaryDescent(member))plans.delete(member.id);
+          crossing.some(member=>!canRiskOrdinaryDescent(member)||
+            awaitingDepthReassessment(member,plans.get(member.id)?.depthWithdrawal,tick))){
+          for(const member of crossing){
+            const plan=plans.get(member.id);
+            if(awaitingDepthReassessment(member,plan?.depthWithdrawal,tick))
+              recordLivePlan(plans,member,{goal:"caution",action:"stay"},tick);
+            else if(!canRiskOrdinaryDescent(member))plans.delete(member.id);
+          }
           processed.add(hero.id);
           continue;
         }
@@ -488,8 +497,8 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           continue;
         }
         diagnostic?.({stage:"depth-crossing",day,tick,floor,heroId:hero.id,
-          memberIds:crossing.map(member=>member.id),action:priorPlan.action,
-          checks:{accepted:true,partyTogether:crossing.length>1,
+          memberIds:crossing.map(member=>member.id),action:priorPlan.action,goal:priorPlan.goal,
+          checks:{accepted:true,rememberedThreat:!!priorPlan.threatMemory,partyTogether:crossing.length>1,
             fullParty:!priorParty||crossing.length===participants.length}});
         const destinationLayout=generateExpeditionLayout(state.seed,nextFloor);
         const arrival=priorPlan.action==="ascend"
@@ -510,7 +519,15 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           const wasCautious=plans.get(member.id)?.goal==="caution";
           plans.delete(member.id);
           const caution=wasCautious?unresolvedRecoveryPlan(arrivedHero):null;
-          if(caution)recordLivePlan(plans,arrivedHero,caution,tick);
+          if(priorPlan.action==="ascend"){
+            // Do not copy lower-floor coordinates into the upper floor.
+            // Retain the strategic fact that this hero just withdrew.
+            const decision=caution??{goal:"caution" as const,action:"stay" as const};
+            recordLivePlan(plans,arrivedHero,decision,tick);
+            if(decision.action==="stay")plans.set(member.id,{...plans.get(member.id)!,
+              depthWithdrawal:{fromFloor:floor,atTick:tick,health:arrivedHero.health,
+                readiness:ordinaryExpeditionReadiness(arrivedHero)}});
+          }else if(caution)recordLivePlan(plans,arrivedHero,caution,tick);
           processed.add(member.id);
           stepCounts.set(member.id,{heroId:member.id,
             steps:(stepCounts.get(member.id)?.steps??0)+1,finished:false});
@@ -794,9 +811,13 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       const wantsTravel=returns.some(r=>r.heroId===id&&r.phase==="backtrack")||
         (decision?.action==="ascend"&&floor>1&&floor<=9)||
         (decision?.action==="descend"&&floor<10);
+      // Exhausting an upper floor while deliberately reconsidering a
+      // retreat must not freeze the explorer until dawn. Revisit the
+      // normal decision on scheduled ticks, without fabricating activity.
+      const reconsidering=awaitingDepthReassessment(committedHero,plans.get(id)?.depthWithdrawal,tick);
       const stopped=committedHero.status==="dead"||
         committedHero.status==="traveling"||
-        (individual.replay.outcome!=="exploring"&&!wantsTravel);
+        (individual.replay.outcome!=="exploring"&&!wantsTravel&&!reconsidering);
       stepCounts.set(id,{heroId:id,steps:count,finished:stopped});
       if(important||stopped||planChanged){
         // The merchant knows that the magic life-signature changed, but not
@@ -1176,7 +1197,8 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
         plans.get(id)?.action==="ascend"||plans.get(id)?.action==="descend";
       counts.set(id,{heroId:id,steps:counts.get(id)?.steps??1,
         finished:tick.adventurer.health===0||
-          (tick.replay.outcome!=="exploring"&&!moving)});
+          (tick.replay.outcome!=="exploring"&&!moving&&
+            !awaitingDepthReassessment(tick.adventurer,plans.get(id)?.depthWithdrawal,state.worldClock.tick))});
       activities.push({
         id:"day-"+state.day+":"+id+":dungeon-live:"+state.worldClock.tick,
         day:state.day,worldTick:state.worldClock.tick,type:"dungeon-live",
