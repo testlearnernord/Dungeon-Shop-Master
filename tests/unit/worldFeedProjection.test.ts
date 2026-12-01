@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import {dungeonRewardTokens,buybackRewardTokens} from "../../src/game/rewardTokens.ts";
 import {createGameState,type WorldEvent} from "../../src/game/gameState.ts";
 import {initialWorldFeedCritical,projectWorldFeedChanges}
   from "../../src/game/worldFeedProjection.ts";
@@ -383,4 +384,24 @@ test("same-day party reformation produces a second missed echo, not a duplicate 
   assert.deepEqual(collection.observe(second).entries,[]);
   const recap=capture.finish(28800,true)!;
   assert.deepEqual(recap.echoes.map(e=>e.observedTick),[200,600]);
+});
+
+test("reward pictograms show true acquired equipment, supplies and currency, not an old weapon moved into finds",()=>{
+  const before=createGameState(),h=before.adventurers[0];
+  const equipped={...h,equipment:{weapon:"Iron Sword",armor:null}};
+  const prior={...before,adventurers:before.adventurers.map(hero=>hero.id===h.id?equipped:hero)};
+  const next={...equipped,equipment:{weapon:"Forged Sword & Shield",armor:"Leather Vest"},
+    inventory:{...equipped.inventory,healing:2,finds:{"iron-sword":1,coal:3}},gold:h.gold+12};
+  const after={...prior,adventurers:prior.adventurers.map(hero=>hero.id===h.id?next:hero)};
+  const tokens=dungeonRewardTokens(prior,after,h.id);
+  assert(tokens.some(t=>t.kind==="item"&&t.itemId==="forged-sword-shield"&&t.amount===1));
+  assert(tokens.some(t=>t.kind==="item"&&t.itemId==="leather-vest"&&t.amount===1));
+  assert(tokens.some(t=>t.kind==="item"&&t.itemId==="healing-herb"&&t.amount===2));
+  assert(!tokens.some(t=>t.kind==="item"&&t.itemId==="iron-sword"));
+  assert(tokens.some(t=>t.kind==="gold"&&t.amount===12));
+  assert.deepEqual(dungeonRewardTokens(after,after,h.id),[]);
+  assert.deepEqual(buybackRewardTokens([
+    {id:"r1",day:1,type:"hero-buyback",message:"receipt",itemId:"iron-ore",quantity:3,cost:12},
+    {id:"r2",day:1,type:"hero-buyback",message:"receipt",itemId:"coal",quantity:2,cost:11}
+  ]),[{kind:"item",itemId:"iron-ore",amount:-3},{kind:"gold",amount:23},{kind:"item",itemId:"coal",amount:-2}]);
 });

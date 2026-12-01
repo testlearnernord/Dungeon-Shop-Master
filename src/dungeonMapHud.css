@@ -250,3 +250,25 @@ body.dungeon-active:not(.arena-active) #game #music-panel{
   max-width:100%;
   aspect-ratio:1;
 }
+
+/* LIVE portraits: a scrollable, stable strip independent of text locators. */
+#dungeon-hero-strip{display:flex;align-items:center;gap:6px;max-width:min(760px,85vw);
+  overflow-x:auto;padding:5px 2px 6px;margin-top:8px;pointer-events:auto;
+  scrollbar-width:thin;overscroll-behavior-x:contain;color:#b7c8b7;font:11px system-ui}
+#dungeon-hero-strip[hidden]{display:none}
+#dungeon-hero-strip .dungeon-hero-portrait-button{position:relative;flex:none;
+  width:47px;height:47px;display:grid;place-items:center;padding:2px;
+  border:1px solid #736d56;border-radius:9px;background:#1a2928;cursor:pointer}
+#dungeon-hero-strip .hero-card-portrait.roster-portrait{
+  flex:none;width:39px;height:39px;border:0;border-radius:50%;
+  box-shadow:none;background-repeat:no-repeat;display:block}
+#dungeon-hero-strip button[data-role="tank"]{border-color:#8baec8}
+#dungeon-hero-strip button[data-role="healer"]{border-color:#8abf9c}
+#dungeon-hero-strip button[data-combat="true"]{border-bottom:3px solid #d99066}
+#dungeon-hero-strip button[aria-pressed="true"]{outline:2px solid #e8c986;outline-offset:-1px}
+#dungeon-hero-strip button:focus-visible{outline:2px solid #fff3cc;outline-offset:-1px}
+.dungeon-hero-portrait-level{position:absolute;bottom:1px;right:1px;border-radius:3px;
+  padding:0 3px;color:#f5e1b4;background:#101817e8;font:bold 10px/14px system-ui}
+body.dungeon-active #world-hero-card{top:var(--world-hero-dungeon-top,180px)}
+body.dungeon-active #world-hero-card>.hero-card{max-height:calc(100dvh - var(--world-hero-dungeon-top,180px) - 12px)}
+@media(max-width:600px){#dungeon-hero-strip{max-width:85vw}}

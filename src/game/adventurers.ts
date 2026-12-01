@@ -1,6 +1,7 @@
 import { SeededRandom } from "./random.ts";
 import { ECONOMY, ITEMS,type ItemId } from "./economy.ts";
 import {heroProgression} from "./heroProgression.ts";
+import {HERO_FIRST_NAMES} from "./heroIdentity.ts";
 import type { WorldEvent } from "./gameState.ts";
 
 export type AdventurerRole = "tank" | "DPS" | "healer";
@@ -46,7 +47,7 @@ export interface AdventurerState {
   readonly lastShopExitTick?:number;
 }
 
-const names = ["Ada", "Bram", "Cora", "Dain", "Eira", "Finn", "Gwen", "Hale", "Iris", "Joss"];
+const names = HERO_FIRST_NAMES;
 const surnames = ["Flint", "Moss", "Reed", "Vale", "Ash", "Stone"];
 const roles: readonly AdventurerRole[] = ["tank", "DPS", "healer"];
 

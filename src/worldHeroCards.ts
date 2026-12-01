@@ -18,6 +18,9 @@ export function inspectHeroCard(view:HeroCardView):boolean{
 export function inspectHeroId(heroId:string):boolean{
   return currentHeroCards?.open(heroId)??false;
 }
+export function closeInspectedHero(heroId:string):void{
+  currentHeroCards?.closeIfHero(heroId);
+}
 export function hoverHeroId(heroId:string,x:number,y:number):void{
   currentHeroCards?.showMini(heroId,x,y);
 }
@@ -92,6 +95,9 @@ export class WorldHeroCards {
       this.onVisibilityChange?.(true);
       close.focus({preventScroll:true});
     }else if(closeHadFocus)close.focus({preventScroll:true});
+  }
+  closeIfHero(heroId:string):void{
+    if(this.current===heroId||this.snapshot?.id===heroId)this.close();
   }
   close():void{
     if(this.host.hidden)return;

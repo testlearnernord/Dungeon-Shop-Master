@@ -1,5 +1,5 @@
 import type {GameState,WorldEvent} from "./gameState.ts";
-import {ITEMS,type ItemId} from "./economy.ts";
+import {dungeonRewardTokens,mergeRewardTokens,rewardTokenName,type RewardToken} from "./rewardTokens.ts";
 
 /** The ONE global world feed reads committed events and actual state deltas.
  * This is not an alternate world clock, loot generator or party simulator. */
@@ -25,6 +25,12 @@ export interface WorldFeedEntry{
   readonly title:string;
   readonly detail:string;
   readonly target:WorldFeedTarget;
+  readonly rewards?:readonly FloorRewardFeedback[];
+}
+
+export interface FloorRewardFeedback{
+  readonly heroId:string;readonly floor:number;readonly x:number;readonly z:number;
+  readonly tokens:readonly RewardToken[];
 }
 
 const heroName=(state:GameState,id:string)=>
@@ -74,34 +80,20 @@ function observedFloorTarget(state:GameState,heroId:string):WorldFeedTarget{
     {kind:"floor-site",floor:hero.floor,x:progress.x,z:progress.z,heroId}:
     {kind:"hero",heroId};
 }
-const itemName=(id:ItemId)=>ITEMS.find(item=>item.id===id)?.name??id;
-const plural=(quantity:number,label:string)=>
-  quantity+" "+label;
-
-/** Exact physical loot is reconstructed from the same committed before and
- * after inventory snapshots. Equipped Sword/Vest are also real chest finds,
- * even though those gear slots bypass inventory.finds. */
-function newDungeonLoot(
-  before:GameState,after:GameState,memberIds:readonly string[],
-):{items:string;gold:number}{
-  const amounts=new Map<ItemId,number>();
-  let gold=0;
-  for(const id of memberIds){
-    const prior=findHero(before,id),next=findHero(after,id);
-    if(!prior||!next)continue;
-    gold+=Math.max(0,next.gold-prior.gold);
-    for(const item of ITEMS){
-      const gained=Math.max(0,(next.inventory.finds?.[item.id]??0)-
-        (prior.inventory.finds?.[item.id]??0));
-      if(gained)amounts.set(item.id,(amounts.get(item.id)??0)+gained);
-    }
-    if(!prior.equipment.weapon&&next.equipment.weapon==="Iron Sword")
-      amounts.set("iron-sword",(amounts.get("iron-sword")??0)+1);
-    if(!prior.equipment.armor&&next.equipment.armor==="Leather Vest")
-      amounts.set("leather-vest",(amounts.get("leather-vest")??0)+1);
-  }
-  return {items:[...amounts].map(([id,quantity])=>
-    plural(quantity,itemName(id))).join(" · "),gold};
+/** One typed ownership-delta projection powers both the existing World
+ * Echo detail and the transient world-space reward icons. */
+function newDungeonLoot(before:GameState,after:GameState,memberIds:readonly string[]){
+  const tokens=mergeRewardTokens(memberIds.flatMap(id=>dungeonRewardTokens(before,after,id)));
+  return {items:tokens.filter(t=>t.kind!=="gold").map(t=>t.amount+" "+rewardTokenName(t)).join(" · "),
+    gold:tokens.find(t=>t.kind==="gold")?.amount??0};
+}
+function floorRewards(before:GameState,after:GameState,ids:readonly string[],includeXP=false):FloorRewardFeedback[]{
+  return ids.flatMap(heroId=>{
+    const target=observedFloorTarget(after,heroId);
+    const tokens=dungeonRewardTokens(before,after,heroId,includeXP);
+    return target.kind==="floor-site"&&tokens.length?
+      [{heroId,floor:target.floor,x:target.x,z:target.z,tokens}]:[];
+  });
 }
 
 /** A genuine co-located party is a single event recipient even though each
@@ -154,7 +146,7 @@ function dungeonSiteEntry(event:WorldEvent,before:GameState,after:GameState,
       title:ids.length>1?"PARTY CHEST LOOTED":"CHEST LOOTED",
       detail:names+" · Floor "+floor+" · "+
         (contents||"No recoverable items"),
-      target:observedFloorTarget(after,lead)};
+      target:observedFloorTarget(after,lead),rewards:floorRewards(before,after,ids)};
   }
   if(category==="trap"){
     const hurt=ids.map(heroId=>{
@@ -224,7 +216,8 @@ function recordedVictoryEntry(
     detail:ids.map(id=>heroName(after,id)).join(" + ")+
       " · Floor "+replay.floor+" · "+rewards,
     target:{kind:"recorded-fight",eventId:saved.id,
-      featureId:encounter.featureId,siteCycle:generation}};
+      featureId:encounter.featureId,siteCycle:generation},
+    rewards:floorRewards(before,after,ids,true)};
 }
 
 /** A level-up is a committed before/after character change, not a calculated

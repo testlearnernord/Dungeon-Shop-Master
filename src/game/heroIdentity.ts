@@ -12,9 +12,35 @@ export function heroDisplayNames(heroes: readonly { readonly id: string; readonl
   }
   return labels;
 }
-export function heroPortraitIndex(id: string): number {
-  const match = /^adventurer-([1-9]\d*)$/.exec(id);
-  return match ? (Number(match[1]) - 1) % 25 : 0;
+/** Authored identity categories, not an inference from names outside DSM.
+ * Keep the original name-roll order so existing seeds and saved names do not
+ * change. Ambiguous/masked/non-human portrait slots are reserved for unnamed
+ * or custom training identities, not the gendered generated population. */
+export const HERO_FIRST_NAMES=["Ada","Bram","Cora","Dain","Eira","Finn","Gwen","Hale","Iris","Joss"] as const;
+const FEMALE_NAMES=new Set<string>(["Ada","Cora","Eira","Gwen","Iris"]);
+const MALE_NAMES=new Set<string>(["Bram","Dain","Finn","Hale","Joss"]);
+export type PortraitGender="female"|"male"|"unspecified";
+export const FEMALE_PORTRAITS=[1,3,5,7,10,14,16,17,19,21,22] as const;
+export const MALE_PORTRAITS=[0,2,4,8,9,12,13,18,20,24] as const;
+const UNSPECIFIED_PORTRAITS=[6,11,15,23] as const;
+export function heroNameGender(name:string):PortraitGender{
+  const first=name.trim().split(/\s+/)[0];
+  return FEMALE_NAMES.has(first)?"female":MALE_NAMES.has(first)?"male":"unspecified";
+}
+export function portraitGender(index:number):PortraitGender{
+  return FEMALE_PORTRAITS.some(i=>i===index)?"female":
+    MALE_PORTRAITS.some(i=>i===index)?"male":"unspecified";
+}
+export function heroPortraitIndex(id:string,name:string):number{
+  const match=/^adventurer-([1-9]\d*)$/.exec(id);
+  // Preserve already compatible old assignments. Reassign mismatches
+  // deterministically without editing the saved name, ID, RNG or history.
+  const ordinal=match?Number(match[1])-1:
+    [...id].reduce((hash,c)=>(Math.imul(hash,31)+c.charCodeAt(0))>>>0,0);
+  const old=ordinal%25,gender=heroNameGender(name);
+  if(portraitGender(old)===gender)return old;
+  const pool=gender==="female"?FEMALE_PORTRAITS:gender==="male"?MALE_PORTRAITS:UNSPECIFIED_PORTRAITS;
+  return pool[ordinal%pool.length];
 }
 
 

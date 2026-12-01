@@ -24,7 +24,7 @@
   letter-spacing:.09em;color:var(--hc-muted)}
 .hero-card-portrait.roster-portrait{flex:0 0 62px;width:62px;height:62px;
   display:block;border:2px solid var(--hc-gold);border-radius:8px;
-  background-color:#20322f;background-repeat:no-repeat;
+  background-color:#20322f;background-repeat:no-repeat;background-origin:padding-box;
   box-shadow:inset 0 0 0 2px #100f0e,0 0 0 1px #edd69a26}
 .hero-card-identity .hero-card-role{margin-left:auto;color:var(--hc-gold)}
 .hero-card-glyph{display:inline-flex;align-items:center;justify-content:center;

@@ -108,7 +108,7 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
       ctx.fillStyle="#253535";ctx.fillRect(x,y,cardW,cardH);
       ctx.fillStyle=critical(hero)?"#de7762":accent;ctx.fillRect(x,y,5,cardH);
       if(portraits.complete&&portraits.naturalWidth>0){
-        const rect=portraitSourceRect(portraits,portraitIndex(hero.id));
+        const rect=portraitSourceRect(portraits,portraitIndex(hero.id,hero.name));
         ctx.save();ctx.beginPath();ctx.rect(x+14,y+14,84,84);ctx.clip();
         ctx.drawImage(portraits,rect.sx,rect.sy,rect.sw,rect.sh,x+14,y+14,84,84);ctx.restore();
         ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.strokeRect(x+14,y+14,84,84);

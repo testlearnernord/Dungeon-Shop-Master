@@ -27,3 +27,9 @@
   #hero-buyback-hud{padding:12px}
   #hero-buyback-hud h2{font-size:20px}
 }
+
+#hero-buyback-hud .buyback-token-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+#hero-buyback-hud .buyback-token{display:inline-flex;align-items:center;gap:4px;
+  color:#efd9a8;font-weight:700;font-variant-numeric:tabular-nums}
+#hero-buyback-hud .buyback-token :is(svg,img){width:29px;height:29px}
+#hero-buyback-hud .buyback-receipt small{color:#c1cbc0}

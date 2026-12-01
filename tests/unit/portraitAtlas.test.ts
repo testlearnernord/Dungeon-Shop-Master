@@ -1,18 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {portraitSourceRect,portraitCssFrame} from "../../src/game/portraitAtlas.ts";
-test("every portrait stays strictly within its own source tile",()=>{
+test("HTML and canvas crops share the calibrated atlas centers without neighboring portraits",()=>{
   for(let index=0;index<25;index++){
-    const {sx,sy,sw,sh}=portraitSourceRect({naturalWidth:1000,naturalHeight:1000},index);
+    const {sx,sy,sw,sh}=portraitSourceRect({naturalWidth:350,naturalHeight:350},index);
     const col=index%5,row=Math.floor(index/5);
-    assert(sx>col*200&&sx+sw<(col+1)*200);
-    assert(sy>row*200&&sy+sh<(row+1)*200);
-    assert(sw>150&&sh>150);
-    assert.match(portraitCssFrame(index).backgroundSize,/^595/);
+    assert(Math.abs(sx+sw/2-[41,108,175,241,308][col])<1e-8);
+    assert(Math.abs(sy+sh/2-[40,107,175,242,309][row])<1e-8);
+    assert(Math.abs(sw-66)<1e-8&&Math.abs(sh-66)<1e-8);
+    assert(sx>=0&&sy>=0&&sx+sw<=350&&sy+sh<=350);
+    const css=portraitCssFrame(index);
+    const [x,y]=css.backgroundPosition.split(" ").map(parseFloat);
+    assert(Math.abs(x/100*(350-sw)-sx)<1e-8);
+    assert(Math.abs(y/100*(350-sh)-sy)<1e-8);
+    assert(Math.abs(parseFloat(css.backgroundSize)-350/66*100)<1e-8);
   }
 });
-test("portrait crop is consistent across indices and wraps after 25",()=>{
-  assert.deepEqual(portraitSourceRect({naturalWidth:500,naturalHeight:500},25),
-    portraitSourceRect({naturalWidth:500,naturalHeight:500},0));
+test("portrait crop scales and wraps consistently",()=>{
+  const base=portraitSourceRect({naturalWidth:350,naturalHeight:350},0);
+  const scaled=portraitSourceRect({naturalWidth:700,naturalHeight:700},25);
+  for(const key of ["sx","sy","sw","sh"] as const)assert(Math.abs(scaled[key]-base[key]*2)<1e-8);
   assert.deepEqual(portraitCssFrame(24),portraitCssFrame(-1));
 });

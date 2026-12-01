@@ -222,6 +222,22 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   const mapFocus=()=>page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts"))
       .inspectLiveFloorCameraFocus());
+  const strip=page.locator("#dungeon-hero-strip");
+  await expect(strip.locator("button[data-hero-id]")).toHaveCount(3);
+  await expect(strip.locator('button[data-hero-id="'+ids[3]+'"]')).toHaveCount(0);
+  const portrait=strip.locator('button[data-hero-id="'+ids[2]+'"]');
+  await portrait.click();
+  const globalCard=page.locator("#world-hero-card");
+  await expect(globalCard).toBeVisible();
+  await expect(globalCard.locator(".hero-card-item[aria-label='Coal ×2']")).toHaveCount(1);
+  await expect(portrait).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator("#dungeon-hero-detail")).toBeHidden();
+  const stripFocus=await mapFocus();
+  expect(stripFocus.target.x).toBeCloseTo(third.x,2);
+  expect(stripFocus.target.z).toBeCloseTo(third.z,2);
+  await page.keyboard.press("Escape");
+  await expect(globalCard).toBeHidden();
+  await locator.selectOption("");
   const cameraBefore=await mapFocus();
   await locator.selectOption(ids[2]);
   await expect(locator).toHaveValue(ids[2]);
@@ -372,8 +388,11 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   await expect(page.locator("#dungeon-mode-description")).toContainText("Floor 2");
   const floorTwo=await inspect();
   expect(floorTwo.heroes.map(h=>h.id)).toEqual([ids[3]]);
+  await expect(strip.locator("button[data-hero-id]")).toHaveCount(1);
+  await expect(strip.locator('button[data-hero-id="'+ids[3]+'"]')).toBeVisible();
   await page.locator("#dungeon-open-archive").click();
   await expect(page.locator("#dungeon-archive-controls")).toBeVisible();
+  await expect(strip).toBeHidden();
   await expect(page.locator("#dungeon-replay-select option")).toHaveCount(1);
   await expect(page.locator("#dungeon-mode-description")).toContainText("development map");
   await page.locator("#dungeon-back-live").click();

@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import {createGameState} from "../src/game/gameState";
+import {heroPortraitIndex} from "../src/game/heroIdentity";
 
 test("adventurer wall board opens by R and nearby E, tracks state and restores read-only hero cards", async ({ page }) => {
   const errors: string[] = [];
@@ -20,7 +22,7 @@ test("adventurer wall board opens by R and nearby E, tracks state and restores r
     .toHaveAttribute("title","Unarmed");
   await expect(first.locator(".roster-card-extended .hero-card-slot").last())
     .toHaveAttribute("title","No armor");
-  await expect(first.locator(".roster-card-extended .roster-portrait")).toHaveAttribute("data-portrait-id", "0");
+  await expect(first.locator(".roster-card-extended .roster-portrait")).toHaveAttribute("data-portrait-id", String(heroPortraitIndex("adventurer-1",createGameState().adventurers[0].name)));
   await expect(first.locator("summary .roster-collapse-label")).toBeVisible();
   await expect(first).toHaveCSS("grid-column-end","-1");
   const expanded=first.locator(".hero-card--expanded");

@@ -47,6 +47,7 @@ export interface WorldEventFeed {
 export function setupWorldEventFeed(
   store:GameStore,
   onJump:(target:WorldFeedTarget)=>boolean,
+  onLiveEntries?:(entries:readonly WorldFeedEntry[])=>void,
 ):WorldEventFeed{
   const root=document.createElement("aside");
   root.id="world-event-feed";
@@ -245,7 +246,10 @@ export function setupWorldEventFeed(
       active.clear();pending.length=0;
     }
     const live=capture.route(batch);
-    if(live.length)enqueue(live);
+    if(live.length){
+      if(!resting&&!batch.reset)onLiveEntries?.(live);
+      enqueue(live);
+    }
   }
   present(collection.initial);
   store.subscribe(()=>present(collection.observe(store.state)));

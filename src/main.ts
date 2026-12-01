@@ -129,6 +129,7 @@ const runtimePerf=setupPerformanceHud({
 const camera = createFirstPersonCamera(canvas, scene);
 const worldItems = buildWorld(scene);
 const store = new GameStore(campaign.state);
+let isShopActive = () => true;
 setupWallTorchPlacements(scene,store);
 const heroCards = new WorldHeroCards(store,visible=>{
   // The world keeps ticking, but an inspection must release FPS mouse-look.
@@ -206,7 +207,7 @@ refreshCellar();
 const pondMesh=setupCellarPondVisuals(scene,store);
 worldItems.push({id:"cellar-fishing-pond",mesh:pondMesh,kind:"cellar-pond"});
 const shop = new Shop(scene, store);
-const buybackChest=createBuybackChest(scene,store);
+const buybackChest=createBuybackChest(scene,store,()=>isShopActive());
 worldItems.push({id:"recovered-goods-chest",mesh:buybackChest.mesh,kind:"buyback-chest"});
 const board = createRosterBoard(scene, store,import.meta.env.VITE_E2E==="1"?profile:undefined);
 const portraitMeshes=setupWallPortraitVisuals(scene,store);
@@ -456,7 +457,6 @@ setupCampaignHud(store, campaign, () => {
 },restoreTrafficCheckpoint,ms=>runtimePerf.recordSave(ms),
   paused=>worldClockPacer.setPaused("main-menu",paused));
 
-let isShopActive = () => true;
 let observeTable:()=>boolean=()=>false;
 let fishing:ReturnType<typeof setupFishingHud>|null=null;
 let cashier:ReturnType<typeof setupCashierHud>|null=null;
@@ -556,7 +556,7 @@ function jumpToWorldEcho(target:WorldFeedTarget):boolean{
   if(target.kind==="hero")return watchLiveHero(target.heroId);
   return false;
 }
-const worldFeed=setupWorldEventFeed(store,jumpToWorldEcho);
+const worldFeed=setupWorldEventFeed(store,jumpToWorldEcho,entries=>dungeon.showWorldRewards(entries));
 setupExpeditionArchiveHud(canvas,camera,store,
   (eventId,seconds)=>dungeon.openReplayAt(eventId,seconds),
   eventId=>dungeon.openRecordedPartyBoss(eventId));

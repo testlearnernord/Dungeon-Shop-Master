@@ -1,4 +1,13 @@
 import type {GameStore} from "./game/gameStore.ts";
+import {itemIcon,goldIcon,uiIcon} from "./uiIcons.ts";
+import {buybackRewardTokens,rewardTokenLabel,rewardAmount,type RewardToken} from "./game/rewardTokens.ts";
+function tokenChip(token:RewardToken):HTMLElement{
+  const chip=document.createElement("span");chip.className="buyback-token";
+  chip.title=rewardTokenLabel(token);chip.setAttribute("aria-label",chip.title);
+  chip.append(token.kind==="item"?itemIcon(token.itemId):token.kind==="gold"?goldIcon():uiIcon("book"),
+    document.createTextNode(rewardAmount(token.amount)));
+  return chip;
+}
 /** Read-only receipts; the physical chest is the only player-facing intake. */
 export function setupHeroBuybackHud(store:GameStore):void{
   const trigger=document.querySelector<HTMLButtonElement>("#open-buyback-log")!;
@@ -21,7 +30,11 @@ export function setupHeroBuybackHud(store:GameStore):void{
     budget.textContent=(s.buybackChestOpen?"Open":"Closed")+" · Galvik: "+s.shopEconomy.balance+"g · Workshop reserve: Iron Ore "+r["iron-ore"]+" · Coal "+r.coal+" · Ghoul Leather "+r["ghoul-leather"]+" · Surveyor\u0027s Plan: "+(s.surveyorPlan?.status==="purchased"?"Owned":"Not recovered");
     receipts.replaceChildren();
     for(const e of s.events.filter(e=>(e.type==="hero-buyback"||e.type==="discovery-buyback")).slice(-30).reverse()){
-      const row=document.createElement("article");row.className="buyback-receipt";row.textContent=e.message;receipts.append(row);
+      const row=document.createElement("article");row.className="buyback-receipt";
+      const chips=document.createElement("div");chips.className="buyback-token-row";
+      chips.append(...buybackRewardTokens([e]).map(tokenChip));
+      const detail=document.createElement("small");detail.textContent=e.message;
+      row.append(chips,detail);receipts.append(row);
     }
     if(!receipts.children.length){const empty=document.createElement("p");empty.className="hero-buyback-empty";empty.textContent="No purchases recorded yet.";receipts.append(empty);}
   };
