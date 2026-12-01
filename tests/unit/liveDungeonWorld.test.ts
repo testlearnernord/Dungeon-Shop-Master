@@ -924,10 +924,64 @@ test("map pacing preserves world day and combat clock while allowing four times 
 });
 
 test("a new encounter sharing an existing combat burst begins at age zero",()=>{
-  const store=activeFightFixture();
+  // The old fixture hoped that the unprepared remainder of a random
+  // roster would happen to enter a second fight at the right moment.
+  // Active hunting changes those arrivals. Instead, put two prepared
+  // heroes on separate actual floors, one and two physical edges away
+  // from real idle packs, then let the production scheduler do the rest.
+  const seed=7351,base=createGameState(seed);
+  const explorers=([1,2] as const).map((floor,i)=>{
+    const hero={...base.adventurers[i],role:"tank" as const,level:5,xp:400,
+      floor,status:"exploring" as const,shopStayDays:0,offDutyUntilTick:null,
+      equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
+      traits:{...base.adventurers[i].traits,positive:"brave",negative:"stubborn"}};
+    return {...hero,health:heroProgression(hero).maxHealth};
+  });
+  const dungeonWorlds=explorers.map((hero,i)=>{
+    const layout=generateExpeditionLayout(seed,hero.floor);
+    const distance=(a:{x:number;z:number},b:{x:number;z:number})=>
+      Math.abs(a.x-b.x)+Math.abs(a.z-b.z);
+    const candidates=layout.features.filter(f=>f.kind==="monster").flatMap(site=>
+      dungeonNeighbors(layout,site).flatMap(adjacent=>{
+        const starts=i===0?[adjacent]:dungeonNeighbors(layout,adjacent).filter(p=>
+          distance(p,site)===2&&hasDungeonLineOfSight(layout,p,site));
+        return starts.filter(p=>distance(p,layout.entrance)>0&&
+          distance(p,dungeonDownStair(layout))>0&&
+          !layout.features.some(f=>f.x===p.x&&f.z===p.z)&&
+          !layout.features.some(f=>f.x===adjacent.x&&f.z===adjacent.z))
+          .map(at=>({site,at,adjacent}));
+      }));
+    const fixture=candidates[0];
+    assert(fixture,"Seeded floor must contain a real visible approach of "+(i+1)+" edges");
+    const {site,at,adjacent}=fixture;
+    const visited=[...new Set([
+      ...dungeonShortestPath(layout,layout.entrance,at).map(p=>p.z*layout.width+p.x),
+      at.z*layout.width+at.x,adjacent.z*layout.width+adjacent.x,
+    ])];
+    const prepared={...emptySpatialDungeonWorld(),
+      resolvedFeatureIds:layout.features.filter(f=>f.id!==site.id).map(f=>f.id),
+      heroes:[{heroId:hero.id,...at,visited}]};
+    const world=advanceDungeonMonsterWorld(prepared,layout,1,0);
+    assert.equal(world.monsters?.length,1);
+    assert.equal(world.monsters?.[0].mode,"IDLE");
+    return {floor:hero.floor,world};
+  });
+  const traces:DungeonDiagnostic[]=[];
+  const store=new GameStore({...base,dungeonWorlds,
+    adventurers:base.adventurers.map(h=>explorers.find(e=>e.id===h.id)??
+      {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0})},
+    sample=>traces.push(sample));
   store.enableLiveDungeon();
+  store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  const first=store.state.liveDungeon.combats.find(f=>f.heroIds.includes(explorers[0].id));
+  assert(first,"The first hero physically starts a real fight at the first movement tick");
+  assert(!store.state.liveDungeon.combats.some(f=>f.heroIds.includes(explorers[1].id)),
+    "The second hero is still one actual edge away");
+  const approach=traces.find(t=>t.stage==="movement"&&t.heroId===explorers[1].id);
+  assert.equal(approach?.movement?.tacticalAction,"PREPARING_TO_FIGHT",
+    "The second hero initiates the approach before the idle pack targets him");
   let overlappingArrival=false;
-  for(let i=0;i<200;i++){
+  for(let i=0;i<2*DUNGEON_STEP_INTERVAL_TICKS/LIVE_COMBAT_INTERVAL_TICKS;i++){
     const prior=new Set(store.state.liveDungeon.combats.map(f=>f.id));
     store.advanceWorldTime(LIVE_COMBAT_INTERVAL_TICKS);
     const live=store.state.liveDungeon;
@@ -938,11 +992,13 @@ test("a new encounter sharing an existing combat burst begins at age zero",()=>{
       if(fight.startedTick===live.combatTick){
         assert.equal(fight.state.time,0);
         assert.equal(fight.frames.length,1);
-        if(prior.size>0&&!prior.has(fight.id))overlappingArrival=true;
+        if(fight.heroIds.includes(explorers[1].id)&&prior.has(first.id)&&
+          !prior.has(fight.id)&&live.combats.some(c=>c.id===first.id))
+          overlappingArrival=true;
       }
     }
   }
-  assert(overlappingArrival,"The fixture exercises a new encounter arriving while another was active.");
+  assert(overlappingArrival,"Both genuine encounters must overlap on the shared combat clock.");
   assert.deepEqual(parseSave(JSON.stringify(createSave(store.state))),store.state);
 });
 
