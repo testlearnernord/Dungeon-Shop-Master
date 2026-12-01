@@ -37,6 +37,9 @@ export interface LiveFloorHero {
   readonly threatAction?:DungeonThreatAction;
   readonly threatNextStep?:DungeonPoint;
   readonly pursuingMonsterId?:string;
+  /** Selected by the same readiness policy as the walker; null is an
+   * explicit rejection, not permission for the viewer to select again. */
+  readonly resourceTarget?:DungeonPoint|null;
 }
 export interface LiveFloorFight {
   readonly id:string;
@@ -142,9 +145,12 @@ export function selectLiveFloorSpectatorFrame(
         ?selectKnownResourceSite(tacticalLayout,site,world,resource,group):null;
       const supportRequests=new Set(memory?supportRoster.filter(h=>recentDungeonThreat(
         [state.liveDungeon.plans.find(p=>p.heroId===h.id&&p.floor===floor)?.threatMemory],state.worldClock.tick)?.monsterId===memory.monsterId).map(h=>h.id):[]);
+      const candidate=chest??resourceTarget;
+      const selectedResource=!target&&!returning&&!fight&&candidate&&
+        !fights.some(f=>f.featureId===candidate.id)?candidate:null;
       const remembered=!threat&&world&&site&&!fight&&returning?.phase!=="portal"&&tacticalLayout
         ?chooseRememberedThreatReaction(tacticalLayout,world,group,memory,
-          target||chest||resourceTarget||undefined,returning?.phase==="backtrack",supportRoster,supportRequests):null;
+          target||selectedResource||undefined,returning?.phase==="backtrack",supportRoster,supportRequests):null;
       return [{
         id:hero.id,name:hero.name,role:hero.role,equipment:hero.equipment,
         level:hero.level,stats:hero.stats,traits:hero.traits,
@@ -157,6 +163,7 @@ export function selectLiveFloorSpectatorFrame(
         partyId:partyIds.length>1?floor+":"+partyIds.join("+"):null,
         partyMemberIds:partyIds,
         inCombat:!!fight,
+        resourceTarget:selectedResource?{x:selectedResource.x,z:selectedResource.z}:null,
         ...(threat?{
           threatAction:threat.action,...(threat.step?{threatNextStep:threat.step}:{}),
           pursuingMonsterId:threat.monsterId,

@@ -8,7 +8,7 @@ import type {LiveFloorHero,LiveFloorSpectatorFrame} from "./liveFloorSpectator.t
 
 type PreviewHero=Pick<LiveFloorHero,
   "id"|"x"|"z"|"visited"|"activity"|"inCombat"|"plannedAction"> &
-  Partial<Pick<LiveFloorHero,"goal"|"partyMemberIds"|"threatNextStep"|"threatAction">>;
+  Partial<Pick<LiveFloorHero,"goal"|"partyMemberIds"|"threatNextStep"|"threatAction"|"resourceTarget">>;
 type PreviewContext=Pick<LiveFloorSpectatorFrame,"heroes"|"monsters">;
 
 function stairTarget(layout:DungeonLayout,hero:PreviewHero):DungeonPoint|null{
@@ -39,7 +39,8 @@ export function predictDungeonHeroSteps(
   const resource=hero.goal==="loot-chest"?"treasure":hero.goal==="hunt-ghouls"?"monster":null;
   const world:SpatialDungeonWorld={resolvedFeatureIds:resolved,heroes:progress,
     ...(context?.monsters!==undefined?{monsters:context.monsters}:{})};
-  const resourceTarget=resource&&!target?selectKnownResourceSite(layout,progress[0],world,resource):null;
+  const resourceTarget=target||homeward?null:hero.resourceTarget!==undefined?hero.resourceTarget:
+    resource?selectKnownResourceSite(layout,progress[0],world,resource):null;
   const resolvedSet=new Set(resolved);
   for(let i=0;i<2;i++){
     const current=progress[0];
