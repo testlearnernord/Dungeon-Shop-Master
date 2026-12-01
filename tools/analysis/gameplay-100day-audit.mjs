@@ -14,6 +14,7 @@ import {createCampaignTelemetry,createCombatExposureTelemetry,createBossExposure
 import {equipmentEffects} from "../../src/game/gearCatalog.ts";
 import {gearEconomySnapshot,merchantStock,newBuybackMetrics,recordAuditBuyback,purchaseUsedGearForAudit,USED_GEAR_CASH_RESERVE} from "./campaign-economy-telemetry.mjs";
 import {heroProgression} from "../../src/game/heroProgression.ts";
+import {createProgressionLoopTelemetry} from "./progression-loop-telemetry.mjs";
 
 const DAYS = Number(process.env.AUDIT_DAYS ?? 100);
 const SEED = Number(process.env.AUDIT_SEED ?? 7351);
@@ -269,8 +270,13 @@ function run(mode){
   const telemetry=createCampaignTelemetry(SEED);
   const combatExposure=createCombatExposureTelemetry();
   const bossExposure=createBossExposureTelemetry();
-  const store=setup(mode,telemetry.observe);
-  telemetry.sample(store.state);
+  // Movement observations use the same fixed cadence on both revisions.
+  // Leave the long-run audit's original 200-tick sampling untouched.
+  const loop=process.env.AUDIT_PROGRESSION_LOOP==="1"?createProgressionLoopTelemetry():null;
+  const store=setup(mode,entry=>{
+    if(entry.stage!=="movement")telemetry.observe(entry);
+  });
+  telemetry.sample(store.state);loop?.sample(store.state);
   const initial=snap(store.state,0);
   const metrics={
     mode,seed:SEED,daysRequested:DAYS,
@@ -300,7 +306,11 @@ function run(mode){
     const startDay=store.state.day;
     for(let step=0;step<144;step++){
       actShop(store,mode,metrics);
-      store.advanceWorldTime(200);
+      if(loop){
+        for(let sample=0;sample<4;sample++){
+          store.advanceWorldTime(50);loop.sample(store.state);
+        }
+      }else store.advanceWorldTime(200);
       telemetry.sample(store.state);
       const active=store.state.adventurers.filter(h=>h.status!=="dead");
       metrics.activitySamples.living+=active.length;
@@ -311,7 +321,7 @@ function run(mode){
     actShop(store,mode,metrics);
     telemetry.finishDay(store.state);
     store.endDay();
-    telemetry.sample(store.state);
+    telemetry.sample(store.state);loop?.sample(store.state);
     if(store.state.day!==startDay+1)throw Error("World day did not advance");
     const added=store.state.events.slice(firstEvent);
     summarizeEvents(metrics,added);
@@ -392,6 +402,7 @@ function run(mode){
   delete metrics.startingIds;
   reportPhase("progression");
   metrics.progression=telemetry.report();
+  if(loop)metrics.progressionLoop=loop.report();
   reportPhase("combat-exposure");
   const {byContext,bySoloRisk,...exposureSummary}=combatExposure.report();
   metrics.combatExposure={...exposureSummary,byContext,bySoloRisk};
