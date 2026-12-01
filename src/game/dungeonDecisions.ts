@@ -3,7 +3,7 @@ import type {SpatialDungeonHeroProgress,SpatialDungeonReplay,SpatialDungeonWorld
 import {chooseKnownRouteStep} from "./spatialDungeonExploration.ts";
 import {heroProgression} from "./heroProgression.ts";
 import {equipmentEffects,gearForItem,gearFromName} from "./gearCatalog.ts";
-import {hasDungeonLineOfSight} from "./heroPerception.ts";
+import {hasDungeonLineOfSight,dungeonCurrentSight,dungeonExploredSight} from "./heroPerception.ts";
 import {canGroupChallengeVisiblePacks} from "./dungeonThreatDecisions.ts";
 import {WHOLESALE_GOODS,MATERIAL_ITEMS,affordableForgedUpgrade} from "./economy.ts";
 import {dungeonNeighbors,type DungeonLayout,type DungeonFeature} from "./dungeonLayout.ts";
@@ -321,11 +321,36 @@ export function selectKnownResourceSite(
   kind:"treasure"|"monster",
   group?:readonly AdventurerState[],
 ):DungeonFeature|null {
-  const known=new Set(progress.visited);
+  if(!layout.features.some(site=>site.kind===kind&&!world.resolvedFeatureIds.includes(site.id)))return null;
+  // A chest in plain sight is known before walking across its tile.
+  // Previously observed static sites may be revisited through known cells.
+  const sight=dungeonCurrentSight(layout,progress);
+  const known=new Set([...progress.visited,...(kind==="treasure"?dungeonExploredSight(layout,progress.visited):sight),...sight]);
+  const observed={...progress,visited:[...known]};
   const adjacent=dungeonNeighbors(layout,progress);
+  const visiblePacks=kind==="treasure"&&group?.length?world.monsters?.filter(m=>
+    m.mode!=="ENGAGED"&&hasDungeonLineOfSight(layout,progress,m))??[]:[];
   const sites=layout.features.flatMap(site=>{
     if(site.kind!==kind||world.resolvedFeatureIds.includes(site.id))return [];
-    if(kind!=="monster"||world.monsters===undefined)return [site];
+    if(kind==="treasure"){
+      // Assess only observed guards on/near the chest or its first route
+      // step. Do not reject treasure because of an unseen remote monster.
+      const first=chooseKnownRouteStep(layout,observed,site);
+      const guards=visiblePacks.filter(m=>
+        Math.abs(m.x-site.x)+Math.abs(m.z-site.z)<=2||
+        hasDungeonLineOfSight(layout,site,m,5)||
+        !!first&&hasDungeonLineOfSight(layout,first,m,5));
+      if(group?.length&&guards.length&&!canGroupChallengeVisiblePacks(group,layout,guards)){
+        // Greed can justify a modest exposed dash, but never a pack tile
+        // or a close guard against a gravely injured or careful member.
+        const greedy=group.every(h=>h.traits.negative==="greedy"&&h.traits.positive!=="careful"&&
+          h.health/heroProgression(h).maxHealth>=.85);
+        if(!greedy||guards.length!==1||guards.some(m=>Math.abs(m.x-site.x)+Math.abs(m.z-site.z)<=2)||
+          !first||guards.some(m=>Math.abs(m.x-first.x)+Math.abs(m.z-first.z)<=1))return [];
+      }
+      return [site];
+    }
+    if(world.monsters===undefined)return [site];
     const occupant=world.monsters.find(monster=>monster.id===site.id);
     return occupant&&occupant.mode!=="ENGAGED"&&
       hasDungeonLineOfSight(layout,progress,occupant)&&
@@ -335,7 +360,7 @@ export function selectKnownResourceSite(
     (known.has(site.z*layout.width+site.x)||
       adjacent.some(p=>p.x===site.x&&p.z===site.z))&&
     (adjacent.some(p=>p.x===site.x&&p.z===site.z)||
-      !!chooseKnownRouteStep(layout,progress,site)));
+      !!chooseKnownRouteStep(layout,observed,site)));
   return sites.sort((a,b)=>
     (Math.abs(a.x-progress.x)+Math.abs(a.z-progress.z))-
     (Math.abs(b.x-progress.x)+Math.abs(b.z-progress.z))||
@@ -343,7 +368,7 @@ export function selectKnownResourceSite(
 }
 
 /** Resource goals are committed by the normal LIVE event owner, not by
- * opening a map. Greedy heroes prioritize chests; prepared fighters hunt. */
+ * opening a map. Reachable worthwhile treasure precedes optional hunting. */
 export function preferKnownDungeonResourceGoal(
   base:HeroDungeonDecision,hero:AdventurerState,
   progress:SpatialDungeonHeroProgress|undefined,layout:DungeonLayout|undefined,
@@ -351,14 +376,9 @@ export function preferKnownDungeonResourceGoal(
 ):HeroDungeonDecision {
   if(base.action!=="stay"||base.goal==="caution"||!progress||!layout||!world||
     hero.health/heroProgression(hero).maxHealth<.62)return base;
-  const chest=selectKnownResourceSite(layout,progress,world,"treasure");
-  // Bravery does not turn a missing weapon into combat preparation.
-  // An unequipped hero can still defend itself or flee a genuine pursuer.
-  const monster=equipmentEffects(hero.role,hero.equipment).weapon
-    ?selectKnownResourceSite(layout,progress,world,"monster",[hero]):null;
-  if(chest&&(hero.traits.negative==="greedy"||!monster))
-    return {goal:"loot-chest",action:"stay"};
-  if(monster)return {goal:"hunt-ghouls",action:"stay"};
+  const chest=selectKnownResourceSite(layout,progress,world,"treasure",[hero]);
+  const monster=selectKnownResourceSite(layout,progress,world,"monster",[hero]);
   if(chest)return {goal:"loot-chest",action:"stay"};
+  if(monster)return {goal:"hunt-ghouls",action:"stay"};
   return base;
 }

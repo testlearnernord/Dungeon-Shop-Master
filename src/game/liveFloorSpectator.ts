@@ -37,6 +37,9 @@ export interface LiveFloorHero {
   readonly threatAction?:DungeonThreatAction;
   readonly threatNextStep?:DungeonPoint;
   readonly pursuingMonsterId?:string;
+  /** Selected by the same readiness policy as the walker; null is an
+   * explicit rejection, not permission for the viewer to select again. */
+  readonly resourceTarget?:DungeonPoint|null;
 }
 export interface LiveFloorFight {
   readonly id:string;
@@ -116,28 +119,42 @@ export function selectLiveFloorSpectatorFrame(
           member.floor===floor&&member.status==="exploring"&&
           (progress.get(member.id)?.x??NaN)===site.x&&
           (progress.get(member.id)?.z??NaN)===site.z):[hero];
-      const group=returning?[hero]:gathered;
+      const group=returning||!gathered.length?[hero]:gathered;
       const memory=recentDungeonThreat(group.map(member=>state.liveDungeon.plans.find(p=>
         p.heroId===member.id&&p.floor===floor)?.threatMemory),state.worldClock.tick);
+      const supportRoster=state.adventurers.filter(h=>h.id===hero.id||
+        !state.liveDungeon.returns.some(r=>r.heroId===h.id)&&
+        !fights.some(f=>f.heroIds.includes(h.id))&&
+        !state.dungeonParties?.some(p=>p.memberIds.includes(h.id)&&!p.memberIds.includes(hero.id))&&
+        !state.liveDungeon.plans.some(p=>p.heroId===h.id&&p.action!=="stay"));
+      const chest=world&&site&&tacticalLayout&&!returning&&!fight&&
+        plan?.action!=="ascend"&&plan?.action!=="descend"&&plan?.action!=="shop"&&
+        !isBossExpeditionCandidate(hero)&&group.every(h=>!needsHealthResupply(h))
+        ?selectKnownResourceSite(tacticalLayout,site,world,"treasure",group):null;
       const threat=world&&site&&!fight&&returning?.phase!=="portal"&&tacticalLayout
         ?chooseDungeonThreatReaction(tacticalLayout,world,
-          group,state.adventurers,returning?.phase==="backtrack",
+          group,supportRoster,returning?.phase==="backtrack",
           group.some(member=>state.liveDungeon.plans.some(p=>p.heroId===member.id&&
-            p.goal==="caution")&&needsHealthResupply(member)),memory):null;
+            p.goal==="caution")&&needsHealthResupply(member)),memory,chest??undefined):null;
       const resource=plan?.goal==="loot-chest"?"treasure":plan?.goal==="hunt-ghouls"?"monster":null;
       const target=tacticalLayout&&(plan?.action==="ascend"?tacticalLayout.entrance:
         plan?.action==="descend"||floor===9&&group.length===1&&
           isBossExpeditionCandidate(hero)&&plan?.action!=="shop"&&!state.dungeonFloors.some(f=>f.floor===10&&f.cleared)
           ?dungeonDownStair(tacticalLayout):undefined);
-      const resourceTarget=!target&&world&&site&&tacticalLayout&&resource
+      const resourceTarget=!target&&world&&site&&tacticalLayout&&resource==="monster"
         ?selectKnownResourceSite(tacticalLayout,site,world,resource,group):null;
+      const supportRequests=new Set(memory?supportRoster.filter(h=>recentDungeonThreat(
+        [state.liveDungeon.plans.find(p=>p.heroId===h.id&&p.floor===floor)?.threatMemory],state.worldClock.tick)?.monsterId===memory.monsterId).map(h=>h.id):[]);
+      const candidate=chest??resourceTarget;
+      const selectedResource=!target&&!returning&&!fight&&candidate&&
+        !fights.some(f=>f.featureId===candidate.id)?candidate:null;
       const remembered=!threat&&world&&site&&!fight&&returning?.phase!=="portal"&&tacticalLayout
         ?chooseRememberedThreatReaction(tacticalLayout,world,group,memory,
-          target||resourceTarget||undefined,returning?.phase==="backtrack"):null;
+          target||selectedResource||undefined,returning?.phase==="backtrack",supportRoster,supportRequests):null;
       return [{
         id:hero.id,name:hero.name,role:hero.role,equipment:hero.equipment,
         level:hero.level,stats:hero.stats,traits:hero.traits,
-        inventory:hero.inventory,goal:plan?.goal??null,
+        inventory:hero.inventory,goal:chest&&!threat&&!remembered?"loot-chest":plan?.goal??null,
         plannedAction:plan?.action??null,activity,
         ...(search?{lootProgress:Math.min(1,Math.max(0,(state.worldClock.tick-search.startedTick)/REMAINS_LOOT_TICKS))}:{}),
         x:site?.x??fight!.x,z:site?.z??fight!.z,
@@ -146,6 +163,7 @@ export function selectLiveFloorSpectatorFrame(
         partyId:partyIds.length>1?floor+":"+partyIds.join("+"):null,
         partyMemberIds:partyIds,
         inCombat:!!fight,
+        resourceTarget:selectedResource?{x:selectedResource.x,z:selectedResource.z}:null,
         ...(threat?{
           threatAction:threat.action,...(threat.step?{threatNextStep:threat.step}:{}),
           pursuingMonsterId:threat.monsterId,

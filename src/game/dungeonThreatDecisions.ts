@@ -85,13 +85,21 @@ export function canSoloChallengeVisiblePack(
   const careful=hero.traits.positive==="careful";
   const reckless=hero.traits.negative==="reckless";
   const brave=hero.traits.positive==="brave";
-  if(!gear.weapon)return false;
   const source={x:monster.homeX,z:monster.homeZ};
   const pack=observedGhoulPackSize(layout,source,monster.siteCycle);
   const elite=isEliteGhoulSite(layout,source,monster.siteCycle);
   const weaponTier=gearFromName(gear.weapon)?.tier??0;
   const armorTier=gearFromName(gear.vest)?.tier??0;
   const supplies=hero.inventory.healing>0;
+  // A novice still has real base attacks and a healer has innate magic.
+  // On the first floor an overconfident healthy solo may risk a single
+  // Ghoul without gear; ordinary unarmed solos prefer help or safe loot.
+  if(layout.floor===1&&pack===1&&!elite){
+    if(!gear.weapon)return !careful&&hp>=.95&&
+      (reckless&&hero.role!=="healer"||brave&&hero.level>=2);
+    return hp>(careful?.9:.75)&&(!careful||hero.level>=3||reckless);
+  }
+  if(!gear.weapon)return false;
   if(pack===1&&!elite)
     return hp>.70&&(hero.level>=3||brave||reckless);
   // Deep packs are a different risk class, even if the hero previously
@@ -135,18 +143,80 @@ export function canGroupChallengeVisiblePacks(
       (hero.inventory.healing>0?.10:0))*hp;
     return {hero,hp,weapon,careful,bias,readiness};
   });
-  if(!members.some(m=>m.weapon>0)||members.some(m=>m.hp<.45||m.careful&&m.hp<.70))return false;
-  const roles=new Set(members.filter(m=>m.weapon>0).map(m=>m.hero.role));
+  const noviceSingle=layout.floor===1&&packs.length===1;
+  if((!noviceSingle&&!members.some(m=>m.weapon>0))||
+    members.some(m=>m.hp<(noviceSingle?.65:.45)||m.careful&&m.hp<.70))return false;
+  const roles=new Set(members.filter(m=>noviceSingle||m.weapon>0).map(m=>m.hero.role));
   const synergy=(roles.has("tank")&&roles.has("DPS")?.25:0)+
     (roles.has("healer")&&roles.size>1?.20:0);
   const confidence=1+members.reduce((n,m)=>n+m.bias,0)/members.length;
-  const perceivedPower=(members.reduce((n,m)=>n+m.readiness,0)+synergy)*confidence;
+  const perceivedPower=(members.reduce((n,m)=>n+m.readiness,0)+synergy+
+    (noviceSingle?.06*members.length:0))*confidence;
   const perceivedRisk=packs.reduce((n,pack)=>{
     const source={x:pack.homeX,z:pack.homeZ};
     return n+observedGhoulPackSize(layout,source,pack.siteCycle)*(.82+.055*layout.floor)+
       (isEliteGhoulSite(layout,source,pack.siteCycle)?.65:0);
   },0);
   return perceivedPower>=perceivedRisk;
+}
+
+/** A healthy armed reckless loner may still refuse company. Unarmed
+ * novices recognize mutual vulnerability; no new combat or stat bonus. */
+export function willingToSeekOrdinarySupport(hero:AdventurerState):boolean{
+  return hero.health>0&&(hero.traits.negative!=="reckless"||hero.role==="healer"||
+    hero.health/heroProgression(hero).maxHealth<.6||
+    hero.floor===1&&!equipmentEffects(hero.role,hero.equipment).weapon);
+}
+
+/** A local voluntary meeting uses actual visible peers and a physically
+ * connected safe path, not a remote party invitation. Stable ID priority
+ * breaks reciprocal crossing when both heroes see the same threat. */
+export function chooseOrdinarySupport(
+  layout:DungeonLayout,world:SpatialDungeonWorld,hero:AdventurerState,
+  roster:readonly AdventurerState[],danger:DungeonPoint,
+  visible:readonly DungeonMonsterState[],sharedRequests:ReadonlySet<string>=new Set(),
+):{peerId:string;step:DungeonPoint|null}|null{
+  if(!willingToSeekOrdinarySupport(hero))return null;
+  const at=world.heroes.find(p=>p.heroId===hero.id);
+  if(!at)return null;
+  const sight=dungeonCurrentSight(layout,at);
+  const exposure=(p:DungeonPoint)=>visible.filter(m=>hasDungeonLineOfSight(layout,p,m,MONSTER_SIGHT_RADIUS)).length;
+  const gap=(p:DungeonPoint)=>Math.min(distance(p,danger),...visible.map(m=>distance(p,m)));
+  const dangerZone=dungeonCurrentSight(layout,danger,MONSTER_SIGHT_RADIUS);
+  const safeStep=(from:typeof at,to:DungeonPoint,personal:boolean)=>{
+    const known=[...new Set([...(personal?from.visited:[]),...dungeonCurrentSight(layout,from)])];
+    const avoided=new Set<number>(visible.map(m=>cell(layout,m)));
+    for(const id of known){
+      const p={x:id%layout.width,z:Math.floor(id/layout.width)};
+      if(visible.length?
+        exposure(p)>exposure(from)||exposure(p)===exposure(from)&&gap(p)<gap(from):
+        dangerZone.has(id)&&(!dangerZone.has(cell(layout,from))||gap(p)<gap(from)))
+        avoided.add(id);
+    }
+    return chooseKnownRouteStep(layout,{...from,visited:known},to,avoided);
+  };
+  const peers=roster.flatMap(peer=>{
+    if(peer.id===hero.id||peer.floor!==layout.floor||peer.status!=="exploring"||
+      !willingToSeekOrdinarySupport(peer)||needsSupportRetreat(peer))return [];
+    const point=world.heroes.find(p=>p.heroId===peer.id);
+    if(!point||!sight.has(cell(layout,point)))return [];
+    if(same(at,point))return [{peer,point,step:null}];
+    const outgoing=safeStep(at,point,true);
+    // A companion in cover can wait for an approaching explorer. Infer
+    // this only from reciprocal sight of the threat or a local support
+    // invitation; never route through the peer's private unexplored map.
+    const sharedThreat=visible.some(m=>hasDungeonLineOfSight(layout,point,m,MONSTER_SIGHT_RADIUS)&&
+      !canSoloChallengeVisiblePack(peer,layout,m))||sharedRequests.has(peer.id);
+    const incoming=sharedThreat?safeStep(point,at,false):null;
+    if(!outgoing&&!incoming)return [];
+    const wait=!!incoming&&(!outgoing||gap(at)>gap(point)||
+      gap(at)===gap(point)&&hero.id.localeCompare(peer.id)>0);
+    return [{peer,point,step:wait?null:outgoing}];
+  }).sort((a,b)=>distance(at,a.point)-distance(at,b.point)||
+    Number(a.peer.role===hero.role)-Number(b.peer.role===hero.role)||
+    a.peer.id.localeCompare(b.peer.id));
+  const target=peers[0];if(!target)return null;
+  return {peerId:target.peer.id,step:target.step};
 }
 
 /** Pursue a visible target along a genuinely known or currently observed
@@ -169,7 +239,7 @@ function chooseVisibleEngagementStep(
 export function chooseDungeonThreatReaction(
   layout:DungeonLayout,world:SpatialDungeonWorld,
   group:readonly AdventurerState[],roster:readonly AdventurerState[],returning=false,
-  cautious=false,memory?:DungeonThreatMemory,
+  cautious=false,memory?:DungeonThreatMemory,resource?:DungeonPoint,
 ):DungeonThreatReaction|null{
   if(!group.length||!world.monsters?.length)return null;
   const leader=group[0];
@@ -196,7 +266,9 @@ export function chooseDungeonThreatReaction(
   // A prepared expedition may initiate a fight before any monster chases
   // it. Actual pursuers take priority over an optional hunt. If several
   // known aggressors are visible, their combined risk counts.
-  if(!mustRetreat){
+  // An accessible unguarded chest outranks optional hunting, never a
+  // real pursuer. Resource selection has already evaluated visible guards.
+  if(!mustRetreat&&(threat||!resource)){
     const candidates=threat?[...visible].sort((a,b)=>
       distance(at,a)-distance(at,b)||a.id.localeCompare(b.id)):ordered;
     for(const candidate of candidates){
@@ -207,20 +279,19 @@ export function chooseDungeonThreatReaction(
   }
   // An idle contact which we do not wish to hunt is not automatically
   // a pursuer. Preserve ordinary exploration and return decisions.
-  if(!threat)return null;
+  if(!threat){
+    // Visible unfavorable contacts can motivate mutual support even when
+    // the Ghoul has not selected this particular explorer as its target.
+    if(!mustRetreat&&!resource&&group.length===1){
+      const danger=ordered.find(m=>!canSoloChallengeVisiblePack(leader,layout,m));
+      const support=danger&&chooseOrdinarySupport(layout,world,leader,roster,danger,contacts);
+      if(danger&&support)return {action:"SEEKING_SUPPORT",monsterId:danger.id,step:support.step};
+    }
+    return null;
+  }
   const monster=threat;
   const neighbors=dungeonNeighbors(layout,at).sort(compare);
   if(!neighbors.length)return {action:"WAITING_FOR_SAFETY",monsterId:monster.id,step:null};
-
-  const visibleAllies=roster.filter(hero=>
-    !partyIds.has(hero.id)&&hero.status==="exploring"&&
-    hero.floor===layout.floor&&hero.health>0&&
-    hasDungeonLineOfSight(layout,at,
-      getSpatialDungeonProgress(world,hero.id,layout),MONSTER_SIGHT_RADIUS))
-    .map(hero=>({
-      hero,point:getSpatialDungeonProgress(world,hero.id,layout),
-    })).sort((a,b)=>distance(at,a.point)-distance(at,b.point)||
-      a.hero.id.localeCompare(b.hero.id));
 
   // If a grievously hurt member requests retreat, the whole Temporary
   // Party follows: no split party, teleport, or free rescue.
@@ -232,14 +303,9 @@ export function chooseDungeonThreatReaction(
 
   // An isolated underequipped survivor may physically meet another visible
   // adventurer. Joining still depends on the existing party negotiation.
-  if(group.length===1&&visibleAllies.length){
-    const ally=visibleAllies[0].point;
-    const toward=neighbors.filter(point=>
-      !contacts.some(body=>body.x===point.x&&body.z===point.z)&&
-      distance(point,ally)<distance(at,ally))
-      .sort((a,b)=>distance(a,ally)-distance(b,ally)||compare(a,b))[0];
-    if(toward)return {action:"SEEKING_SUPPORT",monsterId:monster.id,
-      step:toward};
+  if(group.length===1){
+    const support=chooseOrdinarySupport(layout,world,leader,roster,monster,contacts);
+    if(support)return {action:"SEEKING_SUPPORT",monsterId:monster.id,step:support.step};
   }
 
   const step=chooseEvasionStep(layout,at,sharedVisited,contacts,null);
@@ -253,7 +319,7 @@ export interface DungeonThreatMemory extends DungeonPoint {
 }
 export const THREAT_MEMORY_TICKS=20*DUNGEON_STEP_INTERVAL_TICKS;
 export interface RememberedThreatReaction {
-  readonly action:"AVOIDING_THREAT"|"WAITING_FOR_SAFETY";
+  readonly action:"AVOIDING_THREAT"|"WAITING_FOR_SAFETY"|"SEEKING_SUPPORT";
   readonly monsterId:string;
   readonly step:DungeonPoint|null;
   readonly retreatUp:boolean;
@@ -270,16 +336,33 @@ export function recentDungeonThreat(
  * route and frontier search with the last observed danger zone excluded.
  * If the goal is blocked, explore safely, retreat upstairs or wait to
  * reassess. No new movement authority, hidden location or forced combat. */
+function needsSupportRetreat(hero:AdventurerState):boolean{
+  return hero.health/heroProgression(hero).maxHealth<(hero.traits.positive==="careful"?.70:.45);
+}
 export function chooseRememberedThreatReaction(
   layout:DungeonLayout,world:SpatialDungeonWorld,group:readonly AdventurerState[],
   memory:DungeonThreatMemory|undefined,target:DungeonPoint|undefined,returning=false,
+  roster:readonly AdventurerState[]=group,sharedRequests:ReadonlySet<string>=new Set(),
 ):RememberedThreatReaction|null{
   if(!memory||!group.length)return null;
-  // A sufficiently healthy armed group can reconsider a former solo threat.
-  if(!returning&&group.length>1&&group.every(h=>h.health/heroProgression(h).maxHealth>.70)&&
-    group.some(h=>!!equipmentEffects(h.role,h.equipment).weapon))return null;
   const progress=group.map(h=>getSpatialDungeonProgress(world,h.id,layout));
   const current=progress[0];
+  // Seeing the remembered tile empty is real new information. A hidden
+  // pack's remote position cannot invalidate memory.
+  if(hasDungeonLineOfSight(layout,current,memory,MONSTER_SIGHT_RADIUS)&&
+    !world.monsters?.some(m=>m.id===memory.monsterId&&same(m,memory)))return null;
+  // Floor one has a known single ordinary Ghoul. A newly capable group
+  // may recheck rather than inherit a solo's categorical fear; deeper
+  // hidden packs do not receive a fictitious size estimate.
+  if(!returning&&layout.floor===1&&group.length>1&&
+    canGroupChallengeVisiblePacks(group,layout,[{id:memory.monsterId,...memory,
+      homeX:memory.x,homeZ:memory.z,siteCycle:0,mode:"IDLE",
+      lastMoveTick:0,nextDecisionTick:0}]))return null;
+  if(!returning&&group.length===1&&!needsSupportRetreat(group[0])){
+    const support=chooseOrdinarySupport(layout,world,group[0],roster,memory,[],sharedRequests);
+    if(support)return {action:"SEEKING_SUPPORT",monsterId:memory.monsterId,
+      step:support.step,retreatUp:false};
+  }
   const avoided=dungeonCurrentSight(layout,memory,MONSTER_SIGHT_RADIUS);
   const shared={...current,visited:[...new Set(progress.flatMap(p=>p.visited))]};
   const result=(step:DungeonPoint|null,retreatUp=false):RememberedThreatReaction=>({
@@ -289,7 +372,8 @@ export function chooseRememberedThreatReaction(
   if(desired){
     const route=chooseDungeonTransitionRoute(layout,progress,desired,avoided);
     if(route.step)return result(route.step);
-  }else{
+  }
+  if(!returning){
     const frontier=chooseSpatialDungeonStep(layout,shared,avoided);
     if(frontier)return result(frontier);
   }

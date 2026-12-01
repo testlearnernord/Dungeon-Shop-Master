@@ -8,7 +8,7 @@ import type {LiveFloorHero,LiveFloorSpectatorFrame} from "./liveFloorSpectator.t
 
 type PreviewHero=Pick<LiveFloorHero,
   "id"|"x"|"z"|"visited"|"activity"|"inCombat"|"plannedAction"> &
-  Partial<Pick<LiveFloorHero,"goal"|"partyMemberIds"|"threatNextStep"|"threatAction">>;
+  Partial<Pick<LiveFloorHero,"goal"|"partyMemberIds"|"threatNextStep"|"threatAction"|"resourceTarget">>;
 type PreviewContext=Pick<LiveFloorSpectatorFrame,"heroes"|"monsters">;
 
 function stairTarget(layout:DungeonLayout,hero:PreviewHero):DungeonPoint|null{
@@ -26,7 +26,7 @@ export function predictDungeonHeroSteps(
   if(!isOrdinaryDungeonFloor(layout.floor)||hero.inCombat||hero.activity==="portal"||hero.activity==="looting")return [];
   if(hero.threatNextStep)return dungeonNeighbors(layout,hero).some(p=>
     p.x===hero.threatNextStep!.x&&p.z===hero.threatNextStep!.z)?[hero.threatNextStep]:[];
-  if(hero.threatAction==="WAITING_FOR_SAFETY")return [];
+  if(hero.threatAction==="WAITING_FOR_SAFETY"||hero.threatAction==="SEEKING_SUPPORT")return [];
   const peers=context?.heroes.filter(h=>h.id!==hero.id&&
     hero.partyMemberIds?.includes(h.id)&&h.x===hero.x&&h.z===hero.z&&
     !h.inCombat&&h.activity==="exploring")??[];
@@ -39,7 +39,8 @@ export function predictDungeonHeroSteps(
   const resource=hero.goal==="loot-chest"?"treasure":hero.goal==="hunt-ghouls"?"monster":null;
   const world:SpatialDungeonWorld={resolvedFeatureIds:resolved,heroes:progress,
     ...(context?.monsters!==undefined?{monsters:context.monsters}:{})};
-  const resourceTarget=resource&&!target?selectKnownResourceSite(layout,progress[0],world,resource):null;
+  const resourceTarget=target||homeward?null:hero.resourceTarget!==undefined?hero.resourceTarget:
+    resource?selectKnownResourceSite(layout,progress[0],world,resource):null;
   const resolvedSet=new Set(resolved);
   for(let i=0;i<2;i++){
     const current=progress[0];
@@ -73,7 +74,8 @@ export function dungeonPreviewExplanation(
   if(hero.inCombat)return "In LIVE combat · route forecast paused";
   if(hero.activity==="looting")return "Looting remains · movement paused";
   if(hero.activity==="portal")return "Crossing the portal · no floor route";
-  if(hero.threatAction==="WAITING_FOR_SAFETY")return "Waiting for a safe route · remembered threat";
+  if(hero.threatAction==="WAITING_FOR_SAFETY")return "Waiting for a safe route · danger";
+  if(hero.threatAction==="SEEKING_SUPPORT"&&!hero.threatNextStep)return "Waiting for a nearby companion";
   const next=predictDungeonHeroSteps(layout,hero,resolved,context);
   if(next.length===2)return next.map((p,i)=>
     (i+1)+": ("+p.x+", "+p.z+")").join(" → ")+" · PREVIEW";

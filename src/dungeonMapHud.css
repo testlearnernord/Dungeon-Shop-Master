@@ -272,3 +272,17 @@ body.dungeon-active:not(.arena-active) #game #music-panel{
 body.dungeon-active #world-hero-card{top:var(--world-hero-dungeon-top,180px)}
 body.dungeon-active #world-hero-card>.hero-card{max-height:calc(100dvh - var(--world-hero-dungeon-top,180px) - 12px)}
 @media(max-width:600px){#dungeon-hero-strip{max-width:85vw}}
+
+/* Actual saved companionship, not a flat list of repeated member counts. */
+#dungeon-hero-strip .dungeon-portrait-group{display:flex;flex-direction:column;gap:3px;flex:none;
+  padding:4px 6px;border:1px solid #9c80586b;border-radius:8px;background:#26333299}
+#dungeon-hero-strip .dungeon-portrait-group[data-party-group="solo"]{border-color:#50626570;background:transparent}
+.dungeon-portrait-group-label{font-size:9px;letter-spacing:.08em;color:#d7c49b}
+.dungeon-portrait-group-members{display:flex;align-items:center;gap:4px}
+#dungeon-hud .live-party-group{display:flex;flex-direction:column;gap:3px;padding:5px;border:1px solid #71674c;border-radius:5px;margin:3px 0}
+#dungeon-hud .live-party-group small{color:#d7c49b;font-size:10px}
+#dungeon-hud .live-party-member{display:flex;align-items:center;gap:6px;padding:3px 4px;
+  color:inherit;text-align:left;background:#25312f;border:1px solid transparent;border-radius:4px;cursor:pointer}
+#dungeon-hud .live-party-member .hero-card-portrait{width:26px;height:26px;flex:0 0 26px}
+#dungeon-hud .live-party-member[data-focused="true"]{border-color:#d6b77d}
+#dungeon-hud .dungeon-hover-tooltip{white-space:pre-line;max-width:min(360px,90vw);line-height:1.45}

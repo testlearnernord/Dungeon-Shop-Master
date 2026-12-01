@@ -9,6 +9,7 @@ import {
 import {isBossExpeditionCandidate,canRiskOrdinaryDescent,type HeroDungeonDecision,
   type HeroFloorAction} from "./dungeonDecisions.ts";
 import {dungeonCurrentSight} from "./heroPerception.ts";
+import {willingToSeekOrdinarySupport} from "./dungeonThreatDecisions.ts";
 
 /**
  * Persistent but voluntary companionship. This is a campaign relationship,
@@ -22,9 +23,7 @@ export interface DungeonPartyState {
 }
 
 export function willingToTravelTogether(hero:AdventurerState):boolean {
-  return hero.health>0 &&
-    (isBossExpeditionCandidate(hero)||hero.role==="healer" || hero.traits.negative!=="reckless" ||
-      hero.health/heroProgression(hero).maxHealth<0.6);
+  return hero.health>0&&(isBossExpeditionCandidate(hero)||willingToSeekOrdinarySupport(hero));
 }
 
 /**

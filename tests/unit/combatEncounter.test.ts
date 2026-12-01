@@ -120,3 +120,114 @@ test("combat feedback identifies only actually consumed herbs, not later innate 
   assert(!combatHealUsesHerb(specs,cues,1));
   assert(!combatHealUsesHerb(specs,cues,2));
 });
+
+import {createGameState} from "../../src/game/gameState.ts";
+import {generateExpeditionLayout,dungeonNeighbors} from "../../src/game/dungeonLayout.ts";
+import {advanceDungeonMonsterWorld} from "../../src/game/dungeonMonsterWorld.ts";
+import {emptySpatialDungeonWorld,advanceSpatialDungeonPartyStep,chooseDungeonTravelStep} from "../../src/game/spatialDungeonExploration.ts";
+import {selectKnownResourceSite} from "../../src/game/dungeonDecisions.ts";
+import {observedGhoulPackSize,ghoulSiteCombatProfile,ghoulPackCount,isEliteGhoulSite} from "../../src/game/ghoulPack.ts";
+import {canGroupChallengeVisiblePacks,canSoloChallengeVisiblePack,chooseOrdinarySupport,chooseRememberedThreatReaction} from "../../src/game/dungeonThreatDecisions.ts";
+import {heroProgression} from "../../src/game/heroProgression.ts";
+test("novice group readiness and spectator pack data share the real site generation",()=>{
+  const seed=7351,layout=generateExpeditionLayout(seed,1);
+  const world=advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),layout,1,0);
+  const monster=world.monsters![0],source={x:monster.homeX,z:monster.homeZ};
+  const heroes=createGameState(seed).adventurers.slice(0,2).map((h,i)=>{
+    const hero={...h,floor:1 as const,status:"exploring" as const,role:i===0?"tank" as const:"healer" as const,
+      level:1,equipment:{weapon:null,armor:null},traits:{positive:"generous" as const,neutral:"quiet" as const,negative:"stubborn" as const}};
+    return {...hero,health:heroProgression(hero).maxHealth};
+  });
+  assert(!canSoloChallengeVisiblePack(heroes[0],layout,monster));
+  assert(canGroupChallengeVisiblePacks(heroes,layout,[monster]));
+  assert.equal(observedGhoulPackSize(layout,source,monster.siteCycle),1);
+  const feature=layout.features.find(f=>f.id===monster.id)!;
+  const approach=dungeonNeighbors(layout,feature)[0];
+  const contact=advanceSpatialDungeonPartyStep(heroes,{...world,
+    heroes:heroes.map(h=>({heroId:h.id,...approach,visited:[approach.z*layout.width+approach.x]})),
+    monsters:[{...monster,x:feature.x,z:feature.z}]},seed,1,undefined,
+    {deferCombat:true,tacticalStep:feature});
+  assert(contact.pendingCombat);
+  const enemy=contact.pendingCombat.options.actors.find(a=>a.team==="monsters")!;
+  assert.equal(enemy.maxHp,ghoulSiteCombatProfile(layout,source,monster.siteCycle).maxHp);
+  assert.equal(enemy.damage,ghoulSiteCombatProfile(layout,source,monster.siteCycle).damage);
+});
+
+test("visible chest is an actual route goal before walking it; hidden or guarded loot is not free",()=>{
+  const base=generateExpeditionLayout(7351,1);
+  const width=9,height=7;
+  const tiles=Array.from({length:width*height},(_,i)=>i>=width+1&&i<=width+7?"corridor" as const:"wall" as const);
+  const chest={id:"visible-chest",x:5,z:1,kind:"treasure" as const,subtype:"chest"};
+  const hidden={...chest,id:"hidden",x:5,z:4};
+  const layout={...base,width,height,tiles,features:[chest,hidden],rooms:[],entrance:{x:1,z:1}};
+  const h=createGameState(7351).adventurers[0];
+  const hero={...h,floor:1 as const,status:"exploring" as const,
+    equipment:{weapon:null,armor:null},traits:{positive:"generous" as const,neutral:"quiet" as const,negative:"stubborn" as const}};
+  const progress={heroId:hero.id,x:2,z:1,visited:[width+2]};
+  const world={...emptySpatialDungeonWorld(),heroes:[progress],monsters:[]};
+  const goal=selectKnownResourceSite(layout,progress,world,"treasure",[hero]);
+  assert.equal(goal?.id,chest.id);
+  assert.deepEqual(chooseDungeonTravelStep(layout,[progress],new Set(),{routeToResource:goal!}),{x:3,z:1});
+  assert.equal(selectKnownResourceSite(layout,progress,{...world,resolvedFeatureIds:[chest.id]},"treasure",[hero]),null);
+  const guard={id:"guard",x:6,z:1,homeX:6,homeZ:1,siteCycle:0,mode:"IDLE" as const,lastMoveTick:0,nextDecisionTick:0};
+  assert.equal(selectKnownResourceSite(layout,progress,{...world,monsters:[guard]},"treasure",[hero]),null);
+});
+test("support meets safely rather than swapping tiles; visible empty memory clears",()=>{
+  const base=generateExpeditionLayout(7351,1);
+  const width=9,height=7;
+  const tiles=Array.from({length:width*height},(_,i)=>i>=width+1&&i<=width+7?"corridor" as const:"wall" as const);
+  const layout={...base,width,height,tiles,features:[],rooms:[],entrance:{x:1,z:1}};
+  const heroes=createGameState(7351).adventurers.slice(0,2).map(h=>({...h,floor:1 as const,status:"exploring" as const,
+    health:heroProgression(h).maxHealth,equipment:{weapon:null,armor:null},
+    traits:{positive:"generous" as const,neutral:"quiet" as const,negative:"stubborn" as const}}));
+  const monster={id:"ghoul",x:1,z:1,homeX:1,homeZ:1,siteCycle:0,mode:"CHASING" as const,lastMoveTick:0,nextDecisionTick:0,targetHeroId:heroes[0].id};
+  const positions=heroes.map((h,i)=>({heroId:h.id,x:3+i*2,z:1,visited:[width+3+i*2]}));
+  const world={...emptySpatialDungeonWorld(),heroes:positions,monsters:[monster]};
+  assert.deepEqual(chooseOrdinarySupport(layout,world,heroes[0],heroes,monster,[monster]),{peerId:heroes[1].id,step:{x:4,z:1}});
+  assert.deepEqual(chooseOrdinarySupport(layout,world,heroes[1],heroes,monster,[monster]),{peerId:heroes[0].id,step:null});
+  const memory={monsterId:monster.id,x:1,z:1,seenTick:50};
+  assert.equal(chooseRememberedThreatReaction(layout,{...world,monsters:[]},[heroes[0]],memory,undefined),null);
+});
+
+test("authored pack estimates match real encounter seeds on every ordinary floor",()=>{
+  for(const seed of [42,7351,0xffffffff])for(let floor=1;floor<=9;floor++){
+    const layout=generateExpeditionLayout(seed,floor);
+    for(const site of layout.features.filter(f=>f.kind==="monster"))for(const cycle of [0,1,4,8]){
+      const authored=isEliteGhoulSite(layout,site,cycle)?1:ghoulPackCount(layout.seed,floor,site.x,site.z,cycle,1,2);
+      assert.equal(observedGhoulPackSize(layout,site,cycle),authored);
+    }
+  }
+});
+
+import {predictDungeonHeroSteps} from "../../src/game/dungeonIntentPreview.ts";
+test("LIVE forecast follows the projected resource target instead of reselecting a guarded chest",()=>{
+  const base=generateExpeditionLayout(7351,1),width=11,height=5;
+  const tiles=Array.from({length:width*height},(_,i)=>i>=width+1&&i<=width+9?"corridor" as const:"wall" as const);
+  const guarded={id:"guarded",x:4,z:1,kind:"treasure" as const,subtype:"chest"};
+  const safe={...guarded,id:"safe",x:9,z:1};
+  const layout={...base,width,height,tiles,features:[guarded,safe],rooms:[],entrance:{x:1,z:1}};
+  const hero={id:"scout",x:6,z:1,visited:[width+6],activity:"exploring" as const,
+    inCombat:false,plannedAction:"stay" as const,goal:"loot-chest" as const};
+  assert.deepEqual(predictDungeonHeroSteps(layout,{...hero,resourceTarget:safe})[0],{x:7,z:1});
+  assert.deepEqual(predictDungeonHeroSteps(layout,{...hero,resourceTarget:null})[0],
+    chooseDungeonTravelStep(layout,[{heroId:hero.id,x:hero.x,z:hero.z,visited:hero.visited}],new Set()));
+});
+test("real LIVE contact preserves the production layout seed on deeper floors",()=>{
+  for(const floor of [2,7,9] as const){
+    const seed=7351,layout=generateExpeditionLayout(seed,floor);
+    const feature=layout.features.find(f=>f.kind==="monster")!;
+    const approach=dungeonNeighbors(layout,feature)[0];
+    const h=createGameState(seed).adventurers[0];
+    const hero={...h,floor,status:"exploring" as const,health:heroProgression(h).maxHealth};
+    const world={...emptySpatialDungeonWorld(),heroes:[{heroId:hero.id,...approach,
+      visited:[approach.z*layout.width+approach.x]}]};
+    const contact=advanceSpatialDungeonPartyStep([hero],world,seed,1,undefined,{deferCombat:true,tacticalStep:feature});
+    assert(contact.pendingCombat);
+    const enemies=contact.pendingCombat.options.actors.filter(a=>a.team==="monsters");
+    const profile=ghoulSiteCombatProfile(layout,feature,contact.pendingCombat.siteCycle);
+    assert(enemies.length>0&&enemies.length<=observedGhoulPackSize(layout,feature,contact.pendingCombat.siteCycle));
+    for(const enemy of enemies){
+      assert.equal(enemy.maxHp,profile.maxHp);assert.equal(enemy.damage,profile.damage);assert.equal(enemy.armor,profile.armor);
+    }
+  }
+});

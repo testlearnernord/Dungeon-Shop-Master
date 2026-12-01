@@ -87,3 +87,11 @@ export function ghoulCombatProfile(floor:number,seed:number,elite=false,toughnes
     ...(elite?{radius:1.05,agility:8,staggerThreshold:12,meleeAbility:"heavy" as const}:{}),
   };
 }
+
+/** Exact site-derived individual strength; the arena and spectator share it. */
+export function ghoulSiteCombatProfile(layout:DungeonLayout,source:DungeonPoint,cycle:number,
+  toughness=1,pacing:GhoulPacingProfile="current",campaignSeed=layout.seed){
+  const strengthSeed=dungeonGenerationSeed(
+    (campaignSeed^Math.imul(source.x+37*source.z,2654435761))>>>0,cycle);
+  return ghoulCombatProfile(layout.floor,strengthSeed,isEliteGhoulSite(layout,source,cycle),toughness,pacing);
+}

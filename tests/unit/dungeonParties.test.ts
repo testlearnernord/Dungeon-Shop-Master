@@ -271,3 +271,12 @@ test("co-located formation fills distinct roles rather than choosing two copies 
   assert.deepEqual(new Set(group.map(h=>h.role)),new Set(["tank","healer","DPS"]));
   assert(group.some(h=>h.id===dps.id));
 });
+
+test("unarmed first-floor reckless heroes recognize the need for companions",()=>{
+  const layout=generateExpeditionLayout(SEED,1);
+  const group=party(1).map(h=>({...h,equipment:{weapon:null,armor:null},
+    traits:{...h.traits,negative:"reckless" as const}}));
+  const world:SpatialDungeonWorld={resolvedFeatureIds:[],heroes:group.map(h=>({
+    heroId:h.id,...layout.entrance,visited:[layout.entrance.z*layout.width+layout.entrance.x]}))};
+  assert.equal(chooseCoLocatedDungeonParty(group[0],group,world,layout,new Set()).length,3);
+});

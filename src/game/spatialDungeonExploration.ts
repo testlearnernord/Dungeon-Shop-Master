@@ -1,6 +1,6 @@
 import type { AdventurerState } from "./adventurers.ts";
 import type {DungeonMonsterState} from "./dungeonMonsterWorld.ts";
-import {dungeonCurrentSight,hasDungeonLineOfSight,HERO_SIGHT_RADIUS} from "./heroPerception.ts";
+import {dungeonCurrentSight,dungeonExploredSight,hasDungeonLineOfSight,HERO_SIGHT_RADIUS} from "./heroPerception.ts";
 import {
   dungeonNeighbors, dungeonShortestPath, generateExpeditionLayout, tileAt,
   type DungeonFeature, type DungeonLayout, type DungeonPoint,
@@ -12,7 +12,7 @@ import {rollDungeonSiteLoot,rollDungeonTreasureLoot,distributeDungeonFinds} from
 import {heroProgression,settleHeroExperience,heroCombatAttributes} from "./heroProgression.ts";
 import {equipmentEffects} from "./gearCatalog.ts";
 import type {ItemId} from "./economy.ts";
-import {ghoulPackCount,ghoulPackActorId,MAX_GHOUL_PACK,isEliteGhoulSite,ghoulCombatProfile,type GhoulPacingProfile}
+import {ghoulPackCount,ghoulPackActorId,MAX_GHOUL_PACK,isEliteGhoulSite,ghoulSiteCombatProfile,type GhoulPacingProfile}
   from "./ghoulPack.ts";
 import {
   dungeonGenerationSeed, dungeonSiteGeneration, refreshDungeonSites,
@@ -173,11 +173,9 @@ export function prepareSpatialDungeonCombat(
   // renewable SITE, not to the corridor where the encounter was intercepted.
   const source=layout.features.find(feature=>
     feature.kind==="monster"&&feature.id===monster.id)??monster;
-  const strengthSeed=dungeonGenerationSeed(
-    (campaignSeed^Math.imul(source.x+37*source.z,2654435761))>>>0,cycle);
   const elite=isEliteGhoulSite(layout,source,cycle);
   const partyToughness=livePacks?1:1+Math.max(0,party.length-1)*0.65;
-  const profile=ghoulCombatProfile(layout.floor,strengthSeed,elite,partyToughness,pacing);
+  const profile=ghoulSiteCombatProfile(layout,source,cycle,partyToughness,pacing,campaignSeed);
 
   // Use distinct physically walkable grid cells inside this same 7x7 arena.
   // In a narrow corridor spawning three bodies at the same point would be
@@ -435,7 +433,9 @@ export function chooseKnownResourceStep(
   if(progress.x===target.x&&progress.z===target.z)return null;
   const directly=dungeonNeighbors(layout,progress).find(p=>
     p.x===target.x&&p.z===target.z);
-  return directly??chooseKnownRouteStep(layout,progress,target);
+  const known=[...new Set([...progress.visited,...dungeonExploredSight(layout,progress.visited),
+    ...dungeonCurrentSight(layout,progress)])];
+  return directly??chooseKnownRouteStep(layout,{...progress,visited:known},target);
 }
 
 /** A visitor descending from the floor below arrives at a real DOWN stair,
