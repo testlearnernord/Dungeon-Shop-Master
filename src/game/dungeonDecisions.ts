@@ -117,10 +117,32 @@ export function unresolvedRecoveryPlan(hero:AdventurerState):HeroDungeonDecision
 
 export type DungeonDecisionReason="unserved-recovery"|"low-health"|"new-salvage-haul"|"floor9-gold-resupply"|
   "unprepared-retreat"|"floor9-solo-resupply"|"depth-progress"|"damaged-stay"|
-  "test-gear"|"explore"|"combat-retreat"|"boss-ready"|"committed-descent"|"seek-boss-party"|"gear-purchase-resupply"|"depth-risk"|"forged-upgrade-resupply"|"expedition-haul-resupply";
+  "test-gear"|"explore"|"combat-retreat"|"boss-ready"|"committed-descent"|"seek-boss-party"|"gear-purchase-resupply"|"depth-risk"|"forged-upgrade-resupply"|"expedition-haul-resupply"|"recent-depth-withdrawal";
 export interface HeroDungeonDecision {
   readonly goal: HeroDungeonGoal;
   readonly action: HeroFloorAction;
+}
+
+/** A real retreat has information value even after crossing the upper
+ * stair. This is a voluntary reconsideration window, not a gate lock.
+ * It survives reload/dawn as part of the existing individual's plan.
+ * A fresh reward, improved condition or preparation can reopen the
+ * decision early. Bounded reconsideration prevents permanent refusal
+ * to retry when no further reward is available on the current floor. */
+export const DEPTH_REASSESSMENT_TICKS=1200;
+export interface DepthWithdrawal {
+  readonly fromFloor:number;
+  readonly atTick:number;
+  readonly health:number;
+  readonly readiness:number;
+}
+export function awaitingDepthReassessment(
+  hero:AdventurerState,withdrawal:DepthWithdrawal|undefined,tick:number|undefined,
+):boolean{
+  return !!withdrawal&&tick!==undefined&&typeof hero.floor==="number"&&
+    withdrawal.fromFloor===hero.floor+1&&tick>=withdrawal.atTick&&
+    tick-withdrawal.atTick<DEPTH_REASSESSMENT_TICKS&&
+    hero.health<=withdrawal.health&&ordinaryExpeditionReadiness(hero)<=withdrawal.readiness;
 }
 
 export function chooseHeroDungeonDecision(
@@ -215,7 +237,7 @@ export function chooseLiveHeroDungeonDecision(
   hero:AdventurerState,progress:SpatialDungeonHeroProgress|undefined,
   replay:SpatialDungeonReplay,layout?:DungeonLayout,world?:SpatialDungeonWorld,
   bossPartyReady=false,previousFindCount?:number,onReason?:(reason:DungeonDecisionReason)=>void,
-  priorDecision?:HeroDungeonDecision,bossAvailable=true,previousHealth?:number,
+  priorDecision?:HeroDungeonDecision&{readonly depthWithdrawal?:DepthWithdrawal},bossAvailable=true,previousHealth?:number,
   worldTick?:number,
 ):HeroDungeonDecision {
   if(typeof hero.floor!=="number"||hero.floor<1||hero.floor>9||hero.health<=0||
@@ -269,6 +291,14 @@ export function chooseLiveHeroDungeonDecision(
       reason==="floor9-solo-resupply")){
     onReason?.("seek-boss-party");
     return {goal:"progress",action:"stay"};
+  }
+  // Do not immediately retry a depth from which we voluntarily withdrew.
+  // Preserve genuine new resupply or further ascent. Caution also tells
+  // the existing party negotiation not to recruit this member into descent.
+  if(!freshReward&&base.action!=="shop"&&base.action!=="ascend"&&
+    awaitingDepthReassessment(hero,priorDecision?.depthWithdrawal,worldTick)){
+    onReason?.("recent-depth-withdrawal");
+    return {goal:"caution",action:"stay"};
   }
   // A healthy ordinary-floor explorer who already committed to a stair
   // does not abandon it just because the next single movement tick lacks

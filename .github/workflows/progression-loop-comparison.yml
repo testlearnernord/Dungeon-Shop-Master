@@ -34,8 +34,8 @@ jobs:
           path: candidate
       - uses: actions/checkout@v4
         with:
-          # Exact main immediately before movement PR #430.
-          ref: 7b87e8f6ec42f591dfbc33239e9b03cdf38cdfc8
+          # Exact post-#433 main: isolate the withdrawal-intent change.
+          ref: 1560530352158d9220eb15ea86ed07b2f866f9ed
           path: baseline
       - uses: actions/setup-node@v4
         with:
@@ -51,7 +51,7 @@ jobs:
         run: node --experimental-strip-types --test tools/analysis/progression-loop-telemetry.test.mjs
       - name: Run both revisions with the identical scripted storefront
         run: |
-          cp candidate/tools/analysis/gameplay-100day-audit.mjs candidate/tools/analysis/progression-loop-telemetry.mjs baseline/tools/analysis/
+          cp candidate/tools/analysis/gameplay-100day-audit.mjs candidate/tools/analysis/progression-loop-telemetry.mjs candidate/tools/analysis/campaign-progression-telemetry.mjs baseline/tools/analysis/
           for version in baseline candidate; do
             echo "PROGRESSION_VERSION $version"
             (cd "$version" && node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs)

@@ -1,5 +1,6 @@
 import {affordableForgedUpgrade} from "../../src/game/economy.ts";
-import {chooseLiveHeroDungeonDecision,salvageReturnThreshold,ELECTIVE_SHOP_REVISIT_TICKS,isBossExpeditionCandidate,canRiskOrdinaryDescent,selectKnownResourceSite} from "../../src/game/dungeonDecisions.ts";
+import {chooseLiveHeroDungeonDecision,salvageReturnThreshold,ELECTIVE_SHOP_REVISIT_TICKS,isBossExpeditionCandidate,canRiskOrdinaryDescent,selectKnownResourceSite,
+  DEPTH_REASSESSMENT_TICKS,ordinaryExpeditionReadiness} from "../../src/game/dungeonDecisions.ts";
 import {heroProgression} from "../../src/game/heroProgression.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -14,7 +15,7 @@ import {WORLD_TICKS_PER_DAY,lastWorldTickOfDay}
   from "../../src/game/worldClock.ts";
 import {generateExpeditionLayout,dungeonDownStair,dungeonNeighbors,dungeonShortestPath,tileAt}
   from "../../src/game/dungeonLayout.ts";
-import {emptySpatialDungeonWorld,chooseKnownReturnStep,SPATIAL_DUNGEON_COMBAT_SECONDS,prepareSpatialDungeonCombat} from "../../src/game/spatialDungeonExploration.ts";
+import {emptySpatialDungeonWorld,chooseKnownReturnStep,SPATIAL_DUNGEON_COMBAT_SECONDS,prepareSpatialDungeonCombat,type SpatialDungeonReplay} from "../../src/game/spatialDungeonExploration.ts";
 import {advanceDungeonMonsterWorld} from "../../src/game/dungeonMonsterWorld.ts";
 import {hasDungeonLineOfSight} from "../../src/game/heroPerception.ts";
 import {createGroupCombat,captureGroupCombatFrame} from "../../src/game/groupCombat.ts";
@@ -1133,4 +1134,85 @@ test("a fight started with the previous exact Ghoul profile survives save/load a
   tampered.payload.liveDungeon.combats.find((f:any)=>f.id===current.id)
     .encounter.options.actors.find((actor:any)=>actor.team==="monsters").damage+=1;
   assert.throws(()=>parseSave(JSON.stringify(tampered)),/encounter.options/);
+});
+
+test("a voluntary upper-floor withdrawal survives reload without instant stair ping-pong",()=>{
+  const seed=7351,base=createGameState(seed);
+  const source=base.adventurers.find(h=>h.role==="tank")!;
+  const hero={...source,level:3,xp:200,floor:3 as const,status:"exploring" as const,
+    equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
+    traits:{...source.traits,positive:"brave",negative:"stubborn"},gold:0,
+    inventory:{bread:0,healing:0}};
+  const ready={...hero,health:heroProgression(hero).maxHealth};
+  const lower=generateExpeditionLayout(seed,3),upper=generateExpeditionLayout(seed,2);
+  const known=(layout:typeof lower)=>layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i]);
+  const start=activateLiveDungeon({...base,adventurers:base.adventurers.map(h=>
+    h.id===ready.id?ready:{...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
+    dungeonWorlds:[
+      {floor:2 as const,world:{...emptySpatialDungeonWorld(),
+        resolvedFeatureIds:upper.features.map(f=>f.id),
+        heroes:[{heroId:ready.id,...dungeonDownStair(upper),visited:known(upper)}]}},
+      {floor:3 as const,world:{...emptySpatialDungeonWorld(),
+        resolvedFeatureIds:lower.features.map(f=>f.id),
+        heroes:[{heroId:ready.id,...lower.entrance,visited:known(lower)}]}},
+    ]});
+  const initial={...start,liveDungeon:{...start.liveDungeon,plans:[
+    {heroId:ready.id,floor:3 as const,goal:"caution" as const,action:"ascend" as const,updatedTick:0},
+  ]}};
+  const log:DungeonDiagnostic[]=[];
+  const a=new GameStore(initial,sample=>log.push(sample));
+  a.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  assert.equal(a.state.adventurers.find(h=>h.id===ready.id)?.floor,2);
+  const plan=a.state.liveDungeon.plans.find(p=>p.heroId===ready.id);
+  assert.equal(plan?.action,"stay");
+  assert.deepEqual(plan?.depthWithdrawal,{fromFloor:3,atTick:50,health:ready.health,
+    readiness:ordinaryExpeditionReadiness(ready)});
+  const saved=createSave(a.state);
+  const restored=parseSave(JSON.stringify(saved));
+  assert.deepEqual(restored,a.state);
+  const bad=structuredClone(saved) as any;
+  bad.payload.liveDungeon.plans.find((p:any)=>p.heroId===ready.id).depthWithdrawal.fromFloor=4;
+  assert.throws(()=>parseSave(JSON.stringify(bad)),/depthWithdrawal/);
+  const b=new GameStore(restored);
+  // No rewards, no new healing, and a fully known floor. The old walker
+  // immediately selected descent again; the new intent does not.
+  for(let i=0;i<12;i++){
+    a.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);b.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+    assert.deepEqual(a.state,b.state);
+    assert.equal(a.state.adventurers.find(h=>h.id===ready.id)?.floor,2);
+  }
+  assert(log.some(e=>e.heroId===ready.id&&e.reason==="recent-depth-withdrawal"));
+  assert.equal(log.filter(e=>e.heroId===ready.id&&e.stage==="depth-crossing"&&e.checks.accepted).length,1);
+  // The actual exhausted-floor scheduler is still alive after the bounded
+  // reconsideration window, rather than silently finishing the whole day.
+  a.advanceWorldTime(DEPTH_REASSESSMENT_TICKS);
+  assert.equal(a.state.adventurers.find(h=>h.id===ready.id)?.floor,3);
+  assert(log.some(e=>e.heroId===ready.id&&e.stage==="depth-crossing"&&e.action==="descend"));
+});
+
+test("real improvements can reopen a depth decision; elapsed time alone never vetoes resupply",()=>{
+  const source=createGameState(7351).adventurers.find(h=>h.role==="tank")!;
+  const hero={...source,level:3,xp:200,floor:2 as const,status:"exploring" as const,
+    health:heroProgression({...source,level:3}).maxHealth-2,
+    equipment:{weapon:"Iron Sword",armor:"Leather Vest"},gold:0,
+    traits:{...source.traits,positive:"brave",negative:"stubborn"},
+    inventory:{bread:0,healing:0}};
+  const layout=generateExpeditionLayout(7351,2);
+  const progress={heroId:hero.id,...dungeonDownStair(layout),
+    visited:layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i])};
+  const replay={version:1 as const,day:1,heroId:hero.id,floor:2 as const,
+    appearance:{role:hero.role,equipment:hero.equipment},steps:[],encounters:[],
+    outcome:"completed" as const};
+  const prior={goal:"caution" as const,action:"stay" as const,
+    depthWithdrawal:{fromFloor:3,atTick:50,health:hero.health,readiness:ordinaryExpeditionReadiness(hero)}};
+  const decide=(h=hero,r:typeof replay|Omit<typeof replay,"outcome"|"steps">&{outcome:"exploring"|"retreat";steps:SpatialDungeonReplay["steps"]}=replay,tick=100)=>
+    chooseLiveHeroDungeonDecision(h,progress,r,undefined,undefined,false,0,undefined,prior,true,hero.health,tick);
+  assert.equal(decide().action,"stay");
+  assert.equal(decide({...hero,health:hero.health+2}).action,"descend");
+  assert.equal(decide({...hero,inventory:{bread:1,healing:0}}).action,"descend");
+  assert.equal(decide(hero,{...replay,outcome:"exploring",steps:[
+    {...progress,t:1,action:"treasure",hp:hero.health}]}).action,"descend");
+  assert.equal(decide({...hero,health:1}).action,"shop");
+  assert.equal(decide(hero,{...replay,outcome:"retreat",steps:[]}).action,"shop");
+  assert.equal(decide(hero,replay,50+DEPTH_REASSESSMENT_TICKS).action,"descend");
 });

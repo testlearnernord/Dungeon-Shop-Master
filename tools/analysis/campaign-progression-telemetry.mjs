@@ -11,7 +11,7 @@ export function createCampaignTelemetry(seed){
   const layouts=new Map(Array.from({length:9},(_,i)=>[i+1,generateExpeditionLayout(seed,i+1)]));
   const geometry=createDungeonGeometryTelemetry(layouts);
   const partyCompositionSamples={};
-  const lastCrossing=new Map(),rapidReversals={};
+  const lastCrossing=new Map(),rapidReversals={},rapidReversalExamples=[];
   let participantCrossings=0;
   let lastTick=null,deepest=0,dayDecisions={},dayGates={},dayParties={},dayHero=new Map();
   let previousFloors=new Map(),previousParties=new Set(),dayPartyChanges={};
@@ -30,10 +30,14 @@ export function createCampaignTelemetry(seed){
       for(const id of new Set(entry.memberIds??[heroId])){
         const previous=lastCrossing.get(id);
         const elapsed=previous?entry.tick-previous.tick:Infinity;
+        const crossing={from:floor,to:destination,tick:entry.tick,goal:entry.goal??null,
+          rememberedThreat:entry.checks.rememberedThreat??null,memberIds:[...entry.memberIds]};
         if(previous&&previous.from===destination&&previous.to===floor&&
-           elapsed>0&&elapsed<=600)
+           elapsed>0&&elapsed<=600){
           add(rapidReversals,Math.min(floor,destination)+"-"+Math.max(floor,destination));
-        lastCrossing.set(id,{from:floor,to:destination,tick:entry.tick});
+          if(rapidReversalExamples.length<16)rapidReversalExamples.push({heroId:id,elapsed,previous,current:crossing});
+        }
+        lastCrossing.set(id,crossing);
         participantCrossings++;
       }
     }
@@ -145,8 +149,8 @@ export function createCampaignTelemetry(seed){
     return {dungeonGeometry:geometry.report(),sampleIntervalTicks:200,partyCountsAreSampled:true,partyCompositionSamples,deepestFloor:deepest,heroesByDeepest:histogram(),
       floor9Checks:gateCounts,firstFailedCheckExamples:floor9Examples,
       depthDecisions,depthChecks,depthExamples,milestones,daily,
-      crossingStability:{participantCrossings,rapidReversals,windowTicks:600,
-        interpretation:"Consecutive opposite crossings of the same boundary by one hero within three ordinary movement intervals. A reversal can be legitimate; counts are observations, not unique heroes or proof of unchanged risk."},
+      crossingStability:{participantCrossings,rapidReversals,rapidReversalExamples,windowTicks:600,
+        interpretation:"Consecutive opposite crossings of the same boundary by one hero within 600 ticks (30 unpaused seconds at the current clock). A reversal can be legitimate; counts are observations, not unique heroes or proof of unchanged risk."},
       lifetimeHeroes:Object.fromEntries(allHeroes),
       reachability:deepest<9?"floor9-not-observed":deepest===9?"floor9-observed-no-floor10":"floor10-observed",
       interpretation:"Failed checks overlap; counts are not unique heroes or proof of causality. Route checks describe known routes, not proof of unreachable geometry."};
