@@ -6,11 +6,12 @@ import {generateExpeditionLayout,dungeonNeighbors}
 import {emptySpatialDungeonWorld,advanceSpatialDungeonPartyStep}
   from "../../src/game/spatialDungeonExploration.ts";
 import {advanceDungeonMonsterWorld} from "../../src/game/dungeonMonsterWorld.ts";
-import {chooseDungeonThreatReaction,canSoloChallengeVisiblePack,chooseRememberedThreatReaction,recentDungeonThreat,THREAT_MEMORY_TICKS}
+import {chooseDungeonThreatReaction,canSoloChallengeVisiblePack,canGroupChallengeVisiblePacks,chooseRememberedThreatReaction,recentDungeonThreat,THREAT_MEMORY_TICKS}
   from "../../src/game/dungeonThreatDecisions.ts";
 import {observedGhoulPackSize} from "../../src/game/ghoulPack.ts";
 import {selectKnownResourceSite} from "../../src/game/dungeonDecisions.ts";
 import {heroProgression} from "../../src/game/heroProgression.ts";
+import {hasDungeonLineOfSight} from "../../src/game/heroPerception.ts";
 import type {AdventurerState} from "../../src/game/adventurers.ts";
 
 const seed=7351,layout=generateExpeditionLayout(seed,1);
@@ -42,7 +43,7 @@ test("injured individual flees on a genuinely adjacent tile and the real walker 
   const wounded=hero({health:Math.floor(heroProgression(original[0]).maxHealth*.3),
     traits:{...original[0].traits,positive:"careful"}});
   const reaction=chooseDungeonThreatReaction(layout,world,[wounded],[wounded]);
-  assert(reaction);
+  assert(reaction?.step);
   assert.equal(reaction.action,"ESCAPING");
   assert(dungeonNeighbors(layout,position).some(cell=>
     cell.x===reaction.step.x&&cell.z===reaction.step.z));
@@ -59,7 +60,7 @@ test("armed, experienced healthy warrior may deliberately confront the visible p
   const strong=hero({role:"tank",level:5,equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
     health:heroProgression({...original[0],role:"tank",level:5}).maxHealth});
   const reaction=chooseDungeonThreatReaction(layout,world,[strong],[strong]);
-  assert(reaction);
+  assert(reaction?.step);
   assert.equal(reaction.action,"PREPARING_TO_FIGHT");
   assert.deepEqual(reaction.step,{x:selected.x,z:selected.z});
 });
@@ -78,7 +79,7 @@ test("an unequipped isolated hero may move toward another truly visible helper",
     ],
   }]};
   const reaction=chooseDungeonThreatReaction(layout,known,[weak],[weak,friend]);
-  assert(reaction);
+  assert(reaction?.step);
   assert.equal(reaction.action,"SEEKING_SUPPORT");
   assert.deepEqual(reaction.step,support);
 });
@@ -88,7 +89,7 @@ test("a cautious underequipped hero without support chooses an actual one-cell L
     traits:{...original[0].traits,positive:"generous"},
     equipment:{weapon:null,armor:null}});
   const reaction=chooseDungeonThreatReaction(layout,world,[weak],[weak]);
-  assert(reaction);
+  assert(reaction?.step);
   assert.equal(reaction.action,"BREAKING_LOS");
   assert(dungeonNeighbors(layout,position).some(cell=>
     cell.x===reaction.step.x&&cell.z===reaction.step.z));
@@ -98,7 +99,7 @@ test("a hunted shop-bound returner can make one real tactical dodge without canc
   const wounded=hero({health:Math.floor(heroProgression(original[0]).maxHealth*.3),
     traits:{...original[0].traits,positive:"careful"}});
   const reaction=chooseDungeonThreatReaction(layout,world,[wounded],[wounded]);
-  assert(reaction&&reaction.action==="ESCAPING");
+  assert(reaction?.step&&reaction.action==="ESCAPING");
   const result=advanceSpatialDungeonPartyStep([wounded],world,seed,1,
     new Set([wounded.id]),{
       deferCombat:true,returnToEntrance:true,tacticalStep:reaction.step,
@@ -137,7 +138,7 @@ test("an untreated cautious explorer avoids a visible idle pack without seeing h
   const visible={...world,monsters:[idle]};
   assert.equal(chooseDungeonThreatReaction(layout,visible,[wounded],[wounded]),null);
   const reaction=chooseDungeonThreatReaction(layout,visible,[wounded],[wounded],false,true);
-  assert(reaction&&reaction.action==="ESCAPING");
+  assert(reaction?.step&&reaction.action==="ESCAPING");
   assert.notDeepEqual(reaction.step,{x:idle.x,z:idle.z});
 });
 
@@ -215,4 +216,127 @@ test("remembered LOS threat blocks the return to an exposed corridor, even when 
   assert.equal(chooseRememberedThreatReaction(map,{...hidden,heroes:[{...progress,heroId:leader.id},
     {...progress,heroId:ally.id}]},[leader,ally],memory,cells[4]),null,
     "A capable new party may reassess a threat remembered from solo travel");
+});
+
+/** A deliberately small geometry isolates real LOS and connected edges.
+ * The same decision function is used by the seeded production walker. */
+function corridorFixture(points:readonly {x:number;z:number}[],at:{x:number;z:number},
+  pack:{x:number;z:number},visited=points){
+  const width=12,height=12;
+  const tiles=Array.from({length:width*height},(_,i)=>
+    points.some(p=>p.z*width+p.x===i)?"corridor" as const:"wall" as const);
+  const map={...layout,width,height,tiles,entrance:points[0],rooms:[],features:[]};
+  const weak=hero({health:heroProgression(original[0]).maxHealth,
+    equipment:{weapon:null,armor:null},
+    traits:{...original[0].traits,positive:"generous",negative:"stubborn"}});
+  const pursuer={...monster,...pack,targetHeroId:weak.id};
+  const progress={heroId:weak.id,...at,visited:visited.map(p=>p.z*width+p.x)};
+  const observed={...emptySpatialDungeonWorld(),heroes:[progress],monsters:[pursuer]};
+  return {map,weak,pursuer,progress,observed};
+}
+
+test("a visible pursuer at the mouth of a dead end no longer causes repeated unsafe backpedaling",()=>{
+  // The hero is already at maximum separation inside the cul-de-sac.
+  // The old greedy neighbour score stepped back toward the Ghoul, then
+  // immediately returned to this tile. Real contact remains possible.
+  const points=[{x:1,z:1},{x:2,z:1},{x:3,z:1},{x:4,z:1}];
+  const {map,weak,observed}=corridorFixture(points,points[3],points[0]);
+  for(let i=0;i<6;i++){
+    const reaction=chooseDungeonThreatReaction(map,observed,[weak],[weak]);
+    assert(reaction);
+    assert.equal(reaction.action,"WAITING_FOR_SAFETY");
+    assert.equal(reaction.step,null);
+  }
+  // With the pursuer now blocking the only neighbouring cell, do not
+  // invent a movement or immunity. The monster scheduler owns contact.
+  const adjacent={...observed,monsters:[{...observed.monsters[0],...points[2]}]};
+  assert.equal(chooseDungeonThreatReaction(map,adjacent,[weak],[weak])?.step,null);
+});
+
+test("a known bend gives a coherent escape route for both members of a weak party",()=>{
+  const points=[{x:1,z:1},{x:2,z:1},{x:3,z:1},{x:4,z:1},
+    {x:4,z:2},{x:4,z:3},{x:4,z:4}];
+  const {map,weak,pursuer,progress,observed}=corridorFixture(points,points[2],points[0]);
+  const ally={...weak,id:"ally"};
+  const party=[weak,ally];
+  let at={...progress};
+  const traversed=[{x:at.x,z:at.z}];
+  for(let i=0;i<4;i++){
+    const world={...observed,heroes:[at,{...at,heroId:ally.id}]};
+    const reaction=chooseDungeonThreatReaction(map,world,party,party);
+    if(!reaction)break;
+    assert(reaction.step,"A known safe branch is reachable");
+    const step=reaction.step;
+    assert(dungeonNeighbors(map,at).some(p=>p.x===step.x&&p.z===step.z));
+    assert(!traversed.some(p=>p.x===step.x&&p.z===step.z),"No A-B-A reversal toward the pursuer");
+    traversed.push(step);
+    at={...at,...step};
+  }
+  assert(traversed.length>=2);
+  assert(!hasDungeonLineOfSight(map,at,pursuer,5),"The party actually reaches cover");
+});
+
+test("a remembered visible pack remains a threat after retargeting, but hidden coordinates do not affect routing",()=>{
+  const points=[{x:1,z:1},{x:2,z:1},{x:3,z:1},{x:4,z:1},{x:4,z:2},{x:4,z:3}];
+  const {map,weak,pursuer,observed}=corridorFixture(points,points[2],points[0]);
+  const memory={monsterId:pursuer.id,x:pursuer.x,z:pursuer.z,seenTick:50};
+  const retargeted={...observed,monsters:[{...pursuer,targetHeroId:"other"}]};
+  assert.equal(chooseDungeonThreatReaction(map,retargeted,[weak],[weak]),null);
+  const reaction=chooseDungeonThreatReaction(map,retargeted,[weak],[weak],false,false,memory);
+  assert(reaction?.step);
+  assert.equal(reaction.action,"BREAKING_LOS");
+  assert.deepEqual(reaction.step,points[3]);
+  const hidden={...observed,monsters:[{...pursuer,x:4,z:3,mode:"RETURNING" as const}]};
+  assert.equal(chooseDungeonThreatReaction(map,hidden,[weak],[weak],false,false,memory),null);
+});
+
+test("a prepared hero initiates a visible idle Ghoul encounter without waiting for aggro",()=>{
+  const points=[{x:1,z:1},{x:2,z:1},{x:3,z:1},{x:4,z:1}];
+  const {map,weak,observed}=corridorFixture(points,points[3],points[0],[points[3]]);
+  const veteran={...weak,role:"tank" as const,level:5,
+    equipment:{weapon:"Iron Sword" as const,armor:"Leather Vest" as const}};
+  const ready={...veteran,health:heroProgression(veteran).maxHealth};
+  const idle={...observed,monsters:[{...observed.monsters[0],mode:"IDLE" as const,targetHeroId:undefined}]};
+  assert.equal(chooseDungeonThreatReaction(map,idle,[weak],[weak]),null);
+  const approach=chooseDungeonThreatReaction(map,idle,[ready],[ready]);
+  assert.equal(approach?.action,"PREPARING_TO_FIGHT");
+  assert.deepEqual(approach?.step,points[2],"Visible unwalked route is available to the hero");
+  assert.equal(chooseDungeonThreatReaction(map,idle,[ready],[ready],true),null);
+  assert.equal(chooseDungeonThreatReaction(map,{...idle,monsters:[{...idle.monsters[0],mode:"ENGAGED" as const}]},[ready],[ready]),null);
+});
+
+test("subjective party confidence weighs actual class gear, health, pack size and personality",()=>{
+  const deep=generateExpeditionLayout(seed,8);
+  const pack=advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),deep,1,0).monsters!
+    .find(m=>observedGhoulPackSize(deep,{x:m.homeX,z:m.homeZ},m.siteCycle)===3);
+  assert(pack);
+  const plain=hero({floor:8,role:"tank",level:8,equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
+    inventory:{...original[0].inventory,healing:0},
+    traits:{positive:"generous",neutral:"quiet",negative:"stubborn"}});
+  const tank={...plain,health:heroProgression(plain).maxHealth};
+  const damage={...tank,id:"damage",role:"DPS" as const,equipment:{weapon:"Spear" as const,armor:"Leather Vest" as const}};
+  const dps={...damage,health:heroProgression(damage).maxHealth};
+  assert(!canGroupChallengeVisiblePacks([tank,dps],deep,[pack]));
+  const bold=[tank,dps].map(h=>({...h,traits:{...h.traits,positive:"brave" as const,negative:"reckless" as const}}));
+  assert(canGroupChallengeVisiblePacks(bold,deep,[pack]),"Overconfidence can accept a fight that neutral heroes refuse");
+  const careful=bold.map(h=>({...h,traits:{...h.traits,positive:"careful" as const}}));
+  assert(!canGroupChallengeVisiblePacks(careful,deep,[pack]));
+  assert(!canGroupChallengeVisiblePacks([bold[0],{...bold[1],health:1}],deep,[pack]));
+  assert(!canGroupChallengeVisiblePacks(bold.map(h=>({...h,equipment:{weapon:null,armor:null}})),deep,[pack]));
+});
+
+test("a willing armed party approaches a visible non-aggressive pack together",()=>{
+  const points=[{x:1,z:1},{x:2,z:1},{x:3,z:1},{x:4,z:1}];
+  const {map,weak,observed,progress}=corridorFixture(points,points[3],points[0]);
+  const base={...weak,role:"tank" as const,level:3,
+    equipment:{weapon:"Iron Sword" as const,armor:"Leather Vest" as const}};
+  const tank={...base,health:heroProgression(base).maxHealth};
+  const partner={...tank,id:"partner",role:"healer" as const,equipment:{weapon:"Staff" as const,armor:"Leather Vest" as const}};
+  const healer={...partner,health:heroProgression(partner).maxHealth};
+  const idle={...observed,heroes:[progress,{...progress,heroId:healer.id}],
+    monsters:[{...observed.monsters[0],mode:"RETURNING" as const,targetHeroId:undefined}]};
+  const action=chooseDungeonThreatReaction(map,idle,[tank,healer],[tank,healer]);
+  assert.equal(action?.action,"PREPARING_TO_FIGHT");
+  assert.deepEqual(action?.step,points[2]);
+  assert.deepEqual(chooseDungeonThreatReaction(map,idle,[healer,tank],[tank,healer]),action);
 });

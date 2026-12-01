@@ -4,7 +4,7 @@ import {chooseKnownRouteStep} from "./spatialDungeonExploration.ts";
 import {heroProgression} from "./heroProgression.ts";
 import {equipmentEffects,gearForItem,gearFromName} from "./gearCatalog.ts";
 import {hasDungeonLineOfSight} from "./heroPerception.ts";
-import {canSoloChallengeVisiblePack} from "./dungeonThreatDecisions.ts";
+import {canGroupChallengeVisiblePacks} from "./dungeonThreatDecisions.ts";
 import {WHOLESALE_GOODS,MATERIAL_ITEMS,affordableForgedUpgrade} from "./economy.ts";
 import {dungeonNeighbors,type DungeonLayout,type DungeonFeature} from "./dungeonLayout.ts";
 
@@ -299,7 +299,7 @@ export function selectKnownResourceSite(
     const occupant=world.monsters.find(monster=>monster.id===site.id);
     return occupant&&occupant.mode!=="ENGAGED"&&
       hasDungeonLineOfSight(layout,progress,occupant)&&
-      (group?.length!==1||canSoloChallengeVisiblePack(group[0],layout,occupant))
+      (!group?.length||canGroupChallengeVisiblePacks(group,layout,[occupant]))
       ?[{...site,x:occupant.x,z:occupant.z}]:[];
   }).filter(site=>
     (known.has(site.z*layout.width+site.x)||
@@ -325,7 +325,7 @@ export function preferKnownDungeonResourceGoal(
   // Bravery does not turn a missing weapon into combat preparation.
   // An unequipped hero can still defend itself or flee a genuine pursuer.
   const monster=equipmentEffects(hero.role,hero.equipment).weapon
-    ?selectKnownResourceSite(layout,progress,world,"monster"):null;
+    ?selectKnownResourceSite(layout,progress,world,"monster",[hero]):null;
   if(chest&&(hero.traits.negative==="greedy"||!monster))
     return {goal:"loot-chest",action:"stay"};
   if(monster)return {goal:"hunt-ghouls",action:"stay"};

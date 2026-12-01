@@ -4,7 +4,7 @@ export {DUNGEON_STEP_INTERVAL_TICKS} from "./dungeonPacing.ts";
 import type {GameState,WorldEvent} from "./gameState.ts";
 import {dungeonWorldAt,setDungeonWorld} from "./dungeonWorldState.ts";
 import {advanceDungeonMonsterWorld} from "./dungeonMonsterWorld.ts";
-import {chooseDungeonThreatReaction,chooseRememberedThreatReaction,recentDungeonThreat,type DungeonThreatMemory} from "./dungeonThreatDecisions.ts";
+import {chooseDungeonThreatReaction,chooseRememberedThreatReaction,recentDungeonThreat,type DungeonThreatMemory,type DungeonThreatAction} from "./dungeonThreatDecisions.ts";
 import type {AdventurerState} from "./adventurers.ts";
 import {generateAdventurer,useHealingSupplies} from "./adventurers.ts";
 import {heroProgression,settleHeroExperience} from "./heroProgression.ts";
@@ -51,7 +51,7 @@ export const SHOP_PORTAL_TRANSIT_TICKS=20;
 /** Optional, unsaved diagnostic observations. Only detached primitives and
  * fresh arrays/objects leave the real scheduler. Never feeds back into AI. */
 export interface DungeonDiagnostic {
-  readonly stage:"decision"|"combat-decision"|"boss-crossing"|"boss-route"|"depth-crossing"|"depth-route"|"boss-rendezvous";
+  readonly stage:"decision"|"combat-decision"|"boss-crossing"|"boss-route"|"depth-crossing"|"depth-route"|"boss-rendezvous"|"movement";
   readonly day:number;
   readonly tick:number;
   readonly floor:number;
@@ -61,6 +61,19 @@ export interface DungeonDiagnostic {
   readonly action?:HeroDungeonDecision["action"];
   readonly goal?:HeroDungeonDecision["goal"];
   readonly reason?:DungeonDecisionReason;
+  readonly movement?:{
+    readonly from:DungeonPoint;
+    readonly to:DungeonPoint|null;
+    readonly tacticalAction:DungeonThreatAction|null;
+    readonly monsterId:string|null;
+    readonly memoryAgeTicks:number|null;
+    readonly target:DungeonPoint|null;
+    readonly returning:boolean;
+    readonly visitedBefore:number;
+    readonly visitedAfter:number;
+    readonly resolvedSites:number;
+    readonly encounterId:string|null;
+  };
 }
 export type DungeonDiagnosticSink=(sample:DungeonDiagnostic)=>void;
 
@@ -564,9 +577,10 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     // A returning hero still sees genuine pursuers. Their previously
     // committed backtrack remains saved; a single safe tactical dodge can
     // interrupt one step without cancelling the shop-bound journey.
+    const oldMemory=recentDungeonThreat(readyGroup.map(h=>plans.get(h.id)?.threatMemory),tick);
     const threat=chooseDungeonThreatReaction(
       layout,world,readyGroup,roster,!!homeward,
-      readyGroup.some(member=>plans.get(member.id)?.goal==="caution"&&needsHealthResupply(member)));
+      readyGroup.some(member=>plans.get(member.id)?.goal==="caution"&&needsHealthResupply(member)),oldMemory);
     const route=diagnostic&&directed&&priorPlan?.action==="descend"
       ?chooseDungeonTransitionRoute(layout,readyGroup.map(member=>
         getSpatialDungeonProgress(world,member.id,layout)),directed):null;
@@ -588,20 +602,39 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const waiting=!!rendezvous&&!rendezvous.step||
       atRally&&!rendezvous&&tick<lastWorldTickOfDay(day)-12*DUNGEON_STEP_INTERVAL_TICKS;
     const target=directed??rally;
-    const oldMemory=recentDungeonThreat(readyGroup.map(h=>plans.get(h.id)?.threatMemory),tick);
     const seen=threat&&threat.action!=="PREPARING_TO_FIGHT"
       ?world.monsters?.find(m=>m.id===threat.monsterId):undefined;
     const memory=seen?{monsterId:seen.id,x:seen.x,z:seen.z,seenTick:tick}:oldMemory;
     const remembered=!threat?chooseRememberedThreatReaction(layout,world,readyGroup,memory,
       directed??rally??resourceTarget??undefined,!!homeward):null;
-    const tactical=threat?.step??remembered?.step??(!remembered?rendezvous?.step:undefined);
+    const tactical=threat?.step??remembered?.step??(!threat&&!remembered?rendezvous?.step:undefined);
     let result=advanceSpatialDungeonPartyStep(readyGroup,world,state.seed,day,occupied,
       {deferCombat:true,deferReturn:true,returnToEntrance:!!homeward,
         ...(target?{routeToKnownTarget:target}:{}),
         ...(resourceTarget&&!seeking?{routeToResource:resourceTarget}:{}),
         ...(tactical?{tacticalStep:tactical}:{}),
-        ...((waiting||remembered&&!remembered.step)&&!tactical?{waitForCompanion:true}:{}),
+        ...((waiting||threat&&!threat.step||remembered&&!remembered.step)&&!tactical?{waitForCompanion:true}:{}),
         blockedCombatSites:blocked});
+    if(diagnostic){
+      const next=result.world.heroes.find(p=>p.heroId===hero.id);
+      const visitedAfter=next?.visited.length??known.visited.length;
+      const resolvedSites=result.world.resolvedFeatureIds.filter(id=>!world.resolvedFeatureIds.includes(id)).length;
+      const destination=homeward?layout.entrance:target??resourceTarget;
+      const reaction=threat??remembered;
+      const moved=!!next&&(next.x!==known.x||next.z!==known.z);
+      diagnostic({stage:"movement",day,tick,floor,heroId:hero.id,
+        memberIds:readyGroup.map(member=>member.id),action:priorPlan?.action,
+        goal:priorPlan?.goal,checks:{moved,newPersonalTile:visitedAfter>known.visited.length,
+          resolvedSite:resolvedSites>0,encounter:!!result.pendingCombat,
+          visibleThreat:!!threat,rememberedThreat:!!remembered,
+          waiting:!tactical&&(waiting||!!reaction&&!reaction.step)},
+        movement:{from:{x:known.x,z:known.z},to:next?{x:next.x,z:next.z}:null,
+          tacticalAction:reaction?.action??null,monsterId:reaction?.monsterId??null,
+          memoryAgeTicks:memory?tick-memory.seenTick:null,
+          target:destination?{x:destination.x,z:destination.z}:null,
+          returning:!!homeward,visitedBefore:known.visited.length,visitedAfter,resolvedSites,
+          encounterId:result.pendingCombat?.featureId??null}});
+    }
     if(diagnostic&&seeking){
       const next=result.world.heroes.find(p=>p.heroId===hero.id);
       diagnostic({stage:"boss-rendezvous",day,tick,floor,heroId:hero.id,
@@ -627,7 +660,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           observedRoute:route.kind==="observed-route",
           frontier:route.kind==="frontier",blocked:route.kind==="blocked",
           atStair:route.kind==="at-stair",
-          tacticalOverride:!!threat&&(!route.step||
+          tacticalOverride:!!threat&&(!threat.step||!route.step||
             threat.step.x!==route.step.x||threat.step.z!==route.step.z),
           moved,newPersonalTile:!!next&&next.visited.length>known.visited.length,
           reachedStair:!!next&&next.x===directed.x&&next.z===directed.z,
