@@ -4,6 +4,8 @@ import type {Scene} from "@babylonjs/core/scene";
 import {CombatDamageNumbers,combatHudProjector,paintCombatHealthPlate}
   from "./combatHudProjection.ts";
 import type {CombatantSpec,GroupCombatCue,GroupReplayFrame} from "./groupCombat.ts";
+import {combatHealUsesHerb} from "./rewardTokens.ts";
+import {itemIcon} from "../uiIcons.ts";
 
 type HealthPlate={root:HTMLElement;fill:HTMLElement;label:HTMLElement};
 
@@ -100,6 +102,10 @@ export class CombatGroupWorldHud{
         events[this.cueIndex].t<=time+1e-6){
       const cue=events[this.cueIndex++];
       if(cue.t<=this.cueTime+1e-6)continue;
+      if(cue.kind==="heal"&&combatHealUsesHerb(this.specs,events,this.cueIndex-1)){
+        const healer=poses.get(cue.actorId);
+        if(healer)this.numbers.push("−1","heal",new Vector3(healer.x,3.8,healer.z),itemIcon("healing-herb"));
+      }
       if(cue.kind!=="parry"&&cue.kind!=="dodge")continue;
       const actor=poses.get(cue.actorId);
       if(!actor)continue;

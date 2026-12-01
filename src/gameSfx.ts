@@ -1,3 +1,4 @@
+import {registerSoundGain} from "./game/registerAudio.ts";
 import {
   blankSfxDebugFilters,passesSfxDebugFilter,sfxDetails,
   SFX_OWNERS,SFX_FAMILIES,
@@ -19,7 +20,7 @@ export interface SfxDebugEvent {
  * Curated Troll MP3s and Ghoul WAVs replace synthesized creature cues; others
  * remain explicit prototypes. Presentation never modifies combat or replay.
  */
-export interface SoundPosition { readonly x: number; readonly z: number }
+export interface SoundPosition { readonly x: number; readonly z: number; readonly y?:number }
 export interface SoundListener extends SoundPosition { readonly yaw: number }
 
 const STORAGE_KEY = "dungeon-shop-master-sfx-v1";
@@ -253,20 +254,21 @@ export class GameSfx {
     } catch { return null; }
   }
 
-  private route(position?: SoundPosition, listener?: SoundListener): GainNode | null {
+  private route(position?: SoundPosition, listener?: SoundListener,register=false): GainNode | null {
     const ctx = this.context;
     if (!ctx || !this.master) return null;
     const output = ctx.createGain();
     if (position && listener) {
       const dx = position.x - listener.x, dz = position.z - listener.z;
       const distance = Math.hypot(dx, dz);
-      output.gain.value = Math.max(0.22, 1 / (1 + distance * 0.045));
+      output.gain.value = register?registerSoundGain(Math.hypot(distance,(position.y??0)-(listener.y??0))):Math.max(0.22, 1 / (1 + distance * 0.045));
       const stereo = ctx.createStereoPanner();
       const right = dx * Math.cos(listener.yaw) - dz * Math.sin(listener.yaw);
       stereo.pan.value = Math.max(-0.72, Math.min(0.72, right / Math.max(5, distance)));
       output.connect(stereo);
       stereo.connect(this.master);
-    } else output.connect(this.master);
+      if(register)window.setTimeout(()=>{output.disconnect();stereo.disconnect();},850);
+    } else {output.connect(this.master);if(register)window.setTimeout(()=>output.disconnect(),850);}
     return output;
   }
 
@@ -405,7 +407,7 @@ export class GameSfx {
         return;
       }
     }
-    const output = this.route(position, listener);
+    const output = this.route(position, listener,cue==="register-cash");
     if (!output){log("blocked");return;}
     if(hasRecordedSfx(cue)){
       try{
@@ -490,6 +492,21 @@ export class GameSfx {
       case "fishing-miss":
         this.tone(output,now,.34,190*pitch,85*pitch,.15,"triangle");
         this.noise(output,now+.08,.22,600,.08,"lowpass");
+        break;
+      case "register-cash":
+        // Mechanical drawer snap, resonant brass bell and falling coins.
+        this.noise(output,now,.065,1550,.24,"bandpass",1.3);
+        this.tone(output,now,.075,185,90,.18,"triangle");
+        this.noise(output,now+.085,.042,2600,.17,"bandpass",1.8);
+        this.tone(output,now+.09,.48,1450,1440,.27,"sine");
+        this.tone(output,now+.09,.32,2180,2150,.12,"sine");
+        this.tone(output,now+.09,.20,3280,3190,.075,"triangle");
+        for(let i=0;i<4;i++){
+          const at=now+.16+i*.067;
+          this.noise(output,at,.045,4100+i*300,.095,"bandpass",1.5);
+          this.tone(output,at,.14,1850+i*310,1760+i*280,.09,"sine");
+        }
+        this.noise(output,now+.39,.075,850,.13,"bandpass");
         break;
       case "forge-hammer":
         this.noise(output,now,.065,2500,.19,"bandpass",1.8);

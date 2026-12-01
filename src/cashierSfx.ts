@@ -1,5 +1,5 @@
 /** Synthesized, royalty-free checkout UI cues. No audio assets or gameplay RNG. */
-export type CashierCue="open"|"pulse"|"hit"|"miss"|"coins";
+export type CashierCue="open"|"pulse"|"hit"|"miss";
 export function createCashierSfx(isEnabled:()=>boolean,getVolume:()=>number) {
   let context:AudioContext|null=null;
   let lastPulse=-1;
@@ -28,7 +28,6 @@ export function createCashierSfx(isEnabled:()=>boolean,getVolume:()=>number) {
       if(cue==="pulse")tone(310,now,.035);
       if(cue==="hit"){tone(720,now,.10);tone(1080,now+.075,.15);}
       if(cue==="miss"){tone(170,now,.18,"triangle");tone(120,now+.08,.2,"triangle");}
-      if(cue==="coins"){for(let i=0;i<4;i++)tone(880+i*130,now+i*.075,.19,"triangle");}
     }catch{ /* Audio is optional; gameplay must continue without it. */ }
   };
   const pulse=(cycle:number)=>{

@@ -55,11 +55,15 @@ export class CombatDamageNumbers{
     this.host.replaceChildren();
   }
   push(text:string,tone:"hero"|"troll"|"lava"|"heal",
-    origin:Vector3):void {
+    origin:Vector3,icon?:SVGSVGElement):void {
     const element=document.createElement("span");
     element.className="arena-damage-number";
     element.dataset.tone=tone;
     element.textContent=text;
+    if(icon){
+      icon.style.width="1.25em";icon.style.height="1.25em";icon.style.verticalAlign="middle";
+      icon.style.marginRight=".18em";element.prepend(icon);
+    }
     element.setAttribute("aria-hidden","true");
     this.host.append(element);
     this.floats.push({element,pos:origin.clone(),age:0,

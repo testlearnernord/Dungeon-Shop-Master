@@ -1,5 +1,6 @@
 import {DUNGEON_STEP_INTERVAL_TICKS} from "./game/dungeonPacing.ts";
 import {createBuybackChest} from "./game/buybackChestVisual.ts";
+import {setupShopRewardFeedback} from "./game/shopRewardFeedback.ts";
 import {wantsChestBuyback,wantsUsedGearVisit,availableUsedGear} from "./game/dungeonBuyback.ts";
 import { createMerchantActions } from "./game/merchantActions.ts";
 import {setupWallTorchPlacements} from "./game/wallTorchVisuals.ts";
@@ -207,7 +208,7 @@ refreshCellar();
 const pondMesh=setupCellarPondVisuals(scene,store);
 worldItems.push({id:"cellar-fishing-pond",mesh:pondMesh,kind:"cellar-pond"});
 const shop = new Shop(scene, store);
-const buybackChest=createBuybackChest(scene,store,()=>isShopActive());
+const buybackChest=createBuybackChest(scene,store);
 worldItems.push({id:"recovered-goods-chest",mesh:buybackChest.mesh,kind:"buyback-chest"});
 const board = createRosterBoard(scene, store,import.meta.env.VITE_E2E==="1"?profile:undefined);
 const portraitMeshes=setupWallPortraitVisuals(scene,store);
@@ -563,6 +564,11 @@ setupExpeditionArchiveHud(canvas,camera,store,
 isShopActive=()=>!arena.isActive&&!dungeon.isActive&&
   !observationTransition.isTransitioning&&
   !(bedtime?.isBlocking??false)&&!(fishing?.isActive??false);
+setupShopRewardFeedback(scene,camera,store,sfx,()=>!replacingCampaign&&!arena.isActive&&!dungeon.isActive&&
+  !observationTransition.isTransitioning&&!(bedtime?.isBlocking??false));
+store.subscribeCommitted((before,after,source)=>{
+  if(source==="world"&&!replacingCampaign&&!(bedtime?.isBlocking??false))dungeon.showSupplementalRewards(before,after);
+});
 /** Shop floor uses the same worldwide Hero Card as LIVE Dungeon.
  * The visual pick is throttled and never enables Babylon NPC mesh picking,
  * so shelf checkout/collision decisions stay untouched. */

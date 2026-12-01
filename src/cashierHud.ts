@@ -266,7 +266,6 @@ export function setupCashierHud(
       .filter(e=>e.type==="debt-repayment"&&e.adventurerId===id)
       .reduce((sum,e)=>sum+(e.repaidGold??0),0);
     const tip=Math.max(0,cashReceived-subtotal-repaid);
-    sound("coins");
     report(outcome+" Receipt verified and sealed."+
       (misses===0?" Perfect service.":" No flawless-service tip."));
     // The player explicitly decides to serve each subsequent customer.
