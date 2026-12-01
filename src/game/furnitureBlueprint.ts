@@ -8,8 +8,7 @@ import {rosterBoardAtWall,type RosterBoardPlacement} from "./rosterBoardPlacemen
 import {wallPortraitAtWall,type WallPortraitPlacement} from "./wallPortraitPlacement.ts";
 import {wallClockAtWall,type WallClockPlacement} from "./wallClockPlacement.ts";
 import {shopFixtureBounds} from "./furnitureRegistry.ts";
-import {isSealedPassageWallHit,overlapsShopPortalClearance}
-  from "./shopPortal.ts";
+import {overlapsShopPortalClearance} from "./shopPortal.ts";
 
 export type FurnitureId=ShelfId|"counter"|BedroomFurnitureId|"adventurer-board"|"galvik-portrait"|"cellar-chest"|"cellar-table"|"world-clock";
 export type BlueprintSurface=FurnitureSurface;
@@ -62,9 +61,6 @@ export function blueprintAtSurface(
   if(!Number.isFinite(hit.x)||!Number.isFinite(hit.z))return null;
   const permitted=furnitureDefinition(id).surfaces;
   if(!permitted.includes(surface))return null;
-  // No visual snap at the old right exit, even before the slow reachability
-  // validator runs: the ray hits continuous *non-buildable* rock there.
-  if(surface==="back-wall"&&isSealedPassageWallHit(hit))return null;
   if(id==="adventurer-board"){
     const wall=rosterBoardAtWall(surface,hit,room);
     return wall?{id,...wall}:null;

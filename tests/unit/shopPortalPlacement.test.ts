@@ -10,16 +10,14 @@ import {shopLayoutProblem} from "../../src/game/shopLayout.ts";
 import {shopPortalTravelLane,overlapsShopPortalClearance}
   from "../../src/game/shopPortal.ts";
 
-test("shelf and register cannot occupy portal or sealed-gate clearance in preview or commit",()=>{
+test("shelf and register cannot occupy the real portal clearance in preview or commit",()=>{
   const store=new GameStore(createGameState(7351));
   const before=structuredClone(store.state);
   const validator=createBlueprintPreviewValidator(d=>
     store.previewFurniturePlacement(d));
   const invalid=[
     {id:"shelf-1" as const,x:-4,z:4.5,rotation:0 as const},
-    {id:"shelf-1" as const,x:4,z:4.5,rotation:0 as const},
     {id:"counter" as const,x:-4,z:4.5,rotation:0 as const},
-    {id:"counter" as const,x:4,z:4.5,rotation:0 as const},
   ];
   for(const draft of invalid){
     const preview=store.previewFurniturePlacement(draft);

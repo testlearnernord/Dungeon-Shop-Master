@@ -32,8 +32,8 @@ export function wallClockProblem(
     (pose.x>=-7.5+half&&pose.x<=-2.5-half||
      pose.x>=2.5+half&&pose.x<=7.5-half);
   const back=pose.rotation===0&&pose.z===6.45&&
-    (Math.abs(pose.x)<=2.75-half||
-     Math.abs(pose.x)>=5.25+half&&Math.abs(pose.x)<=7.5-half);
+    (pose.x>=-2.75+half&&pose.x<=7.5-half||
+     pose.x>=-7.5+half&&pose.x<=-5.25-half);
   const left=pose.rotation===3&&pose.x===-7.22;
   const right=pose.rotation===1&&pose.x===7.22;
   const side=(left||right)&&pose.z>=-7+half&&pose.z<=7-half;

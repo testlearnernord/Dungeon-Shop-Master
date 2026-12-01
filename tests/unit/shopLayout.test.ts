@@ -185,7 +185,7 @@ test("invalid counter moves leave previous game state and saved position unchang
     {x:0.1,z:0,rotation:0},
     {x:8,z:0,rotation:0},
     {x:0,z:-5,rotation:0},
-    {x:4,z:4,rotation:0},
+    {x:-4,z:4,rotation:0},
     {x:0,z:4.5,rotation:0},
     {x:4,z:-5.5,rotation:0},
     {x:Infinity,z:0,rotation:0},
