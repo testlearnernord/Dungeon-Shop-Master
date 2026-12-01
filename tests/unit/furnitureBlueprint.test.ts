@@ -1,3 +1,4 @@
+import {buybackDock,buybackPose} from "../../src/game/buybackChestPlacement.ts";
 import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
@@ -22,7 +23,7 @@ test("raycast mount surfaces identify structural room pieces only",()=>{
   assert.equal(surfaceFromMesh("corridor-wall--5.3"),null);
   assert.equal(surfaceFromMesh("shelf-1-plank"),null);
   assert.deepEqual(FURNITURE_CATALOG.map(item=>item.id),
-    ["counter","desk","chest","cellar-chest","cellar-table","cellar-forge","candle","bed","adventurer-board","world-clock"]);
+    ["counter","desk","chest","cellar-chest","cellar-table","recovered-goods-chest","cellar-forge","candle","bed","adventurer-board","world-clock"]);
 });
 
 test("mouse floor projection snaps to quarter-metre grid with retained rotation",()=>{
@@ -162,4 +163,20 @@ test("unique forge moves and rotates through the shared placement contract",()=>
   const invalid=JSON.parse(JSON.stringify(createSave(moved)));
   invalid.payload.cellarForge.x=99;
   assert.throws(()=>parseSave(JSON.stringify(invalid)),/cellarForge/);
+});
+
+test("recovered goods chest relocation rotates the real customer dock",()=>{
+  const initial=createGameState(),store=new GameStore(initial);
+  const draft={id:"recovered-goods-chest" as const,x:5,z:2,rotation:3 as const};
+  assert.equal(store.previewFurniturePlacement(draft),null);
+  assert.equal(store.placeFurniture(draft),"Recovered Goods Chest placed.");
+  const moved=store.state;
+  assert.deepEqual(buybackPose(moved.shopLayout),draft);
+  assert.deepEqual(buybackDock(moved.shopLayout),{x:3.8,z:2});
+  assert.equal(moved.shopEconomy,initial.shopEconomy);
+  assert.equal(moved.buybackChestOpen,initial.buybackChestOpen);
+  assert.deepEqual(parseSave(JSON.stringify(createSave(moved))),moved);
+  const blocked={...draft,x:0,z:5};
+  assert(store.previewFurniturePlacement(blocked));
+  assert.equal(store.state,moved);
 });

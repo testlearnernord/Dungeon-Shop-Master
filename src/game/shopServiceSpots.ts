@@ -1,4 +1,4 @@
-import {BUYBACK_DOCK} from "./buybackChestPlacement.ts";
+import {buybackDock} from "./buybackChestPlacement.ts";
 import type {ShopRoomGeometry} from "./shopRoomGeometry.ts";
 import {getCounterPlacement,type ShopLayout} from "./shopLayout.ts";
 import {shelfServicePoint,SHELF_SLOT_COUNT} from "./furnitureRegistry.ts";
@@ -134,7 +134,7 @@ export class ShopServiceSpots{
       .filter(claim=>claim.heroId!==heroId).map(claim=>claim.point);
     // Only *claimed* future destinations are exclusive. Unoccupied queue and
     // credit pockets are not permanent no-go zones for valid shelf layouts.
-    const unavailable=[BUYBACK_DOCK,...occupied,...otherClaims];
+    const unavailable=[buybackDock(layout),...occupied,...otherClaims];
     const route=pathToShelfAccess(from,layout,shelfId,slotIndex,room,
       point=>unavailable.every(other=>dist(point,other)>=CLEARANCE));
     if(!route)return null;
@@ -167,14 +167,14 @@ export class ShopServiceSpots{
     const occupied=[...(request.occupied??[]),...(request.destinations??[])];
     const otherClaims=[...this.claims.values()].filter(x=>x.heroId!==heroId)
       .map(x=>x.point);
-    const forbidden=role==="buyback"?[]:role==="checkout"?[BUYBACK_DOCK]:
-      role==="restock"||role==="credit"?[BUYBACK_DOCK,...this.checkout]:
-      [BUYBACK_DOCK,...this.checkout,...this.restock];
+    const forbidden=role==="buyback"?[]:role==="checkout"?[buybackDock(layout)]:
+      role==="restock"||role==="credit"?[buybackDock(layout),...this.checkout]:
+      [buybackDock(layout),...this.checkout,...this.restock];
     if(role==="idle"||role==="overflow"||role==="roam")
       this.ensureIdle(layout,room,24);
     let candidates:readonly ShopPoint[];
     switch(role){
-      case "buyback": candidates=[BUYBACK_DOCK];break;
+      case "buyback": candidates=[buybackDock(layout)];break;
       case "checkout":
         candidates=request.checkoutTarget?[request.checkoutTarget]:[];
         break;

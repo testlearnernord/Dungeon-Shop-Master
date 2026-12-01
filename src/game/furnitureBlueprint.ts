@@ -1,3 +1,4 @@
+import type {BuybackPlacement} from "./buybackChestPlacement.ts";
 import type { CounterPlacement, ShelfId, ShelfPlacement } from "./shopLayout.ts";
 import {furnitureDefinition,type FurnitureSurface} from "./furnitureRegistry.ts";
 import {isShelfId} from "./shopLayout.ts";
@@ -11,12 +12,12 @@ import {shopFixtureBounds} from "./furnitureRegistry.ts";
 import {overlapsShopPortalClearance} from "./shopPortal.ts";
 import {wallFurnitureAtWall} from "./wallFurniturePlacement.ts";
 
-export type FurnitureId=ShelfId|"counter"|BedroomFurnitureId|"adventurer-board"|"galvik-portrait"|"cellar-chest"|"cellar-table"|"cellar-forge"|"world-clock";
+export type FurnitureId=ShelfId|"counter"|BedroomFurnitureId|"adventurer-board"|"galvik-portrait"|"cellar-chest"|"cellar-table"|"cellar-forge"|"recovered-goods-chest"|"world-clock";
 export type BlueprintSurface=FurnitureSurface;
 export type FurnitureDraft=ShelfPlacement|(CounterPlacement&{readonly id:"counter"})|BedroomFurniturePlacement|
   (RosterBoardPlacement&{readonly id:"adventurer-board"})|
   (WallPortraitPlacement&{readonly id:"galvik-portrait"})|
-  (WallClockPlacement&{readonly id:"world-clock"})|CellarChestPlacement|CellarTablePlacement|CellarForgePlacement;
+  (WallClockPlacement&{readonly id:"world-clock"})|CellarChestPlacement|CellarTablePlacement|CellarForgePlacement|BuybackPlacement;
 
 export interface FurnitureDefinition {
   readonly id:FurnitureId;
@@ -28,7 +29,7 @@ export interface FurnitureDefinition {
 }
 
 const CATALOG_IDS:readonly Exclude<FurnitureId,ShelfId>[]=[
-  "counter","desk","chest","cellar-chest","cellar-table","cellar-forge","candle","bed","adventurer-board","world-clock",
+  "counter","desk","chest","cellar-chest","cellar-table","recovered-goods-chest","cellar-forge","candle","bed","adventurer-board","world-clock",
 ];
 export const FURNITURE_CATALOG:readonly FurnitureDefinition[]=CATALOG_IDS.map(id=>{
   const definition=furnitureDefinition(id);

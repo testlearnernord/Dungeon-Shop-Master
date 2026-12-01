@@ -1,4 +1,4 @@
-import {BUYBACK_SOLID,BUYBACK_CLEARANCE} from "./buybackChestPlacement.ts";
+import {buybackSolid,buybackClearance,buybackPose,DEFAULT_BUYBACK,type BuybackPlacement} from "./buybackChestPlacement.ts";
 import { isShopRoomAir, type ShopRoomGeometry } from "./shopRoomGeometry.ts";
 import {SHOP_PORTAL_BUILD_CLEARANCE,
   overlapsShopPortalClearance} from "./shopPortal.ts";
@@ -29,6 +29,7 @@ export interface ShelfPlacement {
 export interface ShopLayout {
   readonly shelves: readonly ShelfPlacement[];
   readonly counter: CounterPlacement;
+  readonly buyback?: BuybackPlacement;
 }
 /** Persisted checkout transform. Geometry lives in furnitureRegistry.ts. */
 export interface CounterPlacement {
@@ -85,12 +86,11 @@ export function shopFloorFixtures(layout:ShopLayout):readonly RegisteredShopFixt
     footprint:shopFixtureBounds("counter",counter),
     solid:shopFixtureBounds("counter",counter,"solid"),
   });
-  fixtures.push({id:"recovered-goods-chest",kind:"buyback",footprint:BUYBACK_SOLID,solid:BUYBACK_SOLID});
+  fixtures.push({id:"recovered-goods-chest",kind:"buyback",footprint:buybackSolid(layout),solid:buybackSolid(layout)});
   fixtureCache.set(layout,fixtures);
   return fixtures;
 }
 const barriers: readonly Bounds[] = [
-  BUYBACK_CLEARANCE,
   {minX:-1.35,maxX:1.35,minZ:-5.6,maxZ:-3.55}, // player spawn
   {minX:-2.5,maxX:2.5,minZ:-6.9,maxZ:-5.3}, // roster board viewing
   // No hard-coded full-length side aisles. Furniture navigation and
@@ -143,6 +143,17 @@ export function shopLayoutProblem(layout:ShopLayout,room?:ShopRoomGeometry): str
     return "A valid furniture instance list is required.";
   if(layout.shelves.length>MAX_SHOP_SHELVES)
     return "The shop has reached its current shelf capacity.";
+  const activeBarriers=[buybackClearance(layout),...barriers];
+  const buyback=buybackPose(layout);
+  if(buyback.id!=="recovered-goods-chest"||!Number.isFinite(buyback.x)||!Number.isFinite(buyback.z)||
+    !Number.isInteger(buyback.rotation)||buyback.rotation<0||buyback.rotation>3||
+    (!(buyback.x===DEFAULT_BUYBACK.x&&buyback.z===DEFAULT_BUYBACK.z&&buyback.rotation===0)&&(!quarter(buyback.x)||!quarter(buyback.z))))
+    return "Invalid recovered goods chest placement.";
+  const reserved=buybackClearance(layout);
+  if(room?!onRoomFloor(reserved,room):reserved.minX< -7.3||reserved.maxX>7.3||reserved.minZ< -6.8||reserved.maxZ>6.8)
+    return "Excavate floor beneath the recovered goods chest and its service dock.";
+  if(barriers.some(zone=>overlap(reserved,zone,.04))||overlapsShopPortalClearance(reserved,.04))
+    return "Keep the recovered goods chest clear of entrances and visitor aisles.";
   const seen=new Set<string>();
   for(const [index,p] of layout.shelves.entries()){
     // Stable, monotonic IDs also make imported saves and held carts safe:
@@ -159,7 +170,7 @@ export function shopLayoutProblem(layout:ShopLayout,room?:ShopRoomGeometry): str
       box.minX < -7.3||box.maxX>7.3||box.minZ< -6.8||box.maxZ>6.8)
       return unsupportedFootprintMessage(box,room,"shelf");
     if(overlap(box,movableCounterBounds(layout),0.04)||
-      overlapsShopPortalClearance(box,0.04)||barriers.some(zone=>overlap(box,zone,0.04)))
+      overlapsShopPortalClearance(box,0.04)||activeBarriers.some(zone=>overlap(box,zone,0.04)))
       return "Keep the counter, entrances and visitor aisles clear.";
   }
   for(let i=0;i<layout.shelves.length;i++)
@@ -177,7 +188,7 @@ export function shopLayoutProblem(layout:ShopLayout,room?:ShopRoomGeometry): str
     // Keep the actual gate approach clear regardless of counter rotation.
     const gateApproach={minX:-1.8,maxX:1.8,minZ:4,maxZ:7};
     if(overlapsShopPortalClearance(box,0.04)||
-      barriers.slice(0,-1).some(zone=>overlap(box,zone,0.04))||
+      activeBarriers.slice(0,-1).some(zone=>overlap(box,zone,0.04))||
       overlap(box,gateApproach,0.04)||
       layout.shelves.some(shelf=>overlap(box,shelfBounds(shelf),0.04)))
       return "Keep the counter, entrances and visitor aisles clear.";
@@ -190,7 +201,7 @@ export function shopLayoutProblem(layout:ShopLayout,room?:ShopRoomGeometry): str
       staffBox.minX< -7.1||staffBox.maxX>7.1||
       staffBox.minZ< -6.65||staffBox.maxZ>6.65)||
       layout.shelves.some(shelf=>overlap(staffBox,shelfBounds(shelf),.04))||
-      barriers.some(zone=>overlap(staffBox,zone,.04)))
+      activeBarriers.some(zone=>overlap(staffBox,zone,.04)))
       return "Leave an accessible staff position behind the counter.";
     // Reserve a reachable first customer spot *in front* of the counter.
     // Counter placement must not push the entire checkout queue beyond walls
@@ -201,7 +212,7 @@ export function shopLayoutProblem(layout:ShopLayout,room?:ShopRoomGeometry): str
     if((room ? !onRoomFloor(standing,room) :
        standing.minX < -6.5||standing.maxX > 6.5||
        standing.minZ < -6.5||standing.maxZ > 6.5)||
-       barriers.some(zone=>overlap(standing,zone))||
+       activeBarriers.some(zone=>overlap(standing,zone))||
        layout.shelves.some(shelf=>overlap(standing,shelfBounds(shelf))))
       return "Leave a reachable checkout queue in front of the counter.";
   }

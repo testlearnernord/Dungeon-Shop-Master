@@ -14,6 +14,7 @@ import type { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import type { GameStore } from "./game/gameStore.ts";
 import {getCounterPlacement,isShelfId,nextShelfId} from "./game/shopLayout.ts";
 import {turnShopOffset} from "./game/furnitureRegistry.ts";
+import {buybackPose} from "./game/buybackChestPlacement.ts";
 import {CELLAR_FLOOR_Y,cellarForgePose} from "./game/cellarRoom.ts";
 import {
   blueprintAtSurface,FURNITURE_CATALOG,surfaceFromMesh,surfaceForFurniture,isBlueprintRaySurface,
@@ -84,7 +85,7 @@ export function setupBlueprintHud(
   // The golden arrow ALWAYS indicates the customer-facing side. All pieces
   // are visual-only; the saved footprint remains the authoritative geometry.
   const ghost=new TransformNode("blueprint-preview-root",scene);
-  type GhostType="shelf"|"counter"|BedroomFurnitureId|"adventurer-board"|"galvik-portrait"|"cellar-table"|"cellar-forge"|"world-clock";
+  type GhostType="shelf"|"counter"|BedroomFurnitureId|"adventurer-board"|"galvik-portrait"|"cellar-table"|"cellar-forge"|"recovered-goods-chest"|"world-clock";
   const parts:{mesh:import("@babylonjs/core/Meshes/mesh").Mesh;
     type:GhostType;direction?:boolean}[]=[];
   const previewBox=(
@@ -127,6 +128,9 @@ export function setupBlueprintHud(
   previewBox("blueprint-bed-headboard",1.74,1.1,0.2,0,0.8,-1.18,"bed");
   previewBox("blueprint-bed-pillow",1.05,0.15,0.4,0,0.82,-0.85,"bed");
   previewBox("blueprint-bed-foot",1.74,0.55,0.15,0,0.5,1.17,"bed");
+  previewBox("blueprint-buyback-body",1.65,.85,1.05,0,.425,0,"recovered-goods-chest");
+  previewBox("blueprint-buyback-lid",1.69,.13,1.09,0,.915,0,"recovered-goods-chest");
+  previewBox("blueprint-buyback-front",.16,.12,.4,0,.12,1.2,"recovered-goods-chest",true);
   previewBox("blueprint-forge-base",1.25,.66,1.05,0,.33,0,"cellar-forge");
   previewBox("blueprint-forge-anvil",1.55,.28,.49,-.2,1.12,.19,"cellar-forge");
   previewBox("blueprint-forge-hearth",.95,.3,.64,0,.8,-.38,"cellar-forge");
@@ -229,6 +233,7 @@ export function setupBlueprintHud(
     if(id==="cellar-chest")return store.state.cellarChest;
     if(id==="cellar-table")return store.state.cellarTable;
     if(id==="cellar-forge")return cellarForgePose(store.state);
+    if(id==="recovered-goods-chest")return buybackPose(store.state.shopLayout);
     if(id==="world-clock")return {id,...store.state.wallClock};
     if(isBedroomFurnitureId(id))return getBedroomFurniture(store.state.bedroomFurniture,id);
     return store.state.shopLayout.shelves.find(item=>item.id===id)!;
@@ -343,6 +348,7 @@ export function setupBlueprintHud(
       p.id==="cellar-chest"?"chest":
        p.id==="cellar-table"?"cellar-table":
         p.id==="cellar-forge"?"cellar-forge":
+         p.id==="recovered-goods-chest"?"recovered-goods-chest":
        isBedroomFurnitureId(p.id)?p.id:"shelf";
     const state=store.state;
     const inCellar=p.id==="cellar-chest"||p.id==="cellar-table"||p.id==="cellar-forge";
@@ -435,7 +441,7 @@ export function setupBlueprintHud(
     if(occupied){updateStatus(occupied,false);return;}
     const result=store.placeFurniture(draft);
     if(result==="Counter placement saved."||result==="Shelf placement saved."||
-       result==="Cellar chest placed."||result==="Galvik's Table placed."||result==="Cellar forge placed."||
+       result==="Cellar chest placed."||result==="Galvik's Table placed."||result==="Cellar forge placed."||result==="Recovered Goods Chest placed."||
        result==="Bedroom furniture placed."||result==="Adventurer board placed."||
        result==="World clock mounted."||
        result==="Portrait hung."){

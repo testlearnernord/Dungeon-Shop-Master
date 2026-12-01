@@ -1302,7 +1302,7 @@ function validateState(value: unknown): asserts value is GameState {
   }
   let parsedShopLayout:ShopLayout;
   {
-    const layout=object(state.shopLayout,"payload.shopLayout",["shelves","counter"]);
+    const layout=object(state.shopLayout,"payload.shopLayout",["shelves","counter"],["buyback"]);
     // Furniture can legitimately be outside the original 7m cave once the
     // corresponding corridor is mined. The full room-aware geometry check
     // below still rejects unmined rock and unsupported service footprints.
@@ -1327,6 +1327,14 @@ function validateState(value: unknown): asserts value is GameState {
       rotation:integer(p.rotation,"payload.shopLayout.counter.rotation",0,3) as 0|1|2|3,
     };
     parsedShopLayout={shelves:parsed,counter};
+    if(layout.buyback!==undefined){
+      const path="payload.shopLayout.buyback",raw=object(layout.buyback,path,["id","x","z","rotation"]);
+      if(raw.id!=="recovered-goods-chest")fail(path+".id","is invalid");
+      parsedShopLayout={...parsedShopLayout,buyback:{id:"recovered-goods-chest",
+        x:validNumber(raw.x,path+".x",-sideLimit,sideLimit),
+        z:validNumber(raw.z,path+".z",-8,8),
+        rotation:integer(raw.rotation,path+".rotation",0,3) as 0|1|2|3}};
+    }
     const problem=shopLayoutProblem(parsedShopLayout,room);
     if(problem)fail("payload.shopLayout",problem);
   }

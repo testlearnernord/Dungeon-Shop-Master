@@ -26,6 +26,7 @@ const candle=looked("candle","candle");
 const cellarChest=looked("cellar-chest","cellar-chest");
 const cellarTable=looked("cellar-table","cellar-table");
 const cellarForge=looked("cellar-forge","cellar-forge");
+const buyback=looked("recovered-goods-chest","recovered-goods-chest");
 const wallClock=looked("world-clock","world-clock");
 
 export function classifyFurnitureMesh(name:string):LookedAtFurniture|null {
@@ -47,6 +48,7 @@ export function classifyFurnitureMesh(name:string):LookedAtFurniture|null {
   if(name.startsWith("cellar-chest-"))return cellarChest;
   if(name.startsWith("cellar-table-"))return cellarTable;
   if(name==="cellar-forge-anvil")return cellarForge;
+  if(name==="recovered-goods-chest")return buyback;
   if(name.startsWith("world-clock-"))return wallClock;
   return null;
 }

@@ -1,3 +1,5 @@
+import {buybackPose,buybackSolid,buybackDock} from "./buybackChestPlacement.ts";
+import {pointTouchesShopBounds} from "./furnitureRegistry.ts";
 import type {GameState} from "./gameState.ts";
 import type {FurnitureDraft} from "./furnitureBlueprint.ts";
 import {isBedroomFurnitureId,replaceBedroomFurniture,
@@ -33,6 +35,22 @@ export function resolveFurniturePlacement(
     state,problem,message,
   });
   if(draft.id==="galvik-portrait")return unchanged("The portrait is a fixed secret passage.", "The portrait is a fixed secret passage.");
+  if(draft.id==="recovered-goods-chest"){
+    const old=buybackPose(state.shopLayout);
+    if(old.x===draft.x&&old.z===draft.z&&old.rotation===draft.rotation)
+      return {state,problem:null,message:"Recovered Goods Chest placed."};
+    if(state.shopTraffic.claims.some(c=>c.role==="buyback")||
+      state.shopTraffic.actors.some(a=>["selling-loot","used-gear-offer"].includes(a.shoppingPhase)))
+      return unchanged("Wait until the current loot customer has finished.","Wait until the current loot customer has finished.");
+    const layout={...state.shopLayout,buyback:{...draft}};
+    const problem=shopServiceReachabilityProblem(layout,state.shopRoom);
+    if(problem)return unchanged(problem,problem);
+    const solid=buybackSolid(layout),dock=buybackDock(layout);
+    if([...state.shopTraffic.actors,...state.employees].some(a=>
+      pointTouchesShopBounds(solid,a,.45)||Math.hypot(a.x-dock.x,a.z-dock.z)<.75))
+      return unchanged("Keep the new chest and dock clear of actors.","Keep the new chest and dock clear of actors.");
+    return {state:{...state,shopLayout:layout},problem:null,message:"Recovered Goods Chest placed."};
+  }
   if(draft.id==="cellar-forge"){
     const problem=cellarForgeProblem(draft,state.cellarRoom,state.cellarChest,state.cellarTable);
     if(problem)return unchanged(problem,problem);

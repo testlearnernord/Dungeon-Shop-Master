@@ -24,7 +24,7 @@ export interface ShopFloorBounds {
 }
 
 export type FurnitureKind=`shelf-${number}`|"counter"|
-  "desk"|"chest"|"candle"|"bed"|"adventurer-board"|"galvik-portrait"|"cellar-chest"|"cellar-table"|"cellar-forge"|"world-clock";
+  "desk"|"chest"|"candle"|"bed"|"adventurer-board"|"galvik-portrait"|"cellar-chest"|"cellar-table"|"cellar-forge"|"recovered-goods-chest"|"world-clock";
 export type FurnitureMount="shop-floor"|"private-floor"|"shop-wall";
 export type FurniturePurpose="stock"|"checkout"|"sleep"|"debt"|"storage"|
   "light"|"roster"|"decoration"|"observation"|"crafting";
@@ -91,6 +91,8 @@ export const FURNITURE_REGISTRY={
     surfaces:["floor"],width:1.04,depth:.72,height:.9,focusY:.45,collides:true},
   "cellar-table":{label:"Galvik's Table",mount:"private-floor",purpose:"observation",
     surfaces:["floor"],width:2.7,depth:1.75,height:1.4,focusY:.7,collides:true},
+  "recovered-goods-chest":{label:"Recovered Goods Chest",mount:"shop-floor",purpose:"storage",
+    surfaces:["floor"],width:1.65,depth:1.05,height:.95,focusY:.475,collides:true},
   "cellar-forge":{label:"Cellar forge",mount:"private-floor",purpose:"crafting",
     surfaces:["floor"],width:1.8,depth:1.5,height:1.4,focusY:.7,collides:true,
     interaction:{reach:2,label:"Forge"}},
