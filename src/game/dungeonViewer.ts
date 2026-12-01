@@ -341,6 +341,7 @@ export class DungeonViewer {
         this.skipFightIntro();
         return;
       }
+      if(event.code==="Tab"&&event.target instanceof HTMLElement&&event.target.closest("#dungeon-hero-strip"))return;
       if(event.code==="Tab"&&this.liveArena.isIntroActive&&!event.repeat){
         event.preventDefault();event.stopImmediatePropagation();
         this.fightIntroSkipButton.focus();
@@ -364,9 +365,7 @@ export class DungeonViewer {
           const previous=order.indexOf(this.followActor);
           this.followActor=order[(previous+1)%order.length]??null;
           if(this.liveFloor!==null){
-            this.selectedFloorHeroId=this.followActor;
-            const view=selectLiveFloorSpectatorFrame(this.store.state,this.liveFloor);
-            if(view)this.paintFloor(view);
+            this.selectFloorHero(this.followActor);
           }else if(this.liveHeroId){
             const view=selectLiveSpectatorFrame(this.store.state,this.liveHeroId);
             if(view)this.paintLive(view);
@@ -1178,6 +1177,7 @@ export class DungeonViewer {
       closeInspectedHero(this.stripInspectedHero);this.stripInspectedHero=null;
     }
     if(globalProfile&&confirmed){this.stripInspectedHero=confirmed;inspectHeroId(confirmed);}
+    if(this.selectedFloorHeroId!==confirmed)this.rewardFeedback?.clear();
     this.selectedFloorHeroId=confirmed;
     this.heroLocator.value=confirmed??"";
     this.followActor=confirmed;
@@ -1252,6 +1252,8 @@ export class DungeonViewer {
     const slots=new Map<string,number>();
     for(const entry of entries)for(const reward of entry.rewards??[]){
       if(reward.floor!==this.liveFloor)continue;
+      // A personal view must not reveal loot in another hero\x27s hidden tiles.
+      if(this.selectedFloorHeroId&&reward.heroId!==this.selectedFloorHeroId)continue;
       const at=getWorld(this.layout,{x:reward.x,z:reward.z});
       const tile=reward.x+":"+reward.z;
       const index=slots.get(tile)??0;slots.set(tile,index+1);
@@ -1319,6 +1321,7 @@ export class DungeonViewer {
       if(fight?.heroIds.includes(id)){
         this.liveArena.focusHero(id);
         if(this.stripInspectedHero&&this.stripInspectedHero!==id)closeInspectedHero(this.stripInspectedHero);
+        if(this.selectedFloorHeroId!==id)this.rewardFeedback?.clear();
         this.stripInspectedHero=id;this.selectedFloorHeroId=id;inspectHeroId(id);
         this.syncHeroStrip(view);return;
       }
@@ -1380,6 +1383,7 @@ export class DungeonViewer {
     if(this.selectedFloorHeroId&&!view.heroes.some(hero=>
        hero.id===this.selectedFloorHeroId)){
       if(this.stripInspectedHero)closeInspectedHero(this.stripInspectedHero);
+      this.rewardFeedback?.clear();
       this.stripInspectedHero=null;this.selectedFloorHeroId=null;this.followActor=null;
     }
     this.replayScene?.setSelectedFloorHero(this.selectedFloorHeroId);

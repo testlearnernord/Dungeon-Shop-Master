@@ -47,6 +47,8 @@ test("returning adventurer sells materials, accepts one manual gear offer and de
   await expect(modal).toBeVisible();
   await expect(modal.locator(".hero-buyback-budget")).toContainText("Iron Ore 2");
   await expect(modal.locator(".buyback-receipt")).toHaveCount(3);
+  await expect(modal.locator(".buyback-receipt use[href$='#iron-ore']")).toHaveCount(2);
+  await expect(modal.locator(".buyback-receipt use[href$='#iron-sword']")).toHaveCount(1);
   await page.evaluate(async()=>{
     const hooks=window as Window&{
       __shopTestSaveTrafficNow?:()=>Promise<unknown>
