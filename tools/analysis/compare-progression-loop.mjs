@@ -1,0 +1,42 @@
+// Read full audit artifacts and emit a small, comparable report.
+import fs from "node:fs";
+const read=path=>{
+  const data=JSON.parse(fs.readFileSync(path,"utf8"));
+  if(data.failures.length||data.reports.length!==1)throw Error("Incomplete campaign report "+path);
+  return data.reports[0];
+};
+const total=o=>Object.values(o??{}).reduce((n,v)=>n+v,0);
+const gear=(r,tier)=>Object.values(r.gearEconomyFinal.items).filter(i=>i.tier===tier)
+  .reduce((n,i)=>n+i.livingEquipped,0);
+const round=n=>Math.round(n*1000)/1000;
+function summarize(r){
+  const l=r.progressionLoop,p=r.progression,e=r.combatExposure,f=r.final;
+  if(!l||!p||!e)throw Error("Missing progression telemetry");
+  return {seed:r.seed,mode:r.mode,days:r.daysRequested,
+    deepestFloor:p.deepestFloor,peakLevel:f.peakLevel,peakLivingLevel:f.peakLivingLevel,
+    meanLivingLevel:f.meanLivingLevel,entrants:f.populationTotal,living:f.living,dead:f.dead,
+    initialSurvivors:f.originalLiving,exploringShare:round(r.activitySamples.exploringShare),
+    encounters:e.encounters,participants:e.participants,outcomes:e.encounterOutcomes,
+    combatDeaths:total(Object.fromEntries(Object.entries(e.byRole).map(([role,v])=>[role,v.deaths]))),
+    stairCrossings:p.crossingStability.participantCrossings,
+    rapidStairReversals:total(p.crossingStability.rapidReversals),
+    movement:{eligibleIntervals:l.eligibleIntervals,adjacentMoves:l.adjacentMoves,
+      stationaryIntervals:l.stationaryIntervals,newVisitedIntervals:l.newVisitedIntervals,
+      reversals:l.reversals,repeatedReversals:l.repeatedReversals,
+      returningReversals:l.returningReversals,
+      reversalsPer100Moves:l.adjacentMoves?round(100*l.reversals/l.adjacentMoves):null},
+    portalArrivals:l.portalArrivals,arrivalsWithFinds:l.arrivalsWithFinds,
+    arrivalsWithMaterials:l.arrivalsWithMaterials,carriedMaterialUnits:l.carriedMaterialUnits,
+    shortReturns:r.shortExpeditions,materialsBought:r.materialsBought,
+    usedGearBought:r.usedGearBought,craftedUnits:r.craftedUnits,
+    discoveriesBought:r.discoveriesBought,paidUnits:r.paidUnits,paidGold:r.paidGold,
+    wholesaleSpent:r.wholesaleSpent,buybackGold:r.buybackGold,
+    debtOutstanding:r.debtOutstanding,debtRepaidGold:r.debtRepaidGold,
+    salesUnits:r.salesUnits,merchantGold:f.shopGold,livingHeroGold:f.heroGoldLiving,
+    t1EquippedSlots:gear(r,1),t2EquippedSlots:gear(r,2),
+    servedCustomers:r.servedCustomers,unservedCustomers:r.unservedCustomers,
+    activeCombats:f.activeCombats,materialReserve:r.remainingGoods.materialReserve};
+}
+const a=summarize(read(process.argv[2])),b=summarize(read(process.argv[3]));
+if(a.seed!==b.seed||a.mode!==b.mode||a.days!==b.days)throw Error("Unmatched campaign seed/service/horizon");
+console.log("PROGRESSION_COMPARE "+JSON.stringify({before:a,after:b}));

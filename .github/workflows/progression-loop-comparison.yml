@@ -1,0 +1,68 @@
+name: Focused dungeon progression loop
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'tools/analysis/progression-loop-telemetry*'
+      - 'tools/analysis/compare-progression-loop.mjs'
+      - '.github/workflows/progression-loop-comparison.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: progression-loop-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [7351, 42]
+        mode: [absent, forge-used]
+    env:
+      AUDIT_DAYS: "5"
+      AUDIT_SEED: ${{ matrix.seed }}
+      AUDIT_MODES: ${{ matrix.mode }}
+      AUDIT_PROGRESSION_LOOP: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: candidate
+      - uses: actions/checkout@v4
+        with:
+          # Exact main immediately before movement PR #430.
+          ref: 7b87e8f6ec42f591dfbc33239e9b03cdf38cdfc8
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: candidate/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: candidate
+      - run: npm ci --ignore-scripts
+        working-directory: baseline
+      - name: Verify the shared observational counters
+        working-directory: candidate
+        run: node --experimental-strip-types --test tools/analysis/progression-loop-telemetry.test.mjs
+      - name: Run both revisions with the identical scripted storefront
+        run: |
+          cp candidate/tools/analysis/gameplay-100day-audit.mjs candidate/tools/analysis/progression-loop-telemetry.mjs baseline/tools/analysis/
+          for version in baseline candidate; do
+            echo "PROGRESSION_VERSION $version"
+            (cd "$version" && node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs)
+          done
+          node candidate/tools/analysis/compare-progression-loop.mjs baseline/gameplay-100day-audit.json candidate/gameplay-100day-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: progression-loop-${{ matrix.seed }}-${{ matrix.mode }}
+          path: |
+            baseline/gameplay-100day-audit.json
+            candidate/gameplay-100day-audit.json
+          if-no-files-found: ignore
+          retention-days: 14
