@@ -61,3 +61,6 @@ E2E Vite scans the real application and browser probes before startup, including
 ### Movement and ordinary combat acceptance
 
 Issue #428 is the next P0. Reproduce path oscillation with actual scheduled group/solo steps, not sampled occupancy alone. Compare matched solo and mixed-party battles using the production composer and 60-Hz motor before changing Ghoul HP or damage. The current controlled matrix is solo-oriented and does not establish mixed-party pacing. Use focused fixtures and short matched comparisons first; run the broader economic audit after movement and combat tuning. See [Roadmap](ROADMAP.md).
+
+
+Functional bedtime browser checks use an explicit paused late-day campaign with 240 ticks remaining before dusk. They retain the real hold-E, fade, interleaved sleep, dawn, save and ledger path, assert the captured tick interval, and report sleep progress on timeout. They are not repeated full-day timing benchmarks. The separate opt-in full-day audit retains its midnight-to-dawn workload and assertions unchanged.
