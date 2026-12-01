@@ -67,7 +67,7 @@ test("armed, experienced healthy warrior may deliberately confront the visible p
 
 test("an unequipped isolated hero may move toward another truly visible helper",()=>{
   const weak=hero({level:1,equipment:{weapon:null,armor:null},
-    traits:{...original[0].traits,positive:"generous"},health:40});
+    traits:{...original[0].traits,positive:"generous",negative:"stubborn"},health:40});
   const support=dungeonNeighbors(layout,position).find(p=>
     p.x!==selected.x||p.z!==selected.z);
   assert(support);
@@ -86,7 +86,7 @@ test("an unequipped isolated hero may move toward another truly visible helper",
 
 test("a cautious underequipped hero without support chooses an actual one-cell LOS evasion",()=>{
   const weak=hero({level:1,health:heroProgression(original[0]).maxHealth,
-    traits:{...original[0].traits,positive:"generous"},
+    traits:{...original[0].traits,positive:"generous",negative:"stubborn"},
     equipment:{weapon:null,armor:null}});
   const reaction=chooseDungeonThreatReaction(layout,world,[weak],[weak]);
   assert(reaction?.step);
@@ -257,8 +257,9 @@ test("a known bend gives a coherent escape route for both members of a weak part
   const points=[{x:1,z:1},{x:2,z:1},{x:3,z:1},{x:4,z:1},
     {x:4,z:2},{x:4,z:3},{x:4,z:4}];
   const {map,weak,pursuer,progress,observed}=corridorFixture(points,points[2],points[0]);
-  const ally={...weak,id:"ally"};
-  const party=[weak,ally];
+  const cautious={...weak,traits:{...weak.traits,positive:"careful" as const}};
+  const ally={...cautious,id:"ally"};
+  const party=[cautious,ally];
   let at={...progress};
   const traversed=[{x:at.x,z:at.z}];
   for(let i=0;i<4;i++){
@@ -339,4 +340,16 @@ test("a willing armed party approaches a visible non-aggressive pack together",(
   assert.equal(action?.action,"PREPARING_TO_FIGHT");
   assert.deepEqual(action?.step,points[2]);
   assert.deepEqual(chooseDungeonThreatReaction(map,idle,[healer,tank],[tank,healer]),action);
+});
+
+test("healthy first-floor novices can cooperate against one Ghoul without fake gear",()=>{
+  const base=hero({level:1,role:"tank",equipment:{weapon:null,armor:null},
+    traits:{positive:"generous",neutral:"quiet",negative:"stubborn"}});
+  const tank={...base,health:heroProgression(base).maxHealth};
+  const h={...tank,id:"healer",role:"healer" as const};
+  const healer={...h,health:heroProgression(h).maxHealth};
+  assert(!canSoloChallengeVisiblePack(tank,layout,monster));
+  assert(canGroupChallengeVisiblePacks([tank,healer],layout,[monster]));
+  assert(!canGroupChallengeVisiblePacks([tank,{...healer,health:1}],layout,[monster]));
+  assert(canSoloChallengeVisiblePack({...tank,traits:{...tank.traits,negative:"reckless"}},layout,monster));
 });

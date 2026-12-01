@@ -50,9 +50,15 @@ export function isEliteGhoulSite(layout:DungeonLayout,source:DungeonPoint,cycle:
 /** A visible map occupant represents its authored pack, not one fighter.
  * Its composition is fixed to the renewable source. Arena placement can
  * reduce the final count; do not predict future free spawn tiles in AI. */
+/** dungeonSeed uses an invertible odd 32-bit multiplier. Recover the
+ * original campaign seed so an observed pack and its real encounter use
+ * the same generation, without changing layout or campaign schemas. */
+export function campaignSeedForGhoulSite(layout:DungeonLayout):number{
+  return (Math.imul(layout.seed^Math.imul(layout.floor,2246822519),244002641)^0x9e3779b9)>>>0;
+}
 export function observedGhoulPackSize(layout:DungeonLayout,source:DungeonPoint,cycle:number):number{
   return isEliteGhoulSite(layout,source,cycle)?1:
-    ghoulPackCount(layout.seed,layout.floor,source.x,source.z,cycle,1,MAX_GHOUL_PACK-1);
+    ghoulPackCount(campaignSeedForGhoulSite(layout),layout.floor,source.x,source.z,cycle,1,MAX_GHOUL_PACK-1);
 }
 
 
@@ -86,4 +92,12 @@ export function ghoulCombatProfile(floor:number,seed:number,elite=false,toughnes
     speed:elite?2.7:3,reach:elite?2:1.6,
     ...(elite?{radius:1.05,agility:8,staggerThreshold:12,meleeAbility:"heavy" as const}:{}),
   };
+}
+
+/** Exact site-derived individual strength; the arena and spectator share it. */
+export function ghoulSiteCombatProfile(layout:DungeonLayout,source:DungeonPoint,cycle:number,
+  toughness=1,pacing:GhoulPacingProfile="current",campaignSeed=campaignSeedForGhoulSite(layout)){
+  const strengthSeed=dungeonGenerationSeed(
+    (campaignSeed^Math.imul(source.x+37*source.z,2654435761))>>>0,cycle);
+  return ghoulCombatProfile(layout.floor,strengthSeed,isEliteGhoulSite(layout,source,cycle),toughness,pacing);
 }

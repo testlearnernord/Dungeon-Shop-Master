@@ -120,3 +120,30 @@ test("combat feedback identifies only actually consumed herbs, not later innate 
   assert(!combatHealUsesHerb(specs,cues,1));
   assert(!combatHealUsesHerb(specs,cues,2));
 });
+
+import {createGameState} from "../../src/game/gameState.ts";
+import {generateExpeditionLayout,dungeonNeighbors} from "../../src/game/dungeonLayout.ts";
+import {advanceDungeonMonsterWorld} from "../../src/game/dungeonMonsterWorld.ts";
+import {emptySpatialDungeonWorld,prepareSpatialDungeonCombat} from "../../src/game/spatialDungeonExploration.ts";
+import {observedGhoulPackSize,campaignSeedForGhoulSite,ghoulSiteCombatProfile} from "../../src/game/ghoulPack.ts";
+import {canGroupChallengeVisiblePacks,canSoloChallengeVisiblePack} from "../../src/game/dungeonThreatDecisions.ts";
+import {heroProgression} from "../../src/game/heroProgression.ts";
+test("novice group readiness and spectator pack data share the real site generation",()=>{
+  const seed=7351,layout=generateExpeditionLayout(seed,1);
+  const world=advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),layout,1,0);
+  const monster=world.monsters![0],source={x:monster.homeX,z:monster.homeZ};
+  const heroes=createGameState(seed).adventurers.slice(0,2).map((h,i)=>{
+    const hero={...h,floor:1 as const,status:"exploring" as const,role:i===0?"tank" as const:"healer" as const,
+      level:1,equipment:{weapon:null,armor:null},traits:{positive:"generous" as const,neutral:"quiet" as const,negative:"stubborn" as const}};
+    return {...hero,health:heroProgression(hero).maxHealth};
+  });
+  assert.equal(campaignSeedForGhoulSite(layout),seed);
+  assert(!canSoloChallengeVisiblePack(heroes[0],layout,monster));
+  assert(canGroupChallengeVisiblePacks(heroes,layout,[monster]));
+  assert.equal(observedGhoulPackSize(layout,source,monster.siteCycle),1);
+  const feature=layout.features.find(f=>f.id===monster.id)!;
+  const actual=prepareSpatialDungeonCombat(heroes,feature,seed,layout,dungeonNeighbors(layout,feature)[0],monster.siteCycle,true);
+  const enemy=actual.options.actors.find(a=>a.team==="monsters")!;
+  assert.equal(enemy.maxHp,ghoulSiteCombatProfile(layout,source,monster.siteCycle).maxHp);
+  assert.equal(enemy.damage,ghoulSiteCombatProfile(layout,source,monster.siteCycle).damage);
+});

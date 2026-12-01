@@ -585,8 +585,11 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const resourceKind=priorPlan?.floor===floor?
       priorPlan.goal==="loot-chest"?"treasure":
       priorPlan.goal==="hunt-ghouls"?"monster":null:null;
-    const candidate=resourceKind&&!homeward&&!directed
-      ?selectKnownResourceSite(layout,known,world,resourceKind,readyGroup):null;
+    const canLoot=!homeward&&!directed&&readyGroup.every(h=>!needsHealthResupply(h))&&
+      !isBossExpeditionCandidate(hero);
+    const chest=canLoot?selectKnownResourceSite(layout,known,world,"treasure",readyGroup):null;
+    const candidate=chest??(resourceKind&&!homeward&&!directed?
+      selectKnownResourceSite(layout,known,world,resourceKind,readyGroup):null);
     const resourceTarget=candidate&&!blocked.has(candidate.id)?candidate:null;
     // A visible real pursuer may change ONE scheduled map step. This pure
     // tactical decision uses only the group's own current LOS and known
@@ -594,10 +597,14 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     // A returning hero still sees genuine pursuers. Their previously
     // committed backtrack remains saved; a single safe tactical dodge can
     // interrupt one step without cancelling the shop-bound journey.
+    const supportRoster=availableRoster.filter(h=>h.id===hero.id||
+      !combats.some(c=>c.heroIds.includes(h.id))&&!partyBossCombat?.heroIds.includes(h.id)&&
+      !state.dungeonParties?.some(p=>p.memberIds.includes(h.id)&&!p.memberIds.includes(hero.id))&&
+      plans.get(h.id)?.action!=="shop"&&plans.get(h.id)?.action!=="ascend"&&plans.get(h.id)?.action!=="descend");
     const oldMemory=recentDungeonThreat(readyGroup.map(h=>plans.get(h.id)?.threatMemory),tick);
     const threat=chooseDungeonThreatReaction(
-      layout,world,readyGroup,roster,!!homeward,
-      readyGroup.some(member=>plans.get(member.id)?.goal==="caution"&&needsHealthResupply(member)),oldMemory);
+      layout,world,readyGroup,supportRoster,!!homeward,
+      readyGroup.some(member=>plans.get(member.id)?.goal==="caution"&&needsHealthResupply(member)),oldMemory,chest??undefined);
     const route=diagnostic&&directed&&priorPlan?.action==="descend"
       ?chooseDungeonTransitionRoute(layout,readyGroup.map(member=>
         getSpatialDungeonProgress(world,member.id,layout)),directed):null;
@@ -623,8 +630,8 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       ?world.monsters?.find(m=>m.id===threat.monsterId):undefined;
     const memory=seen?{monsterId:seen.id,x:seen.x,z:seen.z,seenTick:tick}:oldMemory;
     const remembered=!threat?chooseRememberedThreatReaction(layout,world,readyGroup,memory,
-      directed??rally??resourceTarget??undefined,!!homeward):null;
-    const tactical=threat?.step??remembered?.step??(!threat&&!remembered?rendezvous?.step:undefined);
+      directed??rally??resourceTarget??undefined,!!homeward,supportRoster):null;
+    const tactical=threat?threat.step:remembered?remembered.step:rendezvous?.step;
     let result=advanceSpatialDungeonPartyStep(readyGroup,world,state.seed,day,occupied,
       {deferCombat:true,deferReturn:true,returnToEntrance:!!homeward,
         ...(target?{routeToKnownTarget:target}:{}),

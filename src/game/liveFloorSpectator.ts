@@ -119,11 +119,20 @@ export function selectLiveFloorSpectatorFrame(
       const group=returning?[hero]:gathered;
       const memory=recentDungeonThreat(group.map(member=>state.liveDungeon.plans.find(p=>
         p.heroId===member.id&&p.floor===floor)?.threatMemory),state.worldClock.tick);
+      const supportRoster=state.adventurers.filter(h=>h.id===hero.id||
+        !state.liveDungeon.returns.some(r=>r.heroId===h.id)&&
+        !fights.some(f=>f.heroIds.includes(h.id))&&
+        !state.dungeonParties?.some(p=>p.memberIds.includes(h.id)&&!p.memberIds.includes(hero.id))&&
+        !state.liveDungeon.plans.some(p=>p.heroId===h.id&&p.action!=="stay"));
+      const chest=world&&site&&tacticalLayout&&!returning&&!fight&&
+        plan?.action!=="ascend"&&plan?.action!=="descend"&&plan?.action!=="shop"&&
+        !isBossExpeditionCandidate(hero)&&group.every(h=>!needsHealthResupply(h))
+        ?selectKnownResourceSite(tacticalLayout,site,world,"treasure",group):null;
       const threat=world&&site&&!fight&&returning?.phase!=="portal"&&tacticalLayout
         ?chooseDungeonThreatReaction(tacticalLayout,world,
-          group,state.adventurers,returning?.phase==="backtrack",
+          group,supportRoster,returning?.phase==="backtrack",
           group.some(member=>state.liveDungeon.plans.some(p=>p.heroId===member.id&&
-            p.goal==="caution")&&needsHealthResupply(member)),memory):null;
+            p.goal==="caution")&&needsHealthResupply(member)),memory,chest??undefined):null;
       const resource=plan?.goal==="loot-chest"?"treasure":plan?.goal==="hunt-ghouls"?"monster":null;
       const target=tacticalLayout&&(plan?.action==="ascend"?tacticalLayout.entrance:
         plan?.action==="descend"||floor===9&&group.length===1&&
@@ -133,11 +142,11 @@ export function selectLiveFloorSpectatorFrame(
         ?selectKnownResourceSite(tacticalLayout,site,world,resource,group):null;
       const remembered=!threat&&world&&site&&!fight&&returning?.phase!=="portal"&&tacticalLayout
         ?chooseRememberedThreatReaction(tacticalLayout,world,group,memory,
-          target||resourceTarget||undefined,returning?.phase==="backtrack"):null;
+          target||chest||resourceTarget||undefined,returning?.phase==="backtrack",supportRoster):null;
       return [{
         id:hero.id,name:hero.name,role:hero.role,equipment:hero.equipment,
         level:hero.level,stats:hero.stats,traits:hero.traits,
-        inventory:hero.inventory,goal:plan?.goal??null,
+        inventory:hero.inventory,goal:chest&&!threat&&!remembered?"loot-chest":plan?.goal??null,
         plannedAction:plan?.action??null,activity,
         ...(search?{lootProgress:Math.min(1,Math.max(0,(state.worldClock.tick-search.startedTick)/REMAINS_LOOT_TICKS))}:{}),
         x:site?.x??fight!.x,z:site?.z??fight!.z,

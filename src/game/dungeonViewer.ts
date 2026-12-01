@@ -27,6 +27,8 @@ import {getDungeonSurfaces} from "./dungeonSurfaces.ts";
 import {createDungeonRoomArt,createDungeonPassageArt} from "./ghoulCryptArt.ts";
 import {dungeonRoomArtPlan,dungeonPassageArtPlan,dungeonRoomTileThemes,ROOM_SURFACE_TINTS,ROOM_THEMES,ROOM_THEME_NAMES,dungeonOverviewTileColor,dungeonOverviewRoomLabel,type DungeonRoomTheme} from "./dungeonRoomArtPlan.ts";
 import {createGhoulMapIconMaterial} from "./dungeonGhoulMapIcon.ts";
+import {ghoulSiteCombatProfile,observedGhoulPackSize,isEliteGhoulSite} from "./ghoulPack.ts";
+import {canGroupChallengeVisiblePacks} from "./dungeonThreatDecisions.ts";
 import {dungeonFloorStairways} from "./dungeonStairways.ts";
 import {createDungeonStairwayProp} from "./dungeonStairProps.ts";
 import {createDungeonFeaturePalette,createReadableDungeonChest,
@@ -808,9 +810,30 @@ export class DungeonViewer {
           feature.kind==="trap"?(spent?"TRAP · Triggered":"TRAP · Armed"):
           "GHOUL · Spawn Site")+" · Tile "+feature.x+", "+feature.z+
           (context?" · "+context:"");
+        if(feature.kind==="monster"&&view){
+          const monster=view.monsters?.find(m=>m.id===feature.id);
+          const fight=view.fights.find(f=>f.featureId===feature.id);
+          if(monster&&this.layout.floor<10){
+            const source={x:monster.homeX,z:monster.homeZ};
+            const profile=ghoulSiteCombatProfile(this.layout,source,monster.siteCycle);
+            const count=observedGhoulPackSize(this.layout,source,monster.siteCycle);
+            const actual=fight?.actors.filter(a=>a.team==="monsters");
+            const selected=view.heroes.find(h=>h.id===this.selectedFloorHeroId);
+            const ids=selected?.partyMemberIds.length?selected.partyMemberIds:selected?[selected.id]:[];
+            const group=this.store.state.adventurers.filter(h=>ids.includes(h.id)&&h.health>0);
+            const assessment=group.length&&!fight?" · "+(canGroupChallengeVisiblePacks(group,this.layout,[monster])?"Willing to engage":"Risk too high"):"";
+            label=(isEliteGhoulSite(this.layout,source,monster.siteCycle)?"ELITE GHOUL":"GHOUL PACK")+
+              " · "+(actual?.length??count)+((actual?.length??count)===1?" enemy":" enemies")+
+              " · "+monster.mode+"\\n"+(actual?"Arena actors":"Authored pack (arena space may reduce count)")+
+              " · "+(actual?.[0]?.maxHp??profile.maxHp)+" HP each · "+(actual?.[0]?.damage??profile.damage)+
+              " DMG · "+(actual?.[0]?.armor??profile.armor)+" ARM"+assessment;
+          }
+        }
       }
     }else if(meta?.abstractBattle===true){
-      label="LIVE FIGHT · Click to watch the actual arena";
+      const fight=view?.fights.find(f=>f.featureId===meta.spectatorFeatureId||f.id===meta.fightId);
+      const foes=fight?.actors.filter(a=>a.team==="monsters");
+      label=foes?.length?"LIVE FIGHT · "+foes.length+" enemies · "+foes.map(a=>a.maxHp+" HP / "+a.damage+" DMG").join(", "):"LIVE FIGHT · Click to watch the actual arena";
     }else if(!this.selectedFloorHeroId){
       // Feature/hero picks retain precedence; terrain is a fallback only.
       const terrain=this.scene.pick(clientX-rect.left,clientY-rect.top,mesh=>
@@ -1293,7 +1316,7 @@ export class DungeonViewer {
     this.heroStrip.hidden=false;
     const names=new Map(floorHeroLocatorOptions(view.heroes).map(o=>[o.id,o.label]));
     const heroes=[...view.heroes].sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true}));
-    const signature=JSON.stringify(heroes.map(h=>[h.id,h.name,h.role,h.level]));
+    const signature=JSON.stringify(heroes.map(h=>[h.id,h.name,h.role,h.level,h.partyId]));
     if(signature!==this.stripSignature){
       this.stripSignature=signature;
       const existing=new Map([...this.heroStrip.querySelectorAll<HTMLButtonElement>("button[data-hero-id]")]
@@ -1314,12 +1337,35 @@ export class DungeonViewer {
         button.addEventListener("pointerleave",hideHeroHover);
         return button;
       });
-      const keep=new Set(nodes);
-      for(const child of [...this.heroStrip.children])if(!keep.has(child as HTMLButtonElement))child.remove();
-      nodes.forEach((node,i)=>{
-        if(this.heroStrip.children[i]!==node)this.heroStrip.insertBefore(node,this.heroStrip.children[i]??null);
+      const groups=new Map<string,HTMLButtonElement[]>();
+      heroes.forEach((hero,i)=>{
+        const id=hero.partyId??"solo";
+        const members=groups.get(id)??[];members.push(nodes[i]);groups.set(id,members);
       });
-      if(!nodes.length){const empty=document.createElement("span");empty.textContent="No adventurers on this floor";this.heroStrip.append(empty);}
+      const containers=new Map([...this.heroStrip.querySelectorAll<HTMLElement>("[data-party-group]")]
+        .map(el=>[el.dataset.partyGroup,el]));
+      const wanted:HTMLElement[]=[];
+      let ordinal=0;
+      for(const [id,members] of [...groups].sort(([a],[b])=>Number(a==="solo")-Number(b==="solo")||a.localeCompare(b))){
+        const section=containers.get(id)??document.createElement("div");
+        section.className="dungeon-portrait-group";section.dataset.partyGroup=id;
+        const caption=section.querySelector<HTMLElement>(".dungeon-portrait-group-label")??document.createElement("small");
+        caption.className="dungeon-portrait-group-label";
+        caption.textContent=id==="solo"?"SOLO":"PARTY "+(++ordinal);
+        section.setAttribute("role","group");section.setAttribute("aria-label",caption.textContent);
+        const row=section.querySelector<HTMLElement>(".dungeon-portrait-group-members")??document.createElement("div");
+        row.className="dungeon-portrait-group-members";
+        if(!caption.parentElement)section.append(caption);
+        if(!row.parentElement)section.append(row);
+        const keep=new Set(members);
+        for(const child of [...row.children])if(!keep.has(child as HTMLButtonElement))child.remove();
+        members.forEach((member,i)=>{if(row.children[i]!==member)row.insertBefore(member,row.children[i]??null);});
+        wanted.push(section);
+      }
+      if(!nodes.length){const empty=document.createElement("span");empty.textContent="No adventurers on this floor";wanted.push(empty);}
+      const keep=new Set(wanted);
+      for(const child of [...this.heroStrip.children])if(!keep.has(child as HTMLElement))child.remove();
+      wanted.forEach((node,i)=>{if(this.heroStrip.children[i]!==node)this.heroStrip.insertBefore(node,this.heroStrip.children[i]??null);});
     }
     for(const button of this.heroStrip.querySelectorAll<HTMLButtonElement>("button[data-hero-id]")){
       const hero=heroes.find(h=>h.id===button.dataset.heroId);
@@ -1436,13 +1482,21 @@ export class DungeonViewer {
     this.temporaryPartyPanel.hidden=partyIds.size===0;
     this.temporaryPartyHeading.textContent="LIVE · "+partyIds.size+
       " Temporary Parties on Floor "+view.floor;
-    this.temporaryPartyMembers.replaceChildren(...view.heroes
-      .filter(hero=>hero.partyId!==null).map(hero=>{
-        const li=document.createElement("li");
-        li.dataset.heroId=hero.id;
-        li.textContent=hero.name+" · "+hero.partyMemberIds.length+" members";
-        return li;
-      }));
+    this.temporaryPartyMembers.replaceChildren(...[...partyIds].sort().map((id,index)=>{
+      const li=document.createElement("li");
+      li.className="live-party-group";
+      const members=view.heroes.filter(h=>h.partyId===id);
+      const label=document.createElement("small");label.textContent="Party "+(index+1)+" · "+members.length+" members";
+      li.append(label);
+      for(const hero of members){
+        const button=document.createElement("button");button.type="button";button.dataset.heroId=hero.id;
+        button.className="live-party-member";button.title=hero.name+" · Lv "+hero.level+" · "+hero.role;
+        button.append(renderHeroPortrait(hero),document.createTextNode(hero.name));
+        button.addEventListener("click",()=>this.focusStripHero(hero.id));
+        li.append(button);
+      }
+      return li;
+    }));
     this.updateTemporaryPartyFocus();
     this.liveWorldTick=view.worldTick;
     const minute=Math.floor((view.worldTick%28800)/20);
@@ -1677,7 +1731,7 @@ export class DungeonViewer {
   }
 
   private updateTemporaryPartyFocus():void {
-    for(const item of this.temporaryPartyMembers.children){
+    for(const item of this.temporaryPartyMembers.querySelectorAll<HTMLElement>("[data-hero-id]")){
       if(!(item instanceof HTMLElement))continue;
       const isFocus=item.dataset.heroId===this.followActor;
       item.dataset.focused=String(isFocus);
