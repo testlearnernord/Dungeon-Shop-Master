@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {FURNITURE_REGISTRY,furnitureDefinition,furnitureBounds,furnitureTouchesActor,
-  type FurnitureKind} from "../../src/game/furnitureRegistry.ts";
+  WALL_TORCH_IDS,type FurnitureKind} from "../../src/game/furnitureRegistry.ts";
 import {FURNITURE_CATALOG,blueprintAtSurface,surfaceFromMesh} from
   "../../src/game/furnitureBlueprint.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
@@ -29,10 +29,10 @@ function carvedWall():ShopRoomGeometry{
 test("all registered furniture types share one geometry and mounting registry",()=>{
   const ids:FurnitureKind[]=[
     "shelf-1","shelf-2","counter","desk","chest","candle","bed",
-    "adventurer-board","galvik-portrait","cellar-chest","cellar-table","cellar-forge","cellar-pond","recovered-goods-chest","world-clock",
+    "adventurer-board","galvik-portrait","cellar-chest","cellar-table","cellar-forge","cellar-pond","recovered-goods-chest","world-clock",...WALL_TORCH_IDS,
   ];
   assert.deepEqual(Object.keys(FURNITURE_REGISTRY),
-    ["shelf","counter","desk","chest","cellar-chest","cellar-table","recovered-goods-chest","cellar-pond","cellar-forge","candle","bed","world-clock","adventurer-board","galvik-portrait"],
+    ["shelf","counter","desk","chest","cellar-chest","cellar-table","recovered-goods-chest","cellar-pond","cellar-forge","candle","bed","wall-torch","world-clock","adventurer-board","galvik-portrait"],
     "registry lists one shelf template plus unique furniture types");
   for(const id of ids){
     const def=furnitureDefinition(id);

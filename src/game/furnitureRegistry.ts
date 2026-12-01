@@ -23,7 +23,10 @@ export interface ShopFloorBounds {
   readonly minZ:number;readonly maxZ:number;
 }
 
-export type FurnitureKind=`shelf-${number}`|"counter"|
+export const WALL_TORCH_IDS=["wall-torch-0","wall-torch-1","wall-torch-2","wall-torch-3","wall-torch-4","wall-torch-5","wall-torch-6"] as const;
+export type WallTorchId=typeof WALL_TORCH_IDS[number];
+export const isWallTorchId=(id:unknown):id is WallTorchId=>typeof id==="string"&&WALL_TORCH_IDS.some(x=>x===id);
+export type FurnitureKind=WallTorchId|`shelf-${number}`|"counter"|
   "desk"|"chest"|"candle"|"bed"|"adventurer-board"|"galvik-portrait"|"cellar-chest"|"cellar-table"|"cellar-forge"|"cellar-pond"|"recovered-goods-chest"|"world-clock";
 export type FurnitureMount="shop-floor"|"private-floor"|"shop-wall";
 export type FurniturePurpose="stock"|"checkout"|"sleep"|"debt"|"storage"|
@@ -103,6 +106,9 @@ export const FURNITURE_REGISTRY={
   bed:{label:"Galvik's bed",mount:"private-floor",purpose:"sleep",
     surfaces:["floor"],width:1.74,depth:2.70,height:1.55,focusY:.78,collides:true,
     interaction:{reach:2,label:"Sleep"}},
+  "wall-torch":{label:"Wall torch",mount:"shop-wall",purpose:"light",
+    surfaces:["left-wall","right-wall","front-wall","back-wall","rock-wall"],
+    width:.26,depth:.48,height:.72,focusY:0,collides:false},
   "world-clock":{label:"Galvik's World Clock",mount:"shop-wall",purpose:"observation",
     surfaces:["front-wall","left-wall","right-wall","back-wall","rock-wall"],
     width:2.52,depth:.46,height:2.35,focusY:1.91,collides:false},
@@ -119,10 +125,10 @@ export const FURNITURE_REGISTRY={
 const registeredShelf=(id:string):boolean=>
   /^shelf-[1-9][0-9]*$/.test(id)&&Number(id.slice(6))<=12;
 const staticFurniture=(id:string):id is Exclude<FurnitureKind,`shelf-${number}`>=>
-  id!=="shelf"&&Object.hasOwn(FURNITURE_REGISTRY,id);
+  id!=="shelf"&&id!=="wall-torch"&&Object.hasOwn(FURNITURE_REGISTRY,id);
 
 export const furnitureDefinition=(id:FurnitureKind):FurnitureDefinition=>
-  (registeredShelf(id)?FURNITURE_REGISTRY.shelf:
+  (registeredShelf(id)?FURNITURE_REGISTRY.shelf:isWallTorchId(id)?FURNITURE_REGISTRY["wall-torch"]:
     FURNITURE_REGISTRY[id as keyof typeof FURNITURE_REGISTRY]) as FurnitureDefinition;
 export const shopFurnitureDefinition=<K extends ShopFloorKind>(kind:K)=>
   FURNITURE_REGISTRY[kind];
@@ -220,4 +226,4 @@ export function furnitureBoundsOverlap(
     a.minZ<b.maxZ+pad&&a.maxZ>b.minZ-pad;
 }
 export const isFurnitureKind=(id:unknown):id is FurnitureKind=>
-  typeof id==="string"&&(registeredShelf(id)||staticFurniture(id));
+  typeof id==="string"&&(registeredShelf(id)||isWallTorchId(id)||staticFurniture(id));

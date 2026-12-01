@@ -1,5 +1,6 @@
 import {buybackPose,buybackSolid,buybackDock} from "./buybackChestPlacement.ts";
-import {pointTouchesShopBounds} from "./furnitureRegistry.ts";
+import {wallTorchPlacementProblem} from "./wallTorchSupport.ts";
+import {isWallTorchId,pointTouchesShopBounds} from "./furnitureRegistry.ts";
 import type {GameState} from "./gameState.ts";
 import type {FurnitureDraft} from "./furnitureBlueprint.ts";
 import {isBedroomFurnitureId,replaceBedroomFurniture,
@@ -35,6 +36,13 @@ export function resolveFurniturePlacement(
     state,problem,message,
   });
   if(draft.id==="galvik-portrait")return unchanged("The portrait is a fixed secret passage.", "The portrait is a fixed secret passage.");
+  if(isWallTorchId(draft.id)){
+    const pose={id:draft.id,x:draft.x,z:draft.z,rotation:draft.rotation};
+    const problem=wallTorchPlacementProblem(pose,state);
+    if(problem)return unchanged(problem,problem);
+    const wallTorches=[...(state.wallTorches??[]).filter(p=>p.id!==pose.id),pose];
+    return {state:{...state,wallTorches},problem:null,message:"Wall torch mounted."};
+  }
   if(draft.id==="recovered-goods-chest"){
     const old=buybackPose(state.shopLayout);
     if(old.x===draft.x&&old.z===draft.z&&old.rotation===draft.rotation)

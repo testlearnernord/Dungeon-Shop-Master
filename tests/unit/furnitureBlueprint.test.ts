@@ -1,3 +1,5 @@
+import {WALL_TORCH_IDS} from "../../src/game/furnitureRegistry.ts";
+import {wallTorchPose} from "../../src/game/wallTorchSupport.ts";
 import {buybackDock,buybackPose} from "../../src/game/buybackChestPlacement.ts";
 import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
@@ -23,7 +25,7 @@ test("raycast mount surfaces identify structural room pieces only",()=>{
   assert.equal(surfaceFromMesh("corridor-wall--5.3"),null);
   assert.equal(surfaceFromMesh("shelf-1-plank"),null);
   assert.deepEqual(FURNITURE_CATALOG.map(item=>item.id),
-    ["counter","desk","chest","cellar-chest","cellar-table","recovered-goods-chest","cellar-forge","cellar-pond","candle","bed","adventurer-board","world-clock"]);
+    ["counter","desk","chest","cellar-chest","cellar-table","recovered-goods-chest","cellar-forge","cellar-pond","candle","bed","adventurer-board","world-clock",...WALL_TORCH_IDS]);
 });
 
 test("mouse floor projection snaps to quarter-metre grid with retained rotation",()=>{
@@ -193,4 +195,16 @@ test("the excavated fishing pond can be moved without duplicating its unlock or 
   assert.equal(employeeWalkable(moved,draft),false);
   assert.equal(moved.cellarFishCaught,initial.cellarFishCaught);
   assert.deepEqual(parseSave(JSON.stringify(createSave(moved))),moved);
+});
+
+test("wall torches use supported wall slots and prevent mining away a saved mount",()=>{
+  const initial=createGameState(),store=new GameStore({...initial,shopRoom:{...initial.shopRoom,expansionTier:1}});
+  assert.equal(surfaceForFurniture("wall-torch-0","cellar-left-wall"),null);
+  const pose=blueprintAtSurface("wall-torch-0","left-wall",{x:-7.3,z:3},0,store.state.shopRoom)!;
+  assert.deepEqual(pose,{id:"wall-torch-0",x:-7.3,z:3,rotation:1});
+  assert.equal(store.previewFurniturePlacement(pose),null);
+  assert.equal(store.placeFurniture(pose),"Wall torch mounted.");
+  assert.deepEqual(wallTorchPose("wall-torch-0",store.state),pose);
+  assert.equal(store.excavateShopCell({x:-8,z:3}),"Move the wall torch before mining its supporting rock.");
+  assert.deepEqual(parseSave(JSON.stringify(createSave(store.state))),store.state);
 });

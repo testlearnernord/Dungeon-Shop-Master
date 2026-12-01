@@ -8,7 +8,6 @@ import {Color3} from "@babylonjs/core/Maths/math.color";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
 import { createShopRoomGeometry, type ShopRoomGeometry } from "./shopRoomGeometry.ts";
 import { shopRockFaces } from "./shopWallFaces.ts";
-import {syncSideWallTorches} from "./wallTorchVisuals.ts";
 
 /** Apply only topology deltas. Mining one cell must not dispose and rebuild
  * every existing floor, ceiling and wall slice. That generated large Babylon
@@ -38,7 +37,6 @@ export function createShopRoomVisuals(scene:Scene,scope:"shop"|"cellar"="shop") 
     const signature=JSON.stringify(room);
     if(signature===previous)return;
     previous=signature;
-    syncSideWallTorches(scene,scope,room);
     const keep=new Set<string>();
     const ensure=(key:string,create:()=>Mesh):void=>{
       keep.add(key);

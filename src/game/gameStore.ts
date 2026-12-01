@@ -15,6 +15,7 @@ import type { ShoppingReason } from "./shopperIntents.ts";
 import {validateShopTraffic,type ShopTrafficCheckpoint} from "./shopTraffic.ts";
 import {rosterBoardProblem} from "./rosterBoardPlacement.ts";
 import {wallPortraitProblem} from "./wallPortraitPlacement.ts";
+import {savedTorchSupportProblem} from "./wallTorchSupport.ts";
 import {wallClockProblem} from "./wallClockPlacement.ts";
 import { advanceWorldUntil, lastWorldTickOfDay,
   WORLD_TICKS_PER_GAME_MINUTE,type ScheduledWorldEvent } from "./worldClock.ts";
@@ -211,6 +212,8 @@ export class GameStore {
     if(wallClockProblem(this.current.wallClock,this.current.shopLayout,
       result.room,board,this.current.wallPortrait))
       return "Move the World Clock before mining its supporting rock.";
+    if(savedTorchSupportProblem({...this.current,shopRoom:result.room}))
+      return "Move the wall torch before mining its supporting rock.";
     this.replace({...this.current,shopRoom:result.room});
     return "Rock excavated.";
   }
@@ -233,6 +236,8 @@ export class GameStore {
     // The relocated cellar chest uses the same mined-floor validation as P.
     const revealed=!isCellarPondUncovered(this.current.cellarRoom)&&
       isCellarPondUncovered(result.room);
+    if(savedTorchSupportProblem({...this.current,cellarRoom:result.room}))
+      return "Move the wall torch before mining its supporting rock.";
     this.replace({...this.current,cellarRoom:result.room});
     if(revealed)return "An underground pond has been uncovered.";
     const remaining=pondExcavationRemaining(result.room);

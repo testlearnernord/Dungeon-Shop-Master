@@ -24,6 +24,8 @@ import {isShelfId,MAX_SHOP_SHELVES,shopLayoutProblem,
   type ShelfPlacement,type ShopLayout} from "./shopLayout.ts";
 import {rosterBoardProblem,type RosterBoardPlacement} from "./rosterBoardPlacement.ts";
 import {wallPortraitProblem,type WallPortraitPlacement} from "./wallPortraitPlacement.ts";
+import {savedTorchSupportProblem,type WallTorchPlacement} from "./wallTorchSupport.ts";
+import {isWallTorchId} from "./furnitureRegistry.ts";
 import {wallClockProblem,type WallClockPlacement} from "./wallClockPlacement.ts";
 import {bedroomFurnitureProblem,type BedroomFurniturePlacement} from "./bedroomFurniture.ts";
 import { firstWorldTickOfDay,lastWorldTickOfDay,MAX_WORLD_DAY,WORLD_TICKS_PER_DAY,
@@ -961,7 +963,7 @@ function validateState(value: unknown): asserts value is GameState {
     "dungeonWorlds", "shopLayout", "shopCarts", "shopDebts",
     "shopRoom","bedroomFurniture","rosterBoard","wallClock",
     "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","buybackChestOpen","surveyorPlan","fallenHeroes",
-  ], ["wallPortrait","dungeonParties","cellarForge","cellarPond"]);
+  ], ["wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches"]);
   const room=state.shopRoom;
   if (!isValidShopRoomGeometry(room))
     fail("payload.shopRoom", "has invalid excavation geometry");
@@ -1023,6 +1025,21 @@ function validateState(value: unknown): asserts value is GameState {
     const problem=cellarPondProblem(pond,state.cellarRoom,state.cellarChest as CellarChestPlacement,
       state.cellarTable as CellarTablePlacement,forge);
     if(problem)fail("payload.cellarPond",problem);
+  }
+  if(state.wallTorches!==undefined){
+    const values=array(state.wallTorches,"payload.wallTorches");
+    if(values.length>7)fail("payload.wallTorches","contains too many torches");
+    const seen=new Set<string>();
+    const wallTorches:WallTorchPlacement[]=values.map((value,i)=>{
+      const path="payload.wallTorches["+i+"]",raw=object(value,path,["id","x","z","rotation"]);
+      if(!isWallTorchId(raw.id)||seen.has(raw.id))fail(path+".id","is invalid or duplicated");
+      seen.add(raw.id);
+      return {id:raw.id,x:validNumber(raw.x,path+".x",-14,14),
+        z:validNumber(raw.z,path+".z",-41,8),
+        rotation:integer(raw.rotation,path+".rotation",0,3) as 0|1|2|3};
+    });
+    const problem=savedTorchSupportProblem({shopRoom:room,cellarRoom:state.cellarRoom,wallTorches});
+    if(problem)fail("payload.wallTorches",problem);
   }
   const day = integer(state.day, "payload.day", 1, MAX_WORLD_DAY);
   const clock=object(state.worldClock,"payload.worldClock",["tick","nextSequence","pending"]);
