@@ -2,6 +2,7 @@ import type {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
 import type {Scene} from "@babylonjs/core/scene";
 import type {GameStore} from "./game/gameStore.ts";
 import type {GameSfx} from "./gameSfx.ts";
+import {cellarPondPose} from "./game/cellarRoom.ts";
 import {isCellarPondUncovered} from "./game/cellarPond.ts";
 import {setupFishingRodVisuals} from "./game/fishingRodVisuals.ts";
 import {FLICK_SAMPLE_MS,FLICK_WINDOW_MS,REQUIRED_FLICKS,MAX_MISSES,
@@ -99,7 +100,7 @@ export function setupFishingHud(
   const reelFish=panel.querySelector<HTMLElement>("#fishing-reel-fish")!;
   const reelProgress=panel.querySelector<HTMLElement>("#fishing-reel-progress-fill")!;
   const clickCue=panel.querySelector<HTMLElement>("#fishing-click-cue")!;
-  const rod=setupFishingRodVisuals(scene,camera);
+  const rod=setupFishingRodVisuals(scene,camera,()=>cellarPondPose(store.state));
   const phaseText=panel.querySelector<HTMLElement>("#fishing-phase")!;
   const hint=panel.querySelector<HTMLElement>("#fishing-hint")!;
   const timer=panel.querySelector<HTMLElement>("#fishing-timer-fill")!;

@@ -1,4 +1,4 @@
-import {BUYBACK_DOCK} from "./buybackChestPlacement.ts";
+import {buybackDock} from "./buybackChestPlacement.ts";
 import {currentShopVisitEvents} from "./npcVisitors.ts";
 import type {GameState,WorldEvent} from "./gameState.ts";
 import {MATERIAL_ITEMS,ITEMS,ECONOMY,type MaterialItemId,type ItemId} from "./economy.ts";
@@ -43,7 +43,7 @@ export function wantsChestBuyback(state:GameState,heroId:string):boolean{
  * explicitly model an ideal service arrival at that same dock. */
 export function buybackAtChest(state:GameState,heroId:string,position:{x:number;z:number}):GameState{
   if(!Number.isFinite(position.x)||!Number.isFinite(position.z)||
-    Math.hypot(position.x-BUYBACK_DOCK.x,position.z-BUYBACK_DOCK.z)>.3||
+    Math.hypot(position.x-buybackDock(state.shopLayout).x,position.z-buybackDock(state.shopLayout).z)>.3||
     !wantsChestBuyback(state,heroId))return state;
   const hero=state.adventurers.find(h=>h.id===heroId)!;
   const finds={...hero.inventory.finds};
@@ -108,7 +108,7 @@ export function wantsUsedGearVisit(state:GameState,heroId:string):boolean{
 /** Explicit acceptance at the physical dock, one item per transaction. */
 export function acceptUsedGearAtChest(state:GameState,heroId:string,itemId:ItemId,position:{x:number;z:number}):GameState{
   if(!wantsUsedGearVisit(state,heroId)||!Number.isFinite(position.x)||!Number.isFinite(position.z)||
-    Math.hypot(position.x-BUYBACK_DOCK.x,position.z-BUYBACK_DOCK.z)>.3)return state;
+    Math.hypot(position.x-buybackDock(state.shopLayout).x,position.z-buybackDock(state.shopLayout).z)>.3)return state;
   const offer=availableUsedGear(state,heroId).find(o=>o.itemId===itemId);
   const hero=state.adventurers.find(h=>h.id===heroId);
   if(!offer||!hero||state.shopEconomy.balance<offer.price||

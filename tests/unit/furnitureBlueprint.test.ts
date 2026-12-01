@@ -1,7 +1,11 @@
+import {WALL_TORCH_IDS} from "../../src/game/furnitureRegistry.ts";
+import {wallTorchPose} from "../../src/game/wallTorchSupport.ts";
+import {buybackDock,buybackPose} from "../../src/game/buybackChestPlacement.ts";
 import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
-import {CELLAR_FORGE_POSITION} from "../../src/game/cellarRoom.ts";
+import {CELLAR_FORGE_POSITION,cellarForgePose,cellarPondPose} from "../../src/game/cellarRoom.ts";
+import {employeeWalkable} from "../../src/game/employeeNavigation.ts";
 import {createStockedShopLayout as createShopLayout} from "./shopFixtures.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -21,7 +25,7 @@ test("raycast mount surfaces identify structural room pieces only",()=>{
   assert.equal(surfaceFromMesh("corridor-wall--5.3"),null);
   assert.equal(surfaceFromMesh("shelf-1-plank"),null);
   assert.deepEqual(FURNITURE_CATALOG.map(item=>item.id),
-    ["counter","desk","chest","cellar-chest","cellar-table","candle","bed","adventurer-board","world-clock"]);
+    ["counter","desk","chest","cellar-chest","cellar-table","recovered-goods-chest","cellar-forge","cellar-pond","candle","bed","adventurer-board","world-clock",...WALL_TORCH_IDS]);
 });
 
 test("mouse floor projection snaps to quarter-metre grid with retained rotation",()=>{
@@ -135,4 +139,72 @@ test("secret portrait swing is clear by default and rejects intersecting furnitu
   // A previously invalid swing remains repairable; move the candle first.
   assert.equal(previous.placeFurniture({id:"candle",x:2.25,z:-8,rotation:0}),
     "Bedroom furniture placed.");
+});
+
+test("unique forge moves and rotates through the shared placement contract",()=>{
+  const initial=createGameState(),store=new GameStore(initial);
+  const draft={id:"cellar-forge" as const,x:4,z:-29,rotation:1 as const};
+  assert.deepEqual(blueprintAtSurface("cellar-forge","floor",draft,1),draft);
+  assert.equal(surfaceForFurniture("cellar-forge","stone-floor"),null);
+  assert.equal(surfaceForFurniture("cellar-forge","cellar-floor"),"floor");
+  assert.equal(store.previewFurniturePlacement(draft),null);
+  assert.equal(store.placeFurniture(draft),"Cellar forge placed.");
+  const moved=store.state;
+  assert.deepEqual(cellarForgePose(moved),draft);
+  assert.equal(moved.shopEconomy,initial.shopEconomy);
+  assert.equal(moved.worldClock,initial.worldClock);
+  assert.equal(employeeWalkable(moved,{x:4,z:-29}),false);
+  assert.equal(employeeWalkable(moved,CELLAR_FORGE_POSITION),true);
+  assert.deepEqual(parseSave(JSON.stringify(createSave(moved))),moved);
+  assert.equal(store.previewFurniturePlacement({id:"cellar-chest",x:-4,z:-28.5,rotation:0}),null);
+  const overlap={id:"cellar-forge" as const,x:3,z:-27,rotation:0 as const};
+  const reason=store.previewFurniturePlacement(overlap);
+  assert(reason);
+  assert.equal(store.placeFurniture(overlap),reason);
+  assert.equal(store.state,moved);
+  const invalid=JSON.parse(JSON.stringify(createSave(moved)));
+  invalid.payload.cellarForge.x=99;
+  assert.throws(()=>parseSave(JSON.stringify(invalid)),/cellarForge/);
+});
+
+test("recovered goods chest relocation rotates the real customer dock",()=>{
+  const initial=createGameState(),store=new GameStore(initial);
+  const draft={id:"recovered-goods-chest" as const,x:5,z:2,rotation:3 as const};
+  assert.equal(store.previewFurniturePlacement(draft),null);
+  assert.equal(store.placeFurniture(draft),"Recovered Goods Chest placed.");
+  const moved=store.state;
+  assert.deepEqual(buybackPose(moved.shopLayout),draft);
+  assert.deepEqual(buybackDock(moved.shopLayout),{x:3.8,z:2});
+  assert.equal(moved.shopEconomy,initial.shopEconomy);
+  assert.equal(moved.buybackChestOpen,initial.buybackChestOpen);
+  assert.deepEqual(parseSave(JSON.stringify(createSave(moved))),moved);
+  const blocked={...draft,x:0,z:5};
+  assert(store.previewFurniturePlacement(blocked));
+  assert.equal(store.state,moved);
+});
+
+test("the excavated fishing pond can be moved without duplicating its unlock or catch record",()=>{
+  const initial=createGameState(),store=new GameStore(initial);
+  const draft={id:"cellar-pond" as const,x:4.5,z:-31,rotation:1 as const};
+  assert.match(store.previewFurniturePlacement(draft)??"",/Excavate the entire pond/);
+  for(const x of [-8,-9])for(const z of [-1,0,1])store.excavateCellarCell({x,z});
+  assert.equal(store.previewFurniturePlacement(draft),null);
+  assert.equal(store.placeFurniture(draft),"Fishing pond placed.");
+  const moved=store.state;
+  assert.deepEqual(cellarPondPose(moved),draft);
+  assert.equal(employeeWalkable(moved,draft),false);
+  assert.equal(moved.cellarFishCaught,initial.cellarFishCaught);
+  assert.deepEqual(parseSave(JSON.stringify(createSave(moved))),moved);
+});
+
+test("wall torches use supported wall slots and prevent mining away a saved mount",()=>{
+  const initial=createGameState(),store=new GameStore({...initial,shopRoom:{...initial.shopRoom,expansionTier:1}});
+  assert.equal(surfaceForFurniture("wall-torch-0","cellar-left-wall"),null);
+  const pose=blueprintAtSurface("wall-torch-0","left-wall",{x:-7.3,z:3},0,store.state.shopRoom)!;
+  assert.deepEqual(pose,{id:"wall-torch-0",x:-7.3,z:3,rotation:1});
+  assert.equal(store.previewFurniturePlacement(pose),null);
+  assert.equal(store.placeFurniture(pose),"Wall torch mounted.");
+  assert.deepEqual(wallTorchPose("wall-torch-0",store.state),pose);
+  assert.equal(store.excavateShopCell({x:-8,z:3}),"Move the wall torch before mining its supporting rock.");
+  assert.deepEqual(parseSave(JSON.stringify(createSave(store.state))),store.state);
 });

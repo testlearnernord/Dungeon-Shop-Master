@@ -1,9 +1,11 @@
+import {wallTorchAtWall,torchMeshRegion,type WallTorchPlacement} from "./wallTorchSupport.ts";
+import type {BuybackPlacement} from "./buybackChestPlacement.ts";
 import type { CounterPlacement, ShelfId, ShelfPlacement } from "./shopLayout.ts";
-import {furnitureDefinition,type FurnitureSurface} from "./furnitureRegistry.ts";
+import {furnitureDefinition,isWallTorchId,WALL_TORCH_IDS,type WallTorchId,type FurnitureSurface} from "./furnitureRegistry.ts";
 import {isShelfId} from "./shopLayout.ts";
 import type {BedroomFurnitureId,BedroomFurniturePlacement} from "./bedroomFurniture.ts";
 import {isBedroomFurnitureId} from "./bedroomFurniture.ts";
-import type {CellarChestPlacement,CellarTablePlacement} from "./cellarRoom.ts";
+import type {CellarChestPlacement,CellarTablePlacement,CellarForgePlacement,CellarPondPlacement} from "./cellarRoom.ts";
 import {rosterBoardAtWall,type RosterBoardPlacement} from "./rosterBoardPlacement.ts";
 import {wallPortraitAtWall,type WallPortraitPlacement} from "./wallPortraitPlacement.ts";
 import {wallClockAtWall,type WallClockPlacement} from "./wallClockPlacement.ts";
@@ -11,12 +13,12 @@ import {shopFixtureBounds} from "./furnitureRegistry.ts";
 import {overlapsShopPortalClearance} from "./shopPortal.ts";
 import {wallFurnitureAtWall} from "./wallFurniturePlacement.ts";
 
-export type FurnitureId=ShelfId|"counter"|BedroomFurnitureId|"adventurer-board"|"galvik-portrait"|"cellar-chest"|"cellar-table"|"world-clock";
+export type FurnitureId=ShelfId|WallTorchId|"counter"|BedroomFurnitureId|"adventurer-board"|"galvik-portrait"|"cellar-chest"|"cellar-table"|"cellar-forge"|"cellar-pond"|"recovered-goods-chest"|"world-clock";
 export type BlueprintSurface=FurnitureSurface;
 export type FurnitureDraft=ShelfPlacement|(CounterPlacement&{readonly id:"counter"})|BedroomFurniturePlacement|
   (RosterBoardPlacement&{readonly id:"adventurer-board"})|
   (WallPortraitPlacement&{readonly id:"galvik-portrait"})|
-  (WallClockPlacement&{readonly id:"world-clock"})|CellarChestPlacement|CellarTablePlacement;
+  (WallClockPlacement&{readonly id:"world-clock"})|CellarChestPlacement|CellarTablePlacement|CellarForgePlacement|CellarPondPlacement|BuybackPlacement|WallTorchPlacement;
 
 export interface FurnitureDefinition {
   readonly id:FurnitureId;
@@ -28,7 +30,7 @@ export interface FurnitureDefinition {
 }
 
 const CATALOG_IDS:readonly Exclude<FurnitureId,ShelfId>[]=[
-  "counter","desk","chest","cellar-chest","cellar-table","candle","bed","adventurer-board","world-clock",
+  "counter","desk","chest","cellar-chest","cellar-table","recovered-goods-chest","cellar-forge","cellar-pond","candle","bed","adventurer-board","world-clock",...WALL_TORCH_IDS,
 ];
 export const FURNITURE_CATALOG:readonly FurnitureDefinition[]=CATALOG_IDS.map(id=>{
   const definition=furnitureDefinition(id);
@@ -64,7 +66,8 @@ export function isBlueprintRaySurface(mesh:{name:string;isEnabled():boolean;isVi
  * Do not filter the wrong surface out of the ray and pick geometry behind it. */
 export function surfaceForFurniture(id:FurnitureId,meshName:string):BlueprintSurface|null{
   const surface=surfaceFromMesh(meshName);
-  const cellar=id==="cellar-chest"||id==="cellar-table";
+  if(isWallTorchId(id))return torchMeshRegion(id,meshName)?surface:null;
+  const cellar=id==="cellar-chest"||id==="cellar-table"||id==="cellar-forge"||id==="cellar-pond";
   if(cellar!==meshName.startsWith("cellar-"))return null;
   if(meshName.startsWith("bedroom-")&&!isBedroomFurnitureId(id))return null;
   return surface;
@@ -93,6 +96,7 @@ export function blueprintAtSurface(
   if(!Number.isFinite(hit.x)||!Number.isFinite(hit.z))return null;
   const permitted=furnitureDefinition(id).surfaces;
   if(!permitted.includes(surface))return null;
+  if(isWallTorchId(id))return room?wallTorchAtWall(id,hit,room):null;
   if(id==="adventurer-board"){
     const wall=rosterBoardAtWall(surface,hit,room);
     return wall?{id,...wall}:null;

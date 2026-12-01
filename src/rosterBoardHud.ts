@@ -18,23 +18,28 @@ export function setupRosterBoardHud(
   const close=document.querySelector<HTMLButtonElement>("#close-roster")!;
   const openButton=document.querySelector<HTMLButtonElement>("#open-roster")!;
   let filterValue:"active"|"fallen"="active";
+  const cardSignatures=new WeakMap<HTMLDetailsElement,string>();
   function render():void {
     const state=store.state;
     const fallen=state.adventurers.filter(h=>h.status==="dead").length;
     totals.textContent=(state.adventurers.length-fallen)+" active · "+fallen+
       " fallen · Day "+state.day;
-    const expanded=new Set([...list.querySelectorAll<HTMLDetailsElement>(
-      "details[open][data-hero-id]")].map(n=>n.dataset.heroId));
+    const previous=new Map([...list.querySelectorAll<HTMLDetailsElement>(
+      "details[data-hero-id]")].map(n=>[n.dataset.heroId,n]));
+    const scrollTop=dialog.scrollTop;
     const all=new Map(state.adventurers.map(hero=>[hero.id,hero]));
     const heroes=liveRosterCards(state,filterValue,true);
-    list.replaceChildren(...heroes.map(view=>{
+    const cards=heroes.map(view=>{
       const hero=view;
       const current=all.get(hero.id);
       if(!current||!view)throw new Error("Roster projection lost a saved hero");
-      const card=document.createElement("details");
+      const existing=previous.get(hero.id);
+      const signature=JSON.stringify(view);
+      if(existing&&cardSignatures.get(existing)===signature)return existing;
+      const card=existing??document.createElement("details");
       card.className="roster-card";card.dataset.heroId=hero.id;
       card.dataset.status=view.status;
-      card.open=expanded.has(hero.id);
+      cardSignatures.set(card,signature);
       const summary=document.createElement("summary");
       summary.append(renderHeroCard(view,"mini"));
       const collapse=document.createElement("span");collapse.className="roster-collapse-label";
@@ -71,15 +76,24 @@ export function setupRosterBoardHud(
         });
         extended.append(watch);
       }
-      card.append(summary,extended);
+      // Keep the details element and native open state across LIVE updates.
+      card.replaceChildren(summary,extended);
       return card;
-    }));
+    });
+    const wanted=new Set(cards);
+    for(const child of [...list.children])
+      if(!wanted.has(child as HTMLDetailsElement))child.remove();
+    // Do not detach existing unchanged nodes or reset the scroll position.
+    cards.forEach((card,index)=>{
+      if(list.children[index]!==card)list.insertBefore(card,list.children[index]??null);
+    });
     if(!heroes.length){
       const empty=document.createElement("p");
       empty.textContent=filterValue==="fallen"?
         "No confirmed extinguished life-signatures.":"No tracked signatures.";
       list.append(empty);
     }
+    if(dialog.open)dialog.scrollTop=scrollTop;
   }
   function openRoster(heroId?:string):void {
     if(dialog.open||document.querySelector("dialog[open]"))return;
@@ -105,7 +119,7 @@ export function setupRosterBoardHud(
   close.addEventListener("click",closeRoster);
   openButton.addEventListener("click",()=>openRoster());
   filter.addEventListener("change",()=>{
-    filterValue=filter.value==="fallen"?"fallen":"active";render();
+    filterValue=filter.value==="fallen"?"fallen":"active";render();dialog.scrollTop=0;
   });
   window.addEventListener("keydown",event=>{
     if(event.code!=="KeyR"||event.repeat||

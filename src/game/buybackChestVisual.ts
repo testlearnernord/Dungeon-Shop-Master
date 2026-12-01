@@ -6,13 +6,14 @@ import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
 import {DynamicTexture} from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import type {Scene} from "@babylonjs/core/scene";
 import type {GameStore} from "./gameStore.ts";
-import {BUYBACK_CHEST as C} from "./buybackChestPlacement.ts";
+import {BUYBACK_CHEST as C,buybackPose, buybackDock} from "./buybackChestPlacement.ts";
 import {ITEMS} from "./economy.ts";
 import {SURVEYOR_PLAN_NAME} from "./dungeonDiscovery.ts";
 
 export function createBuybackChest(scene:Scene,store:GameStore){
   const root=new TransformNode("recovered-goods-root",scene);
-  root.position.set(C.x,0,C.z);
+  let pose=buybackPose(store.state.shopLayout);
+  root.position.set(pose.x,0,pose.z);root.rotation.y=pose.rotation*Math.PI/2;
   const mat=(name:string,color:string,shine=0)=>{
     const m=new StandardMaterial("buyback-"+name,scene);
     m.diffuseColor=Color3.FromHexString(color);m.specularColor=new Color3(shine,shine,shine);return m;
@@ -64,12 +65,15 @@ export function createBuybackChest(scene:Scene,store:GameStore){
   let prior=store.state.buybackChestOpen,seen=store.state.events;
   hinge.rotation.x=prior?-Math.PI*.57:0;paint();
   const bubble=MeshBuilder.CreatePlane("buyback-receipt",{width:2.55,height:.72},scene);
-  bubble.position.set(C.x,1.8,C.z+.25);bubble.billboardMode=Mesh.BILLBOARDMODE_ALL;bubble.isPickable=false;bubble.setEnabled(false);
+  bubble.position.set(pose.x,1.8,pose.z+.25);bubble.billboardMode=Mesh.BILLBOARDMODE_ALL;bubble.isPickable=false;bubble.setEnabled(false);
   const bt=new DynamicTexture("buyback-receipt-text",{width:1024,height:288},scene,false);
   bt.hasAlpha=true;const bm=mat("receipt","#ffffff");bm.diffuseTexture=bt;bm.useAlphaFromDiffuseTexture=true;bm.disableLighting=true;bm.emissiveColor=Color3.White();bubble.material=bm;
   let remaining=0;
   store.subscribe(()=>{
     const state=store.state;
+    const next=buybackPose(state.shopLayout);
+    if(next!==pose){pose=next;root.position.set(pose.x,0,pose.z);root.rotation.y=pose.rotation*Math.PI/2;
+      const dock=buybackDock(state.shopLayout);bubble.position.x=(pose.x+dock.x)/2;bubble.position.z=(pose.z+dock.z)/2;}
     if(prior!==state.buybackChestOpen){prior=state.buybackChestOpen;paint();}
     if(state.events===seen)return;
     const old=seen;seen=state.events;

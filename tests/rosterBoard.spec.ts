@@ -23,6 +23,13 @@ test("adventurer wall board opens by R and nearby E, tracks state and restores r
   await expect(first.locator(".roster-card-extended .roster-portrait")).toHaveAttribute("data-portrait-id", "0");
   await expect(first.locator("summary .roster-collapse-label")).toBeVisible();
   await expect(first).toHaveCSS("grid-column-end","-1");
+  const expanded=first.locator(".hero-card--expanded");
+  await expect(expanded).toHaveCSS("overflow-y","visible");
+  await expect(expanded).toHaveCSS("overscroll-behavior-y","auto");
+  await expanded.locator(".hero-card-stats").hover();
+  const beforeScroll=await dialog.evaluate(el=>el.scrollTop);
+  await page.mouse.wheel(0,440);
+  await expect.poll(()=>dialog.evaluate(el=>el.scrollTop)).toBeGreaterThan(beforeScroll);
   await expect(first.locator("button")).toHaveCount(0);
   await page.keyboard.press("b");
   await expect(page.locator("#wholesale")).toBeHidden();

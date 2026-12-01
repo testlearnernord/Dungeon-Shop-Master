@@ -1,6 +1,6 @@
 import { createShopRoomGeometry, type ShopRoomGeometry } from "./shopRoomGeometry.ts";
 import {createCellarRoom,DEFAULT_CELLAR_CHEST,DEFAULT_CELLAR_TABLE,
-  type CellarChestPlacement,type CellarTablePlacement,type CellarRoom} from "./cellarRoom.ts";
+  type CellarChestPlacement,type CellarTablePlacement,type CellarForgePlacement,type CellarPondPlacement,type CellarRoom} from "./cellarRoom.ts";
 import {createWorldClock,advanceWorldUntil,lastWorldTickOfDay,MAX_WORLD_DAY,type WorldClockState} from "./worldClock.ts";
 import {emptyShopTraffic,type ShopTrafficCheckpoint} from "./shopTraffic.ts";
 import {activateLiveDungeon,createLiveDungeonState,finishLiveDungeonDay,
@@ -17,6 +17,7 @@ import { DEFAULT_SEED } from "./random.ts";
 import { createShopLayout, type ShopLayout } from "./shopLayout.ts";
 import { createBedroomFurnitureLayout, type BedroomFurnitureLayout } from "./bedroomFurniture.ts";
 import { DEFAULT_ROSTER_BOARD,type RosterBoardPlacement } from "./rosterBoardPlacement.ts";
+import type {WallTorchPlacement} from "./wallTorchSupport.ts";
 import type {WallPortraitPlacement} from "./wallPortraitPlacement.ts";
 import {DEFAULT_WALL_CLOCK,type WallClockPlacement} from "./wallClockPlacement.ts";
 import type {ShopCart} from "./shopCarts.ts";
@@ -106,12 +107,16 @@ export interface GameState {
   readonly rosterBoard: RosterBoardPlacement;
   /** One physical clock prop; every instance only reads worldClock.tick. */
   readonly wallClock: WallClockPlacement;
+  readonly wallTorches?:readonly WallTorchPlacement[];
   /** Optional one-of-a-kind wall decoration, absent until the player hangs it. */
   readonly wallPortrait?: WallPortraitPlacement;
   readonly shopRoom: ShopRoomGeometry;
   readonly cellarRoom: CellarRoom;
   readonly cellarChest: CellarChestPlacement;
   readonly cellarTable: CellarTablePlacement;
+  /** Absent means the canonical default pose, not a second forge. */
+  readonly cellarForge?: CellarForgePlacement;
+  readonly cellarPond?: CellarPondPlacement;
   readonly cellarDoorOpen: boolean;
   readonly buybackChestOpen:boolean;
   /** One campaign-unique recovered discovery, not bulk material stock. */

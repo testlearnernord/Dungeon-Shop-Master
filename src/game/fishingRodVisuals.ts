@@ -7,14 +7,14 @@ import type {LinesMesh} from "@babylonjs/core/Meshes/linesMesh";
 import type {Scene} from "@babylonjs/core/scene";
 import type {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
 import {CELLAR_FLOOR_Y} from "./cellarRoom.ts";
-import {POND_CENTER} from "./cellarPond.ts";
+import {DEFAULT_CELLAR_POND,type CellarPondPlacement} from "./cellarRoom.ts";
 import {setupFishingFishVisuals} from "./fishingFishVisuals.ts";
 import type {ScreenPull} from "./fishingPullPresentation.ts";
 
 /** Camera-held rod, one real 3D line leading into the already excavated pond,
  * and a water-space bobber. Pure presentation; never mutates the world clock
  * or creates a second physics, collision or fishing-state subsystem. */
-export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera){
+export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPond:()=>CellarPondPlacement=()=>DEFAULT_CELLAR_POND){
   const rig=new TransformNode("fishing-first-person-rod-rig",scene);
   rig.parent=camera;
   rig.position.set(.36,-.32,.58);
@@ -61,8 +61,9 @@ export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera){
   const tip=new TransformNode("fishing-rod-physical-tip",scene);
   tip.parent=rig;tip.position.copyFrom(points[points.length-1]);
 
-  const water=new Vector3(POND_CENTER.x,CELLAR_FLOOR_Y+.17,POND_CENTER.z);
-  const hookedFish=setupFishingFishVisuals(scene,camera);
+  const initial=getPond();
+  const water=new Vector3(initial.x,CELLAR_FLOOR_Y+.17,initial.z);
+  const hookedFish=setupFishingFishVisuals(scene,camera,getPond);
   let line:LinesMesh=MeshBuilder.CreateLines("fishing-rod-visible-line",{
     points:[new Vector3(0,0,0),new Vector3(0,0,0),
       new Vector3(0,0,0),water.clone()],updatable:true,
@@ -140,6 +141,7 @@ export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera){
     setActive(enabled:boolean){
       active=enabled;
       if(enabled){
+        const pond=getPond();water.set(pond.x,CELLAR_FLOOR_Y+.17,pond.z);
         originalYaw=camera.rotation.y;originalPitch=camera.rotation.x;
         elapsed=0;impact=0;resolveRemaining=0;
         hookedFish.setActive(true);

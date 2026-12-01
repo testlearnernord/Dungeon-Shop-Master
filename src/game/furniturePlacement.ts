@@ -1,3 +1,6 @@
+import {buybackPose,buybackSolid,buybackDock} from "./buybackChestPlacement.ts";
+import {wallTorchPlacementProblem} from "./wallTorchSupport.ts";
+import {isWallTorchId,pointTouchesShopBounds} from "./furnitureRegistry.ts";
 import type {GameState} from "./gameState.ts";
 import type {FurnitureDraft} from "./furnitureBlueprint.ts";
 import {isBedroomFurnitureId,replaceBedroomFurniture,
@@ -9,7 +12,8 @@ import {shopServiceReachabilityProblem} from "./shopServiceReachability.ts";
 import {createEmptyShelfSlots} from "./economy.ts";
 import {wallPortraitProblem} from "./wallPortraitPlacement.ts";
 import {wallClockProblem} from "./wallClockPlacement.ts";
-import {cellarChestProblem,cellarTableProblem} from "./cellarRoom.ts";
+import {cellarChestProblem,cellarTableProblem,cellarForgeProblem,cellarForgePose,cellarPondPose,cellarPondProblem,CELLAR_ENTRY_X} from "./cellarRoom.ts";
+import {employeeRoute,employeeStoragePoint,employeeWalkable} from "./employeeNavigation.ts";
 
 export type FurniturePlacementResult={
   readonly state:GameState;
@@ -32,9 +36,64 @@ export function resolveFurniturePlacement(
     state,problem,message,
   });
   if(draft.id==="galvik-portrait")return unchanged("The portrait is a fixed secret passage.", "The portrait is a fixed secret passage.");
+  if(isWallTorchId(draft.id)){
+    const pose={id:draft.id,x:draft.x,z:draft.z,rotation:draft.rotation};
+    const problem=wallTorchPlacementProblem(pose,state);
+    if(problem)return unchanged(problem,problem);
+    const wallTorches=[...(state.wallTorches??[]).filter(p=>p.id!==pose.id),pose];
+    return {state:{...state,wallTorches},problem:null,message:"Wall torch mounted."};
+  }
+  if(draft.id==="recovered-goods-chest"){
+    const old=buybackPose(state.shopLayout);
+    if(old.x===draft.x&&old.z===draft.z&&old.rotation===draft.rotation)
+      return {state,problem:null,message:"Recovered Goods Chest placed."};
+    if(state.shopTraffic.claims.some(c=>c.role==="buyback")||
+      state.shopTraffic.actors.some(a=>["selling-loot","used-gear-offer"].includes(a.shoppingPhase)))
+      return unchanged("Wait until the current loot customer has finished.","Wait until the current loot customer has finished.");
+    const layout={...state.shopLayout,buyback:{...draft}};
+    const problem=shopServiceReachabilityProblem(layout,state.shopRoom);
+    if(problem)return unchanged(problem,problem);
+    const solid=buybackSolid(layout),dock=buybackDock(layout);
+    if([...state.shopTraffic.actors,...state.employees].some(a=>
+      pointTouchesShopBounds(solid,a,.45)||Math.hypot(a.x-dock.x,a.z-dock.z)<.75))
+      return unchanged("Keep the new chest and dock clear of actors.","Keep the new chest and dock clear of actors.");
+    return {state:{...state,shopLayout:layout},problem:null,message:"Recovered Goods Chest placed."};
+  }
+  if(draft.id==="cellar-pond"){
+    const old=cellarPondPose(state);
+    if(old.x===draft.x&&old.z===draft.z&&old.rotation===draft.rotation)
+      return {state,problem:null,message:"Fishing pond placed."};
+    const problem=cellarPondProblem(draft,state.cellarRoom,state.cellarChest,state.cellarTable,state.cellarForge);
+    if(problem)return unchanged(problem,problem);
+    const candidate={...state,cellarPond:{...draft}};
+    const landing={x:CELLAR_ENTRY_X,z:-20.8};
+    const dock=employeeStoragePoint(candidate);
+    if(!dock||!employeeRoute(candidate,dock,landing)||state.employees.some(e=>
+      e.z< -20.1&&(!employeeWalkable(candidate,e)||!employeeRoute(candidate,e,landing))))
+      return unchanged("Keep the employee's cellar route clear.","Keep the employee's cellar route clear.");
+    return {state:candidate,problem:null,message:"Fishing pond placed."};
+  }
+  if(draft.id==="cellar-forge"){
+    const problem=cellarForgeProblem(draft,state.cellarRoom,state.cellarChest,state.cellarTable,state.cellarPond);
+    if(problem)return unchanged(problem,problem);
+    const old=cellarForgePose(state);
+    if(old.x===draft.x&&old.z===draft.z&&old.rotation===draft.rotation)
+      return {state,problem:null,message:"Cellar forge placed."};
+    const candidate={...state,cellarForge:{...draft}};
+    const landing={x:CELLAR_ENTRY_X,z:-20.8};
+    const dock=employeeStoragePoint(candidate);
+    if(!dock||!employeeRoute(candidate,dock,landing))
+      return unchanged("Keep the cellar storage route clear.","Keep the cellar storage route clear.");
+    for(const employee of state.employees){
+      if(employee.z< -20.1&&(!employeeWalkable(candidate,employee)||
+        !employeeRoute(candidate,employee,landing)))
+        return unchanged("Keep the employee's cellar route clear.","Keep the employee's cellar route clear.");
+    }
+    return {state:candidate,problem:null,message:"Cellar forge placed."};
+  }
   if(draft.id==="cellar-chest"){
-    const problem=cellarChestProblem(draft,state.cellarRoom) ??
-      cellarTableProblem(state.cellarTable,state.cellarRoom,draft);
+    const problem=cellarChestProblem(draft,state.cellarRoom,state.cellarForge,state.cellarPond) ??
+      cellarTableProblem(state.cellarTable,state.cellarRoom,draft,state.cellarForge,state.cellarPond);
     if(problem)return unchanged(problem,problem);
     const old=state.cellarChest;
     if(old.x===draft.x&&old.z===draft.z&&old.rotation===draft.rotation)
@@ -42,7 +101,7 @@ export function resolveFurniturePlacement(
     return {state:{...state,cellarChest:{...draft}},problem:null,message:"Cellar chest placed."};
   }
   if(draft.id==="cellar-table"){
-    const problem=cellarTableProblem(draft,state.cellarRoom,state.cellarChest);
+    const problem=cellarTableProblem(draft,state.cellarRoom,state.cellarChest,state.cellarForge,state.cellarPond);
     if(problem)return unchanged(problem,problem);
     const old=state.cellarTable;
     if(old.x===draft.x&&old.z===draft.z&&old.rotation===draft.rotation)

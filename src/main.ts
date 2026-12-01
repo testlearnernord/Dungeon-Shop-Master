@@ -2,6 +2,7 @@ import {DUNGEON_STEP_INTERVAL_TICKS} from "./game/dungeonPacing.ts";
 import {createBuybackChest} from "./game/buybackChestVisual.ts";
 import {wantsChestBuyback,wantsUsedGearVisit,availableUsedGear} from "./game/dungeonBuyback.ts";
 import { createMerchantActions } from "./game/merchantActions.ts";
+import {setupWallTorchPlacements} from "./game/wallTorchVisuals.ts";
 import { createShopRoomVisuals } from "./game/shopRoomVisuals.ts";
 import { createCashierSfx } from "./cashierSfx.ts";
 import { setupGameSfx } from "./gameSfx.ts";
@@ -128,6 +129,7 @@ const runtimePerf=setupPerformanceHud({
 const camera = createFirstPersonCamera(canvas, scene);
 const worldItems = buildWorld(scene);
 const store = new GameStore(campaign.state);
+setupWallTorchPlacements(scene,store);
 const heroCards = new WorldHeroCards(store,visible=>{
   // The world keeps ticking, but an inspection must release FPS mouse-look.
   if(!isShopActive())return;
@@ -174,7 +176,7 @@ document.addEventListener("visibilitychange",()=>{
 });
 setupBedroomFurnitureVisuals(scene,store);
 setupCellarFurnitureVisuals(scene,store);
-const forgeVisuals=setupCellarForgeVisuals(scene);
+const forgeVisuals=setupCellarForgeVisuals(scene,store);
 worldItems.push({id:"cellar-forge-anvil",mesh:forgeVisuals.anvil,kind:"cellar-forge"});
 const forgeHud=setupCellarForgeHud(store,output=>{
   if(output==="ghoul-leather-vest")sfx.play("forge-leather");

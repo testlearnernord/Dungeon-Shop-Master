@@ -637,7 +637,8 @@ export class NpcVisualSystem {
     const furnitureMoved=this.layout!==null&&(
       JSON.stringify(this.room)!==JSON.stringify(room)||
       JSON.stringify(this.layout.counter)!==JSON.stringify(layout.counter)||
-      JSON.stringify(this.layout.shelves)!==JSON.stringify(layout.shelves));
+      JSON.stringify(this.layout.shelves)!==JSON.stringify(layout.shelves)||
+      JSON.stringify(this.layout.buyback)!==JSON.stringify(layout.buyback));
     this.layout=layout;
     this.room=room;
     this.serviceSpots.configure(layout,room);
@@ -686,7 +687,7 @@ export class NpcVisualSystem {
       }
       const plan=plans.get(npc.visitor.id)??null;
       const queueIndex=checkoutQueueIndex(carts,npc.visitor.id);
-      const key=JSON.stringify([this.canStartBuyback(npc),plan?.items,plan?.reason,plan?.wantedItemId,layout.shelves,layout.counter,held,queueIndex,queuePoints[queueIndex],roomSignature]);
+      const key=JSON.stringify([this.canStartBuyback(npc),plan?.items,plan?.reason,plan?.wantedItemId,layout.shelves,layout.counter,layout.buyback,held,queueIndex,queuePoints[queueIndex],roomSignature]);
       if(key===npc.intentKey)continue;
       const alreadyWaiting=checkoutWaitAlreadyAtSlot(
         npc.phase,String(npc.root.metadata.shoppingPhase??""),
@@ -705,7 +706,7 @@ export class NpcVisualSystem {
       npc.root.metadata.shoppingTargets=plan?.items.map(x=>x.slotId)??[];
       // Economy changes while at the dock update the subsequent shopping
       // intent, not the persisted offer timer or the service reservation.
-      if(npc.phase==="considering"&&["selling-loot","used-gear-offer"].includes(String(npc.root.metadata.shoppingPhase)))continue;
+      if(!furnitureMoved&&npc.phase==="considering"&&["selling-loot","used-gear-offer"].includes(String(npc.root.metadata.shoppingPhase)))continue;
       if(["browsing","queueing","considering"].includes(npc.phase))
         this.beginBrowsing(npc);
       paintIdentity(npc,this.portraits);

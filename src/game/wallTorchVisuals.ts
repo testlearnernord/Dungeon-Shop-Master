@@ -4,8 +4,9 @@ import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import type {Scene} from "@babylonjs/core/scene";
-import type {ShopRoomGeometry} from "./shopRoomGeometry.ts";
-import {sideTorchWallX} from "./wallTorchSupport.ts";
+import type {GameStore} from "./gameStore.ts";
+import {wallTorchPose,wallTorchY,type WallTorchPlacement} from "./wallTorchSupport.ts";
+import {WALL_TORCH_IDS,turnShopOffset,type WallTorchId} from "./furnitureRegistry.ts";
 
 type SideSupport={scope:"shop"|"cellar";side:-1|1;row:number};
 interface TorchOptions{
@@ -14,7 +15,8 @@ interface TorchOptions{
   inwardX:-1|0|1;inwardZ:-1|0|1;
   intensity:number;range:number;support?:SideSupport;
 }
-const moving=new WeakMap<Scene,Array<{support:SideSupport;mount:(x:number)=>void}>>();
+const moving=new WeakMap<Scene,Array<{id:WallTorchId;mount:(pose:WallTorchPlacement)=>void}>>();
+const lightNames=["torch-0","torch-1","torch-2","bedroom-door-torch-light","cellar-torch-0","cellar-torch-1","cellar-torch-2"];
 const materials=new WeakMap<Scene,{iron:StandardMaterial;wood:StandardMaterial;fire:StandardMaterial}>();
 function torchMaterials(scene:Scene){
   const existing=materials.get(scene);if(existing)return existing;
@@ -32,11 +34,11 @@ function torchMaterials(scene:Scene){
  * lights and their flame meshes in lockstep; no extra lights or timers. */
 export function createWallTorch(scene:Scene,o:TorchOptions):PointLight{
   const {iron,wood,fire}=torchMaterials(scene);
-  const alongX=o.inwardX!==0;
+  const id=WALL_TORCH_IDS[lightNames.indexOf(o.light)]!;
   const plate=MeshBuilder.CreateBox(o.light+"-wall-plate",
-    {width:alongX?.08:.26,height:.32,depth:alongX?.26:.08},scene);
+    {width:.26,height:.32,depth:.08},scene);
   const bracket=MeshBuilder.CreateBox(o.bracket,
-    {width:alongX?.48:.12,height:.12,depth:alongX?.12:.48},scene);
+    {width:.12,height:.12,depth:.48},scene);
   const shaft=MeshBuilder.CreateCylinder(o.light+"-shaft",
     {diameter:.14,height:.52,tessellation:8},scene);
   const collar=MeshBuilder.CreateCylinder(o.light+"-collar",
@@ -46,14 +48,18 @@ export function createWallTorch(scene:Scene,o:TorchOptions):PointLight{
   plate.material=bracket.material=collar.material=iron;
   shaft.material=wood;flame.material=fire;
   for(const mesh of [plate,bracket,shaft,collar,flame]){
-    mesh.isPickable=false;mesh.checkCollisions=false;
+    mesh.isPickable=mesh===plate||mesh===bracket||mesh===shaft;mesh.checkCollisions=false;
+    if(mesh.isPickable)mesh.metadata={wallTorchId:id};
   }
   const lamp=new PointLight(o.light,Vector3.Zero(),scene);
   lamp.diffuse=new Color3(1,.53,.22);
   lamp.intensity=o.intensity;lamp.range=o.range;
-  const mount=(wallX:number)=>{
-    const at=(d:number,y:number)=>new Vector3(
-      wallX+o.inwardX*d,o.flameY+y,o.wallZ+o.inwardZ*d);
+  const mount=(pose:WallTorchPlacement)=>{
+    const at=(d:number,y:number)=>{
+      const offset=turnShopOffset(0,d,pose.rotation);
+      return new Vector3(pose.x+offset.x,wallTorchY(pose)+y,pose.z+offset.z);
+    };
+    plate.rotation.y=bracket.rotation.y=pose.rotation*Math.PI/2;
     plate.position.copyFrom(at(.025,-.36));
     bracket.position.copyFrom(at(.24,-.36));
     shaft.position.copyFrom(at(.45,-.29));
@@ -61,18 +67,21 @@ export function createWallTorch(scene:Scene,o:TorchOptions):PointLight{
     flame.position.copyFrom(at(.45,0));
     lamp.position.copyFrom(flame.position);
   };
-  mount(o.wallX);
-  if(o.support){
-    const list=moving.get(scene)??[];
-    list.push({support:o.support,mount});moving.set(scene,list);
-  }
+  mount({id,x:o.wallX,z:o.wallZ,rotation:o.inwardX===1?1:o.inwardX===-1?3:o.inwardZ===-1?2:0});
+  const list=moving.get(scene)??[];
+  list.push({id,mount});moving.set(scene,list);
   return lamp;
 }
 
-/** Called only when the authoritative room topology changes, including
- * initial load. Fixed lights never create gameplay or saved state. */
-export function syncSideWallTorches(scene:Scene,scope:SideSupport["scope"],room:ShopRoomGeometry):void{
-  for(const {support,mount} of moving.get(scene)??[]){
-    if(support.scope===scope)mount(sideTorchWallX(room,support.side,support.row));
-  }
+/** Observe only committed topology or furniture changes, never world ticks. */
+export function setupWallTorchPlacements(scene:Scene,store:GameStore):void{
+  let shop:typeof store.state.shopRoom|undefined,cellar:typeof store.state.cellarRoom|undefined,
+    placements:typeof store.state.wallTorches;
+  const sync=()=>{
+    const state=store.state;
+    if(shop===state.shopRoom&&cellar===state.cellarRoom&&placements===state.wallTorches)return;
+    shop=state.shopRoom;cellar=state.cellarRoom;placements=state.wallTorches;
+    for(const {id,mount} of moving.get(scene)??[])mount(wallTorchPose(id,state));
+  };
+  store.subscribe(sync);sync();
 }

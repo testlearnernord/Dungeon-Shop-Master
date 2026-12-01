@@ -4,8 +4,8 @@ import { BASE_ROOM_HALF_EXTENT, isValidShopRoomGeometry } from "./shopRoomGeomet
 import {heroLevel,heroProgression} from "./heroProgression.ts";
 import {livePartyBossCheckpointProblem,partyBossReplayProblem}
   from "./livePartyBossSave.ts";
-import {isValidCellarRoom,cellarChestProblem,cellarTableProblem,
-  type CellarChestPlacement,type CellarTablePlacement} from "./cellarRoom.ts";
+import {isValidCellarRoom,cellarChestProblem,cellarTableProblem,cellarForgeProblem,cellarPondProblem,
+  type CellarChestPlacement,type CellarTablePlacement,type CellarForgePlacement,type CellarPondPlacement} from "./cellarRoom.ts";
 import {dungeonBuybackPrice,usedGearPrice} from "./dungeonBuyback.ts";
 import {surveyorPlanSource,SURVEYOR_PLAN_PRICE} from "./dungeonDiscovery.ts";
 import { ECONOMY, ITEMS,createEmptyShelfSlots,SHELF_GOODS,reservedBagUnits } from "./economy.ts";
@@ -24,6 +24,8 @@ import {isShelfId,MAX_SHOP_SHELVES,shopLayoutProblem,
   type ShelfPlacement,type ShopLayout} from "./shopLayout.ts";
 import {rosterBoardProblem,type RosterBoardPlacement} from "./rosterBoardPlacement.ts";
 import {wallPortraitProblem,type WallPortraitPlacement} from "./wallPortraitPlacement.ts";
+import {savedTorchSupportProblem,type WallTorchPlacement} from "./wallTorchSupport.ts";
+import {isWallTorchId} from "./furnitureRegistry.ts";
 import {wallClockProblem,type WallClockPlacement} from "./wallClockPlacement.ts";
 import {bedroomFurnitureProblem,type BedroomFurniturePlacement} from "./bedroomFurniture.ts";
 import { firstWorldTickOfDay,lastWorldTickOfDay,MAX_WORLD_DAY,WORLD_TICKS_PER_DAY,
@@ -961,12 +963,28 @@ function validateState(value: unknown): asserts value is GameState {
     "dungeonWorlds", "shopLayout", "shopCarts", "shopDebts",
     "shopRoom","bedroomFurniture","rosterBoard","wallClock",
     "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","buybackChestOpen","surveyorPlan","fallenHeroes",
-  ], ["wallPortrait","dungeonParties"]);
+  ], ["wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches"]);
   const room=state.shopRoom;
   if (!isValidShopRoomGeometry(room))
     fail("payload.shopRoom", "has invalid excavation geometry");
   if(!isValidCellarRoom(state.cellarRoom))
     fail("payload.cellarRoom","has invalid cellar excavation geometry");
+  let forge:CellarForgePlacement|undefined;
+  if(state.cellarForge!==undefined){
+    const raw=object(state.cellarForge,"payload.cellarForge",["id","x","z","rotation"]);
+    if(raw.id!=="cellar-forge")fail("payload.cellarForge.id","is invalid");
+    forge={id:"cellar-forge",x:validNumber(raw.x,"payload.cellarForge.x",-14,14),
+      z:validNumber(raw.z,"payload.cellarForge.z",-41,-13),
+      rotation:integer(raw.rotation,"payload.cellarForge.rotation",0,3) as 0|1|2|3};
+  }
+  let pond:CellarPondPlacement|undefined;
+  if(state.cellarPond!==undefined){
+    const raw=object(state.cellarPond,"payload.cellarPond",["id","x","z","rotation"]);
+    if(raw.id!=="cellar-pond")fail("payload.cellarPond.id","is invalid");
+    pond={id:"cellar-pond",x:validNumber(raw.x,"payload.cellarPond.x",-14,14),
+      z:validNumber(raw.z,"payload.cellarPond.z",-41,-13),
+      rotation:integer(raw.rotation,"payload.cellarPond.rotation",0,3) as 0|1|2|3};
+  }
   integer(state.cellarFishCaught,"payload.cellarFishCaught",0,1000000);
   if(typeof state.buybackChestOpen!=="boolean")fail("payload.buybackChestOpen","must be a boolean");
   if(typeof state.cellarDoorOpen!=="boolean")
@@ -981,7 +999,7 @@ function validateState(value: unknown): asserts value is GameState {
       z:validNumber(raw.z,"payload.cellarChest.z",-41,-13),
       rotation:integer(raw.rotation,"payload.cellarChest.rotation",0,3) as 0|1|2|3,
     };
-    const problem=cellarChestProblem(chest,state.cellarRoom);
+    const problem=cellarChestProblem(chest,state.cellarRoom,forge,pond);
     if(problem)fail("payload.cellarChest",problem);
   }
   {
@@ -995,8 +1013,33 @@ function validateState(value: unknown): asserts value is GameState {
     };
     // The cellar chest was strictly parsed and validated immediately above.
     const problem=cellarTableProblem(table,state.cellarRoom,
-      state.cellarChest as CellarChestPlacement);
+      state.cellarChest as CellarChestPlacement,forge,pond);
     if(problem)fail("payload.cellarTable",problem);
+  }
+  if(forge){
+    const problem=cellarForgeProblem(forge,state.cellarRoom,
+      state.cellarChest as CellarChestPlacement,state.cellarTable as CellarTablePlacement,pond);
+    if(problem)fail("payload.cellarForge",problem);
+  }
+  if(pond){
+    const problem=cellarPondProblem(pond,state.cellarRoom,state.cellarChest as CellarChestPlacement,
+      state.cellarTable as CellarTablePlacement,forge);
+    if(problem)fail("payload.cellarPond",problem);
+  }
+  if(state.wallTorches!==undefined){
+    const values=array(state.wallTorches,"payload.wallTorches");
+    if(values.length>7)fail("payload.wallTorches","contains too many torches");
+    const seen=new Set<string>();
+    const wallTorches:WallTorchPlacement[]=values.map((value,i)=>{
+      const path="payload.wallTorches["+i+"]",raw=object(value,path,["id","x","z","rotation"]);
+      if(!isWallTorchId(raw.id)||seen.has(raw.id))fail(path+".id","is invalid or duplicated");
+      seen.add(raw.id);
+      return {id:raw.id,x:validNumber(raw.x,path+".x",-14,14),
+        z:validNumber(raw.z,path+".z",-41,8),
+        rotation:integer(raw.rotation,path+".rotation",0,3) as 0|1|2|3};
+    });
+    const problem=savedTorchSupportProblem({shopRoom:room,cellarRoom:state.cellarRoom,wallTorches});
+    if(problem)fail("payload.wallTorches",problem);
   }
   const day = integer(state.day, "payload.day", 1, MAX_WORLD_DAY);
   const clock=object(state.worldClock,"payload.worldClock",["tick","nextSequence","pending"]);
@@ -1289,7 +1332,7 @@ function validateState(value: unknown): asserts value is GameState {
   }
   let parsedShopLayout:ShopLayout;
   {
-    const layout=object(state.shopLayout,"payload.shopLayout",["shelves","counter"]);
+    const layout=object(state.shopLayout,"payload.shopLayout",["shelves","counter"],["buyback"]);
     // Furniture can legitimately be outside the original 7m cave once the
     // corresponding corridor is mined. The full room-aware geometry check
     // below still rejects unmined rock and unsupported service footprints.
@@ -1314,6 +1357,14 @@ function validateState(value: unknown): asserts value is GameState {
       rotation:integer(p.rotation,"payload.shopLayout.counter.rotation",0,3) as 0|1|2|3,
     };
     parsedShopLayout={shelves:parsed,counter};
+    if(layout.buyback!==undefined){
+      const path="payload.shopLayout.buyback",raw=object(layout.buyback,path,["id","x","z","rotation"]);
+      if(raw.id!=="recovered-goods-chest")fail(path+".id","is invalid");
+      parsedShopLayout={...parsedShopLayout,buyback:{id:"recovered-goods-chest",
+        x:validNumber(raw.x,path+".x",-sideLimit,sideLimit),
+        z:validNumber(raw.z,path+".z",-8,8),
+        rotation:integer(raw.rotation,path+".rotation",0,3) as 0|1|2|3}};
+    }
     const problem=shopLayoutProblem(parsedShopLayout,room);
     if(problem)fail("payload.shopLayout",problem);
   }

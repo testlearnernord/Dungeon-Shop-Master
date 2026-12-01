@@ -477,7 +477,7 @@
   }
 }
 
-/* One expanded card occupies a full row, without stretching its neighbor. */
+/* One expanded row, with compact internal columns and the dialog as its only scroll owner. */
 #roster-detail-list{align-items:start}
 #roster-dialog .roster-card[data-status]{opacity:1}
 #roster-dialog .roster-card[data-status="dead"]{opacity:.68}
