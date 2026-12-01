@@ -6,7 +6,7 @@ import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
 import {DynamicTexture} from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import type {Scene} from "@babylonjs/core/scene";
 import {readyRewardIcon,prepareRewardIcons} from "../canvasSpriteIcons.ts";
-import {rewardAmount,rewardTokenName,type RewardToken} from "./rewardTokens.ts";
+import {rewardTokenAmount,rewardTokenName,type RewardToken} from "./rewardTokens.ts";
 
 const LIFETIME=2800,MAX_BUBBLES=8;
 interface Bubble{
@@ -75,10 +75,10 @@ export function createFloatingRewardFeedback(scene:Scene){
           ctx.drawImage(icon,x+10,y+8,68,68);
           ctx.font="bold 42px sans-serif";
           ctx.fillStyle=token.kind==="gold"?"#f1cb75":token.amount>0?"#c0e8bf":"#ecb8a1";
-          ctx.fillText(rewardAmount(token.amount),x+84,y+55,128);
+          ctx.fillText(rewardTokenAmount(token),x+84,y+55,128);
         }else{
           ctx.font="bold 26px sans-serif";ctx.fillStyle="#f1dfbd";
-          ctx.fillText(rewardAmount(token.amount),x+12,y+30,196);
+          ctx.fillText(rewardTokenAmount(token),x+12,y+30,196);
           ctx.font="22px sans-serif";ctx.fillText(rewardTokenName(token),x+12,y+63,196);
         }
       });

@@ -28,9 +28,10 @@ function load(key:string):Promise<HTMLImageElement|null>{
   let promise=images.get(key);if(promise)return promise;
   promise=(async()=>{
     if(key==="gold")return decode(goldIconUrl());
-    const semantic=key==="discovery"||key==="xp";
+    const semanticIds:Readonly<Record<string,string>>={discovery:"book",xp:"spark",debt:"receipt",hp:"heart",level:"arrow-up",fish:"fish"};
+    const semantic=Object.hasOwn(semanticIds,key);
     const file=semantic?"ui-interface-icons.svg":"ui-item-icons.svg";
-    const symbolId=key==="discovery"?"book":key==="xp"?"spark":key;
+    const symbolId=semanticIds[key]??key;
     const atlas=await loadAtlas(file);
     const symbol=atlas?.getElementById(symbolId);
     if(!symbol)return null;

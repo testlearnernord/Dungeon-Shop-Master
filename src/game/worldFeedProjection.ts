@@ -31,6 +31,7 @@ export interface WorldFeedEntry{
 export interface FloorRewardFeedback{
   readonly heroId:string;readonly floor:number;readonly x:number;readonly z:number;
   readonly tokens:readonly RewardToken[];
+  readonly label?:string;
 }
 
 const heroName=(state:GameState,id:string)=>
@@ -229,12 +230,17 @@ function heroLevelUps(before:GameState,after:GameState):
     const previous=findHero(before,hero.id);
     if(!previous||hero.level<=previous.level)return [];
     const earned=Math.max(0,hero.xp-previous.xp);
+    const target=observedFloorTarget(after,hero.id);
+    const tokens:RewardToken[]=[{kind:"level",amount:hero.level}];
+    // XP is already visible on the actual combat victory reward, if any.
+    if(earned)tokens.push({kind:"xp",amount:earned});
+    const rewards:FloorRewardFeedback[]=target.kind==="floor-site"?[{heroId:hero.id,floor:target.floor,x:target.x,z:target.z,tokens}]:[];
     return [{id:"hero-level:"+hero.id+":"+hero.level+":"+after.day,
       category:"levelup" as const,priority:2 as const,
       title:"HERO LEVEL UP",
       detail:hero.name+" · Level "+previous.level+" → "+hero.level+
         (earned?" · +"+earned+" XP":""),
-      target:{kind:"hero-profile" as const,heroId:hero.id}}];
+      target:{kind:"hero-profile" as const,heroId:hero.id},rewards}];
   });
 }
 
@@ -255,8 +261,11 @@ export function projectWorldFeedChanges(
     }
   }
   for(const levelUp of heroLevelUps(before,after)){
+    // Show XP once if a victory already displays the same hero\x27s gain.
+    const rewards=levelUp.rewards.map(r=>results.some(e=>e.rewards?.some(other=>other.heroId===r.heroId&&other.tokens.some(t=>t.kind==="xp")))?
+      {...r,tokens:r.tokens.filter(t=>t.kind!=="xp")}:r);
     if(!unique.has(levelUp.id)){
-      results.push(levelUp);unique.add(levelUp.id);
+      results.push({...levelUp,rewards});unique.add(levelUp.id);
     }
   }
   const oldFights=new Set(before.liveDungeon.combats.map(f=>f.id));

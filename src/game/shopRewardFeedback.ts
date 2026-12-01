@@ -1,0 +1,23 @@
+import {Vector3} from "@babylonjs/core/Maths/math.vector";
+import type {Scene} from "@babylonjs/core/scene";
+import type {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
+import type {GameSfx} from "../gameSfx.ts";
+import type {GameStore} from "./gameStore.ts";
+import {createFloatingRewardFeedback} from "./floatingRewardFeedback.ts";
+import {projectShopRewards} from "./shopRewardProjection.ts";
+
+export function setupShopRewardFeedback(scene:Scene,camera:UniversalCamera,store:GameStore,
+  sfx:GameSfx,canPresent:()=>boolean){
+  const feedback=createFloatingRewardFeedback(scene);
+  const unsubscribe=store.subscribeCommitted((before,after,source)=>{
+    if(source==="restore"){feedback.clear();return;}
+    if(!canPresent()||document.hidden)return;
+    for(const reward of projectShopRewards(before,after,source)){
+      feedback.show(new Vector3(reward.x,reward.y,reward.z),reward.label,reward.tokens);
+      if(reward.registerCash)sfx.play("register-cash",{x:reward.x,z:reward.z,y:1.05},
+        {x:camera.position.x,z:camera.position.z,y:camera.position.y,yaw:camera.rotation.y});
+    }
+  });
+  scene.onDisposeObservable.add(unsubscribe);
+  return feedback;
+}

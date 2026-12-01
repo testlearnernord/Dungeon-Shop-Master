@@ -1,5 +1,4 @@
 import {Color3} from "@babylonjs/core/Maths/math.color";
-import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
@@ -7,11 +6,9 @@ import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
 import {DynamicTexture} from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import type {Scene} from "@babylonjs/core/scene";
 import type {GameStore} from "./gameStore.ts";
-import {BUYBACK_CHEST as C,buybackPose, buybackDock} from "./buybackChestPlacement.ts";
-import {createFloatingRewardFeedback} from "./floatingRewardFeedback.ts";
-import {buybackRewardTokens} from "./rewardTokens.ts";
+import {BUYBACK_CHEST as C,buybackPose} from "./buybackChestPlacement.ts";
 
-export function createBuybackChest(scene:Scene,store:GameStore,canPresent:()=>boolean=()=>true){
+export function createBuybackChest(scene:Scene,store:GameStore){
   const root=new TransformNode("recovered-goods-root",scene);
   let pose=buybackPose(store.state.shopLayout);
   root.position.set(pose.x,0,pose.z);root.rotation.y=pose.rotation*Math.PI/2;
@@ -63,24 +60,14 @@ export function createBuybackChest(scene:Scene,store:GameStore,canPresent:()=>bo
   const mesh=MeshBuilder.CreateBox("recovered-goods-chest",{width:W,height:H,depth:D},scene);
   mesh.parent=root;mesh.position.y=H/2;mesh.visibility=0;mesh.isPickable=true;mesh.checkCollisions=true;
   mesh.metadata={kind:"buyback-chest"};
-  let prior=store.state.buybackChestOpen,seen=store.state.events;
+  let prior=store.state.buybackChestOpen;
   hinge.rotation.x=prior?-Math.PI*.57:0;paint();
-  const feedback=createFloatingRewardFeedback(scene);
   store.subscribe(()=>{
     const state=store.state;
     const next=buybackPose(state.shopLayout);
-    if(next!==pose){pose=next;root.position.set(pose.x,0,pose.z);root.rotation.y=pose.rotation*Math.PI/2;
-      feedback.clear();}
+    if(next!==pose){pose=next;root.position.set(pose.x,0,pose.z);root.rotation.y=pose.rotation*Math.PI/2;}
     if(prior!==state.buybackChestOpen){prior=state.buybackChestOpen;paint();}
-    if(state.events===seen)return;
-    const old=seen;seen=state.events;
-    if(state.events.length<=old.length||state.events[old.length-1]?.id!==old.at(-1)?.id)return;
-    const sales=state.events.slice(old.length).filter(e=>e.type==="hero-buyback"||e.type==="discovery-buyback");
-    if(!sales.length)return;
-    if(!canPresent()||document.hidden)return;
-    const dock=buybackDock(state.shopLayout);
-    const tokens=buybackRewardTokens(sales);
-    feedback.show(new Vector3(dock.x,2.4,dock.z),"HERO SOLD · RECOVERED GOODS",tokens);
+
   });
   return {mesh,update(dt:number){
     const target=prior?-Math.PI*.57:0;

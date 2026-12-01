@@ -7,13 +7,14 @@ import {GEAR_BY_ITEM} from "./gearCatalog.ts";
  * Negative values are goods surrendered; positive values are gains. */
 export type RewardToken=
   |{readonly kind:"item";readonly itemId:ItemId;readonly amount:number}
-  |{readonly kind:"gold"|"xp"|"discovery";readonly amount:number};
+  |{readonly kind:"gold"|"xp"|"discovery"|"debt"|"hp"|"level"|"fish";readonly amount:number};
 export function rewardTokenName(token:RewardToken):string{
   return token.kind==="item"?ITEMS.find(i=>i.id===token.itemId)?.name??token.itemId:
-    token.kind==="gold"?"Gold":token.kind==="xp"?"XP":"Surveyor's Plan";
+    ({gold:"Gold",xp:"XP",discovery:"Surveyor's Plan",debt:"Debt",hp:"HP",level:"Level",fish:"Cave fish caught"} as const)[token.kind];
 }
 export const rewardAmount=(n:number)=>n<0?"−"+Math.abs(n):"+"+n;
-export const rewardTokenLabel=(token:RewardToken)=>rewardAmount(token.amount)+" "+rewardTokenName(token);
+export const rewardTokenAmount=(token:RewardToken)=>token.kind==="level"?"Lv "+token.amount:rewardAmount(token.amount);
+export const rewardTokenLabel=(token:RewardToken)=>rewardTokenAmount(token)+" "+rewardTokenName(token);
 export function mergeRewardTokens(tokens:readonly RewardToken[]):RewardToken[]{
   const result=new Map<string,RewardToken>();
   for(const token of tokens){

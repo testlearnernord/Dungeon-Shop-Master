@@ -37,7 +37,8 @@ import {dungeonPreviewExplanation} from "./dungeonIntentPreview.ts";
 import {liveHeroCard,recordedHeroCard} from "./heroCardView.ts";
 import {renderHeroCard,renderHeroPortrait} from "../heroCard.ts";
 import {createFloatingRewardFeedback} from "./floatingRewardFeedback.ts";
-import type {WorldFeedEntry} from "./worldFeedProjection.ts";
+import type {WorldFeedEntry,FloorRewardFeedback} from "./worldFeedProjection.ts";
+import {supplementalDungeonRewards} from "./dungeonSupplementalRewards.ts";
 import {hoverHeroId,hideHeroHover,inspectHeroId,closeInspectedHero} from "../worldHeroCards.ts";
 import {minimapPointFromClient,isKnownMinimapCell}
   from "./dungeonMinimapNavigation.ts";
@@ -1252,9 +1253,20 @@ export class DungeonViewer {
 
   /** Existing committed World Echo stream, not another event scanner. */
   showWorldRewards(entries:readonly WorldFeedEntry[]):void{
+    const rewards=entries.flatMap(entry=>(entry.rewards??[]).map(reward=>({...reward,
+      label:reward.label??(entry.category==="treasure"?"LOOT":entry.category==="levelup"?"LEVEL UP":"VICTORY")})));
+    this.showFloorRewards(rewards);
+  }
+
+  showSupplementalRewards(before:GameState,after:GameState):void{
+    if(!this.active||this.liveFloor===null)return;
+    this.showFloorRewards(supplementalDungeonRewards(before,after));
+  }
+
+  private showFloorRewards(rewards:readonly FloorRewardFeedback[]):void{
     if(!this.active||this.liveFloor===null||!this.layout||!this.rewardFeedback)return;
     const slots=new Map<string,number>();
-    for(const entry of entries)for(const reward of entry.rewards??[]){
+    for(const reward of rewards){
       if(reward.floor!==this.liveFloor)continue;
       // A personal view must not reveal loot in another hero\x27s hidden tiles.
       if(this.selectedFloorHeroId&&reward.heroId!==this.selectedFloorHeroId)continue;
@@ -1262,7 +1274,7 @@ export class DungeonViewer {
       const tile=reward.x+":"+reward.z;
       const index=slots.get(tile)??0;slots.set(tile,index+1);
       const name=this.store.state.adventurers.find(h=>h.id===reward.heroId)?.name??"Hero";
-      const label=name+" · "+(entry.category==="treasure"?"LOOT":"VICTORY");
+      const label=name+" · "+(reward.label??"REWARD");
       this.rewardFeedback.show(new Vector3(at.x+(index%2)*1.5,2.4+index*.8,at.z-index*.7),label,reward.tokens);
     }
   }

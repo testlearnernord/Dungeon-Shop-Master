@@ -33,6 +33,7 @@ export type StoreProfiler=<T>(phase:string,work:()=>T)=>T;
 export class GameStore {
   private current: GameState;
   private readonly listeners = new Set<() => void>();
+  private readonly committedListeners=new Set<(before:GameState,after:GameState,source:string)=>void>();
   private readonly purchases = new Set<number>();
   private liveDungeonRequested=false;
 
@@ -69,12 +70,18 @@ export class GameStore {
 
   /** Same committed physical-shop callback as the customer motor. */
   advancePhysicalEmployees(manualCashierActive=false,manualCreditHeroId:string|null=null):void{
-    this.replace(advanceEmployees(this.current,manualCashierActive,manualCreditHeroId));
+    this.replace(advanceEmployees(this.current,manualCashierActive,manualCreditHeroId),"employee");
   }
 
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /** Read-only presentation observers see the exact committed boundary before
+   * any ordinary subscriber can synchronously publish another checkpoint. */
+  subscribeCommitted(listener:(before:GameState,after:GameState,source:string)=>void):()=>void{
+    this.committedListeners.add(listener);return ()=>this.committedListeners.delete(listener);
   }
 
   /** Public gameplay opts into one live expedition motor. Pure legacy
@@ -86,11 +93,12 @@ export class GameStore {
   }
   restore(state: GameState): void {
     this.purchases.clear();
-    this.replace(this.liveDungeonRequested?activateLiveDungeon(state):state);
+    this.replace(this.liveDungeonRequested?activateLiveDungeon(state):state,"restore");
   }
 
   private replace(state: GameState,source="other"): void {
     if (state === this.current) return;
+    const before=this.current;
     // Pure shop request reconciliation after meaningful state changes only.
     // One clock tick must not re-run all shopping forecasts.
     const needsRefresh=state.adventurers!==this.current.adventurers||
@@ -101,6 +109,9 @@ export class GameStore {
     this.current=needsRefresh?(profiler?
       profiler("store-"+source+"-request-reconcile",()=>clearResolvedShopRequests(state)):
       clearResolvedShopRequests(state)):state;
+    for(const listener of this.committedListeners){
+      try{listener(before,this.current,source);}catch(error){console.warn("Committed presentation failed",error);}
+    }
     if(profiler){
       profiler("store-"+source+"-notify",()=>{
         for(const listener of this.listeners)listener();
@@ -151,18 +162,18 @@ export class GameStore {
   acceptUsedGearAtChest(heroId:string,itemId:ItemId,position:{x:number;z:number}):boolean{
     const next=acceptUsedGearAtChest(this.current,heroId,itemId,position);
     if(next===this.current)return false;
-    this.replace(next);return true;
+    this.replace(next,"buyback");return true;
   }
   buybackAtChest(heroId:string,position:{x:number;z:number}):boolean{
     const next=buybackAtChest(this.current,heroId,position);
     if(next===this.current)return false;
-    this.replace(next);return true;
+    this.replace(next,"buyback");return true;
   }
 
   /** Real cellar UI calls this once per deliberate recipe selection. */
   craftAtForge(output:ForgeOutput):string {
     const result=craftAtCellarForge(this.current,output);
-    if(result.state!==this.current)this.replace(result.state);
+    if(result.state!==this.current)this.replace(result.state,"forge");
     return result.message;
   }
 
@@ -185,7 +196,7 @@ export class GameStore {
     }
     const result = transferShelf(input, slotId, itemId, direction, units);
     if(result.state===input)return result.message;
-    this.replace(result.state);
+    this.replace(result.state,"shelf-transfer");
     return result.message;
   }
 
@@ -250,7 +261,7 @@ export class GameStore {
     if(!isCellarPondUncovered(this.current.cellarRoom))
       return "Excavate the pond first.";
     if(this.current.cellarFishCaught>=1000000)return "Fishing record is full.";
-    this.replace({...this.current,cellarFishCaught:this.current.cellarFishCaught+1});
+    this.replace({...this.current,cellarFishCaught:this.current.cellarFishCaught+1},"fish");
     return "Cave fish caught! Total: "+this.current.cellarFishCaught+".";
   }
 
@@ -301,7 +312,7 @@ export class GameStore {
   /** Goods are handed over now, at full sticker price as a debt, not income. */
   issueShopCredit(heroId:string):string {
     const result=issueShopCredit(this.current,heroId);
-    this.replace(result.state);
+    this.replace(result.state,"credit");
     return result.message;
   }
 
@@ -317,7 +328,7 @@ export class GameStore {
 
   payReservedCart(heroId:string,perfectTiming=false):string {
     const result=payReservedShopCart(this.current,heroId,perfectTiming);
-    this.replace(result.state);
+    this.replace(result.state,"checkout");
     return result.message;
   }
 
