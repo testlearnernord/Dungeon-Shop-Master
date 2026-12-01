@@ -65,11 +65,11 @@ test("all registered furniture types share one geometry and mounting registry",(
 
 test("bed, desk and counter use one authoritative preview/commit API",()=>{
   const original=createGameState(7351),store=new GameStore(original);
-  const desk={id:"desk" as const,x:-2.25,z:-9.75,rotation:1 as const};
+  const desk={id:"desk" as const,x:-0.75,z:-9.25,rotation:1 as const};
   assert.equal(store.previewFurniturePlacement(desk),null);
   assert.equal(store.placeFurniture(desk),"Bedroom furniture placed.");
   const accepted=store.state;
-  assert.equal(accepted.bedroomFurniture?.find(x=>x.id==="desk")?.z,-9.75);
+  assert.equal(accepted.bedroomFurniture?.find(x=>x.id==="desk")?.x,-0.75);
   const bad={id:"bed" as const,x:4,z:-10,rotation:0 as const};
   const error=store.previewFurniturePlacement(bad);
   assert(error);

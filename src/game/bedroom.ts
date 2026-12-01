@@ -1,4 +1,5 @@
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { createWallTorch } from "./wallTorchVisuals.ts";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -221,21 +222,11 @@ export function buildBedroom(scene: Scene, surfaces: DungeonSurfaces): Mesh {
   candleLight.diffuse = new Color3(1, 0.55, 0.26);
   candleLight.intensity = 2.25;
   candleLight.range = 7;
-  // Secondary torch by the doorway fills the dark stone without washing the
-  // entire shop in uniform ambient light.
-  cube("bedroom-door-torch-bracket", 0.40, 0.12, 0.21,
-    -2.70, 2.47, -7.54, metal);
-  round("bedroom-door-torch", 0.18, 0.72, -2.70, 2.83, -7.54, wornEdges);
-  const torchTip = MeshBuilder.CreateSphere("bedroom-torch-flame",
-    { diameter: 0.19, segments: 7 }, scene);
-  torchTip.position.set(-2.70, 3.26, -7.54);
-  torchTip.scaling.y = 1.48;
-  torchTip.material = fire;
-  torchTip.isPickable = false;
-  const light = new PointLight("bedroom-door-torch-light", torchTip.position, scene);
-  light.diffuse = new Color3(1, 0.37, 0.15);
-  light.intensity = 1.55;
-  light.range = 6.5;
+  // Match the same mounted model used upstairs and in the cellar.
+  const light=createWallTorch(scene,{light:"bedroom-door-torch-light",
+    flame:"bedroom-torch-flame",bracket:"bedroom-door-torch-bracket",
+    wallX:-2.825,wallZ:-8,flameY:3.26,inwardX:1,inwardZ:0,
+    intensity:1.55,range:6.5});
   // A tiny deterministic candle shimmer is cheap and needs no timer.
   scene.onBeforeRenderObservable.add(() => {
     const seconds = performance.now() * 0.001;

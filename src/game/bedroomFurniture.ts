@@ -1,4 +1,5 @@
 import {furnitureBounds,furnitureBoundsOverlap,furnitureTouchesActor} from "./furnitureRegistry.ts";
+import {secretDoorSweepTouches} from "./secretDoorSwing.ts";
 /** Galvik's private-room furniture uses the shared furniture geometry while
  * retaining room-specific doorway and bed-access rules. */
 export type BedroomFurnitureId="desk"|"chest"|"candle"|"bed";
@@ -9,11 +10,19 @@ export interface BedroomFurniturePlacement{
   readonly rotation:0|1|2|3;
 }
 export type BedroomFurnitureLayout=readonly BedroomFurniturePlacement[];
-export const BEDROOM_DEFAULTS:BedroomFurnitureLayout=[
+/** Original mesh coordinates, also valid exact coordinates in existing v54 saves. */
+export const BEDROOM_AUTHORED_LAYOUT:BedroomFurnitureLayout=[
   {id:"desk",x:-2.27,z:-9.08,rotation:0},
   {id:"chest",x:-2.15,z:-11.3,rotation:0},
   {id:"candle",x:2.25,z:-10.95,rotation:0},
   {id:"bed",x:0.8,z:-10.6,rotation:0},
+] as const;
+// Keep the centre aisle and full secret-door sweep clear on a new campaign.
+export const BEDROOM_DEFAULTS:BedroomFurnitureLayout=[
+  {id:"desk",x:-2.25,z:-9.25,rotation:0},
+  {id:"chest",x:-2.25,z:-8.25,rotation:0},
+  {id:"candle",x:2.25,z:-8,rotation:0},
+  {id:"bed",x:1.25,z:-10.5,rotation:0},
 ] as const;
 
 export function createBedroomFurnitureLayout():BedroomFurnitureLayout{
@@ -31,6 +40,13 @@ type Bounds=ReturnType<typeof furnitureBounds>;
 const bounds=(p:BedroomFurniturePlacement):Bounds=>furnitureBounds(p);
 const overlap=furnitureBoundsOverlap;
 const quarter=(n:number)=>Math.abs(n*4-Math.round(n*4))<1e-8;
+
+/** Keep old saved poses readable, but require a clear swing before opening
+ * and for every new furniture placement. No automatic inventory/pose migration. */
+export function secretDoorFurnitureProblem(layout:BedroomFurnitureLayout):string|null{
+  const obstruction=layout.find(p=>secretDoorSweepTouches(bounds(p)));
+  return obstruction?"Move the "+obstruction.id+" out of the secret portrait's swing.":null;
+}
 
 /** Keep an accessible place beside the mattress, not just a legal bed
  * bounding box. This is deliberately local to Galvik's room; dungeon
@@ -63,7 +79,7 @@ export function bedroomFurnitureProblem(layout:BedroomFurnitureLayout):string|nu
     if(!Number.isFinite(p.x)||!Number.isFinite(p.z)||
        !Number.isInteger(p.rotation)||p.rotation<0||p.rotation>3)
       return "Invalid bedroom furniture coordinates or rotation.";
-    const original=BEDROOM_DEFAULTS.find(entry=>entry.id===p.id)!;
+    const original=BEDROOM_AUTHORED_LAYOUT.find(entry=>entry.id===p.id)!;
     const unchanged=p.x===original.x&&p.z===original.z;
     if(!unchanged&&(!quarter(p.x)||!quarter(p.z)))
       return "Use 0.25m grid positions for bedroom furniture.";
@@ -99,6 +115,8 @@ export function replaceBedroomFurniture(
   const current=layout;
   if(!placement||!isBedroomFurnitureId(placement.id))
     return {layout:current,message:"Unknown bedroom furniture."};
+  const swingProblem=secretDoorFurnitureProblem([placement]);
+  if(swingProblem)return {layout:current,message:swingProblem};
   const previous=getBedroomFurniture(current,placement.id);
   if(previous.x===placement.x&&previous.z===placement.z&&
      previous.rotation===placement.rotation)

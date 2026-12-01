@@ -5,6 +5,7 @@ import {CELLAR_FORGE_POSITION} from "../../src/game/cellarRoom.ts";
 import {createStockedShopLayout as createShopLayout} from "./shopFixtures.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
+import {BEDROOM_AUTHORED_LAYOUT,secretDoorFurnitureProblem} from "../../src/game/bedroomFurniture.ts";
 import { blueprintAtSurface,FURNITURE_CATALOG,surfaceFromMesh,surfaceForFurniture,snapQuarter } from "../../src/game/furnitureBlueprint.ts";
 import { replaceCounterPlacement, replaceShelfPlacement } from "../../src/game/shopLayout.ts";
 
@@ -116,4 +117,22 @@ test("shelf blueprints align to real excavated stone and reject other levels",()
   assert.equal(surfaceForFurniture("cellar-chest","stone-floor"),null);
   assert.equal(surfaceForFurniture("cellar-chest","cellar-excavated-floor-8,0"),"floor");
   assert.equal(surfaceForFurniture("chest","bedroom-floor-skin"),"floor");
+});
+
+test("secret portrait swing is clear by default and rejects intersecting furniture",()=>{
+  const initial=createGameState(7351),store=new GameStore(initial);
+  assert.equal(secretDoorFurnitureProblem(initial.bedroomFurniture),null);
+  const oldChest={id:"chest" as const,x:-2.15,z:-11.3,rotation:0 as const};
+  const blocked=store.previewFurniturePlacement(oldChest);
+  assert.match(blocked??"",/secret portrait.*swing/);
+  assert.equal(store.placeFurniture(oldChest),blocked);
+  assert.strictEqual(store.state,initial);
+  assert.match(store.toggleCellarDoor(),/staircase/);
+  assert.equal(store.state.cellarDoorOpen,true);
+  const previous=new GameStore({...initial,bedroomFurniture:BEDROOM_AUTHORED_LAYOUT});
+  assert.match(previous.toggleCellarDoor(),/secret portrait.*swing/);
+  assert.equal(previous.state.cellarDoorOpen,false);
+  // A previously invalid swing remains repairable; move the candle first.
+  assert.equal(previous.placeFurniture({id:"candle",x:2.25,z:-8,rotation:0}),
+    "Bedroom furniture placed.");
 });

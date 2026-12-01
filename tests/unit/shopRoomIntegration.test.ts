@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {createShopRoomGeometry,excavateShopRoomCell,isValidShopRoomGeometry,type ShopRoomGeometry}
   from "../../src/game/shopRoomGeometry.ts";
 import {shopRockFaces} from "../../src/game/shopWallFaces.ts";
+import {sideTorchWallX} from "../../src/game/wallTorchSupport.ts";
 import { shopLayoutProblem, type ShopLayout } from "../../src/game/shopLayout.ts";
 import {idleShopPositions} from "../../src/game/npcTraffic.ts";
 import {isObstructed,pathToShopGoal} from "../../src/game/shopperNavigation.ts";
@@ -78,4 +79,19 @@ test("corner rows are mineable and the fully opened wing has no old side-wall st
   assert(faces.some(f=>f.x===9.5&&f.z===7&&!f.mineCell));
   assert.equal(isValidShopRoomGeometry(room),true);
   assert.equal(excavateShopRoomCell(room,{x:8,z:8}).ok,false);
+});
+
+test("fixed side-wall sconces follow the actual exposed rock, not invisible old walls",()=>{
+  assert.equal(sideTorchWallX(createShopRoomGeometry(),1,1),7.3);
+  assert.equal(sideTorchWallX(opened("8,0","9,0","9,1"),1,1),7.3,
+    "a disconnected pocket along the torch row does not move it behind solid rock");
+  const room=opened("8,1","9,1","-8,1");
+  assert.equal(sideTorchWallX(room,1,1),9.3);
+  assert.equal(sideTorchWallX(room,-1,1),-8.3);
+  for(const side of [-1,1] as const){
+    const x=sideTorchWallX(room,side,1);
+    assert(shopRockFaces(room).some(f=>f.z===1&&f.width===.4&&
+      Math.abs(f.x-side*.2-x)<1e-8));
+  }
+  assert.equal(sideTorchWallX(room,1,5),7.3,"other rows stay fixed");
 });

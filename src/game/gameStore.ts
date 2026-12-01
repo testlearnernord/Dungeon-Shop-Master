@@ -7,6 +7,7 @@ import {buybackAtChest,acceptUsedGearAtChest} from "./dungeonBuyback.ts";
 import {craftAtCellarForge,type ForgeOutput} from "./cellarForge.ts";
 import type {FurnitureDraft} from "./furnitureBlueprint.ts";
 import {resolveFurniturePlacement} from "./furniturePlacement.ts";
+import {secretDoorFurnitureProblem} from "./bedroomFurniture.ts";
 import { pickUpShopItem, returnShopCart, payReservedShopCart } from "./shopCarts.ts";
 import { walkOutWithoutPurchase } from "./shopWalkout.ts";
 import { issueShopCredit, quoteBeggingRequest } from "./shopCredit.ts";
@@ -215,6 +216,10 @@ export class GameStore {
   }
 
   toggleCellarDoor():string {
+    if(!this.current.cellarDoorOpen){
+      const problem=secretDoorFurnitureProblem(this.current.bedroomFurniture);
+      if(problem)return problem;
+    }
     this.replace({...this.current,cellarDoorOpen:!this.current.cellarDoorOpen});
     return this.current.cellarDoorOpen
       ?"The portrait swings aside. A staircase descends into the dark."

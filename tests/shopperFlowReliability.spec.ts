@@ -301,7 +301,7 @@ test("contextual P moves the accounting desk with its Book of Debts and collisio
   await expect(page.locator("#blueprint-panel h2")).toContainText("Accounting desk");
   await page.evaluate(async()=>
     (await import("/Dungeon-Shop-Master/tests/scene.ts"))
-      .aimAtBedroomPlacement(-2.25,-9.75));
+      .aimAtBedroomPlacement(-0.75,-9.25));
   await expect.poll(()=>
     page.locator("#blueprint-panel .blueprint-status").getAttribute("data-valid"),
     {timeout:10000}).toBe("true");
@@ -312,12 +312,12 @@ test("contextual P moves the accounting desk with its Book of Debts and collisio
   await expect.poll(async()=>page.evaluate(async()=>{
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
     const state=await new CampaignStorage().loadGame();
-    return state?.bedroomFurniture?.find(item=>item.id==="desk")?.z;
-  }),{timeout:15000}).toBe(-9.75);
+    return state?.bedroomFurniture?.find(item=>item.id==="desk")?.x;
+  }),{timeout:15000}).toBe(-0.75);
   const before=await page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectModularBedroom());
-  expect(before.desk.z).toBeCloseTo(-9.75,3);
-  expect(before.deskCollider.z).toBeCloseTo(-9.75,3);
+  expect(before.desk.x).toBeCloseTo(-0.75,3);
+  expect(before.deskCollider.x).toBeCloseTo(-0.75,3);
   await page.reload();
   const persisted=await page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectModularBedroom());
@@ -342,7 +342,7 @@ test("movable bed still closes the day and relocated board still opens the roste
   await expect(page.locator("#furniture-look-prompt")).toContainText("Galvik's bed");
   await page.keyboard.press("p");
   await expect(page.locator("#blueprint-panel h2")).toContainText("Galvik's bed");
-  await page.evaluate(async(url)=>{(await import(url)).aimAtBedroomPlacement(0.75,-10);},api);
+  await page.evaluate(async(url)=>{(await import(url)).aimAtBedroomPlacement(1.25,-10);},api);
   await expect.poll(()=>
     page.locator("#blueprint-panel .blueprint-status").getAttribute("data-valid"),
     {timeout:15000}).toBe("true");

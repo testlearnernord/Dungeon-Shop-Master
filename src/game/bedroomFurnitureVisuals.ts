@@ -2,7 +2,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import {PointLight} from "@babylonjs/core/Lights/pointLight";
 import type { GameStore } from "./gameStore.ts";
-import { BEDROOM_DEFAULTS, getBedroomFurniture,
+import { BEDROOM_AUTHORED_LAYOUT, getBedroomFurniture,
   type BedroomFurnitureId } from "./bedroomFurniture.ts";
 
 /** A module is the existing visible geometry, its invisible player collision
@@ -24,7 +24,7 @@ export function setupBedroomFurnitureVisuals(scene:Scene,store:GameStore):void {
       !name.startsWith("bed-candle")&&!name.startsWith("bed-chest")&&
       !name.startsWith("bed-side-")),
   };
-  for(const base of BEDROOM_DEFAULTS){
+  for(const base of BEDROOM_AUTHORED_LAYOUT){
     const root=new TransformNode("bedroom-module-"+base.id,scene);
     root.position.set(base.x,0,base.z);
     for(const mesh of scene.meshes){
@@ -47,7 +47,7 @@ export function setupBedroomFurnitureVisuals(scene:Scene,store:GameStore):void {
     const placements=store.state.bedroomFurniture;
     if(placements===lastPlacement)return;
     lastPlacement=placements;
-    for(const base of BEDROOM_DEFAULTS){
+    for(const base of BEDROOM_AUTHORED_LAYOUT){
       const root=groups.get(base.id)!;
       const p=getBedroomFurniture(placements,base.id);
       root.position.set(p.x,0,p.z);
