@@ -11,10 +11,10 @@
 
 ## Identical space reserved for blueprints and traffic
 
-- `SHOP_PORTAL_BUILD_CLEARANCE` blocks the live doorway and approach. `SEALED_PASSAGE_BUILD_CLEARANCE` protects the permanent right rock plug. These are physical **no-build footprints** shared with `shopLayoutProblem`.
+- `SHOP_PORTAL_BUILD_CLEARANCE` blocks the live doorway and approach. The former right opening is ordinary continuous solid wall for furniture placement; it is not a second service lane or reserved furniture footprint. Actual footprint and reachability validation still apply.
 - `furniturePlacement.ts` and the P/N blueprint UI use the same authoritative `GameStore.previewFurniturePlacement` / `placeFurniture` contracts; a forbidden preview is red/invalid, and clicking cannot commit it.
 - Existing shelf/counter collisions, staff service reachability, checkout queues, actor occupancy and excavated floor support remain mandatory. This change does **not** permit furniture on solid rock or in a corridor merely because the Blueprint ghost can be aimed there.
-- Wall-mounted objects still respect their own support validation; no mount is invented on the sealed rock. Mineable wall faces still have actual pick geometry.
+- Wall-mounted objects still respect their own support validation. The former right exit remains physically sealed and non-mineable. Mineable wall faces still have actual pick geometry.
 
 ## Shop, cellar, mining, dungeon surfaces
 
@@ -30,8 +30,18 @@ Alpha v54 is the only supported campaign schema. Reject v53 and earlier explicit
 
 ## Checks
 
-- Unit tests: singleton portal lane/path, no-build footprint, actual Blueprint preview + commit rejection, strict traffic checkpoint + old-format rejection, world UV continuity across original/mine/cellar and old combat/checkout contracts.
+- Unit tests: singleton portal lane/path, live-portal no-build footprint, former-wall preview + commit acceptance, strict traffic checkpoint + old-format rejection, world UV continuity across original/mine/cellar and old combat/checkout contracts.
 - Browser smoke: one physical visible portal, permanently sealed right rock, normal NPC arrival and departure, existing checkout/visitor/clock/cellar suite.
 - Build and Pages verification, module graph and strict current-save roundtrip must remain green.
 
-**Manual sign-off still required:** mine both shop wings and the cellar on a real GPU, check texture scale and seams with torches on; try P/N repositioning over both gate footprints; cross the true portal, jam the gate with simultaneous customers, test the former right tunnel, and evaluate FPS/lighting. Automated tests cannot certify beauty.
+**Manual sign-off still required:** mine both shop wings and the cellar on a real GPU, check texture scale and seams with torches on; try P/N repositioning at the actual portal and the former wall; cross the true portal, jam the gate with simultaneous customers, test the former right tunnel, and evaluate FPS/lighting. Automated tests cannot certify beauty.
+
+## Quality pass (B01, B03–B06, B08)
+
+- The two side wings include their corner rows (local Z = ±7). The outer rim, live portal and private passage remain protected. Corner excavation regenerates exposed boundaries and leaves no obsolete original side-wall column when the entire wing is opened. Existing saves remain valid; no schema change or migration.
+- Original side walls reach the full 15m cell boundary, including the cellar rear/front joins. Mined floors, ceilings and rock faces keep their existing incremental rebuild and common 2m UV projection.
+- Bedroom masonry and floor skin use that same world projection; obsolete overlay slabs and the floating bedroom entrance sign are removed. Stone/floor texture courses and noise repeat across tile edges. Shelf numbers and assignment notes face the local customer side.
+- Shelf blueprints use the shared exposed-rock wall resolver, then normal floor footprint and service checks; the HUD ignores invisible mining proxy meshes and rejects cross-level surface hits. Private and public service objects retain their intentional room policies. Full wall/furniture modularization is tracked separately.
+- Manual visual acceptance of texture repeat, corner geometry, label orientation and placement remains required.
+
+- Review follow-up: the first exposed shop end cap overlaps the original front/rear wall at all four corners without changing logical rock-face coordinates or the cellar. Recognized visible structural meshes occlude blueprint rays even when ordinary interaction picking is disabled. Browser regressions exercise both real rays.

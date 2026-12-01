@@ -1,4 +1,57 @@
-import {expect,test} from "@playwright/test";
+import {expect,test,type Page} from "@playwright/test";
+
+/** Seed the strict campaign store before the GameStore or its autosave
+ * exists. Directly writing IndexedDB while a running campaign can flush
+ * on pagehide races the fixture against that campaign's latest snapshot.
+ * Assert durable state and actual Babylon geometry independently. */
+async function openExcavatedFixture(page:Page,tier:number,cells:{x:number;z:number}[]){
+  await page.goto("./?e2e-main-menu&e2e-pause-world=1");
+  await expect(page.locator("#main-menu")).toBeVisible({timeout:30000});
+  await expect(page.locator("#new-game")).toBeEnabled({timeout:30000});
+  await expect(page.locator("#menu-load")).toBeDisabled();
+  expect(await page.evaluate(()=>typeof (window as any).__shopTestTraffic)).toBe("undefined");
+  const expected=cells.map(c=>c.x+","+c.z);
+  const written=await page.evaluate(async({tier,cells})=>{
+    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
+    const {excavateShopRoomCell}=await import("/Dungeon-Shop-Master/src/game/shopRoomGeometry.ts");
+    const storage=new CampaignStorage();
+    if(await storage.loadGame())throw Error("Excavation fixture requires a fresh campaign");
+    const state=createGameState();
+    let room={...state.shopRoom,expansionTier:tier};
+    for(const cell of cells){
+      const next=excavateShopRoomCell(room,cell);
+      if(!next.ok)throw Error(next.reason);
+      room=next.room;
+    }
+    const {withPurchasedSurveyorPlan}=await import("/Dungeon-Shop-Master/tests/surveyorFixture.ts");
+    await storage.saveGame({... (tier>=2?withPurchasedSurveyorPlan(state):state),shopRoom:room});
+    return (await storage.loadGame())?.shopRoom;
+  },{tier,cells});
+  expect(written?.expansionTier).toBe(tier);
+  expect(written?.excavatedCells).toEqual(expected);
+  await page.goto("./?e2e-pause-world=1");
+  await expect(page.locator("#save-status")).toContainText("Continued saved Day 1",{timeout:30000});
+  const loaded=await page.evaluate(async()=>{
+    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    return (await new CampaignStorage().loadGame())?.shopRoom;
+  });
+  expect(loaded).toEqual(written);
+  await expect.poll(async()=>page.evaluate(async cells=>{
+    const scene=await import("/Dungeon-Shop-Master/tests/scene.ts");
+    if(!scene.shopSceneReady())return {ready:false,missing:cells};
+    return {ready:true,missing:cells.filter(c=>{
+      const rock=scene.inspectLevel5Rock(c.x,c.z);
+      return !rock.floor||!rock.ceiling;
+    })};
+  },cells),{timeout:30000}).toEqual({ready:true,missing:[]});
+}
+
+function rightWing(maxX:number,minZ:number,maxZ:number):{x:number;z:number}[]{
+  const cells:{x:number;z:number}[]=[];
+  for(let x=8;x<=maxX;x++)for(let z=minZ;z<=maxZ;z++)cells.push({x,z});
+  return cells;
+}
 
 /** Regression for the real FPS pickaxe action, topology rebuilding and save
  * persistence. No direct GameStore writes are used to excavate the test cell. */
@@ -53,8 +106,8 @@ test("unlock, mine exposed rock and keep the opening after reloading",async({pag
   expect(afterMining.leftVisible).toBe(true);
   expect(afterMining.rightVisible).toBe(false);
   expect(afterMining.uvSpan).not.toBeNull();
-  expect(afterMining.uvSpan!).toBeLessThan(0.10,
-    "one slice must inherit 1/14th of the original wall stone texture");
+  expect(afterMining.uvSpan!).toBeCloseTo(.5,4,
+  ); // A 1m wall slice spans half the shared 2m repeat.
   // One additional mined cell must NOT replace an unchanged floor mesh.
   // The old room renderer disposed and rebuilt every cell after every strike.
   const stableFloor="excavated-floor-8,4";
@@ -87,27 +140,9 @@ test("unlock, mine exposed rock and keep the opening after reloading",async({pag
   expect(errors).toEqual([]);
 });
 
-test("N builds then P moves the first compact shelf onto excavated floor @ci-smoke",async({page})=>{
+test("N builds then P moves the first compact shelf onto excavated floor",async({page})=>{
   test.setTimeout(120000);
-  await page.goto("./");
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  await page.evaluate(async()=>{
-    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
-    const {excavateShopRoomCell}=await import("/Dungeon-Shop-Master/src/game/shopRoomGeometry.ts");
-    const storage=new CampaignStorage();
-    const state=await storage.loadGame();
-    if(!state)throw new Error("Missing campaign");
-    let room={...state.shopRoom,expansionTier:3};
-    // A continuous six-cell side tunnel permits a long, unobstructed
-    // crosshair ray from Galvik's original showroom (>16m to the target).
-    for(let x=8;x<=13;x++)for(let z=-3;z<=3;z++){
-      const next=excavateShopRoomCell(room,{x,z});
-      if(!next.ok)throw new Error(next.reason);
-      room=next.room;
-    }
-    await storage.saveGame({...state,shopRoom:room});
-  });
-  await page.reload();
+  await openExcavatedFixture(page,3,rightWing(13,-3,3));
   // No original shelf exists. Construct an actual one through the player
   // blueprint, then move that same saved instance with contextual P.
   await page.locator("#build-shelf").click();
@@ -152,25 +187,7 @@ test("contextual P mounts the board on freshly excavated stone and survives a re
   test.setTimeout(90000);
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
-  await page.goto("./");
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  await page.evaluate(async()=>{
-    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
-    const {excavateShopRoomCell}=await import("/Dungeon-Shop-Master/src/game/shopRoomGeometry.ts");
-    const storage=new CampaignStorage(),state=await storage.loadGame();
-    if(!state)throw new Error("Missing campaign");
-    let room={...state.shopRoom,expansionTier:2};
-    // A continuous 7m wall and connected 2m side wing; the rock at 10,0
-    // is still solid and available as a real wall-mounted support.
-    for(let x=8;x<=9;x++)for(let z=-3;z<=3;z++){
-      const mined=excavateShopRoomCell(room,{x,z});
-      if(!mined.ok)throw new Error(mined.reason);
-      room=mined.room;
-    }
-    await storage.saveGame({...state,shopRoom:room});
-  });
-  await page.reload();
-  await expect(page.locator("#day")).toHaveText("Day 1");
+  await openExcavatedFixture(page,2,rightWing(9,-3,3));
   await page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtRosterBoard());
   await page.keyboard.press("p");
@@ -203,24 +220,7 @@ test("build the first four-slot shelf with N on mined floor and persist every re
   test.setTimeout(110000);
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
-  await page.goto("./");
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  await page.evaluate(async()=>{
-    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
-    const {excavateShopRoomCell}=await import("/Dungeon-Shop-Master/src/game/shopRoomGeometry.ts");
-    const storage=new CampaignStorage();
-    const state=await storage.loadGame();
-    if(!state)throw new Error("Missing campaign");
-    let room={...state.shopRoom,expansionTier:3};
-    for(let x=8;x<=13;x++)for(let z=-5;z<=5;z++){
-      const cut=excavateShopRoomCell(room,{x,z});
-      if(!cut.ok)throw new Error(cut.reason);
-      room=cut.room;
-    }
-    await storage.saveGame({...state,shopRoom:room});
-  });
-  await page.reload();
-  await expect(page.locator("#day")).toHaveText("Day 1");
+  await openExcavatedFixture(page,3,rightWing(13,-5,5));
   await page.locator("#build-shelf").click();
   await expect(page.locator("#blueprint-panel")).toBeVisible();
   expect(await page.evaluate(async()=>(
@@ -264,64 +264,41 @@ test("build the first four-slot shelf with N on mined floor and persist every re
   expect(errors).toEqual([]);
 });
 
-test("the portrait hangs using the FPS wall blueprint, moves onto mined stone and reloads textured",async({page})=>{
-  test.setTimeout(120000);
-  const errors:string[]=[];
-  page.on("pageerror",error=>errors.push(error.message));
+test("the secret portrait is fixed architecture rather than movable wall furniture",async({page})=>{
   await page.goto("./");
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  await page.locator("#build-portrait").click();
-  await expect(page.locator("#blueprint-panel")).toBeVisible();
-  const face=await page.evaluate(async()=>(
-    await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtPortraitWall(4.25));
-  expect(face).toBe("front-right-wall");
-  await expect.poll(()=>page.locator("#blueprint-panel .blueprint-status").textContent(),
-    {timeout:12000}).toContain("Valid placement");
-  await page.mouse.click(400,300);
-  await expect(page.locator("#blueprint-panel")).toBeHidden();
-  const pose=()=>page.evaluate(async()=>{
-    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
-    return (await new CampaignStorage().loadGame())?.wallPortrait;
-  });
-  await expect.poll(pose).toEqual({x:4.25,z:-6.45,rotation:2});
-  await expect.poll(async()=>(
-    await page.evaluate(async()=>(
-      await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectWallPortrait())
-    )).toMatchObject({enabled:true,x:4.25,textured:true});
-
-  // Re-use the existing real excavation topology fixture, never a fake wall.
-  await page.evaluate(async()=>{
-    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
-    const {excavateShopRoomCell}=await import("/Dungeon-Shop-Master/src/game/shopRoomGeometry.ts");
-    const storage=new CampaignStorage(),state=await storage.loadGame();
-    if(!state)throw Error("Missing campaign");
-    let room={...state.shopRoom,expansionTier:2};
-    for(let x=8;x<=9;x++)for(let z=-3;z<=3;z++){
-      const next=excavateShopRoomCell(room,{x,z});
-      if(!next.ok)throw Error(next.reason);
-      room=next.room;
-    }
-    await storage.saveGame({...state,shopRoom:room});
-  });
-  await page.reload();
-  await expect.poll(pose).toEqual({x:4.25,z:-6.45,rotation:2});
-  await page.evaluate(async()=>(
-    await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtWallPortrait());
+  await expect(page.locator("#build-portrait")).toHaveCount(0);
+  await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtCellarPortrait());
   await page.keyboard.press("p");
-  await expect(page.locator("#blueprint-panel")).toBeVisible();
-  const mined=await page.evaluate(async()=>(
-    await import("/Dungeon-Shop-Master/tests/scene.ts"))
-      .aimAtExcavatedBoardWall(10,0));
-  expect(mined).toContain("excavation-rock-face-9.5:");
-  await expect.poll(()=>page.locator("#blueprint-panel .blueprint-status").textContent(),
-    {timeout:12000}).toContain("Valid placement");
-  await page.mouse.click(400,300);
   await expect(page.locator("#blueprint-panel")).toBeHidden();
-  await expect.poll(pose).toEqual({x:9.25,z:0,rotation:1});
+  await page.keyboard.press("e");
+  await expect.poll(async()=>page.evaluate(async()=>{
+    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    return (await new CampaignStorage().loadGame())?.cellarDoorOpen;
+  }),{timeout:12000}).toBe(true);
   await page.reload();
-  await expect.poll(pose).toEqual({x:9.25,z:0,rotation:1});
-  await expect.poll(async()=>page.evaluate(async()=>(
-    await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectWallPortrait()
-  )).toMatchObject({enabled:true,x:9.25,z:0,textured:true});
-  expect(errors).toEqual([]);
+  await expect.poll(async()=>page.evaluate(async()=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectCellarGate().blocked
+  ),{timeout:15000}).toBe(false);
+});
+
+test("excavated corner joins block exterior rays on all four shop corners @ci-smoke",async({page})=>{
+  const cells:{x:number;z:number}[]=[];
+  for(const sx of [-1,1])for(const sz of [-1,1])
+    for(const x of [8,9])for(const z of [6,7])cells.push({x:sx*x,z:sz*z});
+  await openExcavatedFixture(page,1,cells);
+  await expect.poll(async()=>page.evaluate(async()=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectShopCornerRays()
+  ),{timeout:15000}).toEqual([true,true,true,true]);
+});
+
+test("bedroom masonry occludes the actual shelf blueprint ray @ci-smoke",async({page})=>{
+  await page.goto("./");
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  await page.locator("#build-shelf").click();
+  await expect(page.locator("#blueprint-panel")).toBeVisible();
+  const picked=await page.evaluate(async()=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).aimThroughBedroomWall());
+  expect(picked).toBe("bedroom-right-wall");
+  await expect(page.locator("#blueprint-panel .blueprint-status")).toContainText("cannot be mounted");
 });

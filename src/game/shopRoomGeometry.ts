@@ -22,7 +22,7 @@ const isIntegerCell=(c:RoomCell)=>Number.isSafeInteger(c.x)&&Number.isSafeIntege
 const baseAir=(c:RoomCell)=>Math.abs(c.x)<=BASE_ROOM_HALF_EXTENT&&Math.abs(c.z)<=BASE_ROOM_HALF_EXTENT;
 const allowedExtent=(tier:number)=>BASE_ROOM_HALF_EXTENT+2*tier;
 /** Only side tunnels are currently represented by the shop renderer. */
-const inSideTunnel=(c:RoomCell)=>Math.abs(c.x)>BASE_ROOM_HALF_EXTENT&&Math.abs(c.z)<=6;
+export const isShopSideTunnelCell=(c:RoomCell)=>Math.abs(c.x)>BASE_ROOM_HALF_EXTENT&&Math.abs(c.z)<=BASE_ROOM_HALF_EXTENT;
 /** The one cursed threshold and the permanently sealed second opening
  * remain protected from excavation at every tier. */
 export function isProtectedRoomCell(c:RoomCell):boolean {
@@ -43,7 +43,7 @@ export function isValidShopRoomGeometry(value:unknown):value is ShopRoomGeometry
     if(typeof entry!=="string"||!/^-?[0-9]+,-?[0-9]+$/.test(entry)||seen.has(entry))return false;
     const [x,z]=entry.split(",").map(Number);
     const cell={x,z};
-    if(!isIntegerCell(cell)||baseAir(cell)||!inSideTunnel(cell)||isProtectedRoomCell(cell)||
+    if(!isIntegerCell(cell)||baseAir(cell)||!isShopSideTunnelCell(cell)||isProtectedRoomCell(cell)||
       Math.abs(x)>allowedExtent((room.expansionTier as number))||
       Math.abs(z)>allowedExtent((room.expansionTier as number)))return false;
     seen.add(entry);
@@ -75,7 +75,7 @@ export function excavateShopRoomCell(room:ShopRoomGeometry,c:RoomCell):MineResul
   if(!isIntegerCell(c))return {ok:false,reason:"Mining targets integer cells."};
   if(room.expansionTier===0)return {ok:false,reason:"Unlock shop expansion first."};
   if(isProtectedRoomCell(c))return {ok:false,reason:"Dungeon entrances are protected."};
-  if(!inSideTunnel(c))return {ok:false,reason:"Only the side tunnels can be excavated."};
+  if(!isShopSideTunnelCell(c))return {ok:false,reason:"Only the side tunnels can be excavated."};
   if(isShopRoomAir(room,c))return {ok:false,reason:"That cell is already open."};
   const limit=allowedExtent(room.expansionTier);
   if(Math.abs(c.x)>limit||Math.abs(c.z)>limit)

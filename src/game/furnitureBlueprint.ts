@@ -8,8 +8,8 @@ import {rosterBoardAtWall,type RosterBoardPlacement} from "./rosterBoardPlacemen
 import {wallPortraitAtWall,type WallPortraitPlacement} from "./wallPortraitPlacement.ts";
 import {wallClockAtWall,type WallClockPlacement} from "./wallClockPlacement.ts";
 import {shopFixtureBounds} from "./furnitureRegistry.ts";
-import {isSealedPassageWallHit,overlapsShopPortalClearance}
-  from "./shopPortal.ts";
+import {overlapsShopPortalClearance} from "./shopPortal.ts";
+import {wallFurnitureAtWall} from "./wallFurniturePlacement.ts";
 
 export type FurnitureId=ShelfId|"counter"|BedroomFurnitureId|"adventurer-board"|"galvik-portrait"|"cellar-chest"|"cellar-table"|"world-clock";
 export type BlueprintSurface=FurnitureSurface;
@@ -42,7 +42,8 @@ export function surfaceFromMesh(name:string):BlueprintSurface|null {
   if(name==="stone-floor"||name==="bedroom-floor-skin"||
      name==="cellar-floor"||
      /^(?:cellar-)?excavated-floor--?\d+,-?\d+$/.test(name))return "floor";
-  if(name==="stone-ceiling")return "ceiling";
+  if(name==="stone-ceiling"||name==="cellar-ceiling")return "ceiling";
+  if(/^(?:cellar-(?:left-wall|right-wall|rear-wall|front-left|front-right|stair-wall--?1)|bedroom-(?:left-wall|right-wall|rear-left|rear-right|door-left-pier|door-right-pier|secret-lintel|door-lintel))$/.test(name))return "rock-wall";
   if(/^(?:cellar-)?excavation-rock-face--?\d+(?:\.\d+)?:-?\d+(?:\.\d+)?:\d+(?:\.\d+)?:\d+(?:\.\d+)?:(?:-?\d+)?:(?:-?\d+)?:(?:true|false)$/.test(name))
     return "rock-wall";
   if(name==="left-wall")return "left-wall";
@@ -51,6 +52,36 @@ export function surfaceFromMesh(name:string):BlueprintSurface|null {
   if(name==="back-left-wall"||name==="back-middle-wall")
     return "back-wall";
   return null;
+}
+
+/** Structural surfaces occlude the editor even when intentionally excluded
+ * from ordinary gameplay interaction picks (e.g. bedroom masonry). */
+export function isBlueprintRaySurface(mesh:{name:string;isEnabled():boolean;isVisible:boolean;visibility:number}):boolean{
+  return mesh.isEnabled()&&mesh.isVisible&&mesh.visibility>.001&&surfaceFromMesh(mesh.name)!==null;
+}
+
+/** Reject a picked surface from another floor before projecting a 2D pose.
+ * Do not filter the wrong surface out of the ray and pick geometry behind it. */
+export function surfaceForFurniture(id:FurnitureId,meshName:string):BlueprintSurface|null{
+  const surface=surfaceFromMesh(meshName);
+  const cellar=id==="cellar-chest"||id==="cellar-table";
+  if(cellar!==meshName.startsWith("cellar-"))return null;
+  if(meshName.startsWith("bedroom-")&&!isBedroomFurnitureId(id))return null;
+  return surface;
+}
+
+/** Shelves are floor-supported but may snap against the same exposed rock
+ * boundary as wall-mounted objects. Convert the wall-facing pose into the
+ * shelf local +X orientation and leave room for its actual back footprint. */
+function shelfAtRockWall(hit:{readonly x:number;readonly z:number},room:import("./shopRoomGeometry.ts").ShopRoomGeometry):Omit<ShelfPlacement,"id">|null{
+  const wall=wallFurnitureAtWall("rock-wall",hit,room);
+  if(!wall)return null;
+  switch(wall.rotation){
+    case 0:return {x:wall.x,z:wall.z-.25,rotation:1};
+    case 1:return {x:wall.x-.25,z:wall.z,rotation:2};
+    case 2:return {x:wall.x,z:wall.z+.25,rotation:3};
+    case 3:return {x:wall.x+.25,z:wall.z,rotation:0};
+  }
 }
 
 export function blueprintAtSurface(
@@ -62,9 +93,6 @@ export function blueprintAtSurface(
   if(!Number.isFinite(hit.x)||!Number.isFinite(hit.z))return null;
   const permitted=furnitureDefinition(id).surfaces;
   if(!permitted.includes(surface))return null;
-  // No visual snap at the old right exit, even before the slow reachability
-  // validator runs: the ray hits continuous *non-buildable* rock there.
-  if(surface==="back-wall"&&isSealedPassageWallHit(hit))return null;
   if(id==="adventurer-board"){
     const wall=rosterBoardAtWall(surface,hit,room);
     return wall?{id,...wall}:null;
@@ -89,8 +117,10 @@ export function blueprintAtSurface(
     "front-wall":{x:snapQuarter(hit.x),z:-6.75,rotation:3},
     "back-wall":{x:snapQuarter(hit.x),z:6.75,rotation:1},
   };
-  if(surface==="ceiling"||surface==="rock-wall")return null;
-  const mount={id,...wallAnchor[surface]};
+  if(surface==="ceiling")return null;
+  const anchor=surface==="rock-wall"?(room&&isShelfId(id)?shelfAtRockWall(hit,room):null):wallAnchor[surface];
+  if(!anchor)return null;
+  const mount={id,...anchor};
   // A large shelf can reach the blocked section from a crosshair just
   // outside its edges. Preview MUST share actual-commit footprint clearance.
   if(isShelfId(id)&&overlapsShopPortalClearance(

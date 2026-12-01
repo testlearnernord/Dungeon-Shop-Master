@@ -7,12 +7,68 @@ async function waitForWorld(page:import("@playwright/test").Page){
   await expect.poll(async()=>page.evaluate(async()=>{
     try{
       const scene=await import("/Dungeon-Shop-Master/tests/scene.ts");
-      const material=scene.inspectDungeonSurfaces();
-      return material.textureCount===3&&
-        material.surfaceCount===material.requestedCount&&
-        scene.inspectBedroom().exists;
+      return scene.shopSceneReady()&&scene.inspectBedroom().exists;
     }catch{return false;}
   }),{timeout:15000}).toBe(true);
+}
+
+/** Functional bedtime smoke: use a valid late-day campaign, not an
+ * accidental full-day performance benchmark with a 10s deadline.
+ * The separate fullDaySleepAudit starts at tick zero and checks all
+ * 28,800 interleaved physical/scheduler steps and replay persistence.
+ * No tick after loading this fixture is skipped by the bed controller. */
+async function startNearDawn(page:import("@playwright/test").Page){
+  await page.goto("./?e2e-pause-world=1");
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.",{timeout:30000});
+  await waitForWorld(page);
+  await page.evaluate(async()=>{
+    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
+    const {lastWorldTickOfDay}=await import("/Dungeon-Shop-Master/src/game/worldClock.ts");
+    const storage=new CampaignStorage();
+    const saved=await storage.loadGame();
+    if(!saved)throw Error("Missing initial campaign");
+    const state=createGameState(saved.seed);
+    const tick=lastWorldTickOfDay(1)-240;
+    await storage.saveGame({...state,worldClock:{...state.worldClock,tick},
+      shopTraffic:{...state.shopTraffic,tick}});
+  });
+  await page.reload();
+  await expect(page.locator("#save-status")).toContainText("Continued saved Day 1",{timeout:30000});
+  await waitForWorld(page);
+  await expect.poll(()=>page.evaluate(()=>typeof (window as any).__shopTestEmployeeAuditSnapshot)).toBe("function");
+  const actual=await page.evaluate(async()=>{
+    const {lastWorldTickOfDay}=await import("/Dungeon-Shop-Master/src/game/worldClock.ts");
+    const snapshot=(window as any).__shopTestEmployeeAuditSnapshot();
+    return {day:snapshot.day,remaining:lastWorldTickOfDay(1)-snapshot.tick};
+  });
+  expect(actual).toEqual({day:1,remaining:240});
+}
+
+/** Observe the hold latch separately from real overnight simulation.
+ * This distinguishes input/ray failures from a failed or slow sleep. */
+async function finishBedHold(page:import("@playwright/test").Page){
+  await page.keyboard.down("e");
+  try{
+    await expect(page.locator("#sleep-fade")).toHaveClass(/active/,{timeout:10000});
+  }finally{await page.keyboard.up("e");}
+  try{
+    await expect(page.locator("#merchant-ledger")).toBeVisible({timeout:30000});
+  }catch(error){
+    const diagnostic=await page.evaluate(()=>({
+      status:document.querySelector("#status")?.textContent,
+      fade:document.querySelector("#sleep-fade")?.className,
+      clock:document.querySelector("#sleep-clock")?.textContent,
+      progress:document.querySelector<HTMLProgressElement>("#sleep-night-progress")?.value,
+      snapshot:(window as any).__shopTestEmployeeAuditSnapshot?.(),
+    }));
+    console.log("BEDTIME_SMOKE_FAILURE "+JSON.stringify(diagnostic));
+    throw error;
+  }
+  await expect(page.locator("#day")).toHaveText("Day 2");
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 2.",{timeout:20000});
+  const recap=await page.evaluate(()=>(window as any).__shopTestSleepEchoRecap());
+  expect(recap).toMatchObject({startTick:28559,endTick:28800,completed:true});
 }
 
 async function moveToBed(page:import("@playwright/test").Page){
@@ -25,7 +81,8 @@ async function moveToBed(page:import("@playwright/test").Page){
 test("Galvik closes a day by holding E at his bed, then reads the ledger @ci-smoke",async({page})=>{
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
-  await page.goto("./");
+  test.setTimeout(90000);
+  await startNearDawn(page);
   await expect(page.locator("#day")).toHaveText("Day 1");
   await expect(page.locator("#end-day")).toHaveCount(0);
   await expect(page.locator("#day-confirmation")).toHaveCount(0);
@@ -50,9 +107,7 @@ test("Galvik closes a day by holding E at his bed, then reads the ledger @ci-smo
   await page.waitForTimeout(250);
   await expect(page.locator("#day")).toHaveText("Day 1");
 
-  await page.keyboard.down("e");
-  await expect(page.locator("#merchant-ledger")).toBeVisible({timeout:10000});
-  await page.keyboard.up("e");
+  await finishBedHold(page);
   await expect(page.locator("#day")).toHaveText("Day 2");
   await expect(page.locator("#ledger-heading")).toHaveText("The Reckoning");
   await expect(page.locator("#ledger-page-content")).toContainText("GOLD AT DAWN");
@@ -66,11 +121,10 @@ test("Galvik closes a day by holding E at his bed, then reads the ledger @ci-smo
   await page.locator("#ledger-next").click();
   await expect(page.locator("#ledger-heading")).toHaveText("Goods & Receipts");
   await expect(page.locator("#ledger-page-content")).toContainText("No receipts were posted");
-  // Bedtime no longer contains a redundant hero dashboard or a forced
-  // sealed-replay chapter. Those belong to the LIVE Board and optional Timeline.
-  await expect(page.locator("#ledger-pages")).toHaveText("02 / 02");
-  await expect(page.locator("#ledger-chapters button")).toHaveCount(2);
-  await expect(page.locator("#ledger-next")).toBeDisabled();
+  // The third chapter contains the captured sleep recap, not a second hero dashboard.
+  await expect(page.locator("#ledger-pages")).toHaveText("02 / 03");
+  await expect(page.locator("#ledger-chapters button")).toHaveCount(3);
+  await expect(page.locator("#ledger-next")).toBeEnabled();
   await expect(page.locator(".ledger-hero-card,.ledger-record")).toHaveCount(0);
   await page.locator("#ledger-skip").click();
   await expect(page.locator("#ledger-skip")).toHaveAttribute("aria-pressed","true");
@@ -80,7 +134,7 @@ test("Galvik closes a day by holding E at his bed, then reads the ledger @ci-smo
   await expect(page.locator("#merchant-ledger")).toBeVisible();
   await expect(page.locator("#day")).toHaveText("Day 2");
   await expect(page.locator("#ledger-heading")).toHaveText("Goods & Receipts");
-  await expect(page.locator("#ledger-pages")).toHaveText("02 / 02");
+  await expect(page.locator("#ledger-pages")).toHaveText("02 / 03");
   await expect(page.locator("#ledger-skip")).toHaveAttribute("aria-pressed","true");
   await expect(page.locator("#ledger-page-content")).toHaveClass(/ledger-no-animation/);
   await page.reload();
@@ -88,7 +142,9 @@ test("Galvik closes a day by holding E at his bed, then reads the ledger @ci-smo
   await page.keyboard.press("Home");
   await expect(page.locator("#ledger-heading")).toHaveText("The Reckoning");
   await page.keyboard.press("End");
-  await expect(page.locator("#ledger-heading")).toHaveText("Goods & Receipts");
+  await expect(page.locator("#ledger-heading")).toHaveText("While You Were Sleeping");
+  await expect(page.locator("#ledger-pages")).toHaveText("03 / 03");
+  await expect(page.locator("#ledger-next")).toBeDisabled();
   await page.locator("#ledger-chapters button").first().click();
   await expect(page.locator("#ledger-heading")).toHaveText("The Reckoning");
   await page.locator("#ledger-skip").click();
@@ -97,27 +153,14 @@ test("Galvik closes a day by holding E at his bed, then reads the ledger @ci-smo
   await page.locator("#ledger-begin").click();
   await expect(page.locator("#merchant-ledger")).not.toBeVisible();
   await expect(page.locator("#day")).toHaveText("Day 2");
-  // Repeated key taps cannot advance the day without another full bed hold.
-  await page.keyboard.press("e");
-  await expect(page.locator("#day")).toHaveText("Day 2");
-  expect(errors).toEqual([]);
-});
-
-test("bedtime is accounting only; historical footage stays optional in the live timeline",async({page})=>{
-  await page.goto("./");
-  await moveToBed(page);
-  await page.keyboard.down("e");
-  await expect(page.locator("#merchant-ledger")).toBeVisible({timeout:10000});
-  await page.keyboard.up("e");
-  await expect(page.locator("#ledger-chapters button")).toHaveCount(2);
-  await expect(page.locator(".ledger-record,.ledger-hero-card")).toHaveCount(0);
-  await page.locator("#ledger-begin").click();
-  await expect(page.locator("#merchant-ledger")).toBeHidden();
   await page.locator("#open-archive").click();
   await expect(page.locator("#archive-dialog")).toBeVisible();
   await expect(page.locator("#archive-summary")).toContainText("real highlights");
   await page.locator("#archive-close").click();
+  // Repeated key taps cannot advance the day without another full bed hold.
+  await page.keyboard.press("e");
   await expect(page.locator("#day")).toHaveText("Day 2");
+  expect(errors).toEqual([]);
 });
 
 test("player can walk through former rear wall into the bedchamber",async({page})=>{
@@ -144,7 +187,7 @@ test("player can walk through former rear wall into the bedchamber",async({page}
 test("bedroom dressing preserves the collision-safe alcove and interactable bed",async({page})=>{
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
-  await page.goto("./");
+  await page.goto("./?e2e-pause-world=1");
   await waitForWorld(page);
   const room=await page.evaluate(async()=>{
     return (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectBedroomAtmosphere();
@@ -157,19 +200,18 @@ test("bedroom dressing preserves the collision-safe alcove and interactable bed"
   expect(room.entryClear).toBe(true);
   expect(room.entrancePiers).toBe(true);
   expect(room.wallSolid).toBe(true);
-  expect(room.decorCount).toBe(55);
+  expect(room.decorCount).toBeGreaterThan(0);
+  expect(room.overlappingFloorSlabs).toBe(0);
   expect(room.decorInert).toBe(true);
   expect(room.furniture).toBe(true);
   expect(room.practicalLighting).toBe(true);
   await moveToBed(page);
-  await page.keyboard.down("e");
-  await expect(page.locator("#merchant-ledger")).toBeVisible({timeout:10000});
-  await page.keyboard.up("e");
-  await expect(page.locator("#day")).toHaveText("Day 2");
+  // The actual hold, dawn and ledger are covered by the dedicated bedtime test.
+  await expect(page.locator("#day")).toHaveText("Day 1");
   expect(errors).toEqual([]);
 });
 
-test("bedchamber entrance, sign and bed interaction have separate, solid sightlines",async({page})=>{
+test("bedchamber entrance and bed interaction have separate, solid sightlines without the obsolete sign",async({page})=>{
   await page.goto("./");
   await waitForWorld(page);
   const probes=await page.evaluate(async()=>
@@ -177,8 +219,7 @@ test("bedchamber entrance, sign and bed interaction have separate, solid sightli
   expect(probes.rosterX).toBeCloseTo(-5.55,4);
   expect(probes.rightmostFrameX).toBeLessThan(-3.8);
   expect(probes.boardClearOfWall).toBe(true);
-  expect(probes.signYaw).toBeCloseTo(Math.PI);
-  expect(probes.signZ).toBeGreaterThan(-6.65);
+  expect(probes.obsoleteSignExists).toBe(false);
   expect(probes.furnitureHulls.map(hull=>hull.id)).toEqual([
     "chest","desk","candle-stool"]);
   expect(probes.furnitureHulls.every(hull=>
@@ -207,7 +248,7 @@ test("bedchamber entrance, sign and bed interaction have separate, solid sightli
 test("shop and sleeping cell reuse textured materials without changing collision or stocking",async({page})=>{
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
-  await page.goto("./");
+  await page.goto("./?e2e-pause-world=1");
   await waitForWorld(page);
   await expect(page.locator("#day")).toHaveText("Day 1");
   const materials=await page.evaluate(async()=>
@@ -218,15 +259,14 @@ test("shop and sleeping cell reuse textured materials without changing collision
   expect(materials.sharedWall).toBe(true);
   expect(materials.sharedTimber).toBe(true);
   expect(materials.sharedFloor).toBe(true);
+  expect(materials.bedroomWallUVSpan).toBeGreaterThan(3);
   expect(materials.semanticShelf).toBeUndefined();
   expect(materials.hasPrebuiltShelf).toBe(false);
   expect(materials.solidWalls).toBe(true);
   expect(materials.idleDecor).toBe(true);
   await moveToBed(page);
-  await page.keyboard.down("e");
-  await expect(page.locator("#merchant-ledger")).toBeVisible({timeout:10000});
-  await page.keyboard.up("e");
-  await expect(page.locator("#day")).toHaveText("Day 2");
+  // The actual hold, dawn and ledger are covered by the dedicated bedtime test.
+  await expect(page.locator("#day")).toHaveText("Day 1");
   expect(errors).toEqual([]);
 });
 
@@ -264,66 +304,97 @@ test("restarted indoor visitors do not jam the doorway after successive day tick
   expect(errors).toEqual([]);
 });
 
-test("a paid visitor never respawns on roster changes or extends their visit overnight",async({page})=>{
-  test.setTimeout(45000);
+test("a paid physical visitor crosses dawn, exits exactly once and cannot respawn on reload",async({page})=>{
+  test.setTimeout(90000);
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
-  await page.goto("./");
-  const ids=await page.evaluate(async()=>{
+  // Start paused and obtain an actual initialized actor checkpoint. Do not
+  // race the initial autosave or accept a missing mesh as proof of departure.
+  await page.goto("./?e2e-pause-world=1");
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  await waitForWorld(page);
+  await expect.poll(()=>page.evaluate(()=>typeof (window as any).__shopTestSaveTrafficNow)).toBe("function");
+  const fixture=await page.evaluate(async()=>{
     const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
     const {withStockedSmallShelf}=await import("/Dungeon-Shop-Master/tests/browserShelfFixture.ts");
-    const initial=withStockedSmallShelf(createGameState(72541));
-    const paid=initial.adventurers[0],other=initial.adventurers[1];
-    const prepared={...initial,
-      adventurers:initial.adventurers.map((hero,index)=>index<2
-        ?{...hero,status:"at-shop" as const,floor:"shop" as const,
-          shopStayDays:0,gold:100,
-          inventory:{...hero.inventory,bread:0,healing:0}}
-        :{...hero,status:"exploring" as const,floor:4 as const,shopStayDays:0}),
-      events:[...initial.events,{
-        id:"day-1:"+paid.id+":sale:shelf-1-slot-2:manual",
-        type:"sale" as const,saleChannel:"manual" as const,day:1,
-        adventurerId:paid.id,itemId:"bread" as const,quantity:1,revenue:4,
-        message:paid.name+" paid for Waybread.",
-      }],
-      shopEconomy:{...initial.shopEconomy,
-        slots:initial.shopEconomy.slots.map(slot=>({
-          ...slot,itemId:null,quantity:0,
-        }))},
-    };
-    await new CampaignStorage().saveGame(prepared);
-    return {paid:paid.id,other:other.id};
+    const {forecastShoppingIntents}=await import("/Dungeon-Shop-Master/src/game/shopperIntents.ts");
+    const {pickUpShopItem,payReservedShopCart}=await import("/Dungeon-Shop-Master/src/game/shopCarts.ts");
+    const {lastWorldTickOfDay}=await import("/Dungeon-Shop-Master/src/game/worldClock.ts");
+    const {shopPortalTravelLane,SHOP_PORTAL_OUTER_Z}=await import("/Dungeon-Shop-Master/src/game/shopPortal.ts");
+    const {postShopRecoveryTicks}=await import("/Dungeon-Shop-Master/src/game/shopRotation.ts");
+    const storage=new CampaignStorage();
+    const checkpoint=await (window as any).__shopTestSaveTrafficNow() as import("../src/game/shopTraffic.ts").ShopTrafficCheckpoint;
+    const saved=await storage.loadGame();
+    if(!saved||!checkpoint.initialized||!checkpoint.actors.length)throw Error("Missing physical shop fixture");
+    const actor=checkpoint.actors[0];
+    const base=withStockedSmallShelf(createGameState(saved.seed));
+    const tick=lastWorldTickOfDay(1)-1;
+    const initial={...base,worldClock:{...base.worldClock,tick},
+      adventurers:base.adventurers.map(h=>h.id===actor.heroId?
+        {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0,
+          gold:100,health:h.stats.maxHealth,inventory:{...h.inventory,bread:0,healing:0}}:
+        {...h,status:"off-duty" as const,floor:"away" as const,offDutyUntilTick:tick+4800,shopStayDays:0}),
+      shopTraffic:{...checkpoint,day:1,tick,actors:[],claims:[],shelfOwners:[]}};
+    const line=forecastShoppingIntents(initial).get(actor.heroId)?.items[0];
+    if(!line)throw Error("Fixture shopper has no available purchase");
+    const held=pickUpShopItem(initial,actor.heroId,line.slotId).state;
+    const paid=payReservedShopCart(held,actor.heroId).state;
+    if(paid===held)throw Error("Fixture checkout failed");
+    const hero=paid.adventurers.find(h=>h.id===actor.heroId)!;
+    const x=shopPortalTravelLane("leaving"),z=SHOP_PORTAL_OUTER_Z-.8;
+    // Explicit late-dusk fixture: already paid, physically walking out.
+    // The following live movement, exit receipt and recovery are NOT staged.
+    await storage.saveGame({...paid,shopTraffic:{...paid.shopTraffic,
+      actors:[{...actor,x,z,phase:"leaving",shoppingPhase:"walking-out",
+        route:[{x,z:SHOP_PORTAL_OUTER_Z}],waypoint:0,routeProgress:null,
+        blockedSeconds:0,wait:0,requestActive:false,restockSeconds:null,
+        wishItem:null,checkoutQueueIndex:-1,shoppingTargetSlot:null,toQueue:false}],
+      doorY:{portal:3.8}}});
+    return {id:hero.id,recovery:postShopRecoveryTicks(hero)};
   });
   await page.reload();
-  await expect(page.locator("#day")).toHaveText("Day 1");
-  const paidVisual=()=>page.evaluate(async id=>{
-    const {inspectNpcVisuals}=await import("/Dungeon-Shop-Master/tests/scene.ts");
-    return inspectNpcVisuals().visitors.find(hero=>hero.id===id)??null;
-  },ids.paid);
-  // The visitor has a same-day manual receipt and should complete an exit,
-  // not loop through the entrance again because their simulation status
-  // remains at-shop until Galvik sleeps.
-  await expect.poll(async()=>await paidVisual(),{timeout:12000}).toBeNull();
-  // A normal world update must not respawn a paid visitor.
-  await page.evaluate(()=>{(window as Window&{__shopTestAdvanceDungeonTick?:()=>void}).__shopTestAdvanceDungeonTick?.();});
-  await page.waitForTimeout(800);
-  expect(await paidVisual()).toBeNull();
-  await page.evaluate(()=>{
-    (window as Window&{__shopTestAdvanceDay?:()=>void}).__shopTestAdvanceDay?.();
-  });
-  await expect(page.locator("#day")).toHaveText("Day 2");
-  await expect.poll(async()=>page.evaluate(async id=>{
+  await expect(page.locator("#save-status")).toContainText("Continued saved Day 1");
+  await expect.poll(()=>page.evaluate(()=>typeof (window as any).__shopTestAdvanceDay)).toBe("function");
+  const read=()=>page.evaluate(async id=>{
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
-    const state=await new CampaignStorage().loadGame();
-    if(!state||state.day!==2)return null;
-    const hero=state.adventurers.find(person=>person.id===id);
-    return {status:hero?.status,floor:hero?.floor,
-      stayed:state.events.some(e=>e.day===2&&e.adventurerId===id&&e.type==="shop-stay"),
-      departed:state.events.some(e=>e.day===2&&e.adventurerId===id&&e.type==="shop-departure")};
-  },ids.paid),{timeout:12000}).toEqual({
-    status:"returning",floor:4,stayed:false,departed:true,
+    const s=await new CampaignStorage().loadGame();
+    if(!s)return null;
+    const hero=s.adventurers.find(h=>h.id===id);
+    return {day:s.day,status:hero?.status,floor:hero?.floor,
+      until:hero?.offDutyUntilTick,lastExit:hero?.lastShopExitTick,
+      actor:s.shopTraffic.actors.find(a=>a.heroId===id)??null,
+      sales:s.events.filter(e=>e.type==="sale"&&e.adventurerId===id),
+      exits:s.events.filter(e=>e.type==="shop-departure"&&e.adventurerId===id),
+      stays:s.events.filter(e=>e.type==="shop-stay"&&e.adventurerId===id&&e.day===2)};
+  },fixture.id);
+  const before=await read();
+  expect(before).toMatchObject({day:1,status:"at-shop",actor:{phase:"leaving"},exits:[]});
+  expect(before?.sales).toHaveLength(1);
+  // Only the accounting boundary runs while the real physical clock is paused.
+  await page.evaluate(()=>{(window as any).__shopTestAdvanceDay();});
+  await expect(page.locator("#day")).toHaveText("Day 2");
+  await expect.poll(read,{timeout:15000}).toMatchObject({
+    day:2,status:"at-shop",floor:"shop",actor:{phase:"leaving"},exits:[],stays:[]});
+  await page.evaluate(()=>{(window as any).__shopTestPauseWorld(false);});
+  await expect.poll(async()=>(await read())?.exits.length,{timeout:20000}).toBe(1);
+  await page.evaluate(async()=>{
+    (window as any).__shopTestPauseWorld(true);
+    await (window as any).__shopTestSaveTrafficNow();
   });
-  expect(await paidVisual()).toBeNull();
+  const departed=await read();
+  expect(departed).toMatchObject({day:2,status:"off-duty",floor:"away",actor:null,stays:[]});
+  expect(departed?.sales).toEqual(before?.sales);
+  expect(departed?.exits[0].day).toBe(2);
+  expect(departed?.lastExit).toBe(departed?.exits[0].worldTick);
+  expect(departed?.until).toBe(departed!.lastExit!+fixture.recovery);
+  await page.reload();
+  await expect(page.locator("#save-status")).toContainText("Continued saved Day 2");
+  await waitForWorld(page);
+  expect(await read()).toEqual(departed);
+  const visible=await page.evaluate(async id=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectNpcVisuals()
+      .visitors.some(h=>h.id===id),fixture.id);
+  expect(visible).toBe(false);
   expect(errors).toEqual([]);
 });

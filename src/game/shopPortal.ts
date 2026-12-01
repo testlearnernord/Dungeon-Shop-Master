@@ -19,30 +19,14 @@ export const PORTAL_HALF_CLEARANCE=0.68;
 export const SHOP_PORTAL_BUILD_CLEARANCE=Object.freeze({
   minX:-5.6,maxX:-2.4,minZ:3.15,maxZ:7,
 });
-/** The second opening has become solid rock, not a spare build slot. */
-export const SEALED_PASSAGE_BUILD_CLEARANCE=Object.freeze({
-  minX:2.4,maxX:5.6,minZ:3.15,maxZ:7,
-});
-/** The former right exit is continuous solid rock, NOT a furniture mount.
- * Wider furniture can overlap it even if the crosshair is outside this zone;
- * actual footprints are validated separately.
- */
-export function isSealedPassageWallHit(
-  hit:{readonly x:number;readonly z:number},
-):boolean{
-  return Number.isFinite(hit.x)&&Number.isFinite(hit.z)&&
-    hit.x>=SEALED_PASSAGE_BUILD_CLEARANCE.minX&&
-    hit.x<=SEALED_PASSAGE_BUILD_CLEARANCE.maxX&&
-    hit.z>=6.55&&hit.z<=7.35;
-}
 export interface ShopPortalBounds {
   readonly minX:number;readonly maxX:number;
   readonly minZ:number;readonly maxZ:number;
 }
 export function overlapsShopPortalClearance(box:ShopPortalBounds,padding=0):boolean{
-  return [SHOP_PORTAL_BUILD_CLEARANCE,SEALED_PASSAGE_BUILD_CLEARANCE].some(zone=>
-    box.minX<zone.maxX+padding&&box.maxX>zone.minX-padding&&
-    box.minZ<zone.maxZ+padding&&box.maxZ>zone.minZ-padding);
+  const zone=SHOP_PORTAL_BUILD_CLEARANCE;
+  return box.minX<zone.maxX+padding&&box.maxX>zone.minX-padding&&
+    box.minZ<zone.maxZ+padding&&box.maxZ>zone.minZ-padding;
 }
 export function shopPortalTravelLane(phase:PortalTrafficPhase):number{
   // 1.14 m between traffic lanes, comfortably above shoulder separation.

@@ -1,6 +1,6 @@
 import {expect,test} from "@playwright/test";
 
-test("deleted right exit is airtight continuous cave rock and never a wall-mounted blueprint @ci-smoke",async({page})=>{
+test("deleted right exit is airtight continuous cave rock with a normal wall-mounted shelf blueprint @ci-smoke",async({page})=>{
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
   await page.goto("./");
@@ -24,12 +24,12 @@ test("deleted right exit is airtight continuous cave rock and never a wall-mount
     await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtFormerRightExit());
   await expect.poll(()=>page.locator("#blueprint-facing").textContent(),{
     timeout:10000,
-  }).toContain("unsupported mount");
-  await expect(page.locator("#blueprint-panel .blueprint-status")).toHaveAttribute("data-valid","false");
+  }).toContain("X 4.00");
+  await expect(page.locator("#blueprint-panel .blueprint-status")).toHaveAttribute("data-valid","true");
   const ghost=await page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectFormerRightExit().ghostEnabled);
-  expect(ghost).toBe(false);
-  await page.mouse.click(400,300);
+  expect(ghost).toBe(true);
+  await page.keyboard.press("Escape");
   const after=await page.evaluate(async()=>{
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
     return (await new CampaignStorage().loadGame())?.shopLayout;

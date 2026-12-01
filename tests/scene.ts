@@ -5,7 +5,7 @@ import type {Scene} from "@babylonjs/core/scene";
 import { Vector3,Matrix } from "@babylonjs/core/Maths/math.vector";
 import {Ray} from "@babylonjs/core/Culling/ray";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
-import {surfaceFromMesh} from "../src/game/furnitureBlueprint.ts";
+import {surfaceFromMesh,isBlueprintRaySurface} from "../src/game/furnitureBlueprint.ts";
 import {counterDockPoint,type ShopLayout} from "../src/game/shopLayout.ts";
 import {BUYBACK_DOCK} from "../src/game/buybackChestPlacement.ts";
 
@@ -304,8 +304,7 @@ export function inspectBedroomSightlines() {
         rightBounds.maximumWorld.x<sideBounds.minimumWorld.x-0.1 &&
         boardBounds.minimumWorld.z>sideBounds.maximumWorld.z+0.15;
     })(),
-    signYaw:at("bedroom-sign").rotation.y,
-    signZ:at("bedroom-sign").position.z,
+    obsoleteSignExists:!!scene.getMeshByName("bedroom-sign"),
     furnitureHulls:["chest","desk","candle-stool"].map(id=>{
       const mesh=at("bedroom-furniture-collider-"+id);
       return {id,exists:!!mesh,solid:mesh.checkCollisions,
@@ -822,9 +821,10 @@ export function inspectBedroomAtmosphere() {
     entryClear:!pick("front-middle-wall"),
     entrancePiers:["bedroom-door-left-pier","bedroom-door-right-pier"]
       .every(name=>pick(name)?.checkCollisions),
-    wallSolid:["bedroom-left-wall","bedroom-right-wall","bedroom-rear-wall"]
+    wallSolid:["bedroom-left-wall","bedroom-right-wall","bedroom-rear-left","bedroom-rear-right","bedroom-secret-lintel"]
       .every(name=>pick(name)?.checkCollisions),
     decorCount:decor.length,
+    overlappingFloorSlabs:decor.filter(mesh=>mesh.name.startsWith("bedroom-flagstone-")).length,
     decorInert:decor.every(mesh=>!mesh.checkCollisions&&!mesh.isPickable),
     furniture:["bedroom-desk","bedroom-account-book","bedroom-inkwell",
       "bed-chest-lid","bed-blanket-fold","bedroom-tally-board",
@@ -843,20 +843,28 @@ export function inspectDungeonSurfaces() {
     "diffuseTexture" in material(name)! && (material(name) as {diffuseTexture?:{isReady():boolean}}).diffuseTexture?.isReady());
   const props=["stone-floor","stone-ceiling","left-wall","right-wall",
     "checkout-counter","counter-top",
-    "bedroom-left-wall","bedroom-flagstone-0","bedroom-door-lintel",
+    "bedroom-left-wall","bedroom-rear-left","bedroom-door-lintel",
     "bed-frame","bedroom-desk","bedroom-floor-skin"];
   return {
     floorUVMax:(()=>{
       const uv=at("stone-floor")?.getVerticesData("uv")??[];
-      return {u:Math.max(...uv.filter((_,i)=>i%2===0)),
-        v:Math.max(...uv.filter((_,i)=>i%2===1))};
+      const normals=at("stone-floor")?.getVerticesData("normal")??[];
+      const topU:number[]=[],topV:number[]=[];
+      for(let i=0;i<normals.length/3;i++)if(normals[i*3+1]>.9){
+        topU.push(uv[i*2]);topV.push(uv[i*2+1]);
+      }
+      return {u:Math.max(...topU),v:Math.max(...topV)};
     })(),
-    textureCount:scene.textures.filter(t=>t.name.startsWith("dungeon-")&&t.name.endsWith("-diffuse")).length,
+    textureCount:new Set(scene.textures.filter(t=>t.name.startsWith("dungeon-")&&t.name.endsWith("-diffuse")).map(t=>t.name)).size,
     surfaceCount:props.filter(textured).length,
     requestedCount:props.length,
     sharedWall:material("left-wall")===material("bedroom-left-wall"),
     sharedTimber:material("checkout-counter")===material("bed-frame"),
     sharedFloor:material("stone-floor")===material("bedroom-floor-skin"),
+    bedroomWallUVSpan:(()=>{
+      const uv=at("bedroom-left-wall")?.getVerticesData("uv")??[];
+      return Math.max(...uv.filter((_,i)=>i%2===0))-Math.min(...uv.filter((_,i)=>i%2===0));
+    })(),
     semanticShelf:(at("shelf-1-slot-1")?.metadata?.kind as string|undefined),
     hasPrebuiltShelf:scene.meshes.some(mesh=>/^shelf-\\d+-back$/.test(mesh.name)),
     solidWalls:["left-wall","right-wall","bedroom-left-wall"]
@@ -1688,4 +1696,31 @@ export function inspectDungeonSiteStates(){
         hinge:children.find(m=>m.name==="chest-hinge-"+id)?.rotation.x??null,
         raisedSpikes:children.filter(m=>m.name.startsWith("trap-spike-"+id+"-")&&m.isEnabled()).length};
     }).sort((a,b)=>a.id.localeCompare(b.id));
+}
+
+/** Real scene rays, mirrored across all four excavated corner joins. */
+export function inspectShopCornerRays():boolean[]{
+  const scene=currentTestScene();
+  if(!scene)return [];
+  const hits:boolean[]=[];
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+    if(!scene.getMeshByName(`excavated-floor-${sx*8},${sz*7}`))return [];
+    const origin=new Vector3(sx*8.5,1.7,sz*6.5);
+    const target=new Vector3(sx*7,1.7,sz*7.625);
+    const delta=target.subtract(origin);
+    const hit=scene.pickWithRay(new Ray(origin,delta.normalizeToNew(),delta.length()),
+      mesh=>mesh.isEnabled()&&mesh.isVisible&&mesh.checkCollisions&&
+        (mesh.name.startsWith("excavation-rock-face-")||surfaceFromMesh(mesh.name)==="front-wall"||surfaceFromMesh(mesh.name)==="back-wall"));
+    hits.push(!!hit?.hit);
+  }
+  return hits;
+}
+
+export function aimThroughBedroomWall():string{
+  const scene=currentTestScene()!;
+  const camera=scene.activeCamera as UniversalCamera;
+  camera.position.set(2,1.7,-9.5);
+  camera.setTarget(new Vector3(5,1.7,-6.8));
+  camera.cameraDirection.setAll(0);camera.cameraRotation.setAll(0);
+  return scene.pickWithRay(camera.getForwardRay(48),isBlueprintRaySurface)?.pickedMesh?.name??"none";
 }

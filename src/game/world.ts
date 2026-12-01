@@ -3,7 +3,6 @@ import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Scene } from "@babylonjs/core/scene";
@@ -44,21 +43,6 @@ function box(
   return mesh;
 }
 
-function sign(scene: Scene, name: string, text: string, position: Vector3): Mesh {
-  const board = MeshBuilder.CreatePlane(name, { width: 1.7, height: 0.72 }, scene);
-  board.position.copyFrom(position);
-  const texture = new DynamicTexture(`${name}-texture`, { width: 512, height: 216 }, scene, false);
-  texture.hasAlpha = true;
-  texture.drawText(text, null, 150, "bold 44px monospace", "#f2d69a", "#292018", true);
-  const boardMaterial = new StandardMaterial(`${name}-material`, scene);
-  boardMaterial.diffuseTexture = texture;
-  boardMaterial.emissiveColor = new Color3(0.25, 0.18, 0.08);
-  boardMaterial.backFaceCulling = false;
-  board.material = boardMaterial;
-  board.isPickable = false;
-  return board;
-}
-
 export function buildWorld(scene: Scene): WorldInteractable[] {
   const surfaces = getDungeonSurfaces(scene);
   scene.collisionsEnabled = true;
@@ -95,16 +79,13 @@ export function buildWorld(scene: Scene): WorldInteractable[] {
   const ceiling = box(scene, "stone-ceiling", { width: 15, height: 0.35, depth: 25 }, new Vector3(0, 4.1, 0), rock, true, surfaces.stone);
   ceiling.checkCollisions = true;
 
-  box(scene, "left-wall", { width: 0.4, height: 4, depth: 14 }, new Vector3(-7.5, 2, 0), rock, true, surfaces.stone);
-  box(scene, "right-wall", { width: 0.4, height: 4, depth: 14 }, new Vector3(7.5, 2, 0), rock, true, surfaces.stone);
+  box(scene, "left-wall", { width: 0.4, height: 4, depth: 15 }, new Vector3(-7.5, 2, 0), rock, true, surfaces.stone);
+  box(scene, "right-wall", { width: 0.4, height: 4, depth: 15 }, new Vector3(7.5, 2, 0), rock, true, surfaces.stone);
   box(scene, "front-left-wall", { width: 5, height: 4, depth: 0.4 }, new Vector3(-5, 2, -7), rock, true, surfaces.stone);
   box(scene, "front-right-wall", { width: 5, height: 4, depth: 0.4 }, new Vector3(5, 2, -7), rock, true, surfaces.stone);
   // Keep the first-person room's structure and decoration isolated.
   const bed=buildBedroom(scene,surfaces);
   buildCellarGeometry(scene,surfaces);
-  // Babylon plane front faces -Z by default; this sign must face +Z
-  // so visitors in the main shop read the text instead of its mirror.
-  sign(scene,"bedroom-sign","GALVIK'S REST",new Vector3(0,2.8,-6.58)).rotation.y=Math.PI;
   box(scene, "back-left-wall", { width: 2.25, height: 4, depth: 0.4 }, new Vector3(-6.375, 2, 7), rock, true, surfaces.stone);
   // ONE uninterrupted back-wall section from the real left portal's
   // right jamb (-2.75m) to the right side wall (+7.5m). The old right
@@ -116,8 +97,6 @@ export function buildWorld(scene: Scene): WorldInteractable[] {
   }
   box(scene, "corridor-end-left-outer", { width: 0.2, height: 4, depth: 0.4 }, new Vector3(-5.2, 2, 12.2), rock, true, surfaces.stone);
   box(scene, "corridor-end-left-inner", { width: 0.2, height: 4, depth: 0.4 }, new Vector3(-2.8, 2, 12.2), rock, true, surfaces.stone);
-  sign(scene, "cursed-threshold-sign", "THE CURSED THRESHOLD",
-    new Vector3(SHOP_PORTAL_X,2.8,6.73));
   const portalDoor=box(scene,"cursed-portal-door",
     {width:2.2,height:1.8,depth:0.25},
     new Vector3(SHOP_PORTAL_X,0.9,SHOP_PORTAL_DOOR_Z),

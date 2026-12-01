@@ -18,9 +18,9 @@ test("one portal has distinct inbound/outbound lanes and no right-gate escape",(
   assert.equal(inShopPortalThroat({x:-4,z:7}),true);
   assert.equal(inShopPortalThroat({x:4,z:7}),false);
 });
-test("both actual portal clearance and permanently sealed right opening block construction",()=>{
+test("only the actual portal clearance blocks construction, not the former right opening",()=>{
   assert(overlapsShopPortalClearance({minX:-4.5,maxX:-3.5,minZ:4,maxZ:5}));
-  assert(overlapsShopPortalClearance({minX:3.5,maxX:4.5,minZ:4,maxZ:5}));
+  assert.equal(overlapsShopPortalClearance({minX:3.5,maxX:4.5,minZ:4,maxZ:5}),false);
   assert.equal(overlapsShopPortalClearance({
     minX:-1,maxX:0,minZ:-2,maxZ:-1,
   }),false);

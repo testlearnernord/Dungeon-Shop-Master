@@ -1,34 +1,22 @@
-# CI Policy (V.005, impact-aware PR gate)
+# CI Policy (V.005, lean fixed PR gate)
 
-The required PR pipeline is a **fast defect gate**, not a 100-day campaign and not a cosmetic screenshot inspection. A passing PR gate does not certify every gameplay or rendering system.
+The default PR gate is a small defect screen, not an exhaustive regression or a performance benchmark. The owner explicitly requested a substantially smaller gate after repeated unrelated browser timeouts. Never report a lean pass as a complete gameplay certification.
 
 ## Required on each pull request
 
-**Build and unit tests** (stable required check name): every PR runs the impact-policy tests, `npm ci`, `npm run build` (including TypeScript), `npm run verify:pages`, and the selected unit contracts. Even documentation-only PRs retain seven quick foundational unit files: world clock, combat encounter, cart settlement, save cadence, Pages assets, music assets and soundtrack policy. The complete existing curated core suite remains mandatory for gameplay changes outside the narrowly listed presentation scopes, and for unknown or shared inputs.
+Both existing required check names remain stable.
 
-**Browser core smoke** (stable required check name): the job always reports a check; if the impact policy selects no browser work it explicitly reports that fact without installing Chromium. The canonical full gate is still `npm run test:smoke` (12 files, 18 smoke cases). The exact current inventory is defined in package.json; obsolete contracts may be retired with explicit evidence.
+- **Build and unit tests:** install, TypeScript/Vite build, actual Pages distribution verification, and `npm run test:unit:core` (10 deterministic unit files). The core protects the world clock, combat authority, physical checkout, continuous dawn, bounded sleep, saved physical traffic, furniture blueprints, excavation topology, unique discovery ownership and save cadence.
+- **Browser core smoke:** `npm run test:smoke` (five explicitly listed spec files, seven tagged browser cases). Covers New Game/Load Game, staffed checkout and non-modal traffic, live clock, sealed former portal, all four excavated corner joins and structural blueprint occlusion. No automatic execution of entire changed specs.
+- No impact-policy selector, diff fallback or automatic long simulation. Default checks have a fixed explicit inventory in package.json, regardless of how many paths a PR touches. Run additional affected regressions deliberately, especially for changes outside that inventory.
 
-| Scope | Unit selection | Browser selection |
-| --- | --- | --- |
-| Documentation | Foundational | None |
-| Offline analysis | Foundational + audit tests | None; explicit campaign workflow still applies |
-| Known audio presentation | Foundational + audio tests | Audio, menu, arena, lab and cashier |
-| Known main-menu, commerce or combat modules | Entire curated core + relevant extra units | Explicit related smoke files |
-| Changed unit or browser spec | Foundational + changed unit files | Changed browser specs in full |
-| Shared state, main entry, global styling, assets, packages, CI, fixtures or unknown files | Entire curated core | Entire curated smoke |
-| `full-ci` PR label | Entire curated core | Entire curated smoke |
-
-Scopes are unioned, never first-match for the whole PR. Exact file mapping lives in `tools/maintenance/ci_scope.mjs`; a new/unclassified runtime file intentionally triggers the broad gate until reviewed. A removed runtime file also triggers the broad gate. The selector compares the actual synthetic PR merge tree against its first parent, with rename detection disabled so old and new paths are included. Missing ancestry or diff errors fall back to the full gate. Each job prints the selected files and reasons. Changes to CI itself deliberately exercise the entire curated gate. Apply `full-ci` to demand the broad gate, or run the manual full regression before substantial releases. The label is not permission to bypass tests.
-
-The browser job retains its 30-minute aggregate budget, and individual Playwright deadlines remain unchanged. The unit job has a 15-minute aggregate budget for full-core plus explicitly changed tests; no new runtime cap. No blanket campaign simulations. Report measured performance only after actual runs.
-
-The explicit file names in `package.json` are authoritative. An `@ci-smoke` tag on another test does not enroll it in CI. The standalone Galvik table camera-handoff job was removed: its `observationTransition.spec.ts` remains available manually, while pure camera-orientation contracts run in the core unit gate. The advisory module graph audit also does not block every PR; run it when deleting source code or before releases.
+The `full-ci` label explicitly selects `test:unit:extended` and `test:smoke:extended`, preserving the former larger curated inventories plus excavation regressions. It is not the default and is not the full repository regression. Both required job names and failure diagnostics remain available. Full tests remain independently callable; a reduced default gate is not permission to hide a known failure.
 
 ## Manual regression
 
 `npm run test:unit` runs **all** remaining deterministic unit tests. `npm test` runs **all** remaining Playwright tests (after installing Chromium). Actions > **Full browser regression** runs both complete suites, the module graph audit and collects failure artifacts. Use targeted tests on changes to fishing, battle visuals, Galvik's Table handoff, HUD interactions, performance, or multi-day campaign progression. The 100/200-day campaign and boss-readiness matrices are manual-dispatch only; branch names no longer launch them automatically. Existing narrow credit and upgrade experiments retain their explicit triggers. Use targeted build/unit/browser checks for presentation changes, core checks for geometry, and short focused simulations (normally 10–20 days) only where gameplay consequences warrant them. Reserve 100/200-day campaigns for significant balance milestones or a concrete long-horizon question. They are not a routine merge gate.
 
-The repo intentionally deletes obsolete positive Floor-6 solo-boss/per-hero-permit Playwright checks, rather than preserving assertions that contradict the current single-portal/Floor-10-party design. Former-floor regression *guards* that reject obsolete save shapes remain valid and must not be dropped just because their names mention Floor 6.
+The repo intentionally deletes obsolete positive Floor-6 solo-boss/per-hero-permit Playwright checks, rather than preserving assertions that contradict the current single-portal/Floor-10-party design. Redundant full sleep cycles in visual tests are removed; the dedicated real bedtime/ledger test and full-day sleep audit retain that behavior. Former-floor regression *guards* that reject obsolete save shapes remain valid and must not be dropped just because their names mention Floor 6.
 
 ## Change policy
 
@@ -61,3 +49,6 @@ E2E Vite scans the real application and browser probes before startup, including
 ### Movement and ordinary combat acceptance
 
 Issue #428 is the next P0. Reproduce path oscillation with actual scheduled group/solo steps, not sampled occupancy alone. Compare matched solo and mixed-party battles using the production composer and 60-Hz motor before changing Ghoul HP or damage. The current controlled matrix is solo-oriented and does not establish mixed-party pacing. Use focused fixtures and short matched comparisons first; run the broader economic audit after movement and combat tuning. See [Roadmap](ROADMAP.md).
+
+
+The dedicated functional bedtime browser check uses an explicit paused late-day campaign with 240 ticks remaining before dusk. It retains the real hold-E, fade, interleaved sleep, dawn, save, ledger and archive path, asserts the captured tick interval and reports sleep progress on timeout. Visual-only bedroom/material checks stop at the actual bed interaction prompt. The separate opt-in full-day audit retains its midnight-to-dawn workload and assertions unchanged. Excavation fixture saves are seeded before the GameStore exists, to avoid a race with lifecycle autosave, then checked against both durable state and actual Babylon floor/ceiling meshes.

@@ -62,7 +62,7 @@ export interface FurnitureDefinition {
 export const FURNITURE_REGISTRY={
   shelf:{
     label:"Shelf",mount:"shop-floor",purpose:"stock",
-    surfaces:["floor","left-wall","right-wall","front-wall","back-wall"],
+    surfaces:["floor","left-wall","right-wall","front-wall","back-wall","rock-wall"],
     width:1.2,depth:3.18,height:1.72,focusY:.93,collides:true,
     focus:{width:1.2,depth:3.18,height:1.72},
     customerService:"shelf",

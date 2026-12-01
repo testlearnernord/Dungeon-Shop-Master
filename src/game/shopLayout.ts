@@ -1,6 +1,6 @@
 import {BUYBACK_SOLID,BUYBACK_CLEARANCE} from "./buybackChestPlacement.ts";
 import { isShopRoomAir, type ShopRoomGeometry } from "./shopRoomGeometry.ts";
-import {SHOP_PORTAL_BUILD_CLEARANCE,SEALED_PASSAGE_BUILD_CLEARANCE,
+import {SHOP_PORTAL_BUILD_CLEARANCE,
   overlapsShopPortalClearance} from "./shopPortal.ts";
 import {
   cashierServicePoint,shelfServicePoint,
@@ -98,7 +98,6 @@ const barriers: readonly Bounds[] = [
   // after placement, including excavated floor, instead of excluding two
   // large rectangles even when a perfectly safe alternate route exists.
   SHOP_PORTAL_BUILD_CLEARANCE, // actual cursed threshold / NPC clearance
-  SEALED_PASSAGE_BUILD_CLEARANCE, // permanent rock over the old right opening
   {minX:-1.8,maxX:1.8,minZ:3.1,maxZ:7.0}, // queue and central walking route
 ];
 const overlap=(a:Bounds,b:Bounds,padding=0)=>
