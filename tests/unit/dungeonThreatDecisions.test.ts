@@ -6,7 +6,7 @@ import {generateExpeditionLayout,dungeonNeighbors}
 import {emptySpatialDungeonWorld,advanceSpatialDungeonPartyStep}
   from "../../src/game/spatialDungeonExploration.ts";
 import {advanceDungeonMonsterWorld} from "../../src/game/dungeonMonsterWorld.ts";
-import {chooseDungeonThreatReaction,canSoloChallengeVisiblePack,chooseRememberedThreatReaction,recentDungeonThreat,THREAT_MEMORY_TICKS}
+import {chooseDungeonThreatReaction,canSoloChallengeVisiblePack,canGroupChallengeVisiblePacks,chooseRememberedThreatReaction,recentDungeonThreat,THREAT_MEMORY_TICKS}
   from "../../src/game/dungeonThreatDecisions.ts";
 import {observedGhoulPackSize} from "../../src/game/ghoulPack.ts";
 import {selectKnownResourceSite} from "../../src/game/dungeonDecisions.ts";
@@ -288,4 +288,55 @@ test("a remembered visible pack remains a threat after retargeting, but hidden c
   assert.deepEqual(reaction.step,points[3]);
   const hidden={...observed,monsters:[{...pursuer,x:4,z:3,mode:"RETURNING" as const}]};
   assert.equal(chooseDungeonThreatReaction(map,hidden,[weak],[weak],false,false,memory),null);
+});
+
+test("a prepared hero initiates a visible idle Ghoul encounter without waiting for aggro",()=>{
+  const points=[{x:1,z:1},{x:2,z:1},{x:3,z:1},{x:4,z:1}];
+  const {map,weak,observed}=corridorFixture(points,points[3],points[0],[points[3]]);
+  const veteran={...weak,role:"tank" as const,level:5,
+    equipment:{weapon:"Iron Sword" as const,armor:"Leather Vest" as const}};
+  const ready={...veteran,health:heroProgression(veteran).maxHealth};
+  const idle={...observed,monsters:[{...observed.monsters[0],mode:"IDLE" as const,targetHeroId:undefined}]};
+  assert.equal(chooseDungeonThreatReaction(map,idle,[weak],[weak]),null);
+  const approach=chooseDungeonThreatReaction(map,idle,[ready],[ready]);
+  assert.equal(approach?.action,"PREPARING_TO_FIGHT");
+  assert.deepEqual(approach?.step,points[2],"Visible unwalked route is available to the hero");
+  assert.equal(chooseDungeonThreatReaction(map,idle,[ready],[ready],true),null);
+  assert.equal(chooseDungeonThreatReaction(map,{...idle,monsters:[{...idle.monsters[0],mode:"ENGAGED" as const}]},[ready],[ready]),null);
+});
+
+test("subjective party confidence weighs actual class gear, health, pack size and personality",()=>{
+  const deep=generateExpeditionLayout(seed,8);
+  const pack=advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),deep,1,0).monsters!
+    .find(m=>observedGhoulPackSize(deep,{x:m.homeX,z:m.homeZ},m.siteCycle)===3);
+  assert(pack);
+  const plain=hero({floor:8,role:"tank",level:8,equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
+    inventory:{...original[0].inventory,healing:0},
+    traits:{positive:"generous",neutral:"quiet",negative:"stubborn"}});
+  const tank={...plain,health:heroProgression(plain).maxHealth};
+  const damage={...tank,id:"damage",role:"DPS" as const,equipment:{weapon:"Spear" as const,armor:"Leather Vest" as const}};
+  const dps={...damage,health:heroProgression(damage).maxHealth};
+  assert(!canGroupChallengeVisiblePacks([tank,dps],deep,[pack]));
+  const bold=[tank,dps].map(h=>({...h,traits:{...h.traits,positive:"brave" as const,negative:"reckless" as const}}));
+  assert(canGroupChallengeVisiblePacks(bold,deep,[pack]),"Overconfidence can accept a fight that neutral heroes refuse");
+  const careful=bold.map(h=>({...h,traits:{...h.traits,positive:"careful" as const}}));
+  assert(!canGroupChallengeVisiblePacks(careful,deep,[pack]));
+  assert(!canGroupChallengeVisiblePacks([bold[0],{...bold[1],health:1}],deep,[pack]));
+  assert(!canGroupChallengeVisiblePacks(bold.map(h=>({...h,equipment:{weapon:null,armor:null}})),deep,[pack]));
+});
+
+test("a willing armed party approaches a visible non-aggressive pack together",()=>{
+  const points=[{x:1,z:1},{x:2,z:1},{x:3,z:1},{x:4,z:1}];
+  const {map,weak,observed,progress}=corridorFixture(points,points[3],points[0]);
+  const base={...weak,role:"tank" as const,level:3,
+    equipment:{weapon:"Iron Sword" as const,armor:"Leather Vest" as const}};
+  const tank={...base,health:heroProgression(base).maxHealth};
+  const partner={...tank,id:"partner",role:"healer" as const,equipment:{weapon:"Staff" as const,armor:"Leather Vest" as const}};
+  const healer={...partner,health:heroProgression(partner).maxHealth};
+  const idle={...observed,heroes:[progress,{...progress,heroId:healer.id}],
+    monsters:[{...observed.monsters[0],mode:"RETURNING" as const,targetHeroId:undefined}]};
+  const action=chooseDungeonThreatReaction(map,idle,[tank,healer],[tank,healer]);
+  assert.equal(action?.action,"PREPARING_TO_FIGHT");
+  assert.deepEqual(action?.step,points[2]);
+  assert.deepEqual(chooseDungeonThreatReaction(map,idle,[healer,tank],[tank,healer]),action);
 });
