@@ -1,6 +1,6 @@
 import { createShopRoomGeometry, type ShopRoomGeometry } from "./shopRoomGeometry.ts";
 import {createCellarRoom,DEFAULT_CELLAR_CHEST,DEFAULT_CELLAR_TABLE,
-  type CellarChestPlacement,type CellarTablePlacement,type CellarForgePlacement,type CellarRoom} from "./cellarRoom.ts";
+  type CellarChestPlacement,type CellarTablePlacement,type CellarForgePlacement,type CellarPondPlacement,type CellarRoom} from "./cellarRoom.ts";
 import {createWorldClock,advanceWorldUntil,lastWorldTickOfDay,MAX_WORLD_DAY,type WorldClockState} from "./worldClock.ts";
 import {emptyShopTraffic,type ShopTrafficCheckpoint} from "./shopTraffic.ts";
 import {activateLiveDungeon,createLiveDungeonState,finishLiveDungeonDay,
@@ -114,6 +114,7 @@ export interface GameState {
   readonly cellarTable: CellarTablePlacement;
   /** Absent means the canonical default pose, not a second forge. */
   readonly cellarForge?: CellarForgePlacement;
+  readonly cellarPond?: CellarPondPlacement;
   readonly cellarDoorOpen: boolean;
   readonly buybackChestOpen:boolean;
   /** One campaign-unique recovered discovery, not bulk material stock. */

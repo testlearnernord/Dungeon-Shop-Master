@@ -15,7 +15,7 @@ import type { GameStore } from "./game/gameStore.ts";
 import {getCounterPlacement,isShelfId,nextShelfId} from "./game/shopLayout.ts";
 import {turnShopOffset} from "./game/furnitureRegistry.ts";
 import {buybackPose} from "./game/buybackChestPlacement.ts";
-import {CELLAR_FLOOR_Y,cellarForgePose} from "./game/cellarRoom.ts";
+import {CELLAR_FLOOR_Y,cellarForgePose,cellarPondPose} from "./game/cellarRoom.ts";
 import {
   blueprintAtSurface,FURNITURE_CATALOG,surfaceFromMesh,surfaceForFurniture,isBlueprintRaySurface,
   type FurnitureId,type FurnitureDraft,
@@ -85,7 +85,7 @@ export function setupBlueprintHud(
   // The golden arrow ALWAYS indicates the customer-facing side. All pieces
   // are visual-only; the saved footprint remains the authoritative geometry.
   const ghost=new TransformNode("blueprint-preview-root",scene);
-  type GhostType="shelf"|"counter"|BedroomFurnitureId|"adventurer-board"|"galvik-portrait"|"cellar-table"|"cellar-forge"|"recovered-goods-chest"|"world-clock";
+  type GhostType="shelf"|"counter"|BedroomFurnitureId|"adventurer-board"|"galvik-portrait"|"cellar-table"|"cellar-forge"|"cellar-pond"|"recovered-goods-chest"|"world-clock";
   const parts:{mesh:import("@babylonjs/core/Meshes/mesh").Mesh;
     type:GhostType;direction?:boolean}[]=[];
   const previewBox=(
@@ -131,6 +131,8 @@ export function setupBlueprintHud(
   previewBox("blueprint-buyback-body",1.65,.85,1.05,0,.425,0,"recovered-goods-chest");
   previewBox("blueprint-buyback-lid",1.69,.13,1.09,0,.915,0,"recovered-goods-chest");
   previewBox("blueprint-buyback-front",.16,.12,.4,0,.12,1.2,"recovered-goods-chest",true);
+  previewBox("blueprint-pond-water",2,.08,3,0,.09,0,"cellar-pond");
+  previewBox("blueprint-pond-front",.16,.12,.4,0,.12,1.7,"cellar-pond",true);
   previewBox("blueprint-forge-base",1.25,.66,1.05,0,.33,0,"cellar-forge");
   previewBox("blueprint-forge-anvil",1.55,.28,.49,-.2,1.12,.19,"cellar-forge");
   previewBox("blueprint-forge-hearth",.95,.3,.64,0,.8,-.38,"cellar-forge");
@@ -233,6 +235,7 @@ export function setupBlueprintHud(
     if(id==="cellar-chest")return store.state.cellarChest;
     if(id==="cellar-table")return store.state.cellarTable;
     if(id==="cellar-forge")return cellarForgePose(store.state);
+    if(id==="cellar-pond")return cellarPondPose(store.state);
     if(id==="recovered-goods-chest")return buybackPose(store.state.shopLayout);
     if(id==="world-clock")return {id,...store.state.wallClock};
     if(isBedroomFurnitureId(id))return getBedroomFurniture(store.state.bedroomFurniture,id);
@@ -277,7 +280,7 @@ export function setupBlueprintHud(
       x+=offset.x;z+=offset.z;
     }
     focusMesh.position.set(x,found.focusY+
-      (found.movableId==="cellar-chest"||found.movableId==="cellar-table"||found.movableId==="cellar-forge"?CELLAR_FLOOR_Y:0),z);
+      (found.movableId==="cellar-chest"||found.movableId==="cellar-table"||found.movableId==="cellar-forge"||found.movableId==="cellar-pond"?CELLAR_FLOOR_Y:0),z);
     focusMesh.scaling.set(dimensions.width,dimensions.height,dimensions.depth);
     focusMesh.rotation.y=saved.rotation*Math.PI/2;
     focusMesh.setEnabled(true);
@@ -339,7 +342,7 @@ export function setupBlueprintHud(
       return;
     }
     draft=p;
-    ghost.position.set(p.x,p.id==="cellar-chest"||p.id==="cellar-table"||p.id==="cellar-forge"?CELLAR_FLOOR_Y:0,p.z);
+    ghost.position.set(p.x,p.id==="cellar-chest"||p.id==="cellar-table"||p.id==="cellar-forge"||p.id==="cellar-pond"?CELLAR_FLOOR_Y:0,p.z);
     ghost.rotation.y=p.rotation*Math.PI/2;
     const type:GhostType=p.id==="counter"?"counter":
       p.id==="adventurer-board"?"adventurer-board":
@@ -348,15 +351,16 @@ export function setupBlueprintHud(
       p.id==="cellar-chest"?"chest":
        p.id==="cellar-table"?"cellar-table":
         p.id==="cellar-forge"?"cellar-forge":
+         p.id==="cellar-pond"?"cellar-pond":
          p.id==="recovered-goods-chest"?"recovered-goods-chest":
        isBedroomFurnitureId(p.id)?p.id:"shelf";
     const state=store.state;
-    const inCellar=p.id==="cellar-chest"||p.id==="cellar-table"||p.id==="cellar-forge";
+    const inCellar=p.id==="cellar-chest"||p.id==="cellar-table"||p.id==="cellar-forge"||p.id==="cellar-pond";
     const staticCheck=validator.evaluate(p,state.shopLayout,
       inCellar?state.cellarRoom:state.shopRoom,
       performance.now(),immediate,
       p.id==="adventurer-board"||p.id==="galvik-portrait"||p.id==="world-clock"?
-        state.wallClock:inCellar?JSON.stringify([state.cellarChest,state.cellarTable,state.cellarForge]):state.bedroomFurniture);
+        state.wallClock:inCellar?JSON.stringify([state.cellarChest,state.cellarTable,state.cellarForge,state.cellarPond]):state.bedroomFurniture);
     const occupied=occupiedBy(p);
     const isChecking=!staticCheck.ready&&!occupied;
     reason=occupied??(staticCheck.ready
@@ -441,7 +445,7 @@ export function setupBlueprintHud(
     if(occupied){updateStatus(occupied,false);return;}
     const result=store.placeFurniture(draft);
     if(result==="Counter placement saved."||result==="Shelf placement saved."||
-       result==="Cellar chest placed."||result==="Galvik's Table placed."||result==="Cellar forge placed."||result==="Recovered Goods Chest placed."||
+       result==="Cellar chest placed."||result==="Galvik's Table placed."||result==="Cellar forge placed."||result==="Fishing pond placed."||result==="Recovered Goods Chest placed."||
        result==="Bedroom furniture placed."||result==="Adventurer board placed."||
        result==="World clock mounted."||
        result==="Portrait hung."){

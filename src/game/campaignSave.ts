@@ -4,8 +4,8 @@ import { BASE_ROOM_HALF_EXTENT, isValidShopRoomGeometry } from "./shopRoomGeomet
 import {heroLevel,heroProgression} from "./heroProgression.ts";
 import {livePartyBossCheckpointProblem,partyBossReplayProblem}
   from "./livePartyBossSave.ts";
-import {isValidCellarRoom,cellarChestProblem,cellarTableProblem,cellarForgeProblem,
-  type CellarChestPlacement,type CellarTablePlacement,type CellarForgePlacement} from "./cellarRoom.ts";
+import {isValidCellarRoom,cellarChestProblem,cellarTableProblem,cellarForgeProblem,cellarPondProblem,
+  type CellarChestPlacement,type CellarTablePlacement,type CellarForgePlacement,type CellarPondPlacement} from "./cellarRoom.ts";
 import {dungeonBuybackPrice,usedGearPrice} from "./dungeonBuyback.ts";
 import {surveyorPlanSource,SURVEYOR_PLAN_PRICE} from "./dungeonDiscovery.ts";
 import { ECONOMY, ITEMS,createEmptyShelfSlots,SHELF_GOODS,reservedBagUnits } from "./economy.ts";
@@ -961,7 +961,7 @@ function validateState(value: unknown): asserts value is GameState {
     "dungeonWorlds", "shopLayout", "shopCarts", "shopDebts",
     "shopRoom","bedroomFurniture","rosterBoard","wallClock",
     "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","buybackChestOpen","surveyorPlan","fallenHeroes",
-  ], ["wallPortrait","dungeonParties","cellarForge"]);
+  ], ["wallPortrait","dungeonParties","cellarForge","cellarPond"]);
   const room=state.shopRoom;
   if (!isValidShopRoomGeometry(room))
     fail("payload.shopRoom", "has invalid excavation geometry");
@@ -974,6 +974,14 @@ function validateState(value: unknown): asserts value is GameState {
     forge={id:"cellar-forge",x:validNumber(raw.x,"payload.cellarForge.x",-14,14),
       z:validNumber(raw.z,"payload.cellarForge.z",-41,-13),
       rotation:integer(raw.rotation,"payload.cellarForge.rotation",0,3) as 0|1|2|3};
+  }
+  let pond:CellarPondPlacement|undefined;
+  if(state.cellarPond!==undefined){
+    const raw=object(state.cellarPond,"payload.cellarPond",["id","x","z","rotation"]);
+    if(raw.id!=="cellar-pond")fail("payload.cellarPond.id","is invalid");
+    pond={id:"cellar-pond",x:validNumber(raw.x,"payload.cellarPond.x",-14,14),
+      z:validNumber(raw.z,"payload.cellarPond.z",-41,-13),
+      rotation:integer(raw.rotation,"payload.cellarPond.rotation",0,3) as 0|1|2|3};
   }
   integer(state.cellarFishCaught,"payload.cellarFishCaught",0,1000000);
   if(typeof state.buybackChestOpen!=="boolean")fail("payload.buybackChestOpen","must be a boolean");
@@ -989,7 +997,7 @@ function validateState(value: unknown): asserts value is GameState {
       z:validNumber(raw.z,"payload.cellarChest.z",-41,-13),
       rotation:integer(raw.rotation,"payload.cellarChest.rotation",0,3) as 0|1|2|3,
     };
-    const problem=cellarChestProblem(chest,state.cellarRoom,forge);
+    const problem=cellarChestProblem(chest,state.cellarRoom,forge,pond);
     if(problem)fail("payload.cellarChest",problem);
   }
   {
@@ -1003,13 +1011,18 @@ function validateState(value: unknown): asserts value is GameState {
     };
     // The cellar chest was strictly parsed and validated immediately above.
     const problem=cellarTableProblem(table,state.cellarRoom,
-      state.cellarChest as CellarChestPlacement,forge);
+      state.cellarChest as CellarChestPlacement,forge,pond);
     if(problem)fail("payload.cellarTable",problem);
   }
   if(forge){
     const problem=cellarForgeProblem(forge,state.cellarRoom,
-      state.cellarChest as CellarChestPlacement,state.cellarTable as CellarTablePlacement);
+      state.cellarChest as CellarChestPlacement,state.cellarTable as CellarTablePlacement,pond);
     if(problem)fail("payload.cellarForge",problem);
+  }
+  if(pond){
+    const problem=cellarPondProblem(pond,state.cellarRoom,state.cellarChest as CellarChestPlacement,
+      state.cellarTable as CellarTablePlacement,forge);
+    if(problem)fail("payload.cellarPond",problem);
   }
   const day = integer(state.day, "payload.day", 1, MAX_WORLD_DAY);
   const clock=object(state.worldClock,"payload.worldClock",["tick","nextSequence","pending"]);

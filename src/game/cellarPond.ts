@@ -1,13 +1,10 @@
 import type {CellarRoom} from "./cellarRoom.ts";
-import {CELLAR_ORIGIN_Z} from "./cellarRoom.ts";
+import {CELLAR_ORIGIN_Z,POND_BASIN_CELLS} from "./cellarRoom.ts";
 import type {RoomCell} from "./shopRoomGeometry.ts";
 
 /** The pond is not a separate building action. Galvik reveals its basin by
  * mining a connected six-cell pocket with the existing U excavation tool. */
-export const POND_CELLS:readonly RoomCell[]=[
-  {x:-8,z:-1},{x:-8,z:0},{x:-8,z:1},
-  {x:-9,z:-1},{x:-9,z:0},{x:-9,z:1},
-] as const;
+export const POND_CELLS=POND_BASIN_CELLS;
 export const isPondBasinCell=(cell:RoomCell):boolean=>
   POND_CELLS.some(c=>c.x===cell.x&&c.z===cell.z);
 export const POND_CENTER={x:-8.5,z:CELLAR_ORIGIN_Z} as const;

@@ -5,7 +5,8 @@ import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import type {Scene} from "@babylonjs/core/scene";
 import type {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
 import {CELLAR_FLOOR_Y} from "./cellarRoom.ts";
-import {POND_CENTER} from "./cellarPond.ts";
+import {DEFAULT_CELLAR_POND,type CellarPondPlacement} from "./cellarRoom.ts";
+import {turnShopOffset} from "./furnitureRegistry.ts";
 import {fishPullAgainst,fishPullOnWater,keepFishInsidePond,
   type ScreenPull,type WorldPull} from "./fishingPullPresentation.ts";
 
@@ -16,9 +17,10 @@ const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
 
 /** Diegetic hooked fish. This ONLY animates committed fishing target directions
  * from the existing HUD. No extra fish rolls, input scoring, time or rewards. */
-export function setupFishingFishVisuals(scene:Scene,camera:UniversalCamera){
+export function setupFishingFishVisuals(scene:Scene,camera:UniversalCamera,getPond:()=>CellarPondPlacement=()=>DEFAULT_CELLAR_POND){
+  let pond=getPond();
   const fish=new TransformNode("fishing-hooked-shadow-root",scene);
-  fish.position.set(POND_CENTER.x,WATER_Y+.026,POND_CENTER.z);
+  fish.position.set(pond.x,WATER_Y+.026,pond.z);
   const ink=new StandardMaterial("fishing-fish-ink",scene);
   ink.disableLighting=true;
   ink.diffuseColor=new Color3(.018,.050,.055);
@@ -64,7 +66,7 @@ export function setupFishingFishVisuals(scene:Scene,camera:UniversalCamera){
   const wake=MeshBuilder.CreateTorus("fishing-hooked-wake",{
     diameter:.44,thickness:.023,tessellation:28,
   },scene);
-  wake.position.set(POND_CENTER.x,WATER_Y+.061,POND_CENTER.z);
+  wake.position.set(pond.x,WATER_Y+.061,pond.z);
   wake.material=waterGlint;wake.isPickable=false;
   wake.checkCollisions=false;
 
@@ -90,8 +92,9 @@ export function setupFishingFishVisuals(scene:Scene,camera:UniversalCamera){
     const world=fishPullOnWater(camera.rotation.y-appliedYaw,pull);
     // The fish darts across the pool in the OPPOSITE screen direction to
     // the gold flick target. All visible tug cues share this exact vector.
-    destination=keepFishInsidePond(world.x*.78,world.z*.78);
-    fishHeading=Math.atan2(world.x,world.z);
+    const local=turnShopOffset(world.x,world.z,((4-pond.rotation)%4) as 0|1|2|3);
+    destination=keepFishInsidePond(local.x*.78,local.z*.78);
+    fishHeading=Math.atan2(local.x,local.z);
     fish.metadata={fishPullX:pull.x,fishPullY:pull.y,
       worldPullX:world.x,worldPullZ:world.z};
   };
@@ -107,9 +110,9 @@ export function setupFishingFishVisuals(scene:Scene,camera:UniversalCamera){
       const wobble=pulling?Math.sin(time*19)*.055:Math.sin(time*7)*.015;
       const x=clamp(travel.x+Math.cos(fishHeading)*wobble,-.66,.66);
       const z=clamp(travel.z-Math.sin(fishHeading)*wobble,-1.06,1.06);
-      fish.position.set(POND_CENTER.x+x,WATER_Y+.026,
-        POND_CENTER.z+z);
-      fish.rotation.y=follow(fish.rotation.y,fishHeading,dt,10);
+      const world=turnShopOffset(x,z,pond.rotation);
+      fish.position.set(pond.x+world.x,WATER_Y+.026,pond.z+world.z);
+      fish.rotation.y=follow(fish.rotation.y,fishHeading+pond.rotation*Math.PI/2,dt,10);
       tailPhase+=dt*(pulling?24:13);
       tail.rotation.y=Math.sin(tailPhase)*(.22+Math.min(1,tension)*.28);
       wake.position.set(fish.position.x,WATER_Y+.059,fish.position.z);
@@ -145,6 +148,7 @@ export function setupFishingFishVisuals(scene:Scene,camera:UniversalCamera){
   return {
     setActive(value:boolean){
       cast=false;pulling=false;
+      if(value)pond=getPond();
       if(!value){
         // Detach our spring before the existing rod controller restores the
         // original camera view. Never leave an accumulated camera drift.
@@ -206,7 +210,7 @@ export function setupFishingFishVisuals(scene:Scene,camera:UniversalCamera){
     },
     update,
     get bobberOffset():WorldPull{
-      return {x:visible?travel.x*.67:0,z:visible?travel.z*.67:0};
+      return turnShopOffset(visible?travel.x*.67:0,visible?travel.z*.67:0,pond.rotation);
     },
     get lineTension(){return tension;},
     get isHooked(){return visible;},

@@ -5,6 +5,21 @@ import {furnitureBounds,furnitureBoundsOverlap,turnShopOffset,type FurnitureBoun
 export const CELLAR_ORIGIN_Z=-27;
 export const CELLAR_FLOOR_Y=-4.4;
 export const CELLAR_ENTRY_X=-.85;
+export interface CellarPondPlacement{
+  readonly id:"cellar-pond";readonly x:number;readonly z:number;readonly rotation:0|1|2|3;
+}
+export const DEFAULT_CELLAR_POND:CellarPondPlacement={id:"cellar-pond",x:-8.5,z:CELLAR_ORIGIN_Z,rotation:0};
+export const cellarPondPose=(state:{readonly cellarPond?:CellarPondPlacement})=>state.cellarPond??DEFAULT_CELLAR_POND;
+export const POND_BASIN_CELLS:readonly RoomCell[]=[
+  {x:-8,z:-1},{x:-8,z:0},{x:-8,z:1},{x:-9,z:-1},{x:-9,z:0},{x:-9,z:1},
+];
+export function cellarPondBounds(p:CellarPondPlacement=DEFAULT_CELLAR_POND):FurnitureBounds{
+  return furnitureBounds(p);
+}
+function pondPlacementProblem(b:FurnitureBounds,pond?:CellarPondPlacement):string|null{
+  return furnitureBoundsOverlap(b,cellarPondBounds(pond),.12)
+    ?"Keep the underground pond basin clear.":null;
+}
 
 /** One unique physical workshop; the default pose is used until moved. */
 export interface CellarForgePlacement{
@@ -59,7 +74,7 @@ export const DEFAULT_CELLAR_CHEST:CellarChestPlacement={
   id:CELLAR_CHEST_ID,x:3,z:CELLAR_ORIGIN_Z,rotation:0,
 };
 export function cellarChestProblem(
-  chest:CellarChestPlacement,room:CellarRoom,forge?:CellarForgePlacement,
+  chest:CellarChestPlacement,room:CellarRoom,forge?:CellarForgePlacement,pond?:CellarPondPlacement,
 ):string|null{
   if(!chest||chest.id!==CELLAR_CHEST_ID||
     !Number.isFinite(chest.x)||!Number.isFinite(chest.z)||
@@ -81,7 +96,7 @@ export function cellarChestProblem(
   // Keep the stair mouth clear: physical walking, not teleportation.
   if(b.minX<.4&&b.maxX>-2.1&&b.maxZ>-21.0)
     return "Keep the cellar staircase landing clear.";
-  return forgePlacementProblem(b,forge);
+  return forgePlacementProblem(b,forge)??pondPlacementProblem(b,pond);
 }
 
 /** One saved, freely relocatable Tripo furniture item using the existing cellar
@@ -98,7 +113,7 @@ export const DEFAULT_CELLAR_TABLE:CellarTablePlacement={
   id:CELLAR_TABLE_ID,x:0,z:CELLAR_ORIGIN_Z-6,rotation:0,
 };
 export function cellarTableProblem(
-  table:CellarTablePlacement,room:CellarRoom,chest?:CellarChestPlacement,forge?:CellarForgePlacement,
+  table:CellarTablePlacement,room:CellarRoom,chest?:CellarChestPlacement,forge?:CellarForgePlacement,pond?:CellarPondPlacement,
 ):string|null{
   if(!table||table.id!==CELLAR_TABLE_ID||
     !Number.isFinite(table.x)||!Number.isFinite(table.z)||
@@ -121,12 +136,12 @@ export function cellarTableProblem(
     return "Keep the cellar staircase landing clear.";
   if(chest&&furnitureBoundsOverlap(b,furnitureBounds(chest),.12))
     return "Galvik's Table would overlap the cellar chest.";
-  return forgePlacementProblem(b,forge);
+  return forgePlacementProblem(b,forge)??pondPlacementProblem(b,pond);
 }
 
 /** Verify the complete rotated footprint AND its reserved working approach. */
 export function cellarForgeProblem(forge:CellarForgePlacement,room:CellarRoom,
-  chest:CellarChestPlacement,table:CellarTablePlacement):string|null{
+  chest:CellarChestPlacement,table:CellarTablePlacement,pond?:CellarPondPlacement):string|null{
   if(!forge||forge.id!=="cellar-forge"||!Number.isFinite(forge.x)||!Number.isFinite(forge.z)||
     !Number.isInteger(forge.rotation)||forge.rotation<0||forge.rotation>3||
     !Number.isSafeInteger(forge.x*4)||!Number.isSafeInteger(forge.z*4))
@@ -144,10 +159,36 @@ export function cellarForgeProblem(forge:CellarForgePlacement,room:CellarRoom,
   if(b.minX<.4&&b.maxX>-2.1&&b.maxZ>-21)
     return "Keep the cellar staircase landing clear.";
   // The natural pond basin is reserved even before its excavation.
-  if(furnitureBoundsOverlap(b,{minX:-9.5,maxX:-7.5,minZ:CELLAR_ORIGIN_Z-1.5,maxZ:CELLAR_ORIGIN_Z+1.5},.15))
+  if(pondPlacementProblem(b,pond))
     return "Keep the underground pond basin clear.";
   if(furnitureBoundsOverlap(b,furnitureBounds(chest),.12)||
     furnitureBoundsOverlap(b,furnitureBounds(table),.12))
     return "Keep the cellar forge and its working approach clear of furniture.";
+  return null;
+}
+
+/** The excavated spring unlocks the one pond; moving it does not create
+ * another fishing source or change the excavation record. */
+export function cellarPondProblem(pond:CellarPondPlacement,room:CellarRoom,
+  chest:CellarChestPlacement,table:CellarTablePlacement,forge?:CellarForgePlacement):string|null{
+  if(!pond||pond.id!=="cellar-pond"||!Number.isSafeInteger(pond.x*4)||
+    !Number.isSafeInteger(pond.z*4)||!Number.isInteger(pond.rotation)||
+    pond.rotation<0||pond.rotation>3)return "Invalid cellar pond placement.";
+  if(!POND_BASIN_CELLS.every(c=>room.excavatedCells.includes(c.x+","+c.z)))
+    return "Excavate the entire pond basin first.";
+  const b=cellarPondBounds(pond);
+  if(b.minX< -14||b.maxX>14||b.minZ< -34.3||b.maxZ> -19.7)
+    return "Keep the pond inside the cellar.";
+  for(let x=b.minX+.02;x<=b.maxX-.02;x+=.25)
+    for(let z=b.minZ+.02;z<=b.maxZ-.02;z+=.25)
+      if(!isCellarFloor(room,x,z))return "Excavate floor beneath the entire pond.";
+  for(const x of [b.minX+.02,b.maxX-.02])
+    for(const z of [b.minZ+.02,b.maxZ-.02])
+      if(!isCellarFloor(room,x,z))return "Excavate floor beneath the entire pond.";
+  if(b.minX<.4&&b.maxX>-2.1&&b.maxZ>-21)
+    return "Keep the cellar staircase landing clear.";
+  if(forgePlacementProblem(b,forge)||furnitureBoundsOverlap(b,furnitureBounds(chest),.12)||
+    furnitureBoundsOverlap(b,furnitureBounds(table),.12))
+    return "Keep the pond clear of the forge and other furniture.";
   return null;
 }

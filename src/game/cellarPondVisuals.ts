@@ -5,14 +5,15 @@ import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import type {Scene} from "@babylonjs/core/scene";
 import type {Mesh} from "@babylonjs/core/Meshes/mesh";
 import type {GameStore} from "./gameStore.ts";
-import {CELLAR_FLOOR_Y} from "./cellarRoom.ts";
-import {POND_CENTER,POND_WIDTH,POND_LENGTH,isCellarPondUncovered} from "./cellarPond.ts";
+import {CELLAR_FLOOR_Y,cellarPondPose} from "./cellarRoom.ts";
+import {POND_WIDTH,POND_LENGTH,isCellarPondUncovered} from "./cellarPond.ts";
 
 /** The pool is a visible reward for mining its actual stone basin. It is
  * attached to the original shop scene and never has a separate clock. */
 export function setupCellarPondVisuals(scene:Scene,store:GameStore):Mesh{
   const root=new TransformNode("cellar-pond-root",scene);
-  root.position.set(POND_CENTER.x,CELLAR_FLOOR_Y,POND_CENTER.z);
+  let pose=cellarPondPose(store.state);
+  root.position.set(pose.x,CELLAR_FLOOR_Y,pose.z);root.rotation.y=pose.rotation*Math.PI/2;
   const water=MeshBuilder.CreateGround("cellar-pond-water",
     {width:POND_WIDTH,height:POND_LENGTH,subdivisions:4},scene);
   water.parent=root;water.position.y=.09;
@@ -45,6 +46,8 @@ export function setupCellarPondVisuals(scene:Scene,store:GameStore):Mesh{
   ripple.checkCollisions=false;
   let shown:boolean|null=null;
   const sync=()=>{
+    const next=cellarPondPose(store.state);
+    if(next!==pose){pose=next;root.position.set(pose.x,CELLAR_FLOOR_Y,pose.z);root.rotation.y=pose.rotation*Math.PI/2;}
     const active=isCellarPondUncovered(store.state.cellarRoom);
     if(active===shown)return;
     shown=active;root.setEnabled(active);
