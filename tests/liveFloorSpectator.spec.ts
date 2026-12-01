@@ -229,7 +229,7 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   await portrait.click();
   const globalCard=page.locator("#world-hero-card");
   await expect(globalCard).toBeVisible();
-  await expect(globalCard).toContainText("Coal");
+  await expect(globalCard.locator(".hero-card-item[aria-label='Coal ×2']")).toHaveCount(1);
   await expect(portrait).toHaveAttribute("aria-pressed","true");
   await expect(page.locator("#dungeon-hero-detail")).toBeHidden();
   const stripFocus=await mapFocus();
