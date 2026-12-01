@@ -61,7 +61,7 @@ export function buildWorld(scene: Scene): WorldInteractable[] {
   }
   // The old central light hung in the open bedroom doorway.
   createWallTorch(scene,{light:"torch-2",flame:"torch-flame-2",bracket:"torch-bracket-2",
-    wallX:-3.5,wallZ:-6.8,flameY:2.9,inwardX:0,inwardZ:1,intensity:1.25,range:9});
+    wallX:-3.5,wallZ:-6.655,flameY:2.9,inwardX:0,inwardZ:1,intensity:1.25,range:9});
 
   const rock = new Color3(0.2, 0.18, 0.16);
   const floor = box(scene, "stone-floor", { width: 15, height: 0.4, depth: 25 }, new Vector3(0, -0.2, 0), new Color3(0.25, 0.22, 0.18), true, surfaces.floor);
