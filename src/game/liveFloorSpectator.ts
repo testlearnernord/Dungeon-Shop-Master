@@ -116,7 +116,7 @@ export function selectLiveFloorSpectatorFrame(
           member.floor===floor&&member.status==="exploring"&&
           (progress.get(member.id)?.x??NaN)===site.x&&
           (progress.get(member.id)?.z??NaN)===site.z):[hero];
-      const group=returning?[hero]:gathered;
+      const group=returning||!gathered.length?[hero]:gathered;
       const memory=recentDungeonThreat(group.map(member=>state.liveDungeon.plans.find(p=>
         p.heroId===member.id&&p.floor===floor)?.threatMemory),state.worldClock.tick);
       const supportRoster=state.adventurers.filter(h=>h.id===hero.id||
@@ -140,9 +140,11 @@ export function selectLiveFloorSpectatorFrame(
           ?dungeonDownStair(tacticalLayout):undefined);
       const resourceTarget=!target&&world&&site&&tacticalLayout&&resource
         ?selectKnownResourceSite(tacticalLayout,site,world,resource,group):null;
+      const supportRequests=new Set(memory?supportRoster.filter(h=>recentDungeonThreat(
+        [state.liveDungeon.plans.find(p=>p.heroId===h.id&&p.floor===floor)?.threatMemory],state.worldClock.tick)?.monsterId===memory.monsterId).map(h=>h.id):[]);
       const remembered=!threat&&world&&site&&!fight&&returning?.phase!=="portal"&&tacticalLayout
         ?chooseRememberedThreatReaction(tacticalLayout,world,group,memory,
-          target||chest||resourceTarget||undefined,returning?.phase==="backtrack",supportRoster):null;
+          target||chest||resourceTarget||undefined,returning?.phase==="backtrack",supportRoster,supportRequests):null;
       return [{
         id:hero.id,name:hero.name,role:hero.role,equipment:hero.equipment,
         level:hero.level,stats:hero.stats,traits:hero.traits,

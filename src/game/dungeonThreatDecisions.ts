@@ -174,46 +174,49 @@ export function willingToSeekOrdinarySupport(hero:AdventurerState):boolean{
 export function chooseOrdinarySupport(
   layout:DungeonLayout,world:SpatialDungeonWorld,hero:AdventurerState,
   roster:readonly AdventurerState[],danger:DungeonPoint,
-  visible:readonly DungeonMonsterState[],
+  visible:readonly DungeonMonsterState[],sharedRequests:ReadonlySet<string>=new Set(),
 ):{peerId:string;step:DungeonPoint|null}|null{
   if(!willingToSeekOrdinarySupport(hero))return null;
   const at=world.heroes.find(p=>p.heroId===hero.id);
   if(!at)return null;
   const sight=dungeonCurrentSight(layout,at);
-  const known=[...new Set([...at.visited,...sight])];
   const exposure=(p:DungeonPoint)=>visible.filter(m=>hasDungeonLineOfSight(layout,p,m,MONSTER_SIGHT_RADIUS)).length;
-  const gap=(p:DungeonPoint)=>distance(p,danger);
+  const gap=(p:DungeonPoint)=>Math.min(distance(p,danger),...visible.map(m=>distance(p,m)));
   const dangerZone=dungeonCurrentSight(layout,danger,MONSTER_SIGHT_RADIUS);
-  const avoided=new Set<number>(visible.map(m=>cell(layout,m)));
-  // Never move closer to an observed pursuer, nor enter the remembered
-  // exposure zone from cover merely because a potential ally is there.
-  for(const id of known){
-    const p={x:id%layout.width,z:Math.floor(id/layout.width)};
-    if(visible.length?
-      exposure(p)>exposure(at)||exposure(p)===exposure(at)&&gap(p)<gap(at):
-      dangerZone.has(id)&&(!dangerZone.has(cell(layout,at))||gap(p)<gap(at)))
-      avoided.add(id);
-  }
+  const safeStep=(from:typeof at,to:DungeonPoint,personal:boolean)=>{
+    const known=[...new Set([...(personal?from.visited:[]),...dungeonCurrentSight(layout,from)])];
+    const avoided=new Set<number>(visible.map(m=>cell(layout,m)));
+    for(const id of known){
+      const p={x:id%layout.width,z:Math.floor(id/layout.width)};
+      if(visible.length?
+        exposure(p)>exposure(from)||exposure(p)===exposure(from)&&gap(p)<gap(from):
+        dangerZone.has(id)&&(!dangerZone.has(cell(layout,from))||gap(p)<gap(from)))
+        avoided.add(id);
+    }
+    return chooseKnownRouteStep(layout,{...from,visited:known},to,avoided);
+  };
   const peers=roster.flatMap(peer=>{
     if(peer.id===hero.id||peer.floor!==layout.floor||peer.status!=="exploring"||
-      !willingToSeekOrdinarySupport(peer)||peer.health/heroProgression(peer).maxHealth<.45)return [];
+      !willingToSeekOrdinarySupport(peer)||needsSupportRetreat(peer))return [];
     const point=world.heroes.find(p=>p.heroId===peer.id);
-    if(!point||!sight.has(cell(layout,point))||avoided.has(cell(layout,point)))return [];
-    const together=same(at,point);
-    const step=together?null:chooseKnownRouteStep(layout,{...at,visited:known},point,avoided);
-    if(!together&&!step)return [];
-    return [{peer,point,step}];
+    if(!point||!sight.has(cell(layout,point)))return [];
+    if(same(at,point))return [{peer,point,step:null}];
+    const outgoing=safeStep(at,point,true);
+    // A companion in cover can wait for an approaching explorer. Infer
+    // this only from reciprocal sight of the threat or a local support
+    // invitation; never route through the peer's private unexplored map.
+    const sharedThreat=visible.some(m=>hasDungeonLineOfSight(layout,point,m,MONSTER_SIGHT_RADIUS)&&
+      !canSoloChallengeVisiblePack(peer,layout,m))||sharedRequests.has(peer.id);
+    const incoming=sharedThreat?safeStep(point,at,false):null;
+    if(!outgoing&&!incoming)return [];
+    const wait=!!incoming&&(!outgoing||gap(at)>gap(point)||
+      gap(at)===gap(point)&&hero.id.localeCompare(peer.id)>0);
+    return [{peer,point,step:wait?null:outgoing}];
   }).sort((a,b)=>distance(at,a.point)-distance(at,b.point)||
     Number(a.peer.role===hero.role)-Number(b.peer.role===hero.role)||
     a.peer.id.localeCompare(b.peer.id));
   const target=peers[0];if(!target)return null;
-  const sharedThreat=visible.some(m=>hasDungeonLineOfSight(layout,target.point,m,MONSTER_SIGHT_RADIUS)&&
-    !canSoloChallengeVisiblePack(target.peer,layout,m));
-  // The farther-from-danger peer waits if its threatened counterpart
-  // can approach. Do not ask the exposed hero to wait for a rescue.
-  const wait=sharedThreat&&gap(at)>=gap(target.point)&&
-    (gap(at)>gap(target.point)||hero.id.localeCompare(target.peer.id)>0);
-  return {peerId:target.peer.id,step:wait?null:target.step};
+  return {peerId:target.peer.id,step:target.step};
 }
 
 /** Pursue a visible target along a genuinely known or currently observed
@@ -276,7 +279,16 @@ export function chooseDungeonThreatReaction(
   }
   // An idle contact which we do not wish to hunt is not automatically
   // a pursuer. Preserve ordinary exploration and return decisions.
-  if(!threat)return null;
+  if(!threat){
+    // Visible unfavorable contacts can motivate mutual support even when
+    // the Ghoul has not selected this particular explorer as its target.
+    if(!mustRetreat&&!resource&&group.length===1){
+      const danger=ordered.find(m=>!canSoloChallengeVisiblePack(leader,layout,m));
+      const support=danger&&chooseOrdinarySupport(layout,world,leader,roster,danger,contacts);
+      if(danger&&support)return {action:"SEEKING_SUPPORT",monsterId:danger.id,step:support.step};
+    }
+    return null;
+  }
   const monster=threat;
   const neighbors=dungeonNeighbors(layout,at).sort(compare);
   if(!neighbors.length)return {action:"WAITING_FOR_SAFETY",monsterId:monster.id,step:null};
@@ -330,7 +342,7 @@ function needsSupportRetreat(hero:AdventurerState):boolean{
 export function chooseRememberedThreatReaction(
   layout:DungeonLayout,world:SpatialDungeonWorld,group:readonly AdventurerState[],
   memory:DungeonThreatMemory|undefined,target:DungeonPoint|undefined,returning=false,
-  roster:readonly AdventurerState[]=group,
+  roster:readonly AdventurerState[]=group,sharedRequests:ReadonlySet<string>=new Set(),
 ):RememberedThreatReaction|null{
   if(!memory||!group.length)return null;
   const progress=group.map(h=>getSpatialDungeonProgress(world,h.id,layout));
@@ -347,7 +359,7 @@ export function chooseRememberedThreatReaction(
       homeX:memory.x,homeZ:memory.z,siteCycle:0,mode:"IDLE",
       lastMoveTick:0,nextDecisionTick:0}]))return null;
   if(!returning&&group.length===1&&!needsSupportRetreat(group[0])){
-    const support=chooseOrdinarySupport(layout,world,group[0],roster,memory,[]);
+    const support=chooseOrdinarySupport(layout,world,group[0],roster,memory,[],sharedRequests);
     if(support)return {action:"SEEKING_SUPPORT",monsterId:memory.monsterId,
       step:support.step,retreatUp:false};
   }

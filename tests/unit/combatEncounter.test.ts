@@ -124,9 +124,10 @@ test("combat feedback identifies only actually consumed herbs, not later innate 
 import {createGameState} from "../../src/game/gameState.ts";
 import {generateExpeditionLayout,dungeonNeighbors} from "../../src/game/dungeonLayout.ts";
 import {advanceDungeonMonsterWorld} from "../../src/game/dungeonMonsterWorld.ts";
-import {emptySpatialDungeonWorld,prepareSpatialDungeonCombat} from "../../src/game/spatialDungeonExploration.ts";
+import {emptySpatialDungeonWorld,prepareSpatialDungeonCombat,chooseDungeonTravelStep} from "../../src/game/spatialDungeonExploration.ts";
+import {selectKnownResourceSite} from "../../src/game/dungeonDecisions.ts";
 import {observedGhoulPackSize,campaignSeedForGhoulSite,ghoulSiteCombatProfile} from "../../src/game/ghoulPack.ts";
-import {canGroupChallengeVisiblePacks,canSoloChallengeVisiblePack} from "../../src/game/dungeonThreatDecisions.ts";
+import {canGroupChallengeVisiblePacks,canSoloChallengeVisiblePack,chooseOrdinarySupport,chooseRememberedThreatReaction} from "../../src/game/dungeonThreatDecisions.ts";
 import {heroProgression} from "../../src/game/heroProgression.ts";
 test("novice group readiness and spectator pack data share the real site generation",()=>{
   const seed=7351,layout=generateExpeditionLayout(seed,1);
@@ -146,4 +147,40 @@ test("novice group readiness and spectator pack data share the real site generat
   const enemy=actual.options.actors.find(a=>a.team==="monsters")!;
   assert.equal(enemy.maxHp,ghoulSiteCombatProfile(layout,source,monster.siteCycle).maxHp);
   assert.equal(enemy.damage,ghoulSiteCombatProfile(layout,source,monster.siteCycle).damage);
+});
+
+test("visible chest is an actual route goal before walking it; hidden or guarded loot is not free",()=>{
+  const base=generateExpeditionLayout(7351,1);
+  const width=9,height=7;
+  const tiles=Array.from({length:width*height},(_,i)=>i>=width+1&&i<=width+7?"corridor" as const:"wall" as const);
+  const chest={id:"visible-chest",x:5,z:1,kind:"treasure" as const,subtype:"chest"};
+  const hidden={...chest,id:"hidden",x:5,z:4};
+  const layout={...base,width,height,tiles,features:[chest,hidden],rooms:[],entrance:{x:1,z:1}};
+  const h=createGameState(7351).adventurers[0];
+  const hero={...h,floor:1 as const,status:"exploring" as const,
+    equipment:{weapon:null,armor:null},traits:{positive:"generous" as const,neutral:"quiet" as const,negative:"stubborn" as const}};
+  const progress={heroId:hero.id,x:2,z:1,visited:[width+2]};
+  const world={...emptySpatialDungeonWorld(),heroes:[progress],monsters:[]};
+  const goal=selectKnownResourceSite(layout,progress,world,"treasure",[hero]);
+  assert.equal(goal?.id,chest.id);
+  assert.deepEqual(chooseDungeonTravelStep(layout,[progress],new Set(),{routeToResource:goal!}),{x:3,z:1});
+  assert.equal(selectKnownResourceSite(layout,progress,{...world,resolvedFeatureIds:[chest.id]},"treasure",[hero]),null);
+  const guard={id:"guard",x:6,z:1,homeX:6,homeZ:1,siteCycle:0,mode:"IDLE" as const,lastMoveTick:0,nextDecisionTick:0};
+  assert.equal(selectKnownResourceSite(layout,progress,{...world,monsters:[guard]},"treasure",[hero]),null);
+});
+test("support meets safely rather than swapping tiles; visible empty memory clears",()=>{
+  const base=generateExpeditionLayout(7351,1);
+  const width=9,height=7;
+  const tiles=Array.from({length:width*height},(_,i)=>i>=width+1&&i<=width+7?"corridor" as const:"wall" as const);
+  const layout={...base,width,height,tiles,features:[],rooms:[],entrance:{x:1,z:1}};
+  const heroes=createGameState(7351).adventurers.slice(0,2).map(h=>({...h,floor:1 as const,status:"exploring" as const,
+    health:heroProgression(h).maxHealth,equipment:{weapon:null,armor:null},
+    traits:{positive:"generous" as const,neutral:"quiet" as const,negative:"stubborn" as const}}));
+  const monster={id:"ghoul",x:1,z:1,homeX:1,homeZ:1,siteCycle:0,mode:"CHASING" as const,lastMoveTick:0,nextDecisionTick:0,targetHeroId:heroes[0].id};
+  const positions=heroes.map((h,i)=>({heroId:h.id,x:3+i,z:1,visited:[width+3+i]}));
+  const world={...emptySpatialDungeonWorld(),heroes:positions,monsters:[monster]};
+  assert.deepEqual(chooseOrdinarySupport(layout,world,heroes[0],heroes,monster,[monster]),{peerId:heroes[1].id,step:{x:4,z:1}});
+  assert.deepEqual(chooseOrdinarySupport(layout,world,heroes[1],heroes,monster,[monster]),{peerId:heroes[0].id,step:null});
+  const memory={monsterId:monster.id,x:1,z:1,seenTick:50};
+  assert.equal(chooseRememberedThreatReaction(layout,{...world,monsters:[]},[heroes[0]],memory,undefined),null);
 });

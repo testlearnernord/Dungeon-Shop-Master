@@ -588,7 +588,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const canLoot=!homeward&&!directed&&readyGroup.every(h=>!needsHealthResupply(h))&&
       !isBossExpeditionCandidate(hero);
     const chest=canLoot?selectKnownResourceSite(layout,known,world,"treasure",readyGroup):null;
-    const candidate=chest??(resourceKind&&!homeward&&!directed?
+    const candidate=chest??(resourceKind==="monster"&&!homeward&&!directed?
       selectKnownResourceSite(layout,known,world,resourceKind,readyGroup):null);
     const resourceTarget=candidate&&!blocked.has(candidate.id)?candidate:null;
     // A visible real pursuer may change ONE scheduled map step. This pure
@@ -629,8 +629,10 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const seen=threat&&threat.action!=="PREPARING_TO_FIGHT"
       ?world.monsters?.find(m=>m.id===threat.monsterId):undefined;
     const memory=seen?{monsterId:seen.id,x:seen.x,z:seen.z,seenTick:tick}:oldMemory;
+    const supportRequests=new Set(memory?supportRoster.filter(h=>
+      recentDungeonThreat([plans.get(h.id)?.threatMemory],tick)?.monsterId===memory.monsterId).map(h=>h.id):[]);
     const remembered=!threat?chooseRememberedThreatReaction(layout,world,readyGroup,memory,
-      directed??rally??resourceTarget??undefined,!!homeward,supportRoster):null;
+      directed??rally??resourceTarget??undefined,!!homeward,supportRoster,supportRequests):null;
     const tactical=threat?threat.step:remembered?remembered.step:rendezvous?.step;
     let result=advanceSpatialDungeonPartyStep(readyGroup,world,state.seed,day,occupied,
       {deferCombat:true,deferReturn:true,returnToEntrance:!!homeward,

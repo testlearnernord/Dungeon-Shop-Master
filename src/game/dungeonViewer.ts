@@ -138,6 +138,7 @@ export class DungeonViewer {
   private heroLocatorSignature="";
   private readonly heroStrip=document.querySelector<HTMLElement>("#dungeon-hero-strip")!;
   private stripSignature="";
+  private partyRailSignature="";
   private stripInspectedHero:string|null=null;
   private readonly fightLocatorLabel=document.querySelector<HTMLElement>("#dungeon-fight-locator-label")!;
   private readonly fightLocator=document.querySelector<HTMLSelectElement>("#dungeon-fight-locator")!;
@@ -850,9 +851,9 @@ export class DungeonViewer {
     if(!label)return;
     this.hoverTooltip.textContent=label;
     this.hoverTooltip.style.left=Math.max(8,
-      Math.min(window.innerWidth-260,clientX+15))+"px";
-    this.hoverTooltip.style.top=Math.max(95,
-      Math.min(window.innerHeight-92,clientY+15))+"px";
+      Math.min(window.innerWidth-this.hoverTooltip.offsetWidth-8,clientX+15))+"px";
+    this.hoverTooltip.style.top=Math.max(8,
+      Math.min(window.innerHeight-this.hoverTooltip.offsetHeight-8,clientY+15))+"px";
   }
 
   private createScene(layout: DungeonLayout): void {
@@ -1305,7 +1306,7 @@ export class DungeonViewer {
   private clearHeroStrip():void{
     this.rewardFeedback?.clear();
     if(this.stripInspectedHero)closeInspectedHero(this.stripInspectedHero);
-    this.stripInspectedHero=null;this.stripSignature="";
+    this.stripInspectedHero=null;this.stripSignature="";this.partyRailSignature="";
     this.heroStrip.hidden=true;this.heroStrip.replaceChildren();
   }
 
@@ -1432,6 +1433,8 @@ export class DungeonViewer {
       const parties=new Set(view.heroes.map(hero=>hero.partyId).filter(Boolean));
       this.mapCounts.textContent=view.heroes.length+" heroes · "+
         parties.size+" parties · "+count("monster")+" Ghoul sites · "+
+        (view.monsters?.reduce((sum,m)=>sum+(view.fights.find(f=>f.featureId===m.id)?.actors.filter(a=>a.team==="monsters").length??
+          observedGhoulPackSize(this.layout!,{x:m.homeX,z:m.homeZ},m.siteCycle)),0)??0)+" Ghouls · "+
         count("treasure")+" chests · "+count("trap")+" traps";
     }
     const selected=view.fights.find(f=>f.id===this.liveFloorFightId)??view.fights[0];
@@ -1482,6 +1485,9 @@ export class DungeonViewer {
     this.temporaryPartyPanel.hidden=partyIds.size===0;
     this.temporaryPartyHeading.textContent="LIVE · "+partyIds.size+
       " Temporary Parties on Floor "+view.floor;
+    const partyRailSignature=JSON.stringify(view.heroes.filter(h=>h.partyId).map(h=>[h.id,h.partyId,h.name,h.role,h.level]));
+    if(partyRailSignature!==this.partyRailSignature){
+    this.partyRailSignature=partyRailSignature;
     this.temporaryPartyMembers.replaceChildren(...[...partyIds].sort().map((id,index)=>{
       const li=document.createElement("li");
       li.className="live-party-group";
@@ -1497,6 +1503,7 @@ export class DungeonViewer {
       }
       return li;
     }));
+    }
     this.updateTemporaryPartyFocus();
     this.liveWorldTick=view.worldTick;
     const minute=Math.floor((view.worldTick%28800)/20);

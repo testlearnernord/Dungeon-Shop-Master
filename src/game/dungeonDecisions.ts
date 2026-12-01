@@ -367,7 +367,7 @@ export function selectKnownResourceSite(
 }
 
 /** Resource goals are committed by the normal LIVE event owner, not by
- * opening a map. Greedy heroes prioritize chests; prepared fighters hunt. */
+ * opening a map. Reachable worthwhile treasure precedes optional hunting. */
 export function preferKnownDungeonResourceGoal(
   base:HeroDungeonDecision,hero:AdventurerState,
   progress:SpatialDungeonHeroProgress|undefined,layout:DungeonLayout|undefined,
@@ -376,10 +376,7 @@ export function preferKnownDungeonResourceGoal(
   if(base.action!=="stay"||base.goal==="caution"||!progress||!layout||!world||
     hero.health/heroProgression(hero).maxHealth<.62)return base;
   const chest=selectKnownResourceSite(layout,progress,world,"treasure",[hero]);
-  // Bravery does not turn a missing weapon into combat preparation.
-  // An unequipped hero can still defend itself or flee a genuine pursuer.
-  const monster=equipmentEffects(hero.role,hero.equipment).weapon
-    ?selectKnownResourceSite(layout,progress,world,"monster",[hero]):null;
+  const monster=selectKnownResourceSite(layout,progress,world,"monster",[hero]);
   if(chest)return {goal:"loot-chest",action:"stay"};
   if(monster)return {goal:"hunt-ghouls",action:"stay"};
   return base;
