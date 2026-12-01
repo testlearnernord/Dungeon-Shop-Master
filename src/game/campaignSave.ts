@@ -666,9 +666,19 @@ function validateLiveCombatCheckpoints(
       }});
     const candidates=[liveCanonical,legacyCanonical,
       withoutNewSpells(historicalLive),withoutNewSpells(historicalSolo)];
-    if(!candidates.some(canonical=>
+    const matches=(canonical:typeof liveCanonical)=>
       canonical.elite===encounter.elite&&
-      JSON.stringify(canonical.options)===JSON.stringify(options)))
+      JSON.stringify(canonical.options)===JSON.stringify(options);
+    // Keep an already-started fight's EXACT old seeded actor profile.
+    // Reconstruct on demand only when the current profile does not match.
+    // Never scale saved HP, change frames or relax fighter validation.
+    const previousMatches=()=>[
+      prepareSpatialDungeonCombat(members,actualMonster,layout.seed,layout,initialApproach,cycle,true,"pre-pacing"),
+      prepareSpatialDungeonCombat(members,actualMonster,layout.seed,layout,initialApproach,cycle,false,"pre-pacing"),
+      withoutNewSpells(prepareSpatialDungeonCombat(historicalMembers,actualMonster,layout.seed,layout,initialApproach,cycle,true,"pre-pacing")),
+      withoutNewSpells(prepareSpatialDungeonCombat(historicalMembers,actualMonster,layout.seed,layout,initialApproach,cycle,false,"pre-pacing")),
+    ].some(matches);
+    if(!candidates.some(matches)&&!previousMatches())
       fail(cp+".encounter.options",
         "must match a seeded LIVE pack or historical pre-progression actor");
     let initial;

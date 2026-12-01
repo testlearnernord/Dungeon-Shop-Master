@@ -59,15 +59,27 @@ export function observedGhoulPackSize(layout:DungeonLayout,source:DungeonPoint,c
 /** One seeded individual strength profile for both the living dungeon and
  * disposable Combat Lab. The optional toughness multiplier is retained
  * only for the bounded atomic encounter fixture; LIVE/Lab use exactly 1. */
-export function ghoulCombatProfile(floor:number,seed:number,elite=false,toughness=1){
+export type GhoulPacingProfile="current"|"pre-pacing";
+/** Site strength is independent of the party size in LIVE. The previous
+ * exact profile exists only to validate an already-started saved encounter. */
+export function ghoulCombatProfile(floor:number,seed:number,elite=false,toughness=1,
+  pacing:GhoulPacingProfile="current"){
+
   if(!Number.isSafeInteger(floor)||floor<1||floor>9||
     !Number.isSafeInteger(seed)||seed<0||seed>0xffffffff||
     !Number.isFinite(toughness)||toughness<1)
     throw new RangeError("Invalid Ghoul combat profile");
   const rng=new SeededRandom(seed);
   const baseHp=(floor===7?22+rng.int(13):12+floor*3+rng.int(7))+(elite?24:0);
-  const hp=Math.round(baseHp*2.4*toughness);
-  const damage=(floor===7?8+rng.int(4):2+floor+rng.int(3))+(elite?4:0);
+  const oldHp=Math.round(baseHp*2.4*toughness);
+  const oldDamage=(floor===7?8+rng.int(4):2+floor+rng.int(3))+(elite?4:0);
+  // #431: early parties erased ordinary Ghouls in 4–5 seconds. Deep
+  // solo fights were already substantially longer; avoid universal
+  // doubling. The unique renewable elite retains its authored profile.
+  const scale=pacing==="pre-pacing"||elite?[1,1]:
+    floor<=3?[1.85,.80]:floor<=6?[1.50,.85]:[1.25,.90];
+  const hp=Math.round(oldHp*scale[0]);
+  const damage=Math.max(1,Math.round(oldDamage*scale[1]));
   return {
     team:"monsters" as const,role:"monster" as const,style:"melee" as const,
     hp,maxHp:hp,damage,armor:1+(elite?4:0),

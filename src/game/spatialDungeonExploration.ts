@@ -12,7 +12,7 @@ import {rollDungeonSiteLoot,rollDungeonTreasureLoot,distributeDungeonFinds} from
 import {heroProgression,settleHeroExperience,heroCombatAttributes} from "./heroProgression.ts";
 import {equipmentEffects} from "./gearCatalog.ts";
 import type {ItemId} from "./economy.ts";
-import {ghoulPackCount,ghoulPackActorId,MAX_GHOUL_PACK,isEliteGhoulSite,ghoulCombatProfile}
+import {ghoulPackCount,ghoulPackActorId,MAX_GHOUL_PACK,isEliteGhoulSite,ghoulCombatProfile,type GhoulPacingProfile}
   from "./ghoulPack.ts";
 import {
   dungeonGenerationSeed, dungeonSiteGeneration, refreshDungeonSites,
@@ -167,7 +167,7 @@ export function chooseRenewedSiteStep(
 export function prepareSpatialDungeonCombat(
   party: readonly AdventurerState[], monster: DungeonFeature,
   campaignSeed: number, layout: DungeonLayout, approach: DungeonPoint,
-  cycle=0,livePacks=false,
+  cycle=0,livePacks=false,pacing:GhoulPacingProfile="current",
 ):{readonly options:GroupCombatOptions;readonly elite:boolean} {
   // Pack identity, tier and seeded strength remain tied to the original
   // renewable SITE, not to the corridor where the encounter was intercepted.
@@ -177,7 +177,7 @@ export function prepareSpatialDungeonCombat(
     (campaignSeed^Math.imul(source.x+37*source.z,2654435761))>>>0,cycle);
   const elite=isEliteGhoulSite(layout,source,cycle);
   const partyToughness=livePacks?1:1+Math.max(0,party.length-1)*0.65;
-  const profile=ghoulCombatProfile(layout.floor,strengthSeed,elite,partyToughness);
+  const profile=ghoulCombatProfile(layout.floor,strengthSeed,elite,partyToughness,pacing);
 
   // Use distinct physically walkable grid cells inside this same 7x7 arena.
   // In a narrow corridor spawning three bodies at the same point would be

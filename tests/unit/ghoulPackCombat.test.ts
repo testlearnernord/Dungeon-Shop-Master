@@ -6,7 +6,7 @@ import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 import {generateExpeditionLayout,dungeonNeighbors,tileAt}
   from "../../src/game/dungeonLayout.ts";
-import {ghoulPackActorId,ghoulPackCount,MAX_GHOUL_PACK}
+import {ghoulPackActorId,ghoulPackCount,MAX_GHOUL_PACK,ghoulCombatProfile}
   from "../../src/game/ghoulPack.ts";
 import {prepareSpatialDungeonCombat,emptySpatialDungeonWorld}
   from "../../src/game/spatialDungeonExploration.ts";
@@ -186,4 +186,29 @@ test("every live hero has identical fighter attributes in Ghoul and Troll encoun
     assert.equal(ra.staggerThreshold,rb.staggerThreshold);
     assert.equal(ra.radius,rb.radius);
   }
+});
+
+test("ordinary depth pacing increases real HP while retaining exact seeded damage, elite identity and party independence",()=>{
+  for(let floor=1;floor<=9;floor++)for(const seed of [0,42,7351,2026]){
+    const old=ghoulCombatProfile(floor,seed,false,1,"pre-pacing");
+    const fresh=ghoulCombatProfile(floor,seed);
+    const [hp,damage]=floor<=3?[1.85,.8]:floor<=6?[1.5,.85]:[1.25,.9];
+    assert.equal(fresh.hp,Math.round(old.hp*hp));
+    assert.equal(fresh.maxHp,fresh.hp);
+    assert.equal(fresh.damage,Math.max(1,Math.round(old.damage*damage)));
+    assert.deepEqual({...fresh,hp:old.hp,maxHp:old.maxHp,damage:old.damage},old);
+    assert.deepEqual(ghoulCombatProfile(floor,seed,true),
+      ghoulCombatProfile(floor,seed,true,1,"pre-pacing"));
+    assert.deepEqual(ghoulCombatProfile(floor,seed),fresh);
+  }
+  const seed=7351,layout=generateExpeditionLayout(seed,1);
+  const site=layout.features.find(f=>f.kind==="monster"&&dungeonNeighbors(layout,f).length>0)!;
+  const approach=dungeonNeighbors(layout,site)[0];
+  const hero=createGameState(seed).adventurers[0];
+  const prepared=prepareSpatialDungeonCombat([hero],site,seed,layout,approach,0,true);
+  const previous=prepareSpatialDungeonCombat([hero],site,seed,layout,approach,0,true,"pre-pacing");
+  assert.deepEqual(prepared.options.actors.filter(a=>a.team==="heroes"),
+    previous.options.actors.filter(a=>a.team==="heroes"));
+  assert(prepared.options.actors.find(a=>a.team==="monsters")!.hp>
+    previous.options.actors.find(a=>a.team==="monsters")!.hp);
 });
