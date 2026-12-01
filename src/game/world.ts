@@ -1,5 +1,5 @@
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
-import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { createWallTorch } from "./wallTorchVisuals.ts";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -53,25 +53,15 @@ export function buildWorld(scene: Scene): WorldInteractable[] {
 
   const ambient = new HemisphericLight("cavern-ambient", new Vector3(0, 1, 0), scene);
   ambient.intensity = 0.45;
-  const torchColor = new Color3(1, 0.58, 0.25);
-  // Wall-mounted fixtures, not hovering globes in the middle of the shop.
-  const sconces = [
-    { flame: new Vector3(-6.82, 2.9, 0.8), bracket: new Vector3(-7.10, 2.83, 0.8), size: { width: 0.42, height: 0.14, depth: 0.24 } },
-    { flame: new Vector3(6.82, 2.9, 0.8), bracket: new Vector3(7.10, 2.83, 0.8), size: { width: 0.42, height: 0.14, depth: 0.24 } },
-    { flame: new Vector3(0, 2.9, -6.62), bracket: new Vector3(0, 2.83, -6.86), size: { width: 0.24, height: 0.14, depth: 0.42 } },
-  ] as const;
-  for (const [index, sconce] of sconces.entries()) {
-    const torch = new PointLight(`torch-${index}`, sconce.flame, scene);
-    torch.diffuse = torchColor;
-    torch.intensity = 1.25;
-    torch.range = 9;
-    const flame = MeshBuilder.CreateSphere(`torch-flame-${index}`, { diameter: 0.18 }, scene);
-    flame.position.copyFrom(sconce.flame);
-    flame.material = material(scene, `torch-flame-${index}-material`, new Color3(1, 0.55, 0.12));
-    flame.isPickable = false;
-    box(scene, `torch-bracket-${index}`, sconce.size, sconce.bracket,
-      new Color3(0.22, 0.16, 0.1), false).isPickable = false;
+  for(const [index,side] of [[0,-1],[1,1]] as const){
+    createWallTorch(scene,{light:`torch-${index}`,flame:`torch-flame-${index}`,
+      bracket:`torch-bracket-${index}`,wallX:side*7.3,wallZ:.8,flameY:2.9,
+      inwardX:side===-1?1:-1,inwardZ:0,intensity:1.25,range:9,
+      support:{scope:"shop",side,row:1}});
   }
+  // The old central light hung in the open bedroom doorway.
+  createWallTorch(scene,{light:"torch-2",flame:"torch-flame-2",bracket:"torch-bracket-2",
+    wallX:-3.5,wallZ:-6.8,flameY:2.9,inwardX:0,inwardZ:1,intensity:1.25,range:9});
 
   const rock = new Color3(0.2, 0.18, 0.16);
   const floor = box(scene, "stone-floor", { width: 15, height: 0.4, depth: 25 }, new Vector3(0, -0.2, 0), new Color3(0.25, 0.22, 0.18), true, surfaces.floor);
