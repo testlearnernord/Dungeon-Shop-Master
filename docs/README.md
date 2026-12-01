@@ -1,6 +1,6 @@
 # Documentation index
 
-Current source checkpoint: [`2ffe545`](https://github.com/testlearnernord/Dungeon-Shop-Master/commit/2ffe54525d01077a4f4153774823dcd44700dc60), 2026-11-30. **V.005 ALPHA, strict campaign schema v54.** Source, tests and explicit owner decisions outrank prose. Open PRs are not merged functionality.
+Current source checkpoint: [fb328b2](https://github.com/testlearnernord/Dungeon-Shop-Master/commit/fb328b2cad94b4beae1784f49fbbb5377d820c61), 2026-12-02. **V.005 ALPHA, strict campaign schema v54.** Source, tests and explicit owner decisions outrank prose. Open PRs are not merged functionality.
 
 ## Start here
 
@@ -24,6 +24,8 @@ Current source checkpoint: [`2ffe545`](https://github.com/testlearnernord/Dungeo
 | Retired runtime | [Legacy boundaries](LEGACY_OBSOLESCENCE_AUDIT.md) |
 
 ## Evidence, not requirements
+
+- [Gameplay loop audit](GAMEPLAY_LOOP_AUDIT.md) — matched campaign evidence, individual progression, material/cash flows and open post-#441 validation.
 
 - [Historical evidence index](HISTORY.md) links the original documents at an immutable Git revision. They are intentionally absent from the active tree.
 - [World Echoes and sleep consolidation audit](WORLD_ECHOES_SLEEP_AUDIT.md) is the implementation record for the current PR series. Consult actual PR status for pending work.
