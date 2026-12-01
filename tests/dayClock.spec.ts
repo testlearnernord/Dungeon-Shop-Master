@@ -264,66 +264,97 @@ test("restarted indoor visitors do not jam the doorway after successive day tick
   expect(errors).toEqual([]);
 });
 
-test("a paid visitor never respawns on roster changes or extends their visit overnight",async({page})=>{
-  test.setTimeout(45000);
+test("a paid physical visitor crosses dawn, exits exactly once and cannot respawn on reload",async({page})=>{
+  test.setTimeout(90000);
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
-  await page.goto("./");
-  const ids=await page.evaluate(async()=>{
+  // Start paused and obtain an actual initialized actor checkpoint. Do not
+  // race the initial autosave or accept a missing mesh as proof of departure.
+  await page.goto("./?e2e-pause-world=1");
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  await waitForWorld(page);
+  await expect.poll(()=>page.evaluate(()=>typeof (window as any).__shopTestSaveTrafficNow)).toBe("function");
+  const fixture=await page.evaluate(async()=>{
     const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
     const {withStockedSmallShelf}=await import("/Dungeon-Shop-Master/tests/browserShelfFixture.ts");
-    const initial=withStockedSmallShelf(createGameState(72541));
-    const paid=initial.adventurers[0],other=initial.adventurers[1];
-    const prepared={...initial,
-      adventurers:initial.adventurers.map((hero,index)=>index<2
-        ?{...hero,status:"at-shop" as const,floor:"shop" as const,
-          shopStayDays:0,gold:100,
-          inventory:{...hero.inventory,bread:0,healing:0}}
-        :{...hero,status:"exploring" as const,floor:4 as const,shopStayDays:0}),
-      events:[...initial.events,{
-        id:"day-1:"+paid.id+":sale:shelf-1-slot-2:manual",
-        type:"sale" as const,saleChannel:"manual" as const,day:1,
-        adventurerId:paid.id,itemId:"bread" as const,quantity:1,revenue:4,
-        message:paid.name+" paid for Waybread.",
-      }],
-      shopEconomy:{...initial.shopEconomy,
-        slots:initial.shopEconomy.slots.map(slot=>({
-          ...slot,itemId:null,quantity:0,
-        }))},
-    };
-    await new CampaignStorage().saveGame(prepared);
-    return {paid:paid.id,other:other.id};
+    const {forecastShoppingIntents}=await import("/Dungeon-Shop-Master/src/game/shopperIntents.ts");
+    const {pickUpShopItem,payReservedShopCart}=await import("/Dungeon-Shop-Master/src/game/shopCarts.ts");
+    const {lastWorldTickOfDay}=await import("/Dungeon-Shop-Master/src/game/worldClock.ts");
+    const {shopPortalTravelLane,SHOP_PORTAL_OUTER_Z}=await import("/Dungeon-Shop-Master/src/game/shopPortal.ts");
+    const {postShopRecoveryTicks}=await import("/Dungeon-Shop-Master/src/game/shopRotation.ts");
+    const storage=new CampaignStorage();
+    const checkpoint=await (window as any).__shopTestSaveTrafficNow() as import("../src/game/shopTraffic.ts").ShopTrafficCheckpoint;
+    const saved=await storage.loadGame();
+    if(!saved||!checkpoint.initialized||!checkpoint.actors.length)throw Error("Missing physical shop fixture");
+    const actor=checkpoint.actors[0];
+    const base=withStockedSmallShelf(createGameState(saved.seed));
+    const tick=lastWorldTickOfDay(1)-1;
+    const initial={...base,worldClock:{...base.worldClock,tick},
+      adventurers:base.adventurers.map(h=>h.id===actor.heroId?
+        {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0,
+          gold:100,health:h.stats.maxHealth,inventory:{...h.inventory,bread:0,healing:0}}:
+        {...h,status:"off-duty" as const,floor:"away" as const,offDutyUntilTick:tick+4800,shopStayDays:0}),
+      shopTraffic:{...checkpoint,day:1,tick,actors:[],claims:[],shelfOwners:[]}};
+    const line=forecastShoppingIntents(initial).get(actor.heroId)?.items[0];
+    if(!line)throw Error("Fixture shopper has no available purchase");
+    const held=pickUpShopItem(initial,actor.heroId,line.slotId).state;
+    const paid=payReservedShopCart(held,actor.heroId).state;
+    if(paid===held)throw Error("Fixture checkout failed");
+    const hero=paid.adventurers.find(h=>h.id===actor.heroId)!;
+    const x=shopPortalTravelLane("leaving"),z=SHOP_PORTAL_OUTER_Z-.8;
+    // Explicit late-dusk fixture: already paid, physically walking out.
+    // The following live movement, exit receipt and recovery are NOT staged.
+    await storage.saveGame({...paid,shopTraffic:{...paid.shopTraffic,
+      actors:[{...actor,x,z,phase:"leaving",shoppingPhase:"walking-out",
+        route:[{x,z:SHOP_PORTAL_OUTER_Z}],waypoint:0,routeProgress:null,
+        blockedSeconds:0,wait:0,requestActive:false,restockSeconds:null,
+        wishItem:null,checkoutQueueIndex:-1,shoppingTargetSlot:null,toQueue:false}],
+      doorY:{portal:3.8}}});
+    return {id:hero.id,recovery:postShopRecoveryTicks(hero)};
   });
   await page.reload();
-  await expect(page.locator("#day")).toHaveText("Day 1");
-  const paidVisual=()=>page.evaluate(async id=>{
-    const {inspectNpcVisuals}=await import("/Dungeon-Shop-Master/tests/scene.ts");
-    return inspectNpcVisuals().visitors.find(hero=>hero.id===id)??null;
-  },ids.paid);
-  // The visitor has a same-day manual receipt and should complete an exit,
-  // not loop through the entrance again because their simulation status
-  // remains at-shop until Galvik sleeps.
-  await expect.poll(async()=>await paidVisual(),{timeout:12000}).toBeNull();
-  // A normal world update must not respawn a paid visitor.
-  await page.evaluate(()=>{(window as Window&{__shopTestAdvanceDungeonTick?:()=>void}).__shopTestAdvanceDungeonTick?.();});
-  await page.waitForTimeout(800);
-  expect(await paidVisual()).toBeNull();
-  await page.evaluate(()=>{
-    (window as Window&{__shopTestAdvanceDay?:()=>void}).__shopTestAdvanceDay?.();
-  });
-  await expect(page.locator("#day")).toHaveText("Day 2");
-  await expect.poll(async()=>page.evaluate(async id=>{
+  await expect(page.locator("#save-status")).toContainText("Continued saved Day 1");
+  await expect.poll(()=>page.evaluate(()=>typeof (window as any).__shopTestAdvanceDay)).toBe("function");
+  const read=()=>page.evaluate(async id=>{
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
-    const state=await new CampaignStorage().loadGame();
-    if(!state||state.day!==2)return null;
-    const hero=state.adventurers.find(person=>person.id===id);
-    return {status:hero?.status,floor:hero?.floor,
-      stayed:state.events.some(e=>e.day===2&&e.adventurerId===id&&e.type==="shop-stay"),
-      departed:state.events.some(e=>e.day===2&&e.adventurerId===id&&e.type==="shop-departure")};
-  },ids.paid),{timeout:12000}).toEqual({
-    status:"returning",floor:4,stayed:false,departed:true,
+    const s=await new CampaignStorage().loadGame();
+    if(!s)return null;
+    const hero=s.adventurers.find(h=>h.id===id);
+    return {day:s.day,status:hero?.status,floor:hero?.floor,
+      until:hero?.offDutyUntilTick,lastExit:hero?.lastShopExitTick,
+      actor:s.shopTraffic.actors.find(a=>a.heroId===id)??null,
+      sales:s.events.filter(e=>e.type==="sale"&&e.adventurerId===id),
+      exits:s.events.filter(e=>e.type==="shop-departure"&&e.adventurerId===id),
+      stays:s.events.filter(e=>e.type==="shop-stay"&&e.adventurerId===id&&e.day===2)};
+  },fixture.id);
+  const before=await read();
+  expect(before).toMatchObject({day:1,status:"at-shop",actor:{phase:"leaving"},exits:[]});
+  expect(before?.sales).toHaveLength(1);
+  // Only the accounting boundary runs while the real physical clock is paused.
+  await page.evaluate(()=>{(window as any).__shopTestAdvanceDay();});
+  await expect(page.locator("#day")).toHaveText("Day 2");
+  await expect.poll(read,{timeout:15000}).toMatchObject({
+    day:2,status:"at-shop",floor:"shop",actor:{phase:"leaving"},exits:[],stays:[]});
+  await page.evaluate(()=>{(window as any).__shopTestPauseWorld(false);});
+  await expect.poll(async()=>(await read())?.exits.length,{timeout:20000}).toBe(1);
+  await page.evaluate(async()=>{
+    (window as any).__shopTestPauseWorld(true);
+    await (window as any).__shopTestSaveTrafficNow();
   });
-  expect(await paidVisual()).toBeNull();
+  const departed=await read();
+  expect(departed).toMatchObject({day:2,status:"off-duty",floor:"away",actor:null,stays:[]});
+  expect(departed?.sales).toEqual(before?.sales);
+  expect(departed?.exits[0].day).toBe(2);
+  expect(departed?.lastExit).toBe(departed?.exits[0].worldTick);
+  expect(departed?.until).toBe(departed!.lastExit!+fixture.recovery);
+  await page.reload();
+  await expect(page.locator("#save-status")).toContainText("Continued saved Day 2");
+  await waitForWorld(page);
+  expect(await read()).toEqual(departed);
+  const visible=await page.evaluate(async id=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectNpcVisuals()
+      .visitors.some(h=>h.id===id),fixture.id);
+  expect(visible).toBe(false);
   expect(errors).toEqual([]);
 });
