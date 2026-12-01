@@ -138,7 +138,7 @@ export function selectLiveFloorSpectatorFrame(
         plan?.action==="descend"||floor===9&&group.length===1&&
           isBossExpeditionCandidate(hero)&&plan?.action!=="shop"&&!state.dungeonFloors.some(f=>f.floor===10&&f.cleared)
           ?dungeonDownStair(tacticalLayout):undefined);
-      const resourceTarget=!target&&world&&site&&tacticalLayout&&resource
+      const resourceTarget=!target&&world&&site&&tacticalLayout&&resource==="monster"
         ?selectKnownResourceSite(tacticalLayout,site,world,resource,group):null;
       const supportRequests=new Set(memory?supportRoster.filter(h=>recentDungeonThreat(
         [state.liveDungeon.plans.find(p=>p.heroId===h.id&&p.floor===floor)?.threatMemory],state.worldClock.tick)?.monsterId===memory.monsterId).map(h=>h.id):[]);

@@ -321,6 +321,7 @@ export function selectKnownResourceSite(
   kind:"treasure"|"monster",
   group?:readonly AdventurerState[],
 ):DungeonFeature|null {
+  if(!layout.features.some(site=>site.kind===kind&&!world.resolvedFeatureIds.includes(site.id)))return null;
   // A chest in plain sight is known before walking across its tile.
   // Previously observed static sites may be revisited through known cells.
   const sight=dungeonCurrentSight(layout,progress);

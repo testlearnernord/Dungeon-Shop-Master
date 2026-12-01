@@ -126,7 +126,7 @@ import {generateExpeditionLayout,dungeonNeighbors} from "../../src/game/dungeonL
 import {advanceDungeonMonsterWorld} from "../../src/game/dungeonMonsterWorld.ts";
 import {emptySpatialDungeonWorld,prepareSpatialDungeonCombat,chooseDungeonTravelStep} from "../../src/game/spatialDungeonExploration.ts";
 import {selectKnownResourceSite} from "../../src/game/dungeonDecisions.ts";
-import {observedGhoulPackSize,campaignSeedForGhoulSite,ghoulSiteCombatProfile} from "../../src/game/ghoulPack.ts";
+import {observedGhoulPackSize,campaignSeedForGhoulSite,ghoulSiteCombatProfile,ghoulPackCount,isEliteGhoulSite} from "../../src/game/ghoulPack.ts";
 import {canGroupChallengeVisiblePacks,canSoloChallengeVisiblePack,chooseOrdinarySupport,chooseRememberedThreatReaction} from "../../src/game/dungeonThreatDecisions.ts";
 import {heroProgression} from "../../src/game/heroProgression.ts";
 test("novice group readiness and spectator pack data share the real site generation",()=>{
@@ -183,4 +183,15 @@ test("support meets safely rather than swapping tiles; visible empty memory clea
   assert.deepEqual(chooseOrdinarySupport(layout,world,heroes[1],heroes,monster,[monster]),{peerId:heroes[0].id,step:null});
   const memory={monsterId:monster.id,x:1,z:1,seenTick:50};
   assert.equal(chooseRememberedThreatReaction(layout,{...world,monsters:[]},[heroes[0]],memory,undefined),null);
+});
+
+test("authored pack estimates match real encounter seeds on every ordinary floor",()=>{
+  for(const seed of [42,7351,0xffffffff])for(let floor=1;floor<=9;floor++){
+    const layout=generateExpeditionLayout(seed,floor);
+    assert.equal(campaignSeedForGhoulSite(layout),seed);
+    for(const site of layout.features.filter(f=>f.kind==="monster"))for(const cycle of [0,1,4,8]){
+      const authored=isEliteGhoulSite(layout,site,cycle)?1:ghoulPackCount(seed,floor,site.x,site.z,cycle,1,2);
+      assert.equal(observedGhoulPackSize(layout,site,cycle),authored);
+    }
+  }
 });

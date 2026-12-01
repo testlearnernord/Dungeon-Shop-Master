@@ -224,6 +224,11 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
       .inspectLiveFloorCameraFocus());
   const strip=page.locator("#dungeon-hero-strip");
   await expect(strip.locator("button[data-hero-id]")).toHaveCount(3);
+  await expect(strip.locator(".dungeon-portrait-group:not([data-party-group='solo'])")).toHaveCount(1);
+  await expect(strip.locator(".dungeon-portrait-group:not([data-party-group='solo']) button")).toHaveCount(2);
+  await expect(strip.locator("[data-party-group='solo'] button")).toHaveCount(1);
+  await expect(partyCard.locator(".live-party-group")).toHaveCount(1);
+  await expect(partyCard.locator(".live-party-member")).toHaveCount(2);
   await expect(strip.locator('button[data-hero-id="'+ids[3]+'"]')).toHaveCount(0);
   const portrait=strip.locator('button[data-hero-id="'+ids[2]+'"]');
   await portrait.click();

@@ -29,6 +29,8 @@ import {dungeonRoomArtPlan,dungeonPassageArtPlan,dungeonRoomTileThemes,ROOM_SURF
 import {createGhoulMapIconMaterial} from "./dungeonGhoulMapIcon.ts";
 import {ghoulSiteCombatProfile,observedGhoulPackSize,isEliteGhoulSite} from "./ghoulPack.ts";
 import {canGroupChallengeVisiblePacks} from "./dungeonThreatDecisions.ts";
+import {equipmentEffects} from "./gearCatalog.ts";
+import {heroProgression} from "./heroProgression.ts";
 import {dungeonFloorStairways} from "./dungeonStairways.ts";
 import {createDungeonStairwayProp} from "./dungeonStairProps.ts";
 import {createDungeonFeaturePalette,createReadableDungeonChest,
@@ -822,7 +824,12 @@ export class DungeonViewer {
             const selected=view.heroes.find(h=>h.id===this.selectedFloorHeroId);
             const ids=selected?.partyMemberIds.length?selected.partyMemberIds:selected?[selected.id]:[];
             const group=this.store.state.adventurers.filter(h=>ids.includes(h.id)&&h.health>0);
-            const assessment=group.length&&!fight?" · "+(canGroupChallengeVisiblePacks(group,this.layout,[monster])?"Willing to engage":"Risk too high"):"";
+            const assessment=group.length&&!fight?"\nAI · "+(canGroupChallengeVisiblePacks(group,this.layout,[monster])?"Willing to engage":"Risk too high")+
+              " · "+group.length+" hero"+(group.length===1?"":"es")+" / "+
+              group.filter(h=>!!equipmentEffects(h.role,h.equipment).weapon).length+" armed"+
+              " · Lowest HP "+Math.round(100*Math.min(...group.map(h=>h.health/heroProgression(h).maxHealth)))+"%"+
+              (group.some(h=>h.traits.positive==="careful")?" · Careful member":"")+
+              (group.some(h=>h.traits.negative==="reckless")?" · Reckless member":""):"";
             label=(isEliteGhoulSite(this.layout,source,monster.siteCycle)?"ELITE GHOUL":"GHOUL PACK")+
               " · "+(actual?.length??count)+((actual?.length??count)===1?" enemy":" enemies")+
               " · "+monster.mode+"\\n"+(actual?"Arena actors":"Authored pack (arena space may reduce count)")+
@@ -834,7 +841,10 @@ export class DungeonViewer {
     }else if(meta?.abstractBattle===true){
       const fight=view?.fights.find(f=>f.featureId===meta.spectatorFeatureId||f.id===meta.fightId);
       const foes=fight?.actors.filter(a=>a.team==="monsters");
-      label=foes?.length?"LIVE FIGHT · "+foes.length+" enemies · "+foes.map(a=>a.maxHp+" HP / "+a.damage+" DMG").join(", "):"LIVE FIGHT · Click to watch the actual arena";
+      label=foes?.length?"LIVE FIGHT · "+foes.length+" enemies\n"+foes.map(a=>{
+        const current=fight!.frame.actors.find(f=>f.id===a.id);
+        return (current?.hp??a.hp)+"/"+a.maxHp+" HP · "+a.damage+" DMG · "+a.armor+" ARM";
+      }).join("\n")+"\nClick to watch the actual arena":"LIVE FIGHT · Click to watch the actual arena";
     }else if(!this.selectedFloorHeroId){
       // Feature/hero picks retain precedence; terrain is a fallback only.
       const terrain=this.scene.pick(clientX-rect.left,clientY-rect.top,mesh=>
@@ -1434,7 +1444,7 @@ export class DungeonViewer {
       this.mapCounts.textContent=view.heroes.length+" heroes · "+
         parties.size+" parties · "+count("monster")+" Ghoul sites · "+
         (view.monsters?.reduce((sum,m)=>sum+(view.fights.find(f=>f.featureId===m.id)?.actors.filter(a=>a.team==="monsters").length??
-          observedGhoulPackSize(this.layout!,{x:m.homeX,z:m.homeZ},m.siteCycle)),0)??0)+" Ghouls · "+
+          observedGhoulPackSize(this.layout!,{x:m.homeX,z:m.homeZ},m.siteCycle)),0)??0)+(view.floor===1?" Ghouls · ":" Ghouls (up to) · ")+
         count("treasure")+" chests · "+count("trap")+" traps";
     }
     const selected=view.fights.find(f=>f.id===this.liveFloorFightId)??view.fights[0];
