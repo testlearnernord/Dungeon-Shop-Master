@@ -16,12 +16,61 @@ export type DungeonThreatAction="ESCAPING"|"BREAKING_LOS"|
 export interface DungeonThreatReaction {
   readonly action:DungeonThreatAction;
   readonly monsterId:string;
-  readonly step:DungeonPoint;
+  readonly step:DungeonPoint|null;
 }
 
 const distance=(a:DungeonPoint,b:DungeonPoint)=>
   Math.abs(a.x-b.x)+Math.abs(a.z-b.z);
 const compare=(a:DungeonPoint,b:DungeonPoint)=>a.z-b.z||a.x-b.x;
+const cell=(layout:DungeonLayout,p:DungeonPoint)=>p.z*layout.width+p.x;
+const same=(a:DungeonPoint,b:DungeonPoint)=>a.x===b.x&&a.z===b.z;
+
+/** Seek a real reachable break in sight rather than greedily bouncing off
+ * the next corner. Only walked cells, present sight and adjacent walkable
+ * cells enter this short search. A visible pack tile is never an escape
+ * waypoint. An exposed intermediate step must not reduce separation from
+ * the nearest visible pack. If no safer move exists, stay on the tile:
+ * genuine monster movement can still catch and engage the hero. */
+function chooseEvasionStep(
+  layout:DungeonLayout,at:DungeonPoint,known:readonly number[],
+  visible:readonly DungeonMonsterState[],home:DungeonPoint|null,
+):DungeonPoint|null{
+  const blocked=new Set(visible.map(m=>cell(layout,m)));
+  const allowed=new Set([...known,...dungeonCurrentSight(layout,at),
+    ...dungeonNeighbors(layout,at).map(p=>cell(layout,p))]);
+  const exposure=(p:DungeonPoint)=>visible.filter(m=>
+    hasDungeonLineOfSight(layout,p,m,MONSTER_SIGHT_RADIUS)).length;
+  const separation=(p:DungeonPoint)=>Math.min(...visible.map(m=>distance(p,m)));
+  const initialExposure=exposure(at),initialDistance=separation(at);
+  const seen=new Set([cell(layout,at)]);
+  const queue:{point:DungeonPoint;first:DungeonPoint|null;depth:number}[]=[
+    {point:at,first:null,depth:0},
+  ];
+  let best:{point:DungeonPoint;first:DungeonPoint;depth:number;exposure:number;distance:number}|null=null;
+  for(let i=0;i<queue.length;i++){
+    const current=queue[i];
+    if(current.depth>=6)continue;
+    for(const point of dungeonNeighbors(layout,current.point).sort((a,b)=>
+      Number(!!home&&same(b,home))-Number(!!home&&same(a,home))||compare(a,b))){
+      const id=cell(layout,point);
+      if(seen.has(id)||blocked.has(id)||!allowed.has(id))continue;
+      const exposed=exposure(point),gap=separation(point);
+      if(exposed>initialExposure||exposed===initialExposure&&gap<initialDistance)continue;
+      seen.add(id);
+      const first=current.first??point,depth=current.depth+1;
+      if(exposed===0)return first;
+      if(exposed<initialExposure||exposed===initialExposure&&gap>initialDistance){
+        // Prefer a shorter actual route at equal safety. Stable BFS order
+        // breaks ties, with the known entrance step first when applicable.
+        if(!best||exposed<best.exposure||exposed===best.exposure&&
+           (gap>best.distance||gap===best.distance&&depth<best.depth))
+          best={point,first,depth,exposure:exposed,distance:gap};
+      }
+      queue.push({point,first,depth});
+    }
+  }
+  return best?.first??null;
+}
 
 /** A risk preference for a currently visible pack, not a combat forecast
  * or an immunity rule. Only the observer's actual owned equipment, health,
@@ -70,22 +119,26 @@ export function canSoloChallengeVisiblePack(
 export function chooseDungeonThreatReaction(
   layout:DungeonLayout,world:SpatialDungeonWorld,
   group:readonly AdventurerState[],roster:readonly AdventurerState[],returning=false,
-  cautious=false,
+  cautious=false,memory?:DungeonThreatMemory,
 ):DungeonThreatReaction|null{
   if(!group.length||!world.monsters?.length)return null;
   const leader=group[0];
   const at=getSpatialDungeonProgress(world,leader.id,layout);
   const partyIds=new Set(group.map(hero=>hero.id));
-  const visible=world.monsters.filter(monster=>
+  const contacts=world.monsters.filter(monster=>
     monster.mode!=="ENGAGED"&&
-    (cautious||(monster.mode==="CHASING"||monster.mode==="ALERT")&&
-      !!monster.targetHeroId&&partyIds.has(monster.targetHeroId))&&
     hasDungeonLineOfSight(layout,at,monster,MONSTER_SIGHT_RADIUS));
+  // Reacquiring a personally remembered pack is still a contact even if
+  // its AI has selected another target or started returning to its home.
+  const visible=contacts.filter(monster=>
+    cautious||monster.id===memory?.monsterId||
+    (monster.mode==="CHASING"||monster.mode==="ALERT")&&
+      !!monster.targetHeroId&&partyIds.has(monster.targetHeroId));
   if(!visible.length)return null;
   const monster=[...visible].sort((a,b)=>
     distance(at,a)-distance(at,b)||a.id.localeCompare(b.id))[0];
   const neighbors=dungeonNeighbors(layout,at).sort(compare);
-  if(!neighbors.length)return null;
+  if(!neighbors.length)return {action:"WAITING_FOR_SAFETY",monsterId:monster.id,step:null};
 
   const health=Math.min(...group.map(hero=>
     hero.health/heroProgression(hero).maxHealth));
@@ -107,21 +160,12 @@ export function chooseDungeonThreatReaction(
 
   // If a grievously hurt member requests retreat, the whole Temporary
   // Party follows: no split party, teleport, or free rescue.
+  const sharedVisited=[...new Set(group.flatMap(h=>
+    getSpatialDungeonProgress(world,h.id,layout).visited))];
   if(returning||cautious||health<.45||careful&&health<.7){
-    const saved=getSpatialDungeonProgress(world,leader.id,layout);
-    const home=chooseKnownRouteStep(layout,saved,layout.entrance);
-    const choices=neighbors.filter(point=>
-      !visible.some(body=>body.x===point.x&&body.z===point.z));
-    if(!choices.length)return null;
-    const safer=[...choices].sort((a,b)=>{
-      const score=(point:DungeonPoint)=>
-        (hasDungeonLineOfSight(layout,point,monster,MONSTER_SIGHT_RADIUS)?0:10)+
-        distance(point,monster)*3+
-        (saved.visited.includes(point.z*layout.width+point.x)?2:0)+
-        (home&&home.x===point.x&&home.z===point.z?2:0);
-      return score(b)-score(a)||compare(a,b);
-    })[0];
-    return {action:"ESCAPING",monsterId:monster.id,step:safer};
+    const home=chooseKnownRouteStep(layout,{...at,visited:sharedVisited},layout.entrance);
+    const step=chooseEvasionStep(layout,at,sharedVisited,contacts,home);
+    return {action:step?"ESCAPING":"WAITING_FOR_SAFETY",monsterId:monster.id,step};
   }
 
   // An isolated underequipped survivor may physically meet another visible
@@ -129,7 +173,7 @@ export function chooseDungeonThreatReaction(
   if(group.length===1&&!strong&&visibleAllies.length){
     const ally=visibleAllies[0].point;
     const toward=neighbors.filter(point=>
-      !visible.some(body=>body.x===point.x&&body.z===point.z)&&
+      !contacts.some(body=>body.x===point.x&&body.z===point.z)&&
       distance(point,ally)<distance(at,ally))
       .sort((a,b)=>distance(a,ally)-distance(b,ally)||compare(a,b))[0];
     if(toward)return {action:"SEEKING_SUPPORT",monsterId:monster.id,
@@ -144,17 +188,8 @@ export function chooseDungeonThreatReaction(
       monsterId:monster.id,step:toward};
   }
 
-  // The cautious alternative bends around a nearby corridor if that breaks
-  // the Ghoul's physical sightline, otherwise maximizes actual separation.
-  const safer=neighbors.filter(point=>
-    !visible.some(body=>body.x===point.x&&body.z===point.z))
-    .sort((a,b)=>{
-      const score=(point:DungeonPoint)=>
-        (hasDungeonLineOfSight(layout,point,monster,MONSTER_SIGHT_RADIUS)?0:20)+
-        distance(point,monster)*2;
-      return score(b)-score(a)||compare(a,b);
-    })[0];
-  return safer?{action:"BREAKING_LOS",monsterId:monster.id,step:safer}:null;
+  const step=chooseEvasionStep(layout,at,sharedVisited,contacts,null);
+  return {action:step?"BREAKING_LOS":"WAITING_FOR_SAFETY",monsterId:monster.id,step};
 }
 
 /** Only a personally seen location, never a live hidden pack locator. */

@@ -116,14 +116,14 @@ export function selectLiveFloorSpectatorFrame(
           member.floor===floor&&member.status==="exploring"&&
           (progress.get(member.id)?.x??NaN)===site.x&&
           (progress.get(member.id)?.z??NaN)===site.z):[hero];
-      const threat=world&&site&&!fight&&returning?.phase!=="portal"&&tacticalLayout
-        ?chooseDungeonThreatReaction(tacticalLayout,world,
-          returning?[hero]:gathered,state.adventurers,returning?.phase==="backtrack",
-          gathered.some(member=>state.liveDungeon.plans.some(p=>p.heroId===member.id&&
-            p.goal==="caution")&&needsHealthResupply(member))):null;
       const group=returning?[hero]:gathered;
       const memory=recentDungeonThreat(group.map(member=>state.liveDungeon.plans.find(p=>
         p.heroId===member.id&&p.floor===floor)?.threatMemory),state.worldClock.tick);
+      const threat=world&&site&&!fight&&returning?.phase!=="portal"&&tacticalLayout
+        ?chooseDungeonThreatReaction(tacticalLayout,world,
+          group,state.adventurers,returning?.phase==="backtrack",
+          group.some(member=>state.liveDungeon.plans.some(p=>p.heroId===member.id&&
+            p.goal==="caution")&&needsHealthResupply(member)),memory):null;
       const resource=plan?.goal==="loot-chest"?"treasure":plan?.goal==="hunt-ghouls"?"monster":null;
       const target=tacticalLayout&&(plan?.action==="ascend"?tacticalLayout.entrance:
         plan?.action==="descend"||floor===9&&group.length===1&&
@@ -147,7 +147,7 @@ export function selectLiveFloorSpectatorFrame(
         partyMemberIds:partyIds,
         inCombat:!!fight,
         ...(threat?{
-          threatAction:threat.action,threatNextStep:threat.step,
+          threatAction:threat.action,...(threat.step?{threatNextStep:threat.step}:{}),
           pursuingMonsterId:threat.monsterId,
         }:remembered?{
           threatAction:remembered.action,

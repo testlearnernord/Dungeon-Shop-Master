@@ -1,19 +1,17 @@
 # Active roadmap — V.005 ALPHA
 
-Strict campaign schema: v54. Source checkpoint: [2ffe545](https://github.com/testlearnernord/Dungeon-Shop-Master/commit/2ffe54525d01077a4f4153774823dcd44700dc60), 2026-11-30. The roadmap is ordered work, not a feature announcement or a chronological PR diary. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) holds old reports.
+Strict campaign schema: v54. Source checkpoint: [7b87e8f](https://github.com/testlearnernord/Dungeon-Shop-Master/commit/7b87e8f6ec42f591dfbc33239e9b03cdf38cdfc8), 2026-12-01. The roadmap is ordered work, not a feature announcement or a chronological PR diary. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) holds old reports.
 
-## P0 — finish the current consolidation
+## Completed consolidation
 
-- #418–425: merged. Direct read-only shopping forecast and retired day-sale implementation; profiled continuous rest; suspended hidden board/day HUD painting; canonical World Echoes collection; complete sleep recap, actual ledger playback and reload/return coverage.
-- [#426](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/426): pending required CI/merge at the checkpoint. Removes old Recent Events and Full Day Report surfaces and their private presentation/disclosure helpers, retaining committed facts, sales, roster and archive.
-- [#427](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/427): pending required CI/merge; explicit full-day audit passed at review time. Corrects same-day party reformation identity and verifies restored folio closure resumes normal world time. Merge in dependency order only after verified gates.
-- Existing historical target gaps and tab-scoped sleep recap recovery are documented limitations, not permission to invent footage or introduce a second save authority.
+#418–427 and #429 are merged, including the final regular CI and full-day sleep audit. Historical target gaps and tab-scoped sleep recap recovery remain documented limitations. No alternate event HUD or save authority.
 
 ## P0 — dungeon movement, party AI and combat pacing
 
 Owner priority: [issue #428](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/428). This precedes broad economy work.
 
-1. Diagnose actual LIVE group/solo movement: positions, route objectives, visible threats, remembered threats, tactical overrides, reversals, progress and real encounters. Reproduce the reported advance/retreat/LOS oscillation with short deterministic tests. Distinguish intentional backtracking, safety waits and unavoidable danger from a pathological loop.
+1. Current change: add detached movement diagnostics and bounded known-route evasion, preserving visible reacquired threats. Measure with the short movement audit below before claiming campaign-wide improvement.
+   Diagnose actual LIVE group/solo movement: positions, route objectives, visible threats, remembered threats, tactical overrides, reversals, progress and real encounters. Reproduce the reported advance/retreat/LOS oscillation with short deterministic tests. Distinguish intentional backtracking, safety waits and unavoidable danger from a pathological loop.
 2. Correct reproduced causes in the existing connected walker and party negotiation. Commit to coherent engagement, support or withdrawal where justified; re-evaluate when conditions actually change. Preserve honest perception, party cohesion, safe retreat, real stairs and collisions. No omniscient route, forced engagement, teleport, second AI or unconditional time cap.
 3. Extend the production combat comparison to mixed tank/DPS/healer parties as well as solo builds and actual 1–3 Ghoul packs. Measure fight duration distribution, damage, effective healing, deaths, retreats, win rates, attack cadence and inactivity for matched levels, gear, HP and supplies.
 4. Tune Ghoul durability and outgoing damage together, with evidence. Initial hypotheses for comparable fair fights: solo 15–30 s, ordinary party 20–45 s, challenging packs 35–60 s. These are design targets, not minimum fight lengths or proven balance. Easy victories may remain short. No artificial replay slowdown or music-driven simulation padding; leave the unique boss unchanged unless separate evidence justifies a change.
@@ -43,3 +41,7 @@ Additional floors beyond the unique Floor-10 boss, T3, new monsters, new employe
 ## Verification policy
 
 Use targeted unit/browser contracts and short matched simulations. Reserve long-run campaign sweeps for a concrete balance or progression milestone. Preserve exact case identities for controlled combat comparisons. Green relevant CI and explicit acceptance are separate gates. No legacy save migration, fabricated rewards, parallel simulation, or tests disabled to make a PR green.
+
+### Short movement audit
+
+Run `node --experimental-strip-types tools/analysis/dungeon-movement-audit.mjs` on a checked-out revision. Default seeds 7351, 42, 2026, 9321, 2,400 ticks per seed (two real minutes); pass a seed and tick count to focus. This advances the real headless GameStore with no fabricated equipment, sales or shop service. It reports per-group movement decisions, waits, revisits, consecutive A-B-A reversals and tactical reversals, discoveries, site resolutions and scheduled encounter entries. A trace of individual samples can be emitted with DSM_MOVEMENT_TRACE=1. These counters are observations, not proof that each reversal is wrong; legitimate withdrawal and changed contacts need separate review. No arena balance change in this step.

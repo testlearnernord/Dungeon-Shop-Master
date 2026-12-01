@@ -493,6 +493,22 @@ test("diagnostics observe actual decisions without changing the campaign or save
   }
   assert(log.length>0);
   assert(log.some(entry=>entry.stage==="decision"&&entry.reason!==undefined));
+  const movement=log.filter(entry=>entry.stage==="movement");
+  assert(movement.length>0,"Trace the actual scheduler movement, not the spectator preview");
+  for(const entry of movement){
+    const sample=entry.movement;
+    assert(sample);
+    const layout=generateExpeditionLayout(7351,entry.floor);
+    assert(entry.memberIds.includes(entry.heroId));
+    if(entry.checks.moved){
+      const to=sample.to;
+      assert(to);
+      assert(dungeonNeighbors(layout,sample.from).some(p=>p.x===to.x&&p.z===to.z));
+    }
+    assert.equal(entry.checks.newPersonalTile,sample.visitedAfter>sample.visitedBefore);
+    assert.equal(entry.checks.encounter,!!sample.encounterId);
+    if(sample.tacticalAction==="WAITING_FOR_SAFETY")assert.equal(entry.checks.moved,false);
+  }
   assert.deepEqual(observed.state,plain.state);
   const crossing=crossingFight();
   assert(crossing,"Within the bounded observation window a genuine fight crosses a later map tick");
