@@ -1,0 +1,46 @@
+name: Focused ordinary combat party pacing
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'tools/analysis/ordinary-combat-party-pacing.mjs'
+      - 'tools/analysis/ordinary-combat-party-pacing.test.mjs'
+      - 'src/game/ghoulPack.ts'
+      - '.github/workflows/ordinary-combat-party-pacing.yml'
+  workflow_dispatch:
+concurrency:
+  group: party-pacing-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [7351, 42]
+        floor: [1, 4, 8]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Verify the observation harness
+        run: node --experimental-strip-types --test tools/analysis/ordinary-combat-party-pacing.test.mjs
+      - name: Measure matched production encounters
+        env:
+          SEED: ${{ matrix.seed }}
+          FLOOR: ${{ matrix.floor }}
+        run: |
+          mkdir -p reports
+          node --experimental-strip-types tools/analysis/ordinary-combat-party-pacing.mjs "$SEED" "$FLOOR" > reports/party-pacing.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: party-pacing-${{ matrix.seed }}-floor-${{ matrix.floor }}
+          path: reports/party-pacing.json
+          retention-days: 14
