@@ -153,27 +153,14 @@ test("Galvik closes a day by holding E at his bed, then reads the ledger @ci-smo
   await page.locator("#ledger-begin").click();
   await expect(page.locator("#merchant-ledger")).not.toBeVisible();
   await expect(page.locator("#day")).toHaveText("Day 2");
-  // Repeated key taps cannot advance the day without another full bed hold.
-  await page.keyboard.press("e");
-  await expect(page.locator("#day")).toHaveText("Day 2");
-  expect(errors).toEqual([]);
-});
-
-test("bedtime includes the sleep recap; historical footage stays optional in the live timeline",async({page})=>{
-  test.setTimeout(90000);
-  await startNearDawn(page);
-  await waitForWorld(page);
-  await moveToBed(page);
-  await finishBedHold(page);
-  await expect(page.locator("#ledger-chapters button")).toHaveCount(3);
-  await expect(page.locator(".ledger-record,.ledger-hero-card")).toHaveCount(0);
-  await page.locator("#ledger-begin").click();
-  await expect(page.locator("#merchant-ledger")).toBeHidden();
   await page.locator("#open-archive").click();
   await expect(page.locator("#archive-dialog")).toBeVisible();
   await expect(page.locator("#archive-summary")).toContainText("real highlights");
   await page.locator("#archive-close").click();
+  // Repeated key taps cannot advance the day without another full bed hold.
+  await page.keyboard.press("e");
   await expect(page.locator("#day")).toHaveText("Day 2");
+  expect(errors).toEqual([]);
 });
 
 test("player can walk through former rear wall into the bedchamber",async({page})=>{
@@ -200,8 +187,7 @@ test("player can walk through former rear wall into the bedchamber",async({page}
 test("bedroom dressing preserves the collision-safe alcove and interactable bed",async({page})=>{
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
-  test.setTimeout(90000);
-  await startNearDawn(page);
+  await page.goto("./?e2e-pause-world=1");
   await waitForWorld(page);
   const room=await page.evaluate(async()=>{
     return (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectBedroomAtmosphere();
@@ -220,8 +206,8 @@ test("bedroom dressing preserves the collision-safe alcove and interactable bed"
   expect(room.furniture).toBe(true);
   expect(room.practicalLighting).toBe(true);
   await moveToBed(page);
-  await finishBedHold(page);
-  await expect(page.locator("#day")).toHaveText("Day 2");
+  // The actual hold, dawn and ledger are covered by the dedicated bedtime test.
+  await expect(page.locator("#day")).toHaveText("Day 1");
   expect(errors).toEqual([]);
 });
 
@@ -262,8 +248,7 @@ test("bedchamber entrance and bed interaction have separate, solid sightlines wi
 test("shop and sleeping cell reuse textured materials without changing collision or stocking",async({page})=>{
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
-  test.setTimeout(90000);
-  await startNearDawn(page);
+  await page.goto("./?e2e-pause-world=1");
   await waitForWorld(page);
   await expect(page.locator("#day")).toHaveText("Day 1");
   const materials=await page.evaluate(async()=>
@@ -280,8 +265,8 @@ test("shop and sleeping cell reuse textured materials without changing collision
   expect(materials.solidWalls).toBe(true);
   expect(materials.idleDecor).toBe(true);
   await moveToBed(page);
-  await finishBedHold(page);
-  await expect(page.locator("#day")).toHaveText("Day 2");
+  // The actual hold, dawn and ledger are covered by the dedicated bedtime test.
+  await expect(page.locator("#day")).toHaveText("Day 1");
   expect(errors).toEqual([]);
 });
 
