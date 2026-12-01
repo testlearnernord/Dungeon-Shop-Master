@@ -6,7 +6,7 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Scene } from "@babylonjs/core/scene";
-import type { DungeonSurfaces } from "./dungeonSurfaces";
+import {applyCaveWorldUV,type DungeonSurfaces} from "./dungeonSurfaces";
 
 /**
  * The merchant's private cell, built entirely from lightweight procedural
@@ -36,6 +36,7 @@ export function buildBedroom(scene: Scene, surfaces: DungeonSurfaces): Mesh {
     const mesh = MeshBuilder.CreateBox(name, { width, height, depth }, scene);
     mesh.position.set(x, y, z);
     mesh.material = surface;
+    if(surface===surfaces.stone||surface===surfaces.floor)applyCaveWorldUV(mesh);
     mesh.checkCollisions = solid;
     mesh.isPickable = false;
     return mesh;
@@ -80,16 +81,8 @@ export function buildBedroom(scene: Scene, surfaces: DungeonSurfaces): Mesh {
   cube("bedroom-rear-right",3.30,4,.65,1.80,2,-12.35,wall,true);
   cube("bedroom-secret-lintel",2.00,1.15,.65,-.85,3.425,-12.35,wall,true);
   const flagstone = surfaces.floor;
-  const bedroomFloor=cube("bedroom-floor-skin", 6.05, 0.025, 5.08, 0, 0.012, -9.68, flagstone);
+  const bedroomFloor=cube("bedroom-floor-skin", 6.05, 0.002, 5.08, 0, 0.001, -9.68, flagstone);
   bedroomFloor.isPickable=true; // Blueprint floor targeting; not a gameplay interactable
-  // Thin offset slabs interrupt the uninterrupted cube-floor silhouette.
-  for (let i = 0; i < 12; i++) {
-    const x = -2.42 + (i % 4) * 1.52;
-    const z = -8.01 - Math.floor(i / 4) * 1.72;
-    const slab = cube("bedroom-flagstone-" + i, 1.43, 0.025, 1.58,
-      x, 0.034, z, i % 3 === 0 ? stoneHighlight : masonry);
-    slab.rotation.y = ((i % 3) - 1) * 0.018;
-  }
   // Jagged, irregular stone insets are kept to the edges; the middle aisle
   // and the 2.4 m door are deliberately clear.
   for (let i = 0; i < 22; i++) {

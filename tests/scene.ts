@@ -304,8 +304,7 @@ export function inspectBedroomSightlines() {
         rightBounds.maximumWorld.x<sideBounds.minimumWorld.x-0.1 &&
         boardBounds.minimumWorld.z>sideBounds.maximumWorld.z+0.15;
     })(),
-    signYaw:at("bedroom-sign").rotation.y,
-    signZ:at("bedroom-sign").position.z,
+    obsoleteSignExists:!!scene.getMeshByName("bedroom-sign"),
     furnitureHulls:["chest","desk","candle-stool"].map(id=>{
       const mesh=at("bedroom-furniture-collider-"+id);
       return {id,exists:!!mesh,solid:mesh.checkCollisions,
@@ -822,9 +821,10 @@ export function inspectBedroomAtmosphere() {
     entryClear:!pick("front-middle-wall"),
     entrancePiers:["bedroom-door-left-pier","bedroom-door-right-pier"]
       .every(name=>pick(name)?.checkCollisions),
-    wallSolid:["bedroom-left-wall","bedroom-right-wall","bedroom-rear-wall"]
+    wallSolid:["bedroom-left-wall","bedroom-right-wall","bedroom-rear-left","bedroom-rear-right","bedroom-secret-lintel"]
       .every(name=>pick(name)?.checkCollisions),
     decorCount:decor.length,
+    overlappingFloorSlabs:decor.filter(mesh=>mesh.name.startsWith("bedroom-flagstone-")).length,
     decorInert:decor.every(mesh=>!mesh.checkCollisions&&!mesh.isPickable),
     furniture:["bedroom-desk","bedroom-account-book","bedroom-inkwell",
       "bed-chest-lid","bed-blanket-fold","bedroom-tally-board",
@@ -843,7 +843,7 @@ export function inspectDungeonSurfaces() {
     "diffuseTexture" in material(name)! && (material(name) as {diffuseTexture?:{isReady():boolean}}).diffuseTexture?.isReady());
   const props=["stone-floor","stone-ceiling","left-wall","right-wall",
     "checkout-counter","counter-top",
-    "bedroom-left-wall","bedroom-flagstone-0","bedroom-door-lintel",
+    "bedroom-left-wall","bedroom-rear-left","bedroom-door-lintel",
     "bed-frame","bedroom-desk","bedroom-floor-skin"];
   return {
     floorUVMax:(()=>{
@@ -857,6 +857,10 @@ export function inspectDungeonSurfaces() {
     sharedWall:material("left-wall")===material("bedroom-left-wall"),
     sharedTimber:material("checkout-counter")===material("bed-frame"),
     sharedFloor:material("stone-floor")===material("bedroom-floor-skin"),
+    bedroomWallUVSpan:(()=>{
+      const uv=at("bedroom-left-wall")?.getVerticesData("uv")??[];
+      return Math.max(...uv.filter((_,i)=>i%2===0))-Math.min(...uv.filter((_,i)=>i%2===0));
+    })(),
     semanticShelf:(at("shelf-1-slot-1")?.metadata?.kind as string|undefined),
     hasPrebuiltShelf:scene.meshes.some(mesh=>/^shelf-\\d+-back$/.test(mesh.name)),
     solidWalls:["left-wall","right-wall","bedroom-left-wall"]

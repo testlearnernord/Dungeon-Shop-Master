@@ -30,8 +30,8 @@ export function buildCellarGeometry(scene:Scene,surfaces:DungeonSurfaces):void{
   floor.material=surfaces.floor;
   cube("cellar-ceiling",ROCK_SPAN,.35,ROCK_SPAN,0,
     CELLAR_FLOOR_Y+4.1,CELLAR_ORIGIN_Z);
-  cube("cellar-left-wall",.4,4,14,-7.5,CELLAR_FLOOR_Y+2,CELLAR_ORIGIN_Z);
-  cube("cellar-right-wall",.4,4,14,7.5,CELLAR_FLOOR_Y+2,CELLAR_ORIGIN_Z);
+  cube("cellar-left-wall",.4,4,15,-7.5,CELLAR_FLOOR_Y+2,CELLAR_ORIGIN_Z);
+  cube("cellar-right-wall",.4,4,15,7.5,CELLAR_FLOOR_Y+2,CELLAR_ORIGIN_Z);
   cube("cellar-rear-wall",ROCK_SPAN,4,.4,0,CELLAR_FLOOR_Y+2,
     CELLAR_ORIGIN_Z-7.5);
   // The cellar front wall joins a protected ramp landing.

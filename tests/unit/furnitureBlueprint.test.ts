@@ -5,7 +5,7 @@ import {CELLAR_FORGE_POSITION} from "../../src/game/cellarRoom.ts";
 import {createStockedShopLayout as createShopLayout} from "./shopFixtures.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { blueprintAtSurface,FURNITURE_CATALOG,surfaceFromMesh,snapQuarter } from "../../src/game/furnitureBlueprint.ts";
+import { blueprintAtSurface,FURNITURE_CATALOG,surfaceFromMesh,surfaceForFurniture,snapQuarter } from "../../src/game/furnitureBlueprint.ts";
 import { replaceCounterPlacement, replaceShelfPlacement } from "../../src/game/shopLayout.ts";
 
 test("raycast mount surfaces identify structural room pieces only",()=>{
@@ -100,4 +100,20 @@ test("cellar forge and approach cannot be covered by the chest or observation ta
   assert.equal(store.placeFurniture(table),"Galvik's Table placed.");
   assert.deepEqual(parseSave(JSON.stringify(createSave(store.state))),store.state);
   assert.equal(store.state.worldClock,initial.worldClock);
+});
+
+test("shelf blueprints align to real excavated stone and reject other levels",()=>{
+  const room={schemaVersion:1 as const,expansionTier:1,excavatedCells:["8,0","9,0","8,1","9,1"]};
+  assert.deepEqual(blueprintAtSurface("shelf-1","rock-wall",{x:9.3,z:0},0,room),
+    {id:"shelf-1",x:9,z:0,rotation:2});
+  assert.deepEqual(blueprintAtSurface("shelf-1","rock-wall",{x:8,z:1.3},0,room),
+    {id:"shelf-1",x:8,z:1,rotation:1});
+  assert.deepEqual(blueprintAtSurface("shelf-1","rock-wall",{x:8,z:-.3},0,room),
+    {id:"shelf-1",x:8,z:0,rotation:3});
+  assert.equal(blueprintAtSurface("shelf-1","rock-wall",{x:20,z:0},0,room),null);
+  assert.equal(surfaceForFurniture("shelf-1","cellar-floor"),null);
+  assert.equal(surfaceForFurniture("shelf-1","bedroom-floor-skin"),null);
+  assert.equal(surfaceForFurniture("cellar-chest","stone-floor"),null);
+  assert.equal(surfaceForFurniture("cellar-chest","cellar-excavated-floor-8,0"),"floor");
+  assert.equal(surfaceForFurniture("chest","bedroom-floor-skin"),"floor");
 });

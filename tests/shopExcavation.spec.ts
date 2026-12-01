@@ -53,8 +53,8 @@ test("unlock, mine exposed rock and keep the opening after reloading",async({pag
   expect(afterMining.leftVisible).toBe(true);
   expect(afterMining.rightVisible).toBe(false);
   expect(afterMining.uvSpan).not.toBeNull();
-  expect(afterMining.uvSpan!).toBeLessThan(0.10,
-    "one slice must inherit 1/14th of the original wall stone texture");
+  expect(afterMining.uvSpan!).toBeCloseTo(.5,4,
+  ); // A 1m wall slice spans half the shared 2m repeat.
   // One additional mined cell must NOT replace an unchanged floor mesh.
   // The old room renderer disposed and rebuilt every cell after every strike.
   const stableFloor="excavated-floor-8,4";

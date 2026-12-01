@@ -29,7 +29,7 @@ function random(seed: number): () => number {
     return s / 0x100000000;
   };
 }
-function valueNoise(x: number, y: number, grid: number, salt: number): number {
+function valueNoise(x: number, y: number, grid: number, salt: number, period=0): number {
   const ix = Math.floor(x / grid);
   const iy = Math.floor(y / grid);
   const tx = (x / grid - ix);
@@ -37,6 +37,7 @@ function valueNoise(x: number, y: number, grid: number, salt: number): number {
   const smoothX = tx * tx * (3 - 2 * tx);
   const smoothY = ty * ty * (3 - 2 * ty);
   const hash = (a: number, b: number) => {
+    if(period){const cells=period/grid;a=((a%cells)+cells)%cells;b=((b%cells)+cells)%cells;}
     let n = (Math.imul(a + 17, 374761393) + Math.imul(b + 37, 668265263) + salt) | 0;
     n = Math.imul(n ^ (n >>> 13), 1274126177);
     return ((n ^ (n >>> 16)) >>> 0) / 0xffffffff;
@@ -63,8 +64,9 @@ function makeTexture(scene: Scene, kind: SurfaceKind): DynamicTexture {
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const coarse = valueNoise(x, y, 52, salt) - 0.5;
-      const fine = valueNoise(x, y, 9, salt + 63) - 0.5;
+      const period=kind==="wood"?0:size;
+      const coarse = valueNoise(x, y, period?48:52, salt,period) - 0.5;
+      const fine = valueNoise(x, y, period?8:9, salt + 63,period) - 0.5;
       const grain = kind === "wood"
         ? 7 * Math.sin(y * 0.28 + 2.7 * Math.sin(x * 0.035)
           + coarse * 6) + 3 * Math.sin(y * 0.94 + x * 0.025)
@@ -114,30 +116,39 @@ function makeTexture(scene: Scene, kind: SurfaceKind): DynamicTexture {
     const columnWidth = size / columns;
     ctx.lineWidth = kind === "floor" ? 5.5 : 3.7;
     ctx.strokeStyle = kind === "floor" ? "rgba(24,19,17,0.71)" : "rgba(26,23,21,0.55)";
-    for (let row = 1; row < rows; row++) {
-      const y = row * rowHeight;
+    // Draw the same course across both edges of the repeat. A skipped
+    // top/bottom joint or independently jittered edge created a large seam.
+    const wave=(x:number,row:number)=>1.4*Math.sin(2*Math.PI*x/size*5+row*1.7)
+      +.8*Math.sin(2*Math.PI*x/size*11+row*.9);
+    for(let row=0;row<=rows;row++){
+      const y=row*rowHeight,phase=row%rows;
       ctx.beginPath();
-      ctx.moveTo(0, y);
-      for (let x = 0; x <= size; x += 12) {
-        ctx.lineTo(x, y + (rand() - 0.5) * 5);
+      for(let x=0;x<=size;x+=12){
+        const yy=y+wave(x,phase);
+        if(x===0)ctx.moveTo(x,yy);else ctx.lineTo(x,yy);
       }
       ctx.stroke();
     }
-    for (let row = 0; row < rows; row++) {
-      const offset = (row % 2) * columnWidth * 0.5;
-      for (let i = 0; i <= columns; i++) {
-        const x = i * columnWidth + offset;
-        if (x >= size) continue;
-        ctx.beginPath();
-        ctx.moveTo(x, row * rowHeight);
-        ctx.lineTo(x + (rand() - 0.5) * 4, (row + 0.5) * rowHeight);
-        ctx.lineTo(x + (rand() - 0.5) * 5, (row + 1) * rowHeight);
-        ctx.stroke();
+    for(let row=0;row<rows;row++){
+      const offset=(row%2)*columnWidth*.5;
+      for(let i=0;i<columns;i++){
+        const x=i*columnWidth+offset;
+        const top=row*rowHeight+wave(x,row);
+        const bottom=(row+1)*rowHeight+wave(x,(row+1)%rows);
+        const bend=(rand()-.5)*4;
+        for(const shift of [-size,0,size]){
+          ctx.beginPath();
+          ctx.moveTo(x+shift,top);
+          ctx.lineTo(x+shift+bend,(top+bottom)/2);
+          ctx.lineTo(x+shift,bottom);
+          ctx.stroke();
+        }
       }
     }
     // Stained stone veins and worn edges interrupt a perfect square grid.
     for (let i = 0; i < 110; i++) {
-      const x = rand() * size, y = rand() * size;
+      // Keep isolated stains off the repeat boundary.
+      const x = 22+rand()*(size-44), y = 22+rand()*(size-44);
       const extent = 2 + rand() * 19;
       ctx.beginPath();
       ctx.moveTo(x, y);

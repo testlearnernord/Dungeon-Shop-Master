@@ -82,14 +82,13 @@ export function createShopRoomVisuals(scene:Scene,scope:"shop"|"cellar"="shop") 
           // Stable topology-based names replace old index-based identities.
           // A neighbour's index used to change whenever a cell was mined.
           const wall=MeshBuilder.CreateBox(prefix+"excavation-rock-face-"+key.slice(5),
-            {width:face.width,height:4,depth:face.depth},scene);
+            {width:untouched?face.width*.1:face.width,height:4,depth:face.depth},scene);
           wall.position.set(untouched?(side===0?-7.24:7.24):face.x,
             floorY+2,face.z+originZ);
           const damp=cellar&&!!face.mineCell&&isPondBasinCell(face.mineCell);
           wall.material=damp&&dampStone?dampStone:surfaces.stone;
           wall.checkCollisions=!untouched;
           if(untouched){
-            wall.scaling.x=.1;
             wall.visibility=damp?.70:0.000001;
           }
           applyCaveWorldUV(wall);

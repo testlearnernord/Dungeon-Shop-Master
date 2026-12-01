@@ -95,16 +95,13 @@ export function buildWorld(scene: Scene): WorldInteractable[] {
   const ceiling = box(scene, "stone-ceiling", { width: 15, height: 0.35, depth: 25 }, new Vector3(0, 4.1, 0), rock, true, surfaces.stone);
   ceiling.checkCollisions = true;
 
-  box(scene, "left-wall", { width: 0.4, height: 4, depth: 14 }, new Vector3(-7.5, 2, 0), rock, true, surfaces.stone);
-  box(scene, "right-wall", { width: 0.4, height: 4, depth: 14 }, new Vector3(7.5, 2, 0), rock, true, surfaces.stone);
+  box(scene, "left-wall", { width: 0.4, height: 4, depth: 15 }, new Vector3(-7.5, 2, 0), rock, true, surfaces.stone);
+  box(scene, "right-wall", { width: 0.4, height: 4, depth: 15 }, new Vector3(7.5, 2, 0), rock, true, surfaces.stone);
   box(scene, "front-left-wall", { width: 5, height: 4, depth: 0.4 }, new Vector3(-5, 2, -7), rock, true, surfaces.stone);
   box(scene, "front-right-wall", { width: 5, height: 4, depth: 0.4 }, new Vector3(5, 2, -7), rock, true, surfaces.stone);
   // Keep the first-person room's structure and decoration isolated.
   const bed=buildBedroom(scene,surfaces);
   buildCellarGeometry(scene,surfaces);
-  // Babylon plane front faces -Z by default; this sign must face +Z
-  // so visitors in the main shop read the text instead of its mirror.
-  sign(scene,"bedroom-sign","GALVIK'S REST",new Vector3(0,2.8,-6.58)).rotation.y=Math.PI;
   box(scene, "back-left-wall", { width: 2.25, height: 4, depth: 0.4 }, new Vector3(-6.375, 2, 7), rock, true, surfaces.stone);
   // ONE uninterrupted back-wall section from the real left portal's
   // right jamb (-2.75m) to the right side wall (+7.5m). The old right

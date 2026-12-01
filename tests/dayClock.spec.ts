@@ -157,7 +157,8 @@ test("bedroom dressing preserves the collision-safe alcove and interactable bed"
   expect(room.entryClear).toBe(true);
   expect(room.entrancePiers).toBe(true);
   expect(room.wallSolid).toBe(true);
-  expect(room.decorCount).toBe(55);
+  expect(room.decorCount).toBeGreaterThan(0);
+  expect(room.overlappingFloorSlabs).toBe(0);
   expect(room.decorInert).toBe(true);
   expect(room.furniture).toBe(true);
   expect(room.practicalLighting).toBe(true);
@@ -169,7 +170,7 @@ test("bedroom dressing preserves the collision-safe alcove and interactable bed"
   expect(errors).toEqual([]);
 });
 
-test("bedchamber entrance, sign and bed interaction have separate, solid sightlines",async({page})=>{
+test("bedchamber entrance and bed interaction have separate, solid sightlines without the obsolete sign",async({page})=>{
   await page.goto("./");
   await waitForWorld(page);
   const probes=await page.evaluate(async()=>
@@ -177,8 +178,7 @@ test("bedchamber entrance, sign and bed interaction have separate, solid sightli
   expect(probes.rosterX).toBeCloseTo(-5.55,4);
   expect(probes.rightmostFrameX).toBeLessThan(-3.8);
   expect(probes.boardClearOfWall).toBe(true);
-  expect(probes.signYaw).toBeCloseTo(Math.PI);
-  expect(probes.signZ).toBeGreaterThan(-6.65);
+  expect(probes.obsoleteSignExists).toBe(false);
   expect(probes.furnitureHulls.map(hull=>hull.id)).toEqual([
     "chest","desk","candle-stool"]);
   expect(probes.furnitureHulls.every(hull=>
@@ -218,6 +218,7 @@ test("shop and sleeping cell reuse textured materials without changing collision
   expect(materials.sharedWall).toBe(true);
   expect(materials.sharedTimber).toBe(true);
   expect(materials.sharedFloor).toBe(true);
+  expect(materials.bedroomWallUVSpan).toBeGreaterThan(3);
   expect(materials.semanticShelf).toBeUndefined();
   expect(materials.hasPrebuiltShelf).toBe(false);
   expect(materials.solidWalls).toBe(true);

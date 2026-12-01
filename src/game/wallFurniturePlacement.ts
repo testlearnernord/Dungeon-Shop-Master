@@ -23,6 +23,9 @@ export function wallFurnitureAtWall(
   const candidates=shopRockFaces(room).filter(face=>
     Math.abs(hit.x-face.x)<=face.width/2+.25&&
     Math.abs(hit.z-face.z)<=face.depth/2+.25);
+  // At a corner choose the closest boundary rather than whichever face
+  // happened to be generated first by the excavation loop.
+  candidates.sort((a,b)=>Math.hypot(hit.x-a.x,hit.z-a.z)-Math.hypot(hit.x-b.x,hit.z-b.z));
   for(const face of candidates){
     if(face.width<face.depth){
       const left=isShopRoomAir(room,{x:Math.round(face.x-.5),z:Math.round(face.z)});

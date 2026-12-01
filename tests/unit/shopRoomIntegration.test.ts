@@ -14,9 +14,9 @@ function opened(...cells:readonly string[]):ShopRoomGeometry {
 test("excavation excludes non-rendered rooms and protected entrances",()=>{
   const room=opened();
   assert.equal(excavateShopRoomCell(room,{x:0,z:8}).ok,false);
-  assert.equal(excavateShopRoomCell(room,{x:8,z:7}).ok,false);
+  assert.equal(excavateShopRoomCell(room,{x:8,z:8}).ok,false);
   assert.equal(isValidShopRoomGeometry(opened("0,8")),false);
-  assert.equal(isValidShopRoomGeometry(opened("8,7")),false);
+  assert.equal(isValidShopRoomGeometry(opened("8,7")),true);
   const mined=excavateShopRoomCell(room,{x:8,z:0});
   assert.equal(mined.ok,true);
   if(mined.ok)assert.equal(isValidShopRoomGeometry(mined.room),true);
@@ -63,4 +63,19 @@ test("furniture cannot be placed on unmined rock",()=>{
   const moved:ShopLayout={...layout,shelves:layout.shelves.map(s=>
     s.id==="shelf-1"?{...s,x:8,z:0,rotation:0 as const}:s)};
   assert.match(shopLayoutProblem(moved,room)??"",/wall|Excavate connected floor/);
+});
+
+test("corner rows are mineable and the fully opened wing has no old side-wall stubs",()=>{
+  let room=opened();
+  for(let x=8;x<=9;x++)for(let z=-7;z<=7;z++){
+    const result=excavateShopRoomCell(room,{x,z});
+    assert(result.ok,JSON.stringify(result));room=result.room;
+  }
+  const faces=shopRockFaces(room);
+  assert(!faces.some(f=>f.x===7.5),"no original wall at the opened corners");
+  assert(faces.some(f=>f.x===8&&f.z===7.5&&!f.mineCell));
+  assert(faces.some(f=>f.x===8&&f.z===-7.5&&!f.mineCell));
+  assert(faces.some(f=>f.x===9.5&&f.z===7&&!f.mineCell));
+  assert.equal(isValidShopRoomGeometry(room),true);
+  assert.equal(excavateShopRoomCell(room,{x:8,z:8}).ok,false);
 });

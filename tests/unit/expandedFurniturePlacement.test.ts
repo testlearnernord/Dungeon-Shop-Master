@@ -5,7 +5,7 @@ import test from "node:test";
 import {createShopRoomGeometry,excavateShopRoomCell} from "../../src/game/shopRoomGeometry.ts";
 import { replaceShelfPlacement, replaceCounterPlacement } from "../../src/game/shopLayout.ts";
 import {shopServiceReachabilityProblem} from "../../src/game/shopServiceReachability.ts";
-import {  } from "../../src/game/gameState.ts";
+import {blueprintAtSurface} from "../../src/game/furnitureBlueprint.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 
@@ -60,4 +60,17 @@ test("a valid cashier on mined floor is accepted by the same preview and GameSto
   });
   assert.deepEqual(parseSave(JSON.stringify(createSave(store.state))).shopLayout,
     store.state.shopLayout);
+});
+
+test("wall-snapped shelf uses the same commit and save contract as a floor-snapped shelf",()=>{
+  let room={...createShopRoomGeometry(),expansionTier:1};
+  for(let x=8;x<=9;x++)for(let z=-3;z<=3;z++){
+    const next=excavateShopRoomCell(room,{x,z});assert(next.ok);room=next.room;
+  }
+  const store=new GameStore({...createGameState(7351),shopRoom:room});
+  const draft=blueprintAtSurface("shelf-2","rock-wall",{x:9.3,z:0},0,room)!;
+  assert.deepEqual(draft,{id:"shelf-2",x:9,z:0,rotation:2});
+  assert.equal(store.previewFurniturePlacement(draft),null);
+  assert.equal(store.placeFurniture(draft),"Shelf placement saved.");
+  assert.deepEqual(parseSave(JSON.stringify(createSave(store.state))).shopLayout,store.state.shopLayout);
 });

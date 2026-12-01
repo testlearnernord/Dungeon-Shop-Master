@@ -16,7 +16,7 @@ import {getCounterPlacement,isShelfId,nextShelfId} from "./game/shopLayout.ts";
 import {turnShopOffset} from "./game/furnitureRegistry.ts";
 import {CELLAR_FLOOR_Y} from "./game/cellarRoom.ts";
 import {
-  blueprintAtSurface,FURNITURE_CATALOG,surfaceFromMesh,
+  blueprintAtSurface,FURNITURE_CATALOG,surfaceFromMesh,surfaceForFurniture,
   type FurnitureId,type FurnitureDraft,
 } from "./game/furnitureBlueprint.ts";
 
@@ -310,7 +310,7 @@ export function setupBlueprintHud(
       // Babylon still passes disabled legacy side walls to the picking
       // predicate. Those hidden walls were stealing the ray at x=±7.3
       // even after mining exposed the floor behind them.
-      mesh=>mesh.isEnabled()&&mesh.isVisible&&mesh.isPickable&&
+      mesh=>mesh.isEnabled()&&mesh.isVisible&&mesh.visibility>.001&&mesh.isPickable&&
         surfaceFromMesh(mesh.name)!==null);
     const surface=hit?.pickedMesh?surfaceFromMesh(hit.pickedMesh.name):null;
     if(!surface||!hit?.pickedPoint){
@@ -320,8 +320,9 @@ export function setupBlueprintHud(
         "Aim at the "+(activeId==="counter"||isBedroomFurnitureId(activeId)?"floor":"floor or a wall")+".",false);
       return;
     }
-    const p=blueprintAtSurface(activeId,surface,hit.pickedPoint,
-      rotation,store.state.shopRoom);
+    const allowedSurface=surfaceForFurniture(activeId,hit.pickedMesh!.name);
+    const p=allowedSurface?blueprintAtSurface(activeId,allowedSurface,hit.pickedPoint,
+      rotation,store.state.shopRoom):null;
     if(!p){
       draft=null;placeable=false;ghost.setEnabled(false);
       facingReadout.textContent=facingLabel+" · unsupported mount";

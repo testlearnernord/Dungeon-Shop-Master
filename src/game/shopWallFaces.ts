@@ -1,4 +1,4 @@
-import { isShopRoomAir, type ShopRoomGeometry, type RoomCell } from "./shopRoomGeometry.ts";
+import { isShopRoomAir, isShopSideTunnelCell, type ShopRoomGeometry, type RoomCell } from "./shopRoomGeometry.ts";
 
 /** Single source of truth for exposed rock boundaries. Every wall separates
  * an air cell from a solid cell; there are no overlapping full rock cubes
@@ -17,7 +17,7 @@ export function shopRockFaces(room: ShopRoomGeometry): ShopRockFace[] {
   const faces:ShopRockFace[]=[];
   const limit=7+room.expansionTier*2;
   const isMineable=(cell:RoomCell)=>
-    Math.abs(cell.x)>7&&Math.abs(cell.x)<=limit&&Math.abs(cell.z)<=6;
+    isShopSideTunnelCell(cell)&&Math.abs(cell.x)<=limit;
   // The old side wall is replaced by thin rock faces, each with its own
   // click target. These exactly meet the cave floor at x=±7.5.
   for(const side of [-1,1]){

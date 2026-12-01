@@ -186,7 +186,8 @@ export class Shop {
     },this.scene);
     label.parent=root;
     label.position.set(0.78,0.92,shelfSlotLocalZ(slot.index));
-    label.rotation.y=Math.PI/2;
+    // The shelf front is local +X; the default plane front is -Z.
+    label.rotation.y=-Math.PI/2;
     const texture=new DynamicTexture(slot.id+"-number-texture",{
       width:128,height:128,
     },this.scene,false);
@@ -195,7 +196,7 @@ export class Shop {
     const mat=new StandardMaterial(slot.id+"-number-material",this.scene);
     mat.diffuseTexture=texture;
     mat.emissiveColor=new Color3(0.25,0.18,0.08);
-    mat.backFaceCulling=false;
+    mat.backFaceCulling=true;
     label.material=mat;
     label.isPickable=false;
   }
@@ -217,7 +218,7 @@ export class Shop {
     const note=MeshBuilder.CreatePlane(slot.id+"-assignment-note",{width:.54,height:.20},this.scene);
     note.parent=root;
     note.position.set(.936,.51,shelfSlotLocalZ(slot.index));
-    note.rotation.y=Math.PI/2;
+    note.rotation.y=-Math.PI/2;
     note.isPickable=false;note.checkCollisions=false;
     note.metadata={kind:"shelf-assignment-note",slotId:slot.id,itemId:slot.itemId};
     const texture=new DynamicTexture(slot.id+"-assignment-paper",{width:512,height:192},this.scene,false);
@@ -246,7 +247,7 @@ export class Shop {
     texture.update();
     const material=new StandardMaterial(slot.id+"-assignment-material",this.scene);
     material.diffuseTexture=texture;material.emissiveColor=new Color3(.36,.30,.18);
-    material.specularColor=Color3.Black();material.backFaceCulling=false;
+    material.specularColor=Color3.Black();material.backFaceCulling=true;
     note.material=material;
     this.assignmentNotes.set(slot.id,{mesh:note,itemId:slot.itemId});
   }

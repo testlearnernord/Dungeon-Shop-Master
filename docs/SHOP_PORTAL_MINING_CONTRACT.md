@@ -35,3 +35,11 @@ Alpha v54 is the only supported campaign schema. Reject v53 and earlier explicit
 - Build and Pages verification, module graph and strict current-save roundtrip must remain green.
 
 **Manual sign-off still required:** mine both shop wings and the cellar on a real GPU, check texture scale and seams with torches on; try P/N repositioning at the actual portal and the former wall; cross the true portal, jam the gate with simultaneous customers, test the former right tunnel, and evaluate FPS/lighting. Automated tests cannot certify beauty.
+
+## Quality pass (B01, B03–B06, B08)
+
+- The two side wings include their corner rows (local Z = ±7). The outer rim, live portal and private passage remain protected. Corner excavation regenerates exposed boundaries and leaves no obsolete original side-wall column when the entire wing is opened. Existing saves remain valid; no schema change or migration.
+- Original side walls reach the full 15m cell boundary, including the cellar rear/front joins. Mined floors, ceilings and rock faces keep their existing incremental rebuild and common 2m UV projection.
+- Bedroom masonry and floor skin use that same world projection; obsolete overlay slabs and the floating bedroom entrance sign are removed. Stone/floor texture courses and noise repeat across tile edges. Shelf numbers and assignment notes face the local customer side.
+- Shelf blueprints use the shared exposed-rock wall resolver, then normal floor footprint and service checks; the HUD ignores invisible mining proxy meshes and rejects cross-level surface hits. Private and public service objects retain their intentional room policies. Full wall/furniture modularization is tracked separately.
+- Manual visual acceptance of texture repeat, corner geometry, label orientation and placement remains required.
