@@ -341,7 +341,7 @@ export class DungeonViewer {
         this.skipFightIntro();
         return;
       }
-      if(event.code==="Tab"&&event.target instanceof HTMLElement&&event.target.closest("#dungeon-hero-strip"))return;
+      if(event.code==="Tab"&&isInteractiveTarget(event.target))return;
       if(event.code==="Tab"&&this.liveArena.isIntroActive&&!event.repeat){
         event.preventDefault();event.stopImmediatePropagation();
         this.fightIntroSkipButton.focus();
@@ -449,6 +449,7 @@ export class DungeonViewer {
     },true);
     window.addEventListener("wheel", event => {
       if (!this.active || !this.camera || this.liveArena.isActive) return;
+      if(isInteractiveTarget(event.target))return;
       event.preventDefault();
       event.stopImmediatePropagation();
       const pose=this.mapPose();
@@ -759,6 +760,9 @@ export class DungeonViewer {
   }
 
   private showMapHover(clientX:number,clientY:number,target:EventTarget|null):void{
+    if(target instanceof Element&&target.closest("#dungeon-hero-strip")){
+      this.hoverTooltip.hidden=true;return;
+    }
     if(!this.scene||this.liveFloor===null||
        (target!==this.canvas&&target!==this.minimap)){
       this.hoverTooltip.hidden=true;hideHeroHover();return;
@@ -1322,7 +1326,7 @@ export class DungeonViewer {
         this.liveArena.focusHero(id);
         if(this.stripInspectedHero&&this.stripInspectedHero!==id)closeInspectedHero(this.stripInspectedHero);
         if(this.selectedFloorHeroId!==id)this.rewardFeedback?.clear();
-        this.stripInspectedHero=id;this.selectedFloorHeroId=id;inspectHeroId(id);
+        this.stripInspectedHero=id;this.selectedFloorHeroId=id;this.followActor=id;inspectHeroId(id);
         this.syncHeroStrip(view);return;
       }
       // A hero elsewhere on this floor has no body in the current arena.
