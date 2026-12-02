@@ -14,6 +14,8 @@ export type DungeonMonsterMode =
 export interface DungeonMonsterState extends DungeonPoint {
   readonly id:string;
   readonly siteCycle:number;
+  /** Once encountered, immutable actor slots; zero means killed until site renewal. */
+  readonly packHp?:readonly number[];
   readonly homeX:number;
   readonly homeZ:number;
   readonly mode:DungeonMonsterMode;
