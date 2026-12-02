@@ -255,3 +255,18 @@ test("partially defeated pack retains wounds and stable survivor IDs; rewards se
   assert.throws(()=>settleSpatialDungeonCombat([hero],win.world,1,{...encounter,...next},final,
     groupCombatReplayFromFrames(next.options,final,[entry,captureGroupCombatFrame(final)]),[arrival],seed),/already settled|invalid fighters/);
 });
+
+
+test("wounded pack does not regenerate over elapsed days; only cleared site renewal resets injuries",()=>{
+  const start=advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),layout,1,0);
+  const pack=start.monsters![0];
+  const wounded={...start,monsters:start.monsters!.map(m=>m.id===pack.id?{...m,packHp:[3]}:m)};
+  const later=advanceDungeonMonsterWorld(wounded,layout,6,5*28800);
+  assert.deepEqual(later.monsters!.find(m=>m.id===pack.id)?.packHp,[3]);
+  const cleared={...later,resolvedFeatureIds:[pack.id],siteCycles:resolveDungeonSite(later.siteCycles??[],pack.id,6),
+    monsters:later.monsters!.filter(m=>m.id!==pack.id)};
+  const renewed=advanceDungeonMonsterWorld(cleared,layout,10,9*28800);
+  const next=renewed.monsters!.find(m=>m.id===pack.id)!;
+  assert.equal(next.siteCycle,pack.siteCycle+1);
+  assert.equal(next.packHp,undefined);
+});

@@ -35,3 +35,52 @@ jobs:
           path: retreat-reentry-trace.json
           if-no-files-found: warn
           retention-days: 14
+
+  matched-campaign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [42, 7351]
+        mode: [absent, forge-used]
+    env:
+      AUDIT_DAYS: "5"
+      AUDIT_SEED: ${{ matrix.seed }}
+      AUDIT_MODES: ${{ matrix.mode }}
+      AUDIT_PROGRESSION_LOOP: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 6bcce6042a625b02b0412e5ac24960affe3caaa7
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: candidate/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: candidate
+      - run: npm ci --ignore-scripts
+        working-directory: baseline
+      - name: Run matched five-day campaigns with identical read-only telemetry
+        run: |
+          cp candidate/tools/analysis/progression-loop-telemetry.mjs baseline/tools/analysis/
+          node --experimental-strip-types --test candidate/tools/analysis/progression-loop-telemetry.test.mjs
+          for version in baseline candidate; do
+            (cd "$version" && node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs)
+          done
+          node candidate/tools/analysis/compare-progression-loop.mjs baseline/gameplay-100day-audit.json candidate/gameplay-100day-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retreat-campaign-${{ matrix.seed }}-${{ matrix.mode }}
+          path: |
+            baseline/gameplay-100day-audit.json
+            candidate/gameplay-100day-audit.json
+          if-no-files-found: warn
+          retention-days: 14
