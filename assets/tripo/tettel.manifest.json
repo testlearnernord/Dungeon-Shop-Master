@@ -1,0 +1,61 @@
+{
+  "assetId": "tettel",
+  "status": "SHOP_VISUAL_V1_MANUAL_REVIEW_OPEN",
+  "source": "assets/tripo/source/tripo_convert_eacb9990-b07c-4509-af44-a55dada97868.glb",
+  "sourceSha256": "0182b995bfca811d7d18880829f0dc6dd39b810255bb2b2d73c0354873f09bfd",
+  "bytes": 10068912,
+  "triangles": 36918,
+  "rigBones": 66,
+  "sourceClips": 11,
+  "delivery": "Predev/prebuild verifies SHA256 and copies owner GLB unchanged to ignored public/assets/models/tettel-tripo.glb; runtime uses canonical URL",
+  "clipMapping": [
+    {
+      "sourceIndex": 9,
+      "alias": "idle_quirky",
+      "status": "archived_reference",
+      "purpose": "Clip touches face; not used for continuous idle"
+    },
+    {
+      "sourceIndex": 1,
+      "alias": "idle_minimal",
+      "status": "runtime_approved_segment",
+      "purpose": "Sampled only in safe 0-0.6-second range; hands stay below the head, feet planted"
+    },
+    {
+      "sourceIndex": 6,
+      "alias": "walk_quirky",
+      "status": "accepted_candidate",
+      "purpose": "Owner-approved characteristic walking gait"
+    },
+    {
+      "sourceIndex": 0,
+      "alias": "pickup_restock_combo",
+      "status": "accepted_candidate",
+      "purpose": "Potential pickup/restock event later, not wired to work"
+    },
+    {
+      "sourceIndex": 7,
+      "alias": "greet_customer",
+      "status": "accepted_candidate",
+      "purpose": "Cashier prompt became greeting; not wired to checkout"
+    }
+  ],
+  "rejectedSourceIndices": [
+    2,
+    3,
+    4,
+    5,
+    8,
+    10
+  ],
+  "openReview": [
+    "Verify physical loading and visual model scale",
+    "Confirm walk foot placement relative to 1.47m/s employee motion",
+    "Check apron clipping in the actual shop; skin weights remain part of the Tripo mesh",
+    "Review minimal idle segment loop seam under real rendering",
+    "Align tangible objects to grip bones before enabling restocking/cashier clips"
+  ],
+  "gameplay": "No change to GameStore, task priorities, routes, inventory, clock or checkout",
+  "visualHeightMetres": 1.65,
+  "runtimeIdleClipWindowSeconds": 0.6
+}

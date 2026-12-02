@@ -17,3 +17,17 @@
 Für das spätere Tripo-Modell eine einzelne freigestellte Ganzkörperansicht ohne Text/Panelrahmen nutzen, **nicht** das gesamte Concept Sheet als Bild-zu-3D-Eingabe. Vor dem Rigging Arbeitsbewegungen und Handreichweite berücksichtigen: Idle, Walk, Carry Walk, Pick Up, Restock/Place, Cashier Idle und Cashier Interact. Proportionen und Artstyle des Ghouls dienen als Referenz, nicht als direkt wiederverwendbarer Mesh-Nachweis.
 
 **Status:** visuelles Konzept freigegeben; Modell, Rig, Arbeitsanimationen und Integration stehen aus. Keine Änderungen an Tettels aktueller Spiellogik.
+
+## First real Tettel 3D shop visual
+
+Owner-provided `assets/tripo/source/tripo_convert_eacb9990-b07c-4509-af44-a55dada97868.glb`: 36,918 triangles, 66 Mixamo-style bones, 11 source animation clips. `assets/tripo/tettel.manifest.json` documents actual clip indices and accepted/rejected candidates. The original source is preserved, and the predev/prebuild pipeline copies it byte-for-byte to `public/assets/models/tettel-tripo.glb`; `tettelVisual.ts` reads only the selected idle/walk in the physical shop. The pickup/restock and greeting clips are not yet bound to physical service events. The built-in peaceful Ghoul rendering path remains fallback-only.
+
+Manual acceptance is still required: verify shop scale, apron clipping, facial appearance, walk loop/foot sliding and appropriate idle. No employee AI, movement, inventory, checkout or save changes are involved.
+
+### V1 shop-visual acceptance criteria
+
+- **Height:** `TETTEL_VISUAL_HEIGHT=1.65` metres, normalized to the source mesh bounds, while the 3D employee label floats 0.20m above the head. This affects *only* rendering, not the 0.30m employee route/collision radius.
+- **Idle:** Tripo clip #9 causes hand-to-face proximity (source animation is unsuitable as a full loop). The shop instead uses a quiet 0–0.6-second segment of clip #1, whose arms stay low. A close-range browser review must still verify the seam and the apron.
+- **Walk:** Tripo source clip #6 is the owner-approved quirky gait; keep its original 3.958-second motion first. Foot contacts and potential sliding relative to the real 1.47m/s shop movement must be checked visually before changing clip playback speed.
+- **Apron:** The source contains one skinned mesh, not a separately simulated cloth object. Animation curation can avoid severe penetrations, but cannot repair painted skinning or cloth physics; any remaining defect requires a model/weight edit rather than more motion prompts.
+- **Browser:** The real shop smoke now reports `tripoStatus`, `tripoError`, rig count, and normalized visual height. It cannot certify collision-free skinning from a still image; owner visual approval remains open.

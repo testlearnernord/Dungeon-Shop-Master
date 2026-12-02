@@ -1,5 +1,5 @@
 import {expect,test} from "@playwright/test";
-test("Tettel is a real peaceful cellar Ghoul and work priorities survive reload @ci-smoke",async({page})=>{
+test("Tettel has his authored peaceful character visual and work priorities survive reload @ci-smoke",async({page})=>{
   test.setTimeout(180000);
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
@@ -7,7 +7,7 @@ test("Tettel is a real peaceful cellar Ghoul and work priorities survive reload 
   await expect.poll(async()=>page.evaluate(async()=>{
     const probe=await import("/Dungeon-Shop-Master/tests/scene.ts");
     const e=probe.inspectEmployee();
-    return !!e?.ready&&e.enabled&&e.peaceful&&e.y< -4&&e.z< -20&&e.clip==="idle_combat";
+    return !!e?.ready&&e.enabled&&e.peaceful&&e.y< -4&&e.z< -20&&e.clip==="idle_minimal";
   }),{timeout:90000}).toBe(true);
   // No world tick advances in this fixture. A real idle clip must still
   // advance between rendered frames rather than freeze on lastStepTick.

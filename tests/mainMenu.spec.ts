@@ -21,6 +21,28 @@ test("title menu starts no campaign until New Game / Load Game and preserves cur
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
   await expect(page.locator("#music-track")).toHaveText("A Place to Return");
   const original=await saved(page);expect(original).not.toBeNull();
+  // The actual owner-supplied Tettel rig must load in the physical shop.
+  // This is a read-only visual probe, not an employee simulation.
+  await expect.poll(async()=>page.evaluate(async()=>{
+    const probe=await import("/Dungeon-Shop-Master/tests/scene.ts");
+    const e=probe.inspectEmployee();
+    return e?.status==="loading"||!e?"loading":e.status;
+  }),{timeout:45000}).not.toBe("loading");
+  const tettel=await page.evaluate(async()=>{
+    const probe=await import("/Dungeon-Shop-Master/tests/scene.ts");
+    return probe.inspectEmployee();
+  });
+  // Include status and loader error in the actual CI assertion, never a silent
+  // 90-second boolean timeout if a GLB import or rig validation failed.
+  expect(tettel?.error,"Tettel GLB import error").toBeNull();
+  expect(tettel).toMatchObject({
+    ready:true,enabled:true,peaceful:true,
+    status:"ready",visualId:"tripo-tettel",
+    clip:"idle_minimal",geometryCount:1,
+    height:1.65,
+  });
+  expect(tettel?.boneCount).toBeGreaterThanOrEqual(65);
+
   // Save & Main Menu must pause, persist and return without creating another game.
   await page.locator("#toggle-shop-status").click();
   await page.locator(".shop-management-details").evaluate((element:HTMLDetailsElement)=>element.open=true);

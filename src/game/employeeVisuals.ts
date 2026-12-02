@@ -2,6 +2,7 @@ import type {Scene} from "@babylonjs/core/scene";
 import type {GameStore} from "./gameStore.ts";
 import {EMPLOYEE_DEFINITIONS} from "./employees.ts";
 import {createDungeonGhoulVisual} from "./dungeonGhoulVisual.ts";
+import {createTettelVisual,TETTEL_VISUAL_HEIGHT} from "./tettelVisual.ts";
 import {employeeFloorY} from "./employeeNavigation.ts";
 import {interpolateSavedShopPose} from "./shopVisualInterpolation.ts";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
@@ -16,9 +17,12 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
   let templates:ReadonlyMap<ItemId,Mesh>|null=null;
   void getShopStockTemplates(scene).then(value=>{templates=value;}).catch(error=>console.error("Employee stock visuals",error));
   const models=EMPLOYEE_DEFINITIONS.map(def=>{
-    const visual=createDungeonGhoulVisual(scene,def.id,"employee");
+    const visual=def.id==="tettel"?createTettelVisual(scene,def.id):
+      createDungeonGhoulVisual(scene,def.id,"employee");
     const label=MeshBuilder.CreatePlane("employee-label-"+def.id,{width:1.4,height:.3},scene);
-    label.parent=visual.root;label.position.y=2.16;label.billboardMode=Mesh.BILLBOARDMODE_ALL;
+    label.parent=visual.root;
+    label.position.y=def.id==="tettel"?TETTEL_VISUAL_HEIGHT+.2:2.16;
+    label.billboardMode=Mesh.BILLBOARDMODE_ALL;
     label.isPickable=false;
     const texture=new DynamicTexture("employee-label-texture-"+def.id,{width:512,height:112},scene,true);
     texture.hasAlpha=true;
