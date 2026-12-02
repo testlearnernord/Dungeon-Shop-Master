@@ -1,4 +1,5 @@
 import {gearForItem} from "./gearCatalog.ts";
+import {readShopVisitFeedback} from "./shopVisitFeedback.ts";
 import {DUNGEON_STEP_INTERVAL_TICKS} from "./dungeonPacing.ts";
 export {DUNGEON_STEP_INTERVAL_TICKS} from "./dungeonPacing.ts";
 import type {GameState,WorldEvent} from "./gameState.ts";
@@ -760,7 +761,9 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           carriedDungeonFindCount(byId.get(individual.adventurer.id)!),
           detail?(reason)=>{detail.reason=reason;}:undefined,
           plans.get(individual.adventurer.id),!clearedLevel10,
-          byId.get(individual.adventurer.id)!.health,tick));
+          byId.get(individual.adventurer.id)!.health,tick,
+          ()=>individual.adventurer.lastShopExitTick===undefined?undefined:
+            readShopVisitFeedback(state.events,individual.adventurer.id,individual.adventurer.lastShopExitTick)));
       if(detail)decisionDetails!.set(individual.adventurer.id,detail);
     }
     const agreed=readyGroup.length>1
@@ -1170,7 +1173,8 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
         chooseLiveHeroDungeonDecision(h,progress,t.replay,
           undefined,undefined,bossReady,carriedDungeonFindCount(party.find(m=>m.id===h.id)!),
           diagnostic?reason=>{reasons.set(h.id,reason);}:undefined,plans.get(h.id),bossAvailable,
-          party.find(m=>m.id===h.id)!.health,state.worldClock.tick);
+          party.find(m=>m.id===h.id)!.health,state.worldClock.tick,
+          ()=>h.lastShopExitTick===undefined?undefined:readShopVisitFeedback(state.events,h.id,h.lastShopExitTick));
       return [h.id,decision] as const;
     }));
     const agreed=negotiatePartyFloorDecisions(survivors,independent);

@@ -1,4 +1,5 @@
 import type { AdventurerState } from "./adventurers.ts";
+import {additionalStarterRetryTicks,MAX_ADDITIONAL_STARTER_RETRY_TICKS,type ObservedShopFeedback} from "./shopVisitFeedback.ts";
 import type {SpatialDungeonHeroProgress,SpatialDungeonReplay,SpatialDungeonWorld} from "./spatialDungeonExploration.ts";
 import {chooseKnownRouteStep} from "./spatialDungeonExploration.ts";
 import {heroProgression} from "./heroProgression.ts";
@@ -79,7 +80,7 @@ function minimumOrdinaryFloorReadiness(floor:number):number {
 /** Gear improves readiness, but cannot substitute for every level of
  * experience against deep packs. This is an autonomous risk preference,
  * shared by departure and residence, not a new progression reward. */
-function hasOrdinaryFloorReadiness(hero:AdventurerState,floor:number):boolean {
+export function hasOrdinaryFloorReadiness(hero:AdventurerState,floor:number):boolean {
   const minimumExperience=floor>=5?Math.min(6,floor-2):1;
   return hero.level>=minimumExperience&&
     ordinaryExpeditionReadiness(hero)>=minimumOrdinaryFloorReadiness(floor);
@@ -117,7 +118,7 @@ export function unresolvedRecoveryPlan(hero:AdventurerState):HeroDungeonDecision
 
 export type DungeonDecisionReason="unserved-recovery"|"low-health"|"new-salvage-haul"|"floor9-gold-resupply"|
   "unprepared-retreat"|"floor9-solo-resupply"|"depth-progress"|"damaged-stay"|
-  "test-gear"|"explore"|"combat-retreat"|"boss-ready"|"committed-descent"|"seek-boss-party"|"gear-purchase-resupply"|"depth-risk"|"forged-upgrade-resupply"|"expedition-haul-resupply"|"recent-depth-withdrawal"|"exhausted-starter-resupply"|"exhausted-haul-resupply";
+  "test-gear"|"explore"|"combat-retreat"|"boss-ready"|"committed-descent"|"seek-boss-party"|"gear-purchase-resupply"|"depth-risk"|"forged-upgrade-resupply"|"expedition-haul-resupply"|"recent-depth-withdrawal"|"exhausted-starter-resupply"|"exhausted-haul-resupply"|"observed-stock-retry";
 export interface HeroDungeonDecision {
   readonly goal: HeroDungeonGoal;
   readonly action: HeroFloorAction;
@@ -238,7 +239,7 @@ export function chooseLiveHeroDungeonDecision(
   replay:SpatialDungeonReplay,layout?:DungeonLayout,world?:SpatialDungeonWorld,
   bossPartyReady=false,previousFindCount?:number,onReason?:(reason:DungeonDecisionReason)=>void,
   priorDecision?:HeroDungeonDecision&{readonly depthWithdrawal?:DepthWithdrawal},bossAvailable=true,previousHealth?:number,
-  worldTick?:number,
+  worldTick?:number,readShopFeedback?:()=>ObservedShopFeedback|undefined,
 ):HeroDungeonDecision {
   if(typeof hero.floor!=="number"||hero.floor<1||hero.floor>9||hero.health<=0||
     hero.status!=="exploring")
@@ -323,11 +324,19 @@ export function chooseLiveHeroDungeonDecision(
     !(bossAvailable&&isBossExpeditionCandidate(hero))){
     const starter=WHOLESALE_GOODS.find(item=>item.kind==="weapon"&&
       gearForItem(item.id)?.role===hero.role);
-    if(!equipmentEffects(hero.role,hero.equipment).weapon&&starter&&hero.gold>=starter.salePrice){
-      onReason?.("exhausted-starter-resupply");return {goal:"resupply",action:"shop"};
-    }
     if(carriedDungeonFindCount(hero)>=salvageReturnThreshold(hero)){
       onReason?.("exhausted-haul-resupply");return {goal:"resupply",action:"shop"};
+    }
+    if(!equipmentEffects(hero.role,hero.equipment).weapon&&starter&&hero.gold>=starter.salePrice){
+      // A wholly unavailable completed visit provides bounded information.
+      // Delay only this optional old-need retry, never a genuine haul,
+      // new reward, injury, retreat or already committed journey.
+      const elapsed=hero.lastShopExitTick===undefined?Infinity:worldTick!-hero.lastShopExitTick;
+      if(!freshReward&&elapsed<ELECTIVE_SHOP_REVISIT_TICKS+MAX_ADDITIONAL_STARTER_RETRY_TICKS&&
+        elapsed<ELECTIVE_SHOP_REVISIT_TICKS+additionalStarterRetryTicks(readShopFeedback?.())){
+        onReason?.("observed-stock-retry");return preferred;
+      }
+      onReason?.("exhausted-starter-resupply");return {goal:"resupply",action:"shop"};
     }
   }
   if(reason)onReason?.(reason);
