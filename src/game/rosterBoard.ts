@@ -154,9 +154,7 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
         if(icon)ctx.drawImage(icon,left+4,y+71,42,42);
         // Keep the tier badge below the sprite, not over its silhouette.
         const label=gear?"T"+gear.tier:"–";
-        ctx.save();ctx.textAlign="center";
-        text(label,left+25,y+125,15,gear?.tier===2?"#f0ca85":gear?"#c4d2cb":"#85928c",true,46);
-        ctx.restore();
+        text(label,left+(gear?15:18),y+125,15,gear?.tier===2?"#f0ca85":gear?"#c4d2cb":"#85928c",true,46);
       };
       drawSlot("weapon",x+112,"unarmed");
       drawSlot("armor",x+174,"no-armor");
