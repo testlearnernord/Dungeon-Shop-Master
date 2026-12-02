@@ -8,6 +8,12 @@ import "@babylonjs/loaders/glTF/2.0";
 import originalTripoUrl from "../../assets/tripo/source/tripo_convert_eacb9990-b07c-4509-af44-a55dada97868.glb?url";
 import {createDungeonGhoulVisual,type GhoulVisual} from "./dungeonGhoulVisual.ts";
 
+/** Target: a shorter worker than the 1.95m dungeon Ghoul. */
+export const TETTEL_VISUAL_HEIGHT=1.65;
+/** The first 0.6s of the minimal idle are free of hand/head contact.
+ * Later frames raise both hands near the face or let them hit clothing. */
+export const TETTEL_IDLE_SAFE_SECONDS=.6;
+
 export const TETTEL_CLIP_INDICES={
   idle_quirky:9, idle_minimal:1, walk_quirky:6,
   pickup_restock_combo:0, greet_customer:7,
@@ -37,7 +43,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   const animate=(phase:TettelPhase,time:number)=>{
     if(disposed)return;
     if(fallback){fallback.animate(phase,time);return;}
-    const name=phase==="move"?"walk_quirky":"idle_quirky";
+    const name=phase==="move"?"walk_quirky":"idle_minimal";
     const next=clips[TETTEL_CLIP_INDICES[name]];
     if(!next)return;
     if(active!==next){
@@ -46,9 +52,10 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       next.start(false);
       next.pause();
     }
-    const seconds=3.958;
+    const seconds=phase==="move"?3.958:TETTEL_IDLE_SAFE_SECONDS;
+    const clipLength=phase==="move"?3.958:4.958;
     const t=Number.isFinite(time)?time:0;
-    const progress=((t%seconds)+seconds)%seconds/seconds;
+    const progress=(((t%seconds)+seconds)%seconds)/clipLength;
     next.goToFrame(next.from+(next.to-next.from)*progress);
     root.metadata.animationClip=name;
     root.metadata.animationPhase=phase;
@@ -70,7 +77,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       const height=bounds.maximum.y-bounds.minimum.y;
       if(!Number.isFinite(height)||height<=.05)
         throw Error("Invalid Tettel mesh height");
-      const scale=Math.min(12,Math.max(.25,1.65/height));
+      const scale=Math.min(12,Math.max(.25,TETTEL_VISUAL_HEIGHT/height));
       pivot.scaling.setAll(scale);
       pivot.position.y=-bounds.minimum.y*scale;
       for(const node of staged.transformNodes)
@@ -97,7 +104,10 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       root.metadata.tripoClipCount=clips.length;
       root.metadata.tripoBoneCount=66;
       root.metadata.geometryCount=1;
-      root.metadata.visualHeight=1.65;
+      root.metadata.visualHeight=TETTEL_VISUAL_HEIGHT;
+      root.metadata.idleSampleWindowSeconds=TETTEL_IDLE_SAFE_SECONDS;
+      root.metadata.authoredMeshHeight=height;
+      root.metadata.scaleFactor=scale;
       return true;
     }catch(error){
       if(staged&&staged!==container)staged.dispose();

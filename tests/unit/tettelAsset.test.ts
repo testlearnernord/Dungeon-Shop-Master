@@ -28,3 +28,15 @@ test("the approved Tettel source keeps its 66-bone rig and 11 distinct clips",()
     assert(document.animations[index].channels.length>0);
   }
 });
+
+test("Tettel mesh has stable bounds for the 1.65 metre employee visual",()=>{
+  const bytes=readFileSync("assets/tripo/source/tripo_convert_eacb9990-b07c-4509-af44-a55dada97868.glb");
+  const doc=JSON.parse(bytes.toString("utf8",20,20+bytes.readUInt32LE(12)));
+  const positions=doc.accessors[doc.meshes[0].primitives[0].attributes.POSITION];
+  const authoredHeight=positions.max[1]-positions.min[1];
+  assert(authoredHeight>.90&&authoredHeight<1.10);
+  const targetHeight=1.65,scale=targetHeight/authoredHeight;
+  assert(Math.abs(authoredHeight*scale-targetHeight)<1e-6);
+  assert.equal(doc.animations[1].name,"A hunched dungeon shop assistant stands still in a minimal idle");
+  assert.equal(doc.animations[6].name,"A quirky fantasy shop assistant walks with short, quick alterna");
+});

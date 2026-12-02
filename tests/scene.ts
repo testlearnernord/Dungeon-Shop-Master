@@ -1677,7 +1677,13 @@ export function inspectEmployee(){
   const root=currentTestScene()?.getTransformNodeByName("employee-tettel");
   return root?{ready:root.metadata?.tripoStatus==="ready",enabled:root.isEnabled(),
     x:root.position.x,y:root.position.y,z:root.position.z,peaceful:root.metadata?.peaceful===true,
-    clip:root.metadata?.animationClip??null,progress:root.metadata?.animationProgress??null,task:root.metadata?.employeeTask??null}:null;
+    clip:root.metadata?.animationClip??null,progress:root.metadata?.animationProgress??null,
+    status:root.metadata?.tripoStatus??null,error:root.metadata?.tripoError??null,
+    visualId:root.metadata?.visualId??null,
+    height:root.metadata?.visualHeight??null,
+    boneCount:root.metadata?.tripoBoneCount??null,
+    geometryCount:root.metadata?.geometryCount??null,
+    task:root.metadata?.employeeTask??null}:null;
 }
 
 export function inspectShelfAssignmentNote(slotId:string){

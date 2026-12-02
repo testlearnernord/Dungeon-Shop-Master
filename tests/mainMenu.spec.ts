@@ -26,8 +26,20 @@ test("title menu starts no campaign until New Game / Load Game and preserves cur
   await expect.poll(async()=>page.evaluate(async()=>{
     const probe=await import("/Dungeon-Shop-Master/tests/scene.ts");
     const e=probe.inspectEmployee();
-    return !!e?.ready&&e.enabled&&e.peaceful&&e.clip==="idle_quirky";
-  }),{timeout:90000}).toBe(true);
+    return e?.status==="loading"||!e?"loading":e.status;
+  }),{timeout:45000}).not.toBe("loading");
+  const tettel=await page.evaluate(async()=>{
+    const probe=await import("/Dungeon-Shop-Master/tests/scene.ts");
+    return probe.inspectEmployee();
+  });
+  // Include status and loader error in the actual CI assertion, never a silent
+  // 90-second boolean timeout if a GLB import or rig validation failed.
+  expect(tettel).toMatchObject({
+    ready:true,enabled:true,peaceful:true,
+    status:"ready",visualId:"tripo-tettel",
+    clip:"idle_minimal",boneCount:66,geometryCount:1,
+    height:1.65,
+  });
 
   // Save & Main Menu must pause, persist and return without creating another game.
   await page.locator("#toggle-shop-status").click();

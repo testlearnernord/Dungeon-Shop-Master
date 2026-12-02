@@ -12,14 +12,14 @@
     {
       "sourceIndex": 9,
       "alias": "idle_quirky",
-      "status": "provisional",
-      "purpose": "Employee idle; visual loop and clipping still require shop acceptance"
+      "status": "archived_reference",
+      "purpose": "Clip touches face; not used for continuous idle"
     },
     {
       "sourceIndex": 1,
       "alias": "idle_minimal",
-      "status": "backup",
-      "purpose": "Less active idle option if clipping is too visible"
+      "status": "runtime_approved_segment",
+      "purpose": "Sampled only in safe 0-0.6-second range; hands stay below the head, feet planted"
     },
     {
       "sourceIndex": 6,
@@ -49,10 +49,13 @@
     10
   ],
   "openReview": [
-    "Verify correct semantic idle choice against Tripo previews",
-    "Check apron clipping, foot plant and animation loops in running Babylon shop",
-    "Split pickup/re-stock sequence only with physically synchronized cargo",
-    "Cashier/box carry to be driven by controlled poses, not failed text-to-motion clips"
+    "Verify physical loading and visual model scale",
+    "Confirm walk foot placement relative to 1.47m/s employee motion",
+    "Check apron clipping in the actual shop; skin weights remain part of the Tripo mesh",
+    "Review minimal idle segment loop seam under real rendering",
+    "Align tangible objects to grip bones before enabling restocking/cashier clips"
   ],
-  "gameplay": "No change to GameStore, task priorities, routes, inventory, clock or checkout"
+  "gameplay": "No change to GameStore, task priorities, routes, inventory, clock or checkout",
+  "visualHeightMetres": 1.65,
+  "runtimeIdleClipWindowSeconds": 0.6
 }
