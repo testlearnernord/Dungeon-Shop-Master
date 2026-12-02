@@ -206,6 +206,13 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   await expect(strip.locator('button[data-hero-id="'+ids[3]+'"]')).toHaveCount(0);
   const portrait=strip.locator('button[data-hero-id="'+ids[2]+'"]');
   await expect(portrait.locator("[data-trait-id]")).toHaveCount(3);
+  const traitBounds=await portrait.evaluate(button=>{
+    const strip=button.querySelector(".hero-trait-strip")!.getBoundingClientRect();
+    const level=button.querySelector(".dungeon-hero-portrait-level")!.getBoundingClientRect();
+    const rect=button.getBoundingClientRect();
+    return {separate:strip.bottom<=level.top,inside:strip.top>=rect.top&&strip.left>=rect.left&&strip.right<=rect.right};
+  });
+  expect(traitBounds).toEqual({separate:true,inside:true});
   await expect(strip.locator('button[data-hero-id="'+ids[0]+'"] [data-trait-id]')).toHaveCount(0);
   await expect(strip.locator('button[data-hero-id="'+ids[1]+'"] [data-category="negative"]')).toHaveCount(3);
   await portrait.click();

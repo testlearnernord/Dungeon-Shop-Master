@@ -138,7 +138,7 @@ export function createResupplyTelemetry(){
         gold:h.gold,health:h.health,healing:h.inventory.healing,bread:h.inventory.bread,
         salvage:carriedDungeonFindCount(h),weapon:gear.weapon,armor:gear.vest};
       current.set(h.id,now);
-      const row=rows.get(h.id)??{heroId:h.id,role:h.role,traits:{...h.traits},eligibleIntervals:0,
+      const row=rows.get(h.id)??{heroId:h.id,role:h.role,traits:[...h.traits],eligibleIntervals:0,
         needIntervals:0,withoutReturnIntervals:0,withReturnIntervals:0,shopPlanOnlyIntervals:0,
         longestWithoutReturnTicks:0,run:0,byNeed:{},final:null,
         finishedWithoutReturnIntervals:0,activeWithoutReturnIntervals:0,schedulerTransitionWithoutReturnIntervals:0,
@@ -222,7 +222,7 @@ export function createProgressionLoopTelemetry(){
       const current={tick,xp:hero.xp,novice,party:members.has(hero.id),gold:hero.gold};
       let row=individuals.get(hero.id);
       if(!row){
-        row={heroId:hero.id,role:hero.role,traits:{...hero.traits},firstObservedTick:tick,
+        row={heroId:hero.id,role:hero.role,traits:[...hero.traits],firstObservedTick:tick,
           firstArmedTick:null,firstArmorTick:null,firstXpTick:null,lastObservedTick:tick,
           noviceIntervals:0,novicePartyIntervals:0,noviceUnaffordableIntervals:0,
           noviceNoXpIntervals:0,longestNoviceNoXpTicks:0,currentNoviceNoXpTicks:0,

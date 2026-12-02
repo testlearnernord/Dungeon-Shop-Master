@@ -132,3 +132,15 @@ test("resupply audit separates scheduler-finished intervals and reads only the c
   assert.equal(r.individuals[0].final.x,2);
   assert.equal(r.individuals[0].final.z,1);
 });
+
+test("both audit snapshots preserve detached trait arrays, including empty lists",()=>{
+  for(const traits of [[],["brave","careful","generous"],["reckless","greedy","stubborn"]]){
+    const progression=createProgressionLoopTelemetry(),resupply=createResupplyTelemetry();
+    const sample=state(0,1);
+    sample.adventurers=[{...hero,traits:[...traits]}];
+    progression.sample(sample);resupply.sample(sample);
+    sample.adventurers[0].traits.push("quiet");
+    assert.deepEqual(progression.report().individuals[0].traits,traits);
+    assert.deepEqual(resupply.report().individuals[0].traits,traits);
+  }
+});
