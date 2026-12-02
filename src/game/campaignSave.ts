@@ -41,7 +41,7 @@ import {combatFrameTimelineValid,MAX_COMBAT_FRAMES} from "./combatRecording.ts";
 import {validCombatProgress} from "./combatProgress.ts";
 import {validRetreatExit} from "./combatRetreat.ts";
 import {createGroupCombat,type GroupCombatOptions} from "./groupCombat.ts";
-import {ghoulPackActorId,MAX_GHOUL_PACK} from "./ghoulPack.ts";
+import {ghoulPackActorId,MAX_GHOUL_PACK,observedGhoulPackSize,ghoulSiteCombatProfile} from "./ghoulPack.ts";
 import {forecastShoppingIntents} from "./shopperIntents.ts";
 import {containsReplay,MAX_SAVED_REPLAYS} from "./replayRetention.ts";
 
@@ -160,7 +160,7 @@ function validateSpatialDungeonWorld(
       const monster=object(value,item,
         ["id","siteCycle","x","z","homeX","homeZ","mode",
           "lastMoveTick","nextDecisionTick"],
-        ["target","targetHeroId","lastKnown","lastSeenTick","lostSightChecks"]);
+        ["target","targetHeroId","lastKnown","lastSeenTick","lostSightChecks","packHp"]);
       const id=text(monster.id,item+".id");
       unique(id,ids,item+".id");
       const feature=features.find(f=>f.id===id);
@@ -172,6 +172,16 @@ function validateSpatialDungeonWorld(
         (raw as RecordValue).id===id) as RecordValue|undefined;
       if(cycle!==(savedCycle?.cycle??0))
         fail(item+".siteCycle","must match the canonical site generation");
+      if(monster.packHp!==undefined){
+        const hp=array(monster.packHp,item+".packHp");
+        const maxCount=observedGhoulPackSize(map,feature,cycle);
+        const maxHp=ghoulSiteCombatProfile(map,feature,cycle).maxHp;
+        if(hp.length<1||hp.length>maxCount)
+          fail(item+".packHp","must match the real site pack capacity");
+        hp.forEach((value,i)=>validNumber(value,item+".packHp["+i+"]",0,maxHp));
+        if(!hp.some(value=>typeof value==="number"&&value>0))
+          fail(item+".packHp","a cleared pack cannot persist as a live map occupant");
+      }
       const x=integer(monster.x,item+".x",0,map.width-1);
       const z=integer(monster.z,item+".z",0,map.height-1);
       if(tileAt(map,x,z)==="wall")fail(item,"must occupy a walkable tile");
@@ -442,11 +452,9 @@ function validateSpatialDungeonReplay(
     if(heroCount<1||heroCount>3||
        monsterCount<1||monsterCount>MAX_GHOUL_PACK||
        heroCount+monsterCount!==actors.length||
-       !actorIds.has(heroId)||
-       Array.from({length:monsterCount},(_,index)=>
-         ghoulPackActorId(feature.id,index)).some(id=>!actorIds.has(id)))
+       !actorIds.has(heroId))
       fail(item+".combat.actors",
-        "must include the lead hero and a contiguous real site Ghoul pack");
+        "must include the lead hero and surviving actors of the real site Ghoul pack");
     const bounds=object(combat.bounds,item+".combat.bounds",["minX","maxX","minZ","maxZ"]);
     for(const key of ["minX","maxX","minZ","maxZ"])
       validNumber(bounds[key],item+".combat.bounds."+key,-10000,10000);
@@ -644,8 +652,9 @@ function validateLiveCombatCheckpoints(
     });
     const initialApproach=(arrivals[0] as {steps:{x:number;z:number}[]}).steps[0];
     const actualMonster={...feature,x:encounter.x as number,z:encounter.z as number};
+    const packHp=world.monsters?.find(m=>m.id===featureId)?.packHp;
     const liveCanonical=prepareSpatialDungeonCombat(members,actualMonster,
-      layout.seed,layout,initialApproach,cycle,true);
+      layout.seed,layout,initialApproach,cycle,true,"current",packHp);
     const legacyCanonical=prepareSpatialDungeonCombat(members,actualMonster,
       layout.seed,layout,initialApproach,cycle,false);
     // Pre-progression saves may contain a fight begun at higher XP with
@@ -680,7 +689,7 @@ function validateLiveCombatCheckpoints(
       withoutNewSpells(prepareSpatialDungeonCombat(historicalMembers,actualMonster,layout.seed,layout,initialApproach,cycle,true,"pre-pacing")),
       withoutNewSpells(prepareSpatialDungeonCombat(historicalMembers,actualMonster,layout.seed,layout,initialApproach,cycle,false,"pre-pacing")),
     ].some(matches);
-    if(!candidates.some(matches)&&!previousMatches())
+    if(packHp?!matches(liveCanonical):!candidates.some(matches)&&!previousMatches())
       fail(cp+".encounter.options",
         "must match a seeded LIVE pack or historical pre-progression actor");
     let initial;
