@@ -44,3 +44,29 @@ test("personality and commitment change preferences but not hard eligibility",()
   assert.equal(score(incumbent,"explore").eligible,false);
   assert.deepEqual(evaluateHeroStrategicUtility(o),evaluateHeroStrategicUtility(structuredClone(o)));
 });
+
+
+test("destination readiness is not current-floor danger, and local alternatives matter",()=>{
+  const resident={...base.hero,floor:3 as const,level:2,xp:100,
+    equipment:{weapon:"Iron Sword",armor:null},gold:0,
+    traits:{positive:"brave",neutral:"curious",negative:"stubborn"}};
+  const o={...base,hero:{...resident,health:heroProgression(resident).maxHealth},hasFrontier:true};
+  const r=evaluateHeroStrategicUtility(o);
+  assert.equal(r.currentFloorUnderprepared,false);
+  assert.equal(score(o,"descend").eligible,false);
+  assert.equal(score(o,"ascend").eligible,false);
+  assert.equal(score({...o,unsafeVisiblePack:true},"ascend").eligible,false);
+  assert.equal(score({...o,hasFrontier:false,unsafeVisiblePack:true},"ascend").eligible,true);
+  assert.equal(score({...o,hasFrontier:false,unsafeVisiblePack:true,visibleSupport:true},"ascend").eligible,false);
+  const tooDeep={...o,hero:{...o.hero,floor:5 as const}};
+  assert.equal(evaluateHeroStrategicUtility(tooDeep).currentFloorUnderprepared,true);
+  assert.equal(score(tooDeep,"ascend").eligible,true);
+});
+
+test("healthy reckless unarmed resident on Floor 2 does not automatically need ascent",()=>{
+  const o={...base,hero:{...base.hero,floor:2 as const,gold:0,
+    traits:{positive:"brave",neutral:"curious",negative:"reckless"}},hasFrontier:true};
+  assert.equal(evaluateHeroStrategicUtility(o).currentFloorUnderprepared,false);
+  assert.equal(score(o,"ascend").eligible,false);
+  assert.equal(score(o,"descend").eligible,false);
+});

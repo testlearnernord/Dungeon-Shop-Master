@@ -79,7 +79,7 @@ function minimumOrdinaryFloorReadiness(floor:number):number {
 /** Gear improves readiness, but cannot substitute for every level of
  * experience against deep packs. This is an autonomous risk preference,
  * shared by departure and residence, not a new progression reward. */
-function hasOrdinaryFloorReadiness(hero:AdventurerState,floor:number):boolean {
+export function hasOrdinaryFloorReadiness(hero:AdventurerState,floor:number):boolean {
   const minimumExperience=floor>=5?Math.min(6,floor-2):1;
   return hero.level>=minimumExperience&&
     ordinaryExpeditionReadiness(hero)>=minimumOrdinaryFloorReadiness(floor);

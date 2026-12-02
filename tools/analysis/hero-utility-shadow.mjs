@@ -36,8 +36,11 @@ export function createObservedShopFeedback(){
 }
 
 export function createHeroUtilityShadow(){
-  const feedback=createObservedShopFeedback(),chosen={},cross={},byTrait={},examples=[];
-  let samples=0,comparisons=0,agreements=0,forced=0,feedbackSamples=0;
+  const feedback=createObservedShopFeedback(),chosen={},cross={},byTrait={},examples=[],byDisagreement={},
+    feedbackExamples=[],feedbackTransitions={},feedbackOutcomes={},ascentContext={};
+  let samples=0,comparisons=0,agreements=0,forced=0,feedbackSamples=0,freeComparisons=0,freeAgreements=0;
+  let unavailableFreeSamples=0,unavailableEligibleShopSamples=0,nonzeroPenaltySamples=0,
+    wouldChooseShopWithoutFeedback=0,changedAwayFromShop=0,unchangedShop=0;
   const inc=(o,k)=>o[k]=(o[k]??0)+1;
   function sample(s){
     feedback.observeEvents(s);
@@ -67,19 +70,64 @@ export function createHeroUtilityShadow(){
         prior:plans.get(h.id),shopFeedback:feedback.get(h.id)};
       const result=evaluateHeroStrategicUtility(o),actual=strategicActionOf(o.prior);
       samples++;inc(chosen,result.chosen);if(result.forcedBy)forced++;
-      if(o.shopFeedback)feedbackSamples++;
+      if(o.shopFeedback){
+        feedbackSamples++;inc(feedbackOutcomes,o.shopFeedback.outcome);
+      }
+      // Exact paired ablation: identical observations, only the observed
+      // feedback removed. This measures the marginal scorer effect, NOT
+      // visits prevented in a live campaign.
+      if(!result.forcedBy&&o.shopFeedback?.outcome==="unavailable"){
+        unavailableFreeSamples++;
+        const shop=result.candidates.find(c=>c.action==="shop");
+        if(shop.eligible)unavailableEligibleShopSamples++;
+        const penalty=shop.factors.find(f=>f.name==="observed-unavailable")?.value??0;
+        if(penalty<0)nonzeroPenaltySamples++;
+        const without=evaluateHeroStrategicUtility({...o,shopFeedback:undefined});
+        inc(feedbackTransitions,without.chosen+" -> "+result.chosen);
+        if(without.chosen==="shop"){
+          wouldChooseShopWithoutFeedback++;
+          if(result.chosen==="shop")unchangedShop++;
+          else{
+            changedAwayFromShop++;
+            if(feedbackExamples.length<12)feedbackExamples.push({heroId:h.id,tick:o.tick,floor:h.floor,
+              before:without.chosen,after:result.chosen,penalty,feedback:o.shopFeedback,
+              candidates:result.candidates});
+          }
+        }
+      }
+      if(result.chosen==="ascend")inc(ascentContext,result.currentFloorUnderprepared?
+        "underprepared-current-floor":o.unsafeVisiblePack?"unsafe-without-local-alternative":"urgent-recovery");
       if(actual!==null){
         comparisons++;if(actual===result.chosen)agreements++;
         inc(cross,actual+" -> "+result.chosen);
         for(const trait of Object.values(h.traits))inc(byTrait,trait+":"+result.chosen);
-        if(actual!==result.chosen&&!result.forcedBy&&examples.length<50)
-          examples.push({heroId:h.id,tick:o.tick,floor:h.floor,traits:h.traits,actual,
-            chosen:result.chosen,gold:h.gold,health:h.health,visitedCount:o.visitedCount,
-            feedback:o.shopFeedback??null,candidates:result.candidates});
+        if(!result.forcedBy){
+          freeComparisons++;if(actual===result.chosen)freeAgreements++;
+          if(actual!==result.chosen){
+            const key=actual+" -> "+result.chosen;
+            const bucket=byDisagreement[key]??={count:0,examples:[]};
+            bucket.count++;
+            const example={heroId:h.id,tick:o.tick,floor:h.floor,traits:h.traits,actual,
+              chosen:result.chosen,gold:h.gold,health:h.health,visitedCount:o.visitedCount,
+              currentFloorUnderprepared:result.currentFloorUnderprepared,hasFrontier:o.hasFrontier,
+              unsafeVisiblePack:o.unsafeVisiblePack,knownChest:o.knownChest,visibleSupport:o.visibleSupport,
+              feedback:o.shopFeedback??null,candidates:result.candidates};
+            if(examples.length<50)examples.push(example);
+            // Keep at most one sample per distinct hero, and a final
+            // example, rather than saturating the report at dawn.
+            if(bucket.examples.length<3&&!bucket.examples.some(e=>e.heroId===h.id))
+              bucket.examples.push(example);
+            bucket.latest=example;
+          }
+        }
       }
     }
   }
-  function report(){return {samples,comparisons,agreements,forced,feedbackSamples,chosen,cross,byTrait,examples,
-    interpretation:"Shadow samples every 200 ticks of the unchanged scripted campaign. Compare sampled incumbent plan to alternative score winner, not a simultaneous real decision or a causal outcome. Visible peer is a candidate, not a guaranteed safe rendezvous. Feedback is an unsaved observation of actual visit receipts and explicit unavailable walkouts; no shelf knowledge. Floors 9/10, combat and corpse searches excluded. No actions applied."};}
+  function report(){return {samples,comparisons,agreements,forced,freeComparisons,freeAgreements,
+    feedbackSamples,feedbackOutcomes,chosen,cross,byTrait,examples,byDisagreement,ascentContext,
+    feedbackAblation:{unavailableFreeSamples,unavailableEligibleShopSamples,nonzeroPenaltySamples,
+      wouldChooseShopWithoutFeedback,changedAwayFromShop,unchangedShop,transitions:feedbackTransitions,
+      examples:feedbackExamples},
+    interpretation:"Shadow samples every 200 ticks of the unchanged scripted campaign. Compare sampled incumbent plan to alternative score winner, not a simultaneous real decision or a causal outcome. Visible peer is a candidate, not a guaranteed safe rendezvous. Feedback is an unsaved observation of actual visit receipts and explicit unavailable walkouts; no shelf knowledge. Floors 9/10, combat and corpse searches excluded. Feedback ablation removes only feedback in the same sampled observation. Counts are exposure, not visits prevented. Free comparisons exclude forced returns and urgent-health overrides. No actions applied."};}
   return {sample,report};
 }

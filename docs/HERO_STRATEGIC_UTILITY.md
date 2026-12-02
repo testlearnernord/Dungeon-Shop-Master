@@ -24,3 +24,17 @@ Repeat with seed 7351 if justified. No new permanent CI workflow. The optional m
 ## Verified parent checkpoint
 
 #443 at 0899a44: CI 46875058424 and progression run 46875058452 succeeded. Compared to scheduler-only 28e5190 in both supplied seeds, need-without-return intervals 5832 -> 2354, starter-weapon exposure 4450 -> 1219, portal visits 58 -> 71, sales 1018g -> 1080g, armed 28 -> 29, ordinary wins 179 -> 189, deaths 4 -> 3, treasury 337g -> 302g. In absent shops visits 89 -> 260 with no purchases. These findings motivate bounded shop feedback rather than forcing visits or pretending that an empty shop has stock. No merge or deployment implied.
+
+
+## First observed campaign and revision
+
+[Run 46907124885](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/46907124885) on c12d55a passed focused tests, TypeScript build and exact same-revision report/state-digest parity, seed 42, one full day each with absent and forge-used scripted service. Identical state samples do not prove every unsampled transient, but no observed gameplay difference. Both treatments had identical non-shadow reports.
+
+| Service | Samples | Comparable plans | Agreement | Forced samples | Proposed shop | Proposed party |
+|---|---:|---:|---:|---:|---:|---:|
+| absent | 925 | 903 | 639 | 422 | 571 | 30 |
+| forge-used | 1050 | 1024 | 780 | 212 | 239 | 36 |
+
+Absent: 22 walkouts, 0g paid; supplied: zero walkouts, 321g paid. Shadow proposals are sampled time exposure, not decisions taken. In supplied, 105 explore -> ascend comparisons and 12 hunt -> ascend suggest overbroad upward eligibility. Initial scorer mistakenly used next-depth readiness as a reason to leave current terrain; correct to existing canonical current-depth experience/readiness, actual class weapon, reckless Floor-2 exception and resident health. A visible unsafe pack alone belongs to tactical response; only an unsafe position with no local frontier, known chest, viable hunt or visible support can independently motivate strategic ascent. This is a conservative shadow hypothesis, not a safety guarantee or change to the live motor. Current-floor readiness helper is merely exported, original callers unchanged.
+
+First report also shows 135 explore -> shop samples in absent service despite visit feedback. Do not assume feedback failed or helped from these counts alone. Add exact per-sample counterfactual removing only feedback, separating forced and discretionary comparisons, and count eligible shopping exposure, nonzero penalties, removed-feedback shop winners and changed recommendations. Stratified examples now retain up to three distinct heroes per disagreement type plus the latest example. The current feedback model still conflates successful purchases and material buyback as service, so item-specific failed needs and persistent learning remain open; do not activate the scorer on that evidence. Probe now uses two seeds, one day each, not another 100-day sweep. Remove the temporary verification workflow before merge.

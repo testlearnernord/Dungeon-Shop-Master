@@ -20,9 +20,13 @@ jobs:
   compare:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [42, 7351]
     env:
       AUDIT_DAYS: "1"
-      AUDIT_SEED: "42"
+      AUDIT_SEED: ${{ matrix.seed }}
       AUDIT_MODES: "absent,forge-used"
       AUDIT_PROGRESSION_LOOP: "1"
       AUDIT_STATE_DIGEST: "1"
@@ -49,7 +53,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: utility-shadow-seed42
+          name: utility-shadow-seed${{ matrix.seed }}
           path: |
             shadow-off.json
             shadow-on.json

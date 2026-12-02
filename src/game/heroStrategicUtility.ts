@@ -4,7 +4,7 @@ import {equipmentEffects,gearForItem} from "./gearCatalog.ts";
 import {heroProgression} from "./heroProgression.ts";
 import {WHOLESALE_GOODS,affordableForgedUpgrade} from "./economy.ts";
 import {awaitingDepthReassessment,canRiskOrdinaryDescent,carriedDungeonFindCount,
-  ELECTIVE_SHOP_REVISIT_TICKS,needsHealthResupply,salvageReturnThreshold} from "./dungeonDecisions.ts";
+  ELECTIVE_SHOP_REVISIT_TICKS,hasOrdinaryFloorReadiness,needsHealthResupply,salvageReturnThreshold} from "./dungeonDecisions.ts";
 
 /** Shadow-only strategic alternatives. No movement, settlement, RNG or saved state. */
 export type StrategicAction="shop"|"descend"|"ascend"|"explore"|"loot"|"hunt"|"party"|"wait";
@@ -39,6 +39,7 @@ export interface UtilityEvaluation {
   readonly chosen:StrategicAction;
   readonly candidates:readonly UtilityCandidate[];
   readonly forcedBy?:"committed-return"|"urgent-health";
+  readonly currentFloorUnderprepared:boolean;
 }
 const starterPrices=new Map(WHOLESALE_GOODS.filter(i=>i.kind==="weapon")
   .map(i=>[gearForItem(i.id)?.role,i.salePrice]));
@@ -104,6 +105,16 @@ export function evaluateHeroStrategicUtility(o:HeroUtilityObservation):UtilityEv
       factor("exhausted",!o.hasFrontier&&!o.knownChest&&!o.challengeablePack?15:0),
       factor("observed-unavailable",-failedVisitPenalty)]);
   const ready=canRiskOrdinaryDescent(h);
+  // Admission to the next depth is not a verdict on this depth. A healthy
+  // level-2 hero may be perfectly competent on Floor 3 and not yet ready
+  // for Floor 4. Local threats are primarily tactical, not automatic stairs.
+  const unarmedException=floor===2&&reckless&&health>.85;
+  const currentFloorUnderprepared=floor>1&&(
+    (!gear.weapon&&!unarmedException)||
+    !hasOrdinaryFloorReadiness(h,floor)||
+    health<(careful?.76:.55));
+  const noLocalAlternative=o.unsafeVisiblePack&&!o.hasFrontier&&
+    !o.knownChest&&!o.challengeablePack&&!o.visibleSupport;
   const enough=o.visitedCount>=(reckless?9:careful?17:13)||!o.hasFrontier;
   const withdrawal=awaitingDepthReassessment(h,prior?.depthWithdrawal,o.tick);
   push("descend",ready&&enough&&!withdrawal&&!urgent,
@@ -112,9 +123,10 @@ export function evaluateHeroStrategicUtility(o:HeroUtilityObservation):UtilityEv
       factor("brave",brave?8:0),factor("reckless",reckless?14:0),factor("curious",curious?8:0),
       factor("careful",careful?-8:0),factor("local-risk",o.unsafeVisiblePack?-15:0),
       factor("exhausted",o.hasFrontier?0:12)]);
-  push("ascend",floor>1&&(urgent||!ready||o.unsafeVisiblePack),"no-upward-need",[
+  push("ascend",floor>1&&(urgent||currentFloorUnderprepared||noLocalAlternative),"current-floor-suitable",[
     factor("base",10),factor("injury",Math.round(45*(1-health))),
-    factor("poor-preparation",!gear.weapon?22:0),factor("local-risk",o.unsafeVisiblePack?22:0),
+    factor("poor-current-floor-preparation",currentFloorUnderprepared?22:0),
+    factor("local-risk",o.unsafeVisiblePack?22:0),
     factor("careful",careful?10:0)]);
   push("explore",o.hasFrontier&&!urgent,"no-frontier-or-urgent-health",[
     factor("base",30),factor("curious",curious?15:0),factor("greedy",greedy?5:0),
@@ -137,5 +149,5 @@ export function evaluateHeroStrategicUtility(o:HeroUtilityObservation):UtilityEv
   // promoted by traits, commitment or extreme utility weights.
   const chosen=candidates.filter(c=>c.eligible).sort((a,b)=>b.score-a.score)[0];
   if(!chosen)throw new Error("Missing eligible strategic alternative");
-  return {chosen:chosen.action,candidates,...(forcedBy?{forcedBy}:{})};
+  return {chosen:chosen.action,candidates,currentFloorUnderprepared,...(forcedBy?{forcedBy}:{})};
 }

@@ -14,7 +14,14 @@ for(let i=0;i<off.reports.length;i++){
   assert(utilityShadow.comparisons>0);
   assert.equal(Object.values(utilityShadow.chosen).reduce((a,b)=>a+b,0),utilityShadow.samples);
   assert.equal(Object.values(utilityShadow.cross).reduce((a,b)=>a+b,0),utilityShadow.comparisons);
-  const {examples,...summary}=utilityShadow;
+  const a=utilityShadow.feedbackAblation;
+  assert.equal(a.wouldChooseShopWithoutFeedback,a.changedAwayFromShop+a.unchangedShop);
+  assert.equal(Object.values(a.transitions).reduce((x,y)=>x+y,0),a.unavailableFreeSamples);
+  assert.equal(Object.values(utilityShadow.byDisagreement).reduce((x,y)=>x+y.count,0),utilityShadow.freeComparisons-utilityShadow.freeAgreements);
+  const {examples,byDisagreement,feedbackAblation,...summary}=utilityShadow;
+  summary.disagreements=Object.fromEntries(Object.entries(byDisagreement).map(([k,v])=>[k,v.count]));
+  const {examples:feedbackExamples,...ablation}=feedbackAblation;
+  summary.feedbackAblation=ablation;
   console.log("UTILITY_SHADOW "+JSON.stringify({seed:baseline.seed,mode:baseline.mode,
     days:baseline.daysRequested,stateDigest:baseline.stateDigest,identical:true,
     paidGold:baseline.paidGold,walkouts:baseline.unservedCustomers,shadow:summary}));
