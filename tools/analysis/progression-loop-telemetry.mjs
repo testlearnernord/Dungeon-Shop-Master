@@ -101,7 +101,9 @@ export function createResupplyTelemetry(){
     needWithReturnIntervals:0,needWithShopPlanOnlyIntervals:0,
     needDuringCombatIntervals:0,needDuringRemainsSearchIntervals:0,
     recentExitWithoutReturnIntervals:0,cautionWithoutReturnIntervals:0,
-    returningStationaryIntervals:0,returningMovingIntervals:0};
+    returningStationaryIntervals:0,returningMovingIntervals:0,returningPositionUnobservedIntervals:0,
+    finishedWithoutReturnIntervals:0,activeWithoutReturnIntervals:0,schedulerTransitionWithoutReturnIntervals:0,
+    finishedBacktrackIntervals:0};
   const inc=(o,k,n=1)=>o[k]=(o[k]??0)+n;
   const prices=new Map(WHOLESALE_GOODS.filter(i=>i.kind==="weapon").map(i=>[gearForItem(i.id)?.role,i.salePrice]));
   const vestPrice=WHOLESALE_GOODS.find(i=>i.id==="leather-vest").salePrice;
@@ -112,7 +114,10 @@ export function createResupplyTelemetry(){
     const searches=new Set(s.fallenHeroes.flatMap(b=>b.search?[b.search.heroId]:[]));
     const returning=new Set(s.liveDungeon.returns.filter(r=>r.phase==="backtrack"||r.phase===undefined).map(r=>r.heroId));
     const plans=new Map((s.liveDungeon.plans??[]).map(p=>[p.heroId,p]));
-    const points=new Map(s.dungeonWorlds.flatMap(({floor,world})=>world.heroes.map(p=>[p.heroId,{...p,floor}])));
+    // A hero retains separate knowledge on previously visited floors.
+    // Never let an old floor's checkpoint overwrite the current position.
+    const points=new Map(s.dungeonWorlds.flatMap(({floor,world})=>world.heroes.map(p=>[floor+":"+p.heroId,p])));
+    const finished=new Set((s.liveDungeon.heroes??[]).filter(h=>h.finished).map(h=>h.heroId));
     const current=new Map();
     for(const h of s.adventurers){
       if(h.status!=="exploring"||h.health<=0||typeof h.floor!=="number"||h.floor>9)continue;
@@ -123,58 +128,80 @@ export function createResupplyTelemetry(){
       if(gear.weapon&&!gear.vest&&h.gold>=vestPrice)needs.push("affordableArmor");
       if(carriedDungeonFindCount(h)>=salvageReturnThreshold(h))needs.push("salvageHaul");
       if(affordableForgedUpgrade(h))needs.push("affordableForgedUpgrade");
-      const plan=plans.get(h.id),p=points.get(h.id);
+      const plan=plans.get(h.id),p=points.get(h.floor+":"+h.id);
       const phase=combatants.has(h.id)?"combat":searches.has(h.id)?"remains":
         returning.has(h.id)?"backtrack":plan?.action==="shop"?"shopPlanOnly":"noReturn";
       const recentExit=h.lastShopExitTick!==undefined&&tick-h.lastShopExitTick<ELECTIVE_SHOP_REVISIT_TICKS;
-      const now={tick,needs,phase,floor:h.floor,x:p?.floor===h.floor?p.x:null,z:p?.floor===h.floor?p.z:null,
-        action:plan?.action??"none",goal:plan?.goal??"none",recentExit,
-        gold:h.gold,health:h.health,healing:h.inventory.healing,bread:h.inventory.bread};
+      const now={tick,needs,phase,floor:h.floor,x:p?.x??null,z:p?.z??null,
+        action:plan?.action??"none",goal:plan?.goal??"none",recentExit,finished:finished.has(h.id),
+        lastShopExitTick:h.lastShopExitTick??null,visited:p?.visited.length??0,
+        gold:h.gold,health:h.health,healing:h.inventory.healing,bread:h.inventory.bread,
+        salvage:carriedDungeonFindCount(h),weapon:gear.weapon,armor:gear.vest};
       current.set(h.id,now);
       const row=rows.get(h.id)??{heroId:h.id,role:h.role,traits:{...h.traits},eligibleIntervals:0,
         needIntervals:0,withoutReturnIntervals:0,withReturnIntervals:0,shopPlanOnlyIntervals:0,
-        longestWithoutReturnTicks:0,run:0,byNeed:{},final:null};
+        longestWithoutReturnTicks:0,run:0,byNeed:{},final:null,
+        finishedWithoutReturnIntervals:0,activeWithoutReturnIntervals:0,schedulerTransitionWithoutReturnIntervals:0,
+        longestFinishedWithoutReturnTicks:0,finishedRun:0,longestActiveWithoutReturnTicks:0,activeRun:0,
+        finishedExample:null,activeExample:null};
       rows.set(h.id,row);row.final=now;
       const old=previous.get(h.id);
-      if(!old||tick-old.tick!==DUNGEON_STEP_INTERVAL_TICKS||old.phase!==phase){row.run=0;continue;}
+      if(!old||tick-old.tick!==DUNGEON_STEP_INTERVAL_TICKS||old.phase!==phase){row.run=0;row.finishedRun=0;row.activeRun=0;continue;}
       // Use common endpoint needs so changing wallets or HP cannot invent a
       // complete interval. Combat and remains searches are not free choices.
       const common=needs.filter(n=>old.needs.includes(n));
       if(phase==="combat"||phase==="remains"){
         if(common.length)counts[phase==="combat"?"needDuringCombatIntervals":"needDuringRemainsSearchIntervals"]++;
-        row.run=0;continue;
+        row.run=0;row.finishedRun=0;row.activeRun=0;continue;
       }
       counts.eligibleIntervals++;row.eligibleIntervals++;
-      if(!common.length){row.run=0;continue;}
+      if(!common.length){row.run=0;row.finishedRun=0;row.activeRun=0;continue;}
+      const scheduler=old.finished!==now.finished?"schedulerTransition":now.finished?"finished":"active";
       counts.needIntervals++;row.needIntervals++;
       for(const need of common){
-        const bucket=byNeed[need]??={intervals:0,withoutReturn:0,backtrack:0,shopPlanOnly:0};
+        const bucket=byNeed[need]??={intervals:0,withoutReturn:0,backtrack:0,shopPlanOnly:0,finishedWithoutReturn:0,activeWithoutReturn:0,schedulerTransitionWithoutReturn:0};
         bucket.intervals++;inc(row.byNeed,need);
         bucket[phase==="noReturn"?"withoutReturn":phase==="backtrack"?"backtrack":"shopPlanOnly"]++;
+        if(phase==="noReturn")bucket[scheduler+"WithoutReturn"]++;
       }
       if(phase==="noReturn"){
         counts.needWithoutReturnIntervals++;row.withoutReturnIntervals++;
         row.run+=tick-old.tick;row.longestWithoutReturnTicks=Math.max(row.longestWithoutReturnTicks,row.run);
+        counts[scheduler+"WithoutReturnIntervals"]++;row[scheduler+"WithoutReturnIntervals"]++;
+        if(scheduler==="finished"){
+          row.activeRun=0;row.finishedRun+=tick-old.tick;
+          if(row.finishedRun>row.longestFinishedWithoutReturnTicks){
+            row.longestFinishedWithoutReturnTicks=row.finishedRun;
+            row.finishedExample={fromTick:tick-row.finishedRun,to:{...now}};
+          }
+        }else if(scheduler==="active"){
+          row.finishedRun=0;row.activeRun+=tick-old.tick;
+          if(row.activeRun>row.longestActiveWithoutReturnTicks){
+            row.longestActiveWithoutReturnTicks=row.activeRun;
+            row.activeExample={fromTick:tick-row.activeRun,to:{...now}};
+          }
+        }else{row.finishedRun=0;row.activeRun=0;}
         inc(byPlan,now.goal+":"+now.action);
         if(recentExit&&old.recentExit)counts.recentExitWithoutReturnIntervals++;
         if(now.goal==="caution"&&old.goal==="caution")counts.cautionWithoutReturnIntervals++;
       }else{
-        row.run=0;
+        row.run=0;row.finishedRun=0;row.activeRun=0;
         if(phase==="shopPlanOnly"){counts.needWithShopPlanOnlyIntervals++;row.shopPlanOnlyIntervals++;}
         else {
           counts.needWithReturnIntervals++;row.withReturnIntervals++;
+          if(scheduler==="finished")counts.finishedBacktrackIntervals++;
           if(now.floor===old.floor&&now.x!==null&&old.x!==null){
             if(now.x===old.x&&now.z===old.z)counts.returningStationaryIntervals++;
             else counts.returningMovingIntervals++;
-          }
+          }else counts.returningPositionUnobservedIntervals++;
         }
       }
     }
-    for(const [id,row] of rows)if(!current.has(id))row.run=0;
+    for(const [id,row] of rows)if(!current.has(id)){row.run=0;row.finishedRun=0;row.activeRun=0;}
     previous.clear();for(const [id,now] of current)previous.set(id,now);
   }
-  function report(){return {...counts,byNeed,byPlan,individuals:[...rows.values()].map(({run,...r})=>r),
-    interpretation:"Per-hero consecutive 50-tick endpoints with same return phase and overlapping need; need categories overlap. No return excludes an active backtrack or a saved shop plan; combat/remains counted separately. Current gear affordability ignores actual shelves and prior failed visits; old salvage, medicine and recent exits may justify delay. Stationary backtracking is not proof of path failure. Gaps (including dawn) break continuous spans."};}
+  function report(){return {...counts,byNeed,byPlan,individuals:[...rows.values()].map(({run,finishedRun,activeRun,...r})=>r),
+    interpretation:"Per-hero consecutive 50-tick endpoints with same return phase and overlapping need; need categories overlap. No return excludes an active backtrack or a saved shop plan; combat/remains counted separately. Current gear affordability ignores actual shelves and prior failed visits; old salvage, medicine and recent exits may justify delay. Scheduler-finished is the committed flag on both endpoints, not an inferred idle pose; active means not flagged finished, not proof of a free decision each tick. Phase transitions are separate. Position is read from the current floor only, with missing coordinates explicitly unobserved. Stationary backtracking is not proof of path failure. Gaps (including dawn) break continuous spans."};}
   return {sample,report};
 }
 

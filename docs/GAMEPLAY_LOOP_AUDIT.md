@@ -110,6 +110,21 @@ All 25 candidate arena escapes have a physical adjacent handoff, compared with 2
 
 At the end of the matched candidate campaigns, two living unarmed heroes with at least 9g remain in each supplied scenario (seed 42: adventurer-19 and -20, both no portal arrivals; seed 7351: adventurer-16 and -19, one and zero portal arrivals). In absent service the equivalent counts are 15 and 19; many have already visited an empty shop, demonstrating that affordability alone cannot establish decision failure. Day-five snapshots cannot establish how long each had the funds. Add read-only resupply telemetry using existing health/haul/upgrade policy and class starter prices. Classify consecutive 50-tick samples by need and actual backtrack, saved shop plan without journey, or no return; isolate combat and remains search. Measure longest continuous uncommitted need per hero, recent shop exit and caution, stationary vs moving committed backtrack, and by-goal/action exposure. Count overlapping needs separately but total intervals only once. Neither stationary samples nor old injuries/loot or wallet affordability establish a bug. Future work: trace longest genuinely unserved cases, distinguishing stock, money, pathing, party decisions and old no-stock feedback before changing the return policy. No runtime, stock, price or threshold change in this telemetry extension.
 
+### Resupply exposure results and scheduler distinction
+
+[Run 46867656306](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/46867656306), candidate 0efd26d; regular CI 46867651005 also succeeded. Five days per seed/service. The candidate numbers below are observational and include finished explorers; the older historical baseline of this existing workflow is not the exact pre-#443 revision.
+
+| Seed / service | Eligible intervals | Need intervals | No return | Backtrack | Shop plan only |
+|---|---:|---:|---:|---:|---:|
+| 42 absent | 32335 | 26986 | 20524 | 6462 | 0 |
+| 7351 absent | 36396 | 35620 | 32536 | 3084 | 0 |
+| 42 forge-used | 32422 | 5382 | 3435 | 1947 | 0 |
+| 7351 forge-used | 35849 | 5914 | 4984 | 930 | 0 |
+
+Both supplied campaigns: affordable starter weapon 6046/7643 intervals without return (79.1%); armor 614/730 (84.1%); sufficient salvage 1759/2358 (74.6%); low health 0/729; T2 upgrade 0/46. Total overlapping-need union 8419/11296 intervals without a committed return (74.5%). These are hero-time intervals, not a count of heroes or failed shopping decisions. Old stock feedback and prior visit history are relevant. The initial result confirms a shopping-demand exposure, not a causal defect.
+
+Source-confirmed scheduler concern: commitDungeonTick skips explorers whose liveDungeon.heroes record has finished=true; a route yielding completed without travel can set that flag, and finishLiveDungeonDay clears the records at dawn. Therefore some nominally exploring heroes cannot reconsider their needs or new opportunities during the rest of the day. Do not equate this with deliberate refusal to shop. Split finished vs non-finished endpoint intervals and transition intervals, with longest spans and examples. Also correct coordinate sampling: a hero can retain multiple per-floor exploration checkpoints, so indexing only by hero ID overwrote its current-floor coordinates. Earlier stationary/moving totals were incomplete; do not use them to diagnose pathing. The corrected sampler keys by floor and hero, reporting missing position intervals separately. Measure these distinctions before changing the scheduler or return policy. The underlying runtime has not changed in this extension. No new PR or workflow.
+ 
 ## Open investigation priorities
 
 1. Compare individual novice stagnation, actual weapon acquisition and party participation after #441. Trace longest cases through committed goals, visible threats, reachable resources and support choices; do not infer a bug from one counter.

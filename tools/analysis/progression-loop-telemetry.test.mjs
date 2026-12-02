@@ -106,3 +106,29 @@ test("resupply needs distinguish uncommitted choices from return movement and co
   assert.equal(r.byNeed.health.withoutReturn,1);
   assert.equal(r.individuals[0].longestWithoutReturnTicks,100);
 });
+
+
+test("resupply audit separates scheduler-finished intervals and reads only the current floor",()=>{
+  const t=createResupplyTelemetry();
+  function take(tick,x,finished=false,returning=false){
+    const s=state(tick,x,{returning});
+    s.adventurers=[{...hero,gold:9}];
+    s.liveDungeon.heroes=[{heroId:hero.id,steps:1,finished}];
+    // An old, higher-floor checkpoint must not replace the current one.
+    s.dungeonWorlds.push({floor:2,world:{heroes:[{heroId:hero.id,x:99,z:99,visited:[0]}]}});
+    t.sample(s);
+  }
+  take(0,1);take(50,1);take(100,1,true);take(150,1,true);take(200,1,true);
+  take(250,1,false,true);take(300,2,false,true);
+  const r=t.report();
+  assert.equal(r.needWithoutReturnIntervals,4);
+  assert.equal(r.activeWithoutReturnIntervals,1);
+  assert.equal(r.finishedWithoutReturnIntervals,2);
+  assert.equal(r.schedulerTransitionWithoutReturnIntervals,1);
+  assert.equal(r.byNeed.affordableStarterWeapon.finishedWithoutReturn,2);
+  assert.equal(r.returningMovingIntervals,1);
+  assert.equal(r.returningPositionUnobservedIntervals,0);
+  assert.equal(r.individuals[0].longestFinishedWithoutReturnTicks,100);
+  assert.equal(r.individuals[0].final.x,2);
+  assert.equal(r.individuals[0].final.z,1);
+});
