@@ -1316,3 +1316,30 @@ test("exhausted novice actually enters the shop through the existing portal with
   assert.equal(arrived.equipment.weapon,null);assert.equal(arrived.xp,0);
   assert.equal(a.state.events.filter(e=>e.type==="shop-arrival"&&e.adventurerId===ready.id&&e.worldTick!==undefined).length,1);
 });
+
+
+test("observed unavailable starter retries are bounded and real new needs bypass them",()=>{
+  const seed=7351,source=createGameState(seed).adventurers.find(h=>h.role==="tank")!;
+  const hero={...source,floor:1 as const,status:"exploring" as const,level:1,xp:0,
+    equipment:{weapon:null,armor:null},gold:9,inventory:{bread:0,healing:0},lastShopExitTick:0};
+  const ready={...hero,health:heroProgression(hero).maxHealth};
+  const layout=generateExpeditionLayout(seed,1);
+  const progress={heroId:ready.id,...layout.entrance,visited:layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i])};
+  const replay:SpatialDungeonReplay={version:1,day:1,heroId:ready.id,floor:1,
+    appearance:{role:ready.role,equipment:ready.equipment},steps:[],encounters:[],outcome:"completed"};
+  const world={...emptySpatialDungeonWorld(),resolvedFeatureIds:layout.features.map(f=>f.id),heroes:[progress]};
+  const reasons:string[]=[];
+  const decide=(h:typeof ready,tick:number,r:SpatialDungeonReplay=replay,count=1)=>
+    chooseLiveHeroDungeonDecision(h,progress,r,layout,world,false,0,reason=>reasons.push(reason),
+      undefined,true,h.health,tick,()=>({atTick:0,outcome:"unavailable",consecutiveUnavailable:count}));
+  assert.equal(decide(ready,7200).action,"stay");
+  assert.equal(reasons.at(-1),"observed-stock-retry");
+  assert.equal(decide(ready,9599).action,"stay");
+  assert.equal(decide(ready,9600).action,"shop");
+  assert.equal(decide(ready,14399,replay,3).action,"stay");
+  assert.equal(decide(ready,14400,replay,3).action,"shop");
+  assert.equal(decide({...ready,health:1},7200).action,"shop");
+  assert.equal(decide(ready,7200,{...replay,outcome:"retreat"}).action,"shop");
+  assert.equal(decide(ready,7200,{...replay,steps:[{...progress,t:1,action:"treasure",hp:ready.health}]}).action,"shop");
+  assert.equal(decide({...ready,inventory:{...ready.inventory,finds:{"iron-ore":4}}} as typeof ready,7200).action,"shop");
+});

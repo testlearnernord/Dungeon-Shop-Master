@@ -1,5 +1,6 @@
 // Read-only observer of the actual campaign. No gameplay action is applied.
 import {evaluateHeroStrategicUtility,strategicActionOf} from "../../src/game/heroStrategicUtility.ts";
+import {readShopVisitFeedback} from "../../src/game/shopVisitFeedback.ts";
 import {generateExpeditionLayout} from "../../src/game/dungeonLayout.ts";
 import {getSpatialDungeonProgress,chooseSpatialDungeonStep} from "../../src/game/spatialDungeonExploration.ts";
 import {selectKnownResourceSite} from "../../src/game/dungeonDecisions.ts";
@@ -7,28 +8,16 @@ import {hasDungeonLineOfSight} from "../../src/game/heroPerception.ts";
 import {canGroupChallengeVisiblePacks,willingToSeekOrdinarySupport} from "../../src/game/dungeonThreatDecisions.ts";
 
 export function createObservedShopFeedback(){
-  const visits=new Map(),feedback=new Map();
+  const feedback=new Map();
   let cursor=0;
   function observeEvents(s){
     if(s.events.length<cursor)throw Error("Shadow event ledger shrank");
-    for(const e of s.events.slice(cursor)){
-      if(!e.adventurerId)continue;
-      const id=e.adventurerId;
-      if(e.type==="shop-arrival")visits.set(id,{served:false,unavailable:false});
-      if(["sale","shop-credit","hero-buyback","discovery-buyback","shop-walkout"].includes(e.type)){
-        const v=visits.get(id)??{served:false,unavailable:false};
-        if(e.type==="shop-walkout"){if(e.shopReason==="unavailable")v.unavailable=true;}
-        else v.served=true;
-        visits.set(id,v);
-      }
-      if(e.type==="shop-departure"&&e.worldTick!==undefined){
-        const v=visits.get(id);
-        if(!v)continue;
-        const outcome=v.served?(v.unavailable?"mixed":"served"):v.unavailable?"unavailable":"neutral";
-        feedback.set(id,{atTick:e.worldTick,outcome,consecutiveUnavailable:outcome==="unavailable"?
-          (feedback.get(id)?.consecutiveUnavailable??0)+1:0});
-        visits.delete(id);
-      }
+    for(let i=cursor;i<s.events.length;i++){
+      const e=s.events[i];
+      if(e.type!=="shop-departure"||!e.adventurerId||e.worldTick===undefined)continue;
+      const value=readShopVisitFeedback(s.events.slice(0,i+1),e.adventurerId,e.worldTick);
+      if(value)feedback.set(e.adventurerId,value);
+      else feedback.delete(e.adventurerId);
     }
     cursor=s.events.length;
   }

@@ -8,11 +8,8 @@ import {awaitingDepthReassessment,canRiskOrdinaryDescent,carriedDungeonFindCount
 
 /** Shadow-only strategic alternatives. No movement, settlement, RNG or saved state. */
 export type StrategicAction="shop"|"descend"|"ascend"|"explore"|"loot"|"hunt"|"party"|"wait";
-export interface ObservedShopFeedback {
-  readonly atTick:number;
-  readonly outcome:"served"|"unavailable"|"mixed"|"neutral";
-  readonly consecutiveUnavailable:number;
-}
+import type {ObservedShopFeedback} from "./shopVisitFeedback.ts";
+export type {ObservedShopFeedback} from "./shopVisitFeedback.ts";
 export interface HeroUtilityObservation {
   readonly hero:AdventurerState;
   readonly tick:number;
