@@ -31,10 +31,10 @@ export function combatRetreatExits(bounds:CombatBounds,environment?:CombatEnviro
     return {x:p.x*scale||0,z:p.z*scale||0};
   });
 }
-export function chooseRetreatExit(s:GroupCombatState):Point2|null{
+export function chooseRetreatExit(s:GroupCombatState,allowed?:(exit:Point2)=>boolean):Point2|null{
   const heroes=livingHeroes(s),monsters=s.actors.filter(a=>a.team==="monsters"&&a.hp>0);
   if(!heroes.length||!monsters.length)return null;
-  const exits=combatRetreatExits(s.bounds,s.environment).filter(p=>
+  const exits=combatRetreatExits(s.bounds,s.environment).filter(p=>(!allowed||allowed(p))&&
     !s.obstacles.some(o=>p.x>=o.minX-.5&&p.x<=o.maxX+.5&&p.z>=o.minZ-.5&&p.z<=o.maxZ+.5));
   const cost=(p:Point2)=>Math.max(...heroes.map(a=>Math.hypot(a.x-p.x,a.z-p.z)))-
     .6*Math.min(...monsters.map(a=>Math.hypot(a.x-p.x,a.z-p.z)));
