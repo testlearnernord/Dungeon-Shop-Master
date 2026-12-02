@@ -3,8 +3,12 @@ import {expect,test} from "@playwright/test";
 test("physical Adventurer Board paints empty and actual T1/T2 gear plus next-level EXP",async({page})=>{
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
-  await page.goto("./?e2e-pause-world=1");
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  // Seed the real IndexedDB checkpoint before booting any game or autosave.
+  const fixtureRoute="**/Dungeon-Shop-Master/";
+  await page.route(fixtureRoute,route=>route.fulfill({status:200,contentType:"text/html",
+    body:"<!doctype html><html><head><title>Board fixture</title></head><body></body></html>"}));
+  await page.goto("./");
+  await page.unroute(fixtureRoute);
   const rows=await page.evaluate(async()=>{
     const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
@@ -26,8 +30,8 @@ test("physical Adventurer Board paints empty and actual T1/T2 gear plus next-lev
     await new CampaignStorage().saveGame(store.state);
     return rows;
   });
-  await page.reload();
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  await page.goto("./?e2e-pause-world=1");
+  await expect(page.locator("#save-status")).toHaveText(/^(Continued saved|Saved) Day 1\.$/,{timeout:20000});
   await expect.poll(()=>page.evaluate(async(rows)=>{
     const scene=await import("/Dungeon-Shop-Master/tests/scene.ts");
     return scene.inspectPhysicalBoardEquipment(rows);
@@ -35,6 +39,7 @@ test("physical Adventurer Board paints empty and actual T1/T2 gear plus next-lev
   await page.evaluate(async()=>{
     (await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtRosterBoard();
   });
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   await page.screenshot({path:test.info().outputPath("physical-adventurer-board.png")});
   // The actual wall remains the same interactable object. The roster is
   // intentionally not redesigned by this PR.
