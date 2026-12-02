@@ -799,11 +799,30 @@ export function advanceSpatialDungeonPartyStep(
  * Only a genuine hero victory retires a monster generation and pays rewards.
  * This function never invokes combat AI, RNG or a viewer.
  */
+/** The open Crypt arena is a projection of one encounter tile. A cardinal
+ * arena exit can only hand survivors off across the corresponding real
+ * adjacent map edge. Do not silently skip an unresolved trap/chest or land
+ * on another living pack. This is derived from committed state, not saved
+ * extra AI or hidden routing knowledge. */
+export function spatialRetreatDestination(
+  layout:DungeonLayout,world:SpatialDungeonWorld,contact:DungeonPoint,exit:DungeonPoint,
+):DungeonPoint|null {
+  if(!Number.isFinite(exit.x)||!Number.isFinite(exit.z)||
+    (exit.x===0)===(exit.z===0))return null;
+  const point={x:contact.x+Math.sign(exit.x),z:contact.z+Math.sign(exit.z)};
+  if(!dungeonNeighbors(layout,contact).some(p=>p.x===point.x&&p.z===point.z))return null;
+  if(world.monsters?.some(m=>m.x===point.x&&m.z===point.z))return null;
+  if(layout.features.some(f=>f.x===point.x&&f.z===point.z&&f.kind!=="monster"&&
+    !world.resolvedFeatureIds.includes(f.id)))return null;
+  return point;
+}
+
 export function settleSpatialDungeonCombat(
   party:readonly AdventurerState[],world:SpatialDungeonWorld,day:number,
   encounter:PreparedSpatialEncounter,combat:GroupCombatState,
   recording:GroupCombatReplay,arrivals:readonly SpatialDungeonReplay[],
   campaignSeed=0,
+  retreatDestination?:DungeonPoint,
 ):SpatialDungeonPartyTick {
   if(party.length<1||party.length>3||party.length!==arrivals.length||
     combat.outcome==="fighting"||recording.outcome!==combat.outcome)
@@ -822,6 +841,12 @@ export function settleSpatialDungeonCombat(
     !roster.has(encounter.featureId)||
     party.some(hero=>!roster.has(hero.id)))
     throw new RangeError("LIVE combat has invalid fighters.");
+  if(retreatDestination&&(combat.outcome!=="retreat"||
+    !combat.retreat||!(()=>{
+      const valid=spatialRetreatDestination(generateExpeditionLayout(campaignSeed,encounter.floor),
+        world,encounter,combat.retreat);
+      return valid?.x===retreatDestination.x&&valid.z===retreatDestination.z;
+    })()))throw new RangeError("LIVE retreat handoff must cross the actual open exit edge.");
   const winner=combat.outcome==="heroes";
   const settled=world.siteCycles?.find(site=>site.id===encounter.featureId);
   if(world.resolvedFeatureIds.includes(encounter.featureId)||
@@ -875,7 +900,14 @@ export function settleSpatialDungeonCombat(
       inventory:owner.inventory,
     };
     const oldProgress=world.heroes.find(p=>p.heroId===hero.id);
-    if(!dead&&oldProgress)survivors.push(oldProgress);
+    if(!dead&&oldProgress){
+      if(retreatDestination){
+        const layout=generateExpeditionLayout(campaignSeed,encounter.floor);
+        const idx=tileIndex(layout,retreatDestination);
+        survivors.push({...oldProgress,...retreatDestination,visited:oldProgress.visited.includes(idx)?
+          oldProgress.visited:[...oldProgress.visited,idx]});
+      }else survivors.push(oldProgress);
+    }
     const arrival=arrivals[index];
     const t=arrival.steps[arrival.steps.length-1]?.t??1.1;
     const tail:SpatialDungeonReplayStep[]=[{
@@ -883,6 +915,9 @@ export function settleSpatialDungeonCombat(
       action:dead?"death":winner?"defeat-monster":"retreat",
       hp,featureId:encounter.featureId,
     }];
+    if(!dead&&retreatDestination)tail.push({
+      ...retreatDestination,t:t+0.2,action:"walk",hp,
+    });
     if(!dead&&winner&&retreats)tail.push({
       x:encounter.x,z:encounter.z,t:t+0.2,action:"retreat",hp,
     });
