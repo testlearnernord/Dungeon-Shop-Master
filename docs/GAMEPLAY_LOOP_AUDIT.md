@@ -125,6 +125,21 @@ Both supplied campaigns: affordable starter weapon 6046/7643 intervals without r
 
 Source-confirmed scheduler concern: commitDungeonTick skips explorers whose liveDungeon.heroes record has finished=true; a route yielding completed without travel can set that flag, and finishLiveDungeonDay clears the records at dawn. Therefore some nominally exploring heroes cannot reconsider their needs or new opportunities during the rest of the day. Do not equate this with deliberate refusal to shop. Split finished vs non-finished endpoint intervals and transition intervals, with longest spans and examples. Also correct coordinate sampling: a hero can retain multiple per-floor exploration checkpoints, so indexing only by hero ID overwrote its current-floor coordinates. Earlier stationary/moving totals were incomplete; do not use them to diagnose pathing. The corrected sampler keys by floor and hero, reporting missing position intervals separately. Measure these distinctions before changing the scheduler or return policy. The underlying runtime has not changed in this extension. No new PR or workflow.
  
+### Scheduler confirmation and isolated correction
+
+[Run 46872523930](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/46872523930) (379b1eb, CI 46872523897 succeeded). Corrected current-floor sampling produced zero missing return positions and no finished backtrack intervals. No-return exposure by scheduler state:
+
+| Seed / service | Finished | Active | Transition | Total |
+|---|---:|---:|---:|---:|
+| 42 absent | 12776 | 7716 | 32 | 20524 |
+| 7351 absent | 24136 | 8341 | 59 | 32536 |
+| 42 forge-used | 2318 | 1112 | 5 | 3435 |
+| 7351 forge-used | 1900 | 3080 | 4 | 4984 |
+
+Supplied scenarios: 4218/8419 (50.1%) no-return intervals had both endpoints flagged finished. Of affordable-starter no-return intervals, 3670/6046 (60.7%) were finished. Seed 42 hero-8 was finished from tick 28850 to 57550 (28700 ticks = 1435 unpaused seconds), floor 1 (16,15), 109 known tiles, 9g, full/healthy 39 HP, no weapon or supplies, farm/stay, last shop exit tick 5000. Seed 7351 hero-12 had a 27850-tick finished span with 9g and no previous shop exit. Hero-10 had a 27400-tick finished span on Floor 4 carrying 9 materials and 62g. These are real frozen scheduler spans, not inferred refusal. Active no-return examples remain, including 28750 ticks of unchanged material need on Floor 4, so removing the flag alone does not establish a complete demand fix.
+
+Owner approved correcting the legacy daily suspension. Remove finished-based eligibility, party and rendezvous gates; ordinary living heroes remain eligible even on completed routes. Preserve explicit non-exploring states, real combat reservations, return journeys, depth reconsideration, normal world cadence and current checkpoint structure. No repetitive completion events on unchanged quiet ticks. Added production-scheduler regression covering an exhausted floor, previously finished checkpoint, repeated same-day decisions and JSON reload. No change to shopping thresholds, affordability, loot or Ghoul parameters. The next comparison must separately assess active opportunity exposure, actual purchases, idle/event growth and runtime cost. Until verified, no claim of improved economic outcomes.
+
 ## Open investigation priorities
 
 1. Compare individual novice stagnation, actual weapon acquisition and party participation after #441. Trace longest cases through committed goals, visible threats, reachable resources and support choices; do not infer a bug from one counter.

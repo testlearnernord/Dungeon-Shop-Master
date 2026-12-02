@@ -81,7 +81,7 @@ export type DungeonDiagnosticSink=(sample:DungeonDiagnostic)=>void;
 export interface LiveDungeonHeroStep {
   readonly heroId:string;
   readonly steps:number;
-  /** Floor was exhausted or party retreated: re-evaluate next day. */
+  /** Accounting marker for a hero who left ordinary exploration. Not an AI gate. */
   readonly finished:boolean;
 }
 export interface LiveDungeonCombat {
@@ -393,8 +393,9 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
   // Shared sites are updated before the next party can inspect that tile.
   for(const original of state.adventurers){
     const hero=byId.get(original.id)!;
-    if(!eligible(hero)||processed.has(hero.id)||
-       stepCounts.get(hero.id)?.finished)continue;
+    // Exhausted terrain is a current observation, not an end-of-day lock.
+    // Living explorers can reconsider changing threats, parties and resources.
+    if(!eligible(hero)||processed.has(hero.id))continue;
     const floor=hero.floor as SpatialDungeonFloor;
     const world=dungeonWorldAt(dungeonWorlds,floor);
     const roster=state.adventurers.map(h=>byId.get(h.id)!);
@@ -562,12 +563,12 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     // On Floor 9, ready boss seekers and ordinary explorers voluntarily
     // form compatible groups instead of dragging one another into the gate.
     const availableRoster=roster.filter(member=>member.id===hero.id||
-      !returningIds.has(member.id)&&!stepCounts.get(member.id)?.finished&&
+      !returningIds.has(member.id)&&
       (floor!==9||clearedLevel10||
         isBossExpeditionCandidate(member)===isBossExpeditionCandidate(hero)));
     const group=homeward?[hero]:choosePersistentDungeonParty(hero,availableRoster,world,layout,
       processed,state.dungeonParties??[]);
-    const readyGroup=group.filter(member=>!stepCounts.get(member.id)?.finished);
+    const readyGroup=group.filter(eligible);
     if(!readyGroup.length)continue;
     const occupied=new Set(roster.filter(member=>
       member.floor===floor&&eligible(member)).map(member=>member.id));
@@ -614,7 +615,6 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       isBossExpeditionCandidate(hero)&&priorPlan?.action!=="ascend"&&priorPlan?.action!=="shop";
     const busy=seeking?new Set([...returns.map(j=>j.heroId),
       ...combats.flatMap(c=>c.heroIds),...(partyBossCombat?.heroIds??[]),
-      ...[...stepCounts.values()].filter(c=>c.finished).map(c=>c.heroId),
       ...(state.dungeonParties??[]).filter(p=>p.memberIds.length>=2&&
         !p.memberIds.includes(hero.id)&&isBossExpeditionParty(p.memberIds.map(id=>byId.get(id)!).filter(Boolean)))
         .flatMap(p=>p.memberIds)]):null;
@@ -817,16 +817,9 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
         s.action==="treasure"||s.action==="trap"||
         s.action==="combat"||s.action==="death");
       const committedHero=byId.get(id)!;
-      const wantsTravel=returns.some(r=>r.heroId===id&&r.phase==="backtrack")||
-        (decision?.action==="ascend"&&floor>1&&floor<=9)||
-        (decision?.action==="descend"&&floor<10);
-      // Exhausting an upper floor while deliberately reconsidering a
-      // retreat must not freeze the explorer until dawn. Revisit the
-      // normal decision on scheduled ticks, without fabricating activity.
-      const reconsidering=awaitingDepthReassessment(committedHero,plans.get(id)?.depthWithdrawal,tick);
-      const stopped=committedHero.status==="dead"||
-        committedHero.status==="traveling"||
-        (individual.replay.outcome!=="exploring"&&!wantsTravel&&!reconsidering);
+      // A completed route means there is no useful step right now. It does
+      // not end a living expedition or manufacture a new day/reward.
+      const stopped=!eligible(committedHero);
       stepCounts.set(id,{heroId:id,steps:count,finished:stopped});
       if(important||stopped||planChanged){
         // The merchant knows that the magic life-signature changed, but not
@@ -1210,12 +1203,8 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
           returns.push({heroId:id,fromFloor:floor,
             startedTick:state.worldClock.tick,phase:"backtrack"});
       }
-      const moving=returns.some(j=>j.heroId===id&&j.phase==="backtrack")||
-        plans.get(id)?.action==="ascend"||plans.get(id)?.action==="descend";
       counts.set(id,{heroId:id,steps:counts.get(id)?.steps??1,
-        finished:tick.adventurer.health===0||
-          (tick.replay.outcome!=="exploring"&&!moving&&
-            !awaitingDepthReassessment(tick.adventurer,plans.get(id)?.depthWithdrawal,state.worldClock.tick))});
+        finished:!eligible(tick.adventurer)});
       activities.push({
         id:"day-"+state.day+":"+id+":dungeon-live:"+state.worldClock.tick,
         day:state.day,worldTick:state.worldClock.tick,type:"dungeon-live",

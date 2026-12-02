@@ -196,3 +196,7 @@ The resource policy considers static treasure personally seen from visited or cu
 LIVE portrait groups reflect actual saved party IDs and individual selection; the party rail shows one group and clickable member portraits. Ghoul hover displays authored pack count (arena placement may reduce it), real seeded HP/damage/armor and the selected party's subjective risk assessment. The same seed generation is used by actual encounter composition. No spectator state drives the simulation.
 
 The observer uses the existing production **layout seed** (not the recovered campaign seed) for ordinary site strength and pack counts. The floor projection carries the risk-filtered resource destination or an explicit null; the movement forecast must not independently choose a rejected chest. A safe support meeting may wait for an incoming peer even when its own outgoing route is blocked. These are compatibility and preview corrections, not changes to encounter generation.
+
+### Ordinary explorer liveness
+
+The existing 50-tick movement scheduler must not treat a completed exploration route as the end of a living hero's day. `finished` remains in the current checkpoint format as accounting for leaving ordinary exploration, not an eligibility gate. Living explorers can re-evaluate opportunities and threats before dawn and join eligible co-located groups. Quiet ticks with no route and unchanged plan do not emit completion events. Purchase triggers, world cadence and known-route rules remain unchanged.
