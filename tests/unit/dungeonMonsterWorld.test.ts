@@ -6,7 +6,7 @@ import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 import {generateExpeditionLayout,dungeonNeighbors,dungeonShortestPath,tileAt}
   from "../../src/game/dungeonLayout.ts";
 import {resolveDungeonSite} from "../../src/game/dungeonRegeneration.ts";
-import {emptySpatialDungeonWorld}
+import {emptySpatialDungeonWorld,prepareSpatialDungeonCombat,settleSpatialDungeonCombat,type SpatialDungeonReplay}
   from "../../src/game/spatialDungeonExploration.ts";
 import {advanceDungeonMonsterWorld,MONSTER_STEP_TICKS,
   type DungeonMonsterState} from "../../src/game/dungeonMonsterWorld.ts";

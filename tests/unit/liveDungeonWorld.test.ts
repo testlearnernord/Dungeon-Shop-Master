@@ -119,9 +119,14 @@ function activeFightFixture():GameStore {
     cell!=="wall"&&i!==targetIndex?[i]:[]);
   const hero=initial.adventurers.find(h=>h.status==="exploring"&&h.floor===1);
   assert(hero,"Fixture needs an existing live explorer.");
-  const positioned={...initial,
+  // This fixture tests combat persistence, not optional novice hunting.
+  const armed={...hero,role:"tank" as const,equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
+    traits:{...hero.traits,positive:"brave" as const}};
+  const ready={...armed,health:heroProgression(armed).maxHealth};
+  const positioned={...initial,adventurers:initial.adventurers.map(h=>h.id===hero.id?ready:
+    {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
     dungeonWorlds:[{floor:1 as const,world:{
-      ...emptySpatialDungeonWorld(),heroes:[{
+      ...emptySpatialDungeonWorld(),resolvedFeatureIds:map.features.filter(f=>f.id!==monster.id).map(f=>f.id),heroes:[{
         heroId:hero.id,x:approach.x,z:approach.z,visited,
       }],
     }}],
