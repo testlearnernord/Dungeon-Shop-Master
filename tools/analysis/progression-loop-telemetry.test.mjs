@@ -144,3 +144,19 @@ test("both audit snapshots preserve detached trait arrays, including empty lists
     assert.deepEqual(resupply.report().individuals[0].traits,traits);
   }
 });
+
+test("cross-version comparison exports historical category objects as arrays without mutating the baseline",()=>{
+  const progression=createProgressionLoopTelemetry(),resupply=createResupplyTelemetry();
+  const sample=state(0,1);
+  // Current runtime still requires a canonical array. Only this fixture's
+  // report input stands for the baseline: its own decision functions are
+  // supplied by the baseline checkout in the real comparison workflow.
+  const legacy={positive:"careful",neutral:"quiet",negative:"stubborn"};
+  const legacyWithMembership={...legacy};
+  Object.defineProperty(legacyWithMembership,"includes",{value:id=>Object.values(legacy).includes(id),enumerable:false});
+  sample.adventurers=[{...hero,traits:legacyWithMembership}];
+  progression.sample(sample);resupply.sample(sample);
+  legacyWithMembership.positive="brave";
+  assert.deepEqual(progression.report().individuals[0].traits,["careful","quiet","stubborn"]);
+  assert.deepEqual(resupply.report().individuals[0].traits,["careful","quiet","stubborn"]);
+});

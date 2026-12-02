@@ -6,6 +6,9 @@ import {DUNGEON_STEP_INTERVAL_TICKS} from "../../src/game/dungeonPacing.ts";
 const materials=new Set(MATERIAL_ITEMS.map(item=>item.id));
 const same=(a,b)=>a.x===b.x&&a.z===b.z;
 const sum=xs=>xs.reduce((n,x)=>n+x,0);
+// This observer is also copied to older audit baselines (v54 category object).
+// Normalize only the detached report, never a saved hero or runtime state.
+const snapshotTraits=traits=>Object.values(traits);
 // Distinguish completed arena outcomes from physical return and later exposure.
 // This is read-only and works unchanged on the pre-fix baseline.
 export function createRetreatTelemetry(){
@@ -138,7 +141,7 @@ export function createResupplyTelemetry(){
         gold:h.gold,health:h.health,healing:h.inventory.healing,bread:h.inventory.bread,
         salvage:carriedDungeonFindCount(h),weapon:gear.weapon,armor:gear.vest};
       current.set(h.id,now);
-      const row=rows.get(h.id)??{heroId:h.id,role:h.role,traits:[...h.traits],eligibleIntervals:0,
+      const row=rows.get(h.id)??{heroId:h.id,role:h.role,traits:snapshotTraits(h.traits),eligibleIntervals:0,
         needIntervals:0,withoutReturnIntervals:0,withReturnIntervals:0,shopPlanOnlyIntervals:0,
         longestWithoutReturnTicks:0,run:0,byNeed:{},final:null,
         finishedWithoutReturnIntervals:0,activeWithoutReturnIntervals:0,schedulerTransitionWithoutReturnIntervals:0,
@@ -222,7 +225,7 @@ export function createProgressionLoopTelemetry(){
       const current={tick,xp:hero.xp,novice,party:members.has(hero.id),gold:hero.gold};
       let row=individuals.get(hero.id);
       if(!row){
-        row={heroId:hero.id,role:hero.role,traits:[...hero.traits],firstObservedTick:tick,
+        row={heroId:hero.id,role:hero.role,traits:snapshotTraits(hero.traits),firstObservedTick:tick,
           firstArmedTick:null,firstArmorTick:null,firstXpTick:null,lastObservedTick:tick,
           noviceIntervals:0,novicePartyIntervals:0,noviceUnaffordableIntervals:0,
           noviceNoXpIntervals:0,longestNoviceNoXpTicks:0,currentNoviceNoXpTicks:0,
