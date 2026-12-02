@@ -1,5 +1,6 @@
 // Audit-only sampling of committed world state; no movement or commerce authority.
-import {MATERIAL_ITEMS} from "../../src/game/economy.ts";
+import {MATERIAL_ITEMS,ITEMS} from "../../src/game/economy.ts";
+import {equipmentEffects} from "../../src/game/gearCatalog.ts";
 import {DUNGEON_STEP_INTERVAL_TICKS} from "../../src/game/dungeonPacing.ts";
 const materials=new Set(MATERIAL_ITEMS.map(item=>item.id));
 const same=(a,b)=>a.x===b.x&&a.z===b.z;
@@ -10,7 +11,44 @@ export function createProgressionLoopTelemetry(){
     adjacentMoves:0,nonAdjacentChanges:0,newVisitedIntervals:0,reversals:0,
     repeatedReversals:0,returningReversals:0,portalArrivals:0,
     arrivalsWithFinds:0,arrivalsWithMaterials:0,carriedFindUnits:0,carriedMaterialUnits:0};
-  const arrivalItems={},examples=[];
+  const arrivalItems={},examples=[],individuals=new Map(),priorIndividuals=new Map();
+  const starterWeaponPrice=ITEMS.find(i=>i.id==="iron-sword").salePrice;
+  function observeIndividuals(state,tick){
+    const members=new Set((state.dungeonParties??[]).flatMap(p=>p.memberIds));
+    for(const hero of state.adventurers){
+      const armed=!!equipmentEffects(hero.role,hero.equipment).weapon;
+      const novice=hero.status==="exploring"&&hero.floor===1&&!armed&&hero.level===1;
+      const current={tick,xp:hero.xp,novice,party:members.has(hero.id),gold:hero.gold};
+      let row=individuals.get(hero.id);
+      if(!row){
+        row={heroId:hero.id,role:hero.role,traits:{...hero.traits},firstObservedTick:tick,
+          firstArmedTick:null,firstArmorTick:null,firstXpTick:null,lastObservedTick:tick,
+          noviceIntervals:0,novicePartyIntervals:0,noviceUnaffordableIntervals:0,
+          noviceNoXpIntervals:0,longestNoviceNoXpTicks:0,currentNoviceNoXpTicks:0,
+          portalArrivals:0,final:null};
+        individuals.set(hero.id,row);
+      }
+      if(armed&&row.firstArmedTick===null)row.firstArmedTick=tick;
+      if(hero.equipment.armor&&row.firstArmorTick===null)row.firstArmorTick=tick;
+      if(hero.xp>0&&row.firstXpTick===null)row.firstXpTick=tick;
+      const old=priorIndividuals.get(hero.id);
+      if(old&&tick-old.tick===DUNGEON_STEP_INTERVAL_TICKS&&old.novice&&novice){
+        row.noviceIntervals++;
+        if(old.party&&current.party)row.novicePartyIntervals++;
+        if(old.gold<starterWeaponPrice&&current.gold<starterWeaponPrice)
+          row.noviceUnaffordableIntervals++;
+        if(old.xp===current.xp){
+          row.noviceNoXpIntervals++;
+          row.currentNoviceNoXpTicks+=tick-old.tick;
+          row.longestNoviceNoXpTicks=Math.max(row.longestNoviceNoXpTicks,row.currentNoviceNoXpTicks);
+        }else row.currentNoviceNoXpTicks=0;
+      }else row.currentNoviceNoXpTicks=0;
+      row.lastObservedTick=tick;
+      row.final={status:hero.status,floor:hero.floor,level:hero.level,xp:hero.xp,
+        gold:hero.gold,health:hero.health,weapon:hero.equipment.weapon,armor:hero.equipment.armor};
+      priorIndividuals.set(hero.id,current);
+    }
+  }
   function sample(state){
     const tick=state.worldClock.tick;
     if(lastTick!==null&&tick<lastTick)throw Error("Progression audit clock reversed");
@@ -28,6 +66,8 @@ export function createProgressionLoopTelemetry(){
       const finds=Object.entries(hero.inventory.finds??{}).filter(([,n])=>n>0);
       const all=sum(finds.map(([,n])=>n)),bulk=sum(finds.filter(([id])=>materials.has(id)).map(([,n])=>n));
       counts.portalArrivals++;
+      const individual=individuals.get(hero.id);
+      if(individual)individual.portalArrivals++;
       counts.arrivalsWithFinds+=Number(all>0);
       counts.arrivalsWithMaterials+=Number(bulk>0);
       counts.carriedFindUnits+=all;counts.carriedMaterialUnits+=bulk;
@@ -35,6 +75,7 @@ export function createProgressionLoopTelemetry(){
     }
     eventCursor=state.events.length;
     if(tick===lastTick)return;
+    observeIndividuals(state,tick);
     const combatants=new Set(state.liveDungeon.combats.flatMap(f=>f.heroIds));
     for(const id of state.liveDungeon.partyBossCombat?.heroIds??[])combatants.add(id);
     const returning=new Set(state.liveDungeon.returns.map(j=>j.heroId));
@@ -73,7 +114,8 @@ export function createProgressionLoopTelemetry(){
     }
     previous=current;lastTick=tick;counts.samples++;
   }
-  function report(){return {...counts,arrivalItems,examples,
+  function report(){return {...counts,arrivalItems,examples,individuals:[...individuals.values()].map(({currentNoviceNoXpTicks,...row})=>row),
+    individualInterpretation:"Consecutive 50-tick endpoint samples. Novice means living exploring level 1, Floor 1, no valid class weapon; party and unaffordable intervals require both endpoints. No-XP spans can include combat and legitimate travel and do not establish causality. First observed milestones are upper bounds, null means not observed. Portal arrivals exclude initial customers.",
     interpretation:"Per-hero sampled 50-tick intervals, not a reconstruction of tactical causes. Excludes combatants and remains searchers at sample boundaries. A reversal can be legitimate; repeated reversals are consecutive A-B-A-B edges. Carried finds can recur on multiple visits and are NOT newly produced loot. Actual buyback receipts measure sold units separately."};}
   return {sample,report};
 }

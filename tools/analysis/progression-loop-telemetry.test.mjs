@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createProgressionLoopTelemetry} from "./progression-loop-telemetry.mjs";
-const hero={id:"hero",status:"exploring",floor:1,inventory:{finds:{"iron-ore":2}}};
+const hero={id:"hero",status:"exploring",floor:1,role:"tank",level:1,xp:0,gold:3,health:55,traits:{positive:"careful"},equipment:{weapon:null,armor:null},inventory:{finds:{"iron-ore":2}}};
 function state(tick,x,{combat=false,returning=false,arrived=false,events=[],visited=2}={}){
   return {worldClock:{tick},adventurers:[arrived?{...hero,status:"at-shop",floor:"shop"}:hero],
     events,fallenHeroes:[],dungeonWorlds:[{floor:1,world:{heroes:[{heroId:hero.id,x,z:1,visited:Array(visited).fill(0)}]}}],
@@ -31,4 +31,27 @@ test("portal arrivals count carried inventory once per genuine visit, not initia
   const r=t.report();
   assert.equal(r.portalArrivals,1);assert.equal(r.arrivalsWithMaterials,1);
   assert.equal(r.carriedMaterialUnits,2);assert.equal(r.arrivalItems["iron-ore"],2);
+});
+
+test("individual novice observations distinguish XP, party, affordability and gaps",()=>{
+  const t=createProgressionLoopTelemetry();
+  const take=(tick,{xp=0,gold=3,party=false,weapon=null}={})=>{
+    const s=state(tick,1);
+    s.adventurers=[{...hero,xp,gold,equipment:{weapon,armor:null}}];
+    s.dungeonParties=party?[{memberIds:[hero.id,"peer"]}]:[];
+    t.sample(s);
+  };
+  take(0,{party:true});take(50,{party:true});take(50,{party:true});
+  take(100,{xp:12,gold:9});take(150,{xp:12,gold:9});
+  take(250,{xp:12,gold:9});take(300,{xp:12,gold:9,weapon:"Iron Sword"});
+  const [h]=t.report().individuals;
+  assert.equal(h.noviceIntervals,3);
+  assert.equal(h.novicePartyIntervals,1);
+  assert.equal(h.noviceUnaffordableIntervals,1);
+  assert.equal(h.noviceNoXpIntervals,2);
+  assert.equal(h.longestNoviceNoXpTicks,50);
+  assert.equal(h.firstXpTick,100);
+  assert.equal(h.firstArmedTick,300);
+  assert.equal(h.firstArmorTick,null);
+  assert.equal(h.final.weapon,"Iron Sword");
 });

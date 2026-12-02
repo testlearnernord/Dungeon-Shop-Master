@@ -1,6 +1,6 @@
 # Active roadmap — V.005 ALPHA
 
-Strict campaign schema: v54. Source checkpoint: [0a3430a](https://github.com/testlearnernord/Dungeon-Shop-Master/commit/0a3430a34672fbcdf2c12e1d345bda207f7a8d22), 2026-12-01. The roadmap is ordered work, not a feature announcement or a chronological PR diary. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) holds old reports.
+Strict campaign schema: v54. Source checkpoint: [fb328b2](https://github.com/testlearnernord/Dungeon-Shop-Master/commit/fb328b2cad94b4beae1784f49fbbb5377d820c61), 2026-12-02. The roadmap is ordered work, not a feature announcement or a chronological PR diary. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) holds old reports.
 
 ## Completed consolidation
 
@@ -16,6 +16,10 @@ Owner priority: [issue #428](https://github.com/testlearnernord/Dungeon-Shop-Mas
 3. #431 merged: extended the production combat comparison to mixed tank/DPS/healer parties as well as solo builds and actual 1–3 Ghoul packs. Measure fight duration distribution, damage, effective healing, deaths, retreats, win rates, attack cadence and inactivity for matched levels, gear, HP and supplies.
 4. Tune Ghoul durability and outgoing damage together, with evidence. Initial hypotheses for comparable fair fights: solo 15–30 s, ordinary party 20–45 s, challenging packs 35–60 s. These are design targets, not minimum fight lengths or proven balance. Easy victories may remain short. No artificial replay slowdown or music-driven simulation padding; leave the unique boss unchanged unless separate evidence justifies a change.
 5. Check role value and the existing shared 60-Hz motor. Verify that stronger gear still matters and progress does not stall. Distinguish repeated tactical movement from arena stalemate/heal loops. Keep changes isolated, compare before/after, and run focused regression first.
+
+### Post-#441 audit checkpoint
+
+#434 and #441 are merged. [Gameplay loop audit](GAMEPLAY_LOOP_AUDIT.md) records the historical five-day results, economic reconciliation and controlled combat evidence. #441 adds novice initiative, local support and reachable chest priority; controlled combat results are unchanged, but autonomous campaign impact is not yet demonstrated. First priority is the existing five-day matched workflow with individual novice stagnation measurements, then focused causal traces. Do not treat activity as progress or controlled fight outcomes as party formation evidence.
 
 ## P1 — validate the merchant progression loop
 
@@ -70,4 +74,4 @@ The optional 50-tick loop sampler observes the same actual hero positions on bot
 
 One concrete source-level defect: a real ascent discarded the previous tactical/strategic withdrawal and allowed the same known upper floor to immediately recommend re-entry. Keep a voluntary upper-floor reconsideration in the existing individual plan, including the previous depth, crossing tick, health and readiness. No lower-floor coordinates are carried upstairs. Real new loot, improved health/preparation, urgent resupply and further ascent are not vetoed. If nothing improves, the hero may reassess after 1,200 ticks (60 unpaused seconds); this is a bounded preference, not a locked staircase, and does not freeze an exhausted floor until dawn. The existing party negotiation honors caution rather than silently dragging the hero back downstairs. Save field is optional and strictly validated; no migration or schema-version bump. Test actual crossing, reload, unchanged-condition rejection, real improvement and later retry.
 
-Repeat the exact same five-day/two-seed/absent+forge-used audit against immediate post-#433 main (1560530352158d9220eb15ea86ed07b2f866f9ed). Inspect total crossings, repeated reversals, movement/discovery, fights and economy, not only the 600-tick reversal count: delaying a bad loop is not sufficient. Record crossing examples and reasons. No HP, XP, reward, enemy or merchant changes. This source-level correction is not yet a demonstrated campaign-wide fix.
+Repeat the exact same five-day/two-seed/absent+forge-used audit against immediate post-#433 main (1560530352158d9220eb15ea86ed07b2f866f9ed). Inspect total crossings, repeated reversals, movement/discovery, fights and economy, not only the 600-tick reversal count: delaying a bad loop is not sufficient. Record crossing examples and reasons. No HP, XP, reward, enemy or merchant changes. Historical #434 results show mixed movement outcomes but large reductions in rapid stair reversals in both supplied seeds. See the [audit](GAMEPLAY_LOOP_AUDIT.md); post-#441 campaign confirmation remains open.
