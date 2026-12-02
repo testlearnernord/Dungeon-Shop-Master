@@ -8,7 +8,7 @@ test("The Things That Remain defaults and both historical alternatives remain se
   assert.equal(SCENE_TRACKS.dungeon[0].title,"A Place Beneath");
   assert.equal(SCENE_TRACKS.combat[0].title,"A Place to Die");
   assert.equal(SCENE_TRACKS.boss[0].file,SCENE_TRACKS.combat[0].file);
-  assert.deepEqual(["shop","dungeon","combat","boss"].map(s=>SCENE_TRACKS[s][2].title),
+  assert.deepEqual((["shop","dungeon","combat","boss"] as const).map(s=>SCENE_TRACKS[s][2].title),
     ["The Lean Season","Beneath the Surface","No Safe Passage","Desperate Measures"]);
   assert.deepEqual((["shop","dungeon","combat","boss"] as const).map(s=>SCENE_TRACKS[s][1].title),
     ["Behind the Fifth Door – Quiet Hours","Beneath the Threshold V2","Blood on Credit","Blood on Credit"]);

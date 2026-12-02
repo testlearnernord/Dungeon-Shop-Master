@@ -218,9 +218,9 @@ test("table approach and departure synchronize the new ambient pair in both dire
   await expect(page.locator("#music-track")).toHaveText("The Lean Season");
 });
 
-test("exploration audio keeps its playhead through a fight and releases on leaving observation",async({page})=>{
-  await page.goto("./?e2e-pause-world");
-  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+test("exploration audio keeps its playhead through a fight and releases on leaving observation @ci-smoke",async({page})=>{
+  await page.route("**/soundtrack-test-fixture",route=>route.fulfill({contentType:"text/html",body:"<!doctype html><html><body></body></html>"}));
+  await page.goto("./soundtrack-test-fixture");
   await page.evaluate(async()=>{
     const {SceneSoundtrack}=await import("/Dungeon-Shop-Master/src/soundtrack.ts");
     const NativeAudio=window.Audio;
@@ -231,8 +231,6 @@ test("exploration audio keeps its playhead through a fight and releases on leavi
     Object.defineProperty(HTMLMediaElement.prototype,"duration",{configurable:true,get(){return 180;}});
     HTMLMediaElement.prototype.play=function(){(this as Media).__paused=false;return Promise.resolve();};
     HTMLMediaElement.prototype.pause=function(){(this as Media).__paused=true;};
-    const original=document.querySelector("#music-panel")!;
-    original.remove();
     const panel=document.createElement("div");
     panel.id="music-panel";
     panel.innerHTML='<button id="music-toggle"></button><input id="music-volume"><span id="music-track"></span><span id="music-status"></span><div id="music-variant-row"><select id="music-variant"></select></div>';
