@@ -2,7 +2,7 @@
 name: Focused strategic utility shadow
 on:
   pull_request:
-    branches: [audit/retreat-reentry-trace]
+    branches: [main]
     types: [opened, synchronize, reopened]
     paths:
       - 'src/game/heroStrategicUtility.ts'
@@ -12,6 +12,7 @@ on:
       - 'tests/unit/heroStrategicUtility.test.ts'
       - 'tools/analysis/hero-utility-shadow*'
       - 'tools/analysis/compare-utility-shadow.mjs'
+      - 'tools/analysis/compare-progression-loop.mjs'
       - 'tools/analysis/gameplay-100day-audit.mjs'
       - '.github/workflows/utility-shadow-probe.yml'
 permissions:

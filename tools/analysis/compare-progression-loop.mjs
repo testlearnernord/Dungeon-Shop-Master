@@ -2,8 +2,8 @@
 import fs from "node:fs";
 const read=path=>{
   const data=JSON.parse(fs.readFileSync(path,"utf8"));
-  if(data.failures.length||data.reports.length!==1)throw Error("Incomplete campaign report "+path);
-  return data.reports[0];
+  if(data.failures.length||!data.reports.length)throw Error("Incomplete campaign report "+path);
+  return data.reports;
 };
 const total=o=>Object.values(o??{}).reduce((n,v)=>n+v,0);
 const gear=(r,tier)=>Object.values(r.gearEconomyFinal.items).filter(i=>i.tier===tier)
@@ -54,6 +54,19 @@ function summarize(r){
     servedCustomers:r.servedCustomers,unservedCustomers:r.unservedCustomers,
     activeCombats:f.activeCombats,materialReserve:r.remainingGoods.materialReserve};
 }
-const a=summarize(read(process.argv[2])),b=summarize(read(process.argv[3]));
-if(a.seed!==b.seed||a.mode!==b.mode||a.days!==b.days)throw Error("Unmatched campaign seed/service/horizon");
-console.log("PROGRESSION_COMPARE "+JSON.stringify({before:a,after:b}));
+const key=r=>JSON.stringify([r.seed,r.mode,r.daysRequested]);
+function index(rows){
+  const map=new Map();
+  for(const row of rows){
+    const id=key(row);
+    if(map.has(id))throw Error("Duplicate campaign seed/service/horizon "+id);
+    map.set(id,row);
+  }
+  return map;
+}
+const a=index(read(process.argv[2])),b=index(read(process.argv[3]));
+if(a.size!==b.size||[...a.keys()].some(id=>!b.has(id)))
+  throw Error("Unmatched campaign seed/service/horizon");
+for(const [id,row] of a){
+  console.log("PROGRESSION_COMPARE "+JSON.stringify({before:summarize(row),after:summarize(b.get(id))}));
+}
