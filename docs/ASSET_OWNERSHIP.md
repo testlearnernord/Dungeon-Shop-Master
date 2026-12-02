@@ -7,15 +7,18 @@
 | Music scene | Canonical runtime file |
 | --- | --- |
 | Title / The Things That Remain | `public/audio/the-things-that-remain.mp3` |
-| Shop / Behind the Fifth Door – Quiet Hours | `public/audio/behind-the-fifth-door-quiet-hours.mp3` |
-| Dungeon / Beneath the Threshold V2 | `public/audio/beneath-the-threshold-v2.mp3` |
-| Combat and boss / Blood on Credit | `public/audio/blood-on-credit.mp3` |
+| Shop / A Place to Return | `public/audio/a-place-to-return.mp3` |
+| Dungeon / A Place Beneath | `public/audio/a-place-beneath.mp3` |
+| Combat and boss / A Place to Die | `public/audio/a-place-to-die.mp3` |
+| Shop previous / Behind the Fifth Door – Quiet Hours | `public/audio/behind-the-fifth-door-quiet-hours.mp3` |
+| Dungeon previous / Beneath the Threshold V2 | `public/audio/beneath-the-threshold-v2.mp3` |
+| Combat and boss previous / Blood on Credit | `public/audio/blood-on-credit.mp3` |
 | Shop alternate / The Lean Season | `public/audio/the-lean-season.mp3` |
 | Dungeon alternate / Beneath the Surface | `public/audio/beneath-the-surface.mp3` |
 | Ordinary fight alternate / No Safe Passage | `public/audio/no-safe-passage.mp3` |
 | Boss alternate / Desperate Measures | `public/audio/desperate-measures.mp3` |
 
-`src/soundtrack.ts` uses `import.meta.env.BASE_URL + "audio/" + filename`; Vite's GitHub Pages base is `/Dungeon-Shop-Master/`. All eight canonical scene MP3s must remain at their current URLs and must not be re-encoded, renamed or replaced by cleanup. The four Alpha 005 uploads were relocated by exact Git blob identity from owner commit `cc3c798`, including the explicitly uploaded `The Things That Remain (1).mp3` version. The other root `The Things That Remain.mp3` is a distinct source and remains unchanged. No existing soundtrack bytes were replaced. LIVE entry requests the corresponding 5.2 s / 13.5 s combat cue; final acoustic acceptance is open.
+`src/soundtrack.ts` uses `import.meta.env.BASE_URL + "audio/" + filename`; Vite's GitHub Pages base is `/Dungeon-Shop-Master/`. All eleven canonical scene MP3s must remain at their current URLs and must not be re-encoded, renamed or replaced by cleanup. The four Alpha 005 uploads were relocated by exact Git blob identity from owner commit `cc3c798`, including the explicitly uploaded `The Things That Remain (1).mp3` version. The other root `The Things That Remain.mp3` is a distinct source and remains unchanged. No existing soundtrack bytes were replaced. LIVE entry requests the corresponding 5.2 s / 13.5 s combat cue. The new collection retains the exact accepted MP3 bytes. Dungeon-to-fight fades use 450 ms, fight-to-dungeon 1.4 s, with the exploration bed advancing silently during observed combat. Acoustic acceptance is open; no beat-perfect synchronization is claimed.
 
 ### Exact duplicate removal (B1 merged as #237)
 
