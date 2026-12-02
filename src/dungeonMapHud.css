@@ -330,3 +330,11 @@ body.dungeon-active:not(.arena-active) #game #music-panel{
   #dungeon-hud .dungeon-bottom{max-width:calc(100vw - 150px);left:6px;transform:none}
   #dungeon-hud .dungeon-minimap-panel{top:var(--dungeon-panels-top,148px)}
 }
+
+/* Trait glyphs sit within the existing portrait buttons, not a second rail.
+ * Keep the existing clickable area and selection/party semantics. */
+#dungeon-hero-strip .dungeon-hero-portrait-button>.hero-trait-strip{
+  position:absolute;bottom:1px;left:1px;right:1px;gap:0;justify-content:center;flex-wrap:nowrap;
+  pointer-events:none;filter:drop-shadow(0 1px 1px #000);
+}
+#dungeon-hero-strip .hero-trait-sprite{width:clamp(10px,1vw,15px);height:clamp(10px,1vw,15px)}

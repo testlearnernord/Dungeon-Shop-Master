@@ -12,6 +12,7 @@ import {portraitIndex} from "./rosterView.ts";
 import {liveRosterCards,rosterActivityLabel} from "./heroCardView.ts";
 import {gearFromName} from "./gearCatalog.ts";
 import {portraitSourceRect} from "./portraitAtlas.ts";
+import {TRAIT_IDS,traitAssetPath,type TraitId} from "./traitCatalog.ts";
 
 /** Read-only projection of the authoritative heroes onto the shop's front wall. */
 export function createRosterBoard(scene: Scene, store: GameStore,profiler?:StoreProfiler): { mesh: Mesh;setResting(active:boolean):void } {
@@ -38,6 +39,12 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
   const portraits = new Image();
   portraits.src = import.meta.env.BASE_URL + "assets/hero-portraits.webp";
   portraits.addEventListener("load", () => {if(!resting)paint();});
+  const traitSprites=new Map<TraitId,HTMLImageElement>();
+  for(const id of TRAIT_IDS){
+    const sprite=new Image();traitSprites.set(id,sprite);
+    sprite.addEventListener("load",()=>{if(!resting)paint();});
+    sprite.src=import.meta.env.BASE_URL+traitAssetPath(id);
+  }
   const wood = new StandardMaterial("roster-board-wood", scene);
   wood.diffuseColor = new Color3(0.38, 0.23, 0.11);
   const frames:Mesh[]=[];
@@ -114,7 +121,11 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
         ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.strokeRect(x+14,y+14,84,84);
       }
       text(hero.name,x+112,y+31,29,"#f4e7ca",true,375);
-      text("Lv "+hero.level+" · "+hero.role.toUpperCase(),x+112,y+60,23,accent,true,310);
+      text("Lv "+hero.level+" · "+hero.role.toUpperCase(),x+112,y+60,23,accent,true,170);
+      (hero.traits??[]).forEach((id,j)=>{
+        const sprite=traitSprites.get(id);
+        if(sprite?.complete&&sprite.naturalWidth>0)ctx.drawImage(sprite,x+286+j*44,y+32,36,36);
+      });
       text((hero.floor===null?"":("F"+hero.floor+" · "))+rosterActivityLabel(hero),x+424,y+30,22,
         hero.status==="combat"?"#eac089":"#d5e0d4",true,274);
       if(hero.party.length>1)text("PARTY · "+hero.party.length,x+424,y+59,21,"#c4bb9a",false,260);
