@@ -24,7 +24,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: node --experimental-strip-types --test tests/unit/combatRetreat.test.ts tests/unit/dungeonMonsterContact.test.ts tests/unit/liveDungeonReturnRegression.test.ts
       - run: node --experimental-strip-types tools/analysis/retreat-reentry-trace.mjs
+      - name: Reject the original repeated zero-effect retreat regression
+        run: node -e 'const r=require("./retreat-reentry-trace.json"); if(r.reproduced)throw Error("Original retreat loop persists"); console.log(JSON.stringify({ticks:r.ticks,totalRetreats:r.totalRetreats,maxRun:r.maxRun,final:r.final.hero}))'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
