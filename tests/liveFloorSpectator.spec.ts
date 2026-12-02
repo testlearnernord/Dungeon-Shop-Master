@@ -75,50 +75,19 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   const floorOverview=page.locator("#dungeon-map-status");
   const partyCard=page.locator("#dungeon-temporary-party");
   await expect(floorOverview).toBeVisible();
-  await expect(partyCard).toBeVisible();
-  const positions=await page.evaluate(()=>{
-    const first=document.querySelector("#dungeon-map-status")!.getBoundingClientRect();
-    const second=document.querySelector("#dungeon-temporary-party")!.getBoundingClientRect();
-    const rail=document.querySelector("#dungeon-left-rail")!.getBoundingClientRect();
-    return {overview:{top:first.top,bottom:first.bottom},
-      party:{top:second.top,bottom:second.bottom},
-      rail:{top:rail.top,bottom:rail.bottom}};
-  });
-  expect(positions.party.top).toBeGreaterThanOrEqual(positions.overview.bottom+3);
-  // A compact rail may scroll when both overview and party cards are tall.
-  // Do not require all cards to fit inside the viewport simultaneously.
-  const railFlow=await page.evaluate(()=>{
-    const rail=document.querySelector<HTMLElement>("#dungeon-left-rail")!;
-    return {overflowY:getComputedStyle(rail).overflowY,
-      clientHeight:rail.clientHeight,scrollHeight:rail.scrollHeight};
-  });
-  expect(railFlow.overflowY).toBe("auto");
-  expect(railFlow.scrollHeight).toBeGreaterThanOrEqual(railFlow.clientHeight);
-  expect(positions.rail.bottom).toBeLessThanOrEqual(page.viewportSize()!.height);
-  // The toolbar gains a second/third row when LIVE hero selectors appear.
-  // The OVERVIEW must never cover the locator (desktop or narrow layouts).
-  await expect(page.locator("#dungeon-hero-locator-label")).toBeVisible();
+  await expect(partyCard).toBeHidden();
+  await expect(page.locator("#dungeon-floor-controls button")).toHaveCount(10);
+  await expect(page.locator('#dungeon-floor-controls button[data-floor="1"]')).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator("#dungeon-hero-locator")).toHaveCount(0);
   const hudClearance=()=>page.evaluate(()=>{
-    const rect=(selector:string)=>document.querySelector<HTMLElement>(selector)!
-      .getBoundingClientRect();
-    const header=rect("#dungeon-hud .dungeon-toolbar");
-    const rail=rect("#dungeon-left-rail");
-    const locator=rect("#dungeon-hero-locator-label");
-    const map=rect("#dungeon-hud .dungeon-minimap-panel");
-    return Math.min(rail.top-header.bottom,rail.top-locator.bottom,
-      map.top-header.bottom);
+    const header=document.querySelector("#dungeon-hud .dungeon-toolbar")!.getBoundingClientRect();
+    const map=document.querySelector("#dungeon-hud .dungeon-minimap-panel")!.getBoundingClientRect();
+    const bottom=document.querySelector("#dungeon-map-status")!.getBoundingClientRect();
+    return Math.min(map.top-header.bottom,bottom.top-header.bottom);
   });
   await expect.poll(hudClearance,{timeout:5000}).toBeGreaterThanOrEqual(8);
-  // A native select popup may extend below the header rectangle; the
-  // interactive header must still stack above the read-only overview.
-  const dropdownAboveOverview=await page.evaluate(()=>{
-    const toolbar=document.querySelector<HTMLElement>(
-      "#dungeon-hud .dungeon-toolbar")!;
-    const rail=document.querySelector<HTMLElement>("#dungeon-left-rail")!;
-    return Number(getComputedStyle(toolbar).zIndex)>
-      Number(getComputedStyle(rail).zIndex);
-  });
-  expect(dropdownAboveOverview).toBe(true);
+  await expect(page.locator("#dungeon-camera-footprint")).toBeVisible();
+  await expect(page.locator("#dungeon-camera-footprint polygon")).toHaveAttribute("points",/\d/);
   const originalViewport=page.viewportSize()!;
   await page.setViewportSize({width:760,height:720});
   await expect.poll(hudClearance,{timeout:5000}).toBeGreaterThanOrEqual(8);
@@ -216,9 +185,8 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   const beforeClick=await record();
   // Locate a true saved hero by keyboard-accessible UI. Changing the
   // inspector may move the camera, but must not modify the campaign.
-  const locator=page.locator("#dungeon-hero-locator");
-  await expect(locator).toBeVisible();
-  await expect(locator.locator("option")).toHaveCount(4);
+  const wholeFloor=page.locator("#dungeon-whole-floor");
+  await expect(wholeFloor).toBeVisible();
   const mapFocus=()=>page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts"))
       .inspectLiveFloorCameraFocus());
@@ -227,8 +195,7 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   await expect(strip.locator(".dungeon-portrait-group:not([data-party-group='solo'])")).toHaveCount(1);
   await expect(strip.locator(".dungeon-portrait-group:not([data-party-group='solo']) button")).toHaveCount(2);
   await expect(strip.locator("[data-party-group='solo'] button")).toHaveCount(1);
-  await expect(partyCard.locator(".live-party-group")).toHaveCount(1);
-  await expect(partyCard.locator(".live-party-member")).toHaveCount(2);
+  await expect(partyCard).toBeHidden();
   await expect(strip.locator('button[data-hero-id="'+ids[3]+'"]')).toHaveCount(0);
   const portrait=strip.locator('button[data-hero-id="'+ids[2]+'"]');
   await portrait.click();
@@ -242,10 +209,12 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   expect(stripFocus.target.z).toBeCloseTo(third.z,2);
   await page.keyboard.press("Escape");
   await expect(globalCard).toBeHidden();
-  await locator.selectOption("");
+  await wholeFloor.click();
   const cameraBefore=await mapFocus();
-  await locator.selectOption(ids[2]);
-  await expect(locator).toHaveValue(ids[2]);
+  const heroPoint=await page.evaluate(async(heroId:string)=>(
+    await import("/Dungeon-Shop-Master/tests/scene.ts")).liveFloorHeroClickPoint(heroId),ids[2]);
+  await page.locator("#renderCanvas").click({position:heroPoint});
+  await expect(portrait).toHaveAttribute("aria-pressed","true");
   await expect(page.locator("#dungeon-hero-detail")).toBeVisible();
   await expect(page.locator("#dungeon-hero-detail-values .hero-card")).toHaveAttribute("data-source","live");
   await expect(page.locator("#dungeon-hero-detail-values .hero-card-item[aria-label='Iron Ore ×1']")).toHaveCount(1);
@@ -342,7 +311,7 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   }
   expect(await record()).toEqual(beforeClick,
     "Minimap camera navigation must never modify saved hero knowledge");
-  await locator.selectOption("");
+  await wholeFloor.click();
   await expect(page.locator("#dungeon-hero-detail")).toBeHidden();
   expect(await record()).toEqual(beforeClick);
   const clickPoint=await page.evaluate(async(heroId:string)=>(
@@ -389,7 +358,7 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   expect(neutral.hiddenTiles).toBe(0);
   expect(neutral.dimTiles).toBe(0);
   expect(neutral.presentHeroes.length).toBe(3);
-  await page.locator("#dungeon-floor-select").selectOption("2");
+  await page.locator('#dungeon-floor-controls button[data-floor="2"]').click();
   await expect(page.locator("#dungeon-mode-description")).toContainText("Floor 2");
   const floorTwo=await inspect();
   expect(floorTwo.heroes.map(h=>h.id)).toEqual([ids[3]]);
@@ -403,7 +372,7 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   await page.locator("#dungeon-back-live").click();
   await expect(page.locator("#dungeon-archive-controls")).toBeHidden();
   expect((await inspect()).heroes.map(h=>h.id)).toEqual([ids[3]]);
-  await page.locator("#dungeon-floor-select").selectOption("1");
+  await page.locator('#dungeon-floor-controls button[data-floor="1"]').click();
   expect((await inspect()).heroes).toHaveLength(3);
   await page.locator("#close-dungeon").click();
   expect(errors).toEqual([]);

@@ -49,3 +49,23 @@ export function panDungeonMap(
 export function mapCameraTarget(p:DungeonMapPose):DungeonMapPoint{
   return {x:p.x,y:0,z:p.z};
 }
+
+/** Ground projection of the camera's four perspective corner rays.
+ * Clip horizon-facing rays at a finite observation distance; the HUD
+ * clips the polygon to the minimap itself. Independent of hero knowledge. */
+export function dungeonCameraFootprint(p:DungeonMapPose,verticalFov:number,aspect:number,
+  horizonDistance:number):{camera:{x:number;z:number};corners:readonly {x:number;z:number}[]}{
+  const camera=mapCameraPosition(p);
+  const f={x:-Math.sin(p.yaw),z:Math.cos(p.yaw)};
+  const right={x:Math.cos(p.yaw),z:Math.sin(p.yaw)};
+  const down=Math.sin(p.pitch),horizontal=Math.cos(p.pitch);
+  const spread=Math.tan(verticalFov/2);
+  const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>{
+    const v=y*spread,h=x*spread*aspect;
+    const dy=-down+v*horizontal;
+    const distance=dy<-.00001?Math.min(horizonDistance,camera.y/-dy):horizonDistance;
+    return {x:camera.x+distance*(f.x*(horizontal+v*down)+right.x*h),
+      z:camera.z+distance*(f.z*(horizontal+v*down)+right.z*h)};
+  });
+  return {camera:{x:camera.x,z:camera.z},corners};
+}
