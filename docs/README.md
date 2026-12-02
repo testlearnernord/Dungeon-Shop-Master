@@ -25,6 +25,8 @@ Current source checkpoint: [fb328b2](https://github.com/testlearnernord/Dungeon-
 
 ## Evidence, not requirements
 
+- [OST production history](OST_PRODUCTION_HISTORY.md) — historical Suno prompts, melody/Cover families, owner feedback, runtime references and explicit provenance gaps; not the active soundtrack routing contract.
+
 - [Gameplay loop audit](GAMEPLAY_LOOP_AUDIT.md) — matched campaign evidence, individual progression, material/cash flows and open post-#441 validation.
 
 - [Historical evidence index](HISTORY.md) links the original documents at an immutable Git revision. They are intentionally absent from the active tree.
