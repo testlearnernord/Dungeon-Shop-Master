@@ -281,8 +281,9 @@ function chooseThreatEvasion(
   const past=memory?.evasion,threshold=evasionThreshold(group);
   if(!past||past.stalledSteps<threshold)return react(ordinary);
   const recent=new Set(past.recentCells);
-  // A genuinely open immediate exit always outranks a previous commitment.
-  if(ordinary?.cover&&same(ordinary.first,ordinary.destination))return react(ordinary);
+  // Any connected ordinary route to cover outranks desperation, even
+  // when its first edge revisits a cell or the cover is several tiles away.
+  if(ordinary?.cover)return react(ordinary);
 
   if(past.breakoutTarget!==undefined){
     const target={x:past.breakoutTarget%layout.width,z:Math.floor(past.breakoutTarget/layout.width)};

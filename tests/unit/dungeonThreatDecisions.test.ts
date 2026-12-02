@@ -308,9 +308,23 @@ test("desperate breakout accepts a closer intermediate tile and commits to real 
   at={...at,...breakout.step};
   const follow=chooseDungeonThreatReaction(map,{...world,heroes:[at,{...at,heroId:ally.id}]},
     party,party,true,false,memory);
-  assert.equal(follow?.action,"DESPERATE_ESCAPE");
+  assert.equal(follow?.action,"ESCAPING",
+    "Once a normal safe route is available it supersedes the risky commitment");
   assert.deepEqual(follow?.step,points[4]);
-  assert.equal(follow?.breakoutTarget,breakout.breakoutTarget);
+});
+
+test("a multi-step safe route through a recently visited cell outranks cornered confrontation",()=>{
+  const points=[{x:1,z:1},{x:2,z:1},{x:3,z:1},{x:4,z:1},
+    {x:4,z:2},{x:4,z:3},{x:4,z:4}];
+  const {map,weak,pursuer,observed}=corridorFixture(points,points[2],points[0]);
+  const index=(p:{x:number;z:number})=>p.z*map.width+p.x;
+  const memory={monsterId:pursuer.id,x:pursuer.x,z:pursuer.z,seenTick:500,
+    evasion:{recentCells:[index(points[3]),index(points[2])],stalledSteps:10}};
+  const reaction=chooseDungeonThreatReaction(map,observed,[weak],[weak],true,false,memory);
+  assert.equal(reaction?.action,"ESCAPING");
+  assert.deepEqual(reaction?.step,points[3]);
+  assert(hasDungeonLineOfSight(map,points[3],pursuer,5),
+    "The first step is still exposed; the real safe destination is farther away");
 });
 
 test("a known bend gives a coherent escape route for both members of a weak party",()=>{

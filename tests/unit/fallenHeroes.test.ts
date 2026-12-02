@@ -74,11 +74,12 @@ test("scheduled LIVE movement recovers a genuine fallen hero and leaves the body
   const {state,trap,at,layout,result,dead,fallen}=fixture();
   const survivor={...state.adventurers.find(h=>h.id!==dead.id)!,
     floor:1 as const,status:"exploring" as const,shopStayDays:0};
-  const monsters=layout.features.filter(f=>f.kind==="monster");
-  const siteCycles=monsters.reduce((sites,feature)=>resolveDungeonSite(sites,feature.id,1),
+  // A remains-recovery fixture must not compete with an unclaimed chest
+  // or another active site under the actual resource-goal policy.
+  const siteCycles=layout.features.reduce((sites,feature)=>resolveDungeonSite(sites,feature.id,1),
     [...(result.world.siteCycles??[])]);
   const world={...result.world,monsters:[],siteCycles,
-    resolvedFeatureIds:[...result.world.resolvedFeatureIds,...monsters.map(f=>f.id)],
+    resolvedFeatureIds:layout.features.map(f=>f.id),
     heroes:[{heroId:survivor.id,x:at.x,z:at.z,visited:layout.tiles.flatMap((tile,i)=>
       tile!=="wall"&&i!==trap.z*layout.width+trap.x?[i]:[])}]};
   const initial:GameState={...state,fallenHeroes:fallen,
