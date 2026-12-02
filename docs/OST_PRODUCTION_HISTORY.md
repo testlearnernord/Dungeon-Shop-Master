@@ -191,6 +191,29 @@ The owner later re-shared an additional *The Things That Remain* link elsewhere,
 
 **Update to old chat state:** At creation the game did not yet have a main menu. As of the current code review (2026-12-02), it *does*; the original “not implemented yet” instruction is historical, not the current situation.
 
+### A Place to Return — original-motif shop reinterpretation (2026-12-02)
+
+**Owner accepted as a shop version.** Unlike the initially proposed Cover of the finished menu track, the owner used `The_Things_That_Remain_Original_Motif` directly. This is a separate arrangement of the original signature motif, not a confirmed derivative of either finished menu MP3.
+
+- Model/mode: Suno v6 Cover (result screenshot).
+- Duration target: 3:00; Weirdness 55%; Style Influence 90%; Audio Influence 25%; Variety Normal; Max Mode Off; Personalize Off; no vocal gender visibly selected.
+- Instrumental treatment requested; exact instrumental toggle, Lyrics field, parent URL and any crop boundaries not recovered.
+- Styles (owner supplied verbatim):
+
+~~~text
+Soundtrack, instrumental; playful low bassoon, plucked contrabass, eerie celesta, muted wooden percussion and dark pizzicato strings reshape the motif into sly, off-kilter patterns. Subtle cavernous ambience, intimate gothic-fantasy textures, restrained dynamics and seamless background mix; unhurried, gently loping pulse with unusual minor-key turns.
+~~~
+
+- Exclude Styles (owner supplied verbatim):
+
+~~~text
+Vocals, female vocals, humming, singing, whispering, choir, chanting, human voice, vocal pads, vocal chops, breathy textures, operatic vocals, cinematic orchestration, epic fantasy, trailer music, ambient synth pads, pop chorus
+~~~
+
+- Accepted export supplied in chat: `A Place to Return.mp3`; 179.931 seconds, stereo MP3, 44.1 kHz, 320 kbps, 7,197,257 bytes, Git blob SHA `5b99b1266f461fab009754a7a7144477b5c0a312`.
+- Owner reported uploading the file to the repository; the inspected main tree and soundtrack policy did not yet contain the track. Repository path and runtime integration remain unverified. No existing shop track is superseded by this notebook entry.
+- Creative rationale: a contrasting, chamber-like instrumental palette with a sly, restrained pulse rather than reusing the finished menu arrangement. Owner reported the result was excellent as shop music. Exact melodic fidelity, seamless loop and in-game mixing acceptance remain open.
+
 ## 8. Other experiments not accepted as core current runtime
 
 | Experiment | Known outcome |
