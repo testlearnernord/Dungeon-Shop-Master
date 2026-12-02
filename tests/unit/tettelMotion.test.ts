@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   sampleTettelMotion,advanceTettelWalkDistance,
+  validTettelRenderStep,tettelServiceAgeSeconds,
   TETTEL_IDLE_PULSE_SECONDS,TETTEL_IDLE_SAFE_SECONDS,
   TETTEL_WALK_CYCLE_METRES,TETTEL_WORK_GESTURE_SECONDS,
 } from "../../src/game/tettelMotion.ts";
@@ -47,4 +48,36 @@ test("Tettel's real restock stages select one authored gesture, never endlessly 
   }
   assert(sampleTettelMotion("collect",0).progress<sampleTettelMotion("stock",0).progress);
   assert.equal(sampleTettelMotion("idle",NaN).progress,0);
+});
+
+test("low-FPS catch-up does not reject legitimate multiple committed steps",()=>{
+  // The world pacer may commit up to 8 ticks per frame, not just 1.
+  assert.equal(validTettelRenderStep(.3675,5),true);
+  assert.equal(validTettelRenderStep(.58,8),true);
+  assert.equal(validTettelRenderStep(.50,5),false);
+  assert.equal(validTettelRenderStep(.35,0),false);
+  assert.equal(validTettelRenderStep(.1,9),false);
+  assert.equal(validTettelRenderStep(.1,-1),false);
+  assert.equal(advanceTettelWalkDistance(1,.3675,5),1.3675);
+});
+test("gait distance stays continuous across customer blockages and resumes",()=>{
+  const before=advanceTettelWalkDistance(2,.0735,0);
+  const blocked=advanceTettelWalkDistance(before,0,5);
+  assert.equal(blocked,before);
+  const resumed=advanceTettelWalkDistance(blocked,.3675,5);
+  assert.equal(resumed,blocked+.3675);
+  assert.equal(sampleTettelMotion("move",0,resumed).progress,
+    (resumed%TETTEL_WALK_CYCLE_METRES)/TETTEL_WALK_CYCLE_METRES);
+});
+test("saved service age prevents replaying a completed placement gesture on reload",()=>{
+  const age=tettelServiceAgeSeconds(100,40,0);
+  assert.equal(age,3);
+  assert(age>TETTEL_WORK_GESTURE_SECONDS);
+  assert.equal(sampleTettelMotion("stock",age).clip,"idle_minimal");
+  assert.equal(sampleTettelMotion("collect",age).workGesture,false);
+  const active=tettelServiceAgeSeconds(100,90,.5);
+  assert.equal(active,.525);
+  assert.equal(sampleTettelMotion("stock",active).clip,"pickup_restock_combo");
+  assert.equal(tettelServiceAgeSeconds(100,101),0);
+  assert.equal(tettelServiceAgeSeconds(100,100,2),.05);
 });

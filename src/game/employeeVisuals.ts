@@ -3,7 +3,10 @@ import type {GameStore} from "./gameStore.ts";
 import {EMPLOYEE_DEFINITIONS} from "./employees.ts";
 import {createDungeonGhoulVisual} from "./dungeonGhoulVisual.ts";
 import {createTettelVisual,TETTEL_VISUAL_HEIGHT,type TettelVisual} from "./tettelVisual.ts";
-import {advanceTettelWalkDistance,type TettelPhase} from "./tettelMotion.ts";
+import {
+  advanceTettelWalkDistance,validTettelRenderStep,tettelServiceAgeSeconds,
+  type TettelPhase,
+} from "./tettelMotion.ts";
 import type {GhoulVisual} from "./dungeonGhoulVisual.ts";
 import {employeeFloorY} from "./employeeNavigation.ts";
 import {interpolateSavedShopPose} from "./shopVisualInterpolation.ts";
@@ -36,6 +39,8 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
     void visual.ready.then(ready=>{if(ready&&!visual.root.isDisposed())visual.root.setEnabled(true);});
     return {def,visual,cargo:null as Mesh|null,cargoId:null as ItemId|null,
       phase:"idle" as TettelPhase,phaseTime:0,walkDistance:0,
+      serviceIdentity:null as string|null,
+      lastCommittedTick:null as number|null,
       lastX:null as number|null,lastZ:null as number|null,walkGrace:0};
   });
   let prior=store.state.employees,current=prior;
@@ -47,6 +52,7 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
   });
   const reset=()=>{prior=store.state.employees;current=prior;
     for(const model of models){model.phase="idle";model.phaseTime=0;model.walkDistance=0;
+      model.serviceIdentity=null;model.lastCommittedTick=null;
       model.lastX=null;model.lastZ=null;model.walkGrace=0;}
   };
   const render=(alpha:number)=>{
@@ -63,24 +69,36 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
       // Animation is a read-only presentation clock, never a work timer.
       const step=model.lastX===null||model.lastZ===null?0:
         Math.hypot(pose.x-model.lastX,pose.z-model.lastZ);
-      const moving=step>.0001&&step<.30;
+      const elapsedCommittedTicks=model.lastCommittedTick===null?0:
+        e.lastStepTick-model.lastCommittedTick;
+      const moving=validTettelRenderStep(step,elapsedCommittedTicks);
+      model.lastCommittedTick=e.lastStepTick;
       model.lastX=pose.x;model.lastZ=pose.z;
       model.walkGrace=moving?.18:Math.max(0,model.walkGrace-dt);
+      // Preserve the stride through a blocked/idle phase. An explicit scene
+      // reset still clears it. Accept legitimate multi-tick low-FPS travel.
+      if(moving)model.walkDistance=advanceTettelWalkDistance(
+        model.walkDistance,step,elapsedCommittedTicks);
       const restock=e.restock;
-      // Only real, committed physical service may trigger authored hands.
-      // Cashier prompts were visually mistaken for waving; never play them
-      // automatically during a money transaction.
+      // Only genuine committed restock service may move Tettel's hands.
+      // Failed cashier motion generations remain deliberately disabled.
       const working=e.status==="ready"&&restock?.readySince!==null&&
-        restock?.readySince!==undefined;
+        restock?.readySince!==undefined&&
+        (restock?.stage==="collect"||restock?.stage==="deliver");
       const phase:TettelPhase=e.status==="walking"&&model.walkGrace>0?"move":
         working&&restock?.stage==="collect"?"collect":
         working&&restock?.stage==="deliver"?"stock":"idle";
-      if(model.phase!==phase){
-        model.phase=phase;model.phaseTime=0;
-        if(phase==="move")model.walkDistance=0;
-      }else model.phaseTime+=dt;
-      if(phase==="move")
-        model.walkDistance=advanceTettelWalkDistance(model.walkDistance,step);
+      const serviceIdentity=working&&restock?
+        [restock.slotId,restock.stage,restock.readySince].join(":"):null;
+      if(model.serviceIdentity!==serviceIdentity)
+        model.serviceIdentity=serviceIdentity;
+      const serviceAge=working&&restock?.readySince!==null&&
+        restock?.readySince!==undefined
+        ?tettelServiceAgeSeconds(store.state.worldClock.tick,restock.readySince,alpha)
+        :0;
+      if(model.phase!==phase){model.phase=phase;model.phaseTime=0;}
+      else if(phase==="idle"||phase==="move")model.phaseTime+=dt;
+      if(phase==="collect"||phase==="stock")model.phaseTime=serviceAge;
       if(def.id==="tettel")
         (visual as TettelVisual).animate(phase,model.phaseTime,model.walkDistance);
       else (visual as GhoulVisual).animate(phase==="move"?"move":"idle",model.phaseTime);
@@ -97,7 +115,10 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
         }
       }
       Object.assign(visual.root.metadata,{employeeStatus:e.status,employeeTask:e.job?.task??null,
-        restockStage:restock?.stage??null,cargoItem:cargoId,cargoUnits:cargo?.units??0});
+        restockStage:restock?.stage??null,serviceIdentity:model.serviceIdentity,
+        serviceAgeSeconds:serviceAge,
+        lastCommittedTick:model.lastCommittedTick,
+        cargoItem:cargoId,cargoUnits:cargo?.units??0});
     }
   };
   render(1);

@@ -2,12 +2,16 @@
  * This module must never advance saved employee tasks, routes or shop time.
  * It knows which frames look safe, not whether a purchase/restock succeeded.
  */
+import {EMPLOYEE_WORK_SPEED} from "./employees.ts";
+import {WORLD_TICK_SECONDS} from "./worldClock.ts";
+import {MAX_WORLD_TICKS_PER_FRAME} from "./worldClockPacer.ts";
+
 export const TETTEL_IDLE_SAFE_SECONDS=.6;
 export const TETTEL_IDLE_PULSE_SECONDS=2.8;
 export const TETTEL_WALK_CLIP_SECONDS=3.958;
 /** 1.47 m/s nominal travel: preserve original Walk cadence at this speed,
  * but phase-lock to actual saved position changes rather than rendering FPS. */
-export const TETTEL_WALK_CYCLE_METRES=1.47*TETTEL_WALK_CLIP_SECONDS;
+export const TETTEL_WALK_CYCLE_METRES=EMPLOYEE_WORK_SPEED*TETTEL_WALK_CLIP_SECONDS;
 export const TETTEL_WORK_GESTURE_SECONDS=1.1;
 export const TETTEL_CLIP_INDICES={
   idle_quirky:9, idle_minimal:1, walk_quirky:6,
@@ -51,9 +55,35 @@ export function sampleTettelMotion(
     ? {clip:"pickup_restock_combo",progress:.02+.49*fraction,workGesture:true}
     : {clip:"pickup_restock_combo",progress:.53+.46*fraction,workGesture:true};
 }
-export function advanceTettelWalkDistance(previous:number,stepMetres:number){
-  // Ignore interpolation noise and teleport/reload discontinuities.
+/** Bound rendered travel by the number of committed simulation ticks since
+ * the last rendered pose. The pacer may commit up to eight 50 ms slices in one
+ * low-FPS frame. Include one tick for interpolation already in progress.
+ * Unknown/reversed or unbounded jumps are discontinuities, not strides.
+ */
+export function validTettelRenderStep(stepMetres:number,elapsedCommittedTicks:number):boolean{
+  if(!Number.isFinite(stepMetres)||stepMetres<=.0001||
+    !Number.isSafeInteger(elapsedCommittedTicks)||elapsedCommittedTicks<0||
+    elapsedCommittedTicks>MAX_WORLD_TICKS_PER_FRAME)return false;
+  const maxTravel=(elapsedCommittedTicks+1)*EMPLOYEE_WORK_SPEED*WORLD_TICK_SECONDS+.015;
+  return stepMetres<=maxTravel;
+}
+export function advanceTettelWalkDistance(previous:number,stepMetres:number,elapsedCommittedTicks=0){
   const old=finiteNonnegative(previous);
-  return Number.isFinite(stepMetres)&&stepMetres>.0001&&stepMetres<.30
+  return validTettelRenderStep(stepMetres,elapsedCommittedTicks)
     ?old+stepMetres:old;
+}
+
+/** All work animation age comes from the actual persisted service timer.
+ * In particular, reloading halfway through a multi-unit shelf delivery must
+ * never replay the one-shot placement gesture from frame zero.
+ */
+export function tettelServiceAgeSeconds(
+  committedWorldTick:number,readySinceTick:number,presentationAlpha=0,
+):number{
+  if(!Number.isSafeInteger(committedWorldTick)||
+    !Number.isSafeInteger(readySinceTick)||
+    readySinceTick<0||readySinceTick>committedWorldTick)return 0;
+  const alpha=Number.isFinite(presentationAlpha)?
+    Math.min(1,Math.max(0,presentationAlpha)):0;
+  return (committedWorldTick-readySinceTick+alpha)*WORLD_TICK_SECONDS;
 }

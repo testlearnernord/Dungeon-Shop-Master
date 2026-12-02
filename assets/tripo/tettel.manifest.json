@@ -55,7 +55,8 @@
     "Review minimal idle segment loop seam under real rendering",
     "Align tangible objects to grip bones before enabling restocking/cashier clips",
     "Visually verify source clip #0 collection / shelf placement cutpoints under real work",
-    "Review shorter employee nameplate and soft transitions"
+    "Review shorter employee nameplate and soft transitions",
+    "Regression coverage: low-FPS multi-tick movement, gait continuity after blockage, and saved restock age"
   ],
   "gameplay": "No change to GameStore, task priorities, routes, inventory, clock or checkout",
   "visualHeightMetres": 1.65,
@@ -71,11 +72,11 @@
       "sourceIndex": 6,
       "cycleMetres": 5.81826,
       "travelSynchronized": true,
-      "teleportGuardMetres": 0.3
+      "discontinuityPolicy": "Bound rendered displacement using elapsed committed employee ticks (up to 8 per render) and EMPLOYEE_WORK_SPEED * WORLD_TICK_SECONDS; preserve distance through blocked phases"
     },
     "restock": {
       "sourceIndex": 0,
-      "trigger": "real readySince collect/deliver",
+      "trigger": "Real saved readySince collect/deliver service, age calculated from persisted world tick; do not replay on reload",
       "oneShotSeconds": 1.1,
       "collectProgress": [
         0.02,
