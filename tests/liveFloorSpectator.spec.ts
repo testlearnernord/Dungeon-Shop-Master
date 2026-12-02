@@ -21,7 +21,8 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
     const roster=base.adventurers.map(hero=>{
       if([one.id,two.id,three.id].includes(hero.id))
         return {...hero,status:"exploring" as const,floor:1 as const,
-          traits:["brave","quiet","stubborn"] as const,
+          traits:hero.id===three.id?["brave","careful","generous"] as const:
+            hero.id===one.id?[] as const:["reckless","greedy","stubborn"] as const,
           ...(hero.id===three.id?{inventory:{...hero.inventory,
             finds:{"iron-ore":1,coal:2}}}:{})};
       if(hero.id===four.id)
@@ -63,6 +64,12 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   await page.locator("#open-roster").click();
   const liveCard=page.locator('#roster-detail-list [data-hero-id="'+ids[2]+'"]');
   await expect(liveCard.locator("summary")).toContainText("Lv 1");
+  await expect(liveCard.locator("summary [data-trait-id]")).toHaveCount(3);
+  await expect(liveCard.locator('summary [data-trait-id="brave"]')).toHaveAttribute("data-category","positive");
+  await expect(liveCard.locator('summary [data-trait-id="brave"] img')).toHaveAttribute("src",/assets\/traits\/brave\.png$/);
+  await expect.poll(()=>liveCard.locator("summary img.hero-trait-sprite").evaluateAll(
+    images=>images.every(img=>(img as HTMLImageElement).complete&&(img as HTMLImageElement).naturalWidth===256)
+  )).toBe(true);
   await expect(liveCard.locator("summary")).toContainText("Floor 1");
   await expect(liveCard.locator("summary .hero-card-vital-track")).toHaveAttribute("aria-valuenow",/\d+/);
   await liveCard.locator("summary").click();
@@ -198,9 +205,13 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   await expect(partyCard).toBeHidden();
   await expect(strip.locator('button[data-hero-id="'+ids[3]+'"]')).toHaveCount(0);
   const portrait=strip.locator('button[data-hero-id="'+ids[2]+'"]');
+  await expect(portrait.locator("[data-trait-id]")).toHaveCount(3);
+  await expect(strip.locator('button[data-hero-id="'+ids[0]+'"] [data-trait-id]')).toHaveCount(0);
+  await expect(strip.locator('button[data-hero-id="'+ids[1]+'"] [data-category="negative"]')).toHaveCount(3);
   await portrait.click();
   const globalCard=page.locator("#world-hero-card");
   await expect(globalCard).toBeVisible();
+  await expect(globalCard.locator('[data-trait-id="careful"]')).toHaveAttribute("title",/Seeks treatment earlier/);
   await expect(globalCard.locator(".hero-card-item[aria-label='Coal ×2']")).toHaveCount(1);
   await expect(portrait).toHaveAttribute("aria-pressed","true");
   await expect(page.locator("#dungeon-hero-detail")).toBeHidden();

@@ -96,7 +96,11 @@ const badPayloads: [string, (state: any) => void, RegExp][] = [
   ["dead positive health", (s) => { s.adventurers[0].status = "dead"; }, /status.*health/],
   ["overfull health", (s) => { s.adventurers[0].health = 9999; }, /health/],
   ["bad stats", (s) => { s.adventurers[0].stats.strength = 0; }, /strength/],
-  ["missing trait", (s) => { delete s.adventurers[0].traits.positive; }, /positive/],
+  ["missing traits", (s) => { delete s.adventurers[0].traits; }, /traits/],
+  ["old category trait object", (s) => { s.adventurers[0].traits={positive:"brave",neutral:"quiet",negative:"stubborn"}; }, /traits/],
+  ["unknown trait", (s) => { s.adventurers[0].traits=["unknown"]; }, /unknown trait/],
+  ["duplicate trait", (s) => { s.adventurers[0].traits=["brave","brave"]; }, /unique/],
+  ["too many traits", (s) => { s.adventurers[0].traits=["brave","careful","greedy","quiet"]; }, /at most three/],
   ["empty name", (s) => { s.adventurers[0].name = " "; }, /name/],
   ["invalid equipment", (s) => { s.adventurers[0].equipment.weapon = 42; }, /weapon/],
   ["negative hero gold", (s) => { s.adventurers[0].gold = -1; }, /gold/],
@@ -496,4 +500,16 @@ test("current Alpha campaigns enforce strict workshop stock schema and prohibit 
     ...state.shopEconomy,slots:state.shopEconomy.slots.map((slot,i)=>
       i===0?{...slot,itemId:"iron-ore" as const,quantity:1}:slot),
   }}),/itemId/);
+});
+
+
+test("v55 saves accept zero, all-positive, all-negative and mixed contradictory trait sets",()=>{
+  const base=createGameState();
+  const lists=[[],["brave","careful","generous"],["reckless","greedy","stubborn"],["careful","reckless"]] as const;
+  const state={...base,adventurers:base.adventurers.map((h,i)=>
+    i<lists.length?{...h,traits:lists[i]}:h)};
+  assert.deepEqual(parseSave(JSON.stringify(createSave(state))),state);
+  const old=JSON.parse(JSON.stringify(createSave(state)));
+  old.simulationVersion=54;old.payload.simulationVersion=54;
+  assert.throws(()=>parseSave(JSON.stringify(old)),/incompatible/);
 });
