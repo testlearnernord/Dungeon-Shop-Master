@@ -1,16 +1,32 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {SCENE_TRACKS,alignedAmbientTime,tableMusicNear,AMBIENT_FADE_MS,SCENE_FADE_MS} from "../../src/soundtrackPolicy.ts";
+import {SCENE_TRACKS,alignedAmbientTime,tableMusicNear,AMBIENT_FADE_MS,SCENE_FADE_MS,sceneFadeMs,selectedTrackIndex} from "../../src/soundtrackPolicy.ts";
 
-test("Alpha 005 defaults and original alternates remain explicitly selectable",()=>{
+test("The Things That Remain defaults and both historical alternatives remain selectable",()=>{
   assert.equal(SCENE_TRACKS.menu[0].title,"The Things That Remain");
-  assert.equal(SCENE_TRACKS.shop[0].title,"Behind the Fifth Door – Quiet Hours");
-  assert.equal(SCENE_TRACKS.dungeon[0].title,"Beneath the Threshold V2");
-  assert.equal(SCENE_TRACKS.combat[0].title,"Blood on Credit");
+  assert.equal(SCENE_TRACKS.shop[0].title,"A Place to Return");
+  assert.equal(SCENE_TRACKS.dungeon[0].title,"A Place Beneath");
+  assert.equal(SCENE_TRACKS.combat[0].title,"A Place to Die");
   assert.equal(SCENE_TRACKS.boss[0].file,SCENE_TRACKS.combat[0].file);
-  assert.deepEqual(["shop","dungeon","combat","boss"].map(s=>SCENE_TRACKS[s][1].title),
+  assert.deepEqual((["shop","dungeon","combat","boss"] as const).map(s=>SCENE_TRACKS[s][2].title),
     ["The Lean Season","Beneath the Surface","No Safe Passage","Desperate Measures"]);
+  assert.deepEqual((["shop","dungeon","combat","boss"] as const).map(s=>SCENE_TRACKS[s][1].title),
+    ["Behind the Fifth Door – Quiet Hours","Beneath the Threshold V2","Blood on Credit","Blood on Credit"]);
   assert(AMBIENT_FADE_MS>SCENE_FADE_MS);
+});
+test("track preferences preserve explicitly selected historical tracks",()=>{
+  assert.equal(selectedTrackIndex("shop",undefined,true),2);
+  assert.equal(selectedTrackIndex("shop",undefined,false),0);
+  assert.equal(selectedTrackIndex("shop","behind-the-fifth-door-quiet-hours.mp3",true),1);
+  assert.equal(selectedTrackIndex("menu","missing.mp3",true),0);
+});
+test("fight fades are asymmetric only when observing the dungeon",()=>{
+  assert.equal(sceneFadeMs("dungeon","combat",false),450);
+  assert.equal(sceneFadeMs("dungeon","boss",false),450);
+  assert.equal(sceneFadeMs("combat","dungeon",false),1400);
+  assert.equal(sceneFadeMs("boss","dungeon",false),1400);
+  assert.equal(sceneFadeMs("shop","boss",false),SCENE_FADE_MS);
+  assert.equal(sceneFadeMs("shop","dungeon",true),AMBIENT_FADE_MS);
 });
 
 test("ambient handoffs in both directions use the same timeline and wrap safely",()=>{

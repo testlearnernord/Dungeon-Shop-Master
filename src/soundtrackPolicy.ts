@@ -2,16 +2,38 @@ export type SoundtrackScene="menu"|"shop"|"dungeon"|"combat"|"boss";
 export type MusicTrack={readonly title:string;readonly file:string};
 export const SCENE_TRACKS:Readonly<Record<SoundtrackScene,readonly MusicTrack[]>>={
   menu:[{title:"The Things That Remain",file:"the-things-that-remain.mp3"}],
-  shop:[{title:"Behind the Fifth Door – Quiet Hours",file:"behind-the-fifth-door-quiet-hours.mp3"},
+  shop:[{title:"A Place to Return",file:"a-place-to-return.mp3"},
+    {title:"Behind the Fifth Door – Quiet Hours",file:"behind-the-fifth-door-quiet-hours.mp3"},
     {title:"The Lean Season",file:"the-lean-season.mp3"}],
-  dungeon:[{title:"Beneath the Threshold V2",file:"beneath-the-threshold-v2.mp3"},
+  dungeon:[{title:"A Place Beneath",file:"a-place-beneath.mp3"},
+    {title:"Beneath the Threshold V2",file:"beneath-the-threshold-v2.mp3"},
     {title:"Beneath the Surface",file:"beneath-the-surface.mp3"}],
-  combat:[{title:"Blood on Credit",file:"blood-on-credit.mp3"},
+  combat:[{title:"A Place to Die",file:"a-place-to-die.mp3"},
+    {title:"Blood on Credit",file:"blood-on-credit.mp3"},
     {title:"No Safe Passage",file:"no-safe-passage.mp3"}],
-  boss:[{title:"Blood on Credit",file:"blood-on-credit.mp3"},
+  boss:[{title:"A Place to Die",file:"a-place-to-die.mp3"},
+    {title:"Blood on Credit",file:"blood-on-credit.mp3"},
     {title:"Desperate Measures",file:"desperate-measures.mp3"}],
 };
 export const SCENE_FADE_MS=1100;
+export const COMBAT_ENTRY_FADE_MS=450;
+export const COMBAT_EXIT_FADE_MS=1400;
+export const isFightScene=(scene:SoundtrackScene):scene is "combat"|"boss"=>
+  scene==="combat"||scene==="boss";
+export function sceneFadeMs(previous:SoundtrackScene|undefined,next:SoundtrackScene,synchronized:boolean):number{
+  if(previous==="dungeon"&&isFightScene(next))return COMBAT_ENTRY_FADE_MS;
+  if(previous&&isFightScene(previous)&&next==="dungeon")return COMBAT_EXIT_FADE_MS;
+  return synchronized?AMBIENT_FADE_MS:SCENE_FADE_MS;
+}
+/** Old boolean preferences opted in to the original alternate; new choices use stable filenames. */
+export function selectedTrackIndex(scene:SoundtrackScene,file:unknown,legacy:unknown):number{
+  const tracks=SCENE_TRACKS[scene];
+  if(typeof file==="string"){
+    const index=tracks.findIndex(track=>track.file===file);
+    if(index>=0)return index;
+  }
+  return legacy===true&&tracks.length>1?tracks.length-1:0;
+}
 export const AMBIENT_FADE_MS=2400;
 // Initial alignment assumes matching musical zero. Listening acceptance can
 // tune these offsets without changing game state or the scene selection.

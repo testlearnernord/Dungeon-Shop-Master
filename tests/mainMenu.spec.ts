@@ -19,7 +19,7 @@ test("title menu starts no campaign until New Game / Load Game and preserves cur
   await page.locator("#new-game").click();
   await expect(page.locator("#main-menu")).toBeHidden();
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  await expect(page.locator("#music-track")).toHaveText("Behind the Fifth Door – Quiet Hours");
+  await expect(page.locator("#music-track")).toHaveText("A Place to Return");
   const original=await saved(page);expect(original).not.toBeNull();
   // Save & Main Menu must pause, persist and return without creating another game.
   await page.locator("#toggle-shop-status").click();

@@ -12,7 +12,7 @@ The original OST experimentation happened across many iterations in one long cha
 
 The owner asked ChatGPT to develop original game music with Suno, including an independently chosen piece as a creative gift. The resulting music is a **human–AI collaboration**: concepts and in one case an explicitly composed short motif supplied by ChatGPT; selection, prompting, editing, rendering, curation and integration performed together with the owner and Suno.
 
-### Current scene playlist (VERIFIED IN REPO, 2026-12-02)
+### Original Alpha 005 scene playlist (historical snapshot, 2026-12-02)
 
 | Scene | Current default | Alternates |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ The owner asked ChatGPT to develop original game music with Suno, including an i
 | Ordinary combat | Blood on Credit | No Safe Passage |
 | Boss combat | Blood on Credit | Desperate Measures |
 
-Canonical audio files: public/audio/the-things-that-remain.mp3, behind-the-fifth-door-quiet-hours.mp3, beneath-the-threshold-v2.mp3, blood-on-credit.mp3, the-lean-season.mp3, beneath-the-surface.mp3, no-safe-passage.mp3, desperate-measures.mp3. The repository also contains preserved historical/source MP3s. This table describes **current runtime code**, not what the owner had planned at every point in November.
+Canonical audio files: public/audio/the-things-that-remain.mp3, behind-the-fifth-door-quiet-hours.mp3, beneath-the-threshold-v2.mp3, blood-on-credit.mp3, the-lean-season.mp3, beneath-the-surface.mp3, no-safe-passage.mp3, desperate-measures.mp3. The repository also contains preserved historical/source MP3s. This table describes the runtime before the new collection, not what the owner had planned at every point in November.
 
 **Important source distinction:** [Asset Ownership](ASSET_OWNERSHIP.md) records that the canonical menu track came from an explicitly uploaded “The Things That Remain (1).mp3”, and that the separate root “The Things That Remain.mp3” is *not the same blob*. Do not silently substitute one for the other.
 
@@ -190,6 +190,41 @@ epic fantasy, anime opening, heroic anthem, orchestral trailer, Viking folk, med
 The owner later re-shared an additional *The Things That Remain* link elsewhere, https://suno.com/s/u43bRXEFt9BNJGpC. **These may be different Suno versions; do not identify either URL as byte-identical to current runtime audio without checking the source.** Current canonical runtime file: public/audio/the-things-that-remain.mp3. The original collaboration mentioned explicit credit to ChatGPT for musical concept/melody, Suno for production, and the owner for rendering/curation.
 
 **Update to old chat state:** At creation the game did not yet have a main menu. As of the current code review (2026-12-02), it *does*; the original “not implemented yet” instruction is historical, not the current situation.
+
+### A Place to Return — original-motif shop reinterpretation (2026-12-02)
+
+**Owner accepted as a shop version.** Unlike the initially proposed Cover of the finished menu track, the owner used `The_Things_That_Remain_Original_Motif` directly. This is a separate arrangement of the original signature motif, not a confirmed derivative of either finished menu MP3.
+
+- Model/mode: Suno v6 Cover (result screenshot).
+- Duration target: 3:00; Weirdness 55%; Style Influence 90%; Audio Influence 25%; Variety Normal; Max Mode Off; Personalize Off; no vocal gender visibly selected.
+- Instrumental treatment requested; exact instrumental toggle, Lyrics field, parent URL and any crop boundaries not recovered.
+- Styles (owner supplied verbatim):
+
+~~~text
+Soundtrack, instrumental; playful low bassoon, plucked contrabass, eerie celesta, muted wooden percussion and dark pizzicato strings reshape the motif into sly, off-kilter patterns. Subtle cavernous ambience, intimate gothic-fantasy textures, restrained dynamics and seamless background mix; unhurried, gently loping pulse with unusual minor-key turns.
+~~~
+
+- Exclude Styles (owner supplied verbatim):
+
+~~~text
+Vocals, female vocals, humming, singing, whispering, choir, chanting, human voice, vocal pads, vocal chops, breathy textures, operatic vocals, cinematic orchestration, epic fantasy, trailer music, ambient synth pads, pop chorus
+~~~
+
+- Accepted export supplied in chat: `A Place to Return.mp3`; 179.931 seconds, stereo MP3, 44.1 kHz, 320 kbps, 7,197,257 bytes, Git blob SHA `5b99b1266f461fab009754a7a7144477b5c0a312`.
+- Selected as the new shop default at `public/audio/a-place-to-return.mp3`. Original uploaded bytes must match the fingerprint above; acoustic acceptance of transitions remains open.
+- Creative rationale: a contrasting, chamber-like instrumental palette with a sly, restrained pulse rather than reusing the finished menu arrangement. Owner reported the result was excellent as shop music. Exact melodic fidelity, seamless loop and in-game mixing acceptance remain open.
+
+### A Place Beneath — dungeon exploration
+
+Owner accepted the second, darker exploration direction on 2026-12-02. Proposed source: full A Place to Return Cover, Suno v6, instrumental, 3:00, Weirdness 55%, Style Influence 90%, Audio Influence 35%. Exact final generation settings and source URL are not independently confirmed. The first attempt was rejected as insufficiently threatening; the subsequent direction emphasized dissonant low strings, hollow percussion and an unfamiliar fragmented motif. Accepted export: 179.618 s, 7,184,718 bytes, Git blob `431842b89f98bc341d7bb2968cb57c1b82223db1`; runtime `public/audio/a-place-beneath.mp3`.
+
+### A Place to Die — combat
+
+Owner accepted the second combat direction on 2026-12-02. The first attempt was rejected because the persistent original melody sounded oddly cheerful. The revised proposal deconstructed the motif into unresolved chromatic fragments and emphasized rhythmic bass, percussion and wordless female contralto. Proposed source: A Place Beneath Cover, v6, 3:00, Weirdness 65%, Style Influence 90%, Audio Influence 20%, Instrumental Off, Female. Final generation metadata is not independently confirmed. Accepted export: 180.062 s, 7,202,481 bytes, Git blob `1a73591ae9d37ece9a25a60722a2a5adb6e2c3f1`; runtime `public/audio/a-place-to-die.mp3`, default combat and boss.
+
+### The Things That Remain Collection — runtime direction
+
+Menu remains The Things That Remain. New defaults are A Place to Return, A Place Beneath and A Place to Die. Former defaults and original alternatives remain selectable. The supplied files have distinct onset periodicities (roughly 95.2, 96.8 and 96.8 BPM respectively); these estimates do not establish harmonic or phase alignment. The runtime keeps the dungeon bed advancing silently across observed fights and returns to its current playhead. No game state, score bytes, or SFX change is implied by the adaptive mixer; final listening acceptance is open.
 
 ## 8. Other experiments not accepted as core current runtime
 

@@ -12,6 +12,7 @@ const REQUIRED_MUSIC=[
   "no-safe-passage.mp3","desperate-measures.mp3",
   "the-things-that-remain.mp3","blood-on-credit.mp3",
   "behind-the-fifth-door-quiet-hours.mp3","beneath-the-threshold-v2.mp3",
+  "a-place-to-return.mp3","a-place-beneath.mp3","a-place-to-die.mp3",
 ];
 const REQUIRED_GENERATED_MODELS=[
   "ashen-tunnel-mauler-tripo-combat.glb","dungeon-ghoul-tripo.glb",

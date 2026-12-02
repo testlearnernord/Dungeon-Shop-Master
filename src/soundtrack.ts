@@ -1,23 +1,26 @@
 import {uiIcon} from "./uiIcons.ts";
-import {SCENE_TRACKS,SCENE_FADE_MS,AMBIENT_FADE_MS,isAmbientScene,alignedAmbientTime,
+import {SCENE_TRACKS,isAmbientScene,alignedAmbientTime,isFightScene,sceneFadeMs,selectedTrackIndex,
   type SoundtrackScene} from "./soundtrackPolicy.ts";
 export type {SoundtrackScene} from "./soundtrackPolicy.ts";
 
 const PREFERENCE_KEY="dungeon-shop-master-music-v1";
-type Preferences={enabled:boolean;volume:number;legacy:Partial<Record<SoundtrackScene,boolean>>};
+type Preferences={enabled:boolean;volume:number;selected:Partial<Record<SoundtrackScene,string>>;legacy?:Partial<Record<SoundtrackScene,boolean>>};
 const sceneKeys=Object.keys(SCENE_TRACKS) as SoundtrackScene[];
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
 function loadPreferences():Preferences{
-  const defaults:Preferences={enabled:true,volume:.35,legacy:{}};
+  const defaults:Preferences={enabled:true,volume:.35,selected:{}};
   try{
     const raw=window.localStorage.getItem(PREFERENCE_KEY);
     if(!raw)return defaults;
     const value=JSON.parse(raw) as Partial<Preferences>|null;
     if(!value||typeof value!=="object")return defaults;
-    const legacy:Preferences["legacy"]={};
-    for(const scene of sceneKeys)if(SCENE_TRACKS[scene].length>1&&value.legacy?.[scene]===true)legacy[scene]=true;
+    const selected:Preferences["selected"]={};
+    for(const scene of sceneKeys){
+      const index=selectedTrackIndex(scene,value.selected?.[scene],value.legacy?.[scene]);
+      if(index>0)selected[scene]=SCENE_TRACKS[scene][index].file;
+    }
     return {enabled:typeof value.enabled==="boolean"?value.enabled:defaults.enabled,
-      volume:typeof value.volume==="number"&&Number.isFinite(value.volume)?clamp(value.volume):defaults.volume,legacy};
+      volume:typeof value.volume==="number"&&Number.isFinite(value.volume)?clamp(value.volume):defaults.volume,selected};
   }catch{return defaults;}
 }
 
@@ -30,7 +33,8 @@ export class SceneSoundtrack {
   private readonly status:HTMLElement;
   private readonly variant:HTMLSelectElement;
   private readonly variantRow:HTMLElement;
-  private readonly legacy:Preferences["legacy"];
+  private readonly selected:Preferences["selected"];
+  private dungeonBed:HTMLAudioElement|null=null;
   private scene:SoundtrackScene;
   private enabled:boolean;
   private volume:number;
@@ -54,13 +58,13 @@ export class SceneSoundtrack {
     this.variantRow=document.querySelector<HTMLElement>("#music-variant-row")!;
     panel.querySelector(".music-heading > span")?.replaceWith(uiIcon("speaker"));
     const preferences=loadPreferences();
-    this.enabled=preferences.enabled;this.volume=preferences.volume;this.legacy=preferences.legacy;
+    this.enabled=preferences.enabled;this.volume=preferences.volume;this.selected=preferences.selected;
     for(const scene of sceneKeys){
       this.tracks.set(scene,SCENE_TRACKS[scene].map((track,index)=>{
         const audio=new Audio(import.meta.env.BASE_URL+"audio/"+track.file);
-        audio.id="music-"+scene+(index?"-legacy":"")+"-audio";
+        audio.id="music-"+scene+(index===0?"":index===1?"-previous":"-legacy")+"-audio";
         audio.loop=true;
-        audio.preload=isAmbientScene(scene)&&index===0?"metadata":"none";
+        audio.preload=index===0&&scene!=="menu"?"metadata":"none";
         audio.volume=0;audio.hidden=true;audio.setAttribute("aria-hidden","true");
         audio.addEventListener("error",()=>{
           if(this.audioFor(this.scene)!==audio||!this.enabled)return;
@@ -85,7 +89,9 @@ export class SceneSoundtrack {
     this.variant.addEventListener("change",()=>{
       if(SCENE_TRACKS[this.scene].length<2)return;
       const previous=this.audioFor(this.scene);
-      this.legacy[this.scene]=this.variant.value==="1";this.savePreferences();
+      const choice=SCENE_TRACKS[this.scene][Number(this.variant.value)];
+      if(!choice)return;
+      this.selected[this.scene]=choice.file;this.savePreferences();
       if(this.enabled&&this.started&&previous!==this.audioFor(this.scene))this.fadeTo(this.scene);
       this.renderUi();
     });
@@ -100,10 +106,10 @@ export class SceneSoundtrack {
   }
 
   private audioFor(scene:SoundtrackScene):HTMLAudioElement{
-    return this.tracks.get(scene)![this.legacy[scene]?1:0];
+    return this.tracks.get(scene)![selectedTrackIndex(scene,this.selected[scene],false)];
   }
   private allTracks():HTMLAudioElement[]{return [...this.tracks.values()].flat();}
-  private pauseAll():void{for(const audio of this.allTracks()){audio.pause();audio.volume=0;}}
+  private pauseAll():void{this.dungeonBed=null;for(const audio of this.allTracks()){audio.pause();audio.volume=0;}}
   get soundEnabled():boolean{return this.enabled;}
   /** Transient sleep presentation; do not overwrite saved music settings. */
   setResting(active:boolean):void{
@@ -137,7 +143,15 @@ export class SceneSoundtrack {
       if(combatEntrySeconds!==undefined)this.skipCombatIntro(combatEntrySeconds);
       return;
     }
-    const previous=this.scene;this.scene=next;
+    const previous=this.scene;
+    // Preserve the actual exploration playhead across observed fights, including rapid reversals.
+    if(previous==="dungeon"&&isFightScene(next)){
+      const bed=this.audioFor("dungeon");
+      this.dungeonBed=bed.paused?null:bed;
+    }else if(!isFightScene(next)){
+      this.dungeonBed=null;
+    }
+    this.scene=next;
     this.combatEntrySeconds=combatEntrySeconds??0;
     if(this.enabled&&this.started)this.fadeTo(next,previous);
     this.renderUi();
@@ -160,7 +174,8 @@ export class SceneSoundtrack {
     const incoming=this.audioFor(next);
     const outgoing=this.allTracks().filter(track=>track!==incoming);
     const source=previous&&isAmbientScene(previous)&&isAmbientScene(next)&&
-      previous!==next&&!this.legacy[previous]&&!this.legacy[next]?this.audioFor(previous):null;
+      previous!==next&&selectedTrackIndex(previous,this.selected[previous],false)===selectedTrackIndex(next,this.selected[next],false)&&
+      selectedTrackIndex(next,this.selected[next],false)<2?this.audioFor(previous):null;
     const synchronized=!!source&&!source.paused;
     // Keep outgoing audible while the incoming file buffers. Match the
     // current real playhead again on playback start, not a stale request time.
@@ -177,13 +192,13 @@ export class SceneSoundtrack {
     if(synchronized)align();
     const fade=()=>{
       if(id!==this.transitionId){
-        if(!this.enabled||this.audioFor(this.scene)!==incoming&&incoming.volume===0)incoming.pause();
+        if(!this.enabled||this.audioFor(this.scene)!==incoming&&incoming!==this.dungeonBed&&incoming.volume===0)incoming.pause();
         return;
       }
       if(synchronized)align();
       const fromIncoming=incoming.paused?0:incoming.volume;
       const fromOutgoing=outgoing.map(track=>track.paused?0:track.volume);
-      const duration=synchronized?AMBIENT_FADE_MS:SCENE_FADE_MS;
+      const duration=sceneFadeMs(previous,next,synchronized);
       const beginning=performance.now();
       const frame=(now:number)=>{
         if(id!==this.transitionId)return;
@@ -191,7 +206,7 @@ export class SceneSoundtrack {
         incoming.volume=clamp(fromIncoming+(this.soundVolume-fromIncoming)*progress);
         outgoing.forEach((track,i)=>{track.volume=clamp(fromOutgoing[i]*(1-progress));});
         if(progress<1)this.animationFrame=requestAnimationFrame(frame);
-        else{this.animationFrame=null;outgoing.forEach(track=>track.pause());}
+        else{this.animationFrame=null;outgoing.forEach(track=>{if(track!==this.dungeonBed)track.pause();});}
       };
       this.animationFrame=requestAnimationFrame(frame);
     };
@@ -203,11 +218,11 @@ export class SceneSoundtrack {
   }
   private savePreferences():void{
     try{window.localStorage.setItem(PREFERENCE_KEY,JSON.stringify({
-      enabled:this.enabled,volume:this.volume,legacy:this.legacy}));}catch{/* Optional storage. */}
+      enabled:this.enabled,volume:this.volume,selected:this.selected}));}catch{/* Optional storage. */}
   }
   private renderUi():void{
     const choices=SCENE_TRACKS[this.scene];
-    const index=this.legacy[this.scene]?1:0;
+    const index=selectedTrackIndex(this.scene,this.selected[this.scene],false);
     this.label.textContent=choices[index].title;
     this.variantRow.hidden=choices.length<2;
     this.variant.replaceChildren(...choices.map((track,i)=>{

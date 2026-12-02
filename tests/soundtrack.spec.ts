@@ -5,30 +5,31 @@ test("music uses the correct deployed assets and tracks shop / boss scenes", asy
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("./");
   await expect(page.locator("#day")).toHaveText("Day 1");
-  await expect(page.locator("#music-track")).toHaveText("Behind the Fifth Door – Quiet Hours");
+  await expect(page.locator("#music-track")).toHaveText("A Place to Return");
   await expect(page.locator("#music-status")).toContainText("first click");
   const sources = await page.locator("#music-panel audio").evaluateAll(nodes =>
     nodes.map(node => (node as HTMLAudioElement).src));
-  expect(sources).toHaveLength(9);
+  expect(sources).toHaveLength(13);
   const filenames=sources.map(url=>new URL(url).pathname.split("/").pop());
   expect(new Set(filenames)).toEqual(new Set(["the-things-that-remain.mp3","behind-the-fifth-door-quiet-hours.mp3",
     "beneath-the-threshold-v2.mp3","blood-on-credit.mp3","the-lean-season.mp3",
-    "beneath-the-surface.mp3","no-safe-passage.mp3","desperate-measures.mp3"]));
+    "beneath-the-surface.mp3","no-safe-passage.mp3","desperate-measures.mp3",
+    "a-place-to-return.mp3","a-place-beneath.mp3","a-place-to-die.mp3"]));
   for(const url of new Set(sources)){
     expect(url).toContain("/Dungeon-Shop-Master/audio/");
     expect((await page.request.head(url)).status()).toBe(200);
   }
   const gold = await page.locator("#merchant-gold").textContent();
   await page.locator("#open-arena").click();
-  await expect(page.locator("#music-track")).toHaveText("Blood on Credit");
+  await expect(page.locator("#music-track")).toHaveText("A Place to Die");
   await page.locator("#close-arena").click();
-  await expect(page.locator("#music-track")).toHaveText("Behind the Fifth Door – Quiet Hours");
+  await expect(page.locator("#music-track")).toHaveText("A Place to Return");
   await expect(page.locator("#day")).toHaveText("Day 1");
   await expect(page.locator("#merchant-gold")).toHaveText(gold!);
   await page.locator("#open-dungeon").click();
-  await expect(page.locator("#music-track")).toHaveText("Beneath the Threshold V2");
+  await expect(page.locator("#music-track")).toHaveText("A Place Beneath");
   await page.locator("#close-dungeon").click();
-  await expect(page.locator("#music-track")).toHaveText("Behind the Fifth Door – Quiet Hours");
+  await expect(page.locator("#music-track")).toHaveText("A Place to Return");
   expect(errors).toEqual([]);
 });
 
@@ -184,7 +185,7 @@ test("table approach and departure synchronize the new ambient pair in both dire
       await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
     }
   }
-  await expect(page.locator("#music-track")).toHaveText("Behind the Fifth Door – Quiet Hours");
+  await expect(page.locator("#music-track")).toHaveText("A Place to Return");
   // Exercise an explicit stop/start on the initialized controller rather
   // than relying on a global first-pointerdown racing async boot.
   const toggle=page.locator("#music-toggle");
@@ -198,21 +199,59 @@ test("table approach and departure synchronize the new ambient pair in both dire
   await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.volume),{timeout:15000}).toBeCloseTo(.35,2);
   await shop.evaluate((a:HTMLAudioElement)=>{a.currentTime=47.25;});
   await page.evaluate(async()=>{(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtGalviksTable();});
-  await expect(page.locator("#music-track")).toHaveText("Beneath the Threshold V2");
+  await expect(page.locator("#music-track")).toHaveText("A Place Beneath");
   await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(47.25);
   await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.paused),{timeout:15000}).toBe(true);
   await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
   expect(await shop.evaluate((a:HTMLAudioElement)=>a.volume)).toBe(0);
   await dungeon.evaluate((a:HTMLAudioElement)=>{a.currentTime=68.5;});
   await page.evaluate(async()=>{(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtBlueprintFloor();});
-  await expect(page.locator("#music-track")).toHaveText("Behind the Fifth Door – Quiet Hours");
+  await expect(page.locator("#music-track")).toHaveText("A Place to Return");
   await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(68.5);
   await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.paused),{timeout:15000}).toBe(true);
   await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
   expect(await dungeon.evaluate((a:HTMLAudioElement)=>a.volume)).toBe(0);
-  await page.locator("#music-variant").selectOption("1");
+  await page.locator("#music-variant").selectOption("2");
   await expect(page.locator("#music-track")).toHaveText("The Lean Season");
   await expect.poll(()=>page.locator("#music-shop-legacy-audio").evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
   await page.reload();
   await expect(page.locator("#music-track")).toHaveText("The Lean Season");
+});
+
+test("exploration audio keeps its playhead through a fight and releases on leaving observation @ci-smoke",async({page})=>{
+  await page.route("**/soundtrack-test-fixture",route=>route.fulfill({contentType:"text/html",body:"<!doctype html><html><body></body></html>"}));
+  await page.goto("./soundtrack-test-fixture");
+  await page.evaluate(async()=>{
+    const {SceneSoundtrack}=await import("/Dungeon-Shop-Master/src/soundtrack.ts");
+    const NativeAudio=window.Audio;
+    window.Audio=new Proxy(NativeAudio,{construct:()=>new NativeAudio()});
+    type Media=HTMLMediaElement&{__paused?:boolean;__time?:number};
+    Object.defineProperty(HTMLMediaElement.prototype,"paused",{configurable:true,get(){return (this as Media).__paused??true;}});
+    Object.defineProperty(HTMLMediaElement.prototype,"currentTime",{configurable:true,get(){return (this as Media).__time??0;},set(value:number){(this as Media).__time=value;}});
+    Object.defineProperty(HTMLMediaElement.prototype,"duration",{configurable:true,get(){return 180;}});
+    HTMLMediaElement.prototype.play=function(){(this as Media).__paused=false;return Promise.resolve();};
+    HTMLMediaElement.prototype.pause=function(){(this as Media).__paused=true;};
+    const panel=document.createElement("div");
+    panel.id="music-panel";
+    panel.innerHTML='<button id="music-toggle"></button><input id="music-volume"><span id="music-track"></span><span id="music-status"></span><div id="music-variant-row"><select id="music-variant"></select></div>';
+    document.body.append(panel);
+    localStorage.removeItem("dungeon-shop-master-music-v1");
+    const controller=new SceneSoundtrack("dungeon");
+    (window as any).__soundtrackTest=controller;
+    // Toggle the isolated controller off/on without firing global unlock listeners.
+    const toggle=panel.querySelector<HTMLButtonElement>("#music-toggle")!;
+    toggle.click();toggle.click();
+  });
+  const dungeon=page.locator("#music-dungeon-audio"),combat=page.locator("#music-combat-audio");
+  await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
+  await dungeon.evaluate((a:HTMLAudioElement)=>{a.currentTime=41;});
+  await page.evaluate(()=> (window as any).__soundtrackTest.setScene("combat",5.2));
+  await expect.poll(()=>combat.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
+  expect(await dungeon.evaluate((a:HTMLAudioElement)=>({paused:a.paused,volume:a.volume}))).toEqual({paused:false,volume:0});
+  await dungeon.evaluate((a:HTMLAudioElement)=>{a.currentTime=53;});
+  await page.evaluate(()=> (window as any).__soundtrackTest.setScene("dungeon"));
+  await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
+  expect(await dungeon.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(53);
+  await page.evaluate(()=> (window as any).__soundtrackTest.setScene("shop"));
+  await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(true);
 });
