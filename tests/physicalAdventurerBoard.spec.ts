@@ -3,6 +3,7 @@ import {expect,test} from "@playwright/test";
 test("physical Adventurer Board paints empty and actual T1/T2 gear plus next-level EXP",async({page})=>{
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
+  page.on("console",message=>{if(message.text().startsWith("Physical board icon mismatch"))console.log(message.text());});
   // Seed the real IndexedDB checkpoint before booting any game or autosave.
   const fixtureRoute="**/Dungeon-Shop-Master/";
   await page.route(fixtureRoute,route=>route.fulfill({status:200,contentType:"text/html",
@@ -32,15 +33,21 @@ test("physical Adventurer Board paints empty and actual T1/T2 gear plus next-lev
   });
   await page.goto("./?e2e-pause-world=1");
   await expect(page.locator("#save-status")).toHaveText(/^(Continued saved|Saved) Day 1\.$/,{timeout:20000});
-  await expect.poll(()=>page.evaluate(async(rows)=>{
-    const scene=await import("/Dungeon-Shop-Master/tests/scene.ts");
-    return scene.inspectPhysicalBoardEquipment(rows);
-  },rows),{timeout:20000}).toEqual(Array.from({length:3},()=>({slots:[true,true],xp:true,hp:true})));
   await page.evaluate(async()=>{
     (await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtRosterBoard();
   });
   await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
-  await page.screenshot({path:test.info().outputPath("physical-adventurer-board.png")});
+  try{
+    await expect.poll(()=>page.evaluate(async(rows)=>{
+    const scene=await import("/Dungeon-Shop-Master/tests/scene.ts");
+    return scene.inspectPhysicalBoardEquipment(rows);
+    },rows),{timeout:20000}).toEqual(Array.from({length:3},()=>({slots:[true,true],xp:true,hp:true})));
+  }finally{
+    const texture=await page.evaluate(async()=>
+      (await import("/Dungeon-Shop-Master/tests/scene.ts")).physicalAdventurerBoardTexture());
+    if(texture)await test.info().attach("actual-board-texture",{body:Buffer.from(texture.split(",")[1],"base64"),contentType:"image/png"});
+    await page.screenshot({path:test.info().outputPath("physical-adventurer-board.png")});
+  }
   // The actual wall remains the same interactable object. The roster is
   // intentionally not redesigned by this PR.
   await page.keyboard.press("e");
