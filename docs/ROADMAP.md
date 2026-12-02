@@ -68,6 +68,10 @@ Compare exact pre-#430 main (7b87e8f6ec42f591dfbc33239e9b03cdf38cdfc8) against c
 
 The optional 50-tick loop sampler observes the same actual hero positions on both revisions, counts repeated reversals, discoveries and physical portal arrivals with carried items. It does not interpret each wait/reversal as a bug; arrival inventory can repeat across visits and is not unique loot production. Actual recovered-goods payments, material and T2 stock conservation are separately tracked. Summaries compare depth, levels, survival, unique settled encounters, return frequency, stock, receipts, treasury and paid upgrades. Early results cannot establish long-run stability or Floor-10 accessibility. No runtime changes in this audit PR. Do not select balance changes until the comparison is read.
 
+### Current retreat and pack continuity work (#443)
+
+The seed-42 immediate retreat loop is reproduced. The candidate binds ordinary LIVE exits to actual unoccupied adjacent map edges and persists the health and casualties of ordinary pack members between fights. Validate the original loop, save/load, reward conservation and live presentation, then compare the matched five-day campaigns. Measure retreat starts, successful arena exits, deaths during retreat, map recontacts and actual shop arrivals separately. No final balance claim; no unrelated feature expansion. See [Gameplay Loop Audit](GAMEPLAY_LOOP_AUDIT.md).
+
 ### Correct strategic withdrawal before further balance changes
 
 #433's two five-day supplied campaigns exposed a regression after #430–432: rapid participant stair reversals rose from 32 to 255, repeated sampled map reversals from 1,742 to 3,491, completed fights fell from 189 to 132, bought materials from 125 to 75 and paid sales from 1,050g to 829g. Total deaths remained 3 in each treatment. The unsupplied campaigns improved repeated reversals from 14,573 to 3,737. The combined comparison cannot isolate individual causes.
