@@ -15,3 +15,11 @@ test("all currently tradable and recovered goods have a real shared item glyph",
     "Item atlas may not contain duplicate symbol IDs");
   assert.ok(symbolIds.includes("coal"),"Coal is not generic iron ore");
 });
+
+test("physical board empty-slot symbols are distinct from economic goods",()=>{
+  const svg=readFileSync(new URL("../../public/assets/ui-item-icons.svg",import.meta.url),"utf8");
+  for(const id of ["unarmed","no-armor"]){
+    assert(svg.includes('<symbol id="'+id+'"'));
+    assert(!ITEMS.some(item=>String(item.id)===id),"Empty equipment is not merchandise");
+  }
+});

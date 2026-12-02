@@ -5,6 +5,8 @@ import type {Scene} from "@babylonjs/core/scene";
 import { Vector3,Matrix } from "@babylonjs/core/Maths/math.vector";
 import {Ray} from "@babylonjs/core/Culling/ray";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
+import type {DynamicTexture} from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import {canvasEquipmentSlotIcon,type EquipmentSlotIcon} from "../src/canvasSpriteIcons.ts";
 import {surfaceFromMesh,isBlueprintRaySurface} from "../src/game/furnitureBlueprint.ts";
 import {counterDockPoint,type ShopLayout} from "../src/game/shopLayout.ts";
 import {BUYBACK_DOCK} from "../src/game/buybackChestPlacement.ts";
@@ -1735,4 +1737,67 @@ export function aimThroughBedroomWall():string{
   camera.setTarget(new Vector3(5,1.7,-6.8));
   camera.cameraDirection.setAll(0);camera.cameraRotation.setAll(0);
   return scene.pickWithRay(camera.getForwardRay(48),isBlueprintRaySurface)?.pickedMesh?.name??"none";
+}
+
+/** Check actual painted pixels on the physical wall mesh's bound texture,
+ * not the unrelated HTML roster dialog or a separate mock canvas. */
+export async function inspectPhysicalBoardEquipment(
+  rows:readonly {weapon:EquipmentSlotIcon;armor:EquipmentSlotIcon;xp:number}[],
+){
+  const scene=currentTestScene();
+  const material=scene?.getMeshByName("adventurer-roster-board")?.material as StandardMaterial|undefined;
+  const texture=material?.diffuseTexture as DynamicTexture|undefined;
+  if(!texture?.isReady()||texture.name!=="roster-board-texture")return null;
+  const ctx=texture.getContext() as CanvasRenderingContext2D;
+  const scratch=document.createElement("canvas");scratch.width=scratch.height=42;
+  const expected=scratch.getContext("2d")!;
+  const pixel=(x:number,y:number)=>Array.from(ctx.getImageData(x,y,1,1).data).slice(0,3).join(",");
+  const results=[];
+  for(const [i,row] of rows.entries()){
+    const x=44+i%2*734,y=186+Math.floor(i/2)*141;
+    const slots=[];
+    for(const [id,left] of [[row.weapon,x+112],[row.armor,x+174]] as const){
+      const image=await canvasEquipmentSlotIcon(id);
+      if(!image){slots.push(false);continue;}
+      expected.fillStyle="#182727";expected.fillRect(0,0,42,42);
+      expected.drawImage(image,0,0,42,42);
+      const a=ctx.getImageData(left+4,y+71,42,42).data;
+      const b=expected.getImageData(0,0,42,42).data;
+      // Chromium may rasterize SVG edges slightly differently on the GPU
+      // board and the CPU scratch canvas. Compare the actual foreground,
+      // not byte-identical antialiasing. A blank or wrong icon must fail.
+      let error=0,blankError=0,foreground=0,matched=0;
+      const background=[24,39,39];
+      for(let offset=0;offset<b.length;offset+=4){
+        let distance=0,blank=0;
+        for(let c=0;c<3;c++){
+          distance+=Math.abs(a[offset+c]-b[offset+c]);
+          blank+=Math.abs(background[c]-b[offset+c]);
+        }
+        error+=distance;blankError+=blank;
+        if(blank>45){foreground++;if(distance<=36)matched++;}
+      }
+      const ok=foreground>80&&matched/foreground>=.92&&error<blankError*.15;
+      slots.push(ok);
+      if(!ok)console.debug("Physical board icon mismatch",{
+        id,row:i,foreground,matched,error,blankError,
+      });
+    }
+    const filled=Math.floor(262*row.xp/100);
+    const xpColor="143,170,217",trackColor="17,27,27";
+    const xp=(filled===0||pixel(x+291+Math.max(0,filled-2),y+114)===xpColor)&&
+      pixel(x+291+Math.min(261,filled+2),y+114)===trackColor;
+    results.push({slots,xp,hp:pixel(x+300,y+82)==="131,198,162"});
+  }
+  return results;
+}
+
+
+/** Capture the actual painted furniture texture even if a pixel check fails. */
+export function physicalAdventurerBoardTexture():string|null{
+  const material=currentTestScene()?.getMeshByName("adventurer-roster-board")?.material as StandardMaterial|undefined;
+  const texture=material?.diffuseTexture as DynamicTexture|undefined;
+  if(!texture?.isReady()||texture.name!=="roster-board-texture")return null;
+  const ctx=texture.getContext() as CanvasRenderingContext2D;
+  return ctx.canvas.toDataURL("image/png");
 }

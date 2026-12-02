@@ -9,8 +9,10 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { DEFAULT_ROSTER_BOARD } from "./rosterBoardPlacement.ts";
 import type { GameStore,StoreProfiler } from "./gameStore.ts";
 import {portraitIndex} from "./rosterView.ts";
-import {liveRosterCards,rosterActivityLabel} from "./heroCardView.ts";
-import {gearFromName} from "./gearCatalog.ts";
+import {liveRosterCards,rosterActivityLabel,heroXpProgress} from "./heroCardView.ts";
+import {GEAR_BY_ITEM,type GearItemId,type GearSlot} from "./gearCatalog.ts";
+import {HERO_XP_PER_LEVEL} from "./heroProgression.ts";
+import {canvasEquipmentSlotIcon,type EquipmentSlotIcon} from "../canvasSpriteIcons.ts";
 import {portraitSourceRect} from "./portraitAtlas.ts";
 import {TRAIT_IDS,traitAssetPath,type TraitId} from "./traitCatalog.ts";
 
@@ -45,6 +47,15 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
     sprite.addEventListener("load",()=>{if(!resting)paint();});
     sprite.src=import.meta.env.BASE_URL+traitAssetPath(id);
   }
+  // Decode the existing shared item art once. Empty slots are presentation
+  // symbols, not tradable items. A completed load repaints the actual board.
+  const gearIds=Object.keys(GEAR_BY_ITEM) as GearItemId[];
+  const equipmentIcons=new Map<EquipmentSlotIcon,HTMLImageElement>();
+  void Promise.all([...gearIds,"unarmed","no-armor"].map(async key=>{
+    const id=key as EquipmentSlotIcon;
+    const sprite=await canvasEquipmentSlotIcon(id);
+    if(sprite)equipmentIcons.set(id,sprite);
+  })).then(()=>{if(!resting)paint();});
   const wood = new StandardMaterial("roster-board-wood", scene);
   wood.diffuseColor = new Color3(0.38, 0.23, 0.11);
   const frames:Mesh[]=[];
@@ -120,7 +131,7 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
         ctx.drawImage(portraits,rect.sx,rect.sy,rect.sw,rect.sh,x+14,y+14,84,84);ctx.restore();
         ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.strokeRect(x+14,y+14,84,84);
       }
-      text(hero.name,x+112,y+31,29,"#f4e7ca",true,375);
+      text(hero.name,x+112,y+31,29,"#f4e7ca",true,300);
       text("Lv "+hero.level+" · "+hero.role.toUpperCase(),x+112,y+60,23,accent,true,170);
       (hero.traits??[]).forEach((id,j)=>{
         const sprite=traitSprites.get(id);
@@ -129,15 +140,39 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
       text((hero.floor===null?"":("F"+hero.floor+" · "))+rosterActivityLabel(hero),x+424,y+30,22,
         hero.status==="combat"?"#eac089":"#d5e0d4",true,274);
       if(hero.party.length>1)text("PARTY · "+hero.party.length,x+424,y+59,21,"#c4bb9a",false,260);
-      const weapon=gearFromName(hero.equipment.weapon),armor=gearFromName(hero.equipment.armor);
-      const weaponLabel=weapon?.label??"Unarmed";
-      const armorLabel=armor?"T"+armor.tier+" vest":"No armor";
-      text(weaponLabel+"  /  "+armorLabel,x+112,y+90,22,
-        weapon?.tier===2||armor?.tier===2?"#d2b27d":"#b8c7bf",false,428);
-      text(Math.round(hp)+"/"+max+" HP",x+543,y+90,22,critical(hero)?"#ffad99":"#e0e8d6",true,155);
-      ctx.fillStyle="#111b1b";ctx.fillRect(x+112,y+109,580,11);
-      ctx.fillStyle=ratio<=.3?"#df7562":ratio<=.6?"#d0af64":"#83c6a2";
-      ctx.fillRect(x+112,y+109,580*ratio,11);
+      // Two real equipment slots, independent of traits and inventory finds.
+      // Resolve saved names against the canonical gear catalog; never infer
+      // an equipped item from role, level or shop stock.
+      const drawSlot=(slot:GearSlot,left:number,empty:EquipmentSlotIcon)=>{
+        const id=gearIds.find(key=>GEAR_BY_ITEM[key].slot===slot&&
+          GEAR_BY_ITEM[key].name===hero.equipment[slot]);
+        const gear=id?GEAR_BY_ITEM[id]:null;
+        const icon=equipmentIcons.get(id??empty);
+        ctx.fillStyle="#182727";ctx.fillRect(left,y+69,50,59);
+        ctx.strokeStyle=gear?.tier===2?"#d2b27d":gear?"#7c938d":"#4d5955";
+        ctx.lineWidth=1;ctx.strokeRect(left+.5,y+69.5,49,58);
+        if(icon)ctx.drawImage(icon,left+4,y+71,42,42);
+        // Keep the tier badge below the sprite, not over its silhouette.
+        const label=gear?"T"+gear.tier:"–";
+        text(label,left+(gear?15:18),y+125,15,gear?.tier===2?"#f0ca85":gear?"#c4d2cb":"#85928c",true,46);
+      };
+      drawSlot("weapon",x+112,"unarmed");
+      drawSlot("armor",x+174,"no-armor");
+
+      // HP and level-local XP are parallel meters, never lifetime XP
+      // percentages. Share the same XP projection as the expanded cards.
+      const meter=(label:string,value:string,fill:number,top:number,color:string,valueColor:string)=>{
+        text(label,x+240,y+top+12,20,"#c4d2cb",true,45);
+        ctx.fillStyle="#111b1b";ctx.fillRect(x+291,y+top,262,12);
+        ctx.fillStyle=color;ctx.fillRect(x+291,y+top,262*fill,12);
+        text(value,x+565,y+top+13,21,valueColor,true,127);
+      };
+      meter("HP",Math.round(hp)+"/"+max,ratio,77,
+        ratio<=.3?"#df7562":ratio<=.6?"#d0af64":"#83c6a2",
+        critical(hero)?"#ffad99":"#e0e8d6");
+      const xp=heroXpProgress(hero.xp);
+      meter("EXP",xp===null?"—":xp+"/"+HERO_XP_PER_LEVEL,
+        (xp??0)/HERO_XP_PER_LEVEL,109,"#8faad9","#c2d7f0");
     });
     text(active.length>10?"+"+(active.length-10)+" more in roster":"All active heroes shown",44,926,24,"#bac9be");
     text("E / R  ·  OPEN ROSTER",1050,926,24,"#f0d4a1",true);
