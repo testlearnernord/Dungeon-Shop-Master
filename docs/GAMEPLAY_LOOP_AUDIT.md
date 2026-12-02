@@ -63,6 +63,12 @@ Repeated sampled map reversals versus #433: 42 absent 3675 -> 5166, supplied 227
 
 No further gameplay changes are included. Tettel, credit, physical checkout, long-run stability and isolation of individual #441 mechanisms remain untested.
 
+### Targeted reproduction before correction
+
+The existing campaign evidence identifies a repeat but not the exact re-entry mechanism. Source inspection finds that ordinary retreat settlement retains the existing spatial hero position and the unresolved pack; the pack may remain ENGAGED until the subsequent world movement pass. Threat selection excludes ENGAGED packs; contact arbitration runs after hero and monster movement. A remembered or different visible pack may block the available evasive route. These are candidate mechanisms, not yet a confirmed causal chain.
+
+Run `node --experimental-strip-types tools/analysis/retreat-reentry-trace.mjs` from the repository root. This is a bounded first-day trace of seed 42, absent storefront policy, adventurer-7, with the original 200-tick scripted service and 50-tick world sampling. It stops after eight consecutive unchanged-HP, no-effect retreat recordings at the same floor/site generation/tile within 100 ticks of one another, or at the first day boundary. Each example includes the exact replay participant, site and settlement tick, actual movement decisions, prior and subsequent positions, nearby route options, real pack modes, plan and return journey. Full trace is exported as JSON. No invented health, loot, stock or encounter; no runtime changes. A temporary focused workflow on the diagnostic branch runs this probe only; remove that workflow before a permanent merge. Do not interpret workflow success as reproduction: inspect the explicit reproduced flag and trace. The fix and focused regression must follow verified causality, preserving real collisions and ordinary retreat. No further five-day sweep is needed solely to obtain this first trace.
+
 ## Open investigation priorities
 
 1. Compare individual novice stagnation, actual weapon acquisition and party participation after #441. Trace longest cases through committed goals, visible threats, reachable resources and support choices; do not infer a bug from one counter.
