@@ -819,8 +819,9 @@ export class DungeonViewer {
           if(monster&&this.layout.floor<10){
             const source={x:monster.homeX,z:monster.homeZ};
             const profile=ghoulSiteCombatProfile(this.layout,source,monster.siteCycle);
-            const count=observedGhoulPackSize(this.layout,source,monster.siteCycle);
-            const actual=fight?.actors.filter(a=>a.team==="monsters");
+            const count=monster.packHp?.filter(hp=>hp>0).length??observedGhoulPackSize(this.layout,source,monster.siteCycle);
+            const actual=fight?.actors.filter(a=>a.team==="monsters"&&(fight.frame.actors.find(f=>f.id===a.id)?.hp??a.hp)>0);
+            const remainingHp=actual?.map(a=>fight!.frame.actors.find(f=>f.id===a.id)?.hp??a.hp)??monster.packHp?.filter(hp=>hp>0);
             const selected=view.heroes.find(h=>h.id===this.selectedFloorHeroId);
             const ids=selected?.partyMemberIds.length?selected.partyMemberIds:selected?[selected.id]:[];
             const group=this.store.state.adventurers.filter(h=>ids.includes(h.id)&&h.health>0);
@@ -832,8 +833,8 @@ export class DungeonViewer {
               (group.some(h=>h.traits.negative==="reckless")?" · Reckless member":""):"";
             label=(isEliteGhoulSite(this.layout,source,monster.siteCycle)?"ELITE GHOUL":"GHOUL PACK")+
               " · "+(actual?.length??count)+((actual?.length??count)===1?" enemy":" enemies")+
-              " · "+monster.mode+"\\n"+(actual?"Arena actors":"Authored pack (arena space may reduce count)")+
-              " · "+(actual?.[0]?.maxHp??profile.maxHp)+" HP each · "+(actual?.[0]?.damage??profile.damage)+
+              " · "+monster.mode+"\\n"+(actual?"Living arena actors":monster.packHp?"Persistent surviving pack":"Authored pack (arena space may reduce count)")+
+              " · "+(actual?.[0]?.maxHp??profile.maxHp)+" max HP each"+(remainingHp?" · Current HP "+remainingHp.map(hp=>Math.round(hp)).join(" / "):"")+" · "+(actual?.[0]?.damage??profile.damage)+
               " DMG · "+(actual?.[0]?.armor??profile.armor)+" ARM"+assessment;
           }
         }
@@ -1443,8 +1444,8 @@ export class DungeonViewer {
       const parties=new Set(view.heroes.map(hero=>hero.partyId).filter(Boolean));
       this.mapCounts.textContent=view.heroes.length+" heroes · "+
         parties.size+" parties · "+count("monster")+" Ghoul sites · "+
-        (view.monsters?.reduce((sum,m)=>sum+(view.fights.find(f=>f.featureId===m.id)?.actors.filter(a=>a.team==="monsters").length??
-          observedGhoulPackSize(this.layout!,{x:m.homeX,z:m.homeZ},m.siteCycle)),0)??0)+(view.floor===1?" Ghouls · ":" Ghouls (up to) · ")+
+        (view.monsters?.reduce((sum,m)=>sum+(view.fights.find(f=>f.featureId===m.id)?.frame.actors.filter(a=>a.hp>0&&view.fights.find(f=>f.featureId===m.id)?.actors.some(spec=>spec.id===a.id&&spec.team==="monsters")).length??
+          m.packHp?.filter(hp=>hp>0).length??observedGhoulPackSize(this.layout!,{x:m.homeX,z:m.homeZ},m.siteCycle)),0)??0)+(view.floor===1?" Ghouls · ":" Ghouls (up to) · ")+
         count("treasure")+" chests · "+count("trap")+" traps";
     }
     const selected=view.fights.find(f=>f.id===this.liveFloorFightId)??view.fights[0];
