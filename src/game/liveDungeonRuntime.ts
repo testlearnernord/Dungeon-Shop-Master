@@ -21,7 +21,7 @@ import {choosePersistentDungeonParty,chooseBossRendezvous,negotiatePartyFloorDec
   settlePersistentDungeonParties,temporaryPartyChanges,
   type DungeonPartyState} from "./dungeonParties.ts";
 import {advanceSpatialDungeonPartyStep,emptySpatialDungeonWorld,
-  prepareSpatialDungeonCombat,settleSpatialDungeonCombat,
+  prepareSpatialDungeonCombat,settleSpatialDungeonCombat,spatialRetreatDestination,
   getSpatialDungeonProgress,chooseKnownRouteStep,chooseDungeonTransitionRoute,type PreparedSpatialEncounter,type SpatialDungeonReplay,
   type SpatialDungeonFloor,type SpatialDungeonWorld} from "./spatialDungeonExploration.ts";
 import {createGroupCombat,stepGroupCombat,captureGroupCombatFrame,
@@ -1016,12 +1016,13 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
  * encounter. Only the combat motor determines the outcome. */
 function advanceLiveEncounter(
   encounter:Pick<LiveDungeonCombat,"state"|"frames"|"heroIds">,
+  allowedRetreatExit?:(exit:DungeonPoint)=>boolean,
 ):{combat:GroupCombatState;frames:GroupReplayFrame[];newDeaths:string[]}{
   const combat:GroupCombatState=structuredClone(encounter.state);
   const frames=[...encounter.frames];
   for(let i=0;i<LIVE_COMBAT_INTERVAL_TICKS*3&&combat.outcome==="fighting";i++){
     const step=Math.round(combat.time*60)+1;
-    stepGroupCombat(combat);
+    stepGroupCombat(combat,undefined,allowedRetreatExit);
     if(step%6===0||combat.outcome!=="fighting")
       appendCombatFrame(frames,captureGroupCombatFrame(combat));
   }
@@ -1125,7 +1126,12 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
       continuing.push(fight);
       continue;
     }
-    const {combat,frames,newDeaths}=advanceLiveEncounter(fight);
+    const floor=fight.encounter.floor;
+    const world=dungeonWorldAt(dungeonWorlds,floor);
+    const layout=generateExpeditionLayout(state.seed,floor);
+    const destination=(exit:DungeonPoint)=>
+      spatialRetreatDestination(layout,world,fight.encounter,exit);
+    const {combat,frames,newDeaths}=advanceLiveEncounter(fight,exit=>!!destination(exit));
     for(const id of newDeaths){
       const hero=byId.get(id);
       if(!hero)throw new RangeError("Dead combat actor has no adventurer.");
@@ -1141,10 +1147,12 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
       if(!hero)throw new RangeError("Missing LIVE combat adventurer.");
       return hero;
     });
-    const floor=fight.encounter.floor;
-    const world=dungeonWorldAt(dungeonWorlds,floor);
+    const retreatDestination=combat.outcome==="retreat"&&combat.retreat?
+      destination(combat.retreat):null;
+    if(combat.outcome==="retreat"&&!retreatDestination)
+      throw new RangeError("LIVE retreat ended without an open map exit.");
     const settled=settleSpatialDungeonCombat(party,world,state.day,
-      fight.encounter,combat,replay,fight.arrivals,state.seed);
+      fight.encounter,combat,replay,fight.arrivals,state.seed,retreatDestination??undefined);
     dungeonWorlds=setDungeonWorld(dungeonWorlds,floor,settled.world);
     fallenHeroes=recordFallenHeroes(fallenHeroes,settled,state.day);
     if(fight.heroIds.length>=2) {
