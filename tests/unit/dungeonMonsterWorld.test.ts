@@ -3,13 +3,16 @@ import assert from "node:assert/strict";
 import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
-import {generateExpeditionLayout,dungeonNeighbors,tileAt}
+import {generateExpeditionLayout,dungeonNeighbors,dungeonShortestPath,tileAt}
   from "../../src/game/dungeonLayout.ts";
 import {resolveDungeonSite} from "../../src/game/dungeonRegeneration.ts";
 import {emptySpatialDungeonWorld}
   from "../../src/game/spatialDungeonExploration.ts";
 import {advanceDungeonMonsterWorld,MONSTER_STEP_TICKS,
   type DungeonMonsterState} from "../../src/game/dungeonMonsterWorld.ts";
+
+import {createGroupCombat,captureGroupCombatFrame,groupCombatReplayFromFrames} from "../../src/game/groupCombat.ts";
+import {ghoulPackActorId,observedGhoulPackSize,ghoulSiteCombatProfile} from "../../src/game/ghoulPack.ts";
 
 const seed=7351;
 const floor=1;
@@ -192,4 +195,63 @@ test("two packs crossing each other's occupied edge cannot pass through one anot
   }
   assert.equal(new Set(next.monsters!.map(pack=>pack.x+":"+pack.z)).size,
     next.monsters!.length);
+});
+
+
+test("partially defeated pack retains wounds and stable survivor IDs; rewards settle only once",()=>{
+  const floor=8 as const,map=generateExpeditionLayout(seed,floor);
+  const initial=createGameState(seed);
+  const hero={...initial.adventurers[0],floor,status:"exploring" as const};
+  const source=map.features.find(f=>f.kind==="monster"&&observedGhoulPackSize(map,f,0)>=2&&
+    dungeonNeighbors(map,f).length>0)!;
+  assert(source);
+  const path=dungeonShortestPath(map,map.entrance,source);
+  assert(path.length>1);
+  const approach=path.at(-2)!;
+  const generated=advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),map,1,0);
+  const pack=generated.monsters!.find(m=>m.id===source.id)!;
+  const maxHp=ghoulSiteCombatProfile(map,source,0).maxHp;
+  const world={...generated,heroes:[{heroId:hero.id,x:pack.x,z:pack.z,
+    visited:path.map(p=>p.z*map.width+p.x)}]};
+  const first=prepareSpatialDungeonCombat([hero],{...source,x:pack.x,z:pack.z},map.seed,map,approach,0,true,"current",[maxHp,maxHp]);
+  const encounter={featureId:source.id,floor,x:pack.x,z:pack.z,siteCycle:0,...first};
+  const state=createGroupCombat(first.options);
+  const start=captureGroupCombatFrame(state);
+  // Controlled settlement fixture, not a claim about natural fight frequency.
+  state.actors.find(a=>a.id===source.id)!.hp=0;
+  state.actors.find(a=>a.id===ghoulPackActorId(source.id,1))!.hp=maxHp/2;
+  state.outcome="retreat";state.time=1;
+  const arrival:SpatialDungeonReplay={version:1,day:1,heroId:hero.id,floor,
+    appearance:{role:hero.role,equipment:hero.equipment},
+    steps:[{x:pack.x,z:pack.z,t:0,action:"enter",hp:hero.health},
+      {x:pack.x,z:pack.z,t:.1,action:"combat",hp:hero.health,featureId:source.id}],
+    encounters:[],outcome:"exploring"};
+  const committed={...world,monsters:world.monsters!.map(m=>m.id===pack.id?{...m,packHp:[maxHp,maxHp]}:m)};
+  const partial=settleSpatialDungeonCombat([hero],committed,1,encounter,state,
+    groupCombatReplayFromFrames(first.options,state,[start,captureGroupCombatFrame(state)]),[arrival],seed);
+  const wounded=partial.world.monsters!.find(m=>m.id===pack.id)!;
+  assert.deepEqual(wounded.packHp,[0,maxHp/2]);
+  assert.equal(partial.ticks[0].gainedGold,0);
+  assert.equal(partial.ticks[0].adventurer.xp,hero.xp);
+  assert(!partial.world.resolvedFeatureIds.includes(pack.id));
+  const saved={...initial,adventurers:initial.adventurers.map(h=>h.id===hero.id?hero:h),
+    dungeonWorlds:[{floor,world:partial.world}]};
+  assert.deepEqual(parseSave(JSON.stringify(createSave(saved))),saved);
+  const forged=structuredClone(createSave(saved));
+  const target=forged.payload.dungeonWorlds![0].world.monsters!.find(m=>m.id===pack.id)!;
+  (target as {packHp?:readonly number[]}).packHp=[0,0];
+  assert.throws(()=>parseSave(JSON.stringify(forged)),/packHp/);
+  const next=prepareSpatialDungeonCombat([hero],{...source,x:pack.x,z:pack.z},map.seed,map,approach,0,true,"current",wounded.packHp);
+  const enemies=next.options.actors.filter(a=>a.team==="monsters");
+  assert.deepEqual(enemies.map(a=>[a.id,a.hp,a.maxHp]),[[ghoulPackActorId(source.id,1),maxHp/2,maxHp]]);
+  const final=createGroupCombat(next.options),entry=captureGroupCombatFrame(final);
+  final.actors.find(a=>a.team==="monsters")!.hp=0;final.outcome="heroes";final.time=1;
+  const win=settleSpatialDungeonCombat([hero],partial.world,1,{...encounter,...next},final,
+    groupCombatReplayFromFrames(next.options,final,[entry,captureGroupCombatFrame(final)]),[arrival],seed);
+  assert(win.world.resolvedFeatureIds.includes(pack.id));
+  assert(!win.world.monsters!.some(m=>m.id===pack.id));
+  assert.equal(win.ticks[0].gainedGold,4);
+  assert.equal(win.ticks[0].adventurer.xp,hero.xp+24);
+  assert.throws(()=>settleSpatialDungeonCombat([hero],win.world,1,{...encounter,...next},final,
+    groupCombatReplayFromFrames(next.options,final,[entry,captureGroupCombatFrame(final)]),[arrival],seed),/already settled|invalid fighters/);
 });
