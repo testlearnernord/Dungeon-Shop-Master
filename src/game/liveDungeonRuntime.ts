@@ -21,7 +21,7 @@ import {choosePersistentDungeonParty,chooseBossRendezvous,negotiatePartyFloorDec
   settlePersistentDungeonParties,temporaryPartyChanges,
   type DungeonPartyState} from "./dungeonParties.ts";
 import {advanceSpatialDungeonPartyStep,emptySpatialDungeonWorld,
-  prepareSpatialDungeonCombat,settleSpatialDungeonCombat,
+  prepareSpatialDungeonCombat,settleSpatialDungeonCombat,spatialRetreatDestination,
   getSpatialDungeonProgress,chooseKnownRouteStep,chooseDungeonTransitionRoute,type PreparedSpatialEncounter,type SpatialDungeonReplay,
   type SpatialDungeonFloor,type SpatialDungeonWorld} from "./spatialDungeonExploration.ts";
 import {createGroupCombat,stepGroupCombat,captureGroupCombatFrame,
@@ -81,7 +81,7 @@ export type DungeonDiagnosticSink=(sample:DungeonDiagnostic)=>void;
 export interface LiveDungeonHeroStep {
   readonly heroId:string;
   readonly steps:number;
-  /** Floor was exhausted or party retreated: re-evaluate next day. */
+  /** Accounting marker for a hero who left ordinary exploration. Not an AI gate. */
   readonly finished:boolean;
 }
 export interface LiveDungeonCombat {
@@ -393,8 +393,9 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
   // Shared sites are updated before the next party can inspect that tile.
   for(const original of state.adventurers){
     const hero=byId.get(original.id)!;
-    if(!eligible(hero)||processed.has(hero.id)||
-       stepCounts.get(hero.id)?.finished)continue;
+    // Exhausted terrain is a current observation, not an end-of-day lock.
+    // Living explorers can reconsider changing threats, parties and resources.
+    if(!eligible(hero)||processed.has(hero.id))continue;
     const floor=hero.floor as SpatialDungeonFloor;
     const world=dungeonWorldAt(dungeonWorlds,floor);
     const roster=state.adventurers.map(h=>byId.get(h.id)!);
@@ -562,12 +563,12 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     // On Floor 9, ready boss seekers and ordinary explorers voluntarily
     // form compatible groups instead of dragging one another into the gate.
     const availableRoster=roster.filter(member=>member.id===hero.id||
-      !returningIds.has(member.id)&&!stepCounts.get(member.id)?.finished&&
+      !returningIds.has(member.id)&&
       (floor!==9||clearedLevel10||
         isBossExpeditionCandidate(member)===isBossExpeditionCandidate(hero)));
     const group=homeward?[hero]:choosePersistentDungeonParty(hero,availableRoster,world,layout,
       processed,state.dungeonParties??[]);
-    const readyGroup=group.filter(member=>!stepCounts.get(member.id)?.finished);
+    const readyGroup=group.filter(eligible);
     if(!readyGroup.length)continue;
     const occupied=new Set(roster.filter(member=>
       member.floor===floor&&eligible(member)).map(member=>member.id));
@@ -614,7 +615,6 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       isBossExpeditionCandidate(hero)&&priorPlan?.action!=="ascend"&&priorPlan?.action!=="shop";
     const busy=seeking?new Set([...returns.map(j=>j.heroId),
       ...combats.flatMap(c=>c.heroIds),...(partyBossCombat?.heroIds??[]),
-      ...[...stepCounts.values()].filter(c=>c.finished).map(c=>c.heroId),
       ...(state.dungeonParties??[]).filter(p=>p.memberIds.length>=2&&
         !p.memberIds.includes(hero.id)&&isBossExpeditionParty(p.memberIds.map(id=>byId.get(id)!).filter(Boolean)))
         .flatMap(p=>p.memberIds)]):null;
@@ -817,16 +817,9 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
         s.action==="treasure"||s.action==="trap"||
         s.action==="combat"||s.action==="death");
       const committedHero=byId.get(id)!;
-      const wantsTravel=returns.some(r=>r.heroId===id&&r.phase==="backtrack")||
-        (decision?.action==="ascend"&&floor>1&&floor<=9)||
-        (decision?.action==="descend"&&floor<10);
-      // Exhausting an upper floor while deliberately reconsidering a
-      // retreat must not freeze the explorer until dawn. Revisit the
-      // normal decision on scheduled ticks, without fabricating activity.
-      const reconsidering=awaitingDepthReassessment(committedHero,plans.get(id)?.depthWithdrawal,tick);
-      const stopped=committedHero.status==="dead"||
-        committedHero.status==="traveling"||
-        (individual.replay.outcome!=="exploring"&&!wantsTravel&&!reconsidering);
+      // A completed route means there is no useful step right now. It does
+      // not end a living expedition or manufacture a new day/reward.
+      const stopped=!eligible(committedHero);
       stepCounts.set(id,{heroId:id,steps:count,finished:stopped});
       if(important||stopped||planChanged){
         // The merchant knows that the magic life-signature changed, but not
@@ -928,7 +921,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       const start=arrivals[0].steps[0];
       const prepared=prepareSpatialDungeonCombat(participants,
         {...feature,...atPoint},layout.seed,layout,start,
-        dungeonSiteGeneration(committed.siteCycles,feature.id),true);
+        dungeonSiteGeneration(committed.siteCycles,feature.id),true,"current",pack.packHp);
       const encounter:PreparedSpatialEncounter={
         featureId:feature.id,floor:ordinary,...atPoint,
         siteCycle:pack.siteCycle,...prepared,
@@ -1016,12 +1009,13 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
  * encounter. Only the combat motor determines the outcome. */
 function advanceLiveEncounter(
   encounter:Pick<LiveDungeonCombat,"state"|"frames"|"heroIds">,
+  allowedRetreatExit?:(exit:DungeonPoint)=>boolean,
 ):{combat:GroupCombatState;frames:GroupReplayFrame[];newDeaths:string[]}{
   const combat:GroupCombatState=structuredClone(encounter.state);
   const frames=[...encounter.frames];
   for(let i=0;i<LIVE_COMBAT_INTERVAL_TICKS*3&&combat.outcome==="fighting";i++){
     const step=Math.round(combat.time*60)+1;
-    stepGroupCombat(combat);
+    stepGroupCombat(combat,undefined,allowedRetreatExit);
     if(step%6===0||combat.outcome!=="fighting")
       appendCombatFrame(frames,captureGroupCombatFrame(combat));
   }
@@ -1125,7 +1119,12 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
       continuing.push(fight);
       continue;
     }
-    const {combat,frames,newDeaths}=advanceLiveEncounter(fight);
+    const floor=fight.encounter.floor;
+    const world=dungeonWorldAt(dungeonWorlds,floor);
+    const layout=generateExpeditionLayout(state.seed,floor);
+    const destination=(exit:DungeonPoint)=>
+      spatialRetreatDestination(layout,world,fight.encounter,exit);
+    const {combat,frames,newDeaths}=advanceLiveEncounter(fight,exit=>!!destination(exit));
     for(const id of newDeaths){
       const hero=byId.get(id);
       if(!hero)throw new RangeError("Dead combat actor has no adventurer.");
@@ -1141,10 +1140,12 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
       if(!hero)throw new RangeError("Missing LIVE combat adventurer.");
       return hero;
     });
-    const floor=fight.encounter.floor;
-    const world=dungeonWorldAt(dungeonWorlds,floor);
+    const retreatDestination=combat.outcome==="retreat"&&combat.retreat?
+      destination(combat.retreat):null;
+    if(combat.outcome==="retreat"&&!retreatDestination)
+      throw new RangeError("LIVE retreat ended without an open map exit.");
     const settled=settleSpatialDungeonCombat(party,world,state.day,
-      fight.encounter,combat,replay,fight.arrivals,state.seed);
+      fight.encounter,combat,replay,fight.arrivals,state.seed,retreatDestination??undefined);
     dungeonWorlds=setDungeonWorld(dungeonWorlds,floor,settled.world);
     fallenHeroes=recordFallenHeroes(fallenHeroes,settled,state.day);
     if(fight.heroIds.length>=2) {
@@ -1202,12 +1203,8 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
           returns.push({heroId:id,fromFloor:floor,
             startedTick:state.worldClock.tick,phase:"backtrack"});
       }
-      const moving=returns.some(j=>j.heroId===id&&j.phase==="backtrack")||
-        plans.get(id)?.action==="ascend"||plans.get(id)?.action==="descend";
       counts.set(id,{heroId:id,steps:counts.get(id)?.steps??1,
-        finished:tick.adventurer.health===0||
-          (tick.replay.outcome!=="exploring"&&!moving&&
-            !awaitingDepthReassessment(tick.adventurer,plans.get(id)?.depthWithdrawal,state.worldClock.tick))});
+        finished:!eligible(tick.adventurer)});
       activities.push({
         id:"day-"+state.day+":"+id+":dungeon-live:"+state.worldClock.tick,
         day:state.day,worldTick:state.worldClock.tick,type:"dungeon-live",

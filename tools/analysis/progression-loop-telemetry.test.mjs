@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createProgressionLoopTelemetry} from "./progression-loop-telemetry.mjs";
-const hero={id:"hero",status:"exploring",floor:1,role:"tank",level:1,xp:0,gold:3,health:55,traits:{positive:"careful"},equipment:{weapon:null,armor:null},inventory:{finds:{"iron-ore":2}}};
+import {createProgressionLoopTelemetry,createRetreatTelemetry,createResupplyTelemetry} from "./progression-loop-telemetry.mjs";
+const hero={id:"hero",status:"exploring",floor:1,role:"tank",level:1,xp:0,gold:3,health:55,stats:{maxHealth:55,strength:6,agility:6,intellect:6},traits:{positive:"careful"},equipment:{weapon:null,armor:null},inventory:{bread:0,healing:0,finds:{"iron-ore":2}}};
 function state(tick,x,{combat=false,returning=false,arrived=false,events=[],visited=2}={}){
   return {worldClock:{tick},adventurers:[arrived?{...hero,status:"at-shop",floor:"shop"}:hero],
     events,fallenHeroes:[],dungeonWorlds:[{floor:1,world:{heroes:[{heroId:hero.id,x,z:1,visited:Array(visited).fill(0)}]}}],
@@ -54,4 +54,81 @@ test("individual novice observations distinguish XP, party, affordability and ga
   assert.equal(h.firstArmedTick,300);
   assert.equal(h.firstArmorTick,null);
   assert.equal(h.final.weapon,"Iron Sword");
+});
+
+
+test("retreat audit distinguishes party copies, physical exit, recontact, and enemy continuity",()=>{
+  const t=createRetreatTelemetry();
+  const actors=[{id:"hero",team:"heroes",hp:8},{id:"peer",team:"heroes",hp:4},
+    {id:"monster-0",team:"monsters",hp:20},{id:"monster-0:pack:1",team:"monsters",hp:20}];
+  const event=(id,tick,actors,final,outcome,walk)=>({id:"e"+id+tick,day:1,worldTick:tick,type:"dungeon-live",adventurerId:id,
+    dungeonReplay:{floor:2,steps:walk?[{action:"walk",x:2,z:1}]:[{action:"retreat",x:1,z:1}],
+      encounters:[{featureId:"monster-0",siteCycle:0,x:1,z:1,combat:{actors,frames:[{actors:final}],outcome,
+        cues:outcome==="retreat"?[{kind:"retreat-start",actorId:"hero",t:1}]:[]}}]}});
+  const final=actors.map(a=>({...a,hp:a.id==="monster-0"?0:a.id==="monster-0:pack:1"?5:a.hp}));
+  t.observe(event("hero",20,actors,final,"retreat",true));
+  t.observe(event("peer",20,actors,final,"retreat",true));
+  t.sample({adventurers:[],liveDungeon:{combats:[{startedTick:50,heroIds:["hero"],encounter:{floor:2,featureId:"monster-0",siteCycle:0}}]}});
+  t.observe({type:"shop-arrival",worldTick:60,id:"day-1:peer:shop-arrival:60",adventurerId:"peer"});
+  const next=final.filter(a=>a.id!=="peer"&&a.hp>0);
+  t.observe(event("hero",80,next,next.map(a=>({...a,hp:a.team==="monsters"?0:a.hp})),"heroes",false));
+  const result=t.report();
+  assert.equal(result.fights,2);assert.equal(result.requests,1);assert.equal(result.arenaEscapes,1);
+  assert.equal(result.survivorEscapes,2);assert.equal(result.physicalSeparation,2);
+  assert.equal(result.samePackWithin100Ticks,1);assert.equal(result.shopBeforeNextContact,1);
+  assert.equal(result.partialKills,1);assert.equal(result.continuityChecks,1);assert.equal(result.continuityMismatches,0);
+  assert.equal(result.pendingFollowUps,0);
+});
+
+
+test("resupply needs distinguish uncommitted choices from return movement and combat",()=>{
+  const t=createResupplyTelemetry();
+  function take(tick,x,{returning=false,combat=false,shopPlan=false,health=55,gold=9}={}){
+    const s=state(tick,x,{returning,combat});
+    s.adventurers=[{...hero,health,gold}];
+    s.liveDungeon.plans=shopPlan?[{heroId:hero.id,action:"shop",goal:"resupply"}]:[];
+    t.sample(s);
+  }
+  take(0,1);take(50,1);take(100,2);
+  take(150,2,{shopPlan:true});take(200,2,{shopPlan:true});
+  take(250,2,{returning:true});take(300,2,{returning:true});take(350,1,{returning:true});
+  take(400,1,{combat:true,health:20});take(450,1,{combat:true,health:20});
+  take(500,1,{health:20,gold:0});take(550,1,{health:20,gold:0});
+  take(650,1,{health:20,gold:0});
+  const r=t.report();
+  assert.equal(r.needWithoutReturnIntervals,3);
+  assert.equal(r.needWithShopPlanOnlyIntervals,1);
+  assert.equal(r.needWithReturnIntervals,2);
+  assert.equal(r.returningStationaryIntervals,1);
+  assert.equal(r.returningMovingIntervals,1);
+  assert.equal(r.needDuringCombatIntervals,1);
+  assert.equal(r.byNeed.affordableStarterWeapon.withoutReturn,2);
+  assert.equal(r.byNeed.health.withoutReturn,1);
+  assert.equal(r.individuals[0].longestWithoutReturnTicks,100);
+});
+
+
+test("resupply audit separates scheduler-finished intervals and reads only the current floor",()=>{
+  const t=createResupplyTelemetry();
+  function take(tick,x,finished=false,returning=false){
+    const s=state(tick,x,{returning});
+    s.adventurers=[{...hero,gold:9}];
+    s.liveDungeon.heroes=[{heroId:hero.id,steps:1,finished}];
+    // An old, higher-floor checkpoint must not replace the current one.
+    s.dungeonWorlds.push({floor:2,world:{heroes:[{heroId:hero.id,x:99,z:99,visited:[0]}]}});
+    t.sample(s);
+  }
+  take(0,1);take(50,1);take(100,1,true);take(150,1,true);take(200,1,true);
+  take(250,1,false,true);take(300,2,false,true);
+  const r=t.report();
+  assert.equal(r.needWithoutReturnIntervals,4);
+  assert.equal(r.activeWithoutReturnIntervals,1);
+  assert.equal(r.finishedWithoutReturnIntervals,2);
+  assert.equal(r.schedulerTransitionWithoutReturnIntervals,1);
+  assert.equal(r.byNeed.affordableStarterWeapon.finishedWithoutReturn,2);
+  assert.equal(r.returningMovingIntervals,1);
+  assert.equal(r.returningPositionUnobservedIntervals,0);
+  assert.equal(r.individuals[0].longestFinishedWithoutReturnTicks,100);
+  assert.equal(r.individuals[0].final.x,2);
+  assert.equal(r.individuals[0].final.z,1);
 });

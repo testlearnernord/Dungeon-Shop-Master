@@ -96,3 +96,28 @@ test("a cheaper exit behind a dividing wall cannot outrank a clear physical retr
   assert.equal(hero.hp,22);
   assert.equal(state.events.filter(c=>c.kind==="retreat-start").length,1);
 });
+
+
+test("ordinary LIVE escape cannot select a blocked map exit, but can resume when one opens",()=>{
+  const s=fixture();
+  const enemy=s.actors.find(a=>a.id==="enemy")!;
+  enemy.cooldown=100;
+  const blocked=()=>false;
+  for(let i=0;i<60;i++)stepGroupCombat(s,undefined,blocked);
+  assert.equal(s.outcome,"fighting");
+  assert.equal(s.retreat,undefined);
+  assert(!s.events.some(e=>e.kind==="retreat"));
+  const north=(p:{x:number;z:number})=>p.x===0&&p.z<0;
+  stepGroupCombat(s,undefined,north);
+  assert(s.retreat&&north(s.retreat));
+  stepGroupCombat(s,undefined,blocked);
+  assert.equal(s.retreat,undefined,"a newly occupied route cancels the real exit");
+  assert.equal(s.outcome,"fighting");
+  const restored=JSON.parse(JSON.stringify(s));
+  for(let i=0;i<600&&s.outcome==="fighting";i++){
+    stepGroupCombat(s,undefined,north);stepGroupCombat(restored,undefined,north);
+  }
+  assert.deepEqual(restored,s);
+  assert.equal(s.outcome,"retreat");
+  assert(s.retreat&&north(s.retreat));
+});

@@ -119,9 +119,14 @@ function activeFightFixture():GameStore {
     cell!=="wall"&&i!==targetIndex?[i]:[]);
   const hero=initial.adventurers.find(h=>h.status==="exploring"&&h.floor===1);
   assert(hero,"Fixture needs an existing live explorer.");
-  const positioned={...initial,
+  // This fixture tests combat persistence, not optional novice hunting.
+  const armed={...hero,role:"tank" as const,equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
+    traits:{...hero.traits,positive:"brave" as const}};
+  const ready={...armed,health:heroProgression(armed).maxHealth};
+  const positioned={...initial,adventurers:initial.adventurers.map(h=>h.id===hero.id?ready:
+    {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
     dungeonWorlds:[{floor:1 as const,world:{
-      ...emptySpatialDungeonWorld(),heroes:[{
+      ...emptySpatialDungeonWorld(),resolvedFeatureIds:map.features.filter(f=>f.id!==monster.id).map(f=>f.id),heroes:[{
         heroId:hero.id,x:approach.x,z:approach.z,visited,
       }],
     }}],
@@ -1215,4 +1220,99 @@ test("real improvements can reopen a depth decision; elapsed time alone never ve
   assert.equal(decide({...hero,health:1}).action,"shop");
   assert.equal(decide(hero,{...replay,outcome:"retreat",steps:[]}).action,"shop");
   assert.equal(decide(hero,replay,50+DEPTH_REASSESSMENT_TICKS).action,"descend");
+});
+
+
+test("exhausted living explorers reconsider before dawn, even with a legacy finished checkpoint",()=>{
+  const seed=7351,base=createGameState(seed);
+  const source=base.adventurers.find(h=>h.role==="tank")!;
+  const hero={...source,floor:1 as const,status:"exploring" as const,level:1,xp:0,
+    equipment:{weapon:null,armor:null},gold:0,inventory:{bread:0,healing:0}};
+  const ready={...hero,health:heroProgression(hero).maxHealth};
+  const layout=generateExpeditionLayout(seed,1);
+  const world={...emptySpatialDungeonWorld(),
+    resolvedFeatureIds:layout.features.map(f=>f.id),
+    heroes:[{heroId:ready.id,...layout.entrance,
+      visited:layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i])}]};
+  const start=activateLiveDungeon({...base,
+    adventurers:base.adventurers.map(h=>h.id===ready.id?ready:
+      {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
+    dungeonWorlds:[{floor:1 as const,world}]});
+  const checkpoint={...start,liveDungeon:{...start.liveDungeon,
+    heroes:[{heroId:ready.id,steps:1,finished:true}]}};
+  const log:DungeonDiagnostic[]=[];
+  const a=new GameStore(checkpoint,sample=>log.push(sample));
+  a.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  assert.equal(a.state.liveDungeon.heroes.find(h=>h.heroId===ready.id)?.finished,false);
+  assert(log.some(e=>e.heroId===ready.id&&e.stage==="decision"));
+  const events=a.state.events.length;
+  const b=new GameStore(parseSave(JSON.stringify(createSave(a.state))));
+  for(let i=0;i<4;i++){
+    a.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+    b.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+    assert.deepEqual(a.state,b.state);
+    assert.equal(a.state.liveDungeon.heroes.find(h=>h.heroId===ready.id)?.finished,false);
+    assert.equal(a.state.day,start.day);
+  }
+  assert.equal(log.filter(e=>e.heroId===ready.id&&e.stage==="decision").length,5);
+  assert.equal(a.state.events.length,events,"Repeated empty routes must not invent expedition events");
+  assert.deepEqual(a.state.adventurers.find(h=>h.id===ready.id),ready);
+  assert.equal(a.state.liveDungeon.returns.length,0);
+});
+
+
+test("exhausted routes permit affordable starter gear or a genuine haul without new loot",()=>{
+  const seed=7351,source=createGameState(seed).adventurers.find(h=>h.role==="tank")!;
+  const hero={...source,floor:1 as const,status:"exploring" as const,level:1,xp:0,
+    equipment:{weapon:null,armor:null},gold:9,inventory:{bread:0,healing:0}};
+  const ready={...hero,health:heroProgression(hero).maxHealth};
+  const layout=generateExpeditionLayout(seed,1);
+  const progress={heroId:ready.id,...layout.entrance,
+    visited:layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i])};
+  const replay:SpatialDungeonReplay={version:1,day:1,heroId:ready.id,floor:1,
+    appearance:{role:ready.role,equipment:ready.equipment},steps:[],encounters:[],outcome:"completed"};
+  const world={...emptySpatialDungeonWorld(),resolvedFeatureIds:layout.features.map(f=>f.id),heroes:[progress]};
+  const reasons:string[]=[];
+  const decide=(h:typeof ready,r:SpatialDungeonReplay=replay,tick=ELECTIVE_SHOP_REVISIT_TICKS)=>
+    chooseLiveHeroDungeonDecision(h,progress,r,layout,world,false,0,
+      reason=>reasons.push(reason),undefined,true,h.health,tick);
+  assert.equal(decide(ready).action,"shop");
+  assert.equal(reasons.at(-1),"exhausted-starter-resupply");
+  assert.notEqual(decide({...ready,gold:8}).action,"shop");
+  assert.notEqual(decide(ready,{...replay,outcome:"exploring"}).action,"shop");
+  assert.notEqual(decide({...ready,lastShopExitTick:1}).action,"shop");
+  assert.equal(decide({...ready,lastShopExitTick:0}).action,"shop");
+  const hauling={...ready,gold:0,inventory:{bread:0,healing:0,finds:{"iron-ore":4}}};
+  assert.equal(decide(hauling).action,"shop");
+  assert.equal(reasons.at(-1),"exhausted-haul-resupply");
+  assert.notEqual(decide({...hauling,lastShopExitTick:1}).action,"shop");
+  assert.notEqual(decide({...hauling,inventory:{...hauling.inventory,finds:{"iron-ore":3}}}).action,"shop");
+});
+
+test("exhausted novice actually enters the shop through the existing portal without new loot",()=>{
+  const seed=7351,base=createGameState(seed);
+  const source=base.adventurers.find(h=>h.role==="tank")!;
+  const hero={...source,floor:1 as const,status:"exploring" as const,level:1,xp:0,
+    equipment:{weapon:null,armor:null},gold:9,inventory:{bread:0,healing:0}};
+  const ready={...hero,health:heroProgression(hero).maxHealth};
+  const layout=generateExpeditionLayout(seed,1);
+  const at=dungeonNeighbors(layout,layout.entrance)[0]!;
+  const world={...emptySpatialDungeonWorld(),resolvedFeatureIds:layout.features.map(f=>f.id),
+    heroes:[{heroId:ready.id,...at,visited:layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i])}]};
+  const start=activateLiveDungeon({...base,
+    adventurers:base.adventurers.map(h=>h.id===ready.id?ready:
+      {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
+    dungeonWorlds:[{floor:1 as const,world}]});
+  const a=new GameStore(start);
+  a.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  assert.equal(a.state.liveDungeon.returns.find(j=>j.heroId===ready.id)?.phase,"backtrack");
+  assert.equal(a.state.adventurers.find(h=>h.id===ready.id)?.status,"exploring");
+  const b=new GameStore(parseSave(JSON.stringify(createSave(a.state))));
+  a.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS+SHOP_PORTAL_TRANSIT_TICKS);
+  b.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS+SHOP_PORTAL_TRANSIT_TICKS);
+  assert.deepEqual(a.state,b.state);
+  const arrived=a.state.adventurers.find(h=>h.id===ready.id)!;
+  assert.equal(arrived.status,"at-shop");assert.equal(arrived.gold,9);
+  assert.equal(arrived.equipment.weapon,null);assert.equal(arrived.xp,0);
+  assert.equal(a.state.events.filter(e=>e.type==="shop-arrival"&&e.adventurerId===ready.id&&e.worldTick!==undefined).length,1);
 });

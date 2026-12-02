@@ -7,7 +7,7 @@ import {getSpatialDungeonProgress,chooseKnownRouteStep,chooseSpatialDungeonStep,
   type SpatialDungeonWorld} from "./spatialDungeonExploration.ts";
 import {hasDungeonLineOfSight,dungeonCurrentSight} from "./heroPerception.ts";
 import {MONSTER_SIGHT_RADIUS,type DungeonMonsterState} from "./dungeonMonsterWorld.ts";
-import {observedGhoulPackSize,isEliteGhoulSite} from "./ghoulPack.ts";
+import {observedGhoulPackSize,isEliteGhoulSite,ghoulSiteCombatProfile} from "./ghoulPack.ts";
 
 import {DUNGEON_STEP_INTERVAL_TICKS} from "./dungeonPacing.ts";
 
@@ -86,7 +86,7 @@ export function canSoloChallengeVisiblePack(
   const reckless=hero.traits.negative==="reckless";
   const brave=hero.traits.positive==="brave";
   const source={x:monster.homeX,z:monster.homeZ};
-  const pack=observedGhoulPackSize(layout,source,monster.siteCycle);
+  const pack=monster.packHp?.filter(hp=>hp>0).length??observedGhoulPackSize(layout,source,monster.siteCycle);
   const elite=isEliteGhoulSite(layout,source,monster.siteCycle);
   const weaponTier=gearFromName(gear.weapon)?.tier??0;
   const armorTier=gearFromName(gear.vest)?.tier??0;
@@ -122,8 +122,8 @@ export function canSoloChallengeVisiblePack(
 
 /** Subjective readiness, not a simulated win probability. A party pools
  * its real class equipment, experience, health and supporting roles.
- * Personality shifts willingness, not actual combat stats. No enemy HP,
- * future arena arrangement, RNG or hypothetical combat result is read. */
+ * Personality shifts willingness, not actual combat stats. Only the current visible pack and its committed injuries enter risk;
+ * no future arena arrangement, RNG or hypothetical combat result is read. */
 export function canGroupChallengeVisiblePacks(
   group:readonly AdventurerState[],layout:DungeonLayout,
   packs:readonly DungeonMonsterState[],
@@ -154,7 +154,11 @@ export function canGroupChallengeVisiblePacks(
     (noviceSingle?.06*members.length:0))*confidence;
   const perceivedRisk=packs.reduce((n,pack)=>{
     const source={x:pack.homeX,z:pack.homeZ};
-    return n+observedGhoulPackSize(layout,source,pack.siteCycle)*(.82+.055*layout.floor)+
+    const count=pack.packHp?.filter(hp=>hp>0).length??observedGhoulPackSize(layout,source,pack.siteCycle);
+    // Visible injuries reduce risk, but not to zero: even wounded Ghouls attack.
+    const maxHp=ghoulSiteCombatProfile(layout,source,pack.siteCycle).maxHp;
+    const injury=pack.packHp?pack.packHp.reduce((sum,hp)=>sum+(hp>0?.5+.5*hp/maxHp:0),0):count;
+    return n+injury*(.82+.055*layout.floor)+
       (isEliteGhoulSite(layout,source,pack.siteCycle)?.65:0);
   },0);
   return perceivedPower>=perceivedRisk;

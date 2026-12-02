@@ -6,7 +6,7 @@ import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 import {activateLiveDungeon} from "../../src/game/liveDungeonRuntime.ts";
 import {generateExpeditionLayout,dungeonNeighbors}
   from "../../src/game/dungeonLayout.ts";
-import {emptySpatialDungeonWorld}
+import {emptySpatialDungeonWorld,spatialRetreatDestination}
   from "../../src/game/spatialDungeonExploration.ts";
 import {advanceDungeonMonsterWorld}
   from "../../src/game/dungeonMonsterWorld.ts";
@@ -201,4 +201,25 @@ test("a real evasive movement saves its observed threat and resumes deterministi
   store.advanceWorldTime(100);
   resumed.advanceWorldTime(100);
   assert.deepEqual(resumed.state,store.state);
+});
+
+
+test("arena retreat handoff uses only a genuine open cardinal dungeon edge",()=>{
+  const map=generateExpeditionLayout(42,3);
+  const contact={x:8,z:12};
+  const world=emptySpatialDungeonWorld();
+  const neighbors=dungeonNeighbors(map,contact);
+  assert.deepEqual(neighbors.map(p=>p.x+":"+p.z).sort(),["7:12","8:13"]);
+  for(const p of neighbors){
+    const exit={x:(p.x-contact.x)*6.75,z:(p.z-contact.z)*6.75};
+    const open=spatialRetreatDestination(map,world,contact,exit);
+    // A real unresolved noncombat site is also ineligible for a handoff.
+    if(map.features.some(f=>f.x===p.x&&f.z===p.z&&f.kind!=="monster"))assert.equal(open,null);
+    else assert.deepEqual(open,p);
+    const occupied={...world,monsters:[{id:"monster-0",siteCycle:0,...p,
+      homeX:p.x,homeZ:p.z,mode:"CHASING" as const,lastMoveTick:0,nextDecisionTick:0}]};
+    assert.equal(spatialRetreatDestination(map,occupied,contact,exit),null);
+  }
+  assert.equal(spatialRetreatDestination(map,world,contact,{x:6.75,z:6.75}),null);
+  assert.equal(spatialRetreatDestination(map,world,contact,{x:6.75,z:0}),null);
 });
