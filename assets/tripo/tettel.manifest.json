@@ -7,7 +7,7 @@
   "triangles": 36918,
   "rigBones": 66,
   "sourceClips": 11,
-  "delivery": "Vite ?url bundles the unchanged owner GLB; Babylon chooses clips by verified source index",
+  "delivery": "Predev/prebuild verifies SHA256 and copies owner GLB unchanged to ignored public/assets/models/tettel-tripo.glb; runtime uses canonical URL",
   "clipMapping": [
     {
       "sourceIndex": 9,

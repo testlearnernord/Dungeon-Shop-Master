@@ -43,7 +43,8 @@ Remaining root-level MP3 songs have no proven byte-identical runtime duplicates 
 | `public/assets/models/ashen-tunnel-mauler-tripo.glb` | Curated Troll input | Required build source and model comparison |
 | `public/assets/models/ashen-tunnel-mauler-tripo-combat.glb` | Merged combat runtime model | Build-generated; ignored |
 | `public/assets/models/dungeon-ghoul-tripo.glb` | Consolidated Ghoul runtime model | Build-generated; ignored |
-| `assets/tripo/source/tripo_convert_eacb9990-b07c-4509-af44-a55dada97868.glb` | Tettel source: 66 joints, 11 clips | Retain unchanged; Vite includes it once in the shop build via `?url` |
+| `assets/tripo/source/tripo_convert_eacb9990-b07c-4509-af44-a55dada97868.glb` | Tettel source: 66 joints, 11 clips | Retain unchanged as exact canonical source |
+| `public/assets/models/tettel-tripo.glb` | Authored Tettel runtime visual | Predev/prebuild generated exact-byte copy, ignored by Git |
 | Other original GLBs in `assets/tripo/source/` | Provenance archives | Preserve until substantive rig/clip audit |
 | Other `public/assets/models/*.glb` | Committed game assets | Preserve; not all are generator outputs |
 

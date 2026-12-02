@@ -5,7 +5,6 @@ import {Scene} from "@babylonjs/core/scene";
 import {loadAssetContainerAsync} from "@babylonjs/core/Loading/sceneLoader";
 import type {AssetContainer} from "@babylonjs/core/assetContainer";
 import "@babylonjs/loaders/glTF/2.0";
-import originalTripoUrl from "../../assets/tripo/source/tripo_convert_eacb9990-b07c-4509-af44-a55dada97868.glb?url";
 import {createDungeonGhoulVisual,type GhoulVisual} from "./dungeonGhoulVisual.ts";
 
 /** Target: a shorter worker than the 1.95m dungeon Ghoul. */
@@ -64,10 +63,15 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   const ready=(async():Promise<boolean>=>{
     let staged:AssetContainer|null=null;
     try{
-      staged=await loadAssetContainerAsync(originalTripoUrl,scene);
+      const url=import.meta.env.BASE_URL+"assets/models/tettel-tripo.glb";
+      staged=await loadAssetContainerAsync(url,scene);
       if(disposed||root.isDisposed()){staged.dispose();return false;}
       const geometry=staged.meshes.filter(mesh=>mesh.getTotalVertices()>0);
-      if(geometry.length!==1||staged.skeletons[0]?.bones.length!==66||
+      // Babylon may expose a non-deforming root differently from the 66
+      // canonical glTF skin joints. Require the skinned rig, not one exact
+      // importer-specific bone count.
+      const runtimeBones=staged.skeletons[0]?.bones.length??0;
+      if(geometry.length!==1||runtimeBones<65||
         staged.animationGroups.length!==11)
         throw Error("Tettel GLB missing the expected 66-joint, 11-clip skeleton");
       staged.addAllToScene();
@@ -100,9 +104,9 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       }
       container=staged;
       root.metadata.tripoStatus="ready";
-      root.metadata.tripoUrl=originalTripoUrl;
+      root.metadata.tripoUrl=url;
       root.metadata.tripoClipCount=clips.length;
-      root.metadata.tripoBoneCount=66;
+      root.metadata.tripoBoneCount=runtimeBones;
       root.metadata.geometryCount=1;
       root.metadata.visualHeight=TETTEL_VISUAL_HEIGHT;
       root.metadata.idleSampleWindowSeconds=TETTEL_IDLE_SAFE_SECONDS;

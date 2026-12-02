@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "node tools/asset_generation/merge_tripo_grab_throw.mjs && node tools/asset_generation/consolidate_tripo_ghoul.mjs public/assets/models/dungeon-ghoul-tripo.glb",
+    "predev": "node tools/asset_generation/merge_tripo_grab_throw.mjs && node tools/asset_generation/consolidate_tripo_ghoul.mjs public/assets/models/dungeon-ghoul-tripo.glb && node tools/asset_generation/copy_tripo_tettel.mjs public/assets/models/tettel-tripo.glb",
     "dev": "vite",
-    "prebuild": "node tools/asset_generation/merge_tripo_grab_throw.mjs && node tools/asset_generation/consolidate_tripo_ghoul.mjs public/assets/models/dungeon-ghoul-tripo.glb",
+    "prebuild": "node tools/asset_generation/merge_tripo_grab_throw.mjs && node tools/asset_generation/consolidate_tripo_ghoul.mjs public/assets/models/dungeon-ghoul-tripo.glb && node tools/asset_generation/copy_tripo_tettel.mjs public/assets/models/tettel-tripo.glb",
     "build": "tsc -b && vite build",
     "test": "playwright test",
     "test:smoke": "playwright test tests/mainMenu.spec.ts tests/cashierReceipt.spec.ts tests/liveDungeonClock.spec.ts tests/formerRightWall.spec.ts tests/shopExcavation.spec.ts --grep @ci-smoke",

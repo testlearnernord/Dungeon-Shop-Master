@@ -20,7 +20,7 @@ Für das spätere Tripo-Modell eine einzelne freigestellte Ganzkörperansicht oh
 
 ## First real Tettel 3D shop visual
 
-Owner-provided `assets/tripo/source/tripo_convert_eacb9990-b07c-4509-af44-a55dada97868.glb`: 36,918 triangles, 66 Mixamo-style bones, 11 source animation clips. `assets/tripo/tettel.manifest.json` documents actual clip indices and accepted/rejected candidates. The original source is preserved, and Vite bundles it once using `?url`; `tettelVisual.ts` reads only the selected idle/walk in the physical shop. The pickup/restock and greeting clips are not yet bound to physical service events. The built-in peaceful Ghoul rendering path remains fallback-only.
+Owner-provided `assets/tripo/source/tripo_convert_eacb9990-b07c-4509-af44-a55dada97868.glb`: 36,918 triangles, 66 Mixamo-style bones, 11 source animation clips. `assets/tripo/tettel.manifest.json` documents actual clip indices and accepted/rejected candidates. The original source is preserved, and the predev/prebuild pipeline copies it byte-for-byte to `public/assets/models/tettel-tripo.glb`; `tettelVisual.ts` reads only the selected idle/walk in the physical shop. The pickup/restock and greeting clips are not yet bound to physical service events. The built-in peaceful Ghoul rendering path remains fallback-only.
 
 Manual acceptance is still required: verify shop scale, apron clipping, facial appearance, walk loop/foot sliding and appropriate idle. No employee AI, movement, inventory, checkout or save changes are involved.
 

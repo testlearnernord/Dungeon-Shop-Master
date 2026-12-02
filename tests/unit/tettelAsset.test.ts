@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {readFileSync} from "node:fs";
+import {readFileSync,mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join,resolve} from "node:path";
+import {execFileSync} from "node:child_process";
 import {createHash} from "node:crypto";
 
 test("the approved Tettel source keeps its 66-bone rig and 11 distinct clips",()=>{
@@ -39,4 +42,15 @@ test("Tettel mesh has stable bounds for the 1.65 metre employee visual",()=>{
   assert(Math.abs(authoredHeight*scale-targetHeight)<1e-6);
   assert.equal(doc.animations[1].name,"A hunched dungeon shop assistant stands still in a minimal idle");
   assert.equal(doc.animations[6].name,"A quirky fantasy shop assistant walks with short, quick alterna");
+});
+
+test("build-generated Tettel binary is byte-identical to the original archive",()=>{
+  const folder=mkdtempSync(join(tmpdir(),"tettel-"));
+  try{
+    const output=join(folder,"visual.glb");
+    execFileSync(process.execPath,[
+      resolve("tools/asset_generation/copy_tripo_tettel.mjs"),output]);
+    const original=readFileSync("assets/tripo/source/tripo_convert_eacb9990-b07c-4509-af44-a55dada97868.glb");
+    assert.deepEqual(readFileSync(output),original);
+  }finally{rmSync(folder,{recursive:true,force:true});}
 });
