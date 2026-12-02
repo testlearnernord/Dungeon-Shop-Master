@@ -42,7 +42,26 @@ Use the existing focused progression workflow, unchanged, which compares post-#4
 
 The individual sampler records first observed weapon, armor and XP milestones, consecutive 50-tick unarmed level-1 Floor-1 exploration intervals, observed party membership, affordability of a starter weapon, uninterrupted no-XP intervals, actual portal arrival counts and last observed state. These are endpoint observations: no-XP time is not necessarily idle or blocked, combat may occur between samples, and first milestones are upper bounds. Party membership is not proof of productive cooperation. No new RNG calls, mutation, event scheduling or simulated service.
 
-Results: pending execution of the focused workflow. Do not report the historical data as post-#441 results.
+Results: [PR #442 focused run 46772936555](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/46772936555) succeeded; four artifact pairs, all eight campaigns completed. Regular CI succeeded on 25bacdaf. The following candidate results use post-#441 runtime, with the audit-only sampler.
+
+| Seed / policy | Wins (#433 -> #441) | Retreats (#441) | Deaths | Peak level | Deepest | Armed living | Paid sales | Merchant gold | Novice intervals | Party share | Unaffordable share |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 42 absent | 30 -> 37 | 2743 | 1 | 1 | 4 | 0 | 0 | 20 | 26440 | 69.6% | 23.1% |
+| 42 forge-used | 92 -> 155 | 217 | 1 | 9 | 9 | 12 | 504 | 140 | 12601 | 66.0% | 69.8% |
+| 7351 absent | 33 -> 54 | 2 | 0 | 2 | 4 | 0 | 0 | 20 | 26916 | 51.6% | 0.8% |
+| 7351 forge-used | 75 -> 133 | 1 | 2 | 7 | 8 | 16 | 518 | 142 | 3342 | 10.4% | 54.1% |
+
+Versus historical #434, supplied wins rose 135 -> 288, paid sales 852g -> 1022g and deepest 7 -> 9; deaths across all four treatments remained 4. Merchant cash independently reconciles: 20+504-204-180=140; 20+518-240-156=142. The combined comparison does not isolate a single #441 change.
+
+### P0 regression: immediate retreat / re-entry
+
+Seed 42 absent has 2737 ordinary solo DPS encounters on Floor 3 against one monster, W0/A0, entry HP below 50%. All had zero attack starts, zero damage dealt/received, zero healing and unchanged mean HP ratio (10/41); total arena duration 1642.2s, 0.6s per entry. The supplied version records 211 equivalent entries. These are replay-derived exposure counts, not simply inflated party event copies.
+
+The uniquely matching final candidate in absent is adventurer-7, 10/41 HP, 12 XP, 14g, level 1, no gear. Its day-end position remains (8,12) on Floor 3 on all five days, goal resupply/shop, backtrack phase, threat memory monster-1 at (7,12). Zero successful progress across daily snapshots; exact combat identity linkage and movement between observations require a targeted trace. Trace contact, retreat settlement, threat position, return route and next encounter admission. Do not mask with arena time caps, healing grants or teleport. The underlying return path may be blocked; ensure legitimate pursuit and escape are preserved.
+
+Repeated sampled map reversals versus #433: 42 absent 3675 -> 5166, supplied 2272 -> 5610; 7351 absent 62 -> 23, supplied 1219 -> 332. Improvement is seed-dependent, not a general movement fix. Novice party time is not equivalent to successful progression: supplied seed 7351 novice intervals fell from 11802 to 3342 while party share fell from 69.6% to 10.4%. In supplied seed 42, 69.8% of novice intervals remain below starter weapon price. Inspect poor heroes separately from return-path failures. No-XP interval chains break at sampling gaps including dawn; 28750 ticks is an observed within-chain span, not an upper bound on lifetime stagnation.
+
+No further gameplay changes are included. Tettel, credit, physical checkout, long-run stability and isolation of individual #441 mechanisms remain untested.
 
 ## Open investigation priorities
 
