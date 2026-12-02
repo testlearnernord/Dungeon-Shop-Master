@@ -928,7 +928,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       const start=arrivals[0].steps[0];
       const prepared=prepareSpatialDungeonCombat(participants,
         {...feature,...atPoint},layout.seed,layout,start,
-        dungeonSiteGeneration(committed.siteCycles,feature.id),true);
+        dungeonSiteGeneration(committed.siteCycles,feature.id),true,"current",pack.packHp);
       const encounter:PreparedSpatialEncounter={
         featureId:feature.id,floor:ordinary,...atPoint,
         siteCycle:pack.siteCycle,...prepared,
