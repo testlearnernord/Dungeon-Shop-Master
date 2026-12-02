@@ -1,15 +1,6 @@
 name: Long-run Gameplay Simulation Audit
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'tools/analysis/**'
-      - '.github/workflows/gameplay-100day-audit.yml'
-      - 'src/game/**'
-      - 'tests/unit/**'
-      - 'package.json'
-      - 'package-lock.json'
   workflow_dispatch:
 
 permissions:
@@ -22,7 +13,6 @@ concurrency:
 
 jobs:
   audit:
-    if: github.event_name == 'workflow_dispatch'
     name: Real GameStore / scripted-storefront ${{ matrix.days }}-day scenarios / ${{ matrix.seed }} / ${{ matrix.modes }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60

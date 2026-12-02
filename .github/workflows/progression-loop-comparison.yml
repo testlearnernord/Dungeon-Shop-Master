@@ -1,12 +1,5 @@
 name: Focused dungeon progression loop
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened]
-    paths:
-      - 'tools/analysis/progression-loop-telemetry*'
-      - 'tools/analysis/compare-progression-loop.mjs'
-      - '.github/workflows/progression-loop-comparison.yml'
   workflow_dispatch:
 permissions:
   contents: read
