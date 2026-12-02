@@ -1,6 +1,6 @@
 # Active roadmap — V.005 ALPHA
 
-Strict campaign schema: v54. Source checkpoint: [fb328b2](https://github.com/testlearnernord/Dungeon-Shop-Master/commit/fb328b2cad94b4beae1784f49fbbb5377d820c61), 2026-12-02. The roadmap is ordered work, not a feature announcement or a chronological PR diary. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) holds old reports.
+Strict campaign schema: v55. Trait 2.0 candidate, based on main f303af5, 2026-12-02. The roadmap is ordered work, not a feature announcement or a chronological PR diary. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) holds old reports.
 
 ## Completed consolidation
 
@@ -87,3 +87,7 @@ Repeat the exact same five-day/two-seed/absent+forge-used audit against immediat
 ## Strategic hero utility (experimental)
 
 [Hero strategic utility](HERO_STRATEGIC_UTILITY.md): shadow-only deterministic scoring and actual visit feedback observation after #443. Existing decision and tactical owners remain authoritative. Validate matched real-campaign observations and identical outcomes with shadow disabled/enabled before any activation or persistent-memory change. Merchant and physical employee validation remain separate priorities.
+
+### Trait 2.0 acceptance
+
+Owner-approved variable 0–3 traits, shared authored art and membership checks; see [Hero Traits](HERO_TRAITS.md). Validate generation distribution, mixed/empty traits, current v55 round trips, recorded-vs-live disclosure and desktop portrait/card presentation. No new social systems or production utility activation. #447 is a non-binding vision only. Prior #446 browser run 46936664308 had two cellarAccess.spec.ts failures even though contracts and four comparison campaigns passed; manual owner feedback was favorable but those failures remain open and are not silently accepted by this feature.

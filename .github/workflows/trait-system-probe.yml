@@ -1,0 +1,70 @@
+# Temporary verification; remove before merging Trait 2.0.
+name: Focused Trait 2.0
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'src/game/traitCatalog.ts'
+      - 'src/game/adventurers.ts'
+      - 'src/game/dungeonDecisions.ts'
+      - 'src/game/dungeonParties.ts'
+      - 'src/game/dungeonThreatDecisions.ts'
+      - 'src/game/heroStrategicUtility.ts'
+      - 'src/game/campaignSave.ts'
+      - 'src/heroCard.ts'
+      - 'src/game/dungeonViewer.ts'
+      - 'tests/**'
+      - 'public/assets/traits/**'
+      - '.github/workflows/trait-system-probe.yml'
+permissions:
+  contents: read
+concurrency:
+  group: trait-system-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc -b
+      - name: Trait, risk, save and replay contracts
+        run: |
+          node --experimental-strip-types --test tests/unit/traitCatalog.test.ts tests/unit/campaignSave.test.ts tests/unit/heroStrategicUtility.test.ts tests/unit/heroCardView.test.ts tests/unit/dungeonParties.test.ts tests/unit/dungeonGroupStrategy.test.ts tests/unit/dungeonThreatDecisions.test.ts tests/unit/dungeonPersistentParties.test.ts tests/unit/dungeonResourceGoals.test.ts tests/unit/temporaryPartyFeedback.test.ts tests/unit/combatEncounter.test.ts tests/unit/heroPerception.test.ts tests/unit/liveDungeonWorld.test.ts tools/analysis/progression-loop-telemetry.test.mjs
+          node --experimental-strip-types --test --test-name-pattern="Day 1|character generation|strategic choices|calendar boundary" tests/unit/adventurers.test.ts
+      - name: Reject obsolete category access in runtime and executable fixtures
+        run: |
+          if grep -REn '\.traits\.(positive|negative|neutral)|traits:[[:space:]]*\{[^}]*((positive|negative|neutral):)' src tests tools/analysis --include='*.ts' --include='*.mjs' | grep -v 'old category trait object'; then
+            echo "Obsolete trait category access found"; exit 1
+          fi
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: xvfb-run -a npx playwright test tests/liveFloorSpectator.spec.ts tests/heroCardUx.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: trait-browser-failure
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -52,3 +52,7 @@ Both generated combat models are produced by `npm run dev` / `npm run build` pre
 - Update build inputs, runtime URLs, manifests and browser tests **together** for any future move.
 - Test with a fresh production build, unit tests, Pages-compatible audio and actual browser playback. Merged D1 #242 `npm run verify:pages` checks the actual `dist/` folder in both PR CI and Pages deploy, including exact copied bytes of all `public/audio/` and `public/assets/models/` assets. The full visual/audible sign-off is not proven by byte hashes.
 - Never migrate to Git LFS or rewrite history without separate owner approval.
+
+## Personality trait sprites
+
+Owner-provided art from main f303af5: nine 256px PNGs were moved byte-for-byte from root `assets/` to `public/assets/traits/`. No regenerated alternatives or duplicated runtime/source copies. The canonical paths are returned by `traitAssetPath`; the public Vite base path is supplied by presentation consumers. Verify all nine PNGs and their deployed copies before release.
