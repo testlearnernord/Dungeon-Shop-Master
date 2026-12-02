@@ -31,3 +31,11 @@ Manual acceptance is still required: verify shop scale, apron clipping, facial a
 - **Walk:** Tripo source clip #6 is the owner-approved quirky gait; keep its original 3.958-second motion first. Foot contacts and potential sliding relative to the real 1.47m/s shop movement must be checked visually before changing clip playback speed.
 - **Apron:** The source contains one skinned mesh, not a separately simulated cloth object. Animation curation can avoid severe penetrations, but cannot repair painted skinning or cloth physics; any remaining defect requires a model/weight edit rather than more motion prompts.
 - **Browser:** The real shop smoke now reports `tripoStatus`, `tripoError`, rig count, and normalized visual height. It cannot certify collision-free skinning from a still image; owner visual approval remains open.
+
+## Animation polish V2 (presentation-only)
+
+- `src/game/tettelMotion.ts` defines deterministic, read-only authored clip sampling. Idle clip #1 uses a **2.8-second eased forward/backward pulse** inside its original safe 0–0.6 second segment, removing the visible hard snap every 0.6 seconds without inventing motion. Clip #9 (raised hands) remains excluded.
+- The approved walking clip #6 now follows **actual interpolated travel distance** rather than a free-running render-time timer. Calibrated to the previous nominal 1.47 m/s cadence, with movement pauses freezing gait and gross teleports ignored. The underlying route, travel speed and worker decisions remain untouched.
+- A single one-shot gesture from pickup/restock clip #0 runs when Tettel actually arrives and begins **collect** or **deliver** at a physical storage/shelf dock. Collect samples an initial bending segment, deliver a later placing segment. Once the first 1.1 seconds pass, he returns to the calm idle and does not replay the gesture on every frame of a longer service.
+- Transitions use gentler Babylon blending; the oversized name label has been reduced for his 1.65m model. Failed carry/coin prompts remain archived and are **not** turned into automatic checkout or walking poses.
+- Remaining visual review: actual apron skinning, finger-to-prop offsets, foot contact and gesture cutpoints. These cannot be certified by numerical tests alone.

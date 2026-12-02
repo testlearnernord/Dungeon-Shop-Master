@@ -72,3 +72,7 @@ The visual-polish candidate passed all 395 core tests and 14/15 browser checks. 
 At shop closure, visit-scoped employee jobs, routes, service timers and opportunity ages are cleared immediately. Uncollected restock reservations are released; collected cargo remains reserved at the worker's physical position, with its work timer reset. Dawn never performs a remote delivery or sale. The next physical callback replans against the new day's customers and shelves.
 
 Current closure contract (#407): dawn releases stale service claims, routes and timers while preserving collected cargo and worker position. A later real physical route delivers or returns that cargo.
+
+### Tettel V2 visual motion only
+
+The presentation now samples his approved in-place gait proportionally to *actual rendered travel distance* and uses a smooth, narrow idle pulse. Physical collect/deliver service may trigger the appropriate half of the source pickup/restock animation once, but no animated pose performs inventory transfer; only the real world tick and `transferShelf` do. No AI, wages, shopping, save or routing changes. Automatic cashier gestures remain disabled until a clean handoff can be visually validated.
