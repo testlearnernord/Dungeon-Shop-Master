@@ -168,6 +168,7 @@ export function prepareSpatialDungeonCombat(
   party: readonly AdventurerState[], monster: DungeonFeature,
   campaignSeed: number, layout: DungeonLayout, approach: DungeonPoint,
   cycle=0,livePacks=false,pacing:GhoulPacingProfile="current",
+  packHp?:readonly number[],
 ):{readonly options:GroupCombatOptions;readonly elite:boolean} {
   // Pack identity, tier and seeded strength remain tied to the original
   // renewable SITE, not to the corridor where the encounter was intercepted.
@@ -241,10 +242,25 @@ export function prepareSpatialDungeonCombat(
   // Every extra monster gets its own stable ID, actual collision position,
   // HP, AI decisions and saved 60Hz frames. Never duplicate the primary
   // feature or create more world sites/reward settlements for companions.
-  for(let index=0;index<packCount;index++){
-    const spawn=index===0?monster:freePackSpawns[index-1]!;
+  const health=livePacks&&packHp?packHp:Array.from({length:packCount},()=>profile.hp);
+  if(health.length<1||health.length>MAX_GHOUL_PACK||!health.some(hp=>hp>0)||
+    health.some(hp=>!Number.isFinite(hp)||hp<0||hp>profile.maxHp))
+    throw new RangeError("Invalid persisted Ghoul pack health");
+  // The Crypt is an open arena. If a surviving pack re-enters at a tighter
+  // contact tile, use remaining distinct arena slots rather than delete foes.
+  const spare=[...freePackSpawns];
+  if(packHp)for(let dz=-2;dz<=2;dz++)for(let dx=-2;dx<=2;dx++){
+    const p={x:monster.x+dx,z:monster.z+dz};
+    if((dx||dz)&&!slots.some(s=>s.x===p.x&&s.z===p.z)&&
+      !spare.some(s=>s.x===p.x&&s.z===p.z))spare.push(p);
+  }
+  let placed=0;
+  for(let index=0;index<health.length;index++){
+    if(health[index]===0)continue;
+    const spawn=placed===0?monster:spare[placed-1]!;
+    placed++;
     specs.push({
-      ...profile,id:ghoulPackActorId(monster.id,index),
+      ...profile,hp:health[index],id:ghoulPackActorId(monster.id,index),
       x:(spawn.x-monster.x)*2.5,z:(spawn.z-monster.z)*2.5,
     });
   }
@@ -660,7 +676,7 @@ export function simulateSpatialDungeonPartyDay(
       const cycle=dungeonSiteGeneration(siteCycles,feature.id);
       if(options.deferCombat){
         const prepared=prepareSpatialDungeonCombat(active,feature,layout.seed,
-          layout,previous,cycle,true);
+          layout,previous,cycle,true,"current",dynamicMonster?.packHp);
         pendingCombat={featureId:feature.id,floor:floor as SpatialDungeonFloor,
           x:current.x,z:current.z,siteCycle:cycle,...prepared};
         step(t+0.1,"combat",feature.id);
@@ -834,11 +850,13 @@ export function settleSpatialDungeonCombat(
     throw new RangeError("LIVE party changed while fighting.");
   const roster=new Map(combat.actors.map(actor=>[actor.id,actor]));
   const monsterSpecs=encounter.options.actors.filter(a=>a.team==="monsters");
+  const priorPack=world.monsters?.find(m=>m.id===encounter.featureId);
+  const initialHp=priorPack?.packHp??monsterSpecs.map(a=>a.hp);
+  const expectedIds=initialHp.flatMap((hp,index)=>hp>0?[ghoulPackActorId(encounter.featureId,index)]:[]);
   if(monsterSpecs.length<1||monsterSpecs.length>MAX_GHOUL_PACK||
-    monsterSpecs.some((actor,index)=>
-      actor.id!==ghoulPackActorId(encounter.featureId,index))||
+    monsterSpecs.length!==expectedIds.length||
+    monsterSpecs.some((actor,index)=>actor.id!==expectedIds[index]||!roster.has(actor.id))||
     roster.size!==encounter.options.actors.length||
-    !roster.has(encounter.featureId)||
     party.some(hero=>!roster.has(hero.id)))
     throw new RangeError("LIVE combat has invalid fighters.");
   if(retreatDestination&&(combat.outcome!=="retreat"||
@@ -856,7 +874,11 @@ export function settleSpatialDungeonCombat(
   const alive=party.map(hero=>({hero,actor:roster.get(hero.id)!}))
     .filter(pair=>pair.actor.hp>0).sort((a,b)=>
       a.hero.id.localeCompare(b.hero.id));
-  const monsterKills=monsterSpecs.length;
+  const remainingHp=initialHp.map((hp,index)=>hp===0?0:roster.get(ghoulPackActorId(encounter.featureId,index))!.hp);
+  const cleared=remainingHp.every(hp=>hp<=0);
+  // Rewards remain a single site-generation pot, paid only on clearance.
+  // Previously killed pack members do not respawn or pay twice.
+  const monsterKills=initialHp.length;
   const physicalItems=winner?rollDungeonSiteLoot(campaignSeed,
     encounter.floor,encounter.featureId,encounter.siteCycle,
     "monster",monsterKills).itemIds:[];
@@ -934,7 +956,7 @@ export function settleSpatialDungeonCombat(
   });
   const nextWorld:SpatialDungeonWorld={
     ...world,heroes:survivors,
-    ...(winner?{
+    ...(cleared?{
       resolvedFeatureIds:[...world.resolvedFeatureIds,encounter.featureId],
       siteCycles:resolveDungeonSite(world.siteCycles??[],
         encounter.featureId,day),
@@ -943,7 +965,8 @@ export function settleSpatialDungeonCombat(
       // never contain a resolved generation that is still ENGAGED.
       ...(world.monsters!==undefined?{monsters:world.monsters.filter(monster=>
         monster.id!==encounter.featureId)}:{}),
-    }:{}),
+    }:world.monsters!==undefined?{monsters:world.monsters.map(monster=>monster.id===encounter.featureId?
+      {...monster,packHp:remainingHp}:monster)}:{}),
   };
   return {world:nextWorld,ticks:result.map(tick=>({...tick,world:nextWorld}))};
 }
