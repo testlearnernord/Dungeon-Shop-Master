@@ -920,7 +920,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           ?old:null;
         const base:SpatialDungeonReplay=saved??{
           version:1,day,heroId:hero.id,floor:ordinary,
-          appearance:{role:hero.role,equipment:{...hero.equipment}},
+          appearance:{role:hero.role,equipment:{...hero.equipment},traits:[...hero.traits]},
           knownAtStart:[...progress.visited],
           resolvedAtStart:[...committed.resolvedFeatureIds],
           steps:[{...atPoint,t:0,action:"enter",hp:hero.health}],

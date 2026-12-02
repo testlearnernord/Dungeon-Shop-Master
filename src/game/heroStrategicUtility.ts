@@ -61,10 +61,10 @@ export function evaluateHeroStrategicUtility(o:HeroUtilityObservation):UtilityEv
     throw new RangeError("Utility shadow requires a living ordinary explorer on Floors 1–8");
   const floor=h.floor,gear=equipmentEffects(h.role,h.equipment);
   const health=Math.max(0,Math.min(1,h.health/heroProgression(h).maxHealth));
-  const careful=h.traits.positive==="careful",brave=h.traits.positive==="brave",
-    generous=h.traits.positive==="generous",reckless=h.traits.negative==="reckless",
-    greedy=h.traits.negative==="greedy",stubborn=h.traits.negative==="stubborn",
-    curious=h.traits.neutral==="curious";
+  const careful=h.traits.includes("careful"),brave=h.traits.includes("brave"),
+    generous=h.traits.includes("generous"),reckless=h.traits.includes("reckless"),
+    greedy=h.traits.includes("greedy"),stubborn=h.traits.includes("stubborn"),
+    curious=h.traits.includes("curious");
   const urgent=needsHealthResupply(h);
   const prior=o.prior?.floor===floor?o.prior:undefined;
   const cautiousRecovery=urgent&&prior?.goal==="caution";

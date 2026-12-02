@@ -10,6 +10,7 @@ import {dungeonBuybackPrice,usedGearPrice} from "./dungeonBuyback.ts";
 import {surveyorPlanSource,SURVEYOR_PLAN_PRICE} from "./dungeonDiscovery.ts";
 import { ECONOMY, ITEMS,createEmptyShelfSlots,SHELF_GOODS,reservedBagUnits } from "./economy.ts";
 import {WEAPON_NAMES,ARMOR_NAMES} from "./gearCatalog.ts";
+import {isTraitId,MAX_HERO_TRAITS} from "./traitCatalog.ts";
 import {
   SIMULATION_VERSION, type GameState,
 } from "./gameState.ts";
@@ -107,6 +108,15 @@ const eventTypes = [
 ] as const;
 
 
+function validateHeroTraits(raw:unknown,path:string):void{
+  const traits=array(raw,path);
+  if(traits.length>MAX_HERO_TRAITS)fail(path,"at most three traits");
+  const seen=new Set<string|number>();
+  for(const [i,id] of traits.entries()){
+    if(!isTraitId(id))fail(path+"["+i+"]","unknown trait");
+    unique(id as string,seen,path+"["+i+"]");
+  }
+}
 /** Strict, bounded validation of the persisted world and read-only expedition records. */
 function validNumber(value: unknown, path: string, low: number, high: number): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < low || value > high)
@@ -274,7 +284,8 @@ function validateSpatialDungeonReplay(
      record.day!==day||record.heroId!==heroId)
     fail(path,"must match event day, hero and dungeon floor");
   choice(record.outcome,["exploring","retreat","death","completed"],path+".outcome");
-  const appearance=object(record.appearance,path+".appearance",["role","equipment"]);
+  const appearance=object(record.appearance,path+".appearance",["role","equipment"],["traits"]);
+  if(appearance.traits!==undefined)validateHeroTraits(appearance.traits,path+".appearance.traits");
   choice(appearance.role,["tank","DPS","healer"],path+".appearance.role");
   const gear=object(appearance.equipment,path+".appearance.equipment",["weapon","armor"]);
   if(![null,...WEAPON_NAMES].some(name=>name===gear.weapon))
@@ -1202,8 +1213,7 @@ function validateState(value: unknown): asserts value is GameState {
       stats:stats as unknown as {strength:number;agility:number;intellect:number;maxHealth:number},
     }).maxHealth;
     const health = integer(hero.health, `${path}.health`, 0, maxHealth);
-    const traits = object(hero.traits, `${path}.traits`, ["positive", "neutral", "negative"]);
-    for (const key of Object.keys(traits)) text(traits[key], `${path}.traits.${key}`);
+    validateHeroTraits(hero.traits,`${path}.traits`);
      integer(hero.gold, `${path}.gold`);
     const equipment = object(hero.equipment, `${path}.equipment`, ["weapon", "armor"]);
     for (const key of Object.keys(equipment)) {

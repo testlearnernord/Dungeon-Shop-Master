@@ -274,7 +274,7 @@ export function negotiatePartyFloorDecisions(
     // A genuinely supportive explorer may accompany a companion who needs
     // to retreat upward, but never against a personal resupply/descend goal.
     if(members.every(member=>decisions.get(member.id)!.action==="ascend"||
-      (member.role==="healer"||member.traits.positive==="generous")&&
+      (member.role==="healer"||member.traits.includes("generous"))&&
         member.health/heroProgression(member).maxHealth>=0.55))
       return change("ascend");
     return decisions;
@@ -294,7 +294,7 @@ export function negotiatePartyFloorDecisions(
   const canFollow=stayers.every(member=>{
     const goal=decisions.get(member.id)!.goal;
     const health=member.health/heroProgression(member).maxHealth;
-    const threshold=member.traits.positive==="careful"?0.92:0.78;
+    const threshold=member.traits.includes("careful")?0.92:0.78;
     return goal!=="caution"&&goal!=="resupply"&&
       goal!=="farm"&&canRiskOrdinaryDescent(member)&&health>=threshold;
   });
@@ -307,9 +307,9 @@ export function negotiatePartyFloorDecisions(
   if(stayers.some(member=>!equipmentEffects(member.role,member.equipment).weapon&&
     member.floor!==1))return decisions;
   const willingToWait=descenders.every(member=>
-    member.traits.negative!=="reckless"&&
-    (member.traits.positive==="generous"||
-      member.traits.positive==="careful"||member.role==="healer"));
+    !member.traits.includes("reckless")&&
+    (member.traits.includes("generous")||
+      member.traits.includes("careful")||member.role==="healer"));
   if(willingToWait)return change("stay");
   return decisions;
 }

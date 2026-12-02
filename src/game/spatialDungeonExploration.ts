@@ -74,6 +74,8 @@ export interface SpatialDungeonReplay {
   readonly appearance: {
     readonly role: AdventurerState["role"];
     readonly equipment: AdventurerState["equipment"];
+    /** Captured personality for this recording, not a live roster lookup. */
+    readonly traits?:AdventurerState["traits"];
   };
   /** Historical knowledge before this day; older v8 recordings may omit it. */
   readonly knownAtStart?: readonly number[];
@@ -767,7 +769,8 @@ export function simulateSpatialDungeonPartyDay(
       // The replay starts BEFORE chest loot can equip the hero. Preserve
       // the original entering gear; live inventory still receives the drop.
       appearance:{role:party.find(hero=>hero.id===m.hero.id)!.role,
-        equipment:{...party.find(hero=>hero.id===m.hero.id)!.equipment}},
+        equipment:{...party.find(hero=>hero.id===m.hero.id)!.equipment},
+        traits:[...m.hero.traits]},
       knownAtStart:[...m.progress.visited],
       resolvedAtStart:[...refreshed.resolvedFeatureIds],
       ...(party.length>1?{

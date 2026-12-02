@@ -36,8 +36,8 @@ export function salvageReturnThreshold(hero:AdventurerState):number{
   if(typeof hero.floor!=="number"||hero.floor<3||!gear.weapon||!gear.vest||
     hero.health/heroProgression(hero).maxHealth<.72||
     hero.inventory.bread+hero.inventory.healing===0)return SALVAGE_RETURN_THRESHOLD;
-  if(hero.traits.positive==="careful"||hero.traits.negative==="greedy")return 6;
-  return hero.traits.negative==="reckless"?10:8;
+  if(hero.traits.includes("careful")||hero.traits.includes("greedy"))return 6;
+  return hero.traits.includes("reckless")?10:8;
 }
 
 /** Floor-10 willingness, not a combat modifier or guaranteed victory.
@@ -47,8 +47,8 @@ export function salvageReturnThreshold(hero:AdventurerState):number{
 export function isBossExpeditionCandidate(hero:AdventurerState):boolean{
   if(hero.floor!==9||hero.status!=="exploring"||hero.health<=0)return false;
   const gear=equipmentEffects(hero.role,hero.equipment);
-  const careful=hero.traits.positive==="careful";
-  const reckless=!careful&&hero.traits.negative==="reckless";
+  const careful=hero.traits.includes("careful");
+  const reckless=!careful&&hero.traits.includes("reckless");
   const health=hero.health/heroProgression(hero).maxHealth;
   if(!gear.weapon||(!gear.vest&&!reckless)||
     hero.level<(careful?7:reckless?5:6)||
@@ -69,7 +69,7 @@ export function ordinaryExpeditionReadiness(hero:AdventurerState):number {
   return hero.level+Number(!!gear.vest)+
     Number(gearFromName(gear.weapon)?.tier===2)+
     Number(hero.inventory.bread+hero.inventory.healing>0)+
-    Number(hero.traits.negative==="reckless");
+    Number(hero.traits.includes("reckless"));
 }
 /** Assess the DESTINATION with the same readiness floor used by its
  * residents. A hero must not approve a descent and immediately reject the
@@ -87,15 +87,15 @@ export function hasOrdinaryFloorReadiness(hero:AdventurerState,floor:number):boo
     ordinaryExpeditionReadiness(hero)>=minimumOrdinaryFloorReadiness(floor);
 }
 function recklessUnarmedSecondFloorRisk(hero:AdventurerState):boolean {
-  return hero.traits.negative==="reckless"&&
+  return hero.traits.includes("reckless")&&
     hero.health/heroProgression(hero).maxHealth>.85;
 }
 export function canRiskOrdinaryDescent(hero:AdventurerState):boolean {
   const floor=hero.floor;
   if(typeof floor!=="number"||floor<1||floor>=9)return false;
   const health=hero.health/heroProgression(hero).maxHealth;
-  const careful=hero.traits.positive==="careful";
-  const reckless=hero.traits.negative==="reckless";
+  const careful=hero.traits.includes("careful");
+  const reckless=hero.traits.includes("reckless");
   const armed=!!equipmentEffects(hero.role,hero.equipment).weapon;
   if(!armed)return floor===1&&recklessUnarmedSecondFloorRisk(hero);
   if(health<(careful?.76:reckless?.55:.65))return false;
@@ -106,12 +106,12 @@ export function canRiskOrdinaryDescent(hero:AdventurerState):boolean {
  * emergency HP. Keep the existing personality-specific descent threshold. */
 export function needsExpeditionRecovery(hero:AdventurerState):boolean{
   const ratio=hero.health/heroProgression(hero).maxHealth;
-  return ratio<(hero.traits.positive==="careful"?.76:
-    hero.traits.negative==="reckless"?.55:.65);
+  return ratio<(hero.traits.includes("careful")?.76:
+    hero.traits.includes("reckless")?.55:.65);
 }
 export function needsHealthResupply(hero:AdventurerState):boolean {
-  const careful=hero.traits.positive==="careful";
-  const reckless=hero.traits.negative==="reckless";
+  const careful=hero.traits.includes("careful");
+  const reckless=hero.traits.includes("reckless");
   const melee=hero.role!=="healer";
   return hero.health/heroProgression(hero).maxHealth < (careful?.64:
     reckless?(melee?.40:.33):hero.role==="DPS"?.55:hero.role==="tank"?.52:.48);
@@ -163,8 +163,8 @@ export function chooseHeroDungeonDecision(
       hero.health<=0||typeof hero.floor!=="number"||hero.floor<1||hero.floor>9)
     throw new RangeError("Only living numbered-floor explorers can plan movement");
   const healthRatio=hero.health/heroProgression(hero).maxHealth;
-  const careful=hero.traits.positive==="careful";
-  const reckless=hero.traits.negative==="reckless";
+  const careful=hero.traits.includes("careful");
+  const reckless=hero.traits.includes("reckless");
   const gear=equipmentEffects(hero.role,hero.equipment);
   const armed=!!gear.weapon;
   const armored=!!gear.vest;
@@ -394,7 +394,7 @@ export function selectKnownResourceSite(
       if(group?.length&&guards.length&&!canGroupChallengeVisiblePacks(group,layout,guards)){
         // Greed can justify a modest exposed dash, but never a pack tile
         // or a close guard against a gravely injured or careful member.
-        const greedy=group.every(h=>h.traits.negative==="greedy"&&h.traits.positive!=="careful"&&
+        const greedy=group.every(h=>h.traits.includes("greedy")&&!h.traits.includes("careful")&&
           h.health/heroProgression(h).maxHealth>=.85);
         if(!greedy||guards.length!==1||guards.some(m=>Math.abs(m.x-site.x)+Math.abs(m.z-site.z)<=2)||
           !first||guards.some(m=>Math.abs(m.x-first.x)+Math.abs(m.z-first.z)<=1))return [];

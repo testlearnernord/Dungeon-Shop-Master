@@ -859,8 +859,8 @@ export class DungeonViewer {
               " · "+group.length+" hero"+(group.length===1?"":"es")+" / "+
               group.filter(h=>!!equipmentEffects(h.role,h.equipment).weapon).length+" armed"+
               " · Lowest HP "+Math.round(100*Math.min(...group.map(h=>h.health/heroProgression(h).maxHealth)))+"%"+
-              (group.some(h=>h.traits.positive==="careful")?" · Careful member":"")+
-              (group.some(h=>h.traits.negative==="reckless")?" · Reckless member":""):"";
+              (group.some(h=>h.traits.includes("careful"))?" · Careful member":"")+
+              (group.some(h=>h.traits.includes("reckless"))?" · Reckless member":""):"";
             label=(isEliteGhoulSite(this.layout,source,monster.siteCycle)?"ELITE GHOUL":"GHOUL PACK")+
               " · "+(actual?.length??count)+((actual?.length??count)===1?" enemy":" enemies")+
               " · "+monster.mode+"\\n"+(actual?"Living arena actors":monster.packHp?"Persistent surviving pack":"Authored pack (arena space may reduce count)")+

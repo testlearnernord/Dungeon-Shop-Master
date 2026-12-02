@@ -183,7 +183,7 @@ export function productionLabHero(hero:DeveloperHero,index:number):AdventurerSta
   const equipment={weapon:valid.weapon,armor:valid.vest};
   const draft:AdventurerState={
     id:"lab-hero-"+(index+1),name:hero.label,role:hero.role,stats:{...base},
-    traits:{positive:"brave",neutral:"quiet",negative:"stubborn"},
+    traits:["brave","quiet","stubborn"],
     level,xp:(level-1)*100,health:1,gold:0,equipment,
     inventory:{bread:0,healing:Math.min(2,hero.healCharges)},
     floor:9,status:"exploring",shopStayDays:0,offDutyUntilTick:null,
