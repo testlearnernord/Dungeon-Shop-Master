@@ -21,6 +21,14 @@ test("title menu starts no campaign until New Game / Load Game and preserves cur
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
   await expect(page.locator("#music-track")).toHaveText("A Place to Return");
   const original=await saved(page);expect(original).not.toBeNull();
+  // The actual owner-supplied Tettel rig must load in the physical shop.
+  // This is a read-only visual probe, not an employee simulation.
+  await expect.poll(async()=>page.evaluate(async()=>{
+    const probe=await import("/Dungeon-Shop-Master/tests/scene.ts");
+    const e=probe.inspectEmployee();
+    return !!e?.ready&&e.enabled&&e.peaceful&&e.clip==="idle_quirky";
+  }),{timeout:90000}).toBe(true);
+
   // Save & Main Menu must pause, persist and return without creating another game.
   await page.locator("#toggle-shop-status").click();
   await page.locator(".shop-management-details").evaluate((element:HTMLDetailsElement)=>element.open=true);
