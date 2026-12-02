@@ -270,3 +270,19 @@ test("wounded pack does not regenerate over elapsed days; only cleared site rene
   assert.equal(next.siteCycle,pack.siteCycle+1);
   assert.equal(next.packHp,undefined);
 });
+
+
+test("historical off-floor exploration does not occupy a due monster spawn",()=>{
+  const feature=layout.features.find(f=>f.kind==="monster")!;
+  const initial=advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),layout,1,0);
+  const world={...initial,
+    resolvedFeatureIds:[feature.id],
+    siteCycles:[{id:feature.id,cycle:0,resolvedDay:1}],
+    monsters:initial.monsters!.filter(m=>m.id!==feature.id),
+    heroes:[{heroId:"historical",x:feature.x,z:feature.z,visited:[feature.z*layout.width+feature.x]}]};
+  const occupied=advanceDungeonMonsterWorld(world,layout,10,9*28800,[world.heroes[0]]);
+  assert(occupied.resolvedFeatureIds.includes(feature.id));
+  const renewed=advanceDungeonMonsterWorld(world,layout,10,9*28800,[]);
+  assert(!renewed.resolvedFeatureIds.includes(feature.id));
+  assert.equal(renewed.monsters!.find(m=>m.id===feature.id)?.siteCycle,1);
+});

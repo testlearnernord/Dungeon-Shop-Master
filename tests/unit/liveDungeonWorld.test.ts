@@ -1355,8 +1355,11 @@ test("wounded armed reckless resident on exhausted floor uses owned treatment ra
   const maxHealth=heroProgression(original).maxHealth;
   const hero={...original,health:Math.ceil(.414*maxHealth)};
   const layout=generateExpeditionLayout(seed,1);
-  const at=dungeonNeighbors(layout,layout.entrance).find(n=>
-    !layout.features.some(f=>f.x===n.x&&f.z===n.z))!;
+  const tile=layout.tiles.findIndex((kind,i)=>kind!=="wall"&&
+    !layout.features.some(f=>f.z*layout.width+f.x===i)&&
+    i!==layout.entrance.z*layout.width+layout.entrance.x);
+  assert(tile>=0);
+  const at={x:tile%layout.width,z:Math.floor(tile/layout.width)};
   const world={...emptySpatialDungeonWorld(),monsters:[],
     resolvedFeatureIds:layout.features.map(f=>f.id),
     heroes:[{heroId:hero.id,...at,visited:layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i])}]};

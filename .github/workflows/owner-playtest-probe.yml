@@ -1,0 +1,114 @@
+# Temporary verification for #445; remove before merge.
+name: Focused owner playtest 445
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'src/game/dungeonRegeneration.ts'
+      - 'src/game/dungeonMonsterWorld.ts'
+      - 'src/game/spatialDungeonExploration.ts'
+      - 'src/game/campaignSave.ts'
+      - 'src/game/dungeonDecisions.ts'
+      - 'src/game/liveDungeonRuntime.ts'
+      - 'src/game/cellarGeometry.ts'
+      - 'src/game/dungeonMapCamera.ts'
+      - 'src/game/dungeonViewer.ts'
+      - 'src/dungeonMapHud.css'
+      - 'index.html'
+      - 'tests/**'
+      - '.github/workflows/owner-playtest-probe.yml'
+permissions:
+  contents: read
+concurrency:
+  group: owner-playtest-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc -b
+      - name: Focused gameplay and camera contracts
+        run: node --experimental-strip-types --test tests/unit/dungeonRegeneration.test.ts tests/unit/dungeonMonsterWorld.test.ts tests/unit/liveDungeonWorld.test.ts tests/unit/spatialDungeonExploration.test.ts tests/unit/dungeonParties.test.ts tests/unit/dungeonMapCamera.test.ts tests/unit/dungeonMinimapNavigation.test.ts tests/unit/campaignSave.test.ts
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium
+      - name: Target owner-facing geometry and observation flows
+        run: xvfb-run -a npx playwright test tests/cellarAccess.spec.ts tests/liveFloorSpectator.spec.ts tests/observationTransition.spec.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owner-playtest-browser
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+  campaigns:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [42, 7351]
+        mode: [absent, forge-used]
+    env:
+      AUDIT_DAYS: "3"
+      AUDIT_SEED: ${{ matrix.seed }}
+      AUDIT_MODES: ${{ matrix.mode }}
+      AUDIT_PROGRESSION_LOOP: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: f3d75d292842506a76a8c348f07432825caba958
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: candidate/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: candidate
+      - run: npm ci --ignore-scripts
+        working-directory: baseline
+      - name: Exact matched short campaigns
+        run: |
+          for version in baseline candidate; do
+            echo "PLAYTEST_VERSION $version"
+            (cd "$version" && node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs > ../"$version".log)
+          done
+          node candidate/tools/analysis/compare-progression-loop.mjs baseline/gameplay-100day-audit.json candidate/gameplay-100day-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owner-playtest-${{ matrix.seed }}-${{ matrix.mode }}
+          path: |
+            baseline/gameplay-100day-audit.json
+            candidate/gameplay-100day-audit.json
+            baseline.log
+            candidate.log
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1404,6 +1404,18 @@ export function inspectCellarGate() {
   };
 }
 
+/** Structural visual checks in the actual shop scene, not a second model. */
+export function inspectCellarStairArt(){
+  const scene=currentTestScene()!;
+  const ramp=scene.getMeshByName("cellar-stair-walkable-ramp");
+  const roof=scene.getMeshByName("cellar-stair-ceiling");
+  const treads=scene.meshes.filter(m=>m.name.startsWith("cellar-stair-tread-"));
+  return {rampHidden:ramp?.visibility===0,rampCollision:ramp?.checkCollisions===true,
+    roof:!!roof&&roof.isEnabled()&&roof.visibility>0,roofCollision:roof?.checkCollisions===true,
+    treads:treads.length,nonCollidingTreads:treads.every(m=>!m.checkCollisions&&m.visibility>0),
+    brackets:scene.meshes.filter(m=>m.name.startsWith("cellar-stair-rail-bracket-")).length};
+}
+
 /** Pond visual and first-person entry probes for the actual shop scene. */
 export function inspectFishingPond(){
   const scene=currentTestScene()!;

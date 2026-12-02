@@ -21,6 +21,10 @@ Owner priority: [issue #428](https://github.com/testlearnernord/Dungeon-Shop-Mas
 
 #434 and #441 are merged. [Gameplay loop audit](GAMEPLAY_LOOP_AUDIT.md) records the historical five-day results, economic reconciliation and controlled combat evidence. #441 adds novice initiative, local support and reachable chest priority; controlled combat results are unchanged, but autonomous campaign impact is not yet demonstrated. First priority is the existing five-day matched workflow with individual novice stagnation measurements, then focused causal traces. Do not treat activity as progress or controlled fight outcomes as party formation evidence.
 
+### Owner playtest acceptance #445 (active)
+
+See [issue #445](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/445) for exact Day 2/3 reproductions and visual acceptance. #443/#444 are merged; full utility scorer remains shadow-only. P0: depleted-floor individual recovery, actual small-salvage expectations, continuous staggered renewal, no stale occupancy or permanent spawn camping. Both solo and voluntary party strategies must remain viable. P1: compact LIVE portrait/floor controls, one party display, actual floor counts and read-only camera footprint; enclosed stone stairwell with unchanged walking/navigation. Candidate changes require focused tests, matched economy/depth/retreat evidence and manual browser acceptance. Timing values are hypotheses, not accepted balance. No separate permanent workflow.
+
 ## P1 — validate the merchant progression loop
 
 After movement and combat tuning, run representative matched progression/economy comparisons: hero depth and level, deaths, loot supply, material and used-gear buyback, T1/T2 demand, paid sales, credit and repayments, Galvik's balance, reinvestment, shelf shortages and Tettel's workload. Compare shop service policies and seeds; headless scripted storefronts are not physical browser service or human playtests.
