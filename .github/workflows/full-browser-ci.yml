@@ -10,6 +10,7 @@ on:
         default: dungeon
         options:
           - dungeon
+          - soundtrack
           - unit
           - browser
           - full
@@ -39,8 +40,10 @@ jobs:
       # Advisory static reachability audit only during an explicit full regression.
       - if: inputs.suite == 'full'
         run: npm run audit:modules -- --json
-      - if: inputs.suite == 'browser' || inputs.suite == 'full'
+      - if: inputs.suite == 'browser' || inputs.suite == 'full' || inputs.suite == 'soundtrack'
         run: npx playwright install chromium
+      - if: inputs.suite == 'soundtrack'
+        run: xvfb-run -a npx playwright test tests/soundtrack.spec.ts --grep "table approach and departure"
       - if: inputs.suite == 'browser' || inputs.suite == 'full'
         run: xvfb-run -a npm test
       - name: Upload browser failure diagnostics
