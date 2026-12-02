@@ -23,7 +23,8 @@ export function createHeroUtilityShadow(){
         visits.set(id,v);
       }
       if(e.type==="shop-departure"&&e.worldTick!==undefined){
-        const v=visits.get(id)??{served:false,unavailable:false};
+        const v=visits.get(id);
+        if(!v)continue;
         const outcome=v.served?(v.unavailable?"mixed":"served"):v.unavailable?"unavailable":"neutral";
         feedback.set(id,{atTick:e.worldTick,outcome,consecutiveUnavailable:outcome==="unavailable"?
           (feedback.get(id)?.consecutiveUnavailable??0)+1:0});
@@ -39,18 +40,19 @@ export function createHeroUtilityShadow(){
     const returns=new Set(s.liveDungeon.returns.map(j=>j.heroId));
     const plans=new Map(s.liveDungeon.plans.map(p=>[p.heroId,p]));
     const roster=new Map(s.adventurers.map(h=>[h.id,h]));
+    const parties=s.dungeonParties??[];
     for(const h of s.adventurers){
       if(h.status!=="exploring"||h.health<=0||typeof h.floor!=="number"||h.floor>8||busy.has(h.id))continue;
       const world=s.dungeonWorlds.find(w=>w.floor===h.floor)?.world;
       if(!world)continue;
       const layout=generateExpeditionLayout(s.seed,h.floor),p=getSpatialDungeonProgress(world,h.id,layout);
-      const party=s.dungeonParties.find(p=>p.floor===h.floor&&p.memberIds.includes(h.id));
+      const party=parties.find(p=>p.floor===h.floor&&p.memberIds.includes(h.id));
       const group=party?party.memberIds.map(id=>roster.get(id)).filter(m=>m?.status==="exploring"&&m.floor===h.floor):[h];
       const visible=(world.monsters??[]).filter(m=>m.mode!=="ENGAGED"&&hasDungeonLineOfSight(layout,p,m));
       const unsafe=visible.length>0&&!canGroupChallengeVisiblePacks(group,layout,visible);
       const support=willingToSeekOrdinarySupport(h)&&s.adventurers.some(m=>m.id!==h.id&&m.floor===h.floor&&
         m.status==="exploring"&&!busy.has(m.id)&&!returns.has(m.id)&&
-        !s.dungeonParties.some(p=>p.memberIds.includes(m.id))&&willingToSeekOrdinarySupport(m)&&
+        !parties.some(p=>p.memberIds.includes(m.id))&&willingToSeekOrdinarySupport(m)&&
         hasDungeonLineOfSight(layout,p,getSpatialDungeonProgress(world,m.id,layout)));
       const o={hero:h,tick:s.worldClock.tick,visitedCount:p.visited.length,
         hasFrontier:!!chooseSpatialDungeonStep(layout,p),knownChest:!!selectKnownResourceSite(layout,p,world,"treasure",group),
