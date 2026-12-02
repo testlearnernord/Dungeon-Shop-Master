@@ -1,5 +1,6 @@
 import {goldIconUrl} from "./uiIcons.ts";
 import type {ItemId} from "./game/economy.ts";
+import type {GearItemId} from "./game/gearCatalog.ts";
 import type {RewardToken} from "./game/rewardTokens.ts";
 
 /** Canvas/3D uses the very same authored SVG symbols as DOM <use>.
@@ -56,6 +57,9 @@ function load(key:string):Promise<HTMLImageElement|null>{
   images.set(key,promise);return promise;
 }
 export const canvasItemIcon=(id:ItemId)=>load(id);
+/** Empty equipment slots are visual symbols only, not economic ItemIds. */
+export type EquipmentSlotIcon=GearItemId|"unarmed"|"no-armor";
+export const canvasEquipmentSlotIcon=(id:EquipmentSlotIcon)=>load(id);
 export const rewardIconKey=(token:RewardToken)=>token.kind==="item"?token.itemId:token.kind;
 export const readyRewardIcon=(token:RewardToken)=>ready.get(rewardIconKey(token));
 export const prepareRewardIcons=(tokens:readonly RewardToken[])=>Promise.all(tokens.map(t=>load(rewardIconKey(t))));
