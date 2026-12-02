@@ -54,7 +54,7 @@ function acceptanceFixture():{
     if(h.id===first.id||h.id===second.id)return {...h,
       role:h.id===first.id?"healer" as const:"tank" as const,
       floor:1 as const,status:"exploring" as const,
-      traits:{...h.traits,negative:"stubborn"}};
+      traits:["brave","quiet","stubborn"] as const};
     if(h.id===victim.id)return {...h,health:1,
       floor:1 as const,status:"exploring" as const};
     if(h.id===fighter.id)return {...h,

@@ -18,7 +18,7 @@ function preparedHeroes(){
     ...hero,
     status:"exploring" as const,floor:1 as const,shopStayDays:0,
     role:(["tank","healer","DPS"] as const)[index],
-    traits:{...hero.traits,negative:"stubborn"},
+    traits:["brave","quiet","stubborn"] as const,
     equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
     health:hero.stats.maxHealth,
   }));
@@ -42,7 +42,7 @@ test("a saved pair stays together ahead of an otherwise eligible outsider",()=>{
     layout,new Set(),prior);
   assert.deepEqual(retained.map(h=>h.id),[first.id,second.id],
     "The original pair retains leader and member ordering across sessions");
-  const tired={...first,traits:{...first.traits,negative:"reckless"}};
+  const tired={...first,traits:["brave","quiet","reckless"] as const};
   assert.deepEqual(choosePersistentDungeonParty(second,
     [tired,second,outsider],rosterWorld(),layout,new Set(),prior)
     .map(h=>h.id),[second.id,outsider.id],

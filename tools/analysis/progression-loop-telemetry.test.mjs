@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createProgressionLoopTelemetry,createRetreatTelemetry,createResupplyTelemetry} from "./progression-loop-telemetry.mjs";
-const hero={id:"hero",status:"exploring",floor:1,role:"tank",level:1,xp:0,gold:3,health:55,stats:{maxHealth:55,strength:6,agility:6,intellect:6},traits:{positive:"careful"},equipment:{weapon:null,armor:null},inventory:{bread:0,healing:0,finds:{"iron-ore":2}}};
+const hero={id:"hero",status:"exploring",floor:1,role:"tank",level:1,xp:0,gold:3,health:55,stats:{maxHealth:55,strength:6,agility:6,intellect:6},traits:["careful"],equipment:{weapon:null,armor:null},inventory:{bread:0,healing:0,finds:{"iron-ore":2}}};
 function state(tick,x,{combat=false,returning=false,arrived=false,events=[],visited=2}={}){
   return {worldClock:{tick},adventurers:[arrived?{...hero,status:"at-shop",floor:"shop"}:hero],
     events,fallenHeroes:[],dungeonWorlds:[{floor:1,world:{heroes:[{heroId:hero.id,x,z:1,visited:Array(visited).fill(0)}]}}],

@@ -41,7 +41,7 @@ const hero=(overrides:Partial<AdventurerState>={})=>({
 
 test("injured individual flees on a genuinely adjacent tile and the real walker commits it",()=>{
   const wounded=hero({health:Math.floor(heroProgression(original[0]).maxHealth*.3),
-    traits:{...original[0].traits,positive:"careful"}});
+    traits:["careful","quiet","stubborn"] as const});
   const reaction=chooseDungeonThreatReaction(layout,world,[wounded],[wounded]);
   assert(reaction?.step);
   assert.equal(reaction.action,"ESCAPING");
@@ -67,7 +67,7 @@ test("armed, experienced healthy warrior may deliberately confront the visible p
 
 test("an unequipped isolated hero may move toward another truly visible helper",()=>{
   const weak=hero({level:1,equipment:{weapon:null,armor:null},
-    traits:{...original[0].traits,positive:"generous",negative:"stubborn"},health:40});
+    traits:["generous","quiet","stubborn"] as const,health:40});
   const support=dungeonNeighbors(layout,position).find(p=>
     p.x!==selected.x||p.z!==selected.z);
   assert(support);
@@ -86,7 +86,7 @@ test("an unequipped isolated hero may move toward another truly visible helper",
 
 test("a cautious underequipped hero without support chooses an actual one-cell LOS evasion",()=>{
   const weak=hero({level:1,health:heroProgression(original[0]).maxHealth,
-    traits:{...original[0].traits,positive:"generous",negative:"stubborn"},
+    traits:["generous","quiet","stubborn"] as const,
     equipment:{weapon:null,armor:null}});
   const reaction=chooseDungeonThreatReaction(layout,world,[weak],[weak]);
   assert(reaction?.step);
@@ -97,7 +97,7 @@ test("a cautious underequipped hero without support chooses an actual one-cell L
 
 test("a hunted shop-bound returner can make one real tactical dodge without cancelling backtracking",()=>{
   const wounded=hero({health:Math.floor(heroProgression(original[0]).maxHealth*.3),
-    traits:{...original[0].traits,positive:"careful"}});
+    traits:["careful","quiet","stubborn"] as const});
   const reaction=chooseDungeonThreatReaction(layout,world,[wounded],[wounded]);
   assert(reaction?.step&&reaction.action==="ESCAPING");
   const result=advanceSpatialDungeonPartyStep([wounded],world,seed,1,
@@ -151,15 +151,15 @@ test("visible pack risk respects real gear, health, experience and reckless pers
   assert(two&&three,"Fixture must include both real authored pack sizes");
   const veteran=hero({floor:8,role:"DPS",level:8,
     equipment:{weapon:"Forged Spear",armor:"Ghoul Leather Vest"},
-    traits:{positive:"generous",neutral:"quiet",negative:"stubborn"}});
+    traits:["generous","quiet","stubborn"] as const});
   const ready={...veteran,health:heroProgression(veteran).maxHealth};
   assert(canSoloChallengeVisiblePack(ready,deep,two));
   assert(!canSoloChallengeVisiblePack(ready,deep,three));
   assert(!canSoloChallengeVisiblePack({...ready,health:Math.floor(ready.health*.5)},deep,two));
   assert(!canSoloChallengeVisiblePack({...ready,equipment:{weapon:"Spear",armor:"Leather Vest"}},deep,two));
   assert(!canSoloChallengeVisiblePack({...ready,level:2},deep,two));
-  assert(canSoloChallengeVisiblePack({...ready,traits:{...ready.traits,negative:"reckless"}},deep,three));
-  assert(!canSoloChallengeVisiblePack({...ready,traits:{...ready.traits,positive:"careful",negative:"reckless"}},deep,three));
+  assert(canSoloChallengeVisiblePack({...ready,traits:["generous","quiet","reckless"] as const},deep,three));
+  assert(!canSoloChallengeVisiblePack({...ready,traits:["careful","quiet","reckless"] as const},deep,three));
 });
 
 test("a visible three-Ghoul site is not an intentional solo hunting target but remains available to parties",()=>{
@@ -169,7 +169,7 @@ test("a visible three-Ghoul site is not an intentional solo hunting target but r
   assert(pack);
   const at=dungeonNeighbors(deep,pack)[0];
   const veteran=hero({floor:8,role:"DPS",level:8,
-    traits:{positive:"generous",neutral:"quiet",negative:"stubborn"},
+    traits:["generous","quiet","stubborn"] as const,
     equipment:{weapon:"Forged Spear",armor:"Ghoul Leather Vest"}});
   const ready={...veteran,health:heroProgression(veteran).maxHealth};
   const progress={heroId:ready.id,...at,visited:[at.z*deep.width+at.x]};
@@ -228,7 +228,7 @@ function corridorFixture(points:readonly {x:number;z:number}[],at:{x:number;z:nu
   const map={...layout,width,height,tiles,entrance:points[0],rooms:[],features:[]};
   const weak=hero({health:heroProgression(original[0]).maxHealth,
     equipment:{weapon:null,armor:null},
-    traits:{...original[0].traits,positive:"generous",negative:"stubborn"}});
+    traits:["generous","quiet","stubborn"] as const});
   const pursuer={...monster,...pack,targetHeroId:weak.id};
   const progress={heroId:weak.id,...at,visited:visited.map(p=>p.z*width+p.x)};
   const observed={...emptySpatialDungeonWorld(),heroes:[progress],monsters:[pursuer]};
@@ -257,7 +257,7 @@ test("a known bend gives a coherent escape route for both members of a weak part
   const points=[{x:1,z:1},{x:2,z:1},{x:3,z:1},{x:4,z:1},
     {x:4,z:2},{x:4,z:3},{x:4,z:4}];
   const {map,weak,pursuer,progress,observed}=corridorFixture(points,points[2],points[0]);
-  const cautious={...weak,traits:{...weak.traits,positive:"careful" as const}};
+  const cautious={...weak,traits:["careful","quiet","stubborn"] as const};
   const ally={...cautious,id:"ally"};
   const party=[cautious,ally];
   let at={...progress};
@@ -313,14 +313,14 @@ test("subjective party confidence weighs actual class gear, health, pack size an
   assert(pack);
   const plain=hero({floor:8,role:"tank",level:8,equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
     inventory:{...original[0].inventory,healing:0},
-    traits:{positive:"generous",neutral:"quiet",negative:"stubborn"}});
+    traits:["generous","quiet","stubborn"] as const});
   const tank={...plain,health:heroProgression(plain).maxHealth};
   const damage={...tank,id:"damage",role:"DPS" as const,equipment:{weapon:"Spear" as const,armor:"Leather Vest" as const}};
   const dps={...damage,health:heroProgression(damage).maxHealth};
   assert(!canGroupChallengeVisiblePacks([tank,dps],deep,[pack]));
-  const bold=[tank,dps].map(h=>({...h,traits:{...h.traits,positive:"brave" as const,negative:"reckless" as const}}));
+  const bold=[tank,dps].map(h=>({...h,traits:["brave","quiet","reckless"] as const}));
   assert(canGroupChallengeVisiblePacks(bold,deep,[pack]),"Overconfidence can accept a fight that neutral heroes refuse");
-  const careful=bold.map(h=>({...h,traits:{...h.traits,positive:"careful" as const}}));
+  const careful=bold.map(h=>({...h,traits:["careful","quiet","reckless"] as const}));
   assert(!canGroupChallengeVisiblePacks(careful,deep,[pack]));
   assert(!canGroupChallengeVisiblePacks([bold[0],{...bold[1],health:1}],deep,[pack]));
   assert(!canGroupChallengeVisiblePacks(bold.map(h=>({...h,equipment:{weapon:null,armor:null}})),deep,[pack]));
@@ -344,12 +344,12 @@ test("a willing armed party approaches a visible non-aggressive pack together",(
 
 test("healthy first-floor novices can cooperate against one Ghoul without fake gear",()=>{
   const base=hero({level:1,role:"tank",equipment:{weapon:null,armor:null},
-    traits:{positive:"generous",neutral:"quiet",negative:"stubborn"}});
+    traits:["generous","quiet","stubborn"] as const});
   const tank={...base,health:heroProgression(base).maxHealth};
   const h={...tank,id:"healer",role:"healer" as const};
   const healer={...h,health:heroProgression(h).maxHealth};
   assert(!canSoloChallengeVisiblePack(tank,layout,monster));
   assert(canGroupChallengeVisiblePacks([tank,healer],layout,[monster]));
   assert(!canGroupChallengeVisiblePacks([tank,{...healer,health:1}],layout,[monster]));
-  assert(canSoloChallengeVisiblePack({...tank,traits:{...tank.traits,negative:"reckless"}},layout,monster));
+  assert(canSoloChallengeVisiblePack({...tank,traits:["generous","quiet","reckless"] as const},layout,monster));
 });

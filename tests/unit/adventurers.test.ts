@@ -33,7 +33,7 @@ test("Day 1 has ten persistent heroes, exactly three distinct shop visitors", ()
     hero.floor<=4 && hero.status==="exploring"));
   assert.equal(state.events.filter(event=>event.type==="shop-arrival").length,3);
   for(const hero of state.adventurers){
-    assert(hero.name && hero.role && hero.traits.negative);
+    assert(hero.name && hero.role && hero.traits.length<=3 && new Set(hero.traits).size===hero.traits.length);
     assert.equal(hero.health,hero.stats.maxHealth);
     assert.equal(hero.level,1);
     assert.equal(hero.xp,0);
@@ -111,7 +111,7 @@ test("strategic choices respond to actual HP, equipment, loot and map knowledge"
     steps:[{x:1,z:1,t:0,action:"enter",hp:hero.health}],
     encounters:[],outcome:"exploring",
   };
-  const unprepared:AdventurerState={...novice,traits:{...novice.traits,negative:"greedy"}};
+  const unprepared:AdventurerState={...novice,traits:["brave","quiet","greedy"] as const};
   assert.equal(chooseHeroDungeonDecision(unprepared,progress,replay).action,"ascend",
     "Known tiles alone cannot make an unarmed novice ready for deeper floors.");
   assert.equal(chooseHeroDungeonDecision(hero,progress,replay).action,"descend");

@@ -21,7 +21,7 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
     const roster=base.adventurers.map(hero=>{
       if([one.id,two.id,three.id].includes(hero.id))
         return {...hero,status:"exploring" as const,floor:1 as const,
-          traits:{...hero.traits,negative:"stubborn"},
+          traits:["brave","quiet","stubborn"] as const,
           ...(hero.id===three.id?{inventory:{...hero.inventory,
             finds:{"iron-ore":1,coal:2}}}:{})};
       if(hero.id===four.id)

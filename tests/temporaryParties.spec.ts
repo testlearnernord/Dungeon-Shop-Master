@@ -24,7 +24,7 @@ test("Temporary Party persists in committed events, roster and saved dungeon foo
       ...hero,role:"tank" as const,status:"exploring" as const,floor:1 as const,
       health:hero.stats.maxHealth,shopStayDays:0,
       equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
-      traits:{...hero.traits,negative:"stubborn"},
+      traits:["brave","quiet","stubborn"] as const,
     }));
     const world={resolvedFeatureIds:map.features.filter(f=>f.id!==site.id).map(f=>f.id),
       heroes:pair.map(hero=>({

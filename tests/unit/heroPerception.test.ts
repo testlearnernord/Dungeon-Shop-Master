@@ -23,7 +23,7 @@ function hero(id:string,x:number,z:number,
   visited:number[],partyMemberIds:string[]=[]):LiveFloorHero {
   return {id,name:id,role:"DPS",level:2,
     stats:{strength:6,agility:8,intellect:5,maxHealth:40},
-    traits:{positive:"careful",neutral:"quiet",negative:"stubborn"},
+    traits:["careful","quiet","stubborn"] as const,
     inventory:{bread:1,healing:0},equipment:{weapon:null,armor:null},
     x,z,visited,health:40,gold:5,partyMemberIds,
     partyId:partyMemberIds.length>1?"party:one":null,inCombat:false,

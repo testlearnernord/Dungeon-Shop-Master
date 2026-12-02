@@ -17,7 +17,7 @@ function party(floor:1|7=7):AdventurerState[]{
   return createGameState(SEED).adventurers.slice(0,3).map((hero,index)=>({
     ...hero,floor,status:"exploring" as const,
     role:(["tank","healer","DPS"] as const)[index],
-    traits:{...hero.traits,negative:"stubborn"},
+    traits:["brave","quiet","stubborn"] as const,
     equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
     inventory:{...hero.inventory,healing:2},
     health:hero.stats.maxHealth,
@@ -49,7 +49,7 @@ test("only willing physically co-located explorers autonomously join one party",
   assert.deepEqual(chooseCoLocatedDungeonParty(heroes[0],heroes,world,layout,
     new Set()).map(hero=>hero.id),heroes.map(hero=>hero.id));
   const noJoin={...heroes[2],
-    traits:{...heroes[2].traits,negative:"reckless"},
+    traits:["brave","quiet","reckless"] as const,
     role:"DPS" as const,health:heroes[2].stats.maxHealth};
   assert.deepEqual(chooseCoLocatedDungeonParty(heroes[0],
     [heroes[0],heroes[1],noJoin],world,layout,new Set())
@@ -250,7 +250,7 @@ test("boss rendezvous uses visible eligible peers only and never recruits an unp
 test("healthy novice cannot be dragged deeper by a prepared companion",()=>{
   const base=createGameState(SEED).adventurers;
   const leader={...base[0],floor:3 as const,status:"exploring" as const,
-    traits:{...base[0].traits,positive:"brave",negative:"stubborn"},
+    traits:["brave","quiet","stubborn"] as const,
     equipment:{weapon:base[0].role==="tank"?"Iron Sword":base[0].role==="DPS"?"Spear":"Staff",armor:"Leather Vest"}};
   const novice={...base[1],floor:3 as const,status:"exploring" as const,
     equipment:{weapon:null,armor:"Leather Vest"}};
@@ -275,7 +275,7 @@ test("co-located formation fills distinct roles rather than choosing two copies 
 test("unarmed first-floor reckless heroes recognize the need for companions",()=>{
   const layout=generateExpeditionLayout(SEED,1);
   const group=party(1).map(h=>({...h,equipment:{weapon:null,armor:null},
-    traits:{...h.traits,negative:"reckless" as const}}));
+    traits:["brave","quiet","reckless"] as const}));
   const world:SpatialDungeonWorld={resolvedFeatureIds:[],heroes:group.map(h=>({
     heroId:h.id,...layout.entrance,visited:[layout.entrance.z*layout.width+layout.entrance.x]}))};
   assert.equal(chooseCoLocatedDungeonParty(group[0],group,world,layout,new Set()).length,3);

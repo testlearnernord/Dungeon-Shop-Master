@@ -121,7 +121,7 @@ function activeFightFixture():GameStore {
   assert(hero,"Fixture needs an existing live explorer.");
   // This fixture tests combat persistence, not optional novice hunting.
   const armed={...hero,role:"tank" as const,equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
-    traits:{...hero.traits,positive:"brave" as const}};
+    traits:["brave","quiet","stubborn"] as const};
   const ready={...armed,health:heroProgression(armed).maxHealth};
   const positioned={...initial,adventurers:initial.adventurers.map(h=>h.id===hero.id?ready:
     {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
@@ -359,7 +359,7 @@ function livePartyFixture():{store:GameStore;ids:readonly string[]} {
   const adventurers=base.adventurers.map(h=>ids.includes(h.id)?{
     ...h,floor:1 as const,status:"exploring" as const,
     health:h.stats.maxHealth,role: h.id===ids[0]?"healer" as const:"tank" as const,
-    traits:{...h.traits,negative:"stubborn"},
+    traits:["brave","quiet","stubborn"] as const,
     inventory:{...h.inventory},
   }:h.status==="exploring"?{...h,floor:4 as const}:h);
   const entrance=layout.entrance.z*layout.width+layout.entrance.x;
@@ -588,7 +588,7 @@ test("deep prepared expeditions carry more salvage but real resupply still wins"
   const hero={...source,level:5,xp:400,floor:5 as const,status:"exploring" as const,
     equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
     health:heroProgression({...source,level:5}).maxHealth,
-    traits:{...source.traits,positive:"brave",negative:"stubborn"},
+    traits:["brave","quiet","stubborn"] as const,
     inventory:{bread:2,healing:1,finds:{"iron-ore":4}}};
   const layout=generateExpeditionLayout(7351,5);
   const progress={heroId:hero.id,...layout.entrance,
@@ -612,8 +612,8 @@ test("deep prepared expeditions carry more salvage but real resupply still wins"
       undefined,undefined,false,3).action,"shop");
   }
   assert.equal(salvageReturnThreshold({...hero,floor:1}),4);
-  assert.equal(salvageReturnThreshold({...hero,traits:{...hero.traits,positive:"careful"}}),6);
-  assert.equal(salvageReturnThreshold({...hero,traits:{...hero.traits,negative:"reckless"}}),10);
+  assert.equal(salvageReturnThreshold({...hero,traits:["careful","quiet","stubborn"] as const}),6);
+  assert.equal(salvageReturnThreshold({...hero,traits:["brave","quiet","reckless"] as const}),10);
 });
 
 test("two real eligible Floor-9 explorers rendezvous, form a party and commit a physical descent",()=>{
@@ -624,7 +624,7 @@ test("two real eligible Floor-9 explorers rendezvous, form a party and commit a 
   const known=layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i]);
   const ready=base.adventurers.slice(0,2).map(h=>({...h,
     floor:9 as const,status:"exploring" as const,level:7,xp:600,
-    traits:{...h.traits,positive:"brave",negative:"reckless"},
+    traits:["brave","quiet","reckless"] as const,
     equipment:{weapon:h.role==="tank"?"Iron Sword":h.role==="DPS"?"Spear":"Staff",armor:"Leather Vest"},
     health:heroProgression({...h,level:7}).maxHealth,gold:30}));
   ready.sort((a,b)=>a.id.localeCompare(b.id));
@@ -667,7 +667,7 @@ test("full health without a real class weapon is not a permit to risk deep floor
   const known=layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i]);
   const hero={...original,floor:3 as const,status:"exploring" as const,
     equipment:{weapon:null,armor:null},health:heroProgression(original).maxHealth,
-    traits:{...original.traits,positive:"brave",negative:"stubborn"},
+    traits:["brave","quiet","stubborn"] as const,
     gold:2};
   const progress={heroId:hero.id,...layout.entrance,visited:known};
   const replay={version:1 as const,day:1,heroId:hero.id,floor:3 as const,
@@ -692,7 +692,7 @@ test("old unsold salvage does not cause a new return after every additional drop
   const hero={...source,level:5,xp:400,floor:5 as const,status:"exploring" as const,
     equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
     health:heroProgression({...source,level:5}).maxHealth,
-    traits:{...source.traits,positive:"brave",negative:"stubborn"},
+    traits:["brave","quiet","stubborn"] as const,
     inventory:{bread:2,healing:1,finds:{"iron-ore":9}}};
   const layout=generateExpeditionLayout(7351,5);
   const progress={heroId:hero.id,...layout.entrance,
@@ -713,7 +713,7 @@ test("ordinary depth risk reflects experience and merchant supplies without alte
   const novice={...source,level:1,xp:0,floor:3 as const,status:"exploring" as const,
     health:heroProgression({...source,level:1}).maxHealth,
     equipment:{weapon:"Spear",armor:null},
-    traits:{...source.traits,positive:"brave",negative:"stubborn"},
+    traits:["brave","quiet","stubborn"] as const,
     inventory:{...source.inventory,bread:0,healing:0}};
   assert(!canRiskOrdinaryDescent(novice));
   const supplied={...novice,equipment:{weapon:"Spear",armor:"Leather Vest"},
@@ -758,7 +758,7 @@ test("ordinary descent and destination risk agree at every intermediate floor bo
     const novice={...source,level:floor-1,xp:(floor-2)*100,
       floor,status:"exploring" as const,equipment:{weapon:"Spear",armor:null},
       inventory:{bread:0,healing:0,finds:{}},gold:0,
-      traits:{...source.traits,positive:"brave",negative:"stubborn"}};
+      traits:["brave","quiet","stubborn"] as const};
     const decide=(hero:typeof novice|Omit<typeof novice,"floor">&{floor:5|6|7|8})=>{
       const ready={...hero,health:heroProgression(hero).maxHealth};
       const layout=generateExpeditionLayout(7351,ready.floor);
@@ -786,7 +786,7 @@ test("a reckless unarmed novice can risk Floor 2 without immediately rejecting t
   const novice={...source,level:1,xp:0,floor:1 as const,status:"exploring" as const,
     equipment:{weapon:null,armor:null},inventory:{bread:0,healing:0,finds:{}},gold:0,
     health:heroProgression({...source,level:1}).maxHealth,
-    traits:{...source.traits,positive:"brave",negative:"reckless"}};
+    traits:["brave","quiet","reckless"] as const};
   assert(canRiskOrdinaryDescent(novice));
   const arrived={...novice,floor:2 as const};
   const layout=generateExpeditionLayout(7351,2);
@@ -847,7 +847,7 @@ test("real gear helps depth readiness without substituting for all deep-floor ex
   const young={...source,level:4,xp:300,floor:7 as const,status:"exploring" as const,
     equipment:{weapon:"Forged Spear",armor:"Ghoul Leather Vest"},
     inventory:{bread:2,healing:2},
-    traits:{...source.traits,positive:"brave",negative:"reckless"}};
+    traits:["brave","quiet","reckless"] as const};
   const ready={...young,health:heroProgression(young).maxHealth};
   assert(!canRiskOrdinaryDescent(ready),"Equipment alone does not justify Floor 8 at level 4");
   const veteran={...ready,level:6,xp:500,health:heroProgression({...ready,level:6}).maxHealth};
@@ -865,7 +865,7 @@ test("real gear helps depth readiness without substituting for all deep-floor ex
 test("an unprepared Floor-9 hero does not endlessly revisit for unchanged gold or knowledge",()=>{
   const source=createGameState(7351).adventurers.find(h=>h.role==="DPS")!;
   const hero={...source,floor:9 as const,status:"exploring" as const,
-    level:7,xp:600,gold:100,health:heroProgression({...source,level:7}).maxHealth,traits:{...source.traits,positive:"careful"},equipment:{weapon:"Forged Spear",armor:null}};
+    level:7,xp:600,gold:100,health:heroProgression({...source,level:7}).maxHealth,traits:["careful","quiet","stubborn"] as const,equipment:{weapon:"Forged Spear",armor:null}};
   const layout=generateExpeditionLayout(7351,9);
   const progress={heroId:hero.id,...layout.entrance,
     visited:layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i])};
@@ -941,7 +941,7 @@ test("a new encounter sharing an existing combat burst begins at age zero",()=>{
     const hero={...base.adventurers[i],role:"tank" as const,level:5,xp:400,
       floor,status:"exploring" as const,shopStayDays:0,offDutyUntilTick:null,
       equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
-      traits:{...base.adventurers[i].traits,positive:"brave",negative:"stubborn"}};
+      traits:["brave","quiet","stubborn"] as const};
     return {...hero,health:heroProgression(hero).maxHealth};
   });
   const dungeonWorlds=explorers.map((hero,i)=>{
@@ -1012,7 +1012,7 @@ test("a new encounter sharing an existing combat burst begins at age zero",()=>{
 test("boss willingness responds to actual class gear, supplies, experience, injuries and personality",()=>{
   const original=createGameState(7351).adventurers.find(h=>h.role==="DPS")!;
   const veteran={...original,floor:9 as const,status:"exploring" as const,
-    level:6,xp:500,traits:{...original.traits,positive:"generous" as const,negative:"stubborn" as const},
+    level:6,xp:500,traits:["generous","quiet","stubborn"] as const,
     equipment:{weapon:"Spear",armor:"Leather Vest"},
     inventory:{...original.inventory,bread:0,healing:0}};
   const ready={...veteran,health:heroProgression(veteran).maxHealth};
@@ -1023,8 +1023,8 @@ test("boss willingness responds to actual class gear, supplies, experience, inju
   assert(!isBossExpeditionCandidate({...forged,health:Math.floor(forged.health*.60)}));
   assert(!isBossExpeditionCandidate({...forged,level:2,xp:100,health:heroProgression({...forged,level:2}).maxHealth}));
   assert(!isBossExpeditionCandidate({...forged,equipment:{...forged.equipment,weapon:"Staff"}}));
-  assert(!isBossExpeditionCandidate({...forged,traits:{...forged.traits,positive:"careful"}}));
-  const bold={...ready,traits:{...ready.traits,negative:"reckless" as const}};
+  assert(!isBossExpeditionCandidate({...forged,traits:["careful","quiet","stubborn"] as const}));
+  const bold={...ready,traits:["generous","quiet","reckless"] as const};
   assert(isBossExpeditionCandidate(bold),"Risk tolerance changes willingness, not motor stats");
 });
 test("physical boss staircase rejects a stale descent after a member loses readiness",()=>{
@@ -1058,7 +1058,7 @@ test("veterans deliberately seek affordable class upgrades after real expedition
   const veteran={...source,level:5,xp:400,floor:5 as const,status:"exploring" as const,
     equipment:{weapon:"Spear",armor:"Leather Vest"},gold:25,
     inventory:{...source.inventory,bread:1,healing:1,finds:{}},
-    traits:{...source.traits,positive:"generous" as const,negative:"stubborn" as const},
+    traits:["generous","quiet","stubborn"] as const,
     lastShopExitTick:100};
   const hero={...veteran,health:heroProgression(veteran).maxHealth};
   const layout=generateExpeditionLayout(7351,5);
@@ -1146,7 +1146,7 @@ test("a voluntary upper-floor withdrawal survives reload without instant stair p
   const source=base.adventurers.find(h=>h.role==="tank")!;
   const hero={...source,level:3,xp:200,floor:3 as const,status:"exploring" as const,
     equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
-    traits:{...source.traits,positive:"brave",negative:"stubborn"},gold:0,
+    traits:["brave","quiet","stubborn"] as const,gold:0,
     inventory:{bread:0,healing:0}};
   const ready={...hero,health:heroProgression(hero).maxHealth};
   const lower=generateExpeditionLayout(seed,3),upper=generateExpeditionLayout(seed,2);
@@ -1200,7 +1200,7 @@ test("real improvements can reopen a depth decision; elapsed time alone never ve
   const hero={...source,level:3,xp:200,floor:2 as const,status:"exploring" as const,
     health:heroProgression({...source,level:3}).maxHealth-2,
     equipment:{weapon:"Iron Sword",armor:"Leather Vest"},gold:0,
-    traits:{...source.traits,positive:"brave",negative:"stubborn"},
+    traits:["brave","quiet","stubborn"] as const,
     inventory:{bread:0,healing:0}};
   const layout=generateExpeditionLayout(7351,2);
   const progress={heroId:hero.id,...dungeonDownStair(layout),
@@ -1350,7 +1350,7 @@ test("wounded armed reckless resident on exhausted floor uses owned treatment ra
   const source=base.adventurers.find(h=>h.role==="tank")!;
   const original={...source,floor:1 as const,status:"exploring" as const,level:1,xp:44,
     equipment:{weapon:"T1 Sword & Shield",armor:null},gold:25,
-    traits:{positive:"generous",neutral:"talkative",negative:"reckless"},
+    traits:["generous","talkative","reckless"] as const,
     inventory:{bread:0,healing:2}};
   const maxHealth=heroProgression(original).maxHealth;
   const hero={...original,health:Math.ceil(.414*maxHealth)};

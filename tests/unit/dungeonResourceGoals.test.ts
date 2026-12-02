@@ -22,7 +22,7 @@ test("greedy heroes actively target adjacent live chests without omniscience",()
   const original=createGameState(seed).adventurers[0];
   const hero={...original,status:"exploring" as const,floor:1 as const,
     health:original.stats.maxHealth,
-    traits:{...original.traits,negative:"greedy"}};
+    traits:["brave","quiet","greedy"] as const};
   assert.equal(selectKnownResourceSite(layout,progress,world,"treasure")?.id,
     chest.id);
   assert.equal(selectKnownResourceSite(layout,hidden,world,"treasure"),null,
