@@ -157,7 +157,9 @@ export function advanceDungeonMonsterWorld(
   reservedSiteIds:ReadonlySet<string>=new Set(),
 ):SpatialDungeonWorld {
   if(layout.floor<1||layout.floor>9)return world;
-  const refreshed=refreshDungeonSites(world,layout,day);
+  // Saved per-floor knowledge is not a physical occupant. Use the same
+  // actual living positions supplied to the monster motor.
+  const refreshed=refreshDungeonSites({...world,heroes:occupiedHeroes},layout,day,tick);
   const resolved=new Set(refreshed.resolvedFeatureIds);
   const previous=new Map((world.monsters??[]).map(monster=>[monster.id,monster]));
   const active=layout.features.filter(feature=>

@@ -10,12 +10,13 @@ import type {AdventurerState} from "./adventurers.ts";
 import {generateAdventurer,useHealingSupplies} from "./adventurers.ts";
 import {heroProgression,settleHeroExperience} from "./heroProgression.ts";
 import {generateExpeditionLayout,dungeonDownStair,type DungeonPoint} from "./dungeonLayout.ts";
+import {hasDungeonLineOfSight} from "./heroPerception.ts";
 import {dungeonSiteGeneration} from "./dungeonRegeneration.ts";
 import {claimSurveyorPlan} from "./dungeonDiscovery.ts";
 import {recordFallenHeroes,recoverFallenAt,REMAINS_LOOT_TICKS} from "./fallenHeroes.ts";
 import {chooseLiveHeroDungeonDecision,selectKnownResourceSite,carriedDungeonFindCount,
   salvageReturnThreshold,isBossExpeditionCandidate,isBossExpeditionParty,
-  needsHealthResupply,unresolvedRecoveryPlan,canRiskOrdinaryDescent,
+  needsHealthResupply,needsExpeditionRecovery,unresolvedRecoveryPlan,canRiskOrdinaryDescent,
   ordinaryExpeditionReadiness,awaitingDepthReassessment,type DepthWithdrawal,
   type HeroDungeonDecision,type DungeonDecisionReason} from "./dungeonDecisions.ts";
 import {choosePersistentDungeonParty,chooseBossRendezvous,negotiatePartyFloorDecisions,
@@ -636,12 +637,28 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       directed??rally??resourceTarget??undefined,!!homeward,supportRoster,supportRequests):null;
     const tactical=threat?threat.step:remembered?remembered.step:rendezvous?.step;
     let result=advanceSpatialDungeonPartyStep(readyGroup,world,state.seed,day,occupied,
-      {deferCombat:true,deferReturn:true,returnToEntrance:!!homeward,
+      {worldTick:tick,deferCombat:true,deferReturn:true,returnToEntrance:!!homeward,
         ...(target?{routeToKnownTarget:target}:{}),
         ...(resourceTarget&&!seeking?{routeToResource:resourceTarget}:{}),
         ...(tactical?{tacticalStep:tactical}:{}),
         ...((waiting||threat&&!threat.step||remembered&&!remembered.step)&&!tactical?{waitForCompanion:true}:{}),
         blockedCombatSites:blocked});
+    // Real recovery action during an otherwise exhausted, safe map step.
+    // No combat, pursuit, rendezvous, stair or homeward movement is stolen.
+    // At most one owned dose per hero per existing movement opportunity.
+    if(!result.pendingCombat&&!homeward&&!target&&!resourceTarget&&!tactical&&
+      !threat&&!remembered&&!waiting&&
+      result.ticks.every(t=>t.replay.outcome==="completed")){
+      result={...result,ticks:result.ticks.map(t=>{
+        const h=t.adventurer;
+        const at=result.world.heroes.find(p=>p.heroId===h.id);
+        if(!at||h.health<=0||!needsExpeditionRecovery(h)||
+          result.world.monsters?.some(m=>hasDungeonLineOfSight(layout,at,m)))return t;
+        const healed=useHealingSupplies(h,day,tick);
+        activities.push(...healed.events);
+        return {...t,adventurer:healed.adventurer};
+      })};
+    }
     if(diagnostic){
       const next=result.world.heroes.find(p=>p.heroId===hero.id);
       const visitedAfter=next?.visited.length??known.visited.length;
@@ -1148,7 +1165,7 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
     if(combat.outcome==="retreat"&&!retreatDestination)
       throw new RangeError("LIVE retreat ended without an open map exit.");
     const settled=settleSpatialDungeonCombat(party,world,state.day,
-      fight.encounter,combat,replay,fight.arrivals,state.seed,retreatDestination??undefined);
+      fight.encounter,combat,replay,fight.arrivals,state.seed,retreatDestination??undefined,state.worldClock.tick);
     dungeonWorlds=setDungeonWorld(dungeonWorlds,floor,settled.world);
     fallenHeroes=recordFallenHeroes(fallenHeroes,settled,state.day);
     if(fight.heroIds.length>=2) {

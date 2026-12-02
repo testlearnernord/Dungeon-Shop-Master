@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { generateDungeonLayout, dungeonNeighbors } from "../../src/game/dungeonLayout.ts";
 import {
-  dungeonSiteCooldown, dungeonGenerationSeed, refreshDungeonSites,
+  dungeonSiteCooldown,dungeonSiteCooldownTicks, dungeonGenerationSeed, refreshDungeonSites,
   resolveDungeonSite, type DungeonSiteCycle,
 } from "../../src/game/dungeonRegeneration.ts";
 import { createGameState } from "../../src/game/gameState.ts";
@@ -147,4 +147,20 @@ test("renewed monster and chest really re-enter the existing recorded Floor 7 ex
       assert(first.gainedLoot>0);
     }
   }
+});
+
+
+test("new LIVE site generation renews on elapsed ticks, not midnight",()=>{
+  const ghoul=map.features.find(s=>s.kind==="monster")!;
+  const cleared=28000,cooldown=dungeonSiteCooldownTicks(map,ghoul);
+  const world={resolvedFeatureIds:[ghoul.id],heroes:[],
+    siteCycles:resolveDungeonSite([],ghoul.id,1,cleared)};
+  assert.equal(world.siteCycles[0].resolvedTick,cleared);
+  assert.deepEqual(refreshDungeonSites(world,map,2,28800).resolvedFeatureIds,[ghoul.id]);
+  assert.deepEqual(refreshDungeonSites(world,map,2,cleared+cooldown-1).resolvedFeatureIds,[ghoul.id]);
+  assert.deepEqual(refreshDungeonSites({...world,heroes:[ghoul]},map,2,cleared+cooldown).resolvedFeatureIds,[ghoul.id]);
+  const renewed=refreshDungeonSites(world,map,2,cleared+cooldown);
+  assert.deepEqual(renewed.siteCycles,[{id:ghoul.id,cycle:1,resolvedDay:null}]);
+  assert.deepEqual(renewed.resolvedFeatureIds,[]);
+  assert.deepEqual(refreshDungeonSites(JSON.parse(JSON.stringify(world)),map,2,cleared+cooldown),renewed);
 });
