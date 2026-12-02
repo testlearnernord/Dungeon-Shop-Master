@@ -6,22 +6,14 @@ import {loadAssetContainerAsync} from "@babylonjs/core/Loading/sceneLoader";
 import type {AssetContainer} from "@babylonjs/core/assetContainer";
 import "@babylonjs/loaders/glTF/2.0";
 import {createDungeonGhoulVisual,type GhoulVisual} from "./dungeonGhoulVisual.ts";
+import {sampleTettelMotion,TETTEL_CLIP_INDICES,TETTEL_IDLE_SAFE_SECONDS,type TettelPhase} from "./tettelMotion.ts";
 
 /** Target: a shorter worker than the 1.95m dungeon Ghoul. */
 export const TETTEL_VISUAL_HEIGHT=1.65;
-/** The first 0.6s of the minimal idle are free of hand/head contact.
- * Later frames raise both hands near the face or let them hit clothing. */
-export const TETTEL_IDLE_SAFE_SECONDS=.6;
-
-export const TETTEL_CLIP_INDICES={
-  idle_quirky:9, idle_minimal:1, walk_quirky:6,
-  pickup_restock_combo:0, greet_customer:7,
-} as const;
-export type TettelPhase="idle"|"move";
 export interface TettelVisual {
   readonly root:TransformNode;
   readonly ready:Promise<boolean>;
-  animate(phase:TettelPhase,time:number):void;
+  animate(phase:TettelPhase,time:number,walkDistanceMetres?:number):void;
   dispose():void;
 }
 
@@ -39,11 +31,14 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   let fallback:GhoulVisual|null=null;
   let disposed=false;
   scene.onDisposeObservable.addOnce(()=>{disposed=true;});
-  const animate=(phase:TettelPhase,time:number)=>{
+  const animate=(phase:TettelPhase,time:number,walkDistanceMetres=0)=>{
     if(disposed)return;
-    if(fallback){fallback.animate(phase,time);return;}
-    const name=phase==="move"?"walk_quirky":"idle_minimal";
-    const next=clips[TETTEL_CLIP_INDICES[name]];
+    if(fallback){
+      fallback.animate(phase==="move"?"move":"idle",time);
+      return;
+    }
+    const sample=sampleTettelMotion(phase,time,walkDistanceMetres);
+    const next=clips[TETTEL_CLIP_INDICES[sample.clip]];
     if(!next)return;
     if(active!==next){
       active?.stop();
@@ -51,14 +46,12 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       next.start(false);
       next.pause();
     }
-    const seconds=phase==="move"?3.958:TETTEL_IDLE_SAFE_SECONDS;
-    const clipLength=phase==="move"?3.958:4.958;
-    const t=Number.isFinite(time)?time:0;
-    const progress=(((t%seconds)+seconds)%seconds)/clipLength;
-    next.goToFrame(next.from+(next.to-next.from)*progress);
-    root.metadata.animationClip=name;
+    next.goToFrame(next.from+(next.to-next.from)*sample.progress);
+    root.metadata.animationClip=sample.clip;
     root.metadata.animationPhase=phase;
-    root.metadata.animationProgress=progress;
+    root.metadata.animationProgress=sample.progress;
+    root.metadata.workGesture=sample.workGesture;
+    root.metadata.walkDistanceMetres=walkDistanceMetres;
   };
   const ready=(async():Promise<boolean>=>{
     let staged:AssetContainer|null=null;
@@ -100,7 +93,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       for(const group of clips){
         group.stop();
         group.enableBlending=true;
-        group.blendingSpeed=.09;
+        group.blendingSpeed=.045;
       }
       container=staged;
       root.metadata.tripoStatus="ready";
@@ -110,6 +103,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       root.metadata.geometryCount=1;
       root.metadata.visualHeight=TETTEL_VISUAL_HEIGHT;
       root.metadata.idleSampleWindowSeconds=TETTEL_IDLE_SAFE_SECONDS;
+      root.metadata.animationCadence="distance-locked-walk-smooth-idle";
       root.metadata.authoredMeshHeight=height;
       root.metadata.scaleFactor=scale;
       return true;
