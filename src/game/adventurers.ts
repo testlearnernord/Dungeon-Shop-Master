@@ -1,4 +1,5 @@
 import { SeededRandom } from "./random.ts";
+import {generateHeroTraits,type TraitId} from "./traitCatalog.ts";
 import { ECONOMY, ITEMS,type ItemId } from "./economy.ts";
 import {heroProgression} from "./heroProgression.ts";
 import {HERO_FIRST_NAMES} from "./heroIdentity.ts";
@@ -18,11 +19,7 @@ export interface AdventurerState {
     readonly intellect: number;
     readonly maxHealth: number;
   };
-  readonly traits: {
-    readonly positive: string;
-    readonly neutral: string;
-    readonly negative: string;
-  };
+  readonly traits: readonly TraitId[];
   readonly level: number;
   readonly xp: number;
   readonly health: number;
@@ -66,11 +63,7 @@ export function generateAdventurer(serial: number, rngState: number): { adventur
       intellect: 5 + random.int(6),
       maxHealth,
     },
-    traits: {
-      positive: ["brave", "careful", "generous"][random.int(3)],
-      neutral: ["quiet", "curious", "talkative"][random.int(3)],
-      negative: ["reckless", "greedy", "stubborn"][random.int(3)],
-    },
+    traits: generateHeroTraits(random),
     level: 1,
     xp: 0,
     health: maxHealth,

@@ -27,7 +27,7 @@ import {createEmployees,type EmployeeState} from "./employees.ts";
 export type { AdventurerState } from "./adventurers.ts";
 import type {SurveyorPlan} from "./dungeonDiscovery.ts";
 import type {FallenHero} from "./fallenHeroes.ts";
-export const SIMULATION_VERSION = 54;
+export const SIMULATION_VERSION = 55;
 
 export interface ShopEconomyState {
   readonly balance: number;

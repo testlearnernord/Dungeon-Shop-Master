@@ -4,6 +4,7 @@ import {heroPortraitIndex} from "./game/heroIdentity.ts";
 import {ITEMS} from "./game/economy.ts";
 import {GEAR_BY_ITEM,displayEquipment} from "./game/gearCatalog.ts";
 import {heroXpProgress,type HeroCardView} from "./game/heroCardView.ts";
+import {TRAIT_CATALOG,traitAssetPath,traitDescription,type TraitId} from "./game/traitCatalog.ts";
 
 export type HeroCardVariant="mini"|"expanded"|"combat";
 const make=<K extends keyof HTMLElementTagNameMap>(
@@ -41,6 +42,34 @@ export function renderHeroPortrait(hero:Pick<HeroCardView,"id"|"name">):HTMLElem
     "assets/hero-portraits.webp')";
   Object.assign(node.style,portraitCssFrame(index));
   return node;
+}
+/** Shared asset path, category and truthful description across every surface.
+ * Unknown historical traits are distinct from a genuinely traitless hero. */
+export function renderHeroTraitStrip(traits:readonly TraitId[],compact=false):HTMLElement{
+  const row=make("div","hero-trait-strip"+(compact?" hero-trait-strip--compact":""));
+  row.setAttribute("aria-label",traits.length?"Personality traits":"No personality traits");
+  for(const id of traits){
+    const definition=TRAIT_CATALOG[id],title=traitDescription(id);
+    const chip=make("span","hero-trait");
+    chip.dataset.traitId=id;chip.dataset.category=definition.category;
+    chip.dataset.effect=definition.effect;
+    chip.title=title;chip.setAttribute("aria-label",title);
+    chip.setAttribute("role","img");
+    const sprite=make("img","hero-trait-sprite");
+    sprite.src=import.meta.env.BASE_URL+traitAssetPath(id);
+    sprite.alt="";sprite.width=compact?22:34;sprite.height=compact?22:34;
+    sprite.draggable=false;
+    chip.append(sprite);
+    if(!compact){
+      chip.tabIndex=0;
+      chip.append(make("span","hero-trait-name",definition.name));
+      const tooltip=make("span","hero-trait-tooltip",title);
+      tooltip.setAttribute("aria-hidden","true");chip.append(tooltip);
+    }
+    row.append(chip);
+  }
+  if(!traits.length&&!compact)row.append(make("small","hero-card-unknown","No personality traits"));
+  return row;
 }
 function identity(hero:HeroCardView):HTMLElement{
   const row=make("header","hero-card-identity");
@@ -237,22 +266,19 @@ export function renderHeroCard(
       text==="hurt"?"warning":"swords",text),
       make("strong","hero-card-phase-value",text.toUpperCase()));
     root.append(phase,combat(hero),equipment(hero,true));
+    if(hero.traits?.length)root.append(renderHeroTraitStrip(hero.traits,true));
     return root;
   }
   root.append(vitals(hero));
   if(variant==="mini"){
     root.append(equipment(hero,true));
+    if(hero.traits?.length)root.append(renderHeroTraitStrip(hero.traits,true));
     return root;
   }
   root.append(equipment(hero),stats(hero),situation(hero),inventory(hero));
-  if(hero.traits){
+  if(hero.traits!==null){
     const traits=make("section","hero-card-traits");
-    traits.append(label("TRAITS"));
-    for(const trait of [hero.traits.positive,hero.traits.neutral,
-      hero.traits.negative]){
-      const chip=make("span","hero-card-chip",trait);
-      traits.append(chip);
-    }
+    traits.append(label("TRAITS"),renderHeroTraitStrip(hero.traits));
     root.append(traits);
   }
   root.append(actions(hero));

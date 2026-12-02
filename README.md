@@ -6,7 +6,7 @@ A first-person dark-fantasy shopkeeping game about **Galvik**, a cursed merchant
 
 ## Current Alpha
 
-Current contract: V.005 ALPHA, strict campaign schema v54 (npm version and display label are independent). The Living Dungeon, physical shop, cellar, forge, Tettel, discovery and remains recovery are implemented. The room-first generator has connected chambers and alternate routes; all observers share the same geometry. Current-format Save/Load must be deterministic; no migration from v53 or earlier. Automated verification does not imply manual balance, visuals or audio acceptance. See [Roadmap](docs/ROADMAP.md) for active priorities.
+Current contract: V.005 ALPHA, strict campaign schema v55 (npm version and display label are independent). The Living Dungeon, physical shop, cellar, forge, Tettel, discovery and remains recovery are implemented. The room-first generator has connected chambers and alternate routes; all observers share the same geometry. Current-format Save/Load must be deterministic; no migration from v54 or earlier. Automated verification does not imply manual balance, visuals or audio acceptance. See [Roadmap](docs/ROADMAP.md) for active priorities. [Hero Traits](docs/HERO_TRAITS.md) documents variable personalities and their shared sprite catalog.
 
 | Area | Implemented |
 | --- | --- |
@@ -85,7 +85,7 @@ Current source and tests outrank old prose. Historical reports are not implement
 
 ### Recovered Goods Chest
 
-The fixed chest reads **SELL LOOT HERE**. E or left-click toggles the actual hinged lid and saved intake state. Customers with affordable Iron Ore, Coal or Ghoul Leather visit the chest before shopping. Gold transfers through the existing buyback authority, and materials go directly into the workshop reserve. The campaign-unique Surveyor's Plan can also be purchased at the dock for 12 gold; carried used equipment requires Galvik's explicit acceptance (half its regular sale price, rounded down). Other finds remain owned. The former offers menu is a read-only Buyback log. No overdraft or fake income. A fresh v54 campaign is required.
+The fixed chest reads **SELL LOOT HERE**. E or left-click toggles the actual hinged lid and saved intake state. Customers with affordable Iron Ore, Coal or Ghoul Leather visit the chest before shopping. Gold transfers through the existing buyback authority, and materials go directly into the workshop reserve. The campaign-unique Surveyor's Plan can also be purchased at the dock for 12 gold; carried used equipment requires Galvik's explicit acceptance (half its regular sale price, rounded down). Other finds remain owned. The former offers menu is a read-only Buyback log. No overdraft or fake income. A fresh v55 campaign is required.
 
 ### Dungeon autonomy
 
@@ -93,11 +93,11 @@ Hero and party tiles commit every 2.5 unpaused seconds, monsters no faster than 
 
 ### Employee Management V0.001 A–E
 
-Tettel, Galvik's peaceful Ghoul assistant, starts in the cellar. Open Employees (J) to assign priorities 1–9 or Off. He uses physical routes and existing world ticks to reach real work opportunities. All priorities begin disabled. Open the portrait passage to permit travel between cellar and shop. With Restocking enabled he reserves shared bag stock, collects it at the cellar chest, physically walks to assigned shelves and uses the existing shelf transfer. With Cashier enabled he serves the real front customer at the staff dock through the same register as Galvik, never earning tips. Galvik's open register session has priority. With Charity enabled he walks to a real waiting petitioner and grants an eligible in-stock item as existing full-price credit; Galvik's open conversation takes precedence. A fresh v54 campaign is required. See [Employee Foundation](docs/EMPLOYEE_FOUNDATION.md).
+Tettel, Galvik's peaceful Ghoul assistant, starts in the cellar. Open Employees (J) to assign priorities 1–9 or Off. He uses physical routes and existing world ticks to reach real work opportunities. All priorities begin disabled. Open the portrait passage to permit travel between cellar and shop. With Restocking enabled he reserves shared bag stock, collects it at the cellar chest, physically walks to assigned shelves and uses the existing shelf transfer. With Cashier enabled he serves the real front customer at the staff dock through the same register as Galvik, never earning tips. Galvik's open register session has priority. With Charity enabled he walks to a real waiting petitioner and grants an eligible in-stock item as existing full-price credit; Galvik's open conversation takes precedence. A fresh v55 campaign is required. See [Employee Foundation](docs/EMPLOYEE_FOUNDATION.md).
 
 ### Debt repayment
 
-Living debtors automatically offer a partial or full principal payment after a real staffed checkout, retaining a provisional 14g supply reserve after basket and optional tip. Actual payments appear separately from merchandise sales in the register, nightly ledger and Book of Debts, including settled accounts. No passive collection or claims on dead heroes. Alpha v54 requires a fresh campaign.
+Living debtors automatically offer a partial or full principal payment after a real staffed checkout, retaining a provisional 14g supply reserve after basket and optional tip. Actual payments appear separately from merchandise sales in the register, nightly ledger and Book of Debts, including settled accounts. No passive collection or claims on dead heroes. Alpha v55 requires a fresh campaign.
 
 ### Continuous rest
 

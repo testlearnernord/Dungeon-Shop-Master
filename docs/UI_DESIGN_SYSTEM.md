@@ -83,7 +83,7 @@ The magical wall board is an operational LIVE glance, not a second archive or an
 
 The E/R roster keeps the shared Hero Card renderer. Expanded entries span the full row rather than stretching the adjacent card; the summary becomes a collapse control instead of duplicating the expanded identity. Empty slots use role-appropriate muted art and explicit names. All current heroes share the same information policy. The roster is read-only with respect to expedition willingness; the former merchant permission controls are removed. Current facts do not grant hero AI omniscience; historical footage and event signals remain authentic and separate. No campaign writes from presentation except existing explicit merchant actions.
 
-The nightly book has accounting, receipts and the missed World Echoes folio, not a second hero roster. Alpha v54 only, no save migration. See [LIVE_BOARD_LEDGER_AUDIT.md](LIVE_BOARD_LEDGER_AUDIT.md).
+The nightly book has accounting, receipts and the missed World Echoes folio, not a second hero roster. Alpha v55 only, no save migration. See [LIVE_BOARD_LEDGER_AUDIT.md](LIVE_BOARD_LEDGER_AUDIT.md).
 
 - **One portal visual and service contract:** current normal customer arrivals
   and exits share one cursed doorway in the physical shop. Retained
@@ -251,3 +251,7 @@ In the shared 3D combat HUD, recorded successful heal cues now identify actual H
 ## LIVE dungeon owner playtest #445 (candidate, visual acceptance open)
 
 Use a compact row of styled numbered floor buttons and the existing grouped hero portraits as the visible selectors. Whole floor is an explicit neutral camera button. The internal selected-floor value remains shared with Galvik's Table and archive return. Remove the duplicate LIVE party rail and unreferenced symbol legend; retain recorded companion identities for historical/legacy footage. Actual active counts appear in a compact footer with the existing interface icon atlas and accessible labels. A separate noninteractive north-up minimap SVG projects the spectator camera's ground footprint; it is not hero LOS, gameplay state or a minimap click target. Hidden knowledge remains governed by the existing personal-fog projection. Existing encounter, replay, combat and keyboard controls remain available. No actual browser visual acceptance claimed before focused verification.
+
+## Shared personality sprites (Trait 2.0)
+
+Use the owner-supplied nine 256px transparent PNGs under `public/assets/traits/`. Positive green, neutral gray, negative red. The canonical catalog supplies the paths, accessible names, categories and real-effect descriptions. `renderHeroTraitStrip` is reused for compact/expanded/combat hero cards and LIVE portrait buttons. The physical board draws the same files on its existing canvas. Expanded cards identify a genuine empty list as “No personality traits”; unrecorded traits remain absent. Native titles and keyboard-focus descriptions are presentation only. Historical expedition cards may display captured traits, never a later roster lookup. No new gameplay or hidden-knowledge authority. See [Hero Traits](HERO_TRAITS.md).

@@ -21,7 +21,7 @@ function heroes():AdventurerState[]{
     ...hero,status:"exploring" as const,floor:1 as const,
     role:(["tank","healer","DPS"] as const)[index],
     equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
-    traits:{positive:"brave",neutral:"quiet",negative:"stubborn"},
+    traits:["brave","quiet","stubborn"] as const,
     health:hero.stats.maxHealth,
   }));
 }
@@ -38,7 +38,10 @@ function negotiate(
 }
 
 test("voluntary companions choose safe descent over solo gear testing",()=>{
-  const group=heroes().slice(0,2);
+  // The healer must own a class weapon; a sword is not usable healer gear.
+  const group=heroes().slice(0,2).map(h=>({
+    ...h,equipment:{...h.equipment,weapon:h.role==="healer"?"Staff":"Iron Sword"},
+  }));
   const intentions=[decision("progress","descend"),decision("test-gear","stay")];
   assert.deepEqual(negotiate(group,intentions),[
     decision("progress","descend"),decision("test-gear","descend"),
@@ -51,13 +54,13 @@ test("voluntary companions choose safe descent over solo gear testing",()=>{
 test("risk vetoes descent; patient heroes may wait but never heal for free",()=>{
   const [first,second]=heroes();
   const injured={...second,health:Math.round(second.stats.maxHealth*0.68)};
-  const patient={...first,traits:{...first.traits,positive:"generous"}};
+  const patient={...first,traits:["generous","quiet","stubborn"] as const};
   const go=decision("progress","descend");
   const wait=decision("caution","stay");
   assert.deepEqual(negotiate([patient,injured],[go,wait]),[
     decision("progress","stay"),wait,
   ],"Generous explorers can wait for an injured companion");
-  const impatient={...patient,traits:{...patient.traits,negative:"reckless"}};
+  const impatient={...patient,traits:["generous","quiet","reckless"] as const};
   assert.deepEqual(negotiate([impatient,injured],[go,wait]),[go,wait],
     "No party leader forces a reckless adventurer to delay");
   const noSupplies={...injured,equipment:{weapon:null,armor:null}};

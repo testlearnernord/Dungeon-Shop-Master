@@ -64,7 +64,7 @@ function preparedDay(){
   const two=base.adventurers.slice(0,2).map(hero=>({
     ...hero,role:"tank" as const,status:"exploring" as const,floor:1 as const,shopStayDays:0,
     health:hero.stats.maxHealth,
-    traits:{...hero.traits,negative:"stubborn"},
+    traits:["brave","quiet","stubborn"] as const,
     equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
   }));
   const world={

@@ -62,7 +62,7 @@ test("request deadline survives midnight and expires once on its original schedu
 });
 test("previous alpha visit semantics cannot be silently loaded",()=>{
   const old=structuredClone(createSave(createStockedShopState(7351))) as any;
-  assert.equal(SIMULATION_VERSION,54);
-  old.simulationVersion=53;old.payload.simulationVersion=53;
+  assert.equal(SIMULATION_VERSION,55);
+  old.simulationVersion=54;old.payload.simulationVersion=54;
   assert.throws(()=>parseSave(JSON.stringify(old)),/incompatible/);
 });

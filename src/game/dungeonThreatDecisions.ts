@@ -82,9 +82,9 @@ export function canSoloChallengeVisiblePack(
 ):boolean{
   const gear=equipmentEffects(hero.role,hero.equipment);
   const hp=hero.health/heroProgression(hero).maxHealth;
-  const careful=hero.traits.positive==="careful";
-  const reckless=hero.traits.negative==="reckless";
-  const brave=hero.traits.positive==="brave";
+  const careful=hero.traits.includes("careful");
+  const reckless=hero.traits.includes("reckless");
+  const brave=hero.traits.includes("brave");
   const source={x:monster.homeX,z:monster.homeZ};
   const pack=monster.packHp?.filter(hp=>hp>0).length??observedGhoulPackSize(layout,source,monster.siteCycle);
   const elite=isEliteGhoulSite(layout,source,monster.siteCycle);
@@ -135,9 +135,9 @@ export function canGroupChallengeVisiblePacks(
     const hp=hero.health/heroProgression(hero).maxHealth;
     const weapon=gearFromName(gear.weapon)?.tier??0;
     const armor=gearFromName(gear.vest)?.tier??0;
-    const careful=hero.traits.positive==="careful";
-    const bias=careful?-.25:(hero.traits.positive==="brave"?.15:0)+
-      (hero.traits.negative==="reckless"?.30:0);
+    const careful=hero.traits.includes("careful");
+    const bias=careful?-.25:(hero.traits.includes("brave")?.15:0)+
+      (hero.traits.includes("reckless")?.30:0);
     const experience=Math.max(-4,Math.min(4,hero.level-layout.floor));
     const readiness=Math.max(.15,.45+.55*weapon+.24*armor+.10*experience+
       (hero.inventory.healing>0?.10:0))*hp;
@@ -167,7 +167,7 @@ export function canGroupChallengeVisiblePacks(
 /** A healthy armed reckless loner may still refuse company. Unarmed
  * novices recognize mutual vulnerability; no new combat or stat bonus. */
 export function willingToSeekOrdinarySupport(hero:AdventurerState):boolean{
-  return hero.health>0&&(hero.traits.negative!=="reckless"||hero.role==="healer"||
+  return hero.health>0&&(!hero.traits.includes("reckless")||hero.role==="healer"||
     hero.health/heroProgression(hero).maxHealth<.6||
     hero.floor===1&&!equipmentEffects(hero.role,hero.equipment).weapon);
 }
@@ -265,7 +265,7 @@ export function chooseDungeonThreatReaction(
   const sharedVisited=[...new Set(group.flatMap(h=>
     getSpatialDungeonProgress(world,h.id,layout).visited))];
   const health=Math.min(...group.map(hero=>hero.health/heroProgression(hero).maxHealth));
-  const careful=group.some(hero=>hero.traits.positive==="careful");
+  const careful=group.some(hero=>hero.traits.includes("careful"));
   const mustRetreat=returning||cautious||health<.45||careful&&health<.7;
   // A prepared expedition may initiate a fight before any monster chases
   // it. Actual pursuers take priority over an optional hunt. If several
@@ -341,7 +341,7 @@ export function recentDungeonThreat(
  * If the goal is blocked, explore safely, retreat upstairs or wait to
  * reassess. No new movement authority, hidden location or forced combat. */
 function needsSupportRetreat(hero:AdventurerState):boolean{
-  return hero.health/heroProgression(hero).maxHealth<(hero.traits.positive==="careful"?.70:.45);
+  return hero.health/heroProgression(hero).maxHealth<(hero.traits.includes("careful")?.70:.45);
 }
 export function chooseRememberedThreatReaction(
   layout:DungeonLayout,world:SpatialDungeonWorld,group:readonly AdventurerState[],

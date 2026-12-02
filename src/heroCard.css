@@ -269,3 +269,26 @@ body.arena-active #world-hero-card-mini{display:none!important}
 /* The left-side compact party strip has a dedicated right-side position in V. */
 #arena-hud[data-dev-lab=true] .hero-combat-roster{left:auto;right:16px;top:154px}
 @media(max-width:740px){#arena-hud[data-dev-lab=true] .hero-combat-roster{display:none!important}}
+
+
+/* Trait 2.0: same owner-supplied heraldic sprites on all hero cards.
+ * Native titles remain available on small cards; expanded cards also show
+ * the same catalog description on keyboard focus. */
+.hero-trait-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+.hero-trait-strip--compact{gap:2px;min-height:0}
+.hero-trait{display:inline-flex;align-items:center;gap:4px;position:relative;
+  border:1px solid #87948b40;border-radius:6px;background:#111b1c;
+  padding:2px 6px 2px 2px;color:#e5dfce;font-size:10px;line-height:1.2}
+.hero-trait[data-category="positive"]{border-color:#6fa56575}
+.hero-trait[data-category="negative"]{border-color:#c36e6375}
+.hero-trait[data-category="neutral"]{border-color:#a9adb375}
+.hero-trait-sprite{width:34px;height:34px;object-fit:contain;display:block;flex:none}
+.hero-trait-strip--compact .hero-trait{padding:0;border:0;background:none}
+.hero-trait-strip--compact .hero-trait-sprite{width:22px;height:22px}
+.hero-trait-name{font-weight:650}
+.hero-trait:focus-visible{outline:2px solid #e6ca8d;outline-offset:2px}
+.hero-trait-tooltip{display:none;position:absolute;z-index:50;bottom:calc(100% + 6px);
+  left:0;width:min(240px,65vw);box-sizing:border-box;padding:8px;
+  border:1px solid #bca071;border-radius:7px;background:#172423;color:#f2e7d0;
+  white-space:normal;line-height:1.4;pointer-events:none;box-shadow:0 6px 18px #0008}
+.hero-trait:focus-visible>.hero-trait-tooltip{display:block}

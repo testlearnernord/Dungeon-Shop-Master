@@ -39,7 +39,7 @@ import {GhoulMapInstances,type GhoulMapSite}
   from "./dungeonGhoulMapInstances.ts";
 import {dungeonPreviewExplanation} from "./dungeonIntentPreview.ts";
 import {liveHeroCard,recordedHeroCard} from "./heroCardView.ts";
-import {renderHeroCard,renderHeroPortrait} from "../heroCard.ts";
+import {renderHeroCard,renderHeroPortrait,renderHeroTraitStrip} from "../heroCard.ts";
 import {uiIcon,type InterfaceIcon} from "../uiIcons.ts";
 import {createFloatingRewardFeedback} from "./floatingRewardFeedback.ts";
 import type {WorldFeedEntry,FloorRewardFeedback} from "./worldFeedProjection.ts";
@@ -859,8 +859,8 @@ export class DungeonViewer {
               " · "+group.length+" hero"+(group.length===1?"":"es")+" / "+
               group.filter(h=>!!equipmentEffects(h.role,h.equipment).weapon).length+" armed"+
               " · Lowest HP "+Math.round(100*Math.min(...group.map(h=>h.health/heroProgression(h).maxHealth)))+"%"+
-              (group.some(h=>h.traits.positive==="careful")?" · Careful member":"")+
-              (group.some(h=>h.traits.negative==="reckless")?" · Reckless member":""):"";
+              (group.some(h=>h.traits.includes("careful"))?" · Careful member":"")+
+              (group.some(h=>h.traits.includes("reckless"))?" · Reckless member":""):"";
             label=(isEliteGhoulSite(this.layout,source,monster.siteCycle)?"ELITE GHOUL":"GHOUL PACK")+
               " · "+(actual?.length??count)+((actual?.length??count)===1?" enemy":" enemies")+
               " · "+monster.mode+"\\n"+(actual?"Living arena actors":monster.packHp?"Persistent surviving pack":"Authored pack (arena space may reduce count)")+
@@ -1363,13 +1363,13 @@ export class DungeonViewer {
     this.wholeFloorButton.setAttribute("aria-pressed",String(this.selectedFloorHeroId===null));
     const names=new Map(floorHeroLocatorOptions(view.heroes).map(o=>[o.id,o.label]));
     const heroes=[...view.heroes].sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true}));
-    const signature=JSON.stringify(heroes.map(h=>[h.id,h.name,h.role,h.level,h.partyId]));
+    const signature=JSON.stringify(heroes.map(h=>[h.id,h.name,h.role,h.level,h.partyId,h.traits]));
     if(signature!==this.stripSignature){
       this.stripSignature=signature;
       const existing=new Map([...this.heroStrip.querySelectorAll<HTMLButtonElement>("button[data-hero-id]")]
         .map(button=>[button.dataset.heroId,button]));
       const nodes=heroes.map(hero=>{
-        const old=existing.get(hero.id),key=JSON.stringify([hero.name,hero.role,hero.level]);
+        const old=existing.get(hero.id),key=JSON.stringify([hero.name,hero.role,hero.level,hero.traits]);
         if(old?.dataset.identity===key)return old;
         const button=document.createElement("button");button.type="button";
         button.className="dungeon-hero-portrait-button";button.dataset.heroId=hero.id;
@@ -1379,6 +1379,7 @@ export class DungeonViewer {
         const level=document.createElement("small");level.className="dungeon-hero-portrait-level";
         level.textContent=String(hero.level);
         button.append(renderHeroPortrait(hero),level);
+        if(hero.traits.length)button.append(renderHeroTraitStrip(hero.traits,true));
         button.addEventListener("click",()=>this.focusStripHero(hero.id));
         button.addEventListener("pointerenter",e=>hoverHeroId(hero.id,e.clientX,e.clientY));
         button.addEventListener("pointerleave",hideHeroHover);

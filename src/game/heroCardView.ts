@@ -21,7 +21,7 @@ export interface HeroCardView {
   readonly goal:string|null;readonly action:string|null;
   readonly party:readonly string[];
   readonly stats:Readonly<{strength:number;agility:number;intellect:number;maxHealth:number}>|null;
-  readonly traits:Readonly<{positive:string;neutral:string;negative:string}>|null;
+  readonly traits:AdventurerState["traits"]|null;
   readonly equipment:Readonly<{weapon:string|null;armor:string|null}>;
   readonly inventory:Readonly<{bread:number;healing:number;
     finds?:Partial<Record<ItemId,number>>}>|null;
@@ -106,7 +106,7 @@ export function recordedHeroCard(
     health:observedStep?.hp??null,maxHealth:null,
     xp:null,gold:null,floor:record.floor,status:"recorded expedition",
     activity:observedStep?.action??"archived",goal:null,action:null,
-    party:record.partyMemberIds??[],stats:null,traits:null,
+    party:record.partyMemberIds??[],stats:null,traits:record.appearance.traits??null,
     equipment:record.appearance.equipment,inventory:null,recent:[],
     combat:null,observations:[
       {icon:"map",text:"Floor "+record.floor+" · Day "+record.day},

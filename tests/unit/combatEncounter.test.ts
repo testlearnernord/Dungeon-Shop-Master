@@ -135,7 +135,7 @@ test("novice group readiness and spectator pack data share the real site generat
   const monster=world.monsters![0],source={x:monster.homeX,z:monster.homeZ};
   const heroes=createGameState(seed).adventurers.slice(0,2).map((h,i)=>{
     const hero={...h,floor:1 as const,status:"exploring" as const,role:i===0?"tank" as const:"healer" as const,
-      level:1,equipment:{weapon:null,armor:null},traits:{positive:"generous" as const,neutral:"quiet" as const,negative:"stubborn" as const}};
+      level:1,equipment:{weapon:null,armor:null},traits:["generous","quiet","stubborn"] as const};
     return {...hero,health:heroProgression(hero).maxHealth};
   });
   assert(!canSoloChallengeVisiblePack(heroes[0],layout,monster));
@@ -162,7 +162,7 @@ test("visible chest is an actual route goal before walking it; hidden or guarded
   const layout={...base,width,height,tiles,features:[chest,hidden],rooms:[],entrance:{x:1,z:1}};
   const h=createGameState(7351).adventurers[0];
   const hero={...h,floor:1 as const,status:"exploring" as const,
-    equipment:{weapon:null,armor:null},traits:{positive:"generous" as const,neutral:"quiet" as const,negative:"stubborn" as const}};
+    equipment:{weapon:null,armor:null},traits:["generous","quiet","stubborn"] as const};
   const progress={heroId:hero.id,x:2,z:1,visited:[width+2]};
   const world={...emptySpatialDungeonWorld(),heroes:[progress],monsters:[]};
   const goal=selectKnownResourceSite(layout,progress,world,"treasure",[hero]);
@@ -179,7 +179,7 @@ test("support meets safely rather than swapping tiles; visible empty memory clea
   const layout={...base,width,height,tiles,features:[],rooms:[],entrance:{x:1,z:1}};
   const heroes=createGameState(7351).adventurers.slice(0,2).map(h=>({...h,floor:1 as const,status:"exploring" as const,
     health:heroProgression(h).maxHealth,equipment:{weapon:null,armor:null},
-    traits:{positive:"generous" as const,neutral:"quiet" as const,negative:"stubborn" as const}}));
+    traits:["generous","quiet","stubborn"] as const}));
   const monster={id:"ghoul",x:1,z:1,homeX:1,homeZ:1,siteCycle:0,mode:"CHASING" as const,lastMoveTick:0,nextDecisionTick:0,targetHeroId:heroes[0].id};
   const positions=heroes.map((h,i)=>({heroId:h.id,x:3+i*2,z:1,visited:[width+3+i*2]}));
   const world={...emptySpatialDungeonWorld(),heroes:positions,monsters:[monster]};

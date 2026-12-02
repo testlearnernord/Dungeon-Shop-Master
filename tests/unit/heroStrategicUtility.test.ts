@@ -7,7 +7,7 @@ import {evaluateHeroStrategicUtility,type HeroUtilityObservation} from "../../sr
 const source=createGameState(42).adventurers.find(h=>h.role==="tank")!;
 const hero={...source,floor:1 as const,status:"exploring" as const,level:1,xp:0,
   gold:9,equipment:{weapon:null,armor:null},inventory:{bread:0,healing:0},
-  traits:{positive:"brave",neutral:"quiet",negative:"stubborn"}};
+  traits:["brave","quiet","stubborn"] as const};
 const base:HeroUtilityObservation={hero:{...hero,health:heroProgression(hero).maxHealth},
   tick:14400,visitedCount:40,hasFrontier:false,knownChest:false,challengeablePack:false,
   unsafeVisiblePack:false,visibleSupport:false,inParty:false,backtracking:false};
@@ -37,7 +37,7 @@ test("unavailability lowers elective utility only with actual bounded feedback",
 test("personality and commitment change preferences but not hard eligibility",()=>{
   const armed={...base.hero,level:3,xp:200,equipment:{weapon:"Iron Sword",armor:"Leather Vest"}};
   const o={...base,hero:{...armed,health:heroProgression(armed).maxHealth},hasFrontier:true};
-  const reckless={...o,hero:{...o.hero,traits:{positive:"brave",neutral:"curious",negative:"reckless"}}};
+  const reckless={...o,hero:{...o.hero,traits:["brave","curious","reckless"] as const}};
   assert(score(reckless,"descend").score>score(o,"descend").score);
   const incumbent={...base,prior:{heroId:hero.id,floor:1 as const,goal:"farm" as const,action:"stay" as const,updatedTick:14300}};
   assert(score(incumbent,"explore").score>score(base,"explore").score);
@@ -49,7 +49,7 @@ test("personality and commitment change preferences but not hard eligibility",()
 test("destination readiness is not current-floor danger, and local alternatives matter",()=>{
   const resident={...base.hero,floor:3 as const,level:2,xp:100,
     equipment:{weapon:"Iron Sword",armor:null},gold:0,
-    traits:{positive:"brave",neutral:"curious",negative:"stubborn"}};
+    traits:["brave","curious","stubborn"] as const};
   const o={...base,hero:{...resident,health:heroProgression(resident).maxHealth},hasFrontier:true};
   const r=evaluateHeroStrategicUtility(o);
   assert.equal(r.currentFloorUnderprepared,false);
@@ -65,7 +65,7 @@ test("destination readiness is not current-floor danger, and local alternatives 
 
 test("healthy reckless unarmed resident on Floor 2 does not automatically need ascent",()=>{
   const o={...base,hero:{...base.hero,floor:2 as const,gold:0,
-    traits:{positive:"brave",neutral:"curious",negative:"reckless"}},hasFrontier:true};
+    traits:["brave","curious","reckless"] as const},hasFrontier:true};
   assert.equal(evaluateHeroStrategicUtility(o).currentFloorUnderprepared,false);
   assert.equal(score(o,"ascend").eligible,false);
   assert.equal(score(o,"descend").eligible,false);

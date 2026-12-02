@@ -4,7 +4,7 @@
 
 ## Direction
 
-Each eligible ordinary explorer considers exploration, known treasure, visible hunt, local party opportunity, shallower/deeper travel, resupply and waiting. Legal actions are separated from numeric preference. Own HP, class gear, wallet, carried goods, personal map knowledge, currently perceived threats and peers drive the scores. Personality factors use the existing traits (brave/careful/generous, curious, reckless/greedy/stubborn); quiet/talkative are not assigned invented strategic effects in this first experiment.
+Each eligible ordinary explorer considers exploration, known treasure, visible hunt, local party opportunity, shallower/deeper travel, resupply and waiting. Legal actions are separated from numeric preference. Own HP, class gear, wallet, carried goods, personal map knowledge, currently perceived threats and peers drive the scores. Personality factors use membership of the canonical v55 trait array (brave/careful/generous, curious, reckless/greedy/stubborn), including empty and same-category combinations. Quiet/talkative have no invented strategic effects; curious/stubborn remain shadow-only. See [Hero Traits](HERO_TRAITS.md).
 
 Forced urgent return or an already committed backtrack wins over elective preferences. Existing depth readiness and withdrawal constraints apply. A known local opportunity can compete against shopping. Current-plan commitment fades over 1200 ticks; stubborn heroes receive a stronger initial bonus. This is a scored proposal, not a complete future switching policy. Do not infer a safe route, available shop goods, a guaranteed party or a boss admission from a high score. Floor 9/10, active combat, corpse searches, physical checkout and tactical movement are outside the first experiment.
 
