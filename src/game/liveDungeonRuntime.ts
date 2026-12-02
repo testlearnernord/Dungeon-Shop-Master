@@ -5,7 +5,9 @@ export {DUNGEON_STEP_INTERVAL_TICKS} from "./dungeonPacing.ts";
 import type {GameState,WorldEvent} from "./gameState.ts";
 import {dungeonWorldAt,setDungeonWorld} from "./dungeonWorldState.ts";
 import {advanceDungeonMonsterWorld} from "./dungeonMonsterWorld.ts";
-import {chooseDungeonThreatReaction,chooseRememberedThreatReaction,recentDungeonThreat,type DungeonThreatMemory,type DungeonThreatAction} from "./dungeonThreatDecisions.ts";
+import {chooseDungeonThreatReaction,chooseRememberedThreatReaction,recentDungeonThreat,
+  recordDungeonThreatObservation,forgetDungeonEvasion,type DungeonThreatMemory,type DungeonThreatAction}
+  from "./dungeonThreatDecisions.ts";
 import type {AdventurerState} from "./adventurers.ts";
 import {generateAdventurer,useHealingSupplies} from "./adventurers.ts";
 import {heroProgression,settleHeroExperience} from "./heroProgression.ts";
@@ -786,6 +788,9 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const agreed=readyGroup.length>1
       ?negotiatePartyFloorDecisions(result.ticks.map(t=>t.adventurer),
         independent):independent;
+    const committedMemory=seen&&threat?recordDungeonThreatObservation(layout,oldMemory,
+      seen,tick,known,result.world.heroes.find(p=>p.heroId===hero.id)??known,
+      result.pendingCombat?null:threat):memory?forgetDungeonEvasion(memory):undefined;
     for(const individual of result.ticks){
       const id=individual.adventurer.id;
       arrivalsByHero.set(id,individual.replay);
@@ -805,9 +810,11 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           action:decision.action,goal:decision.goal,reason:detail.reason});
       const planChanged=decision&&!homeward
         ?recordLivePlan(plans,individual.adventurer,decision,tick):false;
+      if(homeward&&!plans.has(id)&&committedMemory&&individual.adventurer.status==="exploring")
+        recordLivePlan(plans,individual.adventurer,{goal:"resupply",action:"shop"},tick);
       const savedPlan=plans.get(id);
-      if(savedPlan&&memory&&individual.adventurer.status==="exploring"&&
-        (seen||remembered))plans.set(id,{...savedPlan,threatMemory:memory});
+      if(savedPlan&&committedMemory&&individual.adventurer.status==="exploring"&&
+        (seen||remembered))plans.set(id,{...savedPlan,threatMemory:committedMemory});
       else if(savedPlan?.threatMemory&&(!memory||threat?.action==="PREPARING_TO_FIGHT"||!remembered&&!seen)){
         const {threatMemory:_expired,...rest}=savedPlan;plans.set(id,rest);
       }
@@ -948,7 +955,12 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       };
       const fight=createGroupCombat(encounter.options);
       combatSites.add(encounterSite);reserved.add(feature.id);
-      participants.forEach(hero=>fighting.add(hero.id));
+      participants.forEach(hero=>{
+        fighting.add(hero.id);
+        const plan=plans.get(hero.id);
+        if(plan?.threatMemory?.evasion)plans.set(hero.id,{...plan,
+          threatMemory:forgetDungeonEvasion(plan.threatMemory)});
+      });
       if(participants.length>1)
         sharedGroups.push(participants.map(hero=>hero.id));
       combats.push({
@@ -1220,6 +1232,9 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
             partyChangedAction:decision.action!==independent.get(id)?.action},
           action:decision.action,goal:decision.goal,reason:reasons.get(id)});
         recordLivePlan(plans,tick.adventurer,decision,state.worldClock.tick);
+        const plan=plans.get(id);
+        if(plan?.threatMemory?.evasion)plans.set(id,{...plan,
+          threatMemory:forgetDungeonEvasion(plan.threatMemory)});
         if(!returns.some(j=>j.heroId===id)&&decision.action==="shop")
           returns.push({heroId:id,fromFloor:floor,
             startedTick:state.worldClock.tick,phase:"backtrack"});
