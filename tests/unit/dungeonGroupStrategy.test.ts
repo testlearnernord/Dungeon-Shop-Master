@@ -38,7 +38,10 @@ function negotiate(
 }
 
 test("voluntary companions choose safe descent over solo gear testing",()=>{
-  const group=heroes().slice(0,2);
+  // The healer must own a class weapon; a sword is not usable healer gear.
+  const group=heroes().slice(0,2).map(h=>({
+    ...h,equipment:{...h.equipment,weapon:h.role==="healer"?"Staff":"Iron Sword"},
+  }));
   const intentions=[decision("progress","descend"),decision("test-gear","stay")];
   assert.deepEqual(negotiate(group,intentions),[
     decision("progress","descend"),decision("test-gear","descend"),

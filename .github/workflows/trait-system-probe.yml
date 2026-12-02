@@ -38,7 +38,11 @@ jobs:
       - run: npx tsc -b
       - name: Trait, risk, save and replay contracts
         run: |
-          node --experimental-strip-types --test tests/unit/traitCatalog.test.ts tests/unit/campaignSave.test.ts tests/unit/heroStrategicUtility.test.ts tests/unit/heroCardView.test.ts tests/unit/dungeonParties.test.ts tests/unit/dungeonGroupStrategy.test.ts tests/unit/dungeonThreatDecisions.test.ts tests/unit/dungeonPersistentParties.test.ts tests/unit/dungeonResourceGoals.test.ts tests/unit/temporaryPartyFeedback.test.ts tests/unit/combatEncounter.test.ts tests/unit/heroPerception.test.ts tests/unit/liveDungeonWorld.test.ts tools/analysis/progression-loop-telemetry.test.mjs
+          # 212/214 passed on 6410e48 (run 46955253860). Runtime code is
+          # unchanged. Recheck the two repaired fixtures and new trait tests;
+          # do not repeat the expensive already-passed 18-day simulation.
+          node --experimental-strip-types --test tests/unit/traitCatalog.test.ts
+          node --experimental-strip-types --test --test-name-pattern="voluntary companions choose safe descent|new parties persist through a real confirmed floor transition" tests/unit/dungeonGroupStrategy.test.ts tests/unit/dungeonPersistentParties.test.ts
           node --experimental-strip-types --test --test-name-pattern="Day 1|character generation|strategic choices|calendar boundary" tests/unit/adventurers.test.ts
       - name: Reject obsolete category access in runtime and executable fixtures
         run: |

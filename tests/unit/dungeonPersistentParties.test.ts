@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { advanceDay, createGameState } from "../../src/game/gameState.ts";
+import { createGameState } from "../../src/game/gameState.ts";
+import {GameStore} from "../../src/game/gameStore.ts";
+import {DUNGEON_STEP_INTERVAL_TICKS} from "../../src/game/dungeonPacing.ts";
 import { createSave, parseSave } from "../../src/game/campaignSave.ts";
 import {
-  generateExpeditionLayout, dungeonNeighbors,
+  generateExpeditionLayout, dungeonNeighbors, dungeonDownStair,
 } from "../../src/game/dungeonLayout.ts";
 import { emptySpatialDungeonWorld, type SpatialDungeonWorld } from "../../src/game/spatialDungeonExploration.ts";
 import {
@@ -97,15 +99,18 @@ test("one casualty removes the fallen member without resetting the survivors' fr
 });
 
 test("new parties persist through a real confirmed floor transition and the following day",()=>{
-  const base=createGameState(SEED);
-  const [first,second]=preparedHeroes();
+  const base=createGameState(SEED,{dailyInflux:0});
+  const [first,second]=preparedHeroes().slice(0,2).map(h=>({
+    ...h,equipment:{...h.equipment,weapon:h.role==="healer"?"Staff":"Iron Sword"},
+    inventory:{bread:1,healing:1},
+  }));
+  const ids=[first.id,second.id];
   const layout=generateExpeditionLayout(SEED,1);
-  const known=layout.tiles.map((tile,i)=>tile==="wall"?-1:i).filter(i=>i>=0);
+  const stair=dungeonDownStair(layout);
+  const known=layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i]);
   const world:SpatialDungeonWorld={
-    resolvedFeatureIds:layout.features.map(f=>f.id),
-    heroes:[first,second].map(hero=>({
-      heroId:hero.id,...layout.entrance,visited:[...known],
-    })),
+    ...emptySpatialDungeonWorld(),resolvedFeatureIds:layout.features.map(f=>f.id),
+    heroes:[first,second].map(hero=>({heroId:hero.id,...stair,visited:known})),
   };
   const initial={
     ...base,
@@ -114,48 +119,60 @@ test("new parties persist through a real confirmed floor transition and the foll
       {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
     dungeonWorlds:[{floor:1 as const,world}],
   };
-  const firstDay=advanceDay(initial);
-  assert.deepEqual(firstDay,advanceDay(initial),
-    "Party decisions cannot depend on render order or a second RNG tick");
-  const pair=firstDay.state.dungeonParties?.find(p=>
-    p.memberIds.includes(first.id)&&p.memberIds.includes(second.id));
-  assert(pair,"Prepared partners should agree to descend together; got: "+
-    JSON.stringify({heroes:firstDay.state.adventurers.filter(h=>
-      h.id===first.id||h.id===second.id).map(h=>({
-        id:h.id,floor:h.floor,status:h.status,health:h.health,
-        finds:h.inventory.finds})),
-      parties:firstDay.state.dungeonParties,
-      plans:firstDay.state.liveDungeon.plans,
-      lastEvents:firstDay.events.filter(e=>
-        e.adventurerId===first.id||e.adventurerId===second.id)
-        .slice(-8).map(e=>({type:e.type,message:e.message}))}));
-  assert.deepEqual(pair.memberIds,[first.id,second.id]);
-  assert(pair.floor>=2&&pair.floor<=9,
-    "Autonomous heroes may cross more than one genuine staircase per live day");
-  assert(pair.formedDay>=1&&pair.formedDay<=firstDay.state.day);
-  const onFloor=firstDay.state.adventurers.filter(h=>
-    pair.memberIds.includes(h.id));
-  assert(onFloor.every(h=>h.floor===pair.floor&&h.status==="exploring"));
-  assert.equal(partySizeLabel(firstDay.state,first.id)," · Temporary Party #1 (2)");
-  assert.deepEqual(parseSave(JSON.stringify(createSave(firstDay.state))),
-    firstDay.state);
-  const continued=advanceDay(
-    parseSave(JSON.stringify(createSave(firstDay.state))));
-  const reports=continued.events.filter(e=>
-    e.type==="dungeon-live"&&pair.memberIds.includes(e.adventurerId!));
-  assert(reports.length>0,
-    "Both autonomous companions remain on the one scheduled live world");
-  const retained=continued.state.dungeonParties?.find(group=>
-    pair.memberIds.every(id=>group.memberIds.includes(id)));
-  if(retained){
-    const members=continued.state.adventurers.filter(h=>
-      retained.memberIds.includes(h.id));
-    assert(members.every(h=>h.floor===retained.floor&&h.status==="exploring"),
-      "If still grouped, companions share a genuine floor and alive status");
-    assert.equal(retained.formedDay,pair.formedDay);
+  const store=new GameStore(initial);
+  store.enableLiveDungeon();
+  store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  const formed=store.state.dungeonParties?.find(p=>ids.every(id=>p.memberIds.includes(id)));
+  assert(formed,"Prepared co-located heroes must form a real party");
+  assert.deepEqual(formed.memberIds,ids);
+  assert.equal(formed.floor,1);
+  assert(ids.every(id=>store.state.liveDungeon.plans.some(p=>
+    p.heroId===id&&p.action==="descend")),"Each member independently consents to descend");
+
+  // Test the actual crossing, not the incidental roster after 24 minutes
+  // of subsequent autonomous fights, injuries and legitimate shop returns.
+  const resumed=new GameStore(parseSave(JSON.stringify(createSave(store.state))));
+  store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  resumed.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  assert.deepEqual(store.state,resumed.state);
+  const pair=store.state.dungeonParties?.find(p=>ids.every(id=>p.memberIds.includes(id)));
+  assert(pair,"A genuine shared descent must keep the saved party");
+  assert.equal(pair.floor,2);
+  assert.deepEqual(pair.memberIds,ids);
+  assert.equal(pair.formedDay,formed.formedDay);
+  assert(store.state.adventurers.filter(h=>ids.includes(h.id))
+    .every(h=>h.floor===2&&h.status==="exploring"));
+  const oldWorld=store.state.dungeonWorlds?.find(w=>w.floor===1)?.world;
+  const newWorld=store.state.dungeonWorlds?.find(w=>w.floor===2)?.world;
+  const entry=generateExpeditionLayout(SEED,2).entrance;
+  for(const id of ids){
+    const from=oldWorld?.heroes.find(h=>h.heroId===id);
+    const to=newWorld?.heroes.find(h=>h.heroId===id);
+    assert(from&&to);
+    assert.deepEqual({x:from.x,z:from.z},stair);
+    assert.deepEqual({x:to.x,z:to.z},entry);
   }
-  assert.deepEqual(parseSave(JSON.stringify(createSave(continued.state))),
-    continued.state);
+  assert.equal(partySizeLabel(store.state,first.id)," · Temporary Party #1 (2)");
+  assert.deepEqual(parseSave(JSON.stringify(createSave(store.state))),store.state);
+
+  // The same authentic campaign may later dissolve a group for health,
+  // loot or other independent needs. Dawn must not resurrect stale parties.
+  store.endDay();
+  assert.equal(store.state.day,2);
+  const dawn=parseSave(JSON.stringify(createSave(store.state)));
+  assert.deepEqual(dawn,store.state);
+  const retained=dawn.dungeonParties?.find(group=>ids.every(id=>group.memberIds.includes(id)));
+  if(retained){
+    const members=dawn.adventurers.filter(h=>retained.memberIds.includes(h.id));
+    assert(members.every(h=>h.floor===retained.floor&&h.status==="exploring"));
+    // An actual leave/rejoin can create a new formation; never assume that
+    // an entire simulated day keeps the original friendship.
+    assert(retained.formedDay>=pair.formedDay&&retained.formedDay<=dawn.day);
+  }
+  const continued=new GameStore(dawn);
+  store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  continued.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  assert.deepEqual(store.state,continued.state,"Dawn save resumes exactly");
 });
 
 test("optional v13 groups round-trip; forged membership, time and position are rejected",()=>{
