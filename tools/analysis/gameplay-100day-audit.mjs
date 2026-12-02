@@ -16,6 +16,10 @@ import {gearEconomySnapshot,merchantStock,newBuybackMetrics,recordAuditBuyback,p
 import {heroProgression} from "../../src/game/heroProgression.ts";
 import {createProgressionLoopTelemetry} from "./progression-loop-telemetry.mjs";
 
+// Opt-in dynamic import keeps the copied historical baseline runner usable.
+const createUtilityShadow=process.env.AUDIT_UTILITY_SHADOW==="1"
+  ?(await import("./hero-utility-shadow.mjs")).createHeroUtilityShadow:null;
+
 const DAYS = Number(process.env.AUDIT_DAYS ?? 100);
 const SEED = Number(process.env.AUDIT_SEED ?? 7351);
 const MODES = (process.env.AUDIT_MODES ?? "absent,consumables,equipment,full").split(",");
@@ -273,10 +277,11 @@ function run(mode){
   // Movement observations use the same fixed cadence on both revisions.
   // Leave the long-run audit's original 200-tick sampling untouched.
   const loop=process.env.AUDIT_PROGRESSION_LOOP==="1"?createProgressionLoopTelemetry():null;
+  const shadow=createUtilityShadow?.();
   const store=setup(mode,entry=>{
     if(entry.stage!=="movement")telemetry.observe(entry);
   });
-  telemetry.sample(store.state);loop?.sample(store.state);
+  telemetry.sample(store.state);loop?.sample(store.state);shadow?.sample(store.state);
   const initial=snap(store.state,0);
   const metrics={
     mode,seed:SEED,daysRequested:DAYS,
@@ -311,7 +316,7 @@ function run(mode){
           store.advanceWorldTime(50);loop.sample(store.state);
         }
       }else store.advanceWorldTime(200);
-      telemetry.sample(store.state);
+      telemetry.sample(store.state);shadow?.sample(store.state);
       const active=store.state.adventurers.filter(h=>h.status!=="dead");
       metrics.activitySamples.living+=active.length;
       metrics.activitySamples.offDuty+=active.filter(h=>h.status==="off-duty").length;
@@ -403,6 +408,7 @@ function run(mode){
   reportPhase("progression");
   metrics.progression=telemetry.report();
   if(loop)metrics.progressionLoop=loop.report();
+  if(shadow)metrics.utilityShadow=shadow.report();
   reportPhase("combat-exposure");
   const {byContext,bySoloRisk,...exposureSummary}=combatExposure.report();
   metrics.combatExposure={...exposureSummary,byContext,bySoloRisk};
