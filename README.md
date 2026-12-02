@@ -72,7 +72,7 @@ npm run test:unit
 npm test
 ```
 
-The asset generators run before dev/build. Preserve original source GLBs, approved audio and the Pages base path. The PR gate is a fixed lean unit/browser suite; extended curated checks (`full-ci` label), full regression and long-run audits are explicit. See [CI policy](docs/CI_POLICY.md).
+The asset generators run before dev/build. Preserve original source GLBs, approved audio and the Pages base path. The PR gate is a fixed lean unit/browser suite; targeted regression, full regression and long-run audits use manual dispatch. Labels never expand PR CI. See [CI policy](docs/CI_POLICY.md).
 
 ## Documentation
 
