@@ -41,7 +41,7 @@ function summarize(r){
       reversals:l.reversals,repeatedReversals:l.repeatedReversals,
       returningReversals:l.returningReversals,
       reversalsPer100Moves:l.adjacentMoves?round(100*l.reversals/l.adjacentMoves):null},
-    novices:noviceSummary(l.individuals),retreat:l.retreat??null,
+    novices:noviceSummary(l.individuals),retreat:l.retreat??null,resupply:l.resupply?{...l.resupply,individuals:l.resupply.individuals.sort((a,b)=>b.longestWithoutReturnTicks-a.longestWithoutReturnTicks).slice(0,5)}:null,
     portalArrivals:l.portalArrivals,arrivalsWithFinds:l.arrivalsWithFinds,
     arrivalsWithMaterials:l.arrivalsWithMaterials,carriedMaterialUnits:l.carriedMaterialUnits,
     shortReturns:r.shortExpeditions,materialsBought:r.materialsBought,

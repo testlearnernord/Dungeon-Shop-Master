@@ -1,6 +1,7 @@
 // Audit-only sampling of committed world state; no movement or commerce authority.
-import {MATERIAL_ITEMS,ITEMS} from "../../src/game/economy.ts";
-import {equipmentEffects} from "../../src/game/gearCatalog.ts";
+import {MATERIAL_ITEMS,ITEMS,WHOLESALE_GOODS,affordableForgedUpgrade} from "../../src/game/economy.ts";
+import {equipmentEffects,gearForItem} from "../../src/game/gearCatalog.ts";
+import {needsHealthResupply,salvageReturnThreshold,carriedDungeonFindCount,ELECTIVE_SHOP_REVISIT_TICKS} from "../../src/game/dungeonDecisions.ts";
 import {DUNGEON_STEP_INTERVAL_TICKS} from "../../src/game/dungeonPacing.ts";
 const materials=new Set(MATERIAL_ITEMS.map(item=>item.id));
 const same=(a,b)=>a.x===b.x&&a.z===b.z;
@@ -92,8 +93,93 @@ export function createRetreatTelemetry(){
   return {observe,sample,report};
 }
 
+// Audit opportunities, not a new return policy. Wallet affordability is not
+// evidence of available stock; old loot/injury may justify a prior refusal.
+export function createResupplyTelemetry(){
+  const rows=new Map(),previous=new Map(),byNeed={},byPlan={};
+  const counts={eligibleIntervals:0,needIntervals:0,needWithoutReturnIntervals:0,
+    needWithReturnIntervals:0,needWithShopPlanOnlyIntervals:0,
+    needDuringCombatIntervals:0,needDuringRemainsSearchIntervals:0,
+    recentExitWithoutReturnIntervals:0,cautionWithoutReturnIntervals:0,
+    returningStationaryIntervals:0,returningMovingIntervals:0};
+  const inc=(o,k,n=1)=>o[k]=(o[k]??0)+n;
+  const prices=new Map(WHOLESALE_GOODS.filter(i=>i.kind==="weapon").map(i=>[gearForItem(i.id)?.role,i.salePrice]));
+  const vestPrice=WHOLESALE_GOODS.find(i=>i.id==="leather-vest").salePrice;
+  function sample(s){
+    const tick=s.worldClock.tick;
+    const combatants=new Set(s.liveDungeon.combats.flatMap(f=>f.heroIds));
+    for(const id of s.liveDungeon.partyBossCombat?.heroIds??[])combatants.add(id);
+    const searches=new Set(s.fallenHeroes.flatMap(b=>b.search?[b.search.heroId]:[]));
+    const returning=new Set(s.liveDungeon.returns.filter(r=>r.phase==="backtrack"||r.phase===undefined).map(r=>r.heroId));
+    const plans=new Map((s.liveDungeon.plans??[]).map(p=>[p.heroId,p]));
+    const points=new Map(s.dungeonWorlds.flatMap(({floor,world})=>world.heroes.map(p=>[p.heroId,{...p,floor}])));
+    const current=new Map();
+    for(const h of s.adventurers){
+      if(h.status!=="exploring"||h.health<=0||typeof h.floor!=="number"||h.floor>9)continue;
+      const gear=equipmentEffects(h.role,h.equipment);
+      const needs=[];
+      if(needsHealthResupply(h))needs.push("health");
+      if(!gear.weapon&&h.gold>=(prices.get(h.role)??Infinity))needs.push("affordableStarterWeapon");
+      if(gear.weapon&&!gear.vest&&h.gold>=vestPrice)needs.push("affordableArmor");
+      if(carriedDungeonFindCount(h)>=salvageReturnThreshold(h))needs.push("salvageHaul");
+      if(affordableForgedUpgrade(h))needs.push("affordableForgedUpgrade");
+      const plan=plans.get(h.id),p=points.get(h.id);
+      const phase=combatants.has(h.id)?"combat":searches.has(h.id)?"remains":
+        returning.has(h.id)?"backtrack":plan?.action==="shop"?"shopPlanOnly":"noReturn";
+      const recentExit=h.lastShopExitTick!==undefined&&tick-h.lastShopExitTick<ELECTIVE_SHOP_REVISIT_TICKS;
+      const now={tick,needs,phase,floor:h.floor,x:p?.floor===h.floor?p.x:null,z:p?.floor===h.floor?p.z:null,
+        action:plan?.action??"none",goal:plan?.goal??"none",recentExit,
+        gold:h.gold,health:h.health,healing:h.inventory.healing,bread:h.inventory.bread};
+      current.set(h.id,now);
+      const row=rows.get(h.id)??{heroId:h.id,role:h.role,traits:{...h.traits},eligibleIntervals:0,
+        needIntervals:0,withoutReturnIntervals:0,withReturnIntervals:0,shopPlanOnlyIntervals:0,
+        longestWithoutReturnTicks:0,run:0,byNeed:{},final:null};
+      rows.set(h.id,row);row.final=now;
+      const old=previous.get(h.id);
+      if(!old||tick-old.tick!==DUNGEON_STEP_INTERVAL_TICKS||old.phase!==phase){row.run=0;continue;}
+      // Use common endpoint needs so changing wallets or HP cannot invent a
+      // complete interval. Combat and remains searches are not free choices.
+      const common=needs.filter(n=>old.needs.includes(n));
+      if(phase==="combat"||phase==="remains"){
+        if(common.length)counts[phase==="combat"?"needDuringCombatIntervals":"needDuringRemainsSearchIntervals"]++;
+        row.run=0;continue;
+      }
+      counts.eligibleIntervals++;row.eligibleIntervals++;
+      if(!common.length){row.run=0;continue;}
+      counts.needIntervals++;row.needIntervals++;
+      for(const need of common){
+        const bucket=byNeed[need]??={intervals:0,withoutReturn:0,backtrack:0,shopPlanOnly:0};
+        bucket.intervals++;inc(row.byNeed,need);
+        bucket[phase==="noReturn"?"withoutReturn":phase==="backtrack"?"backtrack":"shopPlanOnly"]++;
+      }
+      if(phase==="noReturn"){
+        counts.needWithoutReturnIntervals++;row.withoutReturnIntervals++;
+        row.run+=tick-old.tick;row.longestWithoutReturnTicks=Math.max(row.longestWithoutReturnTicks,row.run);
+        inc(byPlan,now.goal+":"+now.action);
+        if(recentExit&&old.recentExit)counts.recentExitWithoutReturnIntervals++;
+        if(now.goal==="caution"&&old.goal==="caution")counts.cautionWithoutReturnIntervals++;
+      }else{
+        row.run=0;
+        if(phase==="shopPlanOnly"){counts.needWithShopPlanOnlyIntervals++;row.shopPlanOnlyIntervals++;}
+        else {
+          counts.needWithReturnIntervals++;row.withReturnIntervals++;
+          if(now.floor===old.floor&&now.x!==null&&old.x!==null){
+            if(now.x===old.x&&now.z===old.z)counts.returningStationaryIntervals++;
+            else counts.returningMovingIntervals++;
+          }
+        }
+      }
+    }
+    for(const [id,row] of rows)if(!current.has(id))row.run=0;
+    previous.clear();for(const [id,now] of current)previous.set(id,now);
+  }
+  function report(){return {...counts,byNeed,byPlan,individuals:[...rows.values()].map(({run,...r})=>r),
+    interpretation:"Per-hero consecutive 50-tick endpoints with same return phase and overlapping need; need categories overlap. No return excludes an active backtrack or a saved shop plan; combat/remains counted separately. Current gear affordability ignores actual shelves and prior failed visits; old salvage, medicine and recent exits may justify delay. Stationary backtracking is not proof of path failure. Gaps (including dawn) break continuous spans."};}
+  return {sample,report};
+}
+
 export function createProgressionLoopTelemetry(){
-  const retreat=createRetreatTelemetry();
+  const retreat=createRetreatTelemetry(),resupply=createResupplyTelemetry();
   let lastTick=null,previous=new Map(),eventCursor=null;
   const counts={samples:0,eligibleIntervals:0,stationaryIntervals:0,
     adjacentMoves:0,nonAdjacentChanges:0,newVisitedIntervals:0,reversals:0,
@@ -166,6 +252,7 @@ export function createProgressionLoopTelemetry(){
     retreat.sample(state);
     if(tick===lastTick)return;
     observeIndividuals(state,tick);
+    resupply.sample(state);
     const combatants=new Set(state.liveDungeon.combats.flatMap(f=>f.heroIds));
     for(const id of state.liveDungeon.partyBossCombat?.heroIds??[])combatants.add(id);
     const returning=new Set(state.liveDungeon.returns.map(j=>j.heroId));
@@ -204,7 +291,7 @@ export function createProgressionLoopTelemetry(){
     }
     previous=current;lastTick=tick;counts.samples++;
   }
-  function report(){return {...counts,retreat:retreat.report(),arrivalItems,examples,individuals:[...individuals.values()].map(({currentNoviceNoXpTicks,...row})=>row),
+  function report(){return {...counts,retreat:retreat.report(),resupply:resupply.report(),arrivalItems,examples,individuals:[...individuals.values()].map(({currentNoviceNoXpTicks,...row})=>row),
     individualInterpretation:"Consecutive 50-tick endpoint samples. Novice means living exploring level 1, Floor 1, no valid class weapon; party and unaffordable intervals require both endpoints. No-XP spans can include combat and legitimate travel and do not establish causality. First observed milestones are upper bounds, null means not observed. Portal arrivals exclude initial customers.",
     interpretation:"Per-hero sampled 50-tick intervals, not a reconstruction of tactical causes. Excludes combatants and remains searchers at sample boundaries. A reversal can be legitimate; repeated reversals are consecutive A-B-A-B edges. Carried finds can recur on multiple visits and are NOT newly produced loot. Actual buyback receipts measure sold units separately."};}
   return {sample,report};

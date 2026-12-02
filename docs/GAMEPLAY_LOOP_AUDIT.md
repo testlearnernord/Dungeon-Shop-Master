@@ -93,6 +93,23 @@ Verify partial defeat, preserved identity, no duplicate rewards, strict save/rel
 
 Run [46866161797](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/46866161797) on 34e073a completed all 78 focused tests and the complete first day (tick 28799). The earlier candidate trace timed out because the diagnostic loop incorrectly waited for tick 28800, which GameStore cannot reach without bedtime; corrected the diagnostic boundary and added a monotonic guard. The original seed-42 hero had zero retreats and died at Floor 3 with 12 XP/14g. Whole day: 25 unique completed fights, 11 hero wins, 12 arena retreats, two monster wins. All 12 arena exits recorded separation in the sampled replay copy; no deaths among the requested retreat fights, five surviving injured enemies with 261 HP damage, no partial kills in this short run. This proves elimination of the original repeated sequence in this seed, not overall balanced retreat success. Owner explicitly confirmed no passive Ghoul recovery; only ordinary site regeneration after full clearance (2–4 days). Added explicit elapsed-day/renewal test. Next compare against exact pre-fix main 6bcce60, two matched seeds and absent/forge-used, five days each, with new read-only counters for requested vs completed retreat, death after first request, actual adjacent separation, first subsequent contact (same generation within 100/600 ticks), shop arrival before next contact, and wound/casualty continuity across fights. Pending matched results; temporary workflow removed before merge.
 
+### Completed matched results for #443
+
+[Run 46866651929](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/46866651929), head 754d678, exact pre-fix main 6bcce60, four matched five-day pairs. All workflows succeeded. Unique completed fights, not participant copies:
+
+| Seed / service | Hero wins before / after | Arena retreats before / after | Deaths before / after | Peak level | Deepest | Paid sales | Merchant gold |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 42 absent | 23 / 23 | 2743 / 12 | 1 / 2 | 1 / 1 | 4 / 4 | 0 / 0 | 20 / 20 |
+| 42 forge-used | 91 / 102 | 217 / 12 | 1 / 3 | 9 / 10 | 9 / 9 | 504 / 546 | 140 / 162 |
+| 7351 absent | 33 / 33 | 2 / 1 | 0 / 0 | 2 / 2 | 4 / 4 | 0 / 0 | 20 / 20 |
+| 7351 forge-used | 91 / 69 | 1 / 0 | 2 / 1 | 7 / 3 | 8 / 5 | 518 / 481 | 142 / 161 |
+
+All 25 candidate arena escapes have a physical adjacent handoff, compared with 2963 non-separated baseline escapes. Candidate 26 fights requested retreat, 25 escaped, one ended in monster victory; one hero death after first request. Same-pack next contact within 100 ticks fell from 2954 to 18. Only one candidate escape was followed by shop arrival before the next observed combat contact (baseline two); 24 next contacts, 20 same generation. 27 candidate next-completed-encounter continuity checks, zero mismatches; no natural partial kills in these four campaigns, so partial kills are covered by controlled regression only. Candidate supplied sales 1027g versus 1022g; both supplied merchant balances rose. The lower seed-7351 peak/depth and two additional deaths overall warrant monitoring, not a blanket combat buff. No boss victory claim. The combined fix does not isolate a causal contribution from each changed subsystem. These are idealized shop-service campaigns, not employee tests. The temporary workflow is no longer needed and is removed. Existing progression workflow supplies the next observation run; its historical baseline is older, so do not equate that contrast with the exact pre-#443 comparison.
+
+### Return-demand audit (owner approved)
+
+At the end of the matched candidate campaigns, two living unarmed heroes with at least 9g remain in each supplied scenario (seed 42: adventurer-19 and -20, both no portal arrivals; seed 7351: adventurer-16 and -19, one and zero portal arrivals). In absent service the equivalent counts are 15 and 19; many have already visited an empty shop, demonstrating that affordability alone cannot establish decision failure. Day-five snapshots cannot establish how long each had the funds. Add read-only resupply telemetry using existing health/haul/upgrade policy and class starter prices. Classify consecutive 50-tick samples by need and actual backtrack, saved shop plan without journey, or no return; isolate combat and remains search. Measure longest continuous uncommitted need per hero, recent shop exit and caution, stationary vs moving committed backtrack, and by-goal/action exposure. Count overlapping needs separately but total intervals only once. Neither stationary samples nor old injuries/loot or wallet affordability establish a bug. Future work: trace longest genuinely unserved cases, distinguishing stock, money, pathing, party decisions and old no-stock feedback before changing the return policy. No runtime, stock, price or threshold change in this telemetry extension.
+
 ## Open investigation priorities
 
 1. Compare individual novice stagnation, actual weapon acquisition and party participation after #441. Trace longest cases through committed goals, visible threats, reachable resources and support choices; do not infer a bug from one counter.
@@ -101,4 +118,4 @@ Run [46866161797](https://github.com/testlearnernord/Dungeon-Shop-Master/actions
 4. Test credit-enabled service and independent gold-source reconciliation. Credit repayment requires paid checkout and preserves 14g; possible liquidity or repayment traps remain hypotheses.
 5. Inspect used-gear circulation, corpse recovery, discovery-to-expansion and long-run demand. Manual acceptance remains open.
 
-No gameplay parameters, save schema, CI definitions or production runtime were changed by this audit.
+The initial audit was read-only; #443 includes the explicitly approved retreat and pack-continuity correction. This latest measurement extension changes no production runtime or normal CI definition.
