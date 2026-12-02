@@ -1,0 +1,25 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createObservedShopFeedback} from "./hero-utility-shadow.mjs";
+const event=(type,worldTick,other={})=>({id:type+worldTick,type,worldTick,adventurerId:"a",day:1,message:type,...other});
+test("feedback requires departure, counts only actual unavailable visits, and is isolated by hero",()=>{
+  const f=createObservedShopFeedback(),events=[];
+  const append=(...items)=>{events.push(...items);f.observeEvents({events});};
+  append(event("shop-departure",1));
+  assert.equal(f.get("a"),undefined);
+  append(event("shop-arrival",2),event("shop-walkout",3,{shopReason:"unavailable"}));
+  assert.equal(f.get("a"),undefined);
+  append(event("shop-departure",4));
+  assert.deepEqual(f.get("a"),{atTick:4,outcome:"unavailable",consecutiveUnavailable:1});
+  append(event("shop-arrival",5),event("shop-walkout",6,{shopReason:"unavailable"}),event("shop-departure",7));
+  assert.equal(f.get("a").consecutiveUnavailable,2);
+  append(event("shop-arrival",8,{adventurerId:"b"}),event("sale",9,{adventurerId:"b"}),event("shop-departure",10,{adventurerId:"b"}));
+  assert.equal(f.get("a").consecutiveUnavailable,2);
+  assert.equal(f.get("b").outcome,"served");
+  append(event("shop-arrival",11),event("hero-buyback",12),event("shop-walkout",13,{shopReason:"unavailable"}),event("shop-departure",14));
+  assert.deepEqual(f.get("a"),{atTick:14,outcome:"mixed",consecutiveUnavailable:0});
+  append(event("shop-arrival",15),event("shop-walkout",16,{shopReason:"cannot-afford"}),event("shop-departure",17));
+  assert.deepEqual(f.get("a"),{atTick:17,outcome:"neutral",consecutiveUnavailable:0});
+  f.observeEvents({events});
+  assert.equal(f.get("a").atTick,17);
+});

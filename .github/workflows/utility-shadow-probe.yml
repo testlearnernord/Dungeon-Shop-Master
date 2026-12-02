@@ -1,0 +1,60 @@
+# Temporary verification of the stacked shadow experiment; remove before merge.
+name: Focused strategic utility shadow
+on:
+  pull_request:
+    branches: [audit/retreat-reentry-trace]
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'src/game/heroStrategicUtility.ts'
+      - 'tests/unit/heroStrategicUtility.test.ts'
+      - 'tools/analysis/hero-utility-shadow*'
+      - 'tools/analysis/compare-utility-shadow.mjs'
+      - 'tools/analysis/gameplay-100day-audit.mjs'
+      - '.github/workflows/utility-shadow-probe.yml'
+permissions:
+  contents: read
+concurrency:
+  group: utility-shadow-probe-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      AUDIT_DAYS: "1"
+      AUDIT_SEED: "42"
+      AUDIT_MODES: "absent,forge-used"
+      AUDIT_PROGRESSION_LOOP: "1"
+      AUDIT_STATE_DIGEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Type check and focused tests
+        run: |
+          npx tsc -b
+          node --experimental-strip-types --test tests/unit/heroStrategicUtility.test.ts tools/analysis/hero-utility-shadow.test.mjs
+      - name: Prove observational parity in two treatments
+        run: |
+          AUDIT_UTILITY_SHADOW=0 node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs > shadow-off.log
+          mv gameplay-100day-audit.json shadow-off.json
+          AUDIT_UTILITY_SHADOW=1 node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs > shadow-on.log
+          mv gameplay-100day-audit.json shadow-on.json
+          node tools/analysis/compare-utility-shadow.mjs shadow-off.json shadow-on.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: utility-shadow-seed42
+          path: |
+            shadow-off.json
+            shadow-on.json
+            gameplay-100day-audit.json
+            shadow-off.log
+            shadow-on.log
+          if-no-files-found: ignore
+          retention-days: 7

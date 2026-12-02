@@ -2,6 +2,7 @@
 // Executes the real GameStore/clock/combat engine with explicit scripted
 // merchant actions. Physical NPC walking is NOT emulated in Node.
 import { writeFileSync } from "node:fs";
+import {createHash} from "node:crypto";
 import { GameStore } from "../../src/game/gameStore.ts";
 import { createGameState } from "../../src/game/gameState.ts";
 import { forecastShoppingIntents } from "../../src/game/shopperIntents.ts";
@@ -278,10 +279,13 @@ function run(mode){
   // Leave the long-run audit's original 200-tick sampling untouched.
   const loop=process.env.AUDIT_PROGRESSION_LOOP==="1"?createProgressionLoopTelemetry():null;
   const shadow=createUtilityShadow?.();
+  const stateDigest=process.env.AUDIT_STATE_DIGEST==="1"?createHash("sha256"):null;
   const store=setup(mode,entry=>{
     if(entry.stage!=="movement")telemetry.observe(entry);
   });
   telemetry.sample(store.state);loop?.sample(store.state);shadow?.sample(store.state);
+  const digest=()=>{if(stateDigest)stateDigest.update(JSON.stringify(store.state)).update("\n");};
+  digest();
   const initial=snap(store.state,0);
   const metrics={
     mode,seed:SEED,daysRequested:DAYS,
@@ -316,7 +320,7 @@ function run(mode){
           store.advanceWorldTime(50);loop.sample(store.state);
         }
       }else store.advanceWorldTime(200);
-      telemetry.sample(store.state);shadow?.sample(store.state);
+      telemetry.sample(store.state);shadow?.sample(store.state);digest();
       const active=store.state.adventurers.filter(h=>h.status!=="dead");
       metrics.activitySamples.living+=active.length;
       metrics.activitySamples.offDuty+=active.filter(h=>h.status==="off-duty").length;
@@ -326,7 +330,7 @@ function run(mode){
     actShop(store,mode,metrics);
     telemetry.finishDay(store.state);
     store.endDay();
-    telemetry.sample(store.state);loop?.sample(store.state);
+    telemetry.sample(store.state);loop?.sample(store.state);shadow?.sample(store.state);digest();
     if(store.state.day!==startDay+1)throw Error("World day did not advance");
     const added=store.state.events.slice(firstEvent);
     summarizeEvents(metrics,added);
@@ -409,6 +413,7 @@ function run(mode){
   metrics.progression=telemetry.report();
   if(loop)metrics.progressionLoop=loop.report();
   if(shadow)metrics.utilityShadow=shadow.report();
+  if(stateDigest)metrics.stateDigest=stateDigest.digest("hex");
   reportPhase("combat-exposure");
   const {byContext,bySoloRisk,...exposureSummary}=combatExposure.report();
   metrics.combatExposure={...exposureSummary,byContext,bySoloRisk};

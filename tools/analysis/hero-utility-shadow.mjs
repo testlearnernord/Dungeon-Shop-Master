@@ -6,10 +6,9 @@ import {selectKnownResourceSite} from "../../src/game/dungeonDecisions.ts";
 import {hasDungeonLineOfSight} from "../../src/game/heroPerception.ts";
 import {canGroupChallengeVisiblePacks,willingToSeekOrdinarySupport} from "../../src/game/dungeonThreatDecisions.ts";
 
-export function createHeroUtilityShadow(){
-  const visits=new Map(),feedback=new Map(),chosen={},cross={},byTrait={},examples=[];
-  let cursor=0,samples=0,comparisons=0,agreements=0,forced=0,feedbackSamples=0;
-  const inc=(o,k)=>o[k]=(o[k]??0)+1;
+export function createObservedShopFeedback(){
+  const visits=new Map(),feedback=new Map();
+  let cursor=0;
   function observeEvents(s){
     if(s.events.length<cursor)throw Error("Shadow event ledger shrank");
     for(const e of s.events.slice(cursor)){
@@ -33,8 +32,15 @@ export function createHeroUtilityShadow(){
     }
     cursor=s.events.length;
   }
+  return {observeEvents,get:id=>feedback.get(id)};
+}
+
+export function createHeroUtilityShadow(){
+  const feedback=createObservedShopFeedback(),chosen={},cross={},byTrait={},examples=[];
+  let samples=0,comparisons=0,agreements=0,forced=0,feedbackSamples=0;
+  const inc=(o,k)=>o[k]=(o[k]??0)+1;
   function sample(s){
-    observeEvents(s);
+    feedback.observeEvents(s);
     const busy=new Set(s.liveDungeon.combats.flatMap(c=>c.heroIds));
     for(const b of s.fallenHeroes)if(b.search)busy.add(b.search.heroId);
     const returns=new Set(s.liveDungeon.returns.map(j=>j.heroId));
