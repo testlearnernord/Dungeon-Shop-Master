@@ -60,12 +60,14 @@ function blockedContactFixture(size:1|2){
       return {...weak,health:heroProgression(weak).maxHealth};
     });
   assert.equal(party.length,size);
-  const at=layout.tiles.flatMap((tile,i)=>tile==="corridor"?
+  // All other sites are resolved below. Neither their original feature
+  // coordinates nor an arbitrary distance from the entrance constrain
+  // a physical contact fixture. Only the two actual exits matter.
+  const at=layout.tiles.flatMap((tile,i)=>tile!=="wall"?
     [{x:i%layout.width,z:Math.floor(i/layout.width)}]:[]).find(p=>
-      Math.abs(p.x-layout.entrance.x)+Math.abs(p.z-layout.entrance.z)>5&&
-      dungeonNeighbors(layout,p).length===2&&
-      [p,...dungeonNeighbors(layout,p)].every(q=>!layout.features.some(f=>f.x===q.x&&f.z===q.z)));
-  assert(at,"Expected a real two-edge corridor with no competing site");
+      (p.x!==layout.entrance.x||p.z!==layout.entrance.z)&&
+      dungeonNeighbors(layout,p).length===2);
+  assert(at,"Expected a real non-entrance tile with exactly two open edges");
   const exits=dungeonNeighbors(layout,at);
   const generated=advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),layout,1,0);
   const blockers=generated.monsters!.slice(0,exits.length).map((pack,i)=>({
