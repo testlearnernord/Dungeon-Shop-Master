@@ -140,6 +140,21 @@ Supplied scenarios: 4218/8419 (50.1%) no-return intervals had both endpoints fla
 
 Owner approved correcting the legacy daily suspension. Remove finished-based eligibility, party and rendezvous gates; ordinary living heroes remain eligible even on completed routes. Preserve explicit non-exploring states, real combat reservations, return journeys, depth reconsideration, normal world cadence and current checkpoint structure. No repetitive completion events on unchanged quiet ticks. Added production-scheduler regression covering an exhausted floor, previously finished checkpoint, repeated same-day decisions and JSON reload. No change to shopping thresholds, affordability, loot or Ghoul parameters. The next comparison must separately assess active opportunity exposure, actual purchases, idle/event growth and runtime cost. Until verified, no claim of improved economic outcomes.
 
+### Continuous scheduler result and exhausted-route resupply
+
+[Run 46873444269](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/46873444269), candidate 28e5190 (CI 46873444361 succeeded), compared to the candidate 379b1eb of run 46872523930, identical seed/service/5-day audit.
+
+| Seed / service | Need without return before / after | Finished subset before / after | Portal arrivals | Paid gold | Peak level | Deepest | Deaths |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 42 absent | 20524 / 20899 | 12776 / 0 | 39 / 37 | 0 / 0 | 1 / 1 | 4 / 4 | 2 / 2 |
+| 42 forge-used | 3435 / 3435 | 2318 / 0 | 32 / 32 | 546 / 546 | 10 / 10 | 9 / 9 | 3 / 3 |
+| 7351 absent | 32536 / 34608 | 24136 / 0 | 62 / 52 | 0 / 0 | 2 / 2 | 4 / 4 | 0 / 0 |
+| 7351 forge-used | 4984 / 2397 | 1900 / 0 | 30 / 26 | 481 / 472 | 3 / 6 | 5 / 6 | 1 / 1 |
+
+All observed living no-return scheduler suspensions eliminated. Supplied total no-return exposure 8419 -> 5832 (30.7% lower), unique ordinary wins 171 -> 179, final armed living heroes 28 -> 28, merchant balance 323 -> 337. Final ledger events 1126 -> 1092 and 978 -> 1068 in supplied cases; not a controlled CPU benchmark. No new separation failure. Seed 42 hero-8 still has an entire 28750-tick active interval chain with 9g, no weapon, no supplies, 109 visited cells and no recent exit. Seed 7351 hero-12 similarly has 9g, 122 visited cells and no previous shop exit. Hero-3 on Floor 4 has an unchanged haul of 6 materials and T1 gear without returning. The scheduler no longer suppresses decisions, but requiring a fresh reward can prevent shopping on an exhausted route.
+
+Candidate policy: on a completed route, use existing elective revisit interval (7200 ticks) and actual owned gold/gear/haul to allow an affordable first class weapon or an existing sale-worthy haul even without fresh rewards. Preserve current stair commitments, known reachable resource goals, cautious recovery, depth reconsideration and ready boss expeditions. No automatic purchase or extra healing; no shop stock omniscience. Use the existing physical return and portal. A failed visit can be reconsidered after six unpaused minutes, not every step. Tests cover affordability, no new reward, cooldown, existing physical portal and deterministic reload. Evaluate against the preceding candidate under identical scripted service; do not treat absent-shop trips as successful supply. No changes to prices, population, or loot generation.
+ 
 ## Open investigation priorities
 
 1. Compare individual novice stagnation, actual weapon acquisition and party participation after #441. Trace longest cases through committed goals, visible threats, reachable resources and support choices; do not infer a bug from one counter.

@@ -111,3 +111,5 @@ The canonical World Echoes projection observes successive committed states (`wor
 ### Exhausted floors and waiting
 
 A fully explored or temporarily exhausted floor does not suspend its living explorers until dawn. The existing movement event re-evaluates the same real threats, visible allies, known resource sites and strategic goals. Waiting without a viable step remains legitimate; no synthetic movement, rewards or repeated completion notices. The old finished marker no longer excludes a living explorer from the scheduler or party formation.
+
+Exhausted ordinary route resupply: an affordable first class weapon or sale-worthy existing material haul may motivate an elective return on a completed route, even without new loot. Respect the existing 7200-tick revisit window, current stair commitments, caution, known resource goals and available-boss candidates. Use the existing physical backtrack and portal; never invent stock knowledge, purchases or healing.

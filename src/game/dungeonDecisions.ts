@@ -117,7 +117,7 @@ export function unresolvedRecoveryPlan(hero:AdventurerState):HeroDungeonDecision
 
 export type DungeonDecisionReason="unserved-recovery"|"low-health"|"new-salvage-haul"|"floor9-gold-resupply"|
   "unprepared-retreat"|"floor9-solo-resupply"|"depth-progress"|"damaged-stay"|
-  "test-gear"|"explore"|"combat-retreat"|"boss-ready"|"committed-descent"|"seek-boss-party"|"gear-purchase-resupply"|"depth-risk"|"forged-upgrade-resupply"|"expedition-haul-resupply"|"recent-depth-withdrawal";
+  "test-gear"|"explore"|"combat-retreat"|"boss-ready"|"committed-descent"|"seek-boss-party"|"gear-purchase-resupply"|"depth-risk"|"forged-upgrade-resupply"|"expedition-haul-resupply"|"recent-depth-withdrawal"|"exhausted-starter-resupply"|"exhausted-haul-resupply";
 export interface HeroDungeonDecision {
   readonly goal: HeroDungeonGoal;
   readonly action: HeroFloorAction;
@@ -310,8 +310,28 @@ export function chooseLiveHeroDungeonDecision(
     onReason?.("committed-descent");
     return {goal:"progress",action:"descend"};
   }
+  const preferred=preferKnownDungeonResourceGoal(base,hero,progress,layout,world);
+  // A genuinely exhausted route is a planning boundary even without new
+  // loot. A novice can arrive with sufficient gold, or old salvage can
+  // remain unsold. Do not leave them waiting forever for another drop.
+  // Preserve actual stairs, boss seekers, cautious recovery and known
+  // reachable resources. The existing elective revisit window prevents
+  // immediate portal loops when the merchant cannot serve the request.
+  if(electiveReady&&replay.outcome==="completed"&&preferred.action==="stay"&&
+    preferred.goal!=="caution"&&preferred.goal!=="loot-chest"&&preferred.goal!=="hunt-ghouls"&&
+    priorDecision?.action!=="ascend"&&priorDecision?.action!=="descend"&&
+    !(bossAvailable&&isBossExpeditionCandidate(hero))){
+    const starter=WHOLESALE_GOODS.find(item=>item.kind==="weapon"&&
+      gearForItem(item.id)?.role===hero.role);
+    if(!equipmentEffects(hero.role,hero.equipment).weapon&&starter&&hero.gold>=starter.salePrice){
+      onReason?.("exhausted-starter-resupply");return {goal:"resupply",action:"shop"};
+    }
+    if(carriedDungeonFindCount(hero)>=salvageReturnThreshold(hero)){
+      onReason?.("exhausted-haul-resupply");return {goal:"resupply",action:"shop"};
+    }
+  }
   if(reason)onReason?.(reason);
-  return preferKnownDungeonResourceGoal(base,hero,progress,layout,world);
+  return preferred;
 }
 
 /** The full-floor spectator is omniscient; the AI is not. Remember static
