@@ -886,10 +886,16 @@ function resolveArenaHazards(s:GroupCombatState,batch:GroupCombatCue[]):void{
     }
   }
 }
-const GROUP_PIPELINE: EncounterPipeline<GroupCombatState,GroupActor,GroupCombatCue>={
+function groupPipeline(allowedRetreatExit?:(exit:Point2)=>boolean):EncounterPipeline<GroupCombatState,GroupActor,GroupCombatCue>{return {
   beforeActors:(state,dt,frame)=>{
+    // LIVE ordinary combat can lose a real exit while other packs move.
+    // Resume ordinary combat rather than finish a retreat into a blocked tile.
+    if(state.retreat&&allowedRetreatExit&&!allowedRetreatExit(state.retreat)){
+      delete state.retreat;
+      if(state.progress)delete state.progress.bestExitDistance;
+    }
     if(!state.retreat&&shouldRetreat(state)){
-      const exit=chooseRetreatExit(state);
+      const exit=chooseRetreatExit(state,allowedRetreatExit);
       const leader=state.actors.find(a=>a.team==="heroes"&&a.hp>0);
       if(exit&&leader){
         state.retreat=exit;
@@ -924,7 +930,7 @@ const GROUP_PIPELINE: EncounterPipeline<GroupCombatState,GroupActor,GroupCombatC
     if(state.outcome==="fighting"&&observeCombatProgress(state,frame.cues)){
       const leader=state.actors.find(a=>a.team==="heroes"&&a.hp>0);
       if(!state.retreat&&leader){
-        const exit=chooseRetreatExit(state);
+        const exit=chooseRetreatExit(state,allowedRetreatExit);
         if(exit){
           state.retreat=exit;
           state.progress={lastAt:state.time};
@@ -941,13 +947,14 @@ const GROUP_PIPELINE: EncounterPipeline<GroupCombatState,GroupActor,GroupCombatC
   commit:(state,frame)=>{
     state.events.push(...frame.cues);
   },
-};
+};}
+const GROUP_PIPELINE=groupPipeline();
 
 /** Authoritative 60 Hz gameplay, never executed while watching a recording. */
 export function stepGroupCombat(
-  s:GroupCombatState,dt=COMBAT_STEP_SECONDS,
+  s:GroupCombatState,dt=COMBAT_STEP_SECONDS,allowedRetreatExit?:(exit:Point2)=>boolean,
 ):readonly GroupCombatCue[] {
-  return stepCombatEncounter(s,dt,GROUP_PIPELINE);
+  return stepCombatEncounter(s,dt,allowedRetreatExit?groupPipeline(allowedRetreatExit):GROUP_PIPELINE);
 }
 export function captureGroupCombatFrame(s: GroupCombatState): GroupReplayFrame {
   return { t:round(s.time),
