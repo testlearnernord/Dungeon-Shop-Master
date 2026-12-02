@@ -56,7 +56,7 @@ test("E at Galvik's Table enters the matching LIVE floor and restores FPS @ci-sm
 
   // The selected LIVE floor is remembered by the physical table after
   // closing. The next E must NOT flash a hard-coded Floor 1 during handoff.
-  await page.locator("#dungeon-floor-select").selectOption("6");
+  await page.locator('#dungeon-floor-controls button[data-floor="6"]').click();
   await expect(page.locator("#dungeon-floor-select")).toHaveValue("6");
   await page.locator("#close-dungeon").click();
   await expect(page.locator("body")).not.toHaveClass(/dungeon-active/);

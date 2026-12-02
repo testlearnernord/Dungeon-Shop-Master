@@ -34,6 +34,10 @@ test("portrait reveals a physical staircase to the mineable cellar @ci-smoke",as
   const gate=await page.evaluate(async()=>
     (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectCellarGate());
   expect(gate).toEqual({blocked:false,ramp:true,cellarFloor:true,chest:true});
+  const stairArt=await page.evaluate(async()=>(await import(
+    "/Dungeon-Shop-Master/tests/scene.ts")).inspectCellarStairArt());
+  expect(stairArt).toEqual({rampHidden:true,rampCollision:true,roof:true,roofCollision:true,
+    treads:23,nonCollidingTreads:true,brackets:8});
   // Start at the actual upper stair landing and WALK downhill. The real FPS
   // camera must follow the slope, not be teleported to a second world.
   await page.evaluate(async()=>{

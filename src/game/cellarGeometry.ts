@@ -47,18 +47,24 @@ export function buildCellarGeometry(scene:Scene,surfaces:DungeonSurfaces):void{
     Math.hypot(run,drop),CELLAR_ENTRY_X,CELLAR_FLOOR_Y/2-.10,midZ);
   ramp.rotation.x=-Math.atan2(drop,run);
   ramp.isPickable=false;
-  for(let i=0;i<23;i++){
-    const t=(i+.5)/23;
-    const tread=cube("cellar-stair-tread-"+i,1.88,.055,.29,
-      CELLAR_ENTRY_X,-drop*t-.16,upperZ-run*t,false);
+  // The actual collision ramp remains enabled; visible stone treads and
+  // risers replace its sloped face. Mesh visibility does not disable
+  // collision or the existing traversal/navigation.
+  ramp.visibility=0;
+  const steps=23,treadDepth=run/steps,rise=drop/steps;
+  for(let i=0;i<steps;i++){
+    const t=(i+.5)/steps;
+    const top=-drop*i/steps;
+    const tread=cube("cellar-stair-tread-"+i,1.92,rise+.07,treadDepth+.012,
+      CELLAR_ENTRY_X,top-(rise+.07)/2,upperZ-run*t,false);
     tread.material=surfaces.floor;
     tread.isPickable=false;
   }
   // Preserve the same enlarged clearance through the full corridor,
   // including the opening in the cellar's front wall at the bottom.
   for(const side of [-1,1]){
-    cube("cellar-stair-wall-"+side,.35,8.2,7.3,
-      CELLAR_ENTRY_X+side*1.16,-1.7,-16.1);
+    cube("cellar-stair-wall-"+side,.35,9.8,7.6,
+      CELLAR_ENTRY_X+side*1.16,-1.2,-16.0);
     const wood=MeshBuilder.CreateBox("cellar-stair-rail-"+side,
       {width:.09,height:.12,depth:Math.hypot(run,drop)},scene);
     wood.position.set(CELLAR_ENTRY_X+side*.95,
@@ -66,7 +72,25 @@ export function buildCellarGeometry(scene:Scene,surfaces:DungeonSurfaces):void{
     wood.rotation.x=ramp.rotation.x;
     wood.material=surfaces.woodEdge;
     wood.isPickable=false;
+    for(let i=0;i<4;i++){
+      const t=(i+.5)/4;
+      const bracket=MeshBuilder.CreateBox("cellar-stair-rail-bracket-"+side+"-"+i,
+        {width:.20,height:.10,depth:.12},scene);
+      bracket.position.set(CELLAR_ENTRY_X+side*1.03,-drop*t+.90,upperZ-run*t);
+      bracket.material=surfaces.woodEdge;bracket.isPickable=false;
+    }
   }
+  // Existing headroom: the underside follows the walkable incline at
+  // 3.15m vertical clearance. Overlap the cellar ceiling/arch, not the player path.
+  const roof=cube("cellar-stair-ceiling",2.70,.30,Math.hypot(run,drop)+.45,
+    CELLAR_ENTRY_X,CELLAR_FLOOR_Y/2+3.32,midZ);
+  roof.rotation.x=ramp.rotation.x;
+  applyCaveWorldUV(roof);
+  // Close the upper front face above the actual portrait opening.
+  cube("cellar-stair-upper-lintel",2.70,.85,.40,CELLAR_ENTRY_X,3.55,-12.50);
+  // A full-width stone cap over the short bottom opening meets the cellar
+  // room's ceiling. Keep the established passage untouched below.
+  cube("cellar-stair-lower-lintel",2.70,.48,.40,CELLAR_ENTRY_X,CELLAR_FLOOR_Y+3.80,-19.5);
   const arch=cube("cellar-stair-arch",2.12,.28,.55,CELLAR_ENTRY_X,
     3.07,-12.75);
   arch.isPickable=false;

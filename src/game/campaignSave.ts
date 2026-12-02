@@ -115,7 +115,7 @@ function validNumber(value: unknown, path: string, low: number, high: number): n
 }
 function validateSpatialDungeonWorld(
   raw: unknown, path: string, campaignSeed: number,
-  heroIds: Set<string | number>, day: number, floor=7,
+  heroIds: Set<string | number>, day: number, floor=7, clockTick=lastWorldTickOfDay(day),
 ): void {
   const world=object(raw,path,["resolvedFeatureIds","heroes"],["siteCycles","monsters"]);
   const map=generateExpeditionLayout(campaignSeed,floor);
@@ -135,12 +135,18 @@ function validateSpatialDungeonWorld(
     const seenSites=new Set<string|number>();
     sites.forEach((value,i)=>{
       const item=path+".siteCycles["+i+"]";
-      const site=object(value,item,["id","cycle","resolvedDay"]);
+      const site=object(value,item,["id","cycle","resolvedDay"],["resolvedTick"]);
       const id=text(site.id,item+".id");
       if(!knownFeatures.has(id))fail(item+".id","must be a real ordinary feature");
       unique(id,seenSites,item+".id");
       integer(site.cycle,item+".cycle",0,100000);
       if(site.resolvedDay!==null)integer(site.resolvedDay,item+".resolvedDay",1,day);
+      if(site.resolvedTick!==undefined){
+        if(site.resolvedDay===null)fail(item,"active generation cannot retain a clear tick");
+        const cleared=site.resolvedDay as number;
+        integer(site.resolvedTick,item+".resolvedTick",firstWorldTickOfDay(cleared),
+          Math.min(clockTick,lastWorldTickOfDay(cleared)));
+      }
       if((site.resolvedDay!==null)!==resolved.has(id))
         fail(item,"resolvedDay must agree with current generation resolution");
     });
@@ -1294,7 +1300,7 @@ function validateState(value: unknown): asserts value is GameState {
     const entry=object(value,path,["floor","world"]);
     const floor=integer(entry.floor,path+".floor",1,9);
     unique(floor,seenFloors,path+".floor");
-    validateSpatialDungeonWorld(entry.world,path+".world",campaignSeed,heroIds,day,floor);
+    validateSpatialDungeonWorld(entry.world,path+".world",campaignSeed,heroIds,day,floor,clockTick);
   });
   // Optional v13 party relationships cannot invent explorers, create a
   // leaderless group, overlap membership or assert a shared location that

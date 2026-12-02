@@ -266,7 +266,7 @@
           <div>
             <strong>THE LIVING DUNGEON · OBSERVATION</strong>
             <p id="dungeon-mode-description">Loading observation mode...</p>
-            <label class="dungeon-replay-picker" for="dungeon-floor-select">LIVE Dungeon Floor
+            <label class="dungeon-replay-picker" for="dungeon-floor-select" hidden>LIVE Dungeon Floor
               <select id="dungeon-floor-select" aria-label="Select LIVE dungeon floor">
                 <option value="1">Floor 1</option>
                 <option value="2">Floor 2</option>
@@ -280,13 +280,8 @@
                 <option value="10">Floor 10 · Cave Troll</option>
               </select>
             </label>
-            <label id="dungeon-hero-locator-label"
-              class="dungeon-replay-picker dungeon-hero-locator"
-              for="dungeon-hero-locator" hidden>Locate LIVE hero
-              <select id="dungeon-hero-locator" aria-label="Locate hero on the current LIVE floor">
-                <option value="">Whole floor · no hero selected</option>
-              </select>
-            </label>
+            <div id="dungeon-floor-controls" role="group" aria-label="Select LIVE dungeon floor"></div>
+            <button type="button" id="dungeon-whole-floor" hidden aria-pressed="true">Whole floor</button>
             <label id="dungeon-fight-locator-label"
               class="dungeon-replay-picker dungeon-fight-locator"
               for="dungeon-fight-locator" hidden>Locate LIVE encounter
@@ -314,18 +309,6 @@
           </div>
         </header>
         <div class="dungeon-left-rail" id="dungeon-left-rail" aria-label="LIVE floor status and party summaries">
-        <aside id="dungeon-map-status" class="dungeon-map-status" aria-label="LIVE dungeon floor summary" hidden>
-          <strong><span class="dungeon-live-indicator"></span> LIVE FLOOR OVERVIEW</strong>
-          <div id="dungeon-map-counts" aria-live="off">Waiting for confirmed dungeon data</div>
-          <div class="dungeon-map-legend" aria-label="Dungeon map legend">
-            <span class="dungeon-legend-hero">● Heroes</span>
-            <span class="dungeon-legend-party">◎ Parties</span>
-            <span class="dungeon-legend-ghoul">☠ Ghouls</span>
-            <span class="dungeon-legend-chest">▣ Treasure</span>
-            <span class="dungeon-legend-trap">◆ Traps</span>
-          </div>
-          <small>WASD moves relative to the camera · Left/right drag: orbit + tilt · Click compass: north · R: reset</small>
-        </aside>
         <aside id="dungeon-temporary-party" class="dungeon-temporary-party"
           hidden aria-label="Recorded Temporary Party members">
           <strong id="dungeon-temporary-party-heading">Temporary Party</strong>
@@ -367,9 +350,12 @@
         <aside class="dungeon-minimap-panel" aria-label="Dungeon minimap and camera navigation">
           <strong id="dungeon-minimap-heading">Dungeon layout · developer preview</strong>
           <button class="dungeon-compass" id="dungeon-compass-reset" type="button" aria-label="Compass. Click to point camera north" title="Click to face north"><span id="dungeon-compass-needle" aria-hidden="true">↑</span><span>N</span></button>
+          <div class="dungeon-minimap-surface">
           <canvas id="dungeon-minimap" width="186" height="186" tabindex="-1" role="button"
             aria-label="LIVE dungeon minimap. Click a known cell or use arrow keys to move the camera."
             aria-describedby="dungeon-minimap-note"></canvas>
+          <svg id="dungeon-camera-footprint" aria-hidden="true" preserveAspectRatio="none" style="display:none"><polygon/><circle r=".35"/></svg>
+          </div>
           <small id="dungeon-minimap-note">Green: entrance · Rust: Ghouls · Gold: chests · Red: traps</small>
         </aside>
         <footer class="dungeon-bottom">
@@ -390,10 +376,12 @@
           </div>
           <p id="dungeon-focus">Camera focus: entrance</p>
           <p id="dungeon-summary">Loading dungeon layout...</p>
+          <div id="dungeon-map-status" aria-label="Current active floor contents" hidden><div id="dungeon-map-counts"></div></div>
           <details class="spectator-help"><summary>Controls</summary>
             <p>WASD camera-relative · Shift turbo · Drag to orbit / tilt · Compass shows north · Wheel zoom · Tab focus · R reset · Space replay · G / Esc return</p>
+            <p>LIVE observes the shared world clock. Saved footage never changes outcomes. Gold minimap outline shows the spectator camera, not a hero’s vision.</p>
           </details>
-          <small>LIVE is read-only and follows the real world clock. Saved footage never changes outcomes. Full map is available only in the explicit development preview.</small>
+
         </footer>
       </section>
       <aside id="music-panel" aria-label="Game audio controls">

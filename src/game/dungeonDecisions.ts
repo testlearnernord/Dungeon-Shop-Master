@@ -6,7 +6,8 @@ import {heroProgression} from "./heroProgression.ts";
 import {equipmentEffects,gearForItem,gearFromName} from "./gearCatalog.ts";
 import {hasDungeonLineOfSight,dungeonCurrentSight,dungeonExploredSight} from "./heroPerception.ts";
 import {canGroupChallengeVisiblePacks} from "./dungeonThreatDecisions.ts";
-import {WHOLESALE_GOODS,MATERIAL_ITEMS,affordableForgedUpgrade} from "./economy.ts";
+import {WHOLESALE_GOODS,MATERIAL_ITEMS,affordableForgedUpgrade,isMaterial} from "./economy.ts";
+import {dungeonBuybackPrice} from "./dungeonBuyback.ts";
 import {dungeonNeighbors,type DungeonLayout,type DungeonFeature} from "./dungeonLayout.ts";
 
 /**
@@ -101,6 +102,13 @@ export function canRiskOrdinaryDescent(hero:AdventurerState):boolean {
   return hasOrdinaryFloorReadiness(hero,floor+1);
 }
 
+/** A quiet exhausted route can justify recovery before a hero reaches
+ * emergency HP. Keep the existing personality-specific descent threshold. */
+export function needsExpeditionRecovery(hero:AdventurerState):boolean{
+  const ratio=hero.health/heroProgression(hero).maxHealth;
+  return ratio<(hero.traits.positive==="careful"?.76:
+    hero.traits.negative==="reckless"?.55:.65);
+}
 export function needsHealthResupply(hero:AdventurerState):boolean {
   const careful=hero.traits.positive==="careful";
   const reckless=hero.traits.negative==="reckless";
@@ -118,7 +126,7 @@ export function unresolvedRecoveryPlan(hero:AdventurerState):HeroDungeonDecision
 
 export type DungeonDecisionReason="unserved-recovery"|"low-health"|"new-salvage-haul"|"floor9-gold-resupply"|
   "unprepared-retreat"|"floor9-solo-resupply"|"depth-progress"|"damaged-stay"|
-  "test-gear"|"explore"|"combat-retreat"|"boss-ready"|"committed-descent"|"seek-boss-party"|"gear-purchase-resupply"|"depth-risk"|"forged-upgrade-resupply"|"expedition-haul-resupply"|"recent-depth-withdrawal"|"exhausted-starter-resupply"|"exhausted-haul-resupply"|"observed-stock-retry";
+  "test-gear"|"explore"|"combat-retreat"|"boss-ready"|"committed-descent"|"seek-boss-party"|"gear-purchase-resupply"|"depth-risk"|"forged-upgrade-resupply"|"expedition-haul-resupply"|"recent-depth-withdrawal"|"exhausted-starter-resupply"|"exhausted-haul-resupply"|"observed-stock-retry"|"exhausted-recovery-resupply";
 export interface HeroDungeonDecision {
   readonly goal: HeroDungeonGoal;
   readonly action: HeroFloorAction;
@@ -319,15 +327,29 @@ export function chooseLiveHeroDungeonDecision(
   // reachable resources. The existing elective revisit window prevents
   // immediate portal loops when the merchant cannot serve the request.
   if(electiveReady&&replay.outcome==="completed"&&preferred.action==="stay"&&
-    preferred.goal!=="caution"&&preferred.goal!=="loot-chest"&&preferred.goal!=="hunt-ghouls"&&
+    preferred.goal!=="loot-chest"&&preferred.goal!=="hunt-ghouls"&&
     priorDecision?.action!=="ascend"&&priorDecision?.action!=="descend"&&
     !(bossAvailable&&isBossExpeditionCandidate(hero))){
     const starter=WHOLESALE_GOODS.find(item=>item.kind==="weapon"&&
       gearForItem(item.id)?.role===hero.role);
+    // A moderately wounded resident can buy actual supplies instead of
+    // getting trapped between the urgent-return and descent thresholds.
+    const refill=WHOLESALE_GOODS.some(item=>
+      (item.id==="bread"||item.id==="healing-herb")&&hero.gold>=item.salePrice);
+    if(!needsHealthResupply(hero)&&needsExpeditionRecovery(hero)&&
+      hero.inventory.bread+hero.inventory.healing===0&&refill){
+      onReason?.("exhausted-recovery-resupply");return {goal:"resupply",action:"shop"};
+    }
+    // Preserve unresolved emergency recovery and ordinary caution.
+    if(preferred.goal==="caution"){if(reason)onReason?.(reason);return preferred;}
     if(carriedDungeonFindCount(hero)>=salvageReturnThreshold(hero)){
       onReason?.("exhausted-haul-resupply");return {goal:"resupply",action:"shop"};
     }
-    if(!equipmentEffects(hero.role,hero.equipment).weapon&&starter&&hero.gold>=starter.salePrice){
+    const estimatedProceeds=MATERIAL_ITEMS.reduce((sum,item)=>
+      sum+(isMaterial(item.id)?(hero.inventory.finds?.[item.id]??0)*dungeonBuybackPrice(item.id):0),0);
+    // Small genuine salvage may be enough to afford a starter after a
+    // paid buyback. This is an expectation, never stock or cash knowledge.
+    if(!equipmentEffects(hero.role,hero.equipment).weapon&&starter&&hero.gold+estimatedProceeds>=starter.salePrice){
       // A wholly unavailable completed visit provides bounded information.
       // Delay only this optional old-need retry, never a genuine haul,
       // new reward, injury, retreat or already committed journey.

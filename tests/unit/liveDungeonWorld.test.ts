@@ -1343,3 +1343,39 @@ test("observed unavailable starter retries are bounded and real new needs bypass
   assert.equal(decide(ready,7200,{...replay,steps:[{...progress,t:1,action:"treasure",hp:ready.health}]}).action,"shop");
   assert.equal(decide({...ready,inventory:{...ready.inventory,finds:{"iron-ore":4}}} as typeof ready,7200).action,"shop");
 });
+
+
+test("wounded armed reckless resident on exhausted floor uses owned treatment rather than camping",()=>{
+  const seed=7351,base=createGameState(seed);
+  const source=base.adventurers.find(h=>h.role==="tank")!;
+  const original={...source,floor:1 as const,status:"exploring" as const,level:1,xp:44,
+    equipment:{weapon:"T1 Sword & Shield",armor:null},gold:25,
+    traits:{positive:"generous",neutral:"talkative",negative:"reckless"},
+    inventory:{bread:0,healing:2}};
+  const maxHealth=heroProgression(original).maxHealth;
+  const hero={...original,health:Math.ceil(.414*maxHealth)};
+  const layout=generateExpeditionLayout(seed,1);
+  const tile=layout.tiles.findIndex((kind,i)=>kind!=="wall"&&
+    !layout.features.some(f=>f.z*layout.width+f.x===i)&&
+    i!==layout.entrance.z*layout.width+layout.entrance.x);
+  assert(tile>=0);
+  const at={x:tile%layout.width,z:Math.floor(tile/layout.width)};
+  const world={...emptySpatialDungeonWorld(),monsters:[],
+    resolvedFeatureIds:layout.features.map(f=>f.id),
+    heroes:[{heroId:hero.id,...at,visited:layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i])}]};
+  const start=activateLiveDungeon({...base,
+    adventurers:base.adventurers.map(h=>h.id===hero.id?hero:
+      {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
+    dungeonWorlds:[{floor:1 as const,world}]});
+  const a=new GameStore(start);
+  a.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  const recovered=a.state.adventurers.find(h=>h.id===hero.id)!;
+  assert(recovered.health>hero.health);
+  assert.equal(recovered.inventory.healing,1);
+  assert.equal(recovered.gold,hero.gold);
+  assert.equal(a.state.events.filter(e=>e.type==="healed"&&e.adventurerId===hero.id).length,1);
+  const b=new GameStore(parseSave(JSON.stringify(createSave(a.state))));
+  a.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  b.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  assert.deepEqual(a.state,b.state);
+});

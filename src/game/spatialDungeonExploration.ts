@@ -475,6 +475,8 @@ export function chooseKnownReturnStep(
 
 export interface SpatialDungeonAdvanceOptions {
   readonly maxSteps?: number;
+  /** Real LIVE commit time; isolated atomic fixtures omit it. */
+  readonly worldTick?:number;
   readonly maxEncounters?: number;
   /** The existing map motor backtracks ONLY across the hero's known cells. */
   readonly returnToEntrance?:boolean;
@@ -514,8 +516,17 @@ export function chooseDungeonTravelStep(
   if(options.routeToKnownTarget)
     return chooseDungeonTransitionRoute(layout,progress,options.routeToKnownTarget).step;
   const resource=options.routeToResource?chooseKnownResourceStep(layout,current,options.routeToResource):null;
-  return resource??choosePartyDungeonStep(layout,progress)??
-    chooseRenewedSiteStep(layout,current,new Set(progress.flatMap(p=>p.visited)),resolved);
+  const visited=new Set(progress.flatMap(p=>p.visited));
+  const next=resource??choosePartyDungeonStep(layout,progress)??
+    chooseRenewedSiteStep(layout,current,visited,resolved);
+  if(next)return next;
+  // Do not camp on an exhausted renewal point. One known, non-feature
+  // neighbour is enough to clear the physical spawn. A quiet floor does
+  // not otherwise fabricate wandering, income or newly discovered tiles.
+  if(layout.features.some(f=>f.x===current.x&&f.z===current.z&&resolved.has(f.id)))
+    return dungeonNeighbors(layout,current).sort(byPoint).find(n=>
+      visited.has(tileIndex(layout,n))&&!layout.features.some(f=>f.x===n.x&&f.z===n.z))??null;
+  return null;
 }
 
 /**
@@ -559,7 +570,7 @@ export function simulateSpatialDungeonPartyDay(
   // from other floors is retained but does not represent an occupant.
   const occupied=occupiedHeroIds===undefined?world:
     {...world,heroes:world.heroes.filter(p=>occupiedHeroIds.has(p.heroId))};
-  const refreshed=refreshDungeonSites(occupied,layout,day);
+  const refreshed=refreshDungeonSites(occupied,layout,day,options.worldTick);
   const resolved=new Set(refreshed.resolvedFeatureIds);
   let siteCycles=refreshed.siteCycles;
   const members=party.map((hero,index)=>({
@@ -645,7 +656,7 @@ export function simulateSpatialDungeonPartyDay(
       distributeFound(rollDungeonTreasureLoot(campaignSeed,layout,feature,cycle).itemIds,feature.id,cycle);
       for(const m of members)if(m.hp>0)m.xp+=8;
       resolved.add(feature.id);
-      siteCycles=resolveDungeonSite(siteCycles,feature.id,day);
+      siteCycles=resolveDungeonSite(siteCycles,feature.id,day,options.worldTick);
       step(t+0.1,"treasure",feature.id);
     }else if(feature.kind==="trap"){
       const rng=new SeededRandom(dungeonGenerationSeed(
@@ -657,7 +668,7 @@ export function simulateSpatialDungeonPartyDay(
       for(const m of members)m.hp=Math.max(0,m.hp-Math.max(1,raw-
         equipmentEffects(m.hero.role,m.hero.equipment).trapProtection));
       resolved.add(feature.id);
-      siteCycles=resolveDungeonSite(siteCycles,feature.id,day);
+      siteCycles=resolveDungeonSite(siteCycles,feature.id,day,options.worldTick);
       step(t+0.1,"trap",feature.id);
       if(members.some(m=>m.hp===0)){
         outcome="retreat";
@@ -695,7 +706,7 @@ export function simulateSpatialDungeonPartyDay(
       step(t+0.1,"combat",feature.id);
       if(fight.outcome==="heroes"){
         resolved.add(feature.id);
-        siteCycles=resolveDungeonSite(siteCycles,feature.id,day);
+        siteCycles=resolveDungeonSite(siteCycles,feature.id,day,options.worldTick);
         const alive=members.filter(m=>m.hp>0);
         const monsterKills=fight.combat.actors
           .filter(actor=>actor.team==="monsters").length;
@@ -803,7 +814,7 @@ export function advanceSpatialDungeonPartyStep(
   campaignSeed:number,day:number,occupiedHeroIds?:ReadonlySet<string>,
   liveOptions:Pick<SpatialDungeonAdvanceOptions,"deferCombat"|"blockedCombatSites"|
     "returnToEntrance"|"deferReturn"|"routeToKnownTarget"|"routeToResource"|
-    "tacticalStep"|"waitForCompanion">={},
+    "tacticalStep"|"waitForCompanion"|"worldTick">={},
 ):SpatialDungeonPartyTick {
   return simulateSpatialDungeonPartyDay(party,world,campaignSeed,day,
     occupiedHeroIds,{maxSteps:1,maxEncounters:1,...liveOptions});
@@ -838,7 +849,7 @@ export function settleSpatialDungeonCombat(
   encounter:PreparedSpatialEncounter,combat:GroupCombatState,
   recording:GroupCombatReplay,arrivals:readonly SpatialDungeonReplay[],
   campaignSeed=0,
-  retreatDestination?:DungeonPoint,
+  retreatDestination?:DungeonPoint,worldTick?:number,
 ):SpatialDungeonPartyTick {
   if(party.length<1||party.length>3||party.length!==arrivals.length||
     combat.outcome==="fighting"||recording.outcome!==combat.outcome)
@@ -959,7 +970,7 @@ export function settleSpatialDungeonCombat(
     ...(cleared?{
       resolvedFeatureIds:[...world.resolvedFeatureIds,encounter.featureId],
       siteCycles:resolveDungeonSite(world.siteCycles??[],
-        encounter.featureId,day),
+        encounter.featureId,day,worldTick),
       // The same settlement owns the site and its live map occupant. A
       // save between this combat tick and the next movement tick must
       // never contain a resolved generation that is still ENGAGED.
