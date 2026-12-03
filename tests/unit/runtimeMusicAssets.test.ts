@@ -7,7 +7,7 @@ test("soundtrack music is served from stable Vite public paths",()=>{
   for(const name of ["the-lean-season.mp3","beneath-the-surface.mp3",
     "no-safe-passage.mp3","desperate-measures.mp3","the-things-that-remain.mp3",
     "behind-the-fifth-door-quiet-hours.mp3","beneath-the-threshold-v2.mp3","blood-on-credit.mp3",
-    "a-place-to-return.mp3","a-place-beneath.mp3","a-place-to-die.mp3"]){
+    "a-place-to-return-reimagined.mp3","a-place-beneath-deep-below.mp3","a-place-to-die-reimagined-v10.mp3"]){
     assert.ok(existsSync(new URL("../../public/audio/"+name,import.meta.url)),name);
   }
   assert.equal(existsSync(new URL("../../No Safe Passage.mp3",import.meta.url)),false,
@@ -25,8 +25,14 @@ test("reproducible generated Troll and Ghoul GLBs are gitignored",()=>{
 });
 
 test("new soundtrack exports preserve owner-approved exact Git blob identity",()=>{
-  for(const [name,sha] of [["a-place-to-return.mp3","5b99b1266f461fab009754a7a7144477b5c0a312"],["a-place-beneath.mp3","431842b89f98bc341d7bb2968cb57c1b82223db1"],["a-place-to-die.mp3","1a73591ae9d37ece9a25a60722a2a5adb6e2c3f1"]]){
+  for(const [name,sha] of [["a-place-to-return-reimagined.mp3","7a279fd01e832c69b3ee92d7fe7c202bd93136da"],["a-place-beneath-deep-below.mp3","3e4e2b92bdfa6b6e3f859ba21bb231fe64cc953c"],["a-place-to-die-reimagined-v10.mp3","0b23a563dde211da6fb019fddab8eb3022ca6a56"]]){
     const bytes=readFileSync(new URL("../../public/audio/"+name,import.meta.url));
     assert.equal(createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex"),sha,name);
+  }
+});
+
+test("superseded direct predecessors and redundant root uploads are absent",()=>{
+  for(const name of ["public/audio/a-place-to-return.mp3","A Place to Return.mp3","A Place to Return – Reimagined.mp3","public/audio/a-place-beneath.mp3","A Place Beneath(1).mp3","A Place Beneath – Deep Below.mp3","public/audio/a-place-to-die.mp3","A Place to Die.mp3","A Place to Die – Reimagined V10.mp3"]){
+    assert.equal(existsSync(new URL("../../"+name,import.meta.url)),false,name);
   }
 });

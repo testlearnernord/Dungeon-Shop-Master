@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {SCENE_TRACKS,alignedAmbientTime,tableMusicNear,AMBIENT_FADE_MS,SCENE_FADE_MS,sceneFadeMs,selectedTrackIndex} from "../../src/soundtrackPolicy.ts";
+import {SCENE_TRACKS,alignedAmbientTime,tableMusicNear,AMBIENT_FADE_MS,SCENE_FADE_MS,sceneFadeMs,selectedTrackIndex,liveCombatEntryCue} from "../../src/soundtrackPolicy.ts";
 
-test("The Things That Remain defaults and both historical alternatives remain selectable",()=>{
+test("The Things That Remain Reimagined defaults and both historical alternatives remain selectable",()=>{
   assert.equal(SCENE_TRACKS.menu[0].title,"The Things That Remain");
-  assert.equal(SCENE_TRACKS.shop[0].title,"A Place to Return");
-  assert.equal(SCENE_TRACKS.dungeon[0].title,"A Place Beneath");
-  assert.equal(SCENE_TRACKS.combat[0].title,"A Place to Die");
+  assert.equal(SCENE_TRACKS.shop[0].title,"A Place to Return – Reimagined");
+  assert.equal(SCENE_TRACKS.dungeon[0].title,"A Place Beneath – Deep Below");
+  assert.equal(SCENE_TRACKS.combat[0].title,"A Place to Die – Reimagined V10");
   assert.equal(SCENE_TRACKS.boss[0].file,SCENE_TRACKS.combat[0].file);
   assert.deepEqual((["shop","dungeon","combat","boss"] as const).map(s=>SCENE_TRACKS[s][2].title),
     ["The Lean Season","Beneath the Surface","No Safe Passage","Desperate Measures"]);
@@ -45,4 +45,15 @@ test("physical table music follows the saved placement and cellar height with hy
   assert(tableMusicNear({x:3,y:-2.7,z:-28.2},table,floor,true));
   assert(!tableMusicNear({x:3,y:-2.7,z:-27.7},table,floor,true));
   assert(!tableMusicNear({x:3,y:-2.7,z:-29},{x:-3,z:-32},floor,true));
+});
+
+test("V10 LIVE cue starts at the sustained energetic section; old scores retain their cues",()=>{
+  assert.equal(liveCombatEntryCue(SCENE_TRACKS.combat[0].file,5.2),20);
+  assert.equal(liveCombatEntryCue(SCENE_TRACKS.boss[0].file,13.5),20);
+  assert.equal(liveCombatEntryCue(SCENE_TRACKS.combat[1].file,5.2),5.2);
+  assert.equal(liveCombatEntryCue(SCENE_TRACKS.boss[2].file,13.5),13.5);
+  assert.equal(selectedTrackIndex("shop","a-place-to-return.mp3",false),0);
+  assert.equal(selectedTrackIndex("dungeon","a-place-beneath.mp3",false),0);
+  assert.equal(selectedTrackIndex("combat","a-place-to-die.mp3",false),0);
+  assert.equal(selectedTrackIndex("boss","a-place-to-die.mp3",false),0);
 });

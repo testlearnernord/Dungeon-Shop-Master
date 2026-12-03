@@ -1,5 +1,5 @@
 import {uiIcon} from "./uiIcons.ts";
-import {SCENE_TRACKS,isAmbientScene,alignedAmbientTime,isFightScene,sceneFadeMs,selectedTrackIndex,
+import {SCENE_TRACKS,isAmbientScene,alignedAmbientTime,isFightScene,sceneFadeMs,selectedTrackIndex,liveCombatEntryCue,
   type SoundtrackScene} from "./soundtrackPolicy.ts";
 export type {SoundtrackScene} from "./soundtrackPolicy.ts";
 
@@ -127,6 +127,10 @@ export class SceneSoundtrack {
   get bossPlaybackSeconds():number|null{
     const audio=this.audioFor("boss");
     return !this.enabled||this.scene!=="boss"||audio.paused||!Number.isFinite(audio.currentTime)?null:audio.currentTime;
+  }
+  liveFightEntrySeconds(scene:"combat"|"boss",cinematicCue:number):number{
+    const track=SCENE_TRACKS[scene][selectedTrackIndex(scene,this.selected[scene],false)];
+    return liveCombatEntryCue(track.file,cinematicCue);
   }
   restartBossTheme():void{if(this.scene==="boss")this.seekCombatTrack("boss",0);}
   skipBossIntro(seconds:number):void{if(this.enabled&&this.scene==="boss")this.seekCombatTrack("boss",Math.max(0,seconds));}

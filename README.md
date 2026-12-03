@@ -20,11 +20,11 @@ Current contract: V.005 ALPHA, strict campaign schema v55 (npm version and displ
 | Observation | Knowledge-limited Board, World Echoes, Hero Cards, LIVE floor overview, table diorama and implemented matched-camera transition, opt-in 3D arenas |
 | Replay / tools | Today plus two prior days of rolling footage; up to 12 pinned recordings; V opens isolated Combat Lab using production motor |
 | Main menu | Explicit New Game / Load Game, validated import and backup recovery; the world does not start on the title screen |
-| Audio | Title: The Things That Remain; shop: Behind the Fifth Door – Quiet Hours; dungeon: Beneath the Threshold V2; combat: Blood on Credit; previous four scene scores remain selectable |
+| Audio | The Things That Remain – Reimagined: unchanged title theme; shop: A Place to Return – Reimagined; dungeon: A Place Beneath – Deep Below; combat and boss: A Place to Die – Reimagined V10; independent historical scores remain selectable |
 
 All live encounters and the isolated Combat Lab use the same 60-Hz group motor, hero attributes, gear, tactics, defense and physical retreat policy. Enemy abilities and terrain may differ; hero rules do not. There is no elapsed-time fight cap. After 30 seconds without an effective HP cue or measurable retreat advance, the shared progress policy requests retreat; persistent blockage can resolve as a recorded stalemate. Combat can cross day boundaries. Stored positions are capped at 2,401 frames, preserving the initial frame and latest minute at 10 Hz; older positions are thinned, not the combat events.
 
-LIVE entry from World Echoes, map or hero view goes directly to the current committed fight with HUD and camera available. The world continues. Local recorded playback and Combat Lab retain optional cinematics (ordinary 5.2 s, boss 13.5 s); Dungeon Viewer LIVE music requests the corresponding cue with a 1.1 s crossfade, and its manual skip supports both scores. Acoustic and visual acceptance of the final changes remains open.
+LIVE entry from World Echoes, map or hero view goes directly to the current committed fight with HUD and camera available. The world continues. Local recorded playback and Combat Lab retain optional cinematics (ordinary 5.2 s, boss 13.5 s); Dungeon Viewer LIVE music starts the default V10 fight track at its measured louder section (20 s); historical selections retain their corresponding 5.2 s / 13.5 s cues. Exploration-to-fight fades use 450 ms and return fades 1.4 s, retaining the exploration playhead silently during observed combat. Manual skip retains the local cinematic cues. Acoustic and visual acceptance of the final changes remains open.
 
 ## Start playing
 

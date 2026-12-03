@@ -211,20 +211,38 @@ Vocals, female vocals, humming, singing, whispering, choir, chanting, human voic
 ~~~
 
 - Accepted export supplied in chat: `A Place to Return.mp3`; 179.931 seconds, stereo MP3, 44.1 kHz, 320 kbps, 7,197,257 bytes, Git blob SHA `5b99b1266f461fab009754a7a7144477b5c0a312`.
-- Selected as the new shop default at `public/audio/a-place-to-return.mp3`. Original uploaded bytes must match the fingerprint above; acoustic acceptance of transitions remains open.
+- Historical default at `public/audio/a-place-to-return.mp3` on December 2; explicitly superseded and removed from the current tree on December 3. Git history retains the original.
 - Creative rationale: a contrasting, chamber-like instrumental palette with a sly, restrained pulse rather than reusing the finished menu arrangement. Owner reported the result was excellent as shop music. Exact melodic fidelity, seamless loop and in-game mixing acceptance remain open.
 
 ### A Place Beneath — dungeon exploration
 
-Owner accepted the second, darker exploration direction on 2026-12-02. Proposed source: full A Place to Return Cover, Suno v6, instrumental, 3:00, Weirdness 55%, Style Influence 90%, Audio Influence 35%. Exact final generation settings and source URL are not independently confirmed. The first attempt was rejected as insufficiently threatening; the subsequent direction emphasized dissonant low strings, hollow percussion and an unfamiliar fragmented motif. Accepted export: 179.618 s, 7,184,718 bytes, Git blob `431842b89f98bc341d7bb2968cb57c1b82223db1`; runtime `public/audio/a-place-beneath.mp3`.
+Owner accepted the second, darker exploration direction on 2026-12-02. Proposed source: full A Place to Return Cover, Suno v6, instrumental, 3:00, Weirdness 55%, Style Influence 90%, Audio Influence 35%. Exact final generation settings and source URL are not independently confirmed. The first attempt was rejected as insufficiently threatening; the subsequent direction emphasized dissonant low strings, hollow percussion and an unfamiliar fragmented motif. Accepted export: 179.618 s, 7,184,718 bytes, Git blob `431842b89f98bc341d7bb2968cb57c1b82223db1`; historical runtime `public/audio/a-place-beneath.mp3`, retired December 3.
 
 ### A Place to Die — combat
 
-Owner accepted the second combat direction on 2026-12-02. The first attempt was rejected because the persistent original melody sounded oddly cheerful. The revised proposal deconstructed the motif into unresolved chromatic fragments and emphasized rhythmic bass, percussion and wordless female contralto. Proposed source: A Place Beneath Cover, v6, 3:00, Weirdness 65%, Style Influence 90%, Audio Influence 20%, Instrumental Off, Female. Final generation metadata is not independently confirmed. Accepted export: 180.062 s, 7,202,481 bytes, Git blob `1a73591ae9d37ece9a25a60722a2a5adb6e2c3f1`; runtime `public/audio/a-place-to-die.mp3`, default combat and boss.
+Owner accepted the second combat direction on 2026-12-02. The first attempt was rejected because the persistent original melody sounded oddly cheerful. The revised proposal deconstructed the motif into unresolved chromatic fragments and emphasized rhythmic bass, percussion and wordless female contralto. Proposed source: A Place Beneath Cover, v6, 3:00, Weirdness 65%, Style Influence 90%, Audio Influence 20%, Instrumental Off, Female. Final generation metadata is not independently confirmed. Accepted export: 180.062 s, 7,202,481 bytes, Git blob `1a73591ae9d37ece9a25a60722a2a5adb6e2c3f1`; historical runtime `public/audio/a-place-to-die.mp3`, retired December 3.
 
-### The Things That Remain Collection — runtime direction
+### The Things That Remain Collection — historical December 2 runtime direction
 
 Menu remains The Things That Remain. New defaults are A Place to Return, A Place Beneath and A Place to Die. Former defaults and original alternatives remain selectable. The supplied files have distinct onset periodicities (roughly 95.2, 96.8 and 96.8 BPM respectively); these estimates do not establish harmonic or phase alignment. The runtime keeps the dungeon bed advancing silently across observed fights and returns to its current playhead. No game state, score bytes, or SFX change is implied by the adaptive mixer; final listening acceptance is open.
+
+### The Things That Remain – Reimagined (2026-12-03)
+
+The owner explicitly selected three new exports to fully replace the December 2 shop, exploration and battle tracks. The menu remains unchanged. The new public paths contain the exact uploaded bytes (44.1 kHz stereo MP3); the superseded files and redundant root copies are removed from the current tree, not history.
+
+| Scene | Accepted file | Duration | Git blob |
+| --- | --- | --- | --- |
+| Shop | `public/audio/a-place-to-return-reimagined.mp3` | 180.010 s | `7a279fd01e832c69b3ee92d7fe7c202bd93136da` |
+| Dungeon | `public/audio/a-place-beneath-deep-below.mp3` | 180.062 s | `3e4e2b92bdfa6b6e3f859ba21bb231fe64cc953c` |
+| Combat and boss | `public/audio/a-place-to-die-reimagined-v10.mp3` | 179.644 s | `0b23a563dde211da6fb019fddab8eb3022ca6a56` |
+
+**Production chain:** original A Place to Die → A Place Beneath – Reimagined → A Place to Return – Reimagined → A Place Beneath – Deep Below → male V4 → 39-second M.Vocal Crop → female V10. The intervening shop-derived V3 dungeon cover sounded too similar to the shop; Deep Below used a more radical reinterpretation.
+
+**Proposed successful-direction settings** (from the supplied prompts, not verified Suno export metadata): Shop Cover of A Place Beneath – Reimagined, Weirdness 55 / Style 90 / Audio 35, instrumental; Deep Below Cover of the new shop, 65 / 95 / 15, instrumental; V10 Cover of A Place to Die – Reimagined M.Vocal Crop (39 s), 35 / 75 / 65, Instrumental Off, Female. All v6, 3:00, Max Off, Variety Normal, Personalize Off. V10 uses sustained open vowels and alternates contralto and instrumental passages. Parent URLs and crop endpoints not recovered.
+
+**Failed battle directions:** prominent electric guitar and lost motif; sparse male voice/drums V4 accepted for timbre but too slow; 148 BPM V5 short and voiceless; V6 vocal percussion dominated; V7–V9 repeatedly lacked voices despite male selection and a vocal crop. Switching the gender selector to Female produced vocals according to owner feedback; this is not proof of a Suno bug. V10 explicitly uses the female contralto arrangement.
+
+**Signal analysis:** mono 11.025 kHz decoded onset spectral-flux autocorrelation indicates a strong ~97 BPM periodicity for shop and dungeon; combat has competing ~95.5 and ~128 BPM peaks, not a verified beat grid. Median one-second RMS approximately -14.3 / -14.6 / -12.6 dBFS. V10 opening is quiet (-49 dBFS first second), with sustained ~-13 dBFS two-second windows from ~20 s. Use a track-specific 20 s LIVE cue, keep existing 450 ms entry / 1.4 s return and 2.4 s ambient crossfades, and preserve the silent advancing dungeon bed. Do not time-stretch, alter approved MP3 bytes, or claim beat-perfect transitions. Actual in-game listening remains open.
 
 ## 8. Other experiments not accepted as core current runtime
 

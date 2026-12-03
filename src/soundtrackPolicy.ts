@@ -2,19 +2,24 @@ export type SoundtrackScene="menu"|"shop"|"dungeon"|"combat"|"boss";
 export type MusicTrack={readonly title:string;readonly file:string};
 export const SCENE_TRACKS:Readonly<Record<SoundtrackScene,readonly MusicTrack[]>>={
   menu:[{title:"The Things That Remain",file:"the-things-that-remain.mp3"}],
-  shop:[{title:"A Place to Return",file:"a-place-to-return.mp3"},
+  shop:[{title:"A Place to Return – Reimagined",file:"a-place-to-return-reimagined.mp3"},
     {title:"Behind the Fifth Door – Quiet Hours",file:"behind-the-fifth-door-quiet-hours.mp3"},
     {title:"The Lean Season",file:"the-lean-season.mp3"}],
-  dungeon:[{title:"A Place Beneath",file:"a-place-beneath.mp3"},
+  dungeon:[{title:"A Place Beneath – Deep Below",file:"a-place-beneath-deep-below.mp3"},
     {title:"Beneath the Threshold V2",file:"beneath-the-threshold-v2.mp3"},
     {title:"Beneath the Surface",file:"beneath-the-surface.mp3"}],
-  combat:[{title:"A Place to Die",file:"a-place-to-die.mp3"},
+  combat:[{title:"A Place to Die – Reimagined V10",file:"a-place-to-die-reimagined-v10.mp3"},
     {title:"Blood on Credit",file:"blood-on-credit.mp3"},
     {title:"No Safe Passage",file:"no-safe-passage.mp3"}],
-  boss:[{title:"A Place to Die",file:"a-place-to-die.mp3"},
+  boss:[{title:"A Place to Die – Reimagined V10",file:"a-place-to-die-reimagined-v10.mp3"},
     {title:"Blood on Credit",file:"blood-on-credit.mp3"},
     {title:"Desperate Measures",file:"desperate-measures.mp3"}],
 };
+// The accepted V10 export has a quiet opening; its sustained louder section begins near 20 s.
+// This is a LIVE spectator cue, not a change to the authored local cinematics.
+export function liveCombatEntryCue(file:string,cinematicCue:number):number{
+  return file==="a-place-to-die-reimagined-v10.mp3"?20:cinematicCue;
+}
 export const SCENE_FADE_MS=1100;
 export const COMBAT_ENTRY_FADE_MS=450;
 export const COMBAT_EXIT_FADE_MS=1400;
@@ -35,8 +40,8 @@ export function selectedTrackIndex(scene:SoundtrackScene,file:unknown,legacy:unk
   return legacy===true&&tracks.length>1?tracks.length-1:0;
 }
 export const AMBIENT_FADE_MS=2400;
-// Initial alignment assumes matching musical zero. Listening acceptance can
-// tune these offsets without changing game state or the scene selection.
+// Both Reimagined ambient exports exhibit a roughly 97 BPM onset pulse, but
+// beat phase varies. Retain elapsed-time alignment; no exact phase lock is claimed.
 export const AMBIENT_OFFSETS={shop:0,dungeon:0} as const;
 export type AmbientScene=keyof typeof AMBIENT_OFFSETS;
 export const isAmbientScene=(scene:SoundtrackScene):scene is AmbientScene=>
