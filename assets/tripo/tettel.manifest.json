@@ -60,7 +60,7 @@
     "Confirm procedural carry and short cashier reach do not intersect face or body at different camera angles",
     "Validate mirrored glTF rig targets and arm-parent inverse transforms in the real left-handed Babylon shop",
     "Inspect visual one-handed carries for herbs/bread and separated wide carries for armor/weapons.",
-    "Inspect scratch hand/head clearance and two-phase cashier animation."
+    "Verify corrected wrist/head clearance and finger contact for scratch from multiple camera angles; cashier two-beat motion is accepted as an initial visual."
   ],
   "gameplay": "No change to GameStore, task priorities, routes, inventory, clock or checkout",
   "visualHeightMetres": 1.65,
@@ -112,7 +112,7 @@
       ],
       "caveat": "Grips are a fixed candidate for existing stocked units; visual acceptance pending",
       "coordinateSpace": "Source rig Armature; preserve glTF reflected conversion root with full inverse parent matrices",
-      "idle": "Visual-only subtle head movement plus an occasional brief scratch near the left ear, deterministic 27-second cycle with varying event timing."
+      "idle": "Visual-only subtle head movement plus occasional left-ear scratch; wrist target and fingertip contact targets are separate, calibrated against source head-weighted mesh bounds to prevent the entire palm entering the skull."
     }
   }
 }

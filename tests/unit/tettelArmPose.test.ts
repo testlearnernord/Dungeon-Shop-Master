@@ -54,3 +54,25 @@ test("compact one-hand carrying and wide carrying have non-overlapping grip targ
   assert(Vector3.Distance(TETTEL_PAYMENT_RECEIVE,TETTEL_PAYMENT_OFFER)>.28);
   assert(TETTEL_PAYMENT_OFFER.y<.8);
 });
+
+
+test("Tettel scratch holds the wrist outside the real source scalp geometry",async()=>{
+  const {tettelScratchTargets}=await import("../../src/game/tettelArmPose.ts");
+  // Measured from the owner GLB bind pose. Head-weighted mesh reaches
+  // x=0.145065; the Head joint is near x=.048 in rig coordinates.
+  const head=new Vector3(.048,.856,.120);
+  const shoulder=new Vector3(.135,.799,-.040);
+  const meshSideX=.14506526;
+  const {wrist,fingertips}=tettelScratchTargets(head,Matrix.Identity(),0);
+  assert(wrist.x-meshSideX>.12,"wrist must stay outside the hair and skull");
+  assert(fingertips.x-meshSideX>.025,"fingertips must aim near the outer hair");
+  assert(fingertips.x<wrist.x,"fingers should point toward the scalp");
+  assert(Vector3.Distance(shoulder,wrist)<.375,"wrist goal stays reachable");
+  const high=tettelScratchTargets(head,Matrix.Identity(),.012);
+  assert.equal(high.wrist.x,wrist.x);
+  assert(Math.abs(high.wrist.y-wrist.y-.012)<1e-8);
+  const mirrored=tettelScratchTargets(head,Matrix.Scaling(-1,1,1),0);
+  assert(mirrored.wrist.x<head.x);
+  assert(mirrored.fingertips.x>mirrored.wrist.x,
+    "mirrored fingertips remain inside the outward wrist, not across the face");
+});
