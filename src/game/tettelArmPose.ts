@@ -1,0 +1,112 @@
+import type {TransformNode} from "@babylonjs/core/Meshes/transformNode";
+import {Quaternion,Vector3} from "@babylonjs/core/Maths/math.vector";
+
+/** Presentation-only two-bone arm adjustment on the imported 66-joint rig.
+ * The authored walk still drives hips, feet, shoulders, spine, and fingers.
+ * Only the two upper-arm and forearm joints are adjusted after sampling it.
+ * No object, inventory or work-state authority exists in this module.
+ */
+type Arm={upper:TransformNode,fore:TransformNode,hand:TransformNode,side:1|-1};
+export interface TettelArmPose {
+  apply(carryWeight:number,cashierWeight:number):number;
+}
+const UP=new Vector3(0,1,0);
+const dot=(a:Vector3,b:Vector3)=>Vector3.Dot(a,b);
+const point=(n:TransformNode)=>n.computeWorldMatrix(true).getTranslation();
+const clamp=(v:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,v));
+
+/** Geometrically correct elbow goal for two connected segments. The pole
+ * keeps elbows outside the torso instead of letting the solver flip inward.
+ */
+export function solveTettelElbow(
+  shoulder:Vector3,target:Vector3,upperLength:number,foreLength:number,
+  poleDirection:Vector3,
+):Vector3{
+  const offset=target.subtract(shoulder);
+  const reach=offset.length();
+  if(reach<1e-5||upperLength<1e-5||foreLength<1e-5)
+    return shoulder.add(new Vector3(0,-upperLength,0));
+  const toward=offset.scale(1/reach);
+  const d=clamp(reach,Math.abs(upperLength-foreLength)+1e-5,
+    upperLength+foreLength-1e-5);
+  const along=(upperLength*upperLength-foreLength*foreLength+d*d)/(2*d);
+  const height=Math.sqrt(Math.max(0,upperLength*upperLength-along*along));
+  let pole=poleDirection.subtract(toward.scale(dot(poleDirection,toward)));
+  if(pole.lengthSquared()<1e-8){
+    pole=Vector3.Cross(toward,new Vector3(0,0,1));
+    if(pole.lengthSquared()<1e-8)pole=Vector3.Cross(toward,UP);
+  }
+  pole.normalize();
+  return shoulder.add(toward.scale(along)).add(pole.scale(height));
+}
+function alignDirections(from:Vector3,to:Vector3):Quaternion{
+  const a=from.normalizeToNew(),b=to.normalizeToNew();
+  const cosine=clamp(dot(a,b),-1,1);
+  if(cosine>.999999)return Quaternion.Identity();
+  if(cosine<-.999999){
+    let axis=Vector3.Cross(a,UP);
+    if(axis.lengthSquared()<1e-8)axis=Vector3.Cross(a,new Vector3(1,0,0));
+    return Quaternion.RotationAxis(axis.normalize(),Math.PI);
+  }
+  const cross=Vector3.Cross(a,b);
+  return new Quaternion(cross.x,cross.y,cross.z,1+cosine).normalize();
+}
+function aimBone(node:TransformNode,target:Vector3,weight:number){
+  const parent=node.parent as TransformNode|null;
+  const original=node.rotationQuaternion;
+  if(!parent||!original||weight<=0)return;
+  const world=node.computeWorldMatrix(true);
+  const axis=Vector3.TransformNormal(UP,world).normalize();
+  const direction=target.subtract(world.getTranslation());
+  if(direction.lengthSquared()<1e-10)return;
+  const correction=alignDirections(axis,direction);
+  const parentRotation=new Quaternion();
+  parent.computeWorldMatrix(true).decompose(undefined,parentRotation);
+  const inParent=parentRotation.conjugate().multiply(correction).multiply(parentRotation);
+  const final=inParent.multiply(original);
+  node.rotationQuaternion=Quaternion.Slerp(original,final,clamp(weight,0,1)).normalize();
+  node.computeWorldMatrix(true);
+}
+function findArm(nodes:readonly TransformNode[],side:"Left"|"Right"):Arm|null{
+  const find=(part:string)=>nodes.find(n=>n.name==="mixamorig:"+side+part);
+  const upper=find("Arm"),fore=find("ForeArm"),hand=find("Hand");
+  return upper&&fore&&hand?{upper,fore,hand,side:side==="Left"?1:-1}:null;
+}
+/** Authored mesh coordinates (approximately one metre tall before its pivot
+ * scales it to 1.65m). The head is above y=.82; grip points stay below .61.
+ */
+const carryGrip=(side:1|-1)=>new Vector3(side*.08,.59,.22);
+const cashierGrip=new Vector3(-.085,.61,.255);
+
+export function createTettelArmPose(
+  nodes:readonly TransformNode[],pivot:TransformNode,
+):TettelArmPose|null{
+  const left=findArm(nodes,"Left"),right=findArm(nodes,"Right");
+  if(!left||!right)return null;
+  const aim=(arm:Arm,localTarget:Vector3,blend:number)=>{
+    if(blend<=.001)return 0;
+    const matrix=pivot.computeWorldMatrix(true);
+    const goal=Vector3.TransformCoordinates(localTarget,matrix);
+    const pole=Vector3.TransformNormal(new Vector3(arm.side,0,0),matrix).normalize();
+    const shoulder=point(arm.upper),oldElbow=point(arm.fore),oldHand=point(arm.hand);
+    const upperLength=Vector3.Distance(shoulder,oldElbow);
+    const foreLength=Vector3.Distance(oldElbow,oldHand);
+    if(upperLength<.05||foreLength<.05)return Infinity;
+    const elbow=solveTettelElbow(shoulder,goal,upperLength,foreLength,pole);
+    aimBone(arm.upper,elbow,blend);
+    aimBone(arm.fore,goal,blend);
+    return Vector3.Distance(point(arm.hand),goal);
+  };
+  return {
+    apply(carryWeight:number,cashierWeight:number){
+      const carry=clamp(carryWeight,0,1);
+      const cashier=clamp(cashierWeight,0,1);
+      if(carry>.001){
+        return Math.max(aim(left,carryGrip(1),carry),
+          aim(right,carryGrip(-1),carry));
+      }
+      if(cashier>.001)return aim(right,cashierGrip,cashier);
+      return 0;
+    },
+  };
+}

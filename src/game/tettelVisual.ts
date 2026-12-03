@@ -6,14 +6,16 @@ import {loadAssetContainerAsync} from "@babylonjs/core/Loading/sceneLoader";
 import type {AssetContainer} from "@babylonjs/core/assetContainer";
 import "@babylonjs/loaders/glTF/2.0";
 import {createDungeonGhoulVisual,type GhoulVisual} from "./dungeonGhoulVisual.ts";
-import {sampleTettelMotion,TETTEL_CLIP_INDICES,TETTEL_IDLE_SAFE_SECONDS,type TettelPhase} from "./tettelMotion.ts";
+import {sampleTettelMotion,TETTEL_CLIP_INDICES,TETTEL_IDLE_SAFE_SECONDS,tettelCashierReachWeight,type TettelPhase} from "./tettelMotion.ts";
+import {createTettelArmPose,type TettelArmPose} from "./tettelArmPose.ts";
 
 /** Target: a shorter worker than the 1.95m dungeon Ghoul. */
 export const TETTEL_VISUAL_HEIGHT=1.65;
 export interface TettelVisual {
   readonly root:TransformNode;
   readonly ready:Promise<boolean>;
-  animate(phase:TettelPhase,time:number,walkDistanceMetres?:number):void;
+  animate(phase:TettelPhase,time:number,walkDistanceMetres?:number,
+    carrying?:boolean,cashierServiceAgeSeconds?:number):void;
   dispose():void;
 }
 
@@ -29,9 +31,12 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   let clips:AnimationGroup[]=[];
   let active:AnimationGroup|null=null;
   let fallback:GhoulVisual|null=null;
+  let armPose:TettelArmPose|null=null;
+  let carryBlend=0;
   let disposed=false;
   scene.onDisposeObservable.addOnce(()=>{disposed=true;});
-  const animate=(phase:TettelPhase,time:number,walkDistanceMetres=0)=>{
+  const animate=(phase:TettelPhase,time:number,walkDistanceMetres=0,
+    carrying=false,cashierServiceAgeSeconds=Infinity)=>{
     if(disposed)return;
     if(fallback){
       fallback.animate(phase==="move"?"move":"idle",time);
@@ -47,6 +52,19 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       next.pause();
     }
     next.goToFrame(next.from+(next.to-next.from)*sample.progress);
+    // Keep the accepted walk untouched below the shoulders. The arms are
+    // guided to the physical carried item after each authored pose sample.
+    // Blend in/out without resetting the gait on every task switch.
+    const dt=Math.min(.1,Math.max(0,scene.getEngine().getDeltaTime()/1000));
+    const requestedCarry=carrying&&phase!=="stock" ? 1:0;
+    carryBlend+=(requestedCarry-carryBlend)*Math.min(1,dt*7);
+    const cashierBlend=!carrying&&phase==="cashier"
+      ?tettelCashierReachWeight(cashierServiceAgeSeconds):0;
+    const handError=armPose?.apply(carryBlend,cashierBlend)??0;
+    root.metadata.armPoseMode=carryBlend>.01?"carry":
+      cashierBlend>.01?"cashier":"authored";
+    root.metadata.carryBlend=carryBlend;
+    root.metadata.handGripError=handError;
     root.metadata.animationClip=sample.clip;
     root.metadata.animationPhase=phase;
     root.metadata.animationProgress=sample.progress;
@@ -89,6 +107,8 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
           mesh.material.forceDepthWrite=true;
         }
       }
+      armPose=createTettelArmPose(staged.transformNodes,pivot);
+      if(!armPose)throw Error("Tettel rig lacks expected arm/forearm/hand nodes");
       clips=staged.animationGroups;
       for(const group of clips){
         group.stop();
@@ -100,6 +120,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       root.metadata.tripoUrl=url;
       root.metadata.tripoClipCount=clips.length;
       root.metadata.tripoBoneCount=runtimeBones;
+      root.metadata.armPoseAvailable=true;
       root.metadata.geometryCount=1;
       root.metadata.visualHeight=TETTEL_VISUAL_HEIGHT;
       root.metadata.idleSampleWindowSeconds=TETTEL_IDLE_SAFE_SECONDS;
@@ -130,6 +151,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
     dispose(){
       disposed=true;
       active?.stop();
+      armPose=null;
       container?.dispose();
       fallback?.dispose();
       root.dispose(false,true);

@@ -45,3 +45,9 @@ Manual acceptance is still required: verify shop scale, apron clipping, facial a
 - Rendering no longer hard-rejects valid >0.30 m travel at low frame rates: the allowed distance is computed from elapsed committed worker ticks, the real 1.47 m/s employee speed and the 50 ms world tick. Render discontinuities remain rejected.
 - Gait distance persists when movement is briefly blocked and resumes at its prior stride phase. An explicit visual reset still clears the accumulator.
 - The one-shot restock animation derives its age from the saved `readySince` tick and the current committed world clock. Reloading a partially completed long delivery does not replay an expired placement. `serviceIdentity` includes the slot, phase and saved start tick for diagnostics.
+
+## Tettel procedural arm animation V3
+
+The owner-approved Tripo source remains untouched. The physical shop overlays **two-bone procedural arm targeting** on the sampled original clips: when Tettel actually carries stock, both wrists approach a shared grip in front of the abdomen rather than swinging through the merchandise. The familiar walk continues to animate the lower body. The cargo marker is repositioned near the grip. A small, **non-looping one-hand cashier reach** is derived from the genuine saved `cashierReadySince` service age, not a random waving Tripo clip. Both overlays fade out when the activity ends; no new animation export, Blender dependency, save shape, AI behavior, economy or inventory mutation is introduced. The arm controller requires the actual Mixamo-style shoulder/forearm/hand TransformNodes and fails visibly if the rig is not found.
+
+Visual acceptance remains open: verify cargo contact, arm clipping against the apron, and elbow silhouette in the real shop at different camera angles. This does not constitute a full cloth-skinning repair, automatic grip retargeting for arbitrary box sizes, or a finished handoff event at the counter.

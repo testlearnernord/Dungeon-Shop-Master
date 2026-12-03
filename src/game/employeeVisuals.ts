@@ -85,9 +85,14 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
       const working=e.status==="ready"&&restock?.readySince!==null&&
         restock?.readySince!==undefined&&
         (restock?.stage==="collect"||restock?.stage==="deliver");
+      const cashierAge=e.job?.task==="cashier"&&e.status==="ready"&&
+        e.cashierReadySince!==null?
+        tettelServiceAgeSeconds(store.state.worldClock.tick,e.cashierReadySince,alpha)
+        :Infinity;
       const phase:TettelPhase=e.status==="walking"&&model.walkGrace>0?"move":
         working&&restock?.stage==="collect"?"collect":
-        working&&restock?.stage==="deliver"?"stock":"idle";
+        working&&restock?.stage==="deliver"?"stock":
+        Number.isFinite(cashierAge)?"cashier":"idle";
       const serviceIdentity=working&&restock?
         [restock.slotId,restock.stage,restock.readySince].join(":"):null;
       if(model.serviceIdentity!==serviceIdentity)
@@ -99,17 +104,22 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
       if(model.phase!==phase){model.phase=phase;model.phaseTime=0;}
       else if(phase==="idle"||phase==="move")model.phaseTime+=dt;
       if(phase==="collect"||phase==="stock")model.phaseTime=serviceAge;
-      if(def.id==="tettel")
-        (visual as TettelVisual).animate(phase,model.phaseTime,model.walkDistance);
-      else (visual as GhoulVisual).animate(phase==="move"?"move":"idle",model.phaseTime);
       const cargo=e.restock&&e.restock.stage!=="collect"?e.restock:null;
+      if(def.id==="tettel")
+        (visual as TettelVisual).animate(phase,model.phaseTime,
+          model.walkDistance,!!cargo,cashierAge);
+      else (visual as GhoulVisual).animate(phase==="move"?"move":"idle",model.phaseTime);
       const cargoId=cargo?.itemId??null;
       if(cargoId!==model.cargoId||cargoId&&templates&&!model.cargo){
         model.cargo?.dispose();model.cargo=null;model.cargoId=cargoId;
         const template=cargoId?templates?.get(cargoId):null;
         if(template){
           const mesh=cloneShopStockModel(template,"employee-cargo-"+e.id);
-          mesh.parent=visual.root;mesh.position.set(0,1.10,.47);
+          mesh.parent=visual.root;
+          // Real authored Tettel grip lies in front of his abdomen, not at
+          // the former floating cargo marker above the chest.
+          if(def.id==="tettel")mesh.position.set(0,.98,.36);
+          else mesh.position.set(0,1.10,.47);
           mesh.scaling.setAll(.85);mesh.isPickable=false;mesh.checkCollisions=false;
           model.cargo=mesh;
         }
