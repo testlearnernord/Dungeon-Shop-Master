@@ -266,14 +266,37 @@ test("exploration audio keeps its playhead through a fight and releases on leavi
   const dungeon=page.locator("#music-dungeon-audio"),combat=page.locator("#music-combat-audio");
   await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
   await dungeon.evaluate((a:HTMLAudioElement)=>{a.currentTime=41;});
-  await page.evaluate(()=> (window as any).__soundtrackTest.setScene("combat",(window as any).__soundtrackTest.liveFightEntrySeconds("combat",5.2)));
+  await page.evaluate(()=> (window as any).__soundtrackTest.setScene("combat",5.2,true));
   await expect.poll(()=>combat.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
   expect(await combat.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(20);
   expect(await dungeon.evaluate((a:HTMLAudioElement)=>({paused:a.paused,volume:a.volume}))).toEqual({paused:false,volume:0});
+  const variant=page.locator("#music-variant");
+  const previousCombat=page.locator("#music-combat-previous-audio");
+  await variant.selectOption("1");
+  await expect.poll(()=>previousCombat.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(5.2);
+  await variant.selectOption("0");
+  await expect.poll(()=>combat.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(20);
+  // Boss variants have a different original cue. Check both directions.
+  await page.evaluate(()=> (window as any).__soundtrackTest.setScene("boss",13.5,true));
+  const boss=page.locator("#music-boss-audio"),previousBoss=page.locator("#music-boss-previous-audio");
+  await expect.poll(()=>boss.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(20);
+  await variant.selectOption("1");
+  await expect.poll(()=>previousBoss.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(13.5);
+  await variant.selectOption("0");
+  await expect.poll(()=>boss.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(20);
   await dungeon.evaluate((a:HTMLAudioElement)=>{a.currentTime=53;});
   await page.evaluate(()=> (window as any).__soundtrackTest.setScene("dungeon"));
   await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
   expect(await dungeon.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(53);
+  // Local playback and its manual skip must not inherit the LIVE override.
+  await page.evaluate(()=> (window as any).__soundtrackTest.setScene("combat",0));
+  await expect.poll(()=>combat.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(0);
+  await page.evaluate(()=> (window as any).__soundtrackTest.skipCombatIntro(5.2));
+  await expect.poll(()=>combat.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(5.2);
+  await variant.selectOption("1");
+  await expect.poll(()=>previousCombat.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(5.2);
+  await variant.selectOption("0");
+  await expect.poll(()=>combat.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(5.2);
   await page.evaluate(()=> (window as any).__soundtrackTest.setScene("shop"));
   await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(true);
 });
