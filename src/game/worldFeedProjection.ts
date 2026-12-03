@@ -26,6 +26,12 @@ export interface WorldFeedEntry{
   readonly detail:string;
   readonly target:WorldFeedTarget;
   readonly rewards?:readonly FloorRewardFeedback[];
+  /** Compact live-card facts from the same observation as detail. No
+   * location lookup or parsing display strings in the notification HUD. */
+  readonly card?:{
+    readonly summary:string;
+    readonly rows:readonly {readonly label?:string;readonly tokens:readonly RewardToken[]}[];
+  };
 }
 
 export interface FloorRewardFeedback{
@@ -86,7 +92,7 @@ function observedFloorTarget(state:GameState,heroId:string):WorldFeedTarget{
 function newDungeonLoot(before:GameState,after:GameState,memberIds:readonly string[]){
   const tokens=mergeRewardTokens(memberIds.flatMap(id=>dungeonRewardTokens(before,after,id)));
   return {items:tokens.filter(t=>t.kind!=="gold").map(t=>t.amount+" "+rewardTokenName(t)).join(" · "),
-    gold:tokens.find(t=>t.kind==="gold")?.amount??0};
+    gold:tokens.find(t=>t.kind==="gold")?.amount??0,tokens};
 }
 function floorRewards(before:GameState,after:GameState,ids:readonly string[],includeXP=false):FloorRewardFeedback[]{
   return ids.flatMap(heroId=>{
@@ -147,7 +153,9 @@ function dungeonSiteEntry(event:WorldEvent,before:GameState,after:GameState,
       title:ids.length>1?"PARTY CHEST LOOTED":"CHEST LOOTED",
       detail:names+" · Floor "+floor+" · "+
         (contents||"No recoverable items"),
-      target:observedFloorTarget(after,lead),rewards:floorRewards(before,after,ids)};
+      target:observedFloorTarget(after,lead),rewards:floorRewards(before,after,ids),
+      card:{summary:names+" · Floor "+floor,rows:[
+        {label:gained.tokens.length?undefined:"No recoverable items",tokens:gained.tokens}]}};
   }
   if(category==="trap"){
     const hurt=ids.map(heroId=>{
@@ -161,7 +169,9 @@ function dungeonSiteEntry(event:WorldEvent,before:GameState,after:GameState,
     return {id:key,category:"trap",priority:2,
       title:ids.length>1?"PARTY TRIGGERED A TRAP":"TRAP TRIGGERED",
       detail:"Floor "+floor+" · "+losses,
-      target:observedFloorTarget(after,lead)};
+      target:observedFloorTarget(after,lead),
+      card:{summary:"Floor "+floor,rows:hurt.map(entry=>({
+        label:entry.name,tokens:[{kind:"hp",amount:-entry.damage}]}))}};
   }
   const action=newHero.floor>oldHero.floor?"DESCENDED":"ASCENDED";
   return {id:key,category:"depth",priority:2,
@@ -218,7 +228,13 @@ function recordedVictoryEntry(
       " · Floor "+replay.floor+" · "+rewards,
     target:{kind:"recorded-fight",eventId:saved.id,
       featureId:encounter.featureId,siteCycle:generation},
-    rewards:floorRewards(before,after,ids,true)};
+    rewards:floorRewards(before,after,ids,true),
+    card:{summary:ids.map(id=>heroName(after,id)).join(" + ")+" · Floor "+replay.floor,
+      rows:[
+        ...gains.filter(g=>g.xp>0).map(g=>({label:g.name,tokens:[{kind:"xp" as const,amount:g.xp}]})),
+        ...(!experience?[{label:"No XP awarded",tokens:[]}]:[]),
+        {label:loot.items?undefined:"No items found",tokens:loot.tokens},
+      ]}};
 }
 
 /** A level-up is a committed before/after character change, not a calculated
@@ -240,7 +256,9 @@ function heroLevelUps(before:GameState,after:GameState):
       title:"HERO LEVEL UP",
       detail:hero.name+" · Level "+previous.level+" → "+hero.level+
         (earned?" · +"+earned+" XP":""),
-      target:{kind:"hero-profile" as const,heroId:hero.id},rewards}];
+      target:{kind:"hero-profile" as const,heroId:hero.id},rewards,
+      card:{summary:hero.name+" · Level "+previous.level+" → "+hero.level,
+        rows:earned?[{tokens:[{kind:"xp" as const,amount:earned}]}]:[]}}];
   });
 }
 

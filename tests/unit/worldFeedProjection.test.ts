@@ -116,6 +116,8 @@ test("one real party chest creates one notice with exact items, equipment and go
   assert.equal(feed.length,1,"One party, one real chest, one notification");
   assert.equal(feed[0].title,"PARTY CHEST LOOTED");
   assert.match(feed[0].detail,/2 Iron Ore/);
+  assert.equal(feed[0].card?.rows[0].tokens.find(t=>t.kind==="item"&&t.itemId==="iron-ore")?.amount,2);
+  assert.equal(feed[0].card?.rows[0].tokens.find(t=>t.kind==="gold")?.amount,13);
   assert.match(feed[0].detail,/1 Coal/);
   assert.match(feed[0].detail,/1 T1 Sword & Shield/);
   assert.match(feed[0].detail,/\+13 gold/);
@@ -192,6 +194,8 @@ test("one authentic winning group combat reports exact per-hero XP, items and go
   assert.ok(win.detail.includes(a.name+" +24 XP"));
   assert.ok(win.detail.includes(b.name+" +24 XP"));
   assert.match(win.detail,/1 Iron Ore/);
+  assert.equal(win.card?.rows.filter(r=>r.tokens.some(t=>t.kind==="xp")).length,2);
+  assert.equal(win.card?.rows.at(-1)?.tokens.find(t=>t.kind==="gold")?.amount,4);
   assert.match(win.detail,/1 Leather Vest/);
   assert.match(win.detail,/\+4 gold/);
   assert.deepEqual(win.target,{kind:"recorded-fight",

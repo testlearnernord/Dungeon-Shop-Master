@@ -71,6 +71,9 @@ test("a real lethal dungeon step raises ONE global world-feed warning and opens 
   await expect(alert).toContainText("LIFE-SIGNATURE EXTINGUISHED");
   await expect(alert).not.toContainText(/trap|spikes|floor [0-9]|loot|killer/i);
   await expect(alert).toHaveAttribute("role","alert");
+  await expect(alert.locator(".world-feed-emblem use")).toHaveAttribute("href",/#skull$/);
+  await expect(alert.locator(".world-feed-prompt")).toHaveText("Observe");
+  await expect(alert.locator(".world-feed-jump")).toHaveAccessibleName(/magical signal/);
   await expect(page.locator("#world-event-feed .world-feed-toast")).toHaveCount(1);
   const recording=await page.evaluate(async(heroId)=>{
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
@@ -94,5 +97,14 @@ test("a real lethal dungeon step raises ONE global world-feed warning and opens 
   await expect(page.locator("#world-feed-settings")).toBeVisible();
   await page.locator("#world-feed-level").selectOption("minimal");
   await page.locator("#world-feed-duration").selectOption("5");
+  const combat=page.locator('#world-feed-settings input[data-category="combat"]');
+  await expect(combat).not.toBeChecked();
+  await combat.check();
+  await expect(combat).toBeChecked();
+  await page.reload();
+  await expect(alert).toBeVisible();
+  await page.locator("#world-feed-toggle").click();
+  await expect(combat).toBeChecked();
+  await expect(page.locator("#world-feed-duration")).toHaveValue("5");
   expect(errors).toEqual([]);
 });
