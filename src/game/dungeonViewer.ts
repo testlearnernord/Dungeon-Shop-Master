@@ -1241,15 +1241,17 @@ export class DungeonViewer {
 
   /** Entire floor stays observable while the *same* autonomous game runs. */
   /** Explicit selection never issues hero orders or world-clock events. */
-  private selectFloorHero(heroId:string|null,globalProfile=false):void {
+  private selectFloorHero(heroId:string|null):void {
     if(this.liveFloor===null)return;
     const view=selectLiveFloorSpectatorFrame(this.store.state,this.liveFloor);
     if(!view)return;
     const confirmed=heroId&&view.heroes.some(h=>h.id===heroId)?heroId:null;
-    if(this.stripInspectedHero&&(!globalProfile||this.stripInspectedHero!==confirmed)){
+    // Floor selection always uses the contextual, live dungeon profile.
+    // The global inspector belongs to explicit arena/shop inspection.
+    if(this.stripInspectedHero){
       closeInspectedHero(this.stripInspectedHero);this.stripInspectedHero=null;
     }
-    if(globalProfile&&confirmed){this.stripInspectedHero=confirmed;inspectHeroId(confirmed);}
+    hideHeroHover();
     if(this.selectedFloorHeroId!==confirmed)this.rewardFeedback?.clear();
     this.selectedFloorHeroId=confirmed;
     this.followActor=confirmed;
@@ -1277,7 +1279,7 @@ export class DungeonViewer {
 
   private renderFloorHeroDetail(view:LiveFloorSpectatorFrame):void {
     const hero=view.heroes.find(h=>h.id===this.selectedFloorHeroId);
-    this.heroDetailPanel.hidden=!hero||this.liveArena.isActive||this.stripInspectedHero===hero.id;
+    this.heroDetailPanel.hidden=!hero||this.liveArena.isActive;
     if(!hero){this.heroDetailValues.replaceChildren();return;}
     // The same worldwide card used by Shop, World Echoes, Roster and
     // combat. Dungeon-specific observations are read-only and depend on
@@ -1442,7 +1444,10 @@ export class DungeonViewer {
       // Return to the real floor rather than pointing at a nonexistent actor.
       this.leaveLiveCombat();this.paintFloor(view);
     }
-    this.selectFloorHero(id,true);
+    this.selectFloorHero(id);
+    // Return focus to the observation controls, just like Whole floor,
+    // so TAB cycles the same selected hero rather than an unrelated button.
+    this.canvas.focus({preventScroll:true});
   }
 
   /** The fight picker and camera only read committed 60Hz encounters.
