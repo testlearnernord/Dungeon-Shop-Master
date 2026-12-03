@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {Vector3} from "@babylonjs/core/Maths/math.vector";
+import {Vector3} from "@babylonjs/core/Maths/math.vector.js";
 import {solveTettelElbow} from "../../src/game/tettelArmPose.ts";
 import {tettelCashierReachWeight,sampleTettelMotion} from "../../src/game/tettelMotion.ts";
 

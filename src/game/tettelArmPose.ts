@@ -1,5 +1,5 @@
 import type {TransformNode} from "@babylonjs/core/Meshes/transformNode";
-import {Quaternion,Vector3} from "@babylonjs/core/Maths/math.vector";
+import {Quaternion,Vector3} from "@babylonjs/core/Maths/math.vector.js";
 
 /** Presentation-only two-bone arm adjustment on the imported 66-joint rig.
  * The authored walk still drives hips, feet, shoulders, spine, and fingers.

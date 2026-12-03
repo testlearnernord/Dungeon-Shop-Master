@@ -30,6 +30,8 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   let container:AssetContainer|null=null;
   let clips:AnimationGroup[]=[];
   let active:AnimationGroup|null=null;
+  let activeFrame=0;
+  let transition:{previous:AnimationGroup,frame:number,elapsed:number}|null=null;
   let fallback:GhoulVisual|null=null;
   let armPose:TettelArmPose|null=null;
   let carryBlend=0;
@@ -46,16 +48,34 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
     const next=clips[TETTEL_CLIP_INDICES[sample.clip]];
     if(!next)return;
     if(active!==next){
-      active?.stop();
+      transition?.previous.stop();
+      transition=active?{previous:active,frame:activeFrame,elapsed:0}:null;
       active=next;
       next.start(false);
       next.pause();
     }
-    next.goToFrame(next.from+(next.to-next.from)*sample.progress);
+    const dt=Math.min(.1,Math.max(0,scene.getEngine().getDeltaTime()/1000));
+    const frame=next.from+(next.to-next.from)*sample.progress;
+    // Explicit, short crossfade between distinct authored clips. Babylon's
+    // per-group enableBlending alone does not retain the old sampled pose.
+    if(transition){
+      transition.elapsed=Math.min(.18,transition.elapsed+dt);
+      const n=transition.elapsed/.18;
+      const weight=n*n*(3-2*n);
+      transition.previous.setWeightForAllAnimatables(1-weight);
+      next.setWeightForAllAnimatables(weight);
+      transition.previous.goToFrame(transition.frame);
+      next.goToFrame(frame);
+      if(weight>=1){transition.previous.stop();transition=null;}
+    }else{
+      next.setWeightForAllAnimatables(1);
+      next.goToFrame(frame);
+    }
+    activeFrame=frame;
+    root.metadata.clipBlendActive=!!transition;
     // Keep the accepted walk untouched below the shoulders. The arms are
     // guided to the physical carried item after each authored pose sample.
     // Blend in/out without resetting the gait on every task switch.
-    const dt=Math.min(.1,Math.max(0,scene.getEngine().getDeltaTime()/1000));
     const requestedCarry=carrying&&phase!=="stock" ? 1:0;
     carryBlend+=(requestedCarry-carryBlend)*Math.min(1,dt*7);
     const cashierBlend=!carrying&&phase==="cashier"
@@ -150,7 +170,9 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
     root,ready,animate,
     dispose(){
       disposed=true;
+      transition?.previous.stop();
       active?.stop();
+      transition=null;
       armPose=null;
       container?.dispose();
       fallback?.dispose();
