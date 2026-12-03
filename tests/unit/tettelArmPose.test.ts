@@ -40,3 +40,17 @@ test("reflected glTF ancestor maps both local grips to their true world sides",(
   const rightPole=Vector3.TransformNormal(new Vector3(-1,0,0),mirror);
   assert(leftPole.x<0&&rightPole.x>0);
 });
+
+
+test("compact one-hand carrying and wide carrying have non-overlapping grip targets",async()=>{
+  const {
+    TETTEL_SMALL_ITEM_GRIP,TETTEL_WIDE_LEFT_GRIP,TETTEL_WIDE_RIGHT_GRIP,
+    TETTEL_PAYMENT_RECEIVE,TETTEL_PAYMENT_OFFER,
+  }=await import("../../src/game/tettelArmPose.ts");
+  assert(TETTEL_SMALL_ITEM_GRIP.x<0);
+  assert(TETTEL_WIDE_LEFT_GRIP.x>0);
+  assert(TETTEL_WIDE_RIGHT_GRIP.x<0);
+  assert(Vector3.Distance(TETTEL_WIDE_LEFT_GRIP,TETTEL_WIDE_RIGHT_GRIP)>.27);
+  assert(Vector3.Distance(TETTEL_PAYMENT_RECEIVE,TETTEL_PAYMENT_OFFER)>.28);
+  assert(TETTEL_PAYMENT_OFFER.y<.8);
+});

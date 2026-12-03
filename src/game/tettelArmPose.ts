@@ -1,14 +1,29 @@
 import type {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {Quaternion,Vector3} from "@babylonjs/core/Maths/math.vector.js";
+import type {TettelCarryStyle} from "./tettelMotion.ts";
 
 /** Presentation-only two-bone arm adjustment on the imported 66-joint rig.
  * The authored walk still drives hips, feet, shoulders, spine, and fingers.
  * Only the two upper-arm and forearm joints are adjusted after sampling it.
  * No object, inventory or work-state authority exists in this module.
  */
-type Arm={upper:TransformNode,fore:TransformNode,hand:TransformNode,side:1|-1};
+type Arm={
+  upper:TransformNode;fore:TransformNode;hand:TransformNode;side:1|-1;
+  fingerRoots:readonly TransformNode[];
+};
+export interface TettelArmInput {
+  carryStyle:TettelCarryStyle;
+  carryWeight:number;
+  receiveWeight:number;
+  offerWeight:number;
+  receivePinch:number;
+  scratchWeight:number;
+  scratchStroke:number;
+  headYaw:number;
+  headNod:number;
+}
 export interface TettelArmPose {
-  apply(carryWeight:number,cashierWeight:number):number;
+  apply(input:TettelArmInput):number;
 }
 const UP=new Vector3(0,1,0);
 const dot=(a:Vector3,b:Vector3)=>Vector3.Dot(a,b);
@@ -73,19 +88,39 @@ function aimBone(node:TransformNode,target:Vector3,weight:number){
 function findArm(nodes:readonly TransformNode[],side:"Left"|"Right"):Arm|null{
   const find=(part:string)=>nodes.find(n=>n.name==="mixamorig:"+side+part);
   const upper=find("Arm"),fore=find("ForeArm"),hand=find("Hand");
-  return upper&&fore&&hand?{upper,fore,hand,side:side==="Left"?1:-1}:null;
+  const fingerRoots=["Index1","Middle1","Ring1","Pinky1","Thumb1"]
+    .map(part=>find("Hand"+part)).filter((n):n is TransformNode=>!!n);
+  return upper&&fore&&hand?
+    {upper,fore,hand,side:side==="Left"?1:-1,fingerRoots}:null;
 }
-/** Authored mesh coordinates (approximately one metre tall before its pivot
- * scales it to 1.65m). The head is above y=.82; grip points stay below .61.
+/** Source-rig coordinates before the 1.65m visual pivot scaling.
+ * Small merchandise rests in one hand; large merchandise uses separated
+ * grips outside the torso rather than crossing both palms at its center.
  */
-const carryGrip=(side:1|-1)=>new Vector3(side*.08,.59,.22);
-const cashierGrip=new Vector3(-.085,.61,.255);
+export const TETTEL_SMALL_ITEM_GRIP=new Vector3(-.075,.605,.22);
+export const TETTEL_WIDE_LEFT_GRIP=new Vector3(.145,.595,.23);
+export const TETTEL_WIDE_RIGHT_GRIP=new Vector3(-.145,.595,.23);
+export const TETTEL_PAYMENT_RECEIVE=new Vector3(-.15,.62,.27);
+export const TETTEL_PAYMENT_OFFER=new Vector3(.155,.60,.27);
+function curlFingers(arm:Arm,amount:number){
+  const curl=clamp(amount,0,.48);
+  if(curl<.001)return;
+  // The left and right Mixamo hand roots mirror their local flexion sign.
+  for(const finger of arm.fingerRoots){
+    const original=finger.rotationQuaternion;
+    if(!original)continue;
+    const adjustment=Quaternion.RotationAxis(new Vector3(1,0,0),
+      curl*(arm.side===1?-1:1)*(finger.name.endsWith("Thumb1")?.6:1));
+    finger.rotationQuaternion=original.multiply(adjustment).normalize();
+  }
+}
 
 export function createTettelArmPose(
   nodes:readonly TransformNode[],rigOrigin:TransformNode,
 ):TettelArmPose|null{
   const left=findArm(nodes,"Left"),right=findArm(nodes,"Right");
   if(!left||!right)return null;
+  const head=nodes.find(node=>node.name==="mixamorig:Head");
   const aim=(arm:Arm,localTarget:Vector3,blend:number)=>{
     if(blend<=.001)return 0;
     // The true Armature origin sits BELOW Babylon's reflected glTF root.
@@ -103,14 +138,57 @@ export function createTettelArmPose(
     return Vector3.Distance(point(arm.hand),goal);
   };
   return {
-    apply(carryWeight:number,cashierWeight:number){
-      const carry=clamp(carryWeight,0,1);
-      const cashier=clamp(cashierWeight,0,1);
-      if(carry>.001){
-        return Math.max(aim(left,carryGrip(1),carry),
-          aim(right,carryGrip(-1),carry));
+    apply(input:TettelArmInput){
+      const carry=clamp(input.carryWeight,0,1);
+      const receive=clamp(input.receiveWeight,0,1);
+      const offer=clamp(input.offerWeight,0,1);
+      const scratch=clamp(input.scratchWeight,0,1);
+      // The sampled authored animation remains the starting point each frame.
+      // No extra animation group ever owns these joint transforms.
+      if(head?.rotationQuaternion){
+        const rotation=Quaternion.RotationYawPitchRoll(
+          clamp(input.headYaw,-.12,.12),clamp(input.headNod,-.10,.10),0);
+        head.rotationQuaternion=head.rotationQuaternion.multiply(rotation).normalize();
+        head.computeWorldMatrix(true);
       }
-      if(cashier>.001)return aim(right,cashierGrip,cashier);
+      if(carry>.001){
+        if(input.carryStyle==="one-hand"){
+          const error=aim(right,TETTEL_SMALL_ITEM_GRIP,carry);
+          curlFingers(right,.27*carry);
+          return error;
+        }
+        if(input.carryStyle==="two-hand"){
+          const error=Math.max(
+            aim(left,TETTEL_WIDE_LEFT_GRIP,carry),
+            aim(right,TETTEL_WIDE_RIGHT_GRIP,carry));
+          curlFingers(left,.22*carry);
+          curlFingers(right,.22*carry);
+          return error;
+        }
+      }
+      if(receive>.001||offer>.001){
+        const error=Math.max(
+          aim(right,TETTEL_PAYMENT_RECEIVE,receive),
+          aim(left,TETTEL_PAYMENT_OFFER,offer));
+        curlFingers(right,.37*clamp(input.receivePinch,0,1));
+        // The second hand is open for giving change / a receipt.
+        curlFingers(left,.08*offer);
+        return error;
+      }
+      if(scratch>.001&&head){
+        // Scratch behind the left ear, following the ACTUAL animated head.
+        // A tiny rhythmic stroke makes this read as scratching, not waving.
+        const headWorld=point(head);
+        const offset=Vector3.TransformNormal(
+          new Vector3(.102,.005+clamp(input.scratchStroke,-.016,.016),-.025),
+          rigOrigin.computeWorldMatrix(true));
+        const goalWorld=headWorld.add(offset);
+        const inverse=rigOrigin.computeWorldMatrix(true).clone().invert();
+        const localTarget=Vector3.TransformCoordinates(goalWorld,inverse);
+        const error=aim(left,localTarget,scratch);
+        curlFingers(left,.20*scratch);
+        return error;
+      }
       return 0;
     },
   };
