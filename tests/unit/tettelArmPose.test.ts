@@ -76,3 +76,27 @@ test("Tettel scratch holds the wrist outside the real source scalp geometry",asy
   assert(mirrored.fingertips.x>mirrored.wrist.x,
     "mirrored fingertips remain inside the outward wrist, not across the face");
 });
+
+
+test("source left palm needs a deliberate inward roll, not a forward-facing wave",async()=>{
+  const {tettelPalmTwistRadians,TETTEL_SCRATCH_WRIST_OFFSET,
+    TETTEL_SCRATCH_FINGERTIP_OFFSET,TETTEL_APRON_TUG_TARGET
+  }=await import("../../src/game/tettelArmPose.ts");
+  // Actual bind-pose vectors from the original Tettel GLB: the left palm
+  // normal points ~+X (outward) while the scratch needs it toward -X.
+  const finger=new Vector3(.076,-.983,.168);
+  const palm=new Vector3(.997,.072,-.026);
+  const inward=new Vector3(-1,0,0);
+  const roll=tettelPalmTwistRadians(finger,palm,inward);
+  assert(Math.abs(roll)>2.7);
+  const forward=finger.normalizeToNew();
+  const normalAfter=Vector3.TransformNormal(palm,
+    Matrix.RotationAxis(forward,roll));
+  const goal=inward.subtract(forward.scale(Vector3.Dot(inward,forward))).normalize();
+  const actual=normalAfter.subtract(forward.scale(Vector3.Dot(normalAfter,forward))).normalize();
+  assert(Vector3.Dot(goal,actual)>.99,"palm must face the scalp after wrist roll");
+  assert(TETTEL_SCRATCH_FINGERTIP_OFFSET.y>TETTEL_SCRATCH_WRIST_OFFSET.y+.09,
+    "fingers must run diagonally along the hair, not punch straight through");
+  assert(TETTEL_APRON_TUG_TARGET.y<.55);
+  assert.equal(tettelPalmTwistRadians(Vector3.Zero(),palm,inward),0);
+});
