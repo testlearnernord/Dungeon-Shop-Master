@@ -18,7 +18,7 @@ export interface TettelVisual {
   readonly ready:Promise<boolean>;
   animate(phase:TettelPhase,time:number,walkDistanceMetres?:number,
     cargoItemId?:ItemId|null,cashierServiceAgeSeconds?:number,
-    nearbyLookYaw?:number):void;
+    nearbyLookYaw?:number,nearbyLookPitch?:number,lookTargetKind?:string|null):void;
   dispose():void;
 }
 
@@ -42,13 +42,14 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   let apronBlend=0;
   let fidgetBlend=0;
   let nearbyLookBlend=0;
+  let nearbyPitchBlend=0;
   let ambientSeconds=0;
   let lastCarryStyle:TettelCarryStyle="none";
   let disposed=false;
   scene.onDisposeObservable.addOnce(()=>{disposed=true;});
   const animate=(phase:TettelPhase,time:number,walkDistanceMetres=0,
     cargoItemId:ItemId|null=null,cashierServiceAgeSeconds=Infinity,
-    nearbyLookYaw=0)=>{
+    nearbyLookYaw=0,nearbyLookPitch=0,lookTargetKind:string|null=null)=>{
     if(disposed)return;
     if(fallback){
       fallback.animate(phase==="move"?"move":"idle",time);
@@ -103,9 +104,15 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       Math.min(1,dt*9);
     fidgetBlend+=((ambientAllowed?ambient.fidgetWeight:0)-fidgetBlend)*
       Math.min(1,dt*9);
-    const intendedLook=ambientAllowed&&Number.isFinite(nearbyLookYaw)?
-      Math.max(-.17,Math.min(.17,nearbyLookYaw)):0;
-    nearbyLookBlend+=(intendedLook-nearbyLookBlend)*Math.min(1,dt*1.7);
+    const attentionAllowed=(phase==="idle"||phase==="cashier")&&
+      carryStyle==="none";
+    const intendedLook=attentionAllowed&&Number.isFinite(nearbyLookYaw)?
+      Math.max(-.34,Math.min(.34,nearbyLookYaw)):0;
+    const intendedPitch=attentionAllowed&&Number.isFinite(nearbyLookPitch)?
+      Math.max(-.17,Math.min(.17,nearbyLookPitch)):0;
+    // A readable glance without a snap on target changes.
+    nearbyLookBlend+=(intendedLook-nearbyLookBlend)*Math.min(1,dt*4.4);
+    nearbyPitchBlend+=(intendedPitch-nearbyPitchBlend)*Math.min(1,dt*4.4);
     const cashier=phase==="cashier"&&carryStyle==="none"
       ?sampleTettelCashierGesture(cashierServiceAgeSeconds)
       :sampleTettelCashierGesture(Infinity);
@@ -116,8 +123,9 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       receivePinch:cashier.receivePinch,
       scratchWeight:scratchBlend,scratchStroke:ambient.scratchStroke,
       apronWeight:apronBlend,fidgetWeight:fidgetBlend,
-      headYaw:phase==="idle"?ambient.lookYaw+nearbyLookBlend:0,
+      headYaw:attentionAllowed?(phase==="idle"?ambient.lookYaw:0)+nearbyLookBlend:0,
       headNod:phase==="idle"?ambient.headNod:cashier.headNod,
+      headPitch:nearbyPitchBlend,
     })??0;
     root.metadata.armPoseMode=carryBlend>.02?"carry-"+activeStyle:
       cashier.receiveWeight>.02?"cashier-receive":
@@ -131,6 +139,8 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
     root.metadata.apronBlend=apronBlend;
     root.metadata.fidgetBlend=fidgetBlend;
     root.metadata.lookYaw=nearbyLookBlend;
+    root.metadata.lookPitch=nearbyPitchBlend;
+    root.metadata.lookTargetKind=attentionAllowed?lookTargetKind:null;
     root.metadata.cashierReceive=+cashier.receiveWeight.toFixed(3);
     root.metadata.cashierOffer=+cashier.offerWeight.toFixed(3);
     root.metadata.handGripError=handError;

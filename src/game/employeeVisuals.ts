@@ -5,7 +5,7 @@ import {createDungeonGhoulVisual} from "./dungeonGhoulVisual.ts";
 import {createTettelVisual,TETTEL_VISUAL_HEIGHT,type TettelVisual} from "./tettelVisual.ts";
 import {
   advanceTettelWalkDistance,validTettelRenderStep,tettelServiceAgeSeconds,
-  sampleTettelNearbyLook,
+  sampleTettelAttention,
   type TettelPhase,
 } from "./tettelMotion.ts";
 import type {GhoulVisual} from "./dungeonGhoulVisual.ts";
@@ -107,12 +107,23 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
       if(phase==="collect"||phase==="stock")model.phaseTime=serviceAge;
       const cargo=e.restock&&e.restock.stage!=="collect"?e.restock:null;
       const cargoId=cargo?.itemId??null;
-      if(def.id==="tettel")
+      if(def.id==="tettel"){
+        // Observe the actual shop camera only. Spectator cameras are not
+        // physical players; restored sessions need no new saved state.
+        const firstPerson=scene.getCameraByName("player-camera");
+        const camera=firstPerson&&scene.activeCamera===firstPerson?
+          firstPerson.position:null;
+        const attention=sampleTettelAttention({
+          x:pose.x,z:pose.z,yaw:pose.yaw,
+          headY:employeeFloorY(pose.z)+1.43,
+        },store.state.shopTraffic.actors.map(actor=>({
+          x:actor.x,z:actor.z,phase:actor.phase,
+          y:employeeFloorY(actor.z)+1.45,
+        })),camera?{x:camera.x,y:camera.y,z:camera.z}:null);
         (visual as TettelVisual).animate(phase,model.phaseTime,
           model.walkDistance,cargoId,cashierAge,
-          sampleTettelNearbyLook({x:pose.x,z:pose.z,yaw:pose.yaw},
-            store.state.shopTraffic.actors));
-      else (visual as GhoulVisual).animate(phase==="move"?"move":"idle",model.phaseTime);
+          attention.yaw,attention.pitch,attention.kind);
+      }else (visual as GhoulVisual).animate(phase==="move"?"move":"idle",model.phaseTime);
       if(cargoId!==model.cargoId||cargoId&&templates&&!model.cargo){
         model.cargo?.dispose();model.cargo=null;model.cargoId=cargoId;
         const template=cargoId?templates?.get(cargoId):null;
