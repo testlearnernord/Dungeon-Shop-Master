@@ -1331,7 +1331,7 @@ export function finishLiveDungeonDay(
     Math.max(0,state.populationConfig.maxActive-active));
   for(let i=0;i<influx;i++){
     const {adventurer,rngState:nextRng}=generateAdventurer(
-      state.nextAdventurerId+i,rngState);
+      state.nextAdventurerId+i,rngState,adventurers);
     rngState=nextRng;
     adventurers.push(adventurer);
     events.push({

@@ -2,7 +2,7 @@ import { SeededRandom } from "./random.ts";
 import {generateHeroTraits,type TraitId} from "./traitCatalog.ts";
 import { ECONOMY, ITEMS,type ItemId } from "./economy.ts";
 import {heroProgression} from "./heroProgression.ts";
-import {HERO_FIRST_NAMES} from "./heroIdentity.ts";
+import {generateHeroName} from "./heroIdentity.ts";
 import type { WorldEvent } from "./gameState.ts";
 
 export type AdventurerRole = "tank" | "DPS" | "healer";
@@ -44,13 +44,13 @@ export interface AdventurerState {
   readonly lastShopExitTick?:number;
 }
 
-const names = HERO_FIRST_NAMES;
-const surnames = ["Flint", "Moss", "Reed", "Vale", "Ash", "Stone"];
 const roles: readonly AdventurerRole[] = ["tank", "DPS", "healer"];
 
-export function generateAdventurer(serial: number, rngState: number): { adventurer: AdventurerState; rngState: number } {
+export function generateAdventurer(serial: number, rngState: number,
+  history:readonly Pick<AdventurerState,"name"|"status">[]=[],
+): { adventurer: AdventurerState; rngState: number } {
   const random = new SeededRandom(rngState);
-  const name = `${names[random.int(names.length)]} ${surnames[random.int(surnames.length)]}`;
+  const name = generateHeroName(random,history);
   const role = roles[random.int(roles.length)];
   const maxHealth = (role === "tank" ? 55 : 40) + random.int(11);
   const adventurer: AdventurerState = {
@@ -113,13 +113,14 @@ export function useHealingSupplies(hero: AdventurerState, day: number, worldTick
 
 export function generateStartingPopulation(rngState: number): { adventurers: readonly AdventurerState[]; rngState: number } {
   const random = new SeededRandom(rngState);
-  const adventurers = Array.from({ length: 10 }, (_, index) => {
-    const generated = generateAdventurer(index + 1, random.state);
+  const adventurers:AdventurerState[]=[];
+  for(let index=0;index<10;index++){
+    const generated = generateAdventurer(index + 1, random.state,adventurers);
     random.state = generated.rngState;
     const hero = generated.adventurer;
-    return index < 3
+    adventurers.push(index < 3
       ? { ...hero, floor: "shop" as const, status: "at-shop" as const }
-      : { ...hero, floor: (1 + random.int(4)) as DungeonFloor };
-  });
+      : { ...hero, floor: (1 + random.int(4)) as DungeonFloor });
+  }
   return { adventurers, rngState: random.state };
 }
