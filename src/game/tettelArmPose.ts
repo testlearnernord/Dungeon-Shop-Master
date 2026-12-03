@@ -38,6 +38,12 @@ const clamp=(v:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,v));
  * but changes the sign of axial vectors (rotation axes). The parity is
  * essential: without it a requested global yaw can become the wrong turn.
  */
+/** An upward attention target requires a NEGATIVE world-right rotation;
+ * the established positive nod convention remains downward.
+ */
+export function tettelHeadPitchRadians(nod:number,attentionPitch:number){
+  return nod-attentionPitch;
+}
 export function tettelWorldRotationAxis(parentWorld:Matrix,worldAxis:Vector3){
   const axis=Vector3.TransformNormal(worldAxis,
     parentWorld.clone().invert());
@@ -168,15 +174,18 @@ export const TETTEL_APRON_TUG_TARGET=new Vector3(-.13,.46,.15);
  * BACK of the hand. The actual palm faces the opposite direction. Earlier
  * animation versions mistakenly used the back normal as the palm, which
  * produced a visible outward-facing wave instead of scratching.
- * Reflection changes the cross-product parity as well: undo the mirror
- * before applying the anatomical palm sign.
+ * This source rig's RIGHT-hand knuckle cross is already palm-facing (+X),
+ * unlike the LEFT-hand knuckle cross, which describes the back (+X).
+ * Reflection changes the cross-product parity as well; account for BOTH
+ * handedness and anatomical side before aiming a wrist.
  */
 export function tettelPhysicalPalmNormal(
   wrist:Vector3,index:Vector3,pinky:Vector3,middle:Vector3,
-  mirroredRig:boolean,
+  mirroredRig:boolean,side:1|-1=1,
 ):Vector3{
-  const back=Vector3.Cross(index.subtract(pinky),middle.subtract(wrist));
-  return back.scale(mirroredRig?1:-1);
+  const knuckleCross=Vector3.Cross(index.subtract(pinky),middle.subtract(wrist));
+  const anatomicalSign=side===1?-1:1;
+  return knuckleCross.scale(anatomicalSign*(mirroredRig?-1:1));
 }
 export function tettelPalmTwistRadians(
   fingerForward:Vector3,palmNormal:Vector3,targetNormal:Vector3,
@@ -247,7 +256,7 @@ export function createTettelArmPose(
     const wrist=point(arm.hand),forwardWorld=point(middle).subtract(wrist);
     const rigWorld=rigOrigin.computeWorldMatrix(true);
     const palmWorld=tettelPhysicalPalmNormal(wrist,point(index),point(pinky),
-      point(middle),rigWorld.determinant()<0);
+      point(middle),rigWorld.determinant()<0,arm.side);
     const forwardLocal=Vector3.TransformNormal(forwardWorld,parentInverse);
     const palmLocal=Vector3.TransformNormal(palmWorld,parentInverse);
     const targetLocal=Vector3.TransformNormal(targetNormal,parentInverse);
@@ -294,7 +303,7 @@ export function createTettelArmPose(
       // The sampled authored animation remains the starting point each frame.
       // No extra animation group ever owns these joint transforms.
       applyTettelHeadLook(neck,head,rigOrigin,
-        input.headYaw,input.headNod+input.headPitch);
+        input.headYaw,tettelHeadPitchRadians(input.headNod,input.headPitch));
       if(carry>.001){
         if(input.carryStyle==="one-hand"){
           const error=aim(right,TETTEL_SMALL_ITEM_GRIP,carry);

@@ -182,3 +182,38 @@ test("actual wrist-index-pinky plane identifies the inward palm after mirroring"
   const angle=tettelPalmTwistRadians(middle.subtract(wrist),palm,target);
   assert(Math.abs(angle)<.5,"inward palm needs no 180-degree reversal at rest");
 });
+
+
+test("right-hand source knuckle cross is the palm, unlike the left hand",async()=>{
+  const {tettelPhysicalPalmNormal}=await import("../../src/game/tettelArmPose.ts");
+  // Actual RightHand/Index1/Pinky1/Middle1 bind positions from the user's GLB.
+  const wrist=new Vector3(-.258021,.473355,.025524);
+  const index=new Vector3(-.261279,.349523,.072233);
+  const pinky=new Vector3(-.276487,.349523,.014662);
+  const middle=new Vector3(-.273228,.346264,.046163);
+  const rightPalm=tettelPhysicalPalmNormal(wrist,index,pinky,middle,false,-1).normalize();
+  assert(rightPalm.x>.95,"the right palm must point inward toward the torso");
+  const wronglyFlipped=tettelPhysicalPalmNormal(wrist,index,pinky,middle,false,1).normalize();
+  assert(Vector3.Dot(rightPalm,wronglyFlipped)<-.999,
+    "one anatomical sign cannot be used for both hands");
+  const mirror=Matrix.Scaling(-1,1,1);
+  const transform=(v:Vector3)=>Vector3.TransformCoordinates(v,mirror);
+  const mirroredPalm=tettelPhysicalPalmNormal(transform(wrist),transform(index),
+    transform(pinky),transform(middle),true,-1).normalize();
+  assert(Vector3.Dot(mirroredPalm,Vector3.TransformNormal(rightPalm,mirror))>.999,
+    "the corrected right palm must still respect mirrored glTF ancestry");
+});
+test("above-eye attention looks UP; an authored positive nod still looks DOWN",async()=>{
+  const {tettelHeadPitchRadians}=await import("../../src/game/tettelArmPose.ts");
+  const {sampleTettelAttention}=await import("../../src/game/tettelMotion.ts");
+  const attention=sampleTettelAttention(
+    {x:0,z:0,yaw:0,headY:1.43},[],{x:0,y:1.7,z:2});
+  assert(attention.pitch>0,"player above Tettel supplies positive attention pitch");
+  const corrected=tettelHeadPitchRadians(0,attention.pitch);
+  assert(corrected<0,"negative world-right rotation raises the face");
+  const forward=new Vector3(0,0,1);
+  const aimed=Vector3.TransformNormal(forward,Matrix.RotationAxis(Vector3.Right(),corrected));
+  assert(aimed.y>0,"head must face upward toward the higher player");
+  assert(tettelHeadPitchRadians(.08,0)>.0,
+    "positive authored nod retains its prior downward pitch convention");
+});
