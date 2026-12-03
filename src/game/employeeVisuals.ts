@@ -107,7 +107,7 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
       const cargo=e.restock&&e.restock.stage!=="collect"?e.restock:null;
       if(def.id==="tettel")
         (visual as TettelVisual).animate(phase,model.phaseTime,
-          model.walkDistance,!!cargo,cashierAge);
+          model.walkDistance,cargoId,cashierAge);
       else (visual as GhoulVisual).animate(phase==="move"?"move":"idle",model.phaseTime);
       const cargoId=cargo?.itemId??null;
       if(cargoId!==model.cargoId||cargoId&&templates&&!model.cargo){

@@ -6,7 +6,9 @@ import {loadAssetContainerAsync} from "@babylonjs/core/Loading/sceneLoader";
 import type {AssetContainer} from "@babylonjs/core/assetContainer";
 import "@babylonjs/loaders/glTF/2.0";
 import {createDungeonGhoulVisual,type GhoulVisual} from "./dungeonGhoulVisual.ts";
-import {sampleTettelMotion,TETTEL_CLIP_INDICES,TETTEL_IDLE_SAFE_SECONDS,tettelCashierReachWeight,type TettelPhase} from "./tettelMotion.ts";
+import {sampleTettelMotion,sampleTettelAmbient,sampleTettelCashierGesture,tettelCarryStyle,
+  TETTEL_CLIP_INDICES,TETTEL_IDLE_SAFE_SECONDS,type TettelPhase,type TettelCarryStyle} from "./tettelMotion.ts";
+import type {ItemId} from "./economy.ts";
 import {createTettelArmPose,type TettelArmPose} from "./tettelArmPose.ts";
 
 /** Target: a shorter worker than the 1.95m dungeon Ghoul. */
@@ -15,7 +17,7 @@ export interface TettelVisual {
   readonly root:TransformNode;
   readonly ready:Promise<boolean>;
   animate(phase:TettelPhase,time:number,walkDistanceMetres?:number,
-    carrying?:boolean,cashierServiceAgeSeconds?:number):void;
+    cargoItemId?:ItemId|null,cashierServiceAgeSeconds?:number):void;
   dispose():void;
 }
 
@@ -35,10 +37,13 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   let fallback:GhoulVisual|null=null;
   let armPose:TettelArmPose|null=null;
   let carryBlend=0;
+  let scratchBlend=0;
+  let ambientSeconds=0;
+  let lastCarryStyle:TettelCarryStyle="none";
   let disposed=false;
   scene.onDisposeObservable.addOnce(()=>{disposed=true;});
   const animate=(phase:TettelPhase,time:number,walkDistanceMetres=0,
-    carrying=false,cashierServiceAgeSeconds=Infinity)=>{
+    cargoItemId:ItemId|null=null,cashierServiceAgeSeconds=Infinity)=>{
     if(disposed)return;
     if(fallback){
       fallback.animate(phase==="move"?"move":"idle",time);
@@ -76,14 +81,39 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
     // Keep the accepted walk untouched below the shoulders. The arms are
     // guided to the physical carried item after each authored pose sample.
     // Blend in/out without resetting the gait on every task switch.
-    const requestedCarry=carrying&&!(phase==="stock"&&sample.workGesture)?1:0;
+    ambientSeconds+=dt;
+    const carryStyle=tettelCarryStyle(cargoItemId);
+    if(carryStyle!=="none")lastCarryStyle=carryStyle;
+    // Small merchandise rides in one hand. Big equipment uses two separated
+    // grips; never place both wrists on top of a tiny healing herb or loaf.
+    const requestedCarry=carryStyle!=="none"&&
+      !(phase==="stock"&&sample.workGesture)?1:0;
     carryBlend+=(requestedCarry-carryBlend)*Math.min(1,dt*7);
-    const cashierBlend=!carrying&&phase==="cashier"
-      ?tettelCashierReachWeight(cashierServiceAgeSeconds):0;
-    const handError=armPose?.apply(carryBlend,cashierBlend)??0;
-    root.metadata.armPoseMode=carryBlend>.01?"carry":
-      cashierBlend>.01?"cashier":"authored";
+    const ambient=sampleTettelAmbient(ambientSeconds);
+    const requestedScratch=phase==="idle"&&carryStyle==="none"
+      ?ambient.scratchWeight:0;
+    scratchBlend+=(requestedScratch-scratchBlend)*Math.min(1,dt*10);
+    const cashier=phase==="cashier"&&carryStyle==="none"
+      ?sampleTettelCashierGesture(cashierServiceAgeSeconds)
+      :sampleTettelCashierGesture(Infinity);
+    const activeStyle=carryStyle!=="none"?carryStyle:lastCarryStyle;
+    const handError=armPose?.apply({
+      carryStyle:activeStyle,carryWeight:carryBlend,
+      receiveWeight:cashier.receiveWeight,offerWeight:cashier.offerWeight,
+      receivePinch:cashier.receivePinch,
+      scratchWeight:scratchBlend,scratchStroke:ambient.scratchStroke,
+      headYaw:phase==="idle"?ambient.lookYaw:0,
+      headNod:phase==="idle"?ambient.headNod:cashier.headNod,
+    })??0;
+    root.metadata.armPoseMode=carryBlend>.02?"carry-"+activeStyle:
+      cashier.receiveWeight>.02?"cashier-receive":
+      cashier.offerWeight>.02?"cashier-offer":
+      scratchBlend>.02?"scratch":"authored";
+    root.metadata.carryStyle=carryStyle;
     root.metadata.carryBlend=carryBlend;
+    root.metadata.scratchBlend=scratchBlend;
+    root.metadata.cashierReceive=+cashier.receiveWeight.toFixed(3);
+    root.metadata.cashierOffer=+cashier.offerWeight.toFixed(3);
     root.metadata.handGripError=handError;
     root.metadata.animationClip=sample.clip;
     root.metadata.animationPhase=phase;
