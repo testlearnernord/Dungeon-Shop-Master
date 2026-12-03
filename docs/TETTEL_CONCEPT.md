@@ -72,3 +72,14 @@ The imported `Armature` root, not the higher-level scale pivot, now defines all 
 - **Look-at:** The same pure attention projection considers saved shop visitors and the actual `player-camera` position, preferring the player only when roughly as close as a hero. No targeting through floors, behind the worker or from spectator cameras. Head yaw is now visible (capped to 0.34 rad), includes pitch and interpolates smoothly; gaze remains a presentation effect rather than employee perception or decision making.
 - **Diagnostics:** `lookYaw`, `lookPitch`, and `lookTargetKind` on the existing employee root support browser diagnosis without introducing save fields.
 - **Regression:** Unit tests cover player/hero preference, invalid/off-floor positions, bounded turning, the source rig's finger direction, palm orientation and the mirrored Babylon transform. Browser visual acceptance for Tettel's actual palms, head direction and small-item contact remains open.
+
+
+## Tettel V7: world-axis neck turning and palm-side correction
+
+Owner playtest screenshots proved two earlier V6 limitations despite passing build checks: an intended left/right gaze visibly rolled the head sideways, and the head-scratch still exposed the open palm outward like a greeting. Both originated in rig-axis assumptions, not employee AI.
+
+- **Head/neck:** Rather than using `Quaternion.RotationYawPitchRoll` in the imported Head's tilted local basis, V7 applies true **world-vertical yaw** and a separate horizontal pitch axis through the full parent transform. A reflected glTF ancestor reverses axial-vector parity, now explicitly handled. The turn is distributed across `mixamorig:Neck` and `mixamorig:Head`, preserving the hunched shape while making tracking readable (up to 0.52 rad target yaw). The existing player/hero proximity and floor guards remain the authority for presentation look targets.
+- **Scratch:** The joint-derived index-to-pinky cross product on the source rig points toward the **back of the hand**. Previous V4–V6 code incorrectly treated it as the anatomical palm. V7 reverses this sign consistently in source and mirrored coordinates; the palm is then oriented **toward the scalp**, not away from it. Carry uses the same correctly oriented palm normal, preserving one-handed bread handling.
+- **Tests:** Pure geometry regressions verify reflected-parent yaw produces an actual horizontal head turn with no tilt, and that real source knuckle positions yield the anatomical palm side. Both focused Tettel suites are now part of the existing compact core CI job; no additional CI jobs or gameplay authority changes.
+
+Visual acceptance of head movement and scratch contact remains pending physical in-game inspection; passing numerical tests alone cannot certify Tettel's skinned mesh.

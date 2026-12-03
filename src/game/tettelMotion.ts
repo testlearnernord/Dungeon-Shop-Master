@@ -222,8 +222,8 @@ export function sampleTettelAttention(
     bestScore=score;
     best={
       kind,
-      yaw:clamp(delta*.57,-.34,.34),
-      pitch:clamp(Math.atan2(dy,Math.sqrt(horizontalSq))*.52,-.17,.17),
+      yaw:clamp(delta*.70,-.52,.52),
+      pitch:clamp(Math.atan2(dy,Math.sqrt(horizontalSq))*.68,-.22,.22),
     };
   };
   for(const actor of actors){

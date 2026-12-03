@@ -78,17 +78,18 @@ test("Tettel scratch holds the wrist outside the real source scalp geometry",asy
 });
 
 
-test("source left palm needs a deliberate inward roll, not a forward-facing wave",async()=>{
+test("source left palm is inward, not the outward-facing back of the hand",async()=>{
   const {tettelPalmTwistRadians,TETTEL_SCRATCH_WRIST_OFFSET,
     TETTEL_SCRATCH_FINGERTIP_OFFSET,TETTEL_APRON_TUG_TARGET
   }=await import("../../src/game/tettelArmPose.ts");
   // Actual bind-pose vectors from the original Tettel GLB: the left palm
   // normal points ~+X (outward) while the scratch needs it toward -X.
   const finger=new Vector3(.076,-.983,.168);
-  const palm=new Vector3(.997,.072,-.026);
+  // The actual palm faces inward (-X); the finger cross is the hand BACK.
+  const palm=new Vector3(-.997,-.072,.026);
   const inward=new Vector3(-1,0,0);
   const roll=tettelPalmTwistRadians(finger,palm,inward);
-  assert(Math.abs(roll)>2.7);
+  assert(Math.abs(roll)<.5,"the bind-pose anatomical palm already faces inward");
   const forward=finger.normalizeToNew();
   const normalAfter=Vector3.TransformNormal(palm,
     Matrix.RotationAxis(forward,roll));
@@ -110,13 +111,13 @@ test("reflected glTF hierarchy preserves the true palm orientation",async()=>{
   const pinky=new Vector3(.2729,.3609,-.0683);
   const middle=new Vector3(.2771,.3578,-.0128);
   const source=tettelPhysicalPalmNormal(wrist,index,pinky,middle,false).normalize();
-  assert(source.x>.95,"unreflected physical palm initially points outward");
+  assert(source.x<-.95,"unreflected physical palm faces toward the torso");
   const mirrored=Matrix.Scaling(-1,1,1);
   const mirrorPoint=(p:Vector3)=>Vector3.TransformCoordinates(p,mirrored);
   const reflected=tettelPhysicalPalmNormal(
     mirrorPoint(wrist),mirrorPoint(index),mirrorPoint(pinky),mirrorPoint(middle),
     mirrored.determinant()<0).normalize();
-  assert(reflected.x<-.95,"reflected palm normal must face the real mirrored side");
+  assert(reflected.x>.95,"reflected palm normal must face the mirrored torso");
   const expected=Vector3.TransformNormal(source,mirrored).normalize();
   assert(Vector3.Dot(reflected,expected)>.999);
 });
@@ -146,4 +147,38 @@ test("Tettel's palms-up carry needs forward fingers before its wrist roll",async
   const mirrored=Matrix.Scaling(-1,1,1);
   const reflectedForward=Vector3.TransformNormal(desiredForward,mirrored);
   assert(reflectedForward.y<0&&reflectedForward.z>0);
+});
+
+
+test("world-up yaw rotates the neck toward the target without side tilting",async()=>{
+  const {tettelWorldRotationAxis}=await import("../../src/game/tettelArmPose.ts");
+  const reflectedParent=Matrix.Scaling(-1,1,1);
+  const worldUp=Vector3.Up(),angle=.48;
+  const localAxis=tettelWorldRotationAxis(reflectedParent,worldUp);
+  const localForward=Vector3.TransformNormal(new Vector3(0,0,1),
+    reflectedParent.clone().invert());
+  const rotatedLocal=Vector3.TransformNormal(localForward,Matrix.RotationAxis(localAxis,angle));
+  const result=Vector3.TransformNormal(rotatedLocal,reflectedParent);
+  const expected=Vector3.TransformNormal(new Vector3(0,0,1),
+    Matrix.RotationAxis(worldUp,angle));
+  assert(Vector3.Distance(result,expected)<1e-6,
+    "mirrored local quaternion must produce the requested WORLD yaw");
+  assert(Math.abs(result.y)<1e-6,"yaw may not roll or pitch the look direction");
+  const normalParent=Matrix.Identity();
+  assert(Vector3.Distance(tettelWorldRotationAxis(normalParent,worldUp),worldUp)<1e-6);
+});
+test("actual wrist-index-pinky plane identifies the inward palm after mirroring",async()=>{
+  const {tettelPhysicalPalmNormal,tettelPalmTwistRadians}=await import(
+    "../../src/game/tettelArmPose.ts");
+  const wrist=new Vector3(.2677,.4803,-.0338),
+    middle=new Vector3(.2771,.3578,-.0128),
+    index=new Vector3(.275,.3609,.0134),
+    pinky=new Vector3(.2729,.3609,-.0683);
+  const palm=tettelPhysicalPalmNormal(wrist,index,pinky,middle,false).normalize();
+  const back=Vector3.Cross(index.subtract(pinky),middle.subtract(wrist)).normalize();
+  assert(Vector3.Dot(palm,back)<-.999,
+    "the prior version pointed the dorsal side toward Tettel's scalp");
+  const target=new Vector3(-1,0,0);
+  const angle=tettelPalmTwistRadians(middle.subtract(wrist),palm,target);
+  assert(Math.abs(angle)<.5,"inward palm needs no 180-degree reversal at rest");
 });
