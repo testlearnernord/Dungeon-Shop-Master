@@ -77,7 +77,7 @@ export function generateHeroName(random:SeededRandom,history:NameHistory,heroId?
   const occupied=new Set<number>();
   for(const hero of history)if(hero.status!=="dead"&&hero.id)
     occupied.add(heroPortraitIndex(hero.id,hero.name));
-  const free=new Set([...FEMALE_PORTRAITS,...MALE_PORTRAITS].filter(index=>!occupied.has(index)));
+  const free=new Set<number>([...FEMALE_PORTRAITS,...MALE_PORTRAITS].filter(index=>!occupied.has(index)));
   for(const hero of history){
     const key=nameKey(hero.name);used.add(key);
     if(hero.status==="dead")continue;
