@@ -10,7 +10,7 @@
     "build": "tsc -b && vite build",
     "test": "playwright test",
     "test:smoke": "playwright test tests/mainMenu.spec.ts tests/cashierReceipt.spec.ts tests/liveDungeonClock.spec.ts --grep @ci-smoke --grep-invert \"checkout stays non-modal\" && playwright test tests/heroIdentity.spec.ts",
-    "test:unit:core": "node --experimental-strip-types --test tests/unit/worldClock.test.ts tests/unit/combatEncounter.test.ts tests/unit/physicalCheckoutAuthority.test.ts tests/unit/shopTraffic.test.ts tests/unit/campaignSaveCadence.test.ts tests/unit/dungeonThreatDecisions.test.ts tests/unit/tettelMotion.test.ts tests/unit/tettelArmPose.test.ts && node --experimental-strip-types --test --test-name-pattern='new hero names|every generated name|portrait expansion|HTML and canvas crops|original atlas crop|roster entries show|duplicate display names' tests/unit/heroIdentity.test.ts tests/unit/portraitAtlas.test.ts tests/unit/rosterView.test.ts",
+    "test:unit:core": "node --experimental-strip-types --test tests/unit/worldClock.test.ts tests/unit/combatEncounter.test.ts tests/unit/physicalCheckoutAuthority.test.ts tests/unit/shopTraffic.test.ts tests/unit/campaignSaveCadence.test.ts tests/unit/dungeonThreatDecisions.test.ts tests/unit/tettelMotion.test.ts tests/unit/tettelArmPose.test.ts",
     "test:unit": "node --experimental-strip-types --test tests/unit/*.test.ts",
     "preview": "vite preview",
     "audit:modules": "node tools/maintenance/module_graph.mjs",
