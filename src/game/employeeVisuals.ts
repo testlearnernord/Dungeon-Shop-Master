@@ -5,6 +5,7 @@ import {createDungeonGhoulVisual} from "./dungeonGhoulVisual.ts";
 import {createTettelVisual,TETTEL_VISUAL_HEIGHT,type TettelVisual} from "./tettelVisual.ts";
 import {
   advanceTettelWalkDistance,validTettelRenderStep,tettelServiceAgeSeconds,
+  sampleTettelNearbyLook,
   type TettelPhase,
 } from "./tettelMotion.ts";
 import type {GhoulVisual} from "./dungeonGhoulVisual.ts";
@@ -108,7 +109,9 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
       const cargoId=cargo?.itemId??null;
       if(def.id==="tettel")
         (visual as TettelVisual).animate(phase,model.phaseTime,
-          model.walkDistance,cargoId,cashierAge);
+          model.walkDistance,cargoId,cashierAge,
+          sampleTettelNearbyLook({x:pose.x,z:pose.z,yaw:pose.yaw},
+            store.state.shopTraffic.actors));
       else (visual as GhoulVisual).animate(phase==="move"?"move":"idle",model.phaseTime);
       if(cargoId!==model.cargoId||cargoId&&templates&&!model.cargo){
         model.cargo?.dispose();model.cargo=null;model.cargoId=cargoId;

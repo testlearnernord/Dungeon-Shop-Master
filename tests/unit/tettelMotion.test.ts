@@ -122,3 +122,30 @@ test("cashier transaction has separate receive and offer beats and ends before s
   }
   assert.equal(sampleTettelCashierGesture(3).headNod,0);
 });
+
+
+test("ambient variants remain exclusive, repeat predictably, and never scratch while apron is touched",async()=>{
+  const {sampleTettelAmbient,TETTEL_AMBIENT_CYCLE_SECONDS}=await import("../../src/game/tettelMotion.ts");
+  const scratch=sampleTettelAmbient(11.9);
+  const apron=sampleTettelAmbient(TETTEL_AMBIENT_CYCLE_SECONDS+18.9);
+  const fidget=sampleTettelAmbient(TETTEL_AMBIENT_CYCLE_SECONDS*2+13.9);
+  assert(scratch.scratchWeight>.8&&scratch.apronWeight===0&&scratch.fidgetWeight===0);
+  assert(apron.apronWeight>.8&&apron.scratchWeight===0&&apron.fidgetWeight===0);
+  assert(fidget.fidgetWeight>.8&&fidget.scratchWeight===0&&fidget.apronWeight===0);
+  assert.equal(sampleTettelAmbient(TETTEL_AMBIENT_CYCLE_SECONDS*3).scratchWeight,0);
+});
+test("Tettel head follows only nearby front-facing live shoppers",async()=>{
+  const {sampleTettelNearbyLook}=await import("../../src/game/tettelMotion.ts");
+  const tettel={x:0,z:0,yaw:0};
+  assert(sampleTettelNearbyLook(tettel,[{x:1,z:2,phase:"browsing"}])>0);
+  assert(sampleTettelNearbyLook(tettel,[{x:-1,z:2,phase:"browsing"}])<0);
+  assert.equal(sampleTettelNearbyLook(tettel,[{x:0,z:-2,phase:"browsing"}]),0);
+  assert.equal(sampleTettelNearbyLook(tettel,[{x:1,z:2,phase:"leaving"}]),0);
+  assert.equal(sampleTettelNearbyLook(tettel,[{x:0,z:4,phase:"browsing"}]),0);
+  assert.equal(sampleTettelNearbyLook(tettel,[]),0);
+  assert.equal(sampleTettelNearbyLook({x:NaN,z:0,yaw:0},[{x:0,z:1,phase:"browsing"}]),0);
+  const near=sampleTettelNearbyLook(tettel,[
+    {x:2,z:2,phase:"queueing"},{x:-.7,z:1.5,phase:"entering"},
+  ]);
+  assert(near<0,"nearer visitor should win without changing saved AI");
+});

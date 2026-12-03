@@ -1,6 +1,6 @@
 {
   "assetId": "tettel",
-  "status": "SHOP_ANIMATION_V4_VISUAL_REVIEW_OPEN",
+  "status": "SHOP_ANIMATION_V5_VISUAL_REVIEW_OPEN",
   "source": "assets/tripo/source/tripo_convert_eacb9990-b07c-4509-af44-a55dada97868.glb",
   "sourceSha256": "0182b995bfca811d7d18880829f0dc6dd39b810255bb2b2d73c0354873f09bfd",
   "bytes": 10068912,
@@ -60,7 +60,8 @@
     "Confirm procedural carry and short cashier reach do not intersect face or body at different camera angles",
     "Validate mirrored glTF rig targets and arm-parent inverse transforms in the real left-handed Babylon shop",
     "Inspect visual one-handed carries for herbs/bread and separated wide carries for armor/weapons.",
-    "Verify corrected wrist/head clearance and finger contact for scratch from multiple camera angles; cashier two-beat motion is accepted as an initial visual."
+    "Verify corrected wrist/head clearance and finger contact for scratch from multiple camera angles; cashier two-beat motion is accepted as an initial visual.",
+    "Visually review new palm roll under actual animated Tripo scalp, apron tug clearance, and near-visitor head turning."
   ],
   "gameplay": "No change to GameStore, task priorities, routes, inventory, clock or checkout",
   "visualHeightMetres": 1.65,
@@ -112,7 +113,7 @@
       ],
       "caveat": "Grips are a fixed candidate for existing stocked units; visual acceptance pending",
       "coordinateSpace": "Source rig Armature; preserve glTF reflected conversion root with full inverse parent matrices",
-      "idle": "Visual-only subtle head movement plus occasional left-ear scratch; wrist target and fingertip contact targets are separate, calibrated against source head-weighted mesh bounds to prevent the entire palm entering the skull."
+      "idle": "Visual-only exclusive ambient variants: head scratch once every three 27-second cycles with palm facing scalp via actual finger bones, apron tug or finger fidget on alternate cycles; mild head look-at toward nearest physical shop actor in forward 3.5m cone."
     }
   }
 }
