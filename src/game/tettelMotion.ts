@@ -17,7 +17,7 @@ export const TETTEL_CLIP_INDICES={
   idle_quirky:9, idle_minimal:1, walk_quirky:6,
   pickup_restock_combo:0, greet_customer:7,
 } as const;
-export type TettelPhase="idle"|"move"|"collect"|"stock";
+export type TettelPhase="idle"|"move"|"collect"|"stock"|"cashier";
 export type TettelClip=keyof typeof TETTEL_CLIP_INDICES;
 export interface TettelMotionSample{
   readonly clip:TettelClip;
@@ -43,7 +43,7 @@ export function sampleTettelMotion(
     progress:(finiteNonnegative(walkDistanceMetres)%TETTEL_WALK_CYCLE_METRES)/TETTEL_WALK_CYCLE_METRES,
     workGesture:false,
   };
-  if(phase==="idle")return idle(time);
+  if(phase==="idle"||phase==="cashier")return idle(time);
   // One short authored gesture at an actual shelf/storage service position.
   // Source clip #0 includes crouching near ~1s and extending toward a shelf
   // after ~2.5s. Do NOT keep looping it for long work timers; that caused
@@ -86,4 +86,14 @@ export function tettelServiceAgeSeconds(
   const alpha=Number.isFinite(presentationAlpha)?
     Math.min(1,Math.max(0,presentationAlpha)):0;
   return (committedWorldTick-readySinceTick+alpha)*WORLD_TICK_SECONDS;
+}
+
+/** A single short handover while Tettel is actually serving a customer.
+ * No gesture is performed for inactive, expired, or paused cashier work. */
+export function tettelCashierReachWeight(serviceAgeSeconds:number){
+  if(!Number.isFinite(serviceAgeSeconds)||serviceAgeSeconds<0||
+    serviceAgeSeconds>=1.15)return 0;
+  const up=Math.min(1,Math.max(0,(serviceAgeSeconds-.08)/.32));
+  const down=Math.min(1,Math.max(0,(1.15-serviceAgeSeconds)/.32));
+  return smootherstep(up)*smootherstep(down);
 }
