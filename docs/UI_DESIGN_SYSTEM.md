@@ -63,6 +63,11 @@ This document is a maintainable implementation contract.
   real restock item; do not create another request icon atlas. Gold uses
   the existing `public/assets/ui-gold.svg`.
 
+## World Echoes and transient feedback (owner UI refresh)
+- World Echoes use one compact semantic emblem, event title and actual observed identity/context. Canonical item and gold art and signed XP/HP values replace repetitive reward prose. The existing complete report remains available through Details and the action's accessible name; no clipping or death-location inference.
+- The existing event targets, two-card queue, dismiss/expiry, death acknowledgement, sleep capture and preset/category preferences remain authoritative. Category filters use shared icon toggles with native checkboxes; duration and importance retain native selection and exact values.
+- The encounter emblem (#466) replaces the active fight disc; #467 remains open for heavy short-lived reward backplates where legible. Neither changes simulation or reward ownership. Owner visual acceptance remains open.
+
 ## Surface coverage
 | Experience | Contract |
 | --- | --- |

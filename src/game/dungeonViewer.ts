@@ -68,8 +68,8 @@ const getWorld = (map: DungeonLayout, p: DungeonPoint) => {
   return new Vector3(at.x,0,at.z);
 };
 const isInteractiveTarget=(target:EventTarget|null):boolean=>
-  target instanceof Element&&(!!target.closest("#music-panel, #dungeon-hud")||
-    target.matches("button,input,select,textarea,a[href],[contenteditable='true']"));
+  target instanceof Element&&(!!target.closest("#music-panel, #dungeon-hud, #world-event-feed")||
+    target.matches("button,input,select,textarea,summary,a[href],[contenteditable='true']"));
 
 /**
  * A strictly read-only map inspection scene. No fake AI/replay, no merchant
@@ -352,6 +352,9 @@ export class DungeonViewer {
         this.returnToDungeonMap();
         return;
       }
+      // Native World Echoes disclosure/filter controls own their keys,
+      // including while an optional recorded combat introduction plays.
+      if(event.target instanceof Element&&event.target.closest("#world-event-feed"))return;
       if(this.liveArena.isIntroActive &&
          (event.code==="Space"||event.code==="Enter")&&!event.repeat){
         event.preventDefault();event.stopImmediatePropagation();

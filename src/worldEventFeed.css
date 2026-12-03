@@ -1,163 +1,116 @@
-/* One global event lane; shop, floor observer and both opt-in arenas share
- * this notification surface. No UI occupies the minimap/hero-inspector rail. */
+/* One global event lane across shop, LIVE floor and opt-in arenas. */
 #world-event-feed{
   position:fixed;left:16px;bottom:132px;z-index:1006;
-  display:flex;flex-direction:column;align-items:flex-start;gap:8px;
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;
   width:min(340px,calc(100vw - 32px));max-height:60dvh;
-  pointer-events:none;color:#f3e3c6;text-shadow:0 1px 3px #0009;
-  font:500 11px/1.45 system-ui,sans-serif;
+  pointer-events:none;color:var(--ui-text,#f2eadd);
+  font:500 11px/1.4 system-ui,sans-serif;
 }
 #world-event-feed .world-feed-stack{
-  display:flex;flex-direction:column;gap:8px;width:100%;
-  pointer-events:none;
+  display:flex;flex-direction:column;gap:6px;width:100%;min-height:0;
+  pointer-events:none;overflow-y:auto;scrollbar-width:thin;
 }
 #world-event-feed .world-feed-toast{
-  position:relative;display:flex;gap:5px;align-items:flex-start;
-  box-sizing:border-box;width:100%;min-width:0;
-  background:linear-gradient(145deg,rgba(23,30,31,.96),rgba(12,19,21,.94));
-  border:1px solid rgba(197,164,111,.62);
-  border-left:3px solid #bda775;border-radius:9px;
-  box-shadow:0 10px 35px #0008,0 1px 0 #ffffff13 inset;
-  pointer-events:auto;overflow:hidden;
-  animation:world-feed-arrival .22s ease-out both;
+  --echo-accent:var(--ui-gold,#f0c982);
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr) 32px;
+  box-sizing:border-box;width:100%;flex-shrink:0;min-width:0;
+  background:linear-gradient(145deg,#172124f5,#0d1518f2);
+  border:1px solid var(--ui-border,#a58d5a99);
+  border-left:2px solid var(--echo-accent);border-radius:8px;
+  box-shadow:0 6px 20px #0006;
+  pointer-events:auto;animation:world-feed-arrival .22s ease-out both;
 }
-#world-event-feed .world-feed-toast[data-category="death"],
-#world-event-feed .world-feed-toast[data-category="boss"]{
-  border-left-color:#d78c78;border-color:#af695b;
-  box-shadow:0 10px 32px #0009,0 0 0 1px #b970442a inset;
-}
-#world-event-feed .world-feed-toast[data-category="party"]{
-  border-left-color:#e1bf78;
-}
+#world-event-feed .world-feed-toast:is([data-category="death"],[data-category="trap"],[data-category="boss"]){--echo-accent:var(--ui-danger,#ed9c91)}
+#world-event-feed .world-feed-toast[data-category="depth"]{--echo-accent:#98c3c4}
+#world-event-feed .world-feed-toast[data-category="levelup"]{--echo-accent:var(--ui-success,#aed6ae)}
 #world-event-feed .world-feed-jump{
-  display:grid;gap:3px;flex:1;min-width:0;
-  border:0;background:transparent;padding:10px 9px 10px 12px;
-  text-align:left;color:inherit;cursor:pointer;font:inherit;
+  display:grid;grid-template-columns:32px minmax(0,1fr);gap:8px;align-items:start;
+  min-width:0;border:0;border-radius:6px;background:transparent;
+  padding:9px 0 8px 9px;text-align:left;color:inherit;cursor:pointer;font:inherit;
 }
-#world-event-feed .world-feed-jump small{
-  font:700 9px/1.3 system-ui,sans-serif;letter-spacing:.12em;
-  color:#afc1b5;
+#world-event-feed .world-feed-emblem{
+  display:grid;place-items:center;width:32px;height:32px;
+  color:var(--echo-accent);background:#ffffff07;border:1px solid var(--ui-border,#a58d5a99);
+  border-radius:8px;box-sizing:border-box;
 }
-#world-event-feed .world-feed-jump strong{
-  font:700 13px/1.2 Georgia,serif;letter-spacing:.05em;
-  color:#f0d7a6;
+#world-event-feed .world-feed-emblem .ui-icon{width:21px;height:21px}
+#world-event-feed .world-feed-body{display:flex;flex-direction:column;gap:3px;min-width:0}
+#world-event-feed .world-feed-body strong{
+  font:700 11px/1.3 system-ui,sans-serif;color:var(--echo-accent);
+  letter-spacing:.025em;overflow-wrap:anywhere;
 }
-#world-event-feed .world-feed-toast[data-category="death"] strong{
-  color:#efb4a4;
+#world-event-feed .world-feed-detail{color:var(--ui-text,#f2eadd);overflow-wrap:anywhere}
+#world-event-feed .world-feed-reward-row{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap;min-width:0}
+#world-event-feed .world-feed-reward-owner{color:var(--ui-muted,#bcb7aa);overflow-wrap:anywhere}
+#world-event-feed .world-feed-reward{
+  display:inline-flex;align-items:center;gap:3px;white-space:nowrap;
+  font-size:11px;font-weight:700;color:var(--ui-success,#aed6ae);
 }
-#world-event-feed .world-feed-jump span{
-  color:#d6dbd0;max-height:3.1em;overflow:hidden;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
-}
-#world-event-feed .world-feed-prompt{
-  font-size:9px!important;color:#d1b581!important;
-}
+#world-event-feed .world-feed-reward[data-reward-kind="gold"]{color:var(--ui-gold,#f0c982)}
+#world-event-feed .world-feed-reward[data-negative="true"]{color:var(--ui-danger,#ed9c91)}
+#world-event-feed .world-feed-reward :is(.ui-icon,.ui-item-icon,.ui-gold-icon){width:20px;height:20px;flex:none}
+#world-event-feed .world-feed-prompt{display:flex;align-items:center;gap:4px;color:var(--ui-gold,#f0c982);font:600 10px/1.4 system-ui,sans-serif}
+#world-event-feed .world-feed-prompt .ui-icon{width:13px;height:13px;flex:none}
 #world-event-feed .world-feed-dismiss{
-  flex:0 0 26px;width:26px;height:26px;margin:6px;
-  border:1px solid #a99a756e;border-radius:6px;
-  background:#101a1cc0;color:#c7c5b9;cursor:pointer;
-  font:700 18px/1 sans-serif;
+  display:grid;place-items:center;width:26px;height:26px;margin:5px 5px 0 0;
+  border:0;border-radius:5px;background:transparent;color:var(--ui-muted,#bcb7aa);cursor:pointer;
 }
-#world-event-feed button:is(:hover,:focus-visible){
-  outline:1px solid #dab679;outline-offset:-1px;
-  background-color:#393a2c45;
+#world-event-feed .world-feed-dismiss .ui-icon{width:14px;height:14px}
+#world-event-feed .world-feed-disclosure{grid-column:1/-1;margin:0 9px 7px 49px;min-width:0;color:var(--ui-muted,#bcb7aa);font-size:10px}
+#world-event-feed .world-feed-disclosure summary{cursor:pointer;width:max-content;max-width:100%}
+#world-event-feed .world-feed-disclosure p{margin:5px 0 0;overflow-wrap:anywhere;color:var(--ui-text,#f2eadd)}
+#world-event-feed :is(button,summary):is(:hover,:focus-visible){
+  outline:1px solid var(--ui-focus,#ffe1a0);outline-offset:-1px;background-color:#393a2c45;
 }
-#world-event-feed .world-feed-footer{
-  display:flex;flex-direction:column-reverse;align-items:flex-start;
-  gap:6px;pointer-events:auto;
-}
+#world-event-feed .world-feed-footer{display:flex;flex-direction:column-reverse;align-items:flex-start;gap:5px;pointer-events:auto;max-width:100%;flex-shrink:0}
 #world-event-feed #world-feed-toggle{
-  padding:4px 8px;border:1px solid #a58d5a66;
-  border-radius:6px;background:#142124c8;color:#cbb58b;
-  font:700 9px/1.4 system-ui,sans-serif;
-  letter-spacing:.08em;cursor:pointer;
+  display:flex;align-items:center;gap:6px;padding:5px 9px;border:1px solid var(--ui-border,#a58d5a99);
+  border-radius:6px;background:#142124e8;color:var(--ui-gold,#f0c982);
+  font:700 10px/1.4 system-ui,sans-serif;cursor:pointer;
 }
+#world-event-feed #world-feed-toggle .ui-icon{width:14px;height:14px}
 #world-event-feed #world-feed-settings[hidden]{display:none!important}
 #world-event-feed #world-feed-settings{
-  width:min(320px,calc(100vw - 32px));box-sizing:border-box;
-  padding:10px;display:grid;gap:7px;
-  border:1px solid #a58d5a99;border-radius:9px;
-  background:#162124f6;box-shadow:0 10px 30px #000a;
+  width:min(320px,100%);box-sizing:border-box;padding:10px;display:grid;gap:8px;
+  border:1px solid var(--ui-border,#a58d5a99);border-radius:9px;
+  background:#162124f6;box-shadow:0 8px 24px #0008;
+  max-height:min(38dvh,360px);overflow-y:auto;
 }
-#world-event-feed #world-feed-settings label{
-  display:flex;align-items:center;justify-content:space-between;gap:7px;
-}
+#world-event-feed .world-feed-settings-title{display:flex;align-items:center;gap:6px;color:var(--ui-gold,#f0c982);font-size:12px}
+#world-event-feed .world-feed-settings-title .ui-icon{width:16px;height:16px}
+#world-event-feed #world-feed-settings>label{display:flex;align-items:center;justify-content:space-between;gap:6px}
 #world-event-feed #world-feed-settings select{
-  min-width:145px;max-width:200px;padding:5px 7px;
-  border:1px solid #7f816b;border-radius:5px;
-  background:#172628;color:#f4ddaf;font:600 11px system-ui,sans-serif;
+  min-width:0;max-width:65%;padding:5px 6px;border:1px solid var(--ui-border,#a58d5a99);
+  border-radius:5px;background:#172628;color:var(--ui-text,#f2eadd);font:600 11px system-ui,sans-serif;
 }
-#world-event-feed #world-feed-settings small{
-  color:#aeb7a9;line-height:1.4;
-}
-@keyframes world-feed-arrival{
-  from{opacity:0;transform:translateX(-12px) scale(.98)}
-  to{opacity:1;transform:translateX(0) scale(1)}
-}
-@media(max-width:800px){
-  #world-event-feed{
-    bottom:145px;left:7px;width:min(265px,calc(100vw - 14px));
-  }
-  #world-event-feed .world-feed-jump{padding:8px}
-  #world-event-feed .world-feed-jump strong{font-size:11px}
-}
-@media(max-width:600px){
-  #world-event-feed{bottom:110px;max-height:40dvh}
-  #world-event-feed .world-feed-stack{gap:5px}
-  #world-event-feed .world-feed-toast{font-size:10px}
-}
-@media(prefers-reduced-motion:reduce){
-  #world-event-feed .world-feed-toast{animation:none!important}
-}
-
-#world-event-feed .world-feed-toast[data-category="treasure"]{
-  border-left-color:#d7b96b;
-}
-#world-event-feed .world-feed-toast[data-category="trap"]{
-  border-left-color:#da735d;
-}
-#world-event-feed .world-feed-toast[data-category="depth"]{
-  border-left-color:#82b7ba;
-}
-#world-event-feed #world-feed-settings{
-  max-height:min(70dvh,420px);
-  overflow-y:auto;
-}
+#world-event-feed #world-feed-settings small{color:var(--ui-muted,#bcb7aa);line-height:1.4}
 #world-event-feed .world-feed-categories{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-  column-gap:8px;row-gap:6px;
-  padding:9px;border:1px solid #786b5066;border-radius:6px;
-  min-width:0;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;
+  padding:0;margin:0;border:0;min-width:0;
 }
-#world-event-feed .world-feed-categories legend{
-  color:#e0c58d;font-weight:700;
+#world-event-feed .world-feed-categories legend{color:var(--ui-muted,#bcb7aa);font-weight:600;margin-bottom:5px}
+#world-event-feed .world-feed-categories label{position:relative;display:block;min-width:0;cursor:pointer}
+#world-event-feed .world-feed-categories input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+#world-event-feed .world-feed-filter-caption{
+  display:flex;align-items:center;gap:5px;min-height:30px;padding:4px 5px;
+  border:1px solid #ffffff15;border-radius:5px;color:var(--ui-muted,#bcb7aa);
+  background:#0002;box-sizing:border-box;font-size:10px;overflow-wrap:anywhere;
 }
-#world-event-feed .world-feed-categories label{
-  display:flex;align-items:center;justify-content:flex-start;
-  gap:6px;font-size:10px;line-height:1.4;cursor:pointer;
+#world-event-feed .world-feed-filter-caption .ui-icon{width:16px;height:16px;flex:none}
+#world-event-feed .world-feed-categories input:checked+.world-feed-filter-caption{
+  color:var(--ui-gold,#f0c982);border-color:#b99a626e;background:#b99a6218;
 }
-#world-event-feed .world-feed-categories input{
-  margin:0;accent-color:#c9ac76;
+#world-event-feed .world-feed-categories input:checked+.world-feed-filter-caption::after{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;margin-left:auto;flex:none}
+#world-event-feed .world-feed-categories input:focus-visible+.world-feed-filter-caption{outline:2px solid var(--ui-focus,#ffe1a0)}
+@keyframes world-feed-arrival{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+@media(max-width:800px){
+  #world-event-feed{bottom:145px;left:7px;width:min(280px,calc(100vw - 14px))}
+  #world-event-feed .world-feed-jump{grid-template-columns:26px minmax(0,1fr);padding:7px 0 7px 7px;gap:6px}
+  #world-event-feed .world-feed-emblem{width:26px;height:26px}
+  #world-event-feed .world-feed-emblem .ui-icon{width:17px;height:17px}
+  #world-event-feed .world-feed-disclosure{margin-left:39px}
 }
-
-#world-event-feed .world-feed-toast:is(
-  [data-category="treasure"],[data-category="trap"],[data-category="depth"]
-) .world-feed-jump span{
-  max-height:4.6em;-webkit-line-clamp:3;
-}
-
-/* Real post-combat rewards need more space than ordinary travel toasts.
- * Keep individual XP/loot legible rather than silently truncating the result. */
-#world-event-feed .world-feed-toast:is(
-  [data-category="combat"],[data-category="boss"],[data-category="levelup"]
-) .world-feed-jump span{
-  max-height:7.5em;-webkit-line-clamp:5;
-}
-#world-event-feed .world-feed-toast[data-category="levelup"]{
-  border-left-color:#9dd2ba;
-}
-
-/* Management is an explicit player interaction, not a notification target.
- * Lift its existing HUD stacking context only while details are open;
- * toasts remain visible outside the panel and keep their original timers. */
+@media(max-width:600px){#world-event-feed{bottom:110px;max-height:45dvh}#world-event-feed #world-feed-settings{max-height:27dvh}}
+@media(prefers-reduced-motion:reduce){#world-event-feed .world-feed-toast{animation:none!important}}
+/* Management remains above the notification lane when explicitly open. */
 #hud:has(#shop-status-content:not([hidden])){z-index:1007}
