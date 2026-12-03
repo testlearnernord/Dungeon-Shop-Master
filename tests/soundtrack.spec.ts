@@ -197,20 +197,41 @@ test("table approach and departure synchronize the new ambient pair in both dire
   await expect(page.locator("#music-status")).toHaveText("Playing");
   await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
   await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.volume),{timeout:15000}).toBeCloseTo(.35,2);
+  // Capture the real scene selection and media state on handoff failure.
+  // The fake media clock stays unchanged; no production timing override.
+  const snapshot=()=>page.evaluate(async()=>{
+    const {inspectPlayer}=await import("/Dungeon-Shop-Master/tests/scene.ts");
+    return {player:inspectPlayer(),
+      scene:document.querySelector("#music-track")?.textContent,
+      status:document.querySelector("#music-status")?.textContent,
+      slider:(document.querySelector("#music-volume") as HTMLInputElement).value,
+      tracks:[...document.querySelectorAll<HTMLAudioElement>("#music-panel audio")]
+        .map(a=>({id:a.id,volume:a.volume,paused:a.paused,time:a.currentTime,
+          muted:a.muted,error:a.error?.message??null}))};
+  });
+  const handoff=async(outgoing:typeof shop,incoming:typeof shop,expectedTime:number,title:string)=>{
+    const history:unknown[]=[];
+    try{
+      await expect(page.locator("#music-track")).toHaveText(title);
+      await expect.poll(()=>incoming.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(expectedTime);
+      await expect.poll(()=>outgoing.evaluate((a:HTMLAudioElement)=>a.paused),{timeout:15000}).toBe(true);
+      await expect.poll(async()=>{
+        const state=await snapshot();
+        history.push(state);
+        return state.tracks.find(a=>a.id===(incoming===dungeon?"music-dungeon-audio":"music-shop-audio"))!.volume;
+      }).toBeCloseTo(.35,2);
+      expect(await outgoing.evaluate((a:HTMLAudioElement)=>a.volume)).toBe(0);
+    }catch(error){
+      console.error("Ambient handoff diagnostic "+JSON.stringify({title,expectedTime,history:history.slice(-6),final:await snapshot()}));
+      throw error;
+    }
+  };
   await shop.evaluate((a:HTMLAudioElement)=>{a.currentTime=47.25;});
   await page.evaluate(async()=>{(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtGalviksTable();});
-  await expect(page.locator("#music-track")).toHaveText("A Place Beneath");
-  await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(47.25);
-  await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.paused),{timeout:15000}).toBe(true);
-  await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
-  expect(await shop.evaluate((a:HTMLAudioElement)=>a.volume)).toBe(0);
+  await handoff(shop,dungeon,47.25,"A Place Beneath");
   await dungeon.evaluate((a:HTMLAudioElement)=>{a.currentTime=68.5;});
   await page.evaluate(async()=>{(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtBlueprintFloor();});
-  await expect(page.locator("#music-track")).toHaveText("A Place to Return");
-  await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(68.5);
-  await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.paused),{timeout:15000}).toBe(true);
-  await expect.poll(()=>shop.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
-  expect(await dungeon.evaluate((a:HTMLAudioElement)=>a.volume)).toBe(0);
+  await handoff(dungeon,shop,68.5,"A Place to Return");
   await page.locator("#music-variant").selectOption("2");
   await expect(page.locator("#music-track")).toHaveText("The Lean Season");
   await expect.poll(()=>page.locator("#music-shop-legacy-audio").evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
