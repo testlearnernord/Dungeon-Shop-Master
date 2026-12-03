@@ -57,7 +57,8 @@
     "Visually verify source clip #0 collection / shelf placement cutpoints under real work",
     "Review shorter employee nameplate and soft transitions",
     "Regression coverage: low-FPS multi-tick movement, gait continuity after blockage, and saved restock age",
-    "Confirm procedural carry and short cashier reach do not intersect face or body at different camera angles"
+    "Confirm procedural carry and short cashier reach do not intersect face or body at different camera angles",
+    "Validate mirrored glTF rig targets and arm-parent inverse transforms in the real left-handed Babylon shop"
   ],
   "gameplay": "No change to GameStore, task priorities, routes, inventory, clock or checkout",
   "visualHeightMetres": 1.65,
@@ -100,14 +101,15 @@
     },
     "proceduralArms": {
       "source": "Existing 66-joint Tripo rig; do not modify GLB",
-      "carry": "Two-bone left/right arm aim after sampled walk, blend in/out on real carried cargo",
+      "carry": "Two-bone targeting while real cargo exists, except during the 1.1-second authored placement gesture; resume for longer delivery timers",
       "cash": "One controlled right-arm extension during real cashierReadySince (0.08–1.15s)",
       "cargoPlacementMetres": [
         0,
         0.98,
         0.36
       ],
-      "caveat": "Grips are a fixed candidate for existing stocked units; visual acceptance pending"
+      "caveat": "Grips are a fixed candidate for existing stocked units; visual acceptance pending",
+      "coordinateSpace": "Source rig Armature; preserve glTF reflected conversion root with full inverse parent matrices"
     }
   }
 }

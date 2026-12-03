@@ -102,7 +102,7 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
         ?tettelServiceAgeSeconds(store.state.worldClock.tick,restock.readySince,alpha)
         :0;
       if(model.phase!==phase){model.phase=phase;model.phaseTime=0;}
-      else if(phase==="idle"||phase==="move")model.phaseTime+=dt;
+      else if(phase==="idle"||phase==="move"||phase==="cashier")model.phaseTime+=dt;
       if(phase==="collect"||phase==="stock")model.phaseTime=serviceAge;
       const cargo=e.restock&&e.restock.stage!=="collect"?e.restock:null;
       if(def.id==="tettel")

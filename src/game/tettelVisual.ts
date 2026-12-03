@@ -76,7 +76,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
     // Keep the accepted walk untouched below the shoulders. The arms are
     // guided to the physical carried item after each authored pose sample.
     // Blend in/out without resetting the gait on every task switch.
-    const requestedCarry=carrying&&phase!=="stock" ? 1:0;
+    const requestedCarry=carrying&&!(phase==="stock"&&sample.workGesture)?1:0;
     carryBlend+=(requestedCarry-carryBlend)*Math.min(1,dt*7);
     const cashierBlend=!carrying&&phase==="cashier"
       ?tettelCashierReachWeight(cashierServiceAgeSeconds):0;
@@ -134,7 +134,8 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
         const node=bone.getTransformNode();
         if(node&&!rigNodes.includes(node))rigNodes.push(node);
       }
-      armPose=createTettelArmPose(rigNodes,pivot);
+      const rigOrigin=rigNodes.find(node=>node.name==="Armature");
+      armPose=rigOrigin?createTettelArmPose(rigNodes,rigOrigin):null;
       if(!armPose)console.warn("Tettel optional arm pose unavailable; original rig stays visible");
       clips=staged.animationGroups;
       for(const group of clips){

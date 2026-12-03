@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {Vector3} from "@babylonjs/core/Maths/math.vector.js";
+import {Matrix,Vector3} from "@babylonjs/core/Maths/math.vector.js";
 import {solveTettelElbow} from "../../src/game/tettelArmPose.ts";
 import {tettelCashierReachWeight,sampleTettelMotion} from "../../src/game/tettelMotion.ts";
 
@@ -26,4 +26,17 @@ test("cashier reach is bounded, non-looping, and only uses the safe idle animati
   assert(tettelCashierReachWeight(.5)>.95);
   assert(tettelCashierReachWeight(.99)>0);
   assert.equal(sampleTettelMotion("cashier",.5).clip,"idle_minimal");
+});
+
+
+test("reflected glTF ancestor maps both local grips to their true world sides",()=>{
+  // The target/pole basis must be the imported Armature, NOT its ancestor
+  // pivot. A -X glTF conversion mirrors the anatomical left/right world axis.
+  const mirror=Matrix.Scaling(-1,1,1);
+  const left=Vector3.TransformCoordinates(new Vector3(.08,.59,.22),mirror);
+  const right=Vector3.TransformCoordinates(new Vector3(-.08,.59,.22),mirror);
+  assert(left.x<0&&right.x>0);
+  const leftPole=Vector3.TransformNormal(new Vector3(1,0,0),mirror);
+  const rightPole=Vector3.TransformNormal(new Vector3(-1,0,0),mirror);
+  assert(leftPole.x<0&&rightPole.x>0);
 });

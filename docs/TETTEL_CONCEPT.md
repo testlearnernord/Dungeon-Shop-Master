@@ -53,3 +53,7 @@ The owner-approved Tripo source remains untouched. The physical shop overlays **
 Visual acceptance remains open: verify cargo contact, arm clipping against the apron, and elbow silhouette in the real shop at different camera angles. This does not constitute a full cloth-skinning repair, automatic grip retargeting for arbitrary box sizes, or a finished handoff event at the counter.
 
 The visual loader now crossfades between distinct authored clips using the already established Tripo boss blending approach, then applies the arm correction to the resulting sampled rig. The old clip is released once the 0.18-second transition completes. This avoids abrupt joints on walk/idle/work switches without changing the saved movement state.
+
+#### Procedural rig review corrections
+
+The imported `Armature` root, not the higher-level scale pivot, now defines all authored hand targets and elbow poles. Targeting converts movement vectors through the full inverse parent matrix to preserve Babylon's glTF mirrored coordinate transform. The cashier presentation clock keeps advancing the underlying safe idle during the saved transaction. Carrying is suspended only for the brief authored placement gesture; on multi-unit shelf jobs the pose resumes while stock is still physically carried. The original source GLB and gameplay state remain unchanged.

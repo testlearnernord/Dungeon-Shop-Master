@@ -59,11 +59,14 @@ function aimBone(node:TransformNode,target:Vector3,weight:number){
   const axis=Vector3.TransformNormal(UP,world).normalize();
   const direction=target.subtract(world.getTranslation());
   if(direction.lengthSquared()<1e-10)return;
-  const correction=alignDirections(axis,direction);
-  const parentRotation=new Quaternion();
-  parent.computeWorldMatrix(true).decompose(undefined,parentRotation);
-  const inParent=parentRotation.conjugate().multiply(correction).multiply(parentRotation);
-  const final=inParent.multiply(original);
+  // Babylon's glTF conversion uses a reflected ancestor when the scene is
+  // left-handed. Decomposing that world matrix into a Quaternion drops its
+  // mirror. Work in the bone's real parent-local basis instead.
+  const inverseParent=parent.computeWorldMatrix(true).clone().invert();
+  const localAxis=Vector3.TransformNormal(axis,inverseParent);
+  const localDirection=Vector3.TransformNormal(direction,inverseParent);
+  const localDelta=alignDirections(localAxis,localDirection);
+  const final=localDelta.multiply(original);
   node.rotationQuaternion=Quaternion.Slerp(original,final,clamp(weight,0,1)).normalize();
   node.computeWorldMatrix(true);
 }
@@ -79,13 +82,15 @@ const carryGrip=(side:1|-1)=>new Vector3(side*.08,.59,.22);
 const cashierGrip=new Vector3(-.085,.61,.255);
 
 export function createTettelArmPose(
-  nodes:readonly TransformNode[],pivot:TransformNode,
+  nodes:readonly TransformNode[],rigOrigin:TransformNode,
 ):TettelArmPose|null{
   const left=findArm(nodes,"Left"),right=findArm(nodes,"Right");
   if(!left||!right)return null;
   const aim=(arm:Arm,localTarget:Vector3,blend:number)=>{
     if(blend<=.001)return 0;
-    const matrix=pivot.computeWorldMatrix(true);
+    // The true Armature origin sits BELOW Babylon's reflected glTF root.
+    // These grip targets are in source-rig coordinates, not pivot coordinates.
+    const matrix=rigOrigin.computeWorldMatrix(true);
     const goal=Vector3.TransformCoordinates(localTarget,matrix);
     const pole=Vector3.TransformNormal(new Vector3(arm.side,0,0),matrix).normalize();
     const shoulder=point(arm.upper),oldElbow=point(arm.fore),oldHand=point(arm.hand);
