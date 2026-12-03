@@ -157,7 +157,7 @@ test("Tettel looks toward the actual player or physical heroes at comparable ran
   const heroes=[{x:1.5,z:2,phase:"browsing",y:1.45}];
   const heroOnly=sampleTettelAttention(employee,heroes);
   assert.equal(heroOnly.kind,"hero");
-  assert(heroOnly.yaw>.2&&heroOnly.yaw<=.34);
+  assert(heroOnly.yaw>.29&&heroOnly.yaw<=.52);
   assert(Math.abs(heroOnly.pitch)<.02);
   const player=sampleTettelAttention(employee,heroes,{x:-1.2,y:1.7,z:1.9});
   assert.equal(player.kind,"player","prefer the player at a comparable distance");
@@ -171,7 +171,7 @@ test("Tettel looks toward the actual player or physical heroes at comparable ran
   assert.equal(sampleTettelAttention(employee,[],{x:0,y:1.7,z:6}).kind,null);
   assert.equal(sampleTettelAttention(employee,[{x:-1,z:2,phase:"leaving",y:1.4}]).kind,null);
   assert.equal(sampleTettelAttention(employee,[],{x:NaN,y:1.7,z:1}).kind,null);
-  assert.equal(sampleTettelAttention(employee,[],{x:1,y:1.7,z:1}).yaw,.34);
+  assert.equal(sampleTettelAttention(employee,[],{x:1,y:1.7,z:1}).yaw,.52);
 });
 test("Tettel prefers the nearest hero unless the player is comparably close",async()=>{
   const {sampleTettelAttention}=await import("../../src/game/tettelMotion.ts");

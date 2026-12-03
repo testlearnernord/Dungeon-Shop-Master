@@ -468,3 +468,20 @@ test("repeatedly reacquired cover in a previously traversed corridor cannot outr
   assert(escape?.action==="BREAKING_LOS"||escape?.action==="DESPERATE_ESCAPE");
   assert.deepEqual(escape.step,points[5]);
 });
+
+test("exhausted evasion can cross a recent exposed cell to genuinely fresh distant cover",()=>{
+  // The only safe destination is around the bend, more than six steps
+  // away. The route initially approaches a pursuer and must reuse a tile.
+  const points=[{x:1,z:2},{x:2,z:2},{x:3,z:2},{x:4,z:2},
+    {x:4,z:3},{x:4,z:4},{x:4,z:5},{x:4,z:6},{x:4,z:7},{x:4,z:8},{x:4,z:9}];
+  const {map,weak,pursuer,observed}=corridorFixture(points,points[3],points[1]);
+  // Use only actual reachable, known tiles; all former cover is visited
+  // except the distant end of the connected branch.
+  const index=(p:{x:number;z:number})=>p.z*map.width+p.x;
+  const memory={monsterId:pursuer.id,x:pursuer.x,z:pursuer.z,seenTick:500,
+    evasion:{recentCells:points.slice(0,-1).map(index),stalledSteps:12}};
+  const reaction=chooseDungeonThreatReaction(map,observed,[weak],[weak],false,false,memory);
+  assert.equal(reaction?.action,"DESPERATE_ESCAPE");
+  assert.deepEqual(reaction?.step,points[4]);
+  assert.equal(reaction?.breakoutTarget,index(points.at(-1)!));
+});

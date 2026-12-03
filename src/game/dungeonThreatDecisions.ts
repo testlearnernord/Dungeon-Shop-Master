@@ -313,8 +313,7 @@ function chooseThreatEvasion(
   // real cover or the known home exit. A finite retry allowance permits
   // newly opened routes through recent cells without endless reversals.
   const risky=chooseEvasionStep(layout,at,known,contacts,home,{relaxed:true,avoidFirst:recent,avoidDestination,exit})??
-    (past.stalledSteps<threshold+2?
-      chooseEvasionStep(layout,at,known,contacts,home,{relaxed:true,exit}):null);
+    chooseEvasionStep(layout,at,known,contacts,home,{relaxed:true,avoidDestination,exit});
   if(risky)return {action:"DESPERATE_ESCAPE",monsterId:monster.id,step:risky.first,
     breakoutTarget:cell(layout,risky.destination)};
 
