@@ -54,6 +54,11 @@ This document is a maintainable implementation contract.
 - The dynamic, canvas-rendered hero nameplate deliberately draws its own
   portrait, name, level, role, **real carried gold** and health bar, since
   it is rendered into a Babylon texture rather than the DOM.
+- LIVE and recorded abstract encounter markers use the existing swords symbol
+  in an alpha-enabled world-space emblem instead of a filled disc. LIVE
+  counts are the actual starting participants, explicitly labeled AT START;
+  current health and losses remain in the existing fight inspector. The
+  same marker identity, picking and subjective fog rules remain in force.
 - The live-service strip reuses `public/assets/ui-item-icons.svg` for a
   real restock item; do not create another request icon atlas. Gold uses
   the existing `public/assets/ui-gold.svg`.
@@ -61,7 +66,7 @@ This document is a maintainable implementation contract.
 ## World Echoes and transient feedback (owner UI refresh)
 - World Echoes use one compact semantic emblem, event title and actual observed identity/context. Canonical item and gold art and signed XP/HP values replace repetitive reward prose. The existing complete report remains available through Details and the action's accessible name; no clipping or death-location inference.
 - The existing event targets, two-card queue, dismiss/expiry, death acknowledgement, sleep capture and preset/category preferences remain authoritative. Category filters use shared icon toggles with native checkboxes; duration and importance retain native selection and exact values.
-- Separate open UI work: #466 replaces the active fight disc; #467 removes heavy short-lived reward backplates where legible. Neither changes simulation or reward ownership. Owner visual acceptance remains open.
+- The encounter emblem (#466) replaces the active fight disc; #467 remains open for heavy short-lived reward backplates where legible. Neither changes simulation or reward ownership. Owner visual acceptance remains open.
 
 ## Surface coverage
 | Experience | Contract |

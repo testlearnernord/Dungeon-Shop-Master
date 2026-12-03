@@ -121,10 +121,40 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
     const fight=state.liveDungeon.combats[0];
     if(!fight)throw Error("The genuine fight is missing");
     const layout=generateExpeditionLayout(state.seed,fight.encounter.floor);
-    return {id:fight.id,
+    return {id:fight.id,entrants:{
+      heroes:fight.encounter.options.actors.filter(a=>a.team==="heroes").length,
+      monsters:fight.encounter.options.actors.filter(a=>a.team==="monsters").length,
+    },
       x:(fight.encounter.x-(layout.width-1)/2)*2.5,
       z:(fight.encounter.z-(layout.height-1)/2)*2.5};
   });
+  await expect.poll(async()=>page.evaluate(async()=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectLiveCombatPresentation().encounterEmblems
+  )).toEqual([{fightId:expectedFight.id,entrants:expectedFight.entrants,boss:false,
+    iconReady:true,transparent:true,pickable:true,collisions:false,
+    x:expectedFight.x,z:expectedFight.z}]);
+  // Exercise native disclosure keyboard behavior in the actual LIVE input
+  // capture context. This is a UI-only probe, not an invented game event.
+  await page.evaluate(()=>{
+    const stack=document.querySelector("#world-event-feed .world-feed-stack")!;
+    const details=document.createElement("details");
+    details.id="echo-keyboard-probe";
+    details.className="world-feed-disclosure";
+    details.style.pointerEvents="auto";
+    const summary=document.createElement("summary");
+    summary.textContent="Details";
+    const next=document.createElement("button");
+    next.textContent="Keyboard probe";
+    details.append(summary,next);stack.prepend(details);
+  });
+  const keyboardProbe=page.locator("#echo-keyboard-probe");
+  try{
+    await keyboardProbe.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    await expect(keyboardProbe).toHaveAttribute("open","");
+    await page.keyboard.press("Tab");
+    await expect(keyboardProbe.locator("button")).toBeFocused();
+  }finally{await keyboardProbe.evaluate(node=>node.remove());}
   const locator=page.locator("#dungeon-fight-locator");
   await expect(locator).toBeVisible();
   await expect(locator.locator("option")).toHaveCount(2);

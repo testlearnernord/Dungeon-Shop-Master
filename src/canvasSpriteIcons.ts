@@ -1,4 +1,4 @@
-import {goldIconUrl} from "./uiIcons.ts";
+import {goldIconUrl,type InterfaceIcon} from "./uiIcons.ts";
 import type {ItemId} from "./game/economy.ts";
 import type {GearItemId} from "./game/gearCatalog.ts";
 import type {RewardToken} from "./game/rewardTokens.ts";
@@ -30,9 +30,10 @@ function load(key:string):Promise<HTMLImageElement|null>{
   promise=(async()=>{
     if(key==="gold")return decode(goldIconUrl());
     const semanticIds:Readonly<Record<string,string>>={discovery:"book",xp:"spark",debt:"receipt",hp:"heart",level:"arrow-up",fish:"fish"};
-    const semantic=Object.hasOwn(semanticIds,key);
+    const directSemantic=key.startsWith("ui:");
+    const semantic=directSemantic||Object.hasOwn(semanticIds,key);
     const file=semantic?"ui-interface-icons.svg":"ui-item-icons.svg";
-    const symbolId=semanticIds[key]??key;
+    const symbolId=directSemantic?key.slice(3):semanticIds[key]??key;
     const atlas=await loadAtlas(file);
     const symbol=atlas?.getElementById(symbolId);
     if(!symbol)return null;
@@ -57,6 +58,7 @@ function load(key:string):Promise<HTMLImageElement|null>{
   images.set(key,promise);return promise;
 }
 export const canvasItemIcon=(id:ItemId)=>load(id);
+export const canvasInterfaceIcon=(id:InterfaceIcon)=>load("ui:"+id);
 /** Empty equipment slots are visual symbols only, not economic ItemIds. */
 export type EquipmentSlotIcon=GearItemId|"unarmed"|"no-armor";
 export const canvasEquipmentSlotIcon=(id:EquipmentSlotIcon)=>load(id);

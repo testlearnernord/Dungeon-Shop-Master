@@ -1202,6 +1202,16 @@ export function inspectLiveCombatPresentation(){
     sceneCount:scene.getEngine().scenes.length,
     battleMarkers:scene.meshes.filter(mesh=>
       mesh.name==="dungeon-combat-marker").length,
+    encounterEmblems:scene.meshes.filter(mesh=>
+      mesh.metadata?.encounterEmblem===true&&mesh.isEnabled()).map(mesh=>({
+        fightId:mesh.metadata.fightId,entrants:mesh.metadata.entrants,
+        boss:mesh.metadata.boss,iconReady:mesh.metadata.iconReady,
+        transparent:mesh.material instanceof StandardMaterial&&
+          mesh.material.diffuseTexture?.hasAlpha===true&&
+          mesh.material.useAlphaFromDiffuseTexture,
+        pickable:mesh.isPickable,collisions:mesh.checkCollisions,
+        x:mesh.position.x,z:mesh.position.z,
+      })),
     liveMapMonsterMeshes:scene.meshes.filter(mesh=>
       mesh.name.startsWith("dungeon-live-fallback-")).length,
     liveMapProjectiles:scene.meshes.filter(mesh=>
