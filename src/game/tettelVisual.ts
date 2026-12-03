@@ -17,7 +17,8 @@ export interface TettelVisual {
   readonly root:TransformNode;
   readonly ready:Promise<boolean>;
   animate(phase:TettelPhase,time:number,walkDistanceMetres?:number,
-    cargoItemId?:ItemId|null,cashierServiceAgeSeconds?:number):void;
+    cargoItemId?:ItemId|null,cashierServiceAgeSeconds?:number,
+    nearbyLookYaw?:number):void;
   dispose():void;
 }
 
@@ -38,12 +39,16 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   let armPose:TettelArmPose|null=null;
   let carryBlend=0;
   let scratchBlend=0;
+  let apronBlend=0;
+  let fidgetBlend=0;
+  let nearbyLookBlend=0;
   let ambientSeconds=0;
   let lastCarryStyle:TettelCarryStyle="none";
   let disposed=false;
   scene.onDisposeObservable.addOnce(()=>{disposed=true;});
   const animate=(phase:TettelPhase,time:number,walkDistanceMetres=0,
-    cargoItemId:ItemId|null=null,cashierServiceAgeSeconds=Infinity)=>{
+    cargoItemId:ItemId|null=null,cashierServiceAgeSeconds=Infinity,
+    nearbyLookYaw=0)=>{
     if(disposed)return;
     if(fallback){
       fallback.animate(phase==="move"?"move":"idle",time);
@@ -93,6 +98,14 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
     const requestedScratch=phase==="idle"&&carryStyle==="none"
       ?ambient.scratchWeight:0;
     scratchBlend+=(requestedScratch-scratchBlend)*Math.min(1,dt*10);
+    const ambientAllowed=phase==="idle"&&carryStyle==="none";
+    apronBlend+=((ambientAllowed?ambient.apronWeight:0)-apronBlend)*
+      Math.min(1,dt*9);
+    fidgetBlend+=((ambientAllowed?ambient.fidgetWeight:0)-fidgetBlend)*
+      Math.min(1,dt*9);
+    const intendedLook=ambientAllowed&&Number.isFinite(nearbyLookYaw)?
+      Math.max(-.17,Math.min(.17,nearbyLookYaw)):0;
+    nearbyLookBlend+=(intendedLook-nearbyLookBlend)*Math.min(1,dt*1.7);
     const cashier=phase==="cashier"&&carryStyle==="none"
       ?sampleTettelCashierGesture(cashierServiceAgeSeconds)
       :sampleTettelCashierGesture(Infinity);
@@ -102,16 +115,22 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       receiveWeight:cashier.receiveWeight,offerWeight:cashier.offerWeight,
       receivePinch:cashier.receivePinch,
       scratchWeight:scratchBlend,scratchStroke:ambient.scratchStroke,
-      headYaw:phase==="idle"?ambient.lookYaw:0,
+      apronWeight:apronBlend,fidgetWeight:fidgetBlend,
+      headYaw:phase==="idle"?ambient.lookYaw+nearbyLookBlend:0,
       headNod:phase==="idle"?ambient.headNod:cashier.headNod,
     })??0;
     root.metadata.armPoseMode=carryBlend>.02?"carry-"+activeStyle:
       cashier.receiveWeight>.02?"cashier-receive":
       cashier.offerWeight>.02?"cashier-offer":
-      scratchBlend>.02?"scratch":"authored";
+      scratchBlend>.02?"scratch":
+      apronBlend>.02?"apron-tug":
+      fidgetBlend>.02?"finger-fidget":"authored";
     root.metadata.carryStyle=carryStyle;
     root.metadata.carryBlend=carryBlend;
     root.metadata.scratchBlend=scratchBlend;
+    root.metadata.apronBlend=apronBlend;
+    root.metadata.fidgetBlend=fidgetBlend;
+    root.metadata.lookYaw=nearbyLookBlend;
     root.metadata.cashierReceive=+cashier.receiveWeight.toFixed(3);
     root.metadata.cashierOffer=+cashier.offerWeight.toFixed(3);
     root.metadata.handGripError=handError;

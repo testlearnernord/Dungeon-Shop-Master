@@ -164,7 +164,7 @@ export function createTettelArmPose(
   const left=findArm(nodes,"Left"),right=findArm(nodes,"Right");
   if(!left||!right)return null;
   const head=nodes.find(node=>node.name==="mixamorig:Head");
-  const scratchPalmFacing=()=>{
+  const scratchPalmFacing=(blend:number)=>{
     const index=left.fingerRoots.find(n=>n.name.endsWith("Index1"));
     const pinky=left.fingerRoots.find(n=>n.name.endsWith("Pinky1"));
     const middle=left.fingerRoots.find(n=>n.name.endsWith("Middle1"));
@@ -184,7 +184,7 @@ export function createTettelArmPose(
     const axis=localForward.normalize();
     // Distribute the visible palm correction into a bounded wrist turn.
     // The old hand aim alone left an open palm facing the player.
-    const correction=Quaternion.RotationAxis(axis,angle*.93);
+    const correction=Quaternion.RotationAxis(axis,angle*.93*clamp(blend,0,1));
     left.hand.rotationQuaternion=correction.multiply(left.hand.rotationQuaternion).normalize();
     left.hand.computeWorldMatrix(true);
     return Math.abs(angle);
@@ -259,7 +259,7 @@ export function createTettelArmPose(
         // REAL palm plane toward the scalp. Pointing local hand +Y at the
         // head without resolving palm roll was read as an open-handed wave.
         aimBone(left.hand,fingertips,scratch*.82);
-        if(scratch>.95)scratchPalmFacing();
+        scratchPalmFacing(scratch);
         curlFingers(left,.13*scratch);
         return error;
       }
