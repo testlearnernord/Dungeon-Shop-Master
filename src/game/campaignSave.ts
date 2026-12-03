@@ -39,6 +39,7 @@ import {DUNGEON_STEP_INTERVAL_TICKS,DUNGEON_WORLD_EVENT_SUBJECT,
   LIVE_COMBAT_EVENT_SUBJECT,LIVE_COMBAT_INTERVAL_TICKS,
   SHOP_PORTAL_RETURN_PREFIX,SHOP_PORTAL_TRANSIT_TICKS} from "./liveDungeonRuntime.ts";
 import {combatFrameTimelineValid,MAX_COMBAT_FRAMES} from "./combatRecording.ts";
+import {EVASION_HISTORY_LIMIT,EVASION_STALL_LIMIT} from "./dungeonThreatDecisions.ts";
 import {validCombatProgress} from "./combatProgress.ts";
 import {validRetreatExit} from "./combatRetreat.ts";
 import {createGroupCombat,type GroupCombatOptions} from "./groupCombat.ts";
@@ -879,13 +880,36 @@ function validateLivePlans(
       integer(retreat.readiness,path+".depthWithdrawal.readiness",1,100000);
     }
     if(plan.threatMemory!==undefined){
-      const m=object(plan.threatMemory,path+".threatMemory",["monsterId","x","z","seenTick"]);
+      const m=object(plan.threatMemory,path+".threatMemory",["monsterId","x","z","seenTick"],["evasion"]);
       const map=generateExpeditionLayout(state.seed as number,plan.floor as number);
       const x=integer(m.x,path+".threatMemory.x",0,map.width-1);
       const z=integer(m.z,path+".threatMemory.z",0,map.height-1);
       if(map.tiles[z*map.width+x]==="wall"||!map.features.some(f=>f.kind==="monster"&&f.id===m.monsterId))
         fail(path+".threatMemory","must identify a real pack site and a walkable observed tile");
       integer(m.seenTick,path+".threatMemory.seenTick",0,clockTick);
+      if(m.evasion!==undefined){
+        const ep=path+".threatMemory.evasion";
+        const evasion=object(m.evasion,ep,["recentCells","stalledSteps"],["breakoutTarget"]);
+        const history=array(evasion.recentCells,ep+".recentCells");
+        if(history.length<1||history.length>EVASION_HISTORY_LIMIT)
+          fail(ep+".recentCells","must be a bounded committed movement history");
+        const walkable=(value:unknown,p:string)=>{
+          const index=integer(value,p,0,map.tiles.length-1);
+          if(map.tiles[index]==="wall")fail(p,"must be a walkable tile");
+          return index;
+        };
+        let previous:number|undefined;
+        for(const [i,value] of history.entries()){
+          const p=ep+".recentCells["+i+"]";
+          const index=walkable(value,p);
+          if(previous!==undefined&&Math.abs(index%map.width-previous%map.width)+
+            Math.abs(Math.floor(index/map.width)-Math.floor(previous/map.width))!==1)
+            fail(p,"must be adjacent to the previous committed tile");
+          previous=index;
+        }
+        integer(evasion.stalledSteps,ep+".stalledSteps",0,EVASION_STALL_LIMIT);
+        if(evasion.breakoutTarget!==undefined)walkable(evasion.breakoutTarget,ep+".breakoutTarget");
+      }
     }
     const hero=roster.find(h=>h.id===id);
     if(!enabled||!hero||hero.health===0||hero.floor!==plan.floor||

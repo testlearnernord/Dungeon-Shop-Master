@@ -6,7 +6,7 @@ import {generateExpeditionLayout,dungeonNeighbors}
 import {emptySpatialDungeonWorld,advanceSpatialDungeonPartyStep}
   from "../../src/game/spatialDungeonExploration.ts";
 import {advanceDungeonMonsterWorld} from "../../src/game/dungeonMonsterWorld.ts";
-import {chooseDungeonThreatReaction,canSoloChallengeVisiblePack,canGroupChallengeVisiblePacks,chooseRememberedThreatReaction,recentDungeonThreat,THREAT_MEMORY_TICKS}
+import {chooseDungeonThreatReaction,canSoloChallengeVisiblePack,canGroupChallengeVisiblePacks,chooseRememberedThreatReaction,recentDungeonThreat,recordDungeonThreatObservation,THREAT_MEMORY_TICKS}
   from "../../src/game/dungeonThreatDecisions.ts";
 import {observedGhoulPackSize} from "../../src/game/ghoulPack.ts";
 import {selectKnownResourceSite} from "../../src/game/dungeonDecisions.ts";
@@ -240,17 +240,91 @@ test("a visible pursuer at the mouth of a dead end no longer causes repeated uns
   // The old greedy neighbour score stepped back toward the Ghoul, then
   // immediately returned to this tile. Real contact remains possible.
   const points=[{x:1,z:1},{x:2,z:1},{x:3,z:1},{x:4,z:1}];
-  const {map,weak,observed}=corridorFixture(points,points[3],points[0]);
-  for(let i=0;i<6;i++){
-    const reaction=chooseDungeonThreatReaction(map,observed,[weak],[weak]);
+  const {map,weak,observed,pursuer}=corridorFixture(points,points[3],points[0]);
+  let memory:ReturnType<typeof recordDungeonThreatObservation>|undefined;
+  for(let i=1;i<=5;i++){
+    const reaction=chooseDungeonThreatReaction(map,observed,[weak],[weak],false,false,memory);
     assert(reaction);
-    assert.equal(reaction.action,"WAITING_FOR_SAFETY");
+    assert.equal(reaction.action,"TRAPPED");
     assert.equal(reaction.step,null);
+    memory=recordDungeonThreatObservation(map,memory,pursuer,i*50,points[3],points[3],reaction);
   }
-  // With the pursuer now blocking the only neighbouring cell, do not
-  // invent a movement or immunity. The monster scheduler owns contact.
-  const adjacent={...observed,monsters:[{...observed.monsters[0],...points[2]}]};
-  assert.equal(chooseDungeonThreatReaction(map,adjacent,[weak],[weak])?.step,null);
+  const cornered=chooseDungeonThreatReaction(map,observed,[weak],[weak],false,false,memory);
+  assert.equal(cornered?.action,"CORNERED");
+  assert.deepEqual(cornered?.step,points[2]);
+  // The hero accepts a normal physical contact rather than a free escape.
+  const adjacent={...observed,monsters:[{...pursuer,...points[2]}]};
+  const contact=chooseDungeonThreatReaction(map,adjacent,[weak],[weak],false,false,memory);
+  assert.equal(contact?.action,"CORNERED");
+  assert.deepEqual(contact?.step,points[2]);
+});
+
+test("repeated real backtracking escalates earlier for reckless heroes, while a safe opening remains available",()=>{
+  const points=[{x:1,z:1},{x:2,z:1},{x:3,z:1},{x:4,z:1}];
+  const {map,weak,pursuer,observed}=corridorFixture(points,points[3],points[0]);
+  const reckless={...weak,traits:["brave","quiet","reckless"] as const};
+  const careful={...weak,traits:["careful","quiet","stubborn"] as const};
+  let memory:ReturnType<typeof recordDungeonThreatObservation>|undefined;
+  let from=points[3];
+  for(let i=1;i<=4;i++){
+    const to=i%2?points[2]:points[3];
+    memory=recordDungeonThreatObservation(map,memory,pursuer,i*50,from,to,{
+      action:"ESCAPING",monsterId:pursuer.id,step:to,
+    });
+    from=to;
+  }
+  assert.equal(memory?.evasion?.stalledSteps,3);
+  assert.equal(chooseDungeonThreatReaction(map,observed,[reckless],[reckless],true,false,memory)?.action,"CORNERED");
+  assert.equal(chooseDungeonThreatReaction(map,observed,[careful],[careful],true,false,memory)?.action,"TRAPPED");
+  const open=[...points,{x:4,z:2},{x:4,z:3},{x:4,z:4}];
+  const opened=corridorFixture(open,points[3],points[0]);
+  const escape=chooseDungeonThreatReaction(opened.map,opened.observed,[reckless],[reckless],true,false,memory);
+  assert.equal(escape?.action,"ESCAPING");
+  assert.deepEqual(escape?.step,open[4]);
+});
+
+test("desperate breakout accepts a closer intermediate tile and commits to real cover",()=>{
+  const points=[{x:1,z:2},{x:2,z:2},{x:3,z:2},{x:4,z:2},{x:3,z:3},{x:3,z:4}];
+  const {map,weak,pursuer,observed,progress}=corridorFixture(points,points[3],points[1]);
+  const bold={...weak,traits:["brave","quiet","reckless"] as const};
+  const ally={...bold,id:"ally"};
+  const party=[bold,ally];
+  let at={...progress};
+  let memory:ReturnType<typeof recordDungeonThreatObservation>|undefined;
+  for(let i=1;i<=3;i++){
+    const world={...observed,heroes:[at,{...at,heroId:ally.id}]};
+    const reaction=chooseDungeonThreatReaction(map,world,party,party,true,false,memory);
+    assert.equal(reaction?.action,"TRAPPED");
+    assert(reaction);
+    memory=recordDungeonThreatObservation(map,memory,pursuer,i*50,at,at,reaction);
+  }
+  const world={...observed,heroes:[at,{...at,heroId:ally.id}]};
+  const breakout=chooseDungeonThreatReaction(map,world,party,party,true,false,memory);
+  assert.equal(breakout?.action,"DESPERATE_ESCAPE");
+  assert.deepEqual(breakout?.step,points[2]);
+  assert(breakout?.step);
+  assert.equal(breakout.breakoutTarget,points[5].z*map.width+points[5].x);
+  memory=recordDungeonThreatObservation(map,memory,pursuer,200,at,breakout.step,breakout);
+  at={...at,...breakout.step};
+  const follow=chooseDungeonThreatReaction(map,{...world,heroes:[at,{...at,heroId:ally.id}]},
+    party,party,true,false,memory);
+  assert.equal(follow?.action,"ESCAPING",
+    "Once a normal safe route is available it supersedes the risky commitment");
+  assert.deepEqual(follow?.step,points[4]);
+});
+
+test("a multi-step safe route through a recently visited cell outranks cornered confrontation",()=>{
+  const points=[{x:1,z:1},{x:2,z:1},{x:3,z:1},{x:4,z:1},
+    {x:4,z:2},{x:4,z:3},{x:4,z:4}];
+  const {map,weak,pursuer,observed}=corridorFixture(points,points[2],points[0]);
+  const index=(p:{x:number;z:number})=>p.z*map.width+p.x;
+  const memory={monsterId:pursuer.id,x:pursuer.x,z:pursuer.z,seenTick:500,
+    evasion:{recentCells:[index(points[3]),index(points[2])],stalledSteps:10}};
+  const reaction=chooseDungeonThreatReaction(map,observed,[weak],[weak],true,false,memory);
+  assert.equal(reaction?.action,"ESCAPING");
+  assert.deepEqual(reaction?.step,points[3]);
+  assert(hasDungeonLineOfSight(map,points[3],pursuer,5),
+    "The first step is still exposed; the real safe destination is farther away");
 });
 
 test("a known bend gives a coherent escape route for both members of a weak party",()=>{

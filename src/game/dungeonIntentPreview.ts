@@ -26,7 +26,8 @@ export function predictDungeonHeroSteps(
   if(!isOrdinaryDungeonFloor(layout.floor)||hero.inCombat||hero.activity==="portal"||hero.activity==="looting")return [];
   if(hero.threatNextStep)return dungeonNeighbors(layout,hero).some(p=>
     p.x===hero.threatNextStep!.x&&p.z===hero.threatNextStep!.z)?[hero.threatNextStep]:[];
-  if(hero.threatAction==="WAITING_FOR_SAFETY"||hero.threatAction==="SEEKING_SUPPORT")return [];
+  if(hero.threatAction==="WAITING_FOR_SAFETY"||hero.threatAction==="SEEKING_SUPPORT"||
+    hero.threatAction==="TRAPPED"||hero.threatAction==="CORNERED"||hero.threatAction==="DESPERATE_ESCAPE")return [];
   const peers=context?.heroes.filter(h=>h.id!==hero.id&&
     hero.partyMemberIds?.includes(h.id)&&h.x===hero.x&&h.z===hero.z&&
     !h.inCombat&&h.activity==="exploring")??[];
@@ -75,6 +76,8 @@ export function dungeonPreviewExplanation(
   if(hero.activity==="looting")return "Looting remains · movement paused";
   if(hero.activity==="portal")return "Crossing the portal · no floor route";
   if(hero.threatAction==="WAITING_FOR_SAFETY")return "Waiting for a safe route · danger";
+  if(hero.threatAction==="TRAPPED")return "TRAPPED · no safe escape, reassessing";
+  if(hero.threatAction==="CORNERED"&&!hero.threatNextStep)return "CORNERED · no reachable breakout or confrontation step";
   if(hero.threatAction==="SEEKING_SUPPORT"&&!hero.threatNextStep)return "Waiting for a nearby companion";
   const next=predictDungeonHeroSteps(layout,hero,resolved,context);
   if(next.length===2)return next.map((p,i)=>

@@ -4,7 +4,7 @@ import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 import {activateLiveDungeon} from "../../src/game/liveDungeonRuntime.ts";
-import {generateExpeditionLayout,dungeonNeighbors}
+import {generateExpeditionLayout,dungeonNeighbors,dungeonShortestPath}
   from "../../src/game/dungeonLayout.ts";
 import {emptySpatialDungeonWorld,spatialRetreatDestination}
   from "../../src/game/spatialDungeonExploration.ts";
@@ -13,10 +13,11 @@ import {advanceDungeonMonsterWorld}
 import {chooseDungeonThreatReaction}
   from "../../src/game/dungeonThreatDecisions.ts";
 import {willingToTravelTogether} from "../../src/game/dungeonParties.ts";
+import {heroProgression} from "../../src/game/heroProgression.ts";
 
 const seed=7351,layout=generateExpeditionLayout(seed,1);
 
-function chasedStationaryHero():{
+function chasedHero():{
   store:GameStore;heroId:string;featureId:string;x:number;z:number;
 }{
   const initial=createGameState(seed);
@@ -43,17 +44,55 @@ function chasedStationaryHero():{
       targetHeroId:hero.id,lastKnown:target,lastSeenTick:0,lostSightChecks:0}
     :monster)};
   const seeded={...initial,dungeonWorlds:[{floor:1 as const,world}]};
-  const enabled=activateLiveDungeon(seeded);
-  // The hero stands still while the actual monster follows its 100-tick
-  // clock. This is NOT a synthetic fight or manually injected encounter.
-  const paused={...enabled,liveDungeon:{...enabled.liveDungeon,
-    heroes:[{heroId:hero.id,steps:1,finished:true}]}};
-  return {store:new GameStore(paused),heroId:hero.id,
+  return {store:new GameStore(activateLiveDungeon(seeded)),heroId:hero.id,
     featureId:pack.id,x:target.x,z:target.z};
 }
 
+/** Block both real edges of a narrow corridor with real seeded packs.
+ * A finished diagnostic counter does not stop a living explorer. No
+ * movement/AI pause or synthetic encounter is used to arrange contact. */
+function blockedContactFixture(size:1|2){
+  const initial=createGameState(seed);
+  const party=initial.adventurers.filter(h=>h.status==="exploring"&&h.floor===1&&
+    willingToTravelTogether(h)).slice(0,size).map(h=>{
+      const weak={...h,traits:["generous","quiet","stubborn"] as const,
+        equipment:{weapon:null,armor:null},gold:0};
+      return {...weak,health:heroProgression(weak).maxHealth};
+    });
+  assert.equal(party.length,size);
+  // All other sites are resolved below. Neither their original feature
+  // coordinates nor an arbitrary distance from the entrance constrain
+  // a physical contact fixture. Only the two actual exits matter.
+  const at=layout.tiles.flatMap((tile,i)=>tile!=="wall"?
+    [{x:i%layout.width,z:Math.floor(i/layout.width)}]:[]).find(p=>
+      (p.x!==layout.entrance.x||p.z!==layout.entrance.z)&&
+      dungeonNeighbors(layout,p).length===2);
+  assert(at,"Expected a real non-entrance tile with exactly two open edges");
+  const exits=dungeonNeighbors(layout,at);
+  const generated=advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),layout,1,0);
+  const blockers=generated.monsters!.slice(0,exits.length).map((pack,i)=>({
+    ...pack,...exits[i],mode:"CHASING" as const,target:at,
+    targetHeroId:party[0].id,lastKnown:at,lastSeenTick:0,lostSightChecks:0,
+  }));
+  assert.equal(blockers.length,2);
+  const visited=dungeonShortestPath(layout,layout.entrance,at).map(p=>p.z*layout.width+p.x);
+  const world={...generated,monsters:blockers,
+    resolvedFeatureIds:layout.features.filter(f=>!blockers.some(m=>m.id===f.id)).map(f=>f.id),
+    heroes:party.map(h=>({heroId:h.id,...at,visited:[...visited]}))};
+  const reaction=chooseDungeonThreatReaction(layout,world,party,party);
+  assert(reaction&&!reaction.step,"Fixture must really leave no safe walking edge");
+  const ready=activateLiveDungeon({...initial,
+    adventurers:initial.adventurers.map(h=>party.find(p=>p.id===h.id)??
+      {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
+    dungeonWorlds:[{floor:1 as const,world}],
+    dungeonParties:size===2?[{memberIds:party.map(h=>h.id),floor:1 as const,formedDay:1}]:[],
+  });
+  return {store:new GameStore(ready),party,heroId:party[0].id,
+    featureId:blockers[0].id,...at};
+}
+
 test("pursuing Ghoul crosses onto a stationary hero and starts exactly one true GroupCombat",()=>{
-  const {store,heroId,featureId,x,z}=chasedStationaryHero();
+  const {store,heroId,featureId,x,z}=blockedContactFixture(1);
   store.advanceWorldTime(50);
   assert.equal(store.state.liveDungeon.combats.filter(f=>
     f.encounter.featureId===featureId).length,0);
@@ -75,7 +114,7 @@ test("pursuing Ghoul crosses onto a stationary hero and starts exactly one true 
 });
 
 test("stationary contact resumes deterministically and never creates duplicate fight/site rewards",()=>{
-  const {store,featureId}=chasedStationaryHero();
+  const {store,featureId}=blockedContactFixture(1);
   store.advanceWorldTime(100);
   const checkpoint=parseSave(JSON.stringify(createSave(store.state)));
   const resumed=new GameStore(checkpoint);
@@ -94,7 +133,7 @@ test("stationary contact resumes deterministically and never creates duplicate f
 });
 
 test("LIVE shop-bound hero reacts to a true visible pursuer without losing its committed return",()=>{
-  const {store:seeded,heroId}=chasedStationaryHero();
+  const {store:seeded,heroId}=chasedHero();
   const state=seeded.state;
   const current=state.adventurers.find(h=>h.id===heroId)!;
   const hero={...current,health:Math.max(1,Math.floor(current.stats.maxHealth*.4))};
@@ -123,54 +162,23 @@ test("LIVE shop-bound hero reacts to a true visible pursuer without losing its c
 });
 
 test("co-located voluntary Temporary Party shares ONE physical Ghoul contact fight",()=>{
-  const initial=createGameState(seed);
-  const party=initial.adventurers.filter(h=>
-    h.status==="exploring"&&h.floor===1&&willingToTravelTogether(h))
-    .slice(0,2);
-  assert.equal(party.length,2,"fixture requires two genuinely willing explorers");
-  const initialWorld=advanceDungeonMonsterWorld(
-    emptySpatialDungeonWorld(),layout,1,0);
-  const packs=initialWorld.monsters??[];
-  const pack=packs.find(m=>dungeonNeighbors(layout,m).some(at=>
-    !packs.some(other=>other.id!==m.id&&other.x===at.x&&other.z===at.z)&&
-    (at.x!==layout.entrance.x||at.z!==layout.entrance.z)));
-  assert(pack);
-  const at=dungeonNeighbors(layout,pack).find(point=>
-    !packs.some(m=>m.id!==pack.id&&m.x===point.x&&m.z===point.z)&&
-    (point.x!==layout.entrance.x||point.z!==layout.entrance.z));
-  assert(at);
-  const visits=[layout.entrance.z*layout.width+layout.entrance.x,
-    at.z*layout.width+at.x];
-  const world={...initialWorld,
-    heroes:party.map(h=>({heroId:h.id,...at,visited:[...visits]})),
-    monsters:packs.map(m=>m.id===pack.id?{
-      ...m,mode:"CHASING" as const,target:at,targetHeroId:party[0].id,
-      lastKnown:at,lastSeenTick:0,lostSightChecks:0,
-    }:m)};
-  const seeded=activateLiveDungeon({...initial,
-    dungeonWorlds:[{floor:1 as const,world}],
-    dungeonParties:[{memberIds:party.map(h=>h.id),floor:1 as const,
-      formedDay:1}],
-  });
-  const paused={...seeded,liveDungeon:{...seeded.liveDungeon,
-    heroes:party.map(h=>({heroId:h.id,steps:1,finished:true}))}};
-  const store=new GameStore(paused);
+  const {store,party,featureId,x,z}=blockedContactFixture(2);
   store.advanceWorldTime(50);
   assert(store.state.dungeonParties.some(p=>
     p.memberIds.length===2&&party.every(h=>p.memberIds.includes(h.id))),
     "a stationary eligible Temporary Party remains saved until collision");
   store.advanceWorldTime(50);
   const fights=store.state.liveDungeon.combats.filter(c=>
-    c.encounter.featureId===pack.id);
+    c.encounter.featureId===featureId);
   assert.equal(fights.length,1,
     "one Ghoul pack must never spawn separate battles per co-located hero");
   assert.deepEqual(fights[0].heroIds,party.map(h=>h.id));
-  assert.equal(fights[0].encounter.x,at.x);
-  assert.equal(fights[0].encounter.z,at.z);
+  assert.equal(fights[0].encounter.x,x);
+  assert.equal(fights[0].encounter.z,z);
   assert.equal(fights[0].arrivals.length,2);
   assert.equal(fights[0].frames.length,1);
   assert.equal(store.state.dungeonWorlds.find(w=>w.floor===1)!.world.monsters
-    ?.find(m=>m.id===pack.id)?.mode,"ENGAGED");
+    ?.find(m=>m.id===featureId)?.mode,"ENGAGED");
   const save=parseSave(JSON.stringify(createSave(store.state)));
   const resumed=new GameStore(save);
   store.advanceWorldTime(600);
@@ -180,7 +188,7 @@ test("co-located voluntary Temporary Party shares ONE physical Ghoul contact fig
 });
 
 test("a real evasive movement saves its observed threat and resumes deterministically",()=>{
-  const {store:seeded,heroId,featureId}=chasedStationaryHero();
+  const {store:seeded,heroId,featureId}=chasedHero();
   const state=seeded.state;
   const current=state.adventurers.find(h=>h.id===heroId)!;
   const weak={...current,equipment:{weapon:null,armor:null}};

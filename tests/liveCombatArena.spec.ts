@@ -54,9 +54,20 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
       tile!=="wall"&&index!==monsterIndex?[index]:[]);
     const hero=initial.adventurers.find(h=>h.status==="exploring"&&h.floor===1);
     if(!hero)throw Error("Missing real explorer");
+    // Match the genuine active-fight unit fixture: a prepared explorer
+    // and only the selected site still active, so resource priorities do
+    // not redirect this presentation test toward an unrelated chest.
+    const {heroProgression}=await import("/Dungeon-Shop-Master/src/game/heroProgression.ts");
+    const armed={...hero,role:"tank" as const,equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
+      traits:["brave","quiet","stubborn"] as const};
+    const ready={...armed,health:heroProgression(armed).maxHealth};
     const store=new GameStore({...initial,
+      adventurers:initial.adventurers.map(h=>h.id===hero.id?ready:
+        {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
       dungeonWorlds:[{floor:1 as const,world:{
-        ...emptySpatialDungeonWorld(),heroes:[{heroId:hero.id,...approach,visited}],
+        ...emptySpatialDungeonWorld(),
+        resolvedFeatureIds:map.features.filter(f=>f.id!==monster.id).map(f=>f.id),
+        heroes:[{heroId:hero.id,...approach,visited}],
       }}],
     });
     store.enableLiveDungeon();

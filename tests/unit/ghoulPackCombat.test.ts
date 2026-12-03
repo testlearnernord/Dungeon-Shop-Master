@@ -116,9 +116,12 @@ test("single authored Ghoul pack LIVE combat saves and reloads one authoritative
   const visited=layout.tiles.flatMap((tile,index)=>
     tile!=="wall"&&index!==targetIndex?[index]:[]);
   const positioned={...initial,
-    adventurers:initial.adventurers.map(a=>a.id===active.id?active:a),
+    adventurers:initial.adventurers.map(a=>a.id===active.id?active:
+      {...a,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
     dungeonWorlds:[{floor:3 as const,world:{
-      ...emptySpatialDungeonWorld(),heroes:[{
+      ...emptySpatialDungeonWorld(),
+      resolvedFeatureIds:layout.features.filter(f=>f.id!==site.id).map(f=>f.id),
+      heroes:[{
         heroId:active.id,...approach,visited,
       }],
     }}],

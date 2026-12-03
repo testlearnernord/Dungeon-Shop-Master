@@ -33,4 +33,4 @@
 
 Related: [Game Bible](GAME_BIBLE.md) · [Roadmap](ROADMAP.md) · [Legacy audit](LEGACY_OBSOLESCENCE_AUDIT.md).
 
-Room tiles use a distinct tint but the original baked flagstone texture reference, not a clone of the DynamicTexture canvas. The room material and actual visible tile instances are covered by the existing observer browser smoke. `AVOIDING_THREAT` and `WAITING_FOR_SAFETY` project the saved bounded observation through the same tactical decision as the world scheduler; a safety wait shows no speculative route arrow.
+Room tiles use a distinct tint but the original baked flagstone texture reference, not a clone of the DynamicTexture canvas. The room material and actual visible tile instances are covered by the existing observer browser smoke. `AVOIDING_THREAT` and `WAITING_FOR_SAFETY` project the saved bounded observation through the same tactical decision as the world scheduler; a safety wait shows no speculative route arrow. The same projection reports TRAPPED, DESPERATE_ESCAPE and CORNERED from the committed evasion memory and existing threat solver, never from an observer-side timer.
