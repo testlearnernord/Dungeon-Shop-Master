@@ -121,10 +121,18 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
     const fight=state.liveDungeon.combats[0];
     if(!fight)throw Error("The genuine fight is missing");
     const layout=generateExpeditionLayout(state.seed,fight.encounter.floor);
-    return {id:fight.id,
+    return {id:fight.id,entrants:{
+      heroes:fight.encounter.options.actors.filter(a=>a.team==="heroes").length,
+      monsters:fight.encounter.options.actors.filter(a=>a.team==="monsters").length,
+    },
       x:(fight.encounter.x-(layout.width-1)/2)*2.5,
       z:(fight.encounter.z-(layout.height-1)/2)*2.5};
   });
+  await expect.poll(async()=>page.evaluate(async()=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectLiveCombatPresentation().encounterEmblems
+  )).toEqual([{fightId:expectedFight.id,entrants:expectedFight.entrants,boss:false,
+    iconReady:true,transparent:true,pickable:true,collisions:false,
+    x:expectedFight.x,z:expectedFight.z}]);
   const locator=page.locator("#dungeon-fight-locator");
   await expect(locator).toBeVisible();
   await expect(locator.locator("option")).toHaveCount(2);

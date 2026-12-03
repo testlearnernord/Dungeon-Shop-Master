@@ -54,6 +54,11 @@ This document is a maintainable implementation contract.
 - The dynamic, canvas-rendered hero nameplate deliberately draws its own
   portrait, name, level, role, **real carried gold** and health bar, since
   it is rendered into a Babylon texture rather than the DOM.
+- LIVE and recorded abstract encounter markers use the existing swords symbol
+  in an alpha-enabled world-space emblem instead of a filled disc. LIVE
+  counts are the actual starting participants, explicitly labeled AT START;
+  current health and losses remain in the existing fight inspector. The
+  same marker identity, picking and subjective fog rules remain in force.
 - The live-service strip reuses `public/assets/ui-item-icons.svg` for a
   real restock item; do not create another request icon atlas. Gold uses
   the existing `public/assets/ui-gold.svg`.

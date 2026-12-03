@@ -8,7 +8,9 @@ import type { Light } from "@babylonjs/core/Lights/light";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
-import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import {canvasInterfaceIcon} from "../canvasSpriteIcons.ts";
 import type { LinesMesh } from "@babylonjs/core/Meshes/linesMesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import type { Scene } from "@babylonjs/core/scene";
@@ -30,7 +32,7 @@ import {
 } from "./dungeonPartyFormation.ts";
 import type { GroupPhase } from "./groupCombat.ts";
 import type {LiveSpectatorFrame} from "./liveSpectator.ts";
-import type {LiveFloorSpectatorFrame,LiveFloorHero} from "./liveFloorSpectator.ts";
+import type {LiveFloorSpectatorFrame,LiveFloorHero,LiveFloorFight} from "./liveFloorSpectator.ts";
 import {predictDungeonHeroSteps} from "./dungeonIntentPreview.ts";
 import {sameLiveFloorMap} from "./liveFloorSceneDiff.ts";
 import type {GhoulMapInstances} from "./dungeonGhoulMapInstances.ts";
@@ -237,23 +239,77 @@ export class DungeonReplayScene {
     }
   }
 
+  /** One lightweight pickable emblem. The authored SVG atlas is shared
+   * with DOM controls; transparent negative space replaces the solid disc.
+   * Counts are the committed entrance roster, not a second live HP tally.
+   * Paint only on creation/icon decode, never on a render or combat tick. */
+  private createBattleMarker(fight?:LiveFloorFight):Mesh{
+    const marker=MeshBuilder.CreatePlane("dungeon-combat-marker",
+      {size:2.15},this.scene);
+    marker.billboardMode=Mesh.BILLBOARDMODE_ALL;
+    const texture=new DynamicTexture("dungeon-encounter-emblem",
+      {width:256,height:256},this.scene,false);
+    texture.hasAlpha=true;
+    const material=new StandardMaterial("dungeon-combat-marker-mat",this.scene);
+    material.diffuseTexture=texture;material.useAlphaFromDiffuseTexture=true;
+    material.disableLighting=true;material.emissiveColor=Color3.White();
+    material.specularColor=Color3.Black();material.backFaceCulling=false;
+    marker.material=material;marker.isPickable=true;marker.checkCollisions=false;
+    const entrants=fight?{
+      heroes:fight.actors.filter(a=>a.team==="heroes").length,
+      monsters:fight.actors.filter(a=>a.team==="monsters").length,
+    }:null;
+    const boss=fight?.featureId==="cave-troll";
+    marker.metadata={abstractBattle:true,encounterEmblem:true,iconReady:false,
+      ...(fight?{fightId:fight.id,entrants,boss}:{})};
+    const paint=(swords?:HTMLImageElement|null,users?:HTMLImageElement|null,
+      skull?:HTMLImageElement|null)=>{
+      if(marker.isDisposed())return;
+      const ctx=texture.getContext() as unknown as CanvasRenderingContext2D;
+      ctx.clearRect(0,0,256,256);
+      ctx.save();
+      const cy=entrants?93:128;
+      const accent=boss?"#f0c982":"#df927d";
+      ctx.shadowColor="#000";ctx.shadowBlur=8;
+      ctx.beginPath();ctx.arc(128,cy,75,0,Math.PI*2);
+      ctx.lineWidth=12;ctx.strokeStyle="#141b1d";ctx.stroke();
+      ctx.lineWidth=4;ctx.strokeStyle=accent;ctx.stroke();
+      if(swords)ctx.drawImage(swords,77,cy-51,102,102);
+      else {
+        ctx.fillStyle="#f2eadd";ctx.font="bold 26px sans-serif";
+        ctx.textAlign="center";ctx.fillText("FIGHT",128,cy+9);
+      }
+      if(entrants){
+        const text=(value:string,x:number,y:number,size:number)=>{
+          ctx.font="bold "+size+"px sans-serif";ctx.textAlign="center";
+          ctx.lineWidth=5;ctx.strokeStyle="#11191c";ctx.strokeText(value,x,y);
+          ctx.fillStyle="#f2eadd";ctx.fillText(value,x,y);
+        };
+        if(users)ctx.drawImage(users,29,177,34,34);
+        else text("H",46,202,25);
+        if(skull)ctx.drawImage(skull,157,177,34,34);
+        else text("M",174,202,25);
+        text(String(entrants.heroes),85,204,36);
+        text(String(entrants.monsters),213,204,36);
+        text("VS",128,200,20);
+        text(boss?"BOSS · AT START":"AT START",128,238,18);
+      }
+      ctx.restore();
+      marker.metadata.iconReady=!!swords;
+      texture.update();
+    };
+    paint();
+    void Promise.all([canvasInterfaceIcon("swords"),canvasInterfaceIcon("users"),
+      canvasInterfaceIcon("skull")]).then(([swords,users,skull])=>paint(swords,users,skull));
+    return marker;
+  }
+
   /** Clickable encounter marker; no skinned fighters, weapons or projectiles. */
   private showBattleMarker(point:DungeonPoint|null):void{
     if(!point){this.battleMarker?.setEnabled(false);return;}
-    if(!this.battleMarker){
-      const marker=MeshBuilder.CreateCylinder("dungeon-combat-marker",
-        {height:.24,diameter:2.05,tessellation:8},this.scene);
-      const material=new StandardMaterial("dungeon-combat-marker-mat",this.scene);
-      material.diffuseColor=Color3.FromHexString("#df694c");
-      material.emissiveColor=Color3.FromHexString("#7a2c20");
-      marker.material=material;
-      marker.isPickable=true;
-      marker.checkCollisions=false;
-      marker.metadata={abstractBattle:true};
-      this.battleMarker=marker;
-    }
+    if(!this.battleMarker)this.battleMarker=this.createBattleMarker();
     const pos=toWorld(this.layout,point);
-    this.battleMarker.position.set(pos.x,.38,pos.z);
+    this.battleMarker.position.set(pos.x,1.15,pos.z);
     this.battleMarker.setEnabled(true);
   }
 
@@ -631,19 +687,11 @@ export class DungeonReplayScene {
     for(const fight of view.fights){
       let marker=this.floorMarkers.get(fight.id);
       if(!marker){
-        marker=MeshBuilder.CreateCylinder("dungeon-combat-marker",
-          {height:.24,diameter:2.05,tessellation:8},this.scene);
-        const material=new StandardMaterial(
-          "dungeon-floor-combat-marker-"+fight.id,this.scene);
-        material.diffuseColor=Color3.FromHexString("#df694c");
-        material.emissiveColor=Color3.FromHexString("#7a2c20");
-        marker.material=material;
-        marker.isPickable=true;marker.checkCollisions=false;
-        marker.metadata={abstractBattle:true,fightId:fight.id};
+        marker=this.createBattleMarker(fight);
         this.floorMarkers.set(fight.id,marker);
       }
       const pos=toWorld(this.layout,fight);
-      marker.position.set(pos.x,.38,pos.z);
+      marker.position.set(pos.x,1.15,pos.z);
       marker.setEnabled(true);
     }
     // Full overview is the Dungeon Shop Master's explicit omniscient camera,
