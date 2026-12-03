@@ -250,6 +250,7 @@ export function temporaryPartyChanges(
 export function negotiatePartyFloorDecisions(
   members:readonly AdventurerState[],
   independent:ReadonlyMap<string,HeroDungeonDecision>,
+  sharedRouteExhausted=false,
 ):ReadonlyMap<string,HeroDungeonDecision> {
   const decisions=new Map(independent);
   if(members.length<2||members.length>3||
@@ -300,8 +301,11 @@ export function negotiatePartyFloorDecisions(
   });
   if(canFollow)return change("descend");
 
-  // Patient companions can put off a desired descent for one more
-  // real expedition day. Waiting does not heal anyone or create loot.
+  // Patience is worthwhile while the party has a shared objective.
+  // Once its ordinary route is exhausted, a capable descender may leave
+  // without dragging an unwilling companion deeper or waiting forever.
+  // This is a voluntary decision, not a time cap or a forced descent.
+  if(sharedRouteExhausted)return decisions;
   // Do not trap a prepared party in perpetual waiting for a member who
   // still needs a weapon. Such an explorer can genuinely split and resupply.
   if(stayers.some(member=>!equipmentEffects(member.role,member.equipment).weapon&&

@@ -570,7 +570,17 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       !returningIds.has(member.id)&&
       (floor!==9||clearedLevel10||
         isBossExpeditionCandidate(member)===isBossExpeditionCandidate(hero)));
-    const group=homeward?[hero]:choosePersistentDungeonParty(hero,availableRoster,world,layout,
+    // A saved individual stair commitment is not permission to recruit
+    // a co-located hero who just chose to stay or travel the other way.
+    // Keep the existing boss rendezvous/gate policy on Floor 9.
+    const direction=(member:AdventurerState)=>{
+      const plan=plans.get(member.id);
+      return plan?.floor===floor&&(plan.action==="ascend"||plan.action==="descend")
+        ?plan.action:"stay";
+    };
+    const partyRoster=floor===9?availableRoster:availableRoster.filter(member=>
+      direction(member)===direction(hero));
+    const group=homeward?[hero]:choosePersistentDungeonParty(hero,partyRoster,world,layout,
       processed,state.dungeonParties??[]);
     const readyGroup=group.filter(eligible);
     if(!readyGroup.length)continue;
@@ -648,9 +658,10 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     // Real recovery action during an otherwise exhausted, safe map step.
     // No combat, pursuit, rendezvous, stair or homeward movement is stolen.
     // At most one owned dose per hero per existing movement opportunity.
-    if(!result.pendingCombat&&!homeward&&!target&&!resourceTarget&&!tactical&&
+    const sharedRouteExhausted=!result.pendingCombat&&!homeward&&!target&&!resourceTarget&&!tactical&&
       !threat&&!remembered&&!waiting&&
-      result.ticks.every(t=>t.replay.outcome==="completed")){
+      result.ticks.every(t=>t.replay.outcome==="completed");
+    if(sharedRouteExhausted){
       result={...result,ticks:result.ticks.map(t=>{
         const h=t.adventurer;
         const at=result.world.heroes.find(p=>p.heroId===h.id);
@@ -787,7 +798,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     }
     const agreed=readyGroup.length>1
       ?negotiatePartyFloorDecisions(result.ticks.map(t=>t.adventurer),
-        independent):independent;
+        independent,sharedRouteExhausted):independent;
     const committedMemory=seen&&threat?recordDungeonThreatObservation(layout,oldMemory,
       seen,tick,known,result.world.heroes.find(p=>p.heroId===hero.id)??known,
       result.pendingCombat?null:threat):memory?forgetDungeonEvasion(memory):undefined;

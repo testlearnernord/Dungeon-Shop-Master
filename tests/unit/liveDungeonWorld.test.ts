@@ -1379,3 +1379,49 @@ test("wounded armed reckless resident on exhausted floor uses owned treatment ra
   b.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
   assert.deepEqual(a.state,b.state);
 });
+
+
+test("exhausted party separates when a patient prepared hero can descend and a poor novice cannot",()=>{
+  const seed=7351,base=createGameState(seed);
+  const tank=base.adventurers.find(h=>h.role==="tank")!;
+  const healer=base.adventurers.find(h=>h.role==="healer")!;
+  const prepared={...tank,floor:1 as const,status:"exploring" as const,level:1,xp:0,
+    traits:["generous","quiet","stubborn"] as const,equipment:{weapon:"T1 Sword & Shield",armor:null},
+    gold:0,inventory:{bread:1,healing:0}};
+  const poor={...healer,floor:1 as const,status:"exploring" as const,level:1,xp:0,
+    traits:["brave","quiet","stubborn"] as const,equipment:{weapon:null,armor:null},
+    gold:0,inventory:{bread:0,healing:0}};
+  const leader={...prepared,health:heroProgression(prepared).maxHealth};
+  const novice={...poor,health:heroProgression(poor).maxHealth};
+  assert(canRiskOrdinaryDescent(leader));
+  assert(!canRiskOrdinaryDescent(novice));
+  const layout=generateExpeditionLayout(seed,1),entry=layout.entrance;
+  const visited=layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i]);
+  const world={...emptySpatialDungeonWorld(),monsters:[],
+    resolvedFeatureIds:layout.features.map(f=>f.id),
+    heroes:[leader,novice].map(h=>({heroId:h.id,...entry,visited:[...visited]}))};
+  const start=activateLiveDungeon({...base,
+    adventurers:base.adventurers.map(h=>h.id===leader.id?leader:h.id===novice.id?novice:
+      {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
+    dungeonWorlds:[{floor:1 as const,world}],
+    dungeonParties:[{memberIds:[leader.id,novice.id],floor:1 as const,formedDay:1}]});
+  const a=new GameStore(start);
+  a.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  assert.equal(a.state.liveDungeon.plans.find(p=>p.heroId===leader.id)?.action,"descend");
+  assert.equal(a.state.liveDungeon.plans.find(p=>p.heroId===novice.id)?.action,"stay");
+  assert(!a.state.dungeonParties?.some(p=>p.memberIds.includes(leader.id)&&p.memberIds.includes(novice.id)));
+  const b=new GameStore(parseSave(JSON.stringify(createSave(a.state))));
+  a.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  b.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  assert.deepEqual(a.state,b.state);
+  const positions=a.state.dungeonWorlds.find(w=>w.floor===1)!.world.heroes;
+  const next=positions.find(p=>p.heroId===leader.id)!;
+  const waiting=positions.find(p=>p.heroId===novice.id)!;
+  assert(dungeonNeighbors(layout,entry).some(p=>p.x===next.x&&p.z===next.z),
+    "The prepared hero takes one physical stair-route edge");
+  assert.deepEqual({x:waiting.x,z:waiting.z},entry,
+    "The poor novice is not dragged into the same stair route after the split");
+  assert(!a.state.dungeonParties?.some(p=>p.memberIds.includes(leader.id)&&p.memberIds.includes(novice.id)));
+  assert.equal(a.state.liveDungeon.returns.length,0);
+  assert.deepEqual(a.state.adventurers.find(h=>h.id===novice.id),novice);
+});
