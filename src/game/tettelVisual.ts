@@ -127,8 +127,15 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
           mesh.material.forceDepthWrite=true;
         }
       }
-      armPose=createTettelArmPose(staged.transformNodes,pivot);
-      if(!armPose)throw Error("Tettel rig lacks expected arm/forearm/hand nodes");
+      // Some Babylon glTF imports expose joint nodes through linked bones,
+      // not exclusively through the container's transform-node collection.
+      const rigNodes=staged.transformNodes.slice();
+      for(const bone of staged.skeletons[0].bones){
+        const node=bone.getTransformNode();
+        if(node&&!rigNodes.includes(node))rigNodes.push(node);
+      }
+      armPose=createTettelArmPose(rigNodes,pivot);
+      if(!armPose)console.warn("Tettel optional arm pose unavailable; original rig stays visible");
       clips=staged.animationGroups;
       for(const group of clips){
         group.stop();
@@ -140,7 +147,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       root.metadata.tripoUrl=url;
       root.metadata.tripoClipCount=clips.length;
       root.metadata.tripoBoneCount=runtimeBones;
-      root.metadata.armPoseAvailable=true;
+      root.metadata.armPoseAvailable=!!armPose;
       root.metadata.geometryCount=1;
       root.metadata.visualHeight=TETTEL_VISUAL_HEIGHT;
       root.metadata.idleSampleWindowSeconds=TETTEL_IDLE_SAFE_SECONDS;
