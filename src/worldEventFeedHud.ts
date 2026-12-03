@@ -1,4 +1,6 @@
 import type {GameStore} from "./game/gameStore.ts";
+import {uiIcon,itemIcon,goldIcon,type InterfaceIcon} from "./uiIcons.ts";
+import {rewardTokenAmount,rewardTokenName,type RewardToken} from "./game/rewardTokens.ts";
 import {hoverHeroId,hideHeroHover} from "./worldHeroCards.ts";
 import type {WorldFeedCategory,WorldFeedEntry,WorldFeedTarget}
   from "./game/worldFeedProjection.ts";
@@ -10,6 +12,34 @@ export type WorldFeedLevel="minimal"|"standard"|"detailed";
 export type WorldFeedSeconds=5|7|10;
 interface FeedSettings {level:WorldFeedLevel;seconds:WorldFeedSeconds;enabled:WorldFeedCategory[]}
 const SETTING_KEY="dsm-world-feed-preferences-v1";
+const CATEGORY_ICONS:Record<WorldFeedCategory,InterfaceIcon>={
+  death:"skull",boss:"shield",combat:"swords",levelup:"spark",party:"users",
+  treasure:"treasure",trap:"warning",depth:"map",travel:"shop",
+};
+function echoIcon(entry:WorldFeedEntry):InterfaceIcon{
+  if(entry.category==="depth")return entry.title.endsWith("DESCENDED")?"arrow-down":"arrow-up";
+  return CATEGORY_ICONS[entry.category];
+}
+function rewardPictogram(token:RewardToken):HTMLElement{
+  const result=document.createElement("span");
+  result.className="world-feed-reward";
+  result.dataset.rewardKind=token.kind;
+  result.dataset.negative=String(token.amount<0);
+  const title=rewardTokenName(token);
+  const icons:Record<Exclude<RewardToken["kind"],"item"|"gold">,InterfaceIcon>={
+    xp:"spark",discovery:"map",debt:"receipt",hp:"heart",level:"arrow-up",fish:"food",
+  };
+  const icon=token.kind==="item"?itemIcon(token.itemId):
+    token.kind==="gold"?goldIcon():uiIcon(icons[token.kind]);
+  const amount=document.createElement("span");
+  amount.textContent=token.amount===0?"0":rewardTokenAmount(token);
+  // Units stay explicit for HP/XP. Item artwork uses the exact catalog
+  // name on hover; the full canonical detail remains available below.
+  if(token.kind==="xp"||token.kind==="hp")amount.textContent+=" "+title;
+  result.title=title+" · "+amount.textContent;
+  result.append(icon,amount);
+  return result;
+}
 const LOAD_PRESETS:Record<WorldFeedLevel,readonly WorldFeedCategory[]>={
   minimal:["death","boss"],
   standard:["death","boss","combat","levelup","party","treasure","trap","depth"],
@@ -61,11 +91,18 @@ export function setupWorldEventFeed(
   const settingsButton=document.createElement("button");
   settingsButton.type="button";
   settingsButton.id="world-feed-toggle";
-  settingsButton.textContent="✦ WORLD ECHOES · SETTINGS";
+  const settingsCaption=document.createElement("span");
+  settingsCaption.textContent="World Echoes";
+  settingsButton.append(uiIcon("spark"),settingsCaption,uiIcon("settings"));
+  settingsButton.setAttribute("aria-label","World Echoes settings");
+  settingsButton.setAttribute("aria-controls","world-feed-settings");
   settingsButton.setAttribute("aria-expanded","false");
   const panel=document.createElement("div");
   panel.id="world-feed-settings";
   panel.hidden=true;
+  const panelTitle=document.createElement("strong");
+  panelTitle.className="world-feed-settings-title";
+  panelTitle.append(uiIcon("settings"),document.createTextNode("Notifications"));
   const levelLabel=document.createElement("label");
   levelLabel.textContent="Announcements ";
   const level=document.createElement("select");
@@ -107,12 +144,15 @@ export function setupWorldEventFeed(
     checkbox.type="checkbox";checkbox.dataset.category=category;
     checkbox.checked=settings.enabled.includes(category);
     checkbox.addEventListener("change",()=>saveSettings());
-    label.append(checkbox,document.createTextNode(titles[category]));
+    const caption=document.createElement("span");
+    caption.className="world-feed-filter-caption";
+    caption.append(uiIcon(CATEGORY_ICONS[category]),document.createTextNode(titles[category]));
+    label.append(checkbox,caption);
     categories.append(label);categoryInputs.set(category,checkbox);
   }
   const help=document.createElement("small");
   help.textContent="One saved world event source · Click to observe. Death warnings stay until dismissed.";
-  panel.append(levelLabel,durationLabel,categories,help);
+  panel.append(panelTitle,levelLabel,durationLabel,categories,help);
   footer.append(settingsButton,panel);
   root.append(stack,footer);
   document.body.append(root);
@@ -161,26 +201,52 @@ export function setupWorldEventFeed(
       const action=document.createElement("button");
       action.type="button";
       action.className="world-feed-jump";
-      action.setAttribute("aria-label","Jump to event: "+item.title);
-      const eyebrow=document.createElement("small");
-      eyebrow.textContent="THE LIVING WORLD · "+item.category.toUpperCase();
+      action.setAttribute("aria-label","Jump to event: "+item.title+". "+item.detail);
+      action.title=item.title+" · "+item.detail;
+      const emblem=document.createElement("span");
+      emblem.className="world-feed-emblem";
+      emblem.append(uiIcon(echoIcon(item)));
+      const body=document.createElement("span");
+      body.className="world-feed-body";
       const title=document.createElement("strong");
       title.textContent=item.title;
       const detail=document.createElement("span");
-      detail.textContent=item.detail;
+      detail.className="world-feed-detail";
+      detail.textContent=item.card?.summary??item.detail;
+      body.append(title,detail);
+      if(item.card)for(const row of item.card.rows){
+        const line=document.createElement("span");
+        line.className="world-feed-reward-row";
+        if(row.label){
+          const label=document.createElement("span");label.className="world-feed-reward-owner";
+          label.textContent=row.label;line.append(label);
+        }
+        line.append(...row.tokens.map(rewardPictogram));
+        body.append(line);
+      }
       const prompt=document.createElement("small");
       prompt.className="world-feed-prompt";
-      prompt.textContent=item.target.kind==="recorded-fight"||
-        item.target.kind==="party-boss-recording"?"CLICK TO WATCH REPLAY":
-        item.target.kind==="hero-profile"?"CLICK TO VIEW HERO":
-        "CLICK TO OBSERVE";
-      action.append(eyebrow,title,detail,prompt);
+      const replay=item.target.kind==="recorded-fight"||item.target.kind==="party-boss-recording";
+      const promptText=document.createElement("span");
+      promptText.textContent=replay?"Replay":item.target.kind==="hero-profile"?"View hero":"Observe";
+      prompt.append(uiIcon(replay?"play":item.target.kind==="hero-profile"?"users":"map"),promptText);
+      body.append(prompt);
+      action.append(emblem,body);
       const close=document.createElement("button");
       close.type="button";
       close.className="world-feed-dismiss";
       close.setAttribute("aria-label","Dismiss "+item.title);
-      close.textContent="×";
+      close.append(uiIcon("close"));
       toast.append(action,close);
+      if(item.card){
+        const disclosure=document.createElement("details");
+        disclosure.className="world-feed-disclosure";
+        const summary=document.createElement("summary");
+        summary.textContent="Details";
+        summary.title="Full event report";
+        const report=document.createElement("p");report.textContent=item.detail;
+        disclosure.append(summary,report);toast.append(disclosure);
+      }
       let timer:ReturnType<typeof setTimeout>|undefined;
       const stop=()=>{if(timer!==undefined)clearTimeout(timer);};
       const dispose=()=>{
@@ -216,7 +282,7 @@ export function setupWorldEventFeed(
         hideHeroHover();
         if(onJump(item.target))dispose();
         else {
-          prompt.textContent="EVENT NO LONGER LIVE · CHECK THE BOARD";
+          prompt.replaceChildren(uiIcon("info"),document.createTextNode("Event no longer live · Check the board"));
           arm();
         }
       });
