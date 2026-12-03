@@ -108,7 +108,7 @@
     },
     "proceduralArms": {
       "source": "Existing 66-joint Tripo rig; do not modify GLB",
-      "carry": "Single-hand compact and separated dual-hand larger cargo, with rig-derived finger-forward pitch followed by measured palm orientation toward vertical UP. No mesh/GLB edits.",
+      "carry": "Single-hand compact and separated two-handed larger cargo: finger-forward pitch, source-rig anatomical palm sign PER HAND, glTF reflection parity and measured palm orientation toward vertical UP.",
       "cash": "Two separate cashier gestures: right-hand receive, left-hand return. Original generated wave remains unused.",
       "cargoPlacementMetres": [
         0,
@@ -117,8 +117,8 @@
       ],
       "caveat": "Grips are a fixed candidate for existing stocked units; visual acceptance pending",
       "coordinateSpace": "Source rig Armature; preserve glTF reflected conversion root with full inverse parent matrices",
-      "idle": "Source GLB's index/pinky cross points to the BACK of the hand; invert to anatomical palm, correct reflected glTF parity, then orient scratch palm toward scalp. Wrist clearance and finger curl remain bounded.",
-      "attention": "Actual world-vertical yaw split across Neck and Head, horizontal pitch computed from rig forward; glTF axial parity handled. Existing player and hero distance/vertical selection; clamped 0.52 rad target yaw and smooth render interpolation."
+      "idle": "Source GLB's left index/pinky cross is BACK-of-hand; right cross is already PALM. Apply the anatomy sign per hand plus reflected glTF parity, then face the scratch palm toward the scalp. Wrist clearance stays bounded.",
+      "attention": "Actual world-vertical yaw split across Neck and Head, horizontal pitch computed from rig forward; glTF axial parity handled. Existing player and hero distance/vertical selection; clamped 0.52 rad target yaw and smooth render interpolation. Upward target pitch is subtracted from the original downward-positive nod."
     }
   }
 }
