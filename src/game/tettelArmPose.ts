@@ -33,6 +33,58 @@ const dot=(a:Vector3,b:Vector3)=>Vector3.Dot(a,b);
 const point=(n:TransformNode)=>n.computeWorldMatrix(true).getTranslation();
 const clamp=(v:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,v));
 
+/** Map a desired world-space rotation axis to Babylon's local quaternion
+ * convention. A negative-determinant glTF parent reflects polar vectors
+ * but changes the sign of axial vectors (rotation axes). The parity is
+ * essential: without it a requested global yaw can become the wrong turn.
+ */
+/** An upward attention target requires a NEGATIVE world-right rotation;
+ * the established positive nod convention remains downward.
+ */
+export function tettelHeadPitchRadians(nod:number,attentionPitch:number){
+  return nod-attentionPitch;
+}
+export function tettelWorldRotationAxis(parentWorld:Matrix,worldAxis:Vector3){
+  const axis=Vector3.TransformNormal(worldAxis,
+    parentWorld.clone().invert());
+  if(parentWorld.determinant()<0)axis.scaleInPlace(-1);
+  return axis.normalize();
+}
+function rotateWorldAxis(node:TransformNode,worldAxis:Vector3,angle:number){
+  const parent=node.parent as TransformNode|null;
+  const original=node.rotationQuaternion;
+  if(!parent||!original||!Number.isFinite(angle)||Math.abs(angle)<1e-5)return;
+  const localAxis=tettelWorldRotationAxis(parent.computeWorldMatrix(true),worldAxis);
+  if(localAxis.lengthSquared()<1e-8)return;
+  const delta=Quaternion.RotationAxis(localAxis,angle);
+  node.rotationQuaternion=delta.multiply(original).normalize();
+  node.computeWorldMatrix(true);
+}
+/** Keep the neck and head aligned with actual vertical yaw, not the
+ * imported Head's tilted local Y/Z. Splitting the angle preserves the
+ * hunched silhouette and keeps the neck from snapping into a swivel.
+ */
+export function applyTettelHeadLook(
+  neck:TransformNode|null,head:TransformNode|null,
+  rigOrigin:TransformNode,yaw:number,pitch:number,
+){
+  if(!head)return;
+  const turn=clamp(Number.isFinite(yaw)?yaw:0,-.55,.55);
+  const nod=clamp(Number.isFinite(pitch)?pitch:0,-.25,.25);
+  const rigWorld=rigOrigin.computeWorldMatrix(true);
+  const forward=Vector3.TransformNormal(new Vector3(0,0,1),rigWorld);
+  const horizontal=new Vector3(forward.x,0,forward.z);
+  const right=horizontal.lengthSquared()>1e-8
+    ?Vector3.Cross(UP,horizontal.normalize()).normalize()
+    :new Vector3(1,0,0);
+  if(neck){
+    rotateWorldAxis(neck,UP,turn*.62);
+    rotateWorldAxis(neck,right,nod*.25);
+  }
+  rotateWorldAxis(head,UP,turn*(neck?.38:1));
+  rotateWorldAxis(head,right,nod*(neck?.75:1));
+}
+
 /** Geometrically correct elbow goal for two connected segments. The pole
  * keeps elbows outside the torso instead of letting the solver flip inward.
  */
@@ -118,20 +170,22 @@ export const TETTEL_SCRATCH_FINGERTIP_OFFSET=new Vector3(.145,.080,.020);
  * Use only a partial single-arm pose: this is an idle character beat, not
  * another work service or a physically attached cloth simulation. */
 export const TETTEL_APRON_TUG_TARGET=new Vector3(-.13,.46,.15);
-/** Signed twist around the real wrist-to-knuckles axis. Derive the palm
- * normal from Index/Pinky knuckle positions, not hand local +Y (which is
- * finger-forward in this Mixamo rig). Both vectors must be in the same
- * parent-local coordinate space, including reflected glTF ancestry. */
-/** Cross products reverse their handedness through Babylon's reflected
- * glTF conversion parent. Undo that parity flip before comparing the real
- * palm (not just a geometric normal from mirrored positions) to the scalp.
+/** This rig's index-to-pinky cross finger-forward normal describes the
+ * BACK of the hand. The actual palm faces the opposite direction. Earlier
+ * animation versions mistakenly used the back normal as the palm, which
+ * produced a visible outward-facing wave instead of scratching.
+ * This source rig's RIGHT-hand knuckle cross is already palm-facing (+X),
+ * unlike the LEFT-hand knuckle cross, which describes the back (+X).
+ * Reflection changes the cross-product parity as well; account for BOTH
+ * handedness and anatomical side before aiming a wrist.
  */
 export function tettelPhysicalPalmNormal(
   wrist:Vector3,index:Vector3,pinky:Vector3,middle:Vector3,
-  mirroredRig:boolean,
+  mirroredRig:boolean,side:1|-1=1,
 ):Vector3{
-  const cross=Vector3.Cross(index.subtract(pinky),middle.subtract(wrist));
-  return mirroredRig?cross.scale(-1):cross;
+  const knuckleCross=Vector3.Cross(index.subtract(pinky),middle.subtract(wrist));
+  const anatomicalSign=side===1?-1:1;
+  return knuckleCross.scale(anatomicalSign*(mirroredRig?-1:1));
 }
 export function tettelPalmTwistRadians(
   fingerForward:Vector3,palmNormal:Vector3,targetNormal:Vector3,
@@ -175,7 +229,8 @@ export function createTettelArmPose(
 ):TettelArmPose|null{
   const left=findArm(nodes,"Left"),right=findArm(nodes,"Right");
   if(!left||!right)return null;
-  const head=nodes.find(node=>node.name==="mixamorig:Head");
+  const head=nodes.find(node=>node.name==="mixamorig:Head")??null;
+  const neck=nodes.find(node=>node.name==="mixamorig:Neck")??null;
   const orientPalm=(arm:Arm,targetNormal:Vector3,blend:number,
     desiredFingertipDirection?:Vector3)=>{
     const index=arm.fingerRoots.find(n=>n.name.endsWith("Index1"));
@@ -201,7 +256,7 @@ export function createTettelArmPose(
     const wrist=point(arm.hand),forwardWorld=point(middle).subtract(wrist);
     const rigWorld=rigOrigin.computeWorldMatrix(true);
     const palmWorld=tettelPhysicalPalmNormal(wrist,point(index),point(pinky),
-      point(middle),rigWorld.determinant()<0);
+      point(middle),rigWorld.determinant()<0,arm.side);
     const forwardLocal=Vector3.TransformNormal(forwardWorld,parentInverse);
     const palmLocal=Vector3.TransformNormal(palmWorld,parentInverse);
     const targetLocal=Vector3.TransformNormal(targetNormal,parentInverse);
@@ -247,12 +302,8 @@ export function createTettelArmPose(
       const fidget=clamp(input.fidgetWeight,0,1);
       // The sampled authored animation remains the starting point each frame.
       // No extra animation group ever owns these joint transforms.
-      if(head?.rotationQuaternion){
-        const rotation=Quaternion.RotationYawPitchRoll(
-          clamp(input.headYaw,-.38,.38),clamp(input.headNod+input.headPitch,-.21,.21),0);
-        head.rotationQuaternion=head.rotationQuaternion.multiply(rotation).normalize();
-        head.computeWorldMatrix(true);
-      }
+      applyTettelHeadLook(neck,head,rigOrigin,
+        input.headYaw,tettelHeadPitchRadians(input.headNod,input.headPitch));
       if(carry>.001){
         if(input.carryStyle==="one-hand"){
           const error=aim(right,TETTEL_SMALL_ITEM_GRIP,carry);
@@ -296,7 +347,7 @@ export function createTettelArmPose(
         aimBone(left.hand,fingertips,scratch*.82);
         orientPalm(left,Vector3.TransformNormal(new Vector3(-1,0,0),
           rigOrigin.computeWorldMatrix(true)),scratch*.93);
-        curlFingers(left,.13*scratch);
+        curlFingers(left,.17*scratch);
         return error;
       }
       if(apron>.001){

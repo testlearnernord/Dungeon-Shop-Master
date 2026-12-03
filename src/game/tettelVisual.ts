@@ -107,12 +107,12 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
     const attentionAllowed=(phase==="idle"||phase==="cashier")&&
       carryStyle==="none";
     const intendedLook=attentionAllowed&&Number.isFinite(nearbyLookYaw)?
-      Math.max(-.34,Math.min(.34,nearbyLookYaw)):0;
+      Math.max(-.52,Math.min(.52,nearbyLookYaw)):0;
     const intendedPitch=attentionAllowed&&Number.isFinite(nearbyLookPitch)?
-      Math.max(-.17,Math.min(.17,nearbyLookPitch)):0;
+      Math.max(-.22,Math.min(.22,nearbyLookPitch)):0;
     // A readable glance without a snap on target changes.
-    nearbyLookBlend+=(intendedLook-nearbyLookBlend)*Math.min(1,dt*4.4);
-    nearbyPitchBlend+=(intendedPitch-nearbyPitchBlend)*Math.min(1,dt*4.4);
+    nearbyLookBlend+=(intendedLook-nearbyLookBlend)*Math.min(1,dt*5.2);
+    nearbyPitchBlend+=(intendedPitch-nearbyPitchBlend)*Math.min(1,dt*5.2);
     const cashier=phase==="cashier"&&carryStyle==="none"
       ?sampleTettelCashierGesture(cashierServiceAgeSeconds)
       :sampleTettelCashierGesture(Infinity);

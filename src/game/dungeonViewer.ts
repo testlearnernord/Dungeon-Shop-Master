@@ -1385,7 +1385,7 @@ export class DungeonViewer {
         level.textContent=String(hero.level);
         button.append(renderHeroPortrait(hero),level);
         if(hero.traits.length)button.append(renderHeroTraitStrip(hero.traits,true));
-        button.addEventListener("click",()=>this.focusStripHero(hero.id));
+        button.addEventListener("click",event=>this.focusStripHero(hero.id,event.detail>0));
         button.addEventListener("pointerenter",e=>hoverHeroId(hero.id,e.clientX,e.clientY));
         button.addEventListener("pointerleave",hideHeroHover);
         return button;
@@ -1427,7 +1427,7 @@ export class DungeonViewer {
     }
   }
 
-  private focusStripHero(id:string):void{
+  private focusStripHero(id:string,pointer:boolean):void{
     if(!this.active||this.liveFloor===null)return;
     const view=selectLiveFloorSpectatorFrame(this.store.state,this.liveFloor);
     if(!view?.heroes.some(h=>h.id===id))return;
@@ -1445,9 +1445,9 @@ export class DungeonViewer {
       this.leaveLiveCombat();this.paintFloor(view);
     }
     this.selectFloorHero(id);
-    // Return focus to the observation controls, just like Whole floor,
-    // so TAB cycles the same selected hero rather than an unrelated button.
-    this.canvas.focus({preventScroll:true});
+    // Pointer selection returns to observation shortcuts; keyboard
+    // activation keeps native toolbar Tab / Shift+Tab navigation.
+    if(pointer)this.canvas.focus({preventScroll:true});
   }
 
   /** The fight picker and camera only read committed 60Hz encounters.
@@ -1674,6 +1674,9 @@ export class DungeonViewer {
   }
 
   private leaveLiveCombat(backToDungeon=true):void {
+    if(this.stripInspectedHero){
+      closeInspectedHero(this.stripInspectedHero);this.stripInspectedHero=null;
+    }
     if(backToDungeon&&this.liveArena.isActive)
       this.fightSoundtrackChanged(false,false);
     this.liveArena.dispose();

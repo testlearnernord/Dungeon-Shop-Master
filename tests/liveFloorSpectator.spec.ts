@@ -231,18 +231,32 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   const stripFocus=await mapFocus();
   expect(stripFocus.target.x).toBeCloseTo(third.x,2);
   expect(stripFocus.target.z).toBeCloseTo(third.z,2);
-  await wholeFloor.click();
+  // The selected last hero must cycle directly to Whole floor, then the
+  // first hero. Do not reset the selection before testing the transition.
+  await page.keyboard.press("Tab");
+  await expect(floorProfile).toBeHidden();
+  await expect(strip.locator('button[aria-pressed="true"]')).toHaveCount(0);
   await page.keyboard.press("Tab");
   await expect(floorProfile).toBeVisible();
   await expect(globalCard).toBeHidden();
-  const tabSelected=await floorCard.getAttribute("data-hero-id");
-  expect(ids.slice(0,3)).toContain(tabSelected);
-  await expect(strip.locator('button[data-hero-id="'+tabSelected+'"]')).toHaveAttribute("aria-pressed","true");
-  await strip.locator('button[data-hero-id="'+tabSelected+'"]').click();
-  await expect(floorCard).toHaveAttribute("data-hero-id",tabSelected!);
+  await expect(floorCard).toHaveAttribute("data-hero-id",ids[0]);
+  await expect(strip.locator('button[data-hero-id="'+ids[0]+'"]')).toHaveAttribute("aria-pressed","true");
   await expect(floorCard).toContainText("visible monsters");
-  await expect(globalCard).toBeHidden();
+  // Native keyboard activation must not trap focus on the canvas.
+  await portrait.focus();
+  await page.keyboard.press("Enter");
+  await expect(portrait).toBeFocused();
+  await expect(floorCard).toHaveAttribute("data-hero-id",ids[2]);
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("#renderCanvas")).not.toBeFocused();
+  await expect(portrait).not.toBeFocused();
+  // Return to the original map-pick setup (camera centered on the solo
+  // hero), and allow the actual Babylon projection to render before
+  // sampling the token's screen coordinates.
+  await portrait.click();
   await wholeFloor.click();
+  await page.evaluate(()=>new Promise<void>(resolve=>
+    requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   const cameraBefore=await mapFocus();
   const heroPoint=await page.evaluate(async(heroId:string)=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts")).liveFloorHeroClickPoint(heroId),ids[2]);
