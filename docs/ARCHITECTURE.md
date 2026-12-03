@@ -204,3 +204,6 @@ The existing 50-tick movement scheduler must not treat a completed exploration r
 ## Canonical hero traits (v55)
 
 `traitCatalog.ts` defines TraitId, generation and truthful metadata. `adventurers.ts` saves one readonly array, validated by `campaignSave.ts`; no category-object adapter. Ordinary threat, floor, resupply and party decisions consume membership of actual IDs. The shadow scorer uses the same IDs without activation. The shared `heroCard.ts` strip, LIVE portrait buttons and physical roster board use one public sprite path per ID. Ordinary replays capture trait arrays at entry; absent facts remain unknown. See [Hero Traits](HERO_TRAITS.md).
+
+### Bounded dungeon evasion episodes (#475)
+The existing committed threat memory retains up to 24 adjacent movement cells and accumulated revisit stalls (including short remembered-threat avoidance without refreshing the last sighting). Fresh connected cover or a known home exit still outrank confrontation; after the existing personality-dependent retry allowance, repeatedly visited apparent cover is no longer treated as unlimited escape progress. Ordinary safe movement, real collision/encounter arbitration, party negotiation and strict save fields remain unchanged. The reported Floor 3 campaign itself still needs owner reproduction/acceptance.

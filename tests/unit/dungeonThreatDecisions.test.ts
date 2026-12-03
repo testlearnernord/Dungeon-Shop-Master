@@ -6,7 +6,7 @@ import {generateExpeditionLayout,dungeonNeighbors}
 import {emptySpatialDungeonWorld,advanceSpatialDungeonPartyStep}
   from "../../src/game/spatialDungeonExploration.ts";
 import {advanceDungeonMonsterWorld} from "../../src/game/dungeonMonsterWorld.ts";
-import {chooseDungeonThreatReaction,canSoloChallengeVisiblePack,canGroupChallengeVisiblePacks,chooseRememberedThreatReaction,recentDungeonThreat,recordDungeonThreatObservation,THREAT_MEMORY_TICKS}
+import {chooseDungeonThreatReaction,canSoloChallengeVisiblePack,canGroupChallengeVisiblePacks,chooseRememberedThreatReaction,recentDungeonThreat,recordDungeonThreatObservation,recordRememberedDungeonEvasion,THREAT_MEMORY_TICKS}
   from "../../src/game/dungeonThreatDecisions.ts";
 import {observedGhoulPackSize} from "../../src/game/ghoulPack.ts";
 import {selectKnownResourceSite} from "../../src/game/dungeonDecisions.ts";
@@ -426,4 +426,62 @@ test("healthy first-floor novices can cooperate against one Ghoul without fake g
   assert(canGroupChallengeVisiblePacks([tank,healer],layout,[monster]));
   assert(!canGroupChallengeVisiblePacks([tank,{...healer,health:1}],layout,[monster]));
   assert(canSoloChallengeVisiblePack({...tank,traits:["generous","quiet","reckless"] as const},layout,monster));
+});
+
+test("room-scale repeated evasion retains accumulated stalls through novel and briefly unseen steps",()=>{
+  const points=Array.from({length:10},(_,i)=>({x:i+1,z:2}));
+  const {map,pursuer}=corridorFixture(points,points[0],points[9]);
+  let memory:ReturnType<typeof recordDungeonThreatObservation>|undefined;
+  let from=points[0],tick=0;
+  for(const to of [...points.slice(1,9),...points.slice(0,8).reverse()]){
+    tick+=50;
+    memory=recordDungeonThreatObservation(map,memory,pursuer,tick,from,to,{
+      action:"BREAKING_LOS",monsterId:pursuer.id,step:to,
+    });
+    from=to;
+  }
+  assert(memory?.evasion);
+  assert.equal(memory.evasion.stalledSteps,8);
+  assert(memory.evasion.recentCells.length>8);
+  const seenTick=memory.seenTick;
+  const remembered=recordRememberedDungeonEvasion(map,memory,from,points[1]);
+  assert.equal(remembered.seenTick,seenTick);
+  assert.equal(remembered.evasion?.stalledSteps,9);
+  memory=recordDungeonThreatObservation(map,remembered,pursuer,tick+100,points[1],points[2],{
+    action:"BREAKING_LOS",monsterId:pursuer.id,step:points[2],
+  });
+  assert.equal(memory.evasion?.stalledSteps,10);
+});
+
+test("repeatedly reacquired cover in a previously traversed corridor cannot outrank fresh escape forever",()=>{
+  const points=Array.from({length:8},(_,i)=>({x:i+1,z:2}));
+  const {map,weak,pursuer,observed}=corridorFixture(points,points[4],points[0]);
+  const memory={monsterId:pursuer.id,x:pursuer.x,z:pursuer.z,seenTick:500,
+    evasion:{recentCells:points.map(p=>p.z*map.width+p.x),stalledSteps:12}};
+  const reaction=chooseDungeonThreatReaction(map,observed,[weak],[weak],false,false,memory);
+  assert.equal(reaction?.action,"CORNERED");
+  assert.deepEqual(reaction?.step,points[3]);
+  // New real cover through the same revisited first edge is still allowed.
+  const fresh={x:9,z:2};
+  const expanded=corridorFixture([...points,fresh],points[4],points[0]);
+  const escape=chooseDungeonThreatReaction(expanded.map,expanded.observed,[weak],[weak],false,false,memory);
+  assert(escape?.action==="BREAKING_LOS"||escape?.action==="DESPERATE_ESCAPE");
+  assert.deepEqual(escape.step,points[5]);
+});
+
+test("exhausted evasion can cross a recent exposed cell to genuinely fresh distant cover",()=>{
+  // The only safe destination is around the bend, more than six steps
+  // away. The route initially approaches a pursuer and must reuse a tile.
+  const points=[{x:1,z:2},{x:2,z:2},{x:3,z:2},{x:4,z:2},
+    {x:4,z:3},{x:4,z:4},{x:4,z:5},{x:4,z:6},{x:4,z:7},{x:4,z:8},{x:4,z:9}];
+  const {map,weak,pursuer,observed}=corridorFixture(points,points[3],points[1]);
+  // Use only actual reachable, known tiles; all former cover is visited
+  // except the distant end of the connected branch.
+  const index=(p:{x:number;z:number})=>p.z*map.width+p.x;
+  const memory={monsterId:pursuer.id,x:pursuer.x,z:pursuer.z,seenTick:500,
+    evasion:{recentCells:points.slice(0,-1).map(index),stalledSteps:12}};
+  const reaction=chooseDungeonThreatReaction(map,observed,[weak],[weak],false,false,memory);
+  assert.equal(reaction?.action,"DESPERATE_ESCAPE");
+  assert.deepEqual(reaction?.step,points[4]);
+  assert.equal(reaction?.breakoutTarget,index(points.at(-1)!));
 });

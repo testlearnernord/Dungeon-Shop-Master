@@ -6,7 +6,7 @@ import type {GameState,WorldEvent} from "./gameState.ts";
 import {dungeonWorldAt,setDungeonWorld} from "./dungeonWorldState.ts";
 import {advanceDungeonMonsterWorld} from "./dungeonMonsterWorld.ts";
 import {chooseDungeonThreatReaction,chooseRememberedThreatReaction,recentDungeonThreat,
-  recordDungeonThreatObservation,forgetDungeonEvasion,type DungeonThreatMemory,type DungeonThreatAction}
+  recordDungeonThreatObservation,recordRememberedDungeonEvasion,forgetDungeonEvasion,type DungeonThreatMemory,type DungeonThreatAction}
   from "./dungeonThreatDecisions.ts";
 import type {AdventurerState} from "./adventurers.ts";
 import {generateAdventurer,useHealingSupplies} from "./adventurers.ts";
@@ -802,9 +802,12 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const agreed=readyGroup.length>1
       ?negotiatePartyFloorDecisions(result.ticks.map(t=>t.adventurer),
         independent,sharedRouteExhausted):independent;
+    const committedPosition=result.world.heroes.find(p=>p.heroId===hero.id)??known;
     const committedMemory=seen&&threat?recordDungeonThreatObservation(layout,oldMemory,
-      seen,tick,known,result.world.heroes.find(p=>p.heroId===hero.id)??known,
-      result.pendingCombat?null:threat):memory?forgetDungeonEvasion(memory):undefined;
+      seen,tick,known,committedPosition,result.pendingCombat?null:threat):
+      memory?remembered&&remembered.action!=="SEEKING_SUPPORT"&&!result.pendingCombat
+        ?recordRememberedDungeonEvasion(layout,memory,known,committedPosition)
+        :forgetDungeonEvasion(memory):undefined;
     for(const individual of result.ticks){
       const id=individual.adventurer.id;
       arrivalsByHero.set(id,individual.replay);

@@ -22,7 +22,7 @@ export interface DungeonThreatReaction {
   readonly breakoutTarget?:number;
 }
 
-export const EVASION_HISTORY_LIMIT=8;
+export const EVASION_HISTORY_LIMIT=24;
 export const EVASION_STALL_LIMIT=12;
 export interface DungeonEvasionMemory {
   readonly recentCells:readonly number[];
@@ -49,7 +49,7 @@ interface EvasionRoute {
 function chooseEvasionStep(
   layout:DungeonLayout,at:DungeonPoint,known:readonly number[],
   visible:readonly DungeonMonsterState[],home:DungeonPoint|null,
-  options:{relaxed?:boolean;avoidFirst?:ReadonlySet<number>;exit?:DungeonPoint}={},
+  options:{relaxed?:boolean;avoidFirst?:ReadonlySet<number>;avoidDestination?:ReadonlySet<number>;exit?:DungeonPoint}={},
 ):EvasionRoute|null{
   const blocked=new Set(visible.map(m=>cell(layout,m)));
   const allowed=new Set([...known,...dungeonCurrentSight(layout,at),
@@ -76,8 +76,9 @@ function chooseEvasionStep(
       if(current.depth===0&&options.avoidFirst?.has(id)&&exposed!==0&&!exit)continue;
       seen.add(id);
       const first=current.first??point,depth=current.depth+1;
-      if(exposed===0||exit)return {first,destination:point,cover:exposed===0};
-      if(!options.relaxed&&(exposed<initialExposure||exposed===initialExposure&&gap>initialDistance)){
+      const freshDestination=!options.avoidDestination?.has(id);
+      if(exit||exposed===0&&freshDestination)return {first,destination:point,cover:exposed===0};
+      if(!options.relaxed&&freshDestination&&(exposed<initialExposure||exposed===initialExposure&&gap>initialDistance)){
         // Prefer a shorter actual route at equal safety. Stable BFS order
         // breaks ties, with the known entrance step first when applicable.
         if(!best||exposed<best.exposure||exposed===best.exposure&&
@@ -281,31 +282,38 @@ function chooseThreatEvasion(
   const past=memory?.evasion,threshold=evasionThreshold(group);
   if(!past||past.stalledSteps<threshold)return react(ordinary);
   const recent=new Set(past.recentCells);
-  // Any connected ordinary route to cover outranks desperation, even
-  // when its first edge revisits a cell or the cover is several tiles away.
-  if(ordinary?.cover)return react(ordinary);
+  // A genuinely new reachable cover destination always outranks combat,
+  // even when its first edge revisits a cell. Repeated apparent cover is
+  // not proof of escape from a moving pack after the retry budget expires.
+  const exhausted=past.stalledSteps>=threshold+2;
+  const avoidDestination=exhausted?recent:undefined;
+  const freshCover=exhausted
+    ?chooseEvasionStep(layout,at,known,contacts,home,{avoidDestination,exit})
+    :ordinary;
+  if(freshCover?.cover||freshCover&&exit&&same(freshCover.destination,exit))return react(freshCover);
 
   if(past.breakoutTarget!==undefined){
     const target={x:past.breakoutTarget%layout.width,z:Math.floor(past.breakoutTarget/layout.width)};
     const blocked=new Set(contacts.map(m=>cell(layout,m)));
     const stillUseful=!!exit&&same(target,exit)||
       contacts.every(m=>!hasDungeonLineOfSight(layout,target,m,MONSTER_SIGHT_RADIUS));
-    if(stillUseful&&!blocked.has(past.breakoutTarget)){
+    if(stillUseful&&!blocked.has(past.breakoutTarget)&&
+       (!avoidDestination?.has(past.breakoutTarget)||!!exit&&same(target,exit))){
       const step=chooseKnownRouteStep(layout,{...at,visited:observed},target,blocked);
       if(step)return {action:"DESPERATE_ESCAPE",monsterId:monster.id,step,
         breakoutTarget:past.breakoutTarget};
     }
   }
 
-  if(ordinary&&!recent.has(cell(layout,ordinary.first)))return react(ordinary);
-  const alternative=chooseEvasionStep(layout,at,known,contacts,home,{avoidFirst:recent});
+  if(ordinary&&!recent.has(cell(layout,ordinary.first))&&
+     !avoidDestination?.has(cell(layout,ordinary.destination)))return react(ordinary);
+  const alternative=chooseEvasionStep(layout,at,known,contacts,home,{avoidFirst:recent,avoidDestination,exit});
   if(alternative)return react(alternative);
   // Permit a temporarily worse position only on a connected route to
   // real cover or the known home exit. A finite retry allowance permits
   // newly opened routes through recent cells without endless reversals.
-  const risky=chooseEvasionStep(layout,at,known,contacts,home,{relaxed:true,avoidFirst:recent,exit})??
-    (past.stalledSteps<threshold+2?
-      chooseEvasionStep(layout,at,known,contacts,home,{relaxed:true,exit}):null);
+  const risky=chooseEvasionStep(layout,at,known,contacts,home,{relaxed:true,avoidFirst:recent,avoidDestination,exit})??
+    chooseEvasionStep(layout,at,known,contacts,home,{relaxed:true,avoidDestination,exit});
   if(risky)return {action:"DESPERATE_ESCAPE",monsterId:monster.id,step:risky.first,
     breakoutTarget:cell(layout,risky.destination)};
 
@@ -404,7 +412,8 @@ export interface DungeonThreatMemory extends DungeonPoint {
 
 /** Only the world scheduler records committed movement, never the viewer.
  * A new cell counts as progress; waiting/revisiting a recent cell does not.
- * Loss of contact, support, or combat ends this local evasion episode. */
+ * Genuine disengagement, support, or combat ends this local episode;
+ * a brief remembered-threat avoidance step retains the same history. */
 export function recordDungeonThreatObservation(
   layout:DungeonLayout,previous:DungeonThreatMemory|undefined,
   observed:DungeonMonsterState,tick:number,from:DungeonPoint,to:DungeonPoint,
@@ -414,19 +423,30 @@ export function recordDungeonThreatObservation(
   if(!reaction||!["ESCAPING","BREAKING_LOS","TRAPPED","DESPERATE_ESCAPE","CORNERED"].includes(reaction.action))
     return memory;
   const start=cell(layout,from),end=cell(layout,to);
-  const prior=previous?.seenTick===tick-DUNGEON_STEP_INTERVAL_TICKS&&
+  const prior=previous&&tick>=previous.seenTick&&tick-previous.seenTick<THREAT_MEMORY_TICKS&&
     previous.evasion?.recentCells.at(-1)===start?previous.evasion:undefined;
+  return {...memory,evasion:committedEvasionStep(prior,start,end,
+    reaction.action==="DESPERATE_ESCAPE"?reaction.breakoutTarget:undefined)};
+}
+
+function committedEvasionStep(prior:DungeonEvasionMemory|undefined,start:number,end:number,
+  breakoutTarget?:number):DungeonEvasionMemory{
   const history=prior?.recentCells??[start];
-  const repeated=history.includes(end);
-  const escalated=reaction.action==="DESPERATE_ESCAPE"||reaction.action==="CORNERED";
-  const stalledSteps=repeated?Math.min(EVASION_STALL_LIMIT,(prior?.stalledSteps??0)+1):
-    escalated?prior?.stalledSteps??0:0;
-  return {...memory,evasion:{
-    recentCells:(start===end?history:[...history,end]).slice(-EVASION_HISTORY_LIMIT),
-    stalledSteps,
-    ...(reaction.action==="DESPERATE_ESCAPE"&&reaction.breakoutTarget!==undefined?
-      {breakoutTarget:reaction.breakoutTarget}:{}),
-  }};
+  // Novel tiles are not proof of escape while the same danger episode
+  // continues. Retain the accumulated revisits until real disengagement.
+  const stalledSteps=Math.min(EVASION_STALL_LIMIT,(prior?.stalledSteps??0)+Number(history.includes(end)));
+  return {recentCells:(start===end?history:[...history,end]).slice(-EVASION_HISTORY_LIMIT),
+    stalledSteps,...(breakoutTarget!==undefined?{breakoutTarget}:{})};
+}
+
+/** Brief loss of sight is not fresh progress if the existing remembered
+ * threat still controls the walk. Never refresh the last observed pack
+ * coordinates or seenTick from an unseen monster. */
+export function recordRememberedDungeonEvasion(layout:DungeonLayout,memory:DungeonThreatMemory,
+  from:DungeonPoint,to:DungeonPoint):DungeonThreatMemory{
+  const start=cell(layout,from),end=cell(layout,to);
+  if(!memory.evasion||memory.evasion.recentCells.at(-1)!==start)return forgetDungeonEvasion(memory);
+  return {...memory,evasion:committedEvasionStep(memory.evasion,start,end)};
 }
 
 export function forgetDungeonEvasion(memory:DungeonThreatMemory):DungeonThreatMemory{
