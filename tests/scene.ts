@@ -1819,8 +1819,7 @@ export function physicalAdventurerBoardTexture():string|null{
 }
 
 /** Inspect the actual transient receipt texture, not a second renderer. */
-export function inspectFloatingRewards(){
-  const scene=currentTestScene();
+export function inspectFloatingRewards(scene=currentTestScene()){
   if(!scene)return [];
   return scene.meshes.filter(mesh=>mesh.metadata?.kind==="world-reward").flatMap(mesh=>{
     const mat=mesh.material;

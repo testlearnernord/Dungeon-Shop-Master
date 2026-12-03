@@ -7,7 +7,7 @@ import {createFloatingRewardFeedback} from "./floatingRewardFeedback.ts";
 import {projectShopRewards} from "./shopRewardProjection.ts";
 
 export function setupShopRewardFeedback(scene:Scene,camera:UniversalCamera,store:GameStore,
-  sfx:GameSfx,canPresent:()=>boolean){
+  sfx:Pick<GameSfx,"play">,canPresent:()=>boolean){
   const feedback=createFloatingRewardFeedback(scene);
   const unsubscribe=store.subscribeCommitted((before,after,source)=>{
     if(source==="restore"){feedback.clear();return;}

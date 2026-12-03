@@ -5,6 +5,11 @@ import { createGameState } from "../src/game/gameState.ts";
 import { setupCashierHud } from "../src/cashierHud.ts";
 import {counterDockPoint,replaceShelfPlacement} from "../src/game/shopLayout.ts";
 import {createEmptyShelfSlots} from "../src/game/economy.ts";
+import {setupShopRewardFeedback} from "../src/game/shopRewardFeedback.ts";
+import {inspectFloatingRewards} from "./scene.ts";
+
+let receiptFeedback:ReturnType<typeof inspectFloatingRewards>=[];
+export function inspectCashierReward(){return receiptFeedback.find(r=>r.label.endsWith("PAID AT REGISTER"));}
 
 /** Standalone test-only register: authoritative payment, no game-save edits. */
 let harness:{store:GameStore;heroId:string;heroIds:readonly string[];
@@ -12,7 +17,7 @@ let harness:{store:GameStore;heroId:string;heroIds:readonly string[];
   open:()=>string;close:()=>void}|null=null;
 
 export function openCashierHarness(side:"staff"|"customer"="staff",
-  customerCount:1|2=1) {
+  customerCount:1|2=1,probeRewards=false) {
   const scene=Engine.LastCreatedScene!;
   const camera=scene.activeCamera as UniversalCamera;
   const canvas=document.querySelector<HTMLCanvasElement>("#renderCanvas")!;
@@ -42,6 +47,16 @@ export function openCashierHarness(side:"staff"|"customer"="staff",
         slotId:index===0?"shelf-1-slot-2":"shelf-1-slot-3",
         quantity:3,subtotal:12}],
     }))});
+  receiptFeedback=[];
+  if(probeRewards){
+    // This standalone fixture has its own real GameStore. Connect the
+    // production reward subscription to that same store, not the unrelated
+    // booted campaign. Snapshot synchronously before the transient expires.
+    setupShopRewardFeedback(scene,camera,store,{play:()=>{}},()=>true);
+    store.subscribeCommitted((_before,_after,source)=>{
+      if(source==="checkout")receiptFeedback=inspectFloatingRewards(scene);
+    });
+  }
   // The real cashier refuses transactions from the customer side.
   const dock=counterDockPoint(store.state.shopLayout,side);
   camera.position.x=dock.x;camera.position.z=dock.z;

@@ -12,7 +12,7 @@ const LIFETIME=2800,MAX_BUBBLES=8;
 interface Bubble{
   mesh:Mesh;material:StandardMaterial;texture:DynamicTexture;
   anchor:Vector3;started:number;alive:boolean;
-  height:number;lift:number;
+  height:number;
 }
 /** Reusable world-space receipt/loot renderer. No simulation, picks, camera
  * control, save fields or timers. Only actual committed tokens are passed in. */
@@ -31,15 +31,28 @@ export function createFloatingRewardFeedback(scene:Scene){
     const now=performance.now();
     for(let i=bubbles.length-1;i>=0;i--){
       const b=bubbles[i];
-      const age=(now-b.started)/LIFETIME;
-      if(age>=1){retire(b);continue;}
+      if(now-b.started>=LIFETIME)retire(b);
+    }
+    // Repack only the bounded active set, oldest first. Expired positions
+    // are immediately reusable and the actual animated heights determine
+    // separation, so differing receipt ages cannot eat the gap.
+    for(let i=0;i<bubbles.length;i++){
+      const b=bubbles[i];
+      const age=Math.max(0,(now-b.started)/LIFETIME);
       b.material.alpha=Math.min(1,(1-age)*4);
       // A distant dungeon overview must remain readable; a near shop
       // receipt should not become a screen-covering slab.
       const distance=scene.activeCamera?Vector3.Distance(scene.activeCamera.position,b.anchor):10;
       const scale=Math.max(1,Math.min(3.2,distance/22));
       b.mesh.scaling.setAll(scale);
-      b.mesh.position.y=b.anchor.y+b.lift*scale+(reduced?0:age*.65);
+      let y=b.anchor.y+(reduced?0:age*.65);
+      for(let j=0;j<i;j++){
+        const other=bubbles[j];
+        if(Vector3.DistanceSquared(other.anchor,b.anchor)>=.09)continue;
+        const clearance=(other.height*other.mesh.scaling.y+b.height*scale)*.5+.09;
+        y=Math.max(y,other.mesh.position.y+clearance);
+      }
+      b.mesh.position.y=y;
     }
   });
   return {show(anchor:Vector3,label:string,tokens:readonly RewardToken[]){
@@ -52,11 +65,6 @@ export function createFloatingRewardFeedback(scene:Scene){
     const width=Math.max(270,columns*cellWidth+16),height=header+rows*rowHeight+8;
     const worldWidth=Math.max(1.05,columns*.56);
     const worldHeight=worldWidth*height/width;
-    // Keep distinct receipts at the same anchor separated without
-    // combining ownership or moving unrelated nearby heroes/shelves.
-    let lift=0;
-    for(const other of bubbles)if(Vector3.DistanceSquared(other.anchor,anchor)<.09)
-      lift=Math.max(lift,other.lift+(other.height+worldHeight)*.5+.09);
     const texture=new DynamicTexture(id+"-texture",{width,height},scene,false);
     texture.hasAlpha=true;
     const mesh=MeshBuilder.CreatePlane(id,{width:worldWidth,height:worldHeight},scene);
@@ -68,8 +76,7 @@ export function createFloatingRewardFeedback(scene:Scene){
     material.disableLighting=true;material.emissiveColor=Color3.White();
     material.specularColor=Color3.Black();material.backFaceCulling=false;mesh.material=material;
     const bubble:Bubble={mesh,material,texture,anchor:anchor.clone(),started:performance.now(),
-      alive:true,height:worldHeight,lift};
-    mesh.position.y+=lift;
+      alive:true,height:worldHeight};
     bubbles.push(bubble);
     const paint=()=>{
       if(!bubble.alive)return;

@@ -19,6 +19,8 @@ export interface TettelArmInput {
   receivePinch:number;
   scratchWeight:number;
   scratchStroke:number;
+  apronWeight:number;
+  fidgetWeight:number;
   headYaw:number;
   headNod:number;
 }
@@ -109,8 +111,39 @@ export const TETTEL_PAYMENT_OFFER=new Vector3(.155,.60,.27);
  * Keep the wrist ~.138 outside the mesh and direct the fingertips toward
  * a point ~.038 outside the hair; the hand is not an IK collision proxy.
  */
-export const TETTEL_SCRATCH_WRIST_OFFSET=new Vector3(.235,.040,.006);
-export const TETTEL_SCRATCH_FINGERTIP_OFFSET=new Vector3(.135,.045,.009);
+export const TETTEL_SCRATCH_WRIST_OFFSET=new Vector3(.240,-.025,.018);
+export const TETTEL_SCRATCH_FINGERTIP_OFFSET=new Vector3(.145,.080,.020);
+/** The apron is near the belt line, below the head and outside the chest.
+ * Use only a partial single-arm pose: this is an idle character beat, not
+ * another work service or a physically attached cloth simulation. */
+export const TETTEL_APRON_TUG_TARGET=new Vector3(-.13,.46,.15);
+/** Signed twist around the real wrist-to-knuckles axis. Derive the palm
+ * normal from Index/Pinky knuckle positions, not hand local +Y (which is
+ * finger-forward in this Mixamo rig). Both vectors must be in the same
+ * parent-local coordinate space, including reflected glTF ancestry. */
+/** Cross products reverse their handedness through Babylon's reflected
+ * glTF conversion parent. Undo that parity flip before comparing the real
+ * palm (not just a geometric normal from mirrored positions) to the scalp.
+ */
+export function tettelPhysicalPalmNormal(
+  wrist:Vector3,index:Vector3,pinky:Vector3,middle:Vector3,
+  mirroredRig:boolean,
+):Vector3{
+  const cross=Vector3.Cross(index.subtract(pinky),middle.subtract(wrist));
+  return mirroredRig?cross.scale(-1):cross;
+}
+export function tettelPalmTwistRadians(
+  fingerForward:Vector3,palmNormal:Vector3,targetNormal:Vector3,
+):number{
+  if(fingerForward.lengthSquared()<1e-8)return 0;
+  const forward=fingerForward.normalizeToNew();
+  const project=(v:Vector3)=>v.subtract(forward.scale(Vector3.Dot(v,forward)));
+  const current=project(palmNormal),target=project(targetNormal);
+  if(current.lengthSquared()<1e-8||target.lengthSquared()<1e-8)return 0;
+  current.normalize();target.normalize();
+  return Math.atan2(Vector3.Dot(Vector3.Cross(current,target),forward),
+    Vector3.Dot(current,target));
+}
 /** Rig-local outward displacement, transformed through the full mirrored
  * Armature matrix just like the carrying grips. Each target follows the
  * actual animated Head joint, not the static body origin. */
@@ -142,6 +175,31 @@ export function createTettelArmPose(
   const left=findArm(nodes,"Left"),right=findArm(nodes,"Right");
   if(!left||!right)return null;
   const head=nodes.find(node=>node.name==="mixamorig:Head");
+  const scratchPalmFacing=(blend:number)=>{
+    const index=left.fingerRoots.find(n=>n.name.endsWith("Index1"));
+    const pinky=left.fingerRoots.find(n=>n.name.endsWith("Pinky1"));
+    const middle=left.fingerRoots.find(n=>n.name.endsWith("Middle1"));
+    const parent=left.hand.parent as TransformNode|null;
+    if(!index||!pinky||!middle||!parent||!left.hand.rotationQuaternion)return 0;
+    const wrist=point(left.hand);
+    const forwardWorld=point(middle).subtract(wrist);
+    const rigWorld=rigOrigin.computeWorldMatrix(true);
+    const palmWorld=tettelPhysicalPalmNormal(wrist,point(index),point(pinky),
+      point(middle),rigWorld.determinant()<0);
+    const inwardWorld=Vector3.TransformNormal(new Vector3(-1,0,0),rigWorld);
+    const inverseParent=parent.computeWorldMatrix(true).clone().invert();
+    const localForward=Vector3.TransformNormal(forwardWorld,inverseParent);
+    const localPalm=Vector3.TransformNormal(palmWorld,inverseParent);
+    const localInward=Vector3.TransformNormal(inwardWorld,inverseParent);
+    const angle=tettelPalmTwistRadians(localForward,localPalm,localInward);
+    const axis=localForward.normalize();
+    // Distribute the visible palm correction into a bounded wrist turn.
+    // The old hand aim alone left an open palm facing the player.
+    const correction=Quaternion.RotationAxis(axis,angle*.93*clamp(blend,0,1));
+    left.hand.rotationQuaternion=correction.multiply(left.hand.rotationQuaternion).normalize();
+    left.hand.computeWorldMatrix(true);
+    return Math.abs(angle);
+  };
   const aim=(arm:Arm,localTarget:Vector3,blend:number)=>{
     if(blend<=.001)return 0;
     // The true Armature origin sits BELOW Babylon's reflected glTF root.
@@ -164,6 +222,8 @@ export function createTettelArmPose(
       const receive=clamp(input.receiveWeight,0,1);
       const offer=clamp(input.offerWeight,0,1);
       const scratch=clamp(input.scratchWeight,0,1);
+      const apron=clamp(input.apronWeight,0,1);
+      const fidget=clamp(input.fidgetWeight,0,1);
       // The sampled authored animation remains the starting point each frame.
       // No extra animation group ever owns these joint transforms.
       if(head?.rotationQuaternion){
@@ -206,12 +266,20 @@ export function createTettelArmPose(
         const localWrist=Vector3.TransformCoordinates(wrist,
           rigWorld.clone().invert());
         const error=aim(left,localWrist,scratch);
-        // Turn the hand itself so fingers point toward the outside of the
-        // hair, rather than punching the whole fist through the head.
+        // Match the source rig's actual finger-forward axis, then roll the
+        // REAL palm plane toward the scalp. Pointing local hand +Y at the
+        // head without resolving palm roll was read as an open-handed wave.
         aimBone(left.hand,fingertips,scratch*.82);
-        curlFingers(left,.09*scratch);
+        scratchPalmFacing(scratch);
+        curlFingers(left,.13*scratch);
         return error;
       }
+      if(apron>.001){
+        const error=aim(right,TETTEL_APRON_TUG_TARGET,apron*.65);
+        curlFingers(right,.11*apron);
+        return error;
+      }
+      if(fidget>.001)curlFingers(right,.12*fidget);
       return 0;
     },
   };
