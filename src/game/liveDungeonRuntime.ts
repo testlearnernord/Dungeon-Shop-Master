@@ -575,13 +575,16 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     // Keep the existing boss rendezvous/gate policy on Floor 9.
     const direction=(member:AdventurerState)=>{
       const plan=plans.get(member.id);
-      return plan?.floor===floor&&(plan.action==="ascend"||plan.action==="descend")
-        ?plan.action:"stay";
+      return plan?.floor===floor?plan.action:undefined;
     };
-    const partyRoster=floor===9?availableRoster:availableRoster.filter(member=>
-      direction(member)===direction(hero));
-    const group=homeward?[hero]:choosePersistentDungeonParty(hero,partyRoster,world,layout,
-      processed,state.dungeonParties??[]);
+    // Missing intentions are not refusals. Check each pair of members
+    // so an undecided third explorer cannot bridge conflicting plans.
+    const compatible=(a:AdventurerState,b:AdventurerState)=>{
+      const first=direction(a),second=direction(b);
+      return floor===9||first===undefined||second===undefined||first===second;
+    };
+    const group=homeward?[hero]:choosePersistentDungeonParty(hero,availableRoster,world,layout,
+      processed,state.dungeonParties??[],compatible);
     const readyGroup=group.filter(eligible);
     if(!readyGroup.length)continue;
     const occupied=new Set(roster.filter(member=>

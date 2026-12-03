@@ -6,7 +6,7 @@ import test from "node:test";
 import { createGameState, advanceDay } from "../../src/game/gameState.ts";
 import { createSave, parseSave } from "../../src/game/campaignSave.ts";
 import { generateExpeditionLayout, dungeonNeighbors, tileAt } from "../../src/game/dungeonLayout.ts";
-import { chooseCoLocatedDungeonParty,chooseBossRendezvous,negotiatePartyFloorDecisions } from "../../src/game/dungeonParties.ts";
+import { chooseCoLocatedDungeonParty,choosePersistentDungeonParty,chooseBossRendezvous,negotiatePartyFloorDecisions } from "../../src/game/dungeonParties.ts";
 import {
   simulateSpatialDungeonPartyDay, type SpatialDungeonWorld,
 } from "../../src/game/spatialDungeonExploration.ts";
@@ -279,4 +279,24 @@ test("unarmed first-floor reckless heroes recognize the need for companions",()=
   const world:SpatialDungeonWorld={resolvedFeatureIds:[],heroes:group.map(h=>({
     heroId:h.id,...layout.entrance,visited:[layout.entrance.z*layout.width+layout.entrance.x]}))};
   assert.equal(chooseCoLocatedDungeonParty(group[0],group,world,layout,new Set()).length,3);
+});
+
+
+test("undecided party members may join but cannot bridge conflicting travel intentions",()=>{
+  const heroes=party(1),layout=generateExpeditionLayout(SEED,1);
+  const {world}=atUnresolvedSite(heroes,"monster");
+  const [uncommitted,descending,staying]=heroes;
+  const intentions=new Map([[descending.id,"descend"],[staying.id,"stay"]]);
+  const compatible=(a:AdventurerState,b:AdventurerState)=>{
+    const x=intentions.get(a.id),y=intentions.get(b.id);
+    return x===undefined||y===undefined||x===y;
+  };
+  const joined=choosePersistentDungeonParty(descending,heroes,world,layout,new Set(),[],compatible);
+  assert.deepEqual(new Set(joined.map(h=>h.id)),new Set([descending.id,uncommitted.id]));
+  const conflicting=[{memberIds:heroes.map(h=>h.id),floor:1 as const,formedDay:1}];
+  const reconsidered=choosePersistentDungeonParty(uncommitted,heroes,world,layout,
+    new Set(),conflicting,compatible);
+  assert.equal(reconsidered.length,2);
+  assert(reconsidered.some(h=>h.id===uncommitted.id));
+  assert(reconsidered.every(a=>reconsidered.every(b=>compatible(a,b))));
 });

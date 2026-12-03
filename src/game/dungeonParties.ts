@@ -66,10 +66,13 @@ export function chooseBossRendezvous(
     step:leader.id.localeCompare(target.peer.id)<0?null:target.step};
 }
 
+type TravelCompatibility=(a:AdventurerState,b:AdventurerState)=>boolean;
+
 export function chooseCoLocatedDungeonParty(
   leader:AdventurerState, roster:readonly AdventurerState[],
   world:SpatialDungeonWorld, layout:DungeonLayout,
   processed:ReadonlySet<string>,
+  compatible:TravelCompatibility=()=>true,
 ):readonly AdventurerState[] {
   const validStatus="exploring";
   if(processed.has(leader.id)||leader.floor!==layout.floor||
@@ -90,7 +93,8 @@ export function chooseCoLocatedDungeonParty(
     const roles=new Set(selected.map(h=>h.role));
     companions.sort((a,b)=>Number(roles.has(a.role))-Number(roles.has(b.role))||
       a.id.localeCompare(b.id));
-    selected.push(companions.shift()!);
+    const candidate=companions.shift()!;
+    if(selected.every(member=>compatible(member,candidate)))selected.push(candidate);
   }
   return selected;
 }
@@ -127,17 +131,18 @@ export function choosePersistentDungeonParty(
   world:SpatialDungeonWorld, layout:DungeonLayout,
   processed:ReadonlySet<string>,
   saved:readonly DungeonPartyState[],
+  compatible:TravelCompatibility=()=>true,
 ):readonly AdventurerState[] {
   const protectedIds=new Set<string>();
   for(const prior of saved){
     const members=availableOldMembers(prior,roster,world,layout,processed);
-    if(!members)continue;
+    if(!members||!members.every(a=>members.every(b=>compatible(a,b))))continue;
     if(members.some(member=>member.id===leader.id))return members;
     for(const member of members)protectedIds.add(member.id);
   }
   return chooseCoLocatedDungeonParty(leader,
     roster.filter(hero=>hero.id===leader.id||!protectedIds.has(hero.id)),
-    world,layout,processed);
+    world,layout,processed,compatible);
 }
 
 /** A committed day may keep companionship across a shared floor transition. */

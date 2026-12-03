@@ -1386,7 +1386,7 @@ test("exhausted party separates when a patient prepared hero can descend and a p
   const tank=base.adventurers.find(h=>h.role==="tank")!;
   const healer=base.adventurers.find(h=>h.role==="healer")!;
   const prepared={...tank,floor:1 as const,status:"exploring" as const,level:1,xp:0,
-    traits:["generous","quiet","stubborn"] as const,equipment:{weapon:"T1 Sword & Shield",armor:null},
+    traits:["generous","quiet","stubborn"] as const,equipment:{weapon:"Iron Sword",armor:null},
     gold:0,inventory:{bread:1,healing:0}};
   const poor={...healer,floor:1 as const,status:"exploring" as const,level:1,xp:0,
     traits:["brave","quiet","stubborn"] as const,equipment:{weapon:null,armor:null},
