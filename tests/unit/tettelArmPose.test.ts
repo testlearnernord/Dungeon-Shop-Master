@@ -57,24 +57,29 @@ test("compact one-hand carrying and wide carrying have non-overlapping grip targ
 
 
 test("Tettel scratch holds the wrist outside the real source scalp geometry",async()=>{
-  const {tettelScratchTargets}=await import("../../src/game/tettelArmPose.ts");
-  // Measured from the owner GLB bind pose. Head-weighted mesh reaches
-  // x=0.145065; the Head joint is near x=.048 in rig coordinates.
+  const {tettelScratchTargets,tettelScratchFrame}=await import(
+    "../../src/game/tettelArmPose.ts");
+  // Source GLB: Head origin, plus outer side/back upper scalp geometry.
   const head=new Vector3(.048,.856,.120);
+  const headRest=Matrix.Translation(head.x,head.y,head.z);
+  const frame=tettelScratchFrame(headRest,Matrix.Identity());
   const shoulder=new Vector3(.135,.799,-.040);
-  const meshSideX=.14506526;
-  const {wrist,fingertips}=tettelScratchTargets(head,Matrix.Identity(),0);
-  assert(wrist.x-meshSideX>.12,"wrist must stay outside the hair and skull");
-  assert(fingertips.x-meshSideX>.025,"fingertips must aim near the outer hair");
-  assert(fingertips.x<wrist.x,"fingers should point toward the scalp");
-  assert(Vector3.Distance(shoulder,wrist)<.375,"wrist goal stays reachable");
-  const high=tettelScratchTargets(head,Matrix.Identity(),.012);
-  assert.equal(high.wrist.x,wrist.x);
+  const {wrist,fingertips}=tettelScratchTargets(headRest,frame,0);
+  assert(wrist.x>.23&&wrist.x<.27,"wrist stays outside the scalp");
+  assert(fingertips.x>.13&&fingertips.x<.18,"fingers approach the rear hair");
+  assert(fingertips.x<wrist.x);
+  assert(wrist.y>.94,"wrist is above the former face-scratch target");
+  assert(fingertips.z<.02,"scratch reaches behind the temple");
+  assert(Vector3.Distance(shoulder,wrist)<.375,"wrist remains reachable");
+  const high=tettelScratchTargets(headRest,frame,.012);
   assert(Math.abs(high.wrist.y-wrist.y-.012)<1e-8);
-  const mirrored=tettelScratchTargets(head,Matrix.Scaling(-1,1,1),0);
-  assert(mirrored.wrist.x<head.x);
-  assert(mirrored.fingertips.x>mirrored.wrist.x,
-    "mirrored fingertips remain inside the outward wrist, not across the face");
+  // A mirrored rest rig must produce a mirrored scalp offset.
+  const mirror=Matrix.Scaling(-1,1,1);
+  const mirroredHead=Matrix.Translation(-head.x,head.y,head.z);
+  const mirroredFrame=tettelScratchFrame(mirroredHead,mirror);
+  const mirrored=tettelScratchTargets(mirroredHead,mirroredFrame,0);
+  assert(Math.abs(mirrored.wrist.x+wrist.x)<1e-6);
+  assert(Math.abs(mirrored.fingertips.x+fingertips.x)<1e-6);
 });
 
 
@@ -96,8 +101,11 @@ test("source left palm is inward, not the outward-facing back of the hand",async
   const goal=inward.subtract(forward.scale(Vector3.Dot(inward,forward))).normalize();
   const actual=normalAfter.subtract(forward.scale(Vector3.Dot(normalAfter,forward))).normalize();
   assert(Vector3.Dot(goal,actual)>.99,"palm must face the scalp after wrist roll");
-  assert(TETTEL_SCRATCH_FINGERTIP_OFFSET.y>TETTEL_SCRATCH_WRIST_OFFSET.y+.09,
-    "fingers must run diagonally along the hair, not punch straight through");
+  assert(TETTEL_SCRATCH_WRIST_OFFSET.y>TETTEL_SCRATCH_FINGERTIP_OFFSET.y,
+    "wrist is raised above the hair while fingers curl down toward it");
+  assert(TETTEL_SCRATCH_WRIST_OFFSET.z<-.09&&
+    TETTEL_SCRATCH_FINGERTIP_OFFSET.z<-.09,
+    "both targets are behind the former face-level scratch");
   assert(TETTEL_APRON_TUG_TARGET.y<.55);
   assert.equal(tettelPalmTwistRadians(Vector3.Zero(),palm,inward),0);
 });
@@ -216,4 +224,55 @@ test("above-eye attention looks UP; an authored positive nod still looks DOWN",a
   assert(aimed.y>0,"head must face upward toward the higher player");
   assert(tettelHeadPitchRadians(.08,0)>.0,
     "positive authored nod retains its prior downward pitch convention");
+});
+
+
+test("bind-derived face forward centers equal left/right look angles",async()=>{
+  const {tettelNeutralHeadYaw,tettelCenteredLookYaw,
+    TETTEL_BIND_FACE_FORWARD_LOCAL}=await import("../../src/game/tettelArmPose.ts");
+  // Column-major idle clip #1 t=.3 world head matrix, measured directly
+  // from the owner's original Tripo GLB without any added look-at.
+  const idleHead=Matrix.FromValues(
+    -.830447,-.2031242,.5187463,0,
+    .3160249,.5950747,.7389278,0,
+    -.458787,.7775771,-.4299858,0,
+    .0469902,.8556975,.0888813,1
+  );
+  const neutral=tettelNeutralHeadYaw(idleHead,Matrix.Identity());
+  assert(neutral>.07&&neutral<.11,"idle facial bias should be about 5 degrees");
+  const left=tettelCenteredLookYaw(-.52,neutral,1);
+  const right=tettelCenteredLookYaw(.52,neutral,1);
+  assert(Math.abs(left+neutral+.52)<1e-5);
+  assert(Math.abs(right+neutral-.52)<1e-5,
+    "equal gaze angles around body-forward must resolve symmetrically");
+  assert.equal(tettelCenteredLookYaw(0,neutral,0),0,
+    "unattended idle must remain authored, without a permanent correction");
+  assert.equal(tettelCenteredLookYaw(0,neutral,.5),-neutral*.5);
+  const mirror=Matrix.Scaling(-1,1,1);
+  const mirrored=idleHead.multiply(mirror);
+  const reflected=tettelNeutralHeadYaw(mirrored,mirror);
+  assert(Math.abs(reflected+neutral)<1e-5,
+    "the GLB mirror must invert the source facial bias symmetrically");
+  assert(TETTEL_BIND_FACE_FORWARD_LOCAL.length()>.95);
+});
+test("scratch offsets follow head yaw and palm direction, not the room",async()=>{
+  const {tettelScratchFrame,tettelScratchTargets}=await import(
+    "../../src/game/tettelArmPose.ts");
+  const headRest=Matrix.Translation(.048,.856,.120);
+  const frame=tettelScratchFrame(headRest,Matrix.Identity());
+  const initial=tettelScratchTargets(headRest,frame,0);
+  const rotation=Matrix.RotationY(.42);
+  // Rotation is about the head pivot, not the world origin.
+  const headTurned=rotation.multiply(headRest);
+  const rotated=tettelScratchTargets(headTurned,frame,0);
+  const newOrigin=headTurned.getTranslation();
+  const oldOrigin=headRest.getTranslation();
+  const before=initial.fingertips.subtract(oldOrigin);
+  const expected=Vector3.TransformNormal(before,rotation);
+  const after=rotated.fingertips.subtract(newOrigin);
+  assert(Vector3.Distance(after,expected)<1e-6,
+    "fingertips must rotate with the animated head bone");
+  assert(Vector3.Dot(rotated.palmInward.normalize(),
+    initial.palmInward.normalize())<.999,
+    "the established inward palm target must also rotate with the scalp");
 });
