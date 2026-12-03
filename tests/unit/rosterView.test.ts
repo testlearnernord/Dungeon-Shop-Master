@@ -11,9 +11,11 @@ test("roster entries show shop visitors first and stable portrait IDs", () => {
   const active = rosterEntries(state, "active");
   assert.equal(active.length, 10);
   assert(active.slice(0, 3).every((hero) => hero.status === "at-shop"));
-  assert.equal(portraitIndex("adventurer-1","Bram"), 0);
-  assert.equal(portraitIndex("adventurer-25","Bram"), 24);
-  assert.equal(portraitIndex("adventurer-26","Bram"), 0);
+  for(const id of ["adventurer-1","adventurer-25","adventurer-26"]){
+    const index=portraitIndex(id,"Bram");
+    assert(index>=25&&index<89);
+    assert.equal(portraitIndex(id,"Bram #2"),index);
+  }
   assert.equal(locationLabel(active[0]), "Galvik's Cursed Shop");
   assert.equal(rosterEntries(state, "fallen").length, 0);
   assert.equal(state.rngState, createGameState().rngState);

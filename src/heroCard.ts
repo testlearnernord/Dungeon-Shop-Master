@@ -1,6 +1,6 @@
 import {uiIcon,itemIcon,goldIcon,type InterfaceIcon} from "./uiIcons.ts";
-import {portraitCssFrame} from "./game/portraitAtlas.ts";
-import {heroPortraitIndex} from "./game/heroIdentity.ts";
+import {availablePortraitIndex,loadPortraitAtlases,portraitAtlasImage,portraitAssetPath,portraitCssFrame,type PortraitAtlases} from "./game/portraitAtlas.ts";
+import {heroPortraitIndex,legacyHeroPortraitIndex} from "./game/heroIdentity.ts";
 import {ITEMS} from "./game/economy.ts";
 import {GEAR_BY_ITEM,displayEquipment} from "./game/gearCatalog.ts";
 import {heroXpProgress,type HeroCardView} from "./game/heroCardView.ts";
@@ -33,14 +33,23 @@ const item=(id:string,count:string,title:string)=>{
 };
 const label=(text:string)=>make("small","hero-card-overline",text);
 
+let portraitImages:PortraitAtlases|undefined;
 export function renderHeroPortrait(hero:Pick<HeroCardView,"id"|"name">):HTMLElement {
   const node=make("span","hero-card-portrait roster-portrait");
-  const index=heroPortraitIndex(hero.id,hero.name);
-  node.dataset.portraitId=String(index);
+  const images=portraitImages??=loadPortraitAtlases(import.meta.env.BASE_URL);
+  const preferred=heroPortraitIndex(hero.id,hero.name);
+  const fallback=legacyHeroPortraitIndex(hero.id,hero.name);
   node.setAttribute("aria-hidden","true");
-  node.style.backgroundImage="url('"+import.meta.env.BASE_URL+
-    "assets/hero-portraits.webp')";
-  Object.assign(node.style,portraitCssFrame(index));
+  const paint=()=>{
+    const index=availablePortraitIndex(images,preferred,fallback);
+    node.dataset.portraitId=String(index);
+    node.style.backgroundImage="url('"+import.meta.env.BASE_URL+
+      portraitAssetPath(index)+"')";
+    Object.assign(node.style,portraitCssFrame(index));
+  };
+  const image=portraitAtlasImage(images,preferred);
+  if(!image.complete)image.addEventListener("error",paint,{once:true});
+  paint();
   return node;
 }
 /** Shared asset path, category and truthful description across every surface.

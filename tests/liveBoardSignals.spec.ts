@@ -78,7 +78,7 @@ test("a real lethal dungeon step raises ONE global world-feed warning and opens 
   const portrait=alert.locator(".world-feed-portraits .hero-card-portrait");
   await expect(portrait).toHaveCount(1);
   await expect(portrait).toHaveAttribute("data-hero-id",heroId);
-  await expect(portrait).toHaveCSS("background-image",/hero-portraits\.webp/);
+  await expect(portrait).toHaveCSS("background-image",/hero-portraits(?:-expansion)?\.webp/);
   await expect(alert.locator(".world-feed-jump")).not.toHaveAttribute("title",/.+/);
   await alert.locator(".world-feed-jump").hover();
   await expect(alert.locator(".world-feed-jump")).toHaveCSS("outline-style","none");
