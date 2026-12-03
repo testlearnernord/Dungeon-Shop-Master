@@ -83,3 +83,10 @@ Owner playtest screenshots proved two earlier V6 limitations despite passing bui
 - **Tests:** Pure geometry regressions verify reflected-parent yaw produces an actual horizontal head turn with no tilt, and that real source knuckle positions yield the anatomical palm side. Both focused Tettel suites are now part of the existing compact core CI job; no additional CI jobs or gameplay authority changes.
 
 Visual acceptance of head movement and scratch contact remains pending physical in-game inspection; passing numerical tests alone cannot certify Tettel's skinned mesh.
+
+
+## Tettel V8: symmetrical gaze and rear-upper scalp scratching
+
+The owner verified genuine player eye contact and the improved anatomical palm, but observed unequal visible left/right turn limits and scratching too far forward near the face. The original source GLB confirms that the safe idle introduces about five degrees of facial yaw relative to the body *before* any look-at. V8 therefore measures the current head facing from the bind-calibrated face-forward vector and compensates that authored neutral **only during actual player/hero gaze**. Equal physical gaze angles now resolve around the body-forward axis. The quiet authored idle remains unchanged when Tettel is unattended. The attention presence and correction fade smoothly together; head and neck still share the existing world-space yaw/pitch controller.
+
+The scratch wrist is raised and moved behind the temple to the upper side/back hair. Fingertip targets sit closer to the scalp while remaining inward of the wrist. The calibrated scalp offsets are stored in Head-local coordinates from the **original bind transform**, then applied using the animated Head transform. The hand and palm therefore follow a turning head rather than remaining fixed in body-space. The established anatomical palm, carrying, cashier service, saved employee AI and original source GLB are unchanged. Physical mesh contact remains subject to visual playtest acceptance.
