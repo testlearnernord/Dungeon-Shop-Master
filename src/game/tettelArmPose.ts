@@ -23,6 +23,7 @@ export interface TettelArmInput {
   fidgetWeight:number;
   headYaw:number;
   headNod:number;
+  headPitch:number;
 }
 export interface TettelArmPose {
   apply(input:TettelArmInput):number;
@@ -175,30 +176,50 @@ export function createTettelArmPose(
   const left=findArm(nodes,"Left"),right=findArm(nodes,"Right");
   if(!left||!right)return null;
   const head=nodes.find(node=>node.name==="mixamorig:Head");
-  const scratchPalmFacing=(blend:number)=>{
-    const index=left.fingerRoots.find(n=>n.name.endsWith("Index1"));
-    const pinky=left.fingerRoots.find(n=>n.name.endsWith("Pinky1"));
-    const middle=left.fingerRoots.find(n=>n.name.endsWith("Middle1"));
-    const parent=left.hand.parent as TransformNode|null;
-    if(!index||!pinky||!middle||!parent||!left.hand.rotationQuaternion)return 0;
-    const wrist=point(left.hand);
-    const forwardWorld=point(middle).subtract(wrist);
+  const orientPalm=(arm:Arm,targetNormal:Vector3,blend:number,
+    desiredFingertipDirection?:Vector3)=>{
+    const index=arm.fingerRoots.find(n=>n.name.endsWith("Index1"));
+    const pinky=arm.fingerRoots.find(n=>n.name.endsWith("Pinky1"));
+    const middle=arm.fingerRoots.find(n=>n.name.endsWith("Middle1"));
+    const parent=arm.hand.parent as TransformNode|null;
+    if(!index||!pinky||!middle||!parent||!arm.hand.rotationQuaternion||
+      blend<=.001)return 0;
+    const parentInverse=parent.computeWorldMatrix(true).clone().invert();
+    // A palm cannot point UP if its fingers still hang DOWN. First pitch
+    // the existing wrist so fingers extend over the carried object.
+    if(desiredFingertipDirection){
+      const forward=point(middle).subtract(point(arm.hand));
+      const sourceLocal=Vector3.TransformNormal(forward,parentInverse);
+      const targetLocal=Vector3.TransformNormal(desiredFingertipDirection,parentInverse);
+      if(sourceLocal.lengthSquared()>1e-8&&targetLocal.lengthSquared()>1e-8){
+        const correction=alignDirections(sourceLocal,targetLocal);
+        const eased=Quaternion.Slerp(Quaternion.Identity(),correction,clamp(blend,0,1));
+        arm.hand.rotationQuaternion=eased.multiply(arm.hand.rotationQuaternion).normalize();
+        arm.hand.computeWorldMatrix(true);
+      }
+    }
+    const wrist=point(arm.hand),forwardWorld=point(middle).subtract(wrist);
     const rigWorld=rigOrigin.computeWorldMatrix(true);
     const palmWorld=tettelPhysicalPalmNormal(wrist,point(index),point(pinky),
       point(middle),rigWorld.determinant()<0);
-    const inwardWorld=Vector3.TransformNormal(new Vector3(-1,0,0),rigWorld);
-    const inverseParent=parent.computeWorldMatrix(true).clone().invert();
-    const localForward=Vector3.TransformNormal(forwardWorld,inverseParent);
-    const localPalm=Vector3.TransformNormal(palmWorld,inverseParent);
-    const localInward=Vector3.TransformNormal(inwardWorld,inverseParent);
-    const angle=tettelPalmTwistRadians(localForward,localPalm,localInward);
-    const axis=localForward.normalize();
-    // Distribute the visible palm correction into a bounded wrist turn.
-    // The old hand aim alone left an open palm facing the player.
-    const correction=Quaternion.RotationAxis(axis,angle*.93*clamp(blend,0,1));
-    left.hand.rotationQuaternion=correction.multiply(left.hand.rotationQuaternion).normalize();
-    left.hand.computeWorldMatrix(true);
+    const forwardLocal=Vector3.TransformNormal(forwardWorld,parentInverse);
+    const palmLocal=Vector3.TransformNormal(palmWorld,parentInverse);
+    const targetLocal=Vector3.TransformNormal(targetNormal,parentInverse);
+    const angle=tettelPalmTwistRadians(forwardLocal,palmLocal,targetLocal);
+    if(forwardLocal.lengthSquared()<1e-8)return 0;
+    const correction=Quaternion.RotationAxis(forwardLocal.normalize(),
+      angle*clamp(blend,0,1));
+    arm.hand.rotationQuaternion=correction.multiply(arm.hand.rotationQuaternion).normalize();
+    arm.hand.computeWorldMatrix(true);
     return Math.abs(angle);
+  };
+  const palmUp=(arm:Arm,blend:number)=>{
+    // Shallow tray: actual fingertips forward, physical palm toward world UP.
+    // The true Armature root preserves Babylon's mirrored source coordinates.
+    const sourceForward=new Vector3(-arm.side*.045,-.045,.24);
+    const desired=Vector3.TransformNormal(sourceForward,
+      rigOrigin.computeWorldMatrix(true));
+    return orientPalm(arm,UP,blend,desired);
   };
   const aim=(arm:Arm,localTarget:Vector3,blend:number)=>{
     if(blend<=.001)return 0;
@@ -228,22 +249,25 @@ export function createTettelArmPose(
       // No extra animation group ever owns these joint transforms.
       if(head?.rotationQuaternion){
         const rotation=Quaternion.RotationYawPitchRoll(
-          clamp(input.headYaw,-.12,.12),clamp(input.headNod,-.10,.10),0);
+          clamp(input.headYaw,-.38,.38),clamp(input.headNod+input.headPitch,-.21,.21),0);
         head.rotationQuaternion=head.rotationQuaternion.multiply(rotation).normalize();
         head.computeWorldMatrix(true);
       }
       if(carry>.001){
         if(input.carryStyle==="one-hand"){
           const error=aim(right,TETTEL_SMALL_ITEM_GRIP,carry);
-          curlFingers(right,.27*carry);
+          palmUp(right,carry);
+          curlFingers(right,.18*carry);
           return error;
         }
         if(input.carryStyle==="two-hand"){
           const error=Math.max(
             aim(left,TETTEL_WIDE_LEFT_GRIP,carry),
             aim(right,TETTEL_WIDE_RIGHT_GRIP,carry));
-          curlFingers(left,.22*carry);
-          curlFingers(right,.22*carry);
+          palmUp(left,carry);
+          palmUp(right,carry);
+          curlFingers(left,.16*carry);
+          curlFingers(right,.16*carry);
           return error;
         }
       }
@@ -270,7 +294,8 @@ export function createTettelArmPose(
         // REAL palm plane toward the scalp. Pointing local hand +Y at the
         // head without resolving palm roll was read as an open-handed wave.
         aimBone(left.hand,fingertips,scratch*.82);
-        scratchPalmFacing(scratch);
+        orientPalm(left,Vector3.TransformNormal(new Vector3(-1,0,0),
+          rigOrigin.computeWorldMatrix(true)),scratch*.93);
         curlFingers(left,.13*scratch);
         return error;
       }

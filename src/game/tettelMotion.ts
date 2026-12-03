@@ -175,26 +175,67 @@ export function sampleTettelCashierGesture(serviceAgeSeconds:number):TettelCashi
  * The face can glance only into the forward cone. No target is saved, and
  * the animation cannot change what the shopper or employee decides to do.
  */
-export interface TettelLookPose{readonly x:number;readonly z:number;readonly yaw:number}
-export interface TettelLookActor{readonly x:number;readonly z:number;readonly phase:string}
+
+export interface TettelLookPose{
+  readonly x:number;readonly z:number;readonly yaw:number;
+  /** Animated head height in world coordinates, not AI perception. */
+  readonly headY?:number;
+}
+export interface TettelLookActor{
+  readonly x:number;readonly z:number;readonly phase:string;
+  readonly y?:number;
+}
+export interface TettelPlayerPosition{
+  readonly x:number;readonly y:number;readonly z:number;
+}
+export type TettelAttentionKind="player"|"hero"|null;
+export interface TettelAttention{
+  readonly kind:TettelAttentionKind;readonly yaw:number;readonly pitch:number;
+}
+/** Read-only presentation attention. Only real physical visitors and the
+ * first-person camera may be selected. Prefer the player when comparably
+ * close; never look through floors or track behind the body.
+ */
+export function sampleTettelAttention(
+  employee:TettelLookPose,actors:readonly TettelLookActor[],
+  player?:TettelPlayerPosition|null,
+):TettelAttention{
+  const none:TettelAttention={kind:null,yaw:0,pitch:0};
+  if(!Number.isFinite(employee.x)||!Number.isFinite(employee.z)||
+    !Number.isFinite(employee.yaw))return none;
+  const headY=employee.headY??1.45;
+  if(!Number.isFinite(headY))return none;
+  let bestScore=Infinity,best:TettelAttention=none;
+  const consider=(kind:Exclude<TettelAttentionKind,null>,
+    x:number,y:number,z:number,maxDistance:number,priority:number)=>{
+    if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z)||
+      Math.abs(y-headY)>1.05)return;
+    const dx=x-employee.x,dz=z-employee.z,dy=y-headY;
+    const horizontalSq=dx*dx+dz*dz;
+    if(horizontalSq<.35*.35||horizontalSq>maxDistance*maxDistance)return;
+    const angle=Math.atan2(dx,dz);
+    const delta=Math.atan2(Math.sin(angle-employee.yaw),
+      Math.cos(angle-employee.yaw));
+    if(Math.abs(delta)>1.4)return;
+    const score=(horizontalSq+dy*dy)*priority;
+    if(score>=bestScore)return;
+    bestScore=score;
+    best={
+      kind,
+      yaw:clamp(delta*.57,-.34,.34),
+      pitch:clamp(Math.atan2(dy,Math.sqrt(horizontalSq))*.52,-.17,.17),
+    };
+  };
+  for(const actor of actors){
+    if(actor.phase==="leaving")continue;
+    consider("hero",actor.x,actor.y??headY,actor.z,3.8,1);
+  }
+  if(player)consider("player",player.x,player.y,player.z,4.7,.76);
+  return best;
+}
+/** Legacy pure yaw projection delegates to the same selection logic. */
 export function sampleTettelNearbyLook(
   employee:TettelLookPose,actors:readonly TettelLookActor[],
 ):number{
-  if(!Number.isFinite(employee.x)||!Number.isFinite(employee.z)||
-    !Number.isFinite(employee.yaw))return 0;
-  let bestDistanceSquared=3.5*3.5,bestAngle=0;
-  for(const actor of actors){
-    if(actor.phase==="leaving"||!Number.isFinite(actor.x)||
-      !Number.isFinite(actor.z))continue;
-    const dx=actor.x-employee.x,dz=actor.z-employee.z;
-    const distanceSquared=dx*dx+dz*dz;
-    if(distanceSquared<.65*.65||distanceSquared>=bestDistanceSquared)continue;
-    const heading=Math.atan2(dx,dz);
-    const delta=Math.atan2(Math.sin(heading-employee.yaw),
-      Math.cos(heading-employee.yaw));
-    if(Math.abs(delta)>1.25)continue;
-    bestDistanceSquared=distanceSquared;
-    bestAngle=delta;
-  }
-  return clamp(bestAngle*.3,-.17,.17);
+  return sampleTettelAttention(employee,actors).yaw;
 }

@@ -120,3 +120,30 @@ test("reflected glTF hierarchy preserves the true palm orientation",async()=>{
   const expected=Vector3.TransformNormal(source,mirrored).normalize();
   assert(Vector3.Dot(reflected,expected)>.999);
 });
+
+
+test("Tettel's palms-up carry needs forward fingers before its wrist roll",async()=>{
+  const {tettelPalmTwistRadians,tettelPhysicalPalmNormal}=await import("../../src/game/tettelArmPose.ts");
+  const wrist=new Vector3(.2677,.4803,-.0338),
+    middle=new Vector3(.2771,.3578,-.0128),
+    index=new Vector3(.275,.3609,.0134),
+    pinky=new Vector3(.2729,.3609,-.0683);
+  const originalForward=middle.subtract(wrist).normalize();
+  const originalPalm=tettelPhysicalPalmNormal(wrist,index,pinky,middle,false).normalize();
+  const desiredForward=new Vector3(-.045,-.045,.24).normalize();
+  // Pure palm rolling alone cannot point a palm UP when fingers point DOWN.
+  assert(Vector3.Dot(originalForward,Vector3.Up())<-.85);
+  assert(Math.abs(Vector3.Dot(originalForward,Vector3.Up()))>
+    Math.abs(Vector3.Dot(desiredForward,Vector3.Up()))+.6);
+  const targetPalm=Vector3.Up();
+  const angle=tettelPalmTwistRadians(desiredForward,originalPalm,targetPalm);
+  assert(Number.isFinite(angle)&&Math.abs(angle)<=Math.PI);
+  const normalAfter=Vector3.TransformNormal(originalPalm,
+    Matrix.RotationAxis(desiredForward,angle));
+  const project=(v:Vector3)=>v.subtract(desiredForward.scale(Vector3.Dot(v,desiredForward))).normalize();
+  assert(Vector3.Dot(project(normalAfter),project(targetPalm))>.99);
+  // A mirrored glTF root changes the side, not gravity.
+  const mirrored=Matrix.Scaling(-1,1,1);
+  const reflectedForward=Vector3.TransformNormal(desiredForward,mirrored);
+  assert(reflectedForward.y<0&&reflectedForward.z>0);
+});
