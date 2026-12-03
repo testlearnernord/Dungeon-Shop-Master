@@ -37,7 +37,7 @@ Manual acceptance is still required: verify shop scale, apron clipping, facial a
 - `src/game/tettelMotion.ts` defines deterministic, read-only authored clip sampling. Idle clip #1 uses a **2.8-second eased forward/backward pulse** inside its original safe 0–0.6 second segment, removing the visible hard snap every 0.6 seconds without inventing motion. Clip #9 (raised hands) remains excluded.
 - The approved walking clip #6 now follows **actual interpolated travel distance** rather than a free-running render-time timer. Calibrated to the previous nominal 1.47 m/s cadence, with movement pauses freezing gait and gross teleports ignored. The underlying route, travel speed and worker decisions remain untouched.
 - A single one-shot gesture from pickup/restock clip #0 runs when Tettel actually arrives and begins **collect** or **deliver** at a physical storage/shelf dock. Collect samples an initial bending segment, deliver a later placing segment. Once the first 1.1 seconds pass, he returns to the calm idle and does not replay the gesture on every frame of a longer service.
-- Transitions use gentler Babylon blending; the oversized name label has been reduced for his 1.65m model. Failed carry/coin prompts remain archived and are **not** turned into automatic checkout or walking poses.
+- Transitions use gentler Babylon blending; the oversized name label has been reduced for his 1.65m model. Rejected Tripo cashier/coin prompts remain archived. V3 provides an independent, short procedural cashier reach that is purely visual and does not control checkout.
 - Remaining visual review: actual apron skinning, finger-to-prop offsets, foot contact and gesture cutpoints. These cannot be certified by numerical tests alone.
 
 ### PR #458 Copilot review corrections

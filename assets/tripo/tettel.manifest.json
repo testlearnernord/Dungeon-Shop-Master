@@ -89,8 +89,14 @@
       ]
     },
     "cashier": {
-      "gesture": "disabled",
-      "reason": "original generated cashier clips wave/clash with head"
+      "gesture": "procedural_right_arm_reach",
+      "source": "safe existing idle_minimal clip, upper-arm + forearm targeting",
+      "trigger": "actual ready cashier service with saved cashierReadySince",
+      "serviceWindowSeconds": [
+        0.08,
+        1.15
+      ],
+      "note": "Original rejected Tripo hand-wave clips remain disabled; real object handoff still requires visual approval"
     },
     "proceduralArms": {
       "source": "Existing 66-joint Tripo rig; do not modify GLB",
