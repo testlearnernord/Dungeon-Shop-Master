@@ -81,3 +81,44 @@ test("saved service age prevents replaying a completed placement gesture on relo
   assert.equal(tettelServiceAgeSeconds(100,101),0);
   assert.equal(tettelServiceAgeSeconds(100,100,2),.05);
 });
+
+
+test("compact carried supplies use one hand while bulky equipment uses two",async()=>{
+  const {tettelCarryStyle}=await import("../../src/game/tettelMotion.ts");
+  assert.equal(tettelCarryStyle(null),"none");
+  for(const id of ["bread","healing-herb","mana-potion"] as const)
+    assert.equal(tettelCarryStyle(id),"one-hand");
+  for(const id of ["iron-sword","spear","leather-vest","forged-staff"] as const)
+    assert.equal(tettelCarryStyle(id),"two-hand");
+});
+test("occasional idle scratch has eased entry/exit and does not become an incessant loop",async()=>{
+  const {sampleTettelAmbient,TETTEL_AMBIENT_CYCLE_SECONDS}=await import("../../src/game/tettelMotion.ts");
+  const scratch=sampleTettelAmbient(11.9);
+  assert(scratch.scratchWeight>.8);
+  assert.equal(sampleTettelAmbient(0).scratchWeight,0);
+  assert.equal(sampleTettelAmbient(5).scratchWeight,0);
+  assert.equal(sampleTettelAmbient(15).scratchWeight,0);
+  assert.equal(sampleTettelAmbient(TETTEL_AMBIENT_CYCLE_SECONDS).scratchWeight,0);
+  assert(sampleTettelAmbient(11.01).scratchWeight<.001);
+  assert(sampleTettelAmbient(12.74).scratchWeight<.01);
+  assert(sampleTettelAmbient(11.9).lookYaw!==sampleTettelAmbient(0).lookYaw);
+  assert(Number.isFinite(sampleTettelAmbient(NaN).headNod));
+});
+test("cashier transaction has separate receive and offer beats and ends before service finishes",async()=>{
+  const {sampleTettelCashierGesture}=await import("../../src/game/tettelMotion.ts");
+  const early=sampleTettelCashierGesture(.55);
+  assert(early.receiveWeight>.9);
+  assert.equal(early.offerWeight,0);
+  assert(early.receivePinch>0);
+  const later=sampleTettelCashierGesture(1.95);
+  assert.equal(later.receiveWeight,0);
+  assert(later.offerWeight>.9);
+  assert.equal(later.receivePinch,0);
+  for(const age of [-1,3,7,NaN,Infinity]){
+    const none=sampleTettelCashierGesture(age);
+    assert.equal(none.receiveWeight,0);
+    assert.equal(none.offerWeight,0);
+    assert.equal(none.receivePinch,0);
+  }
+  assert.equal(sampleTettelCashierGesture(3).headNod,0);
+});
