@@ -16,17 +16,29 @@ export function portraitAssetPath(index:number):PortraitAtlasPath{
 }
 /** Browser-only shared image loader; each owner repaints on either atlas
  * completing, while the browser caches the immutable source bytes. */
-export function loadPortraitAtlases(baseUrl:string,onLoad:()=>void):PortraitAtlases{
+export function loadPortraitAtlases(baseUrl:string,onLoad?:()=>void):PortraitAtlases{
   const images={[LEGACY_PATH]:new Image(),[EXPANSION_PATH]:new Image()};
   for(const path of [LEGACY_PATH,EXPANSION_PATH] as const){
     const image=images[path];
-    image.addEventListener("load",onLoad);
+    if(onLoad){
+      image.addEventListener("load",onLoad);
+      image.addEventListener("error",onLoad);
+    }
     image.src=baseUrl+path;
   }
   return images;
 }
 export function portraitAtlasImage(images:PortraitAtlases,index:number):HTMLImageElement{
   return images[portraitAssetPath(index)];
+}
+/** Keep the preferred identity during loading. Only an actual failed
+ * decode/request permits the legacy crop; never use legacy as filler. */
+export function availablePortraitIndex(
+  images:Readonly<Record<PortraitAtlasPath,{readonly complete:boolean;readonly naturalWidth:number}>>,
+  preferred:number,fallback:number,
+):number{
+  const image=images[portraitAssetPath(preferred)];
+  return image.complete&&image.naturalWidth===0?fallback:preferred;
 }
 const ATLAS_REFERENCE=350;
 const CENTERS_X=[41,108,175,241,308] as const;

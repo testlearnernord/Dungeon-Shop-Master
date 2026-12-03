@@ -11,8 +11,8 @@ import { reconcileVisitors, shouldLeaveShopVisual, type GateSide, type VisitorRo
 import {SHOP_PORTAL_GATE,SHOP_PORTAL_X,SHOP_PORTAL_INNER_Z,
   SHOP_PORTAL_OUTER_Z} from "./shopPortal.ts";
 import { salesByHero, type SaleReceipt } from "./saleView.ts";
-import { heroPortraitIndex } from "./heroIdentity.ts";
-import {loadPortraitAtlases,portraitAtlasImage,portraitSourceRect,type PortraitAtlases} from "./portraitAtlas.ts";
+import { heroPortraitIndex,legacyHeroPortraitIndex } from "./heroIdentity.ts";
+import {availablePortraitIndex,loadPortraitAtlases,portraitAtlasImage,portraitSourceRect,type PortraitAtlases} from "./portraitAtlas.ts";
 import {goldIconUrl} from "../uiIcons.ts";
 import { createHeroVisual, setHeroVisualEquipment, type HeroVisual } from "./heroVisual.ts";
 import { RESTOCK_WAIT_SECONDS, shopperVisualAction, type ShoppingIntent, type ShoppingInterest } from "./shopperIntents.ts";
@@ -141,7 +141,8 @@ function paintIdentity(npc:NpcVisual,atlases:PortraitAtlases):void {
   ctx.lineWidth=3;
   ctx.strokeRect(9,11,622,130);
   setHeroVisualEquipment(npc.model,npc.visitor.equipment??{weapon:null,armor:null});
-  const index=heroPortraitIndex(npc.visitor.id,npc.visitor.name);
+  const index=availablePortraitIndex(atlases,heroPortraitIndex(npc.visitor.id,npc.visitor.name),
+    legacyHeroPortraitIndex(npc.visitor.id,npc.visitor.name));
   const atlas=portraitAtlasImage(atlases,index);
   ctx.save();
   ctx.beginPath();

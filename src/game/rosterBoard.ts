@@ -9,11 +9,12 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { DEFAULT_ROSTER_BOARD } from "./rosterBoardPlacement.ts";
 import type { GameStore,StoreProfiler } from "./gameStore.ts";
 import {portraitIndex} from "./rosterView.ts";
+import {legacyHeroPortraitIndex} from "./heroIdentity.ts";
 import {liveRosterCards,rosterActivityLabel,heroXpProgress} from "./heroCardView.ts";
 import {GEAR_BY_ITEM,type GearItemId,type GearSlot} from "./gearCatalog.ts";
 import {HERO_XP_PER_LEVEL} from "./heroProgression.ts";
 import {canvasEquipmentSlotIcon,type EquipmentSlotIcon} from "../canvasSpriteIcons.ts";
-import {loadPortraitAtlases,portraitAtlasImage,portraitSourceRect} from "./portraitAtlas.ts";
+import {availablePortraitIndex,loadPortraitAtlases,portraitAtlasImage,portraitSourceRect} from "./portraitAtlas.ts";
 import {TRAIT_IDS,traitAssetPath,type TraitId} from "./traitCatalog.ts";
 
 /** Read-only projection of the authoritative heroes onto the shop's front wall. */
@@ -123,7 +124,8 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
       const accent=hero.role==="tank"?"#a8c6e8":hero.role==="healer"?"#9bd4b2":"#ecc98e";
       ctx.fillStyle="#253535";ctx.fillRect(x,y,cardW,cardH);
       ctx.fillStyle=critical(hero)?"#de7762":accent;ctx.fillRect(x,y,5,cardH);
-      const index=portraitIndex(hero.id,hero.name);
+      const index=availablePortraitIndex(portraits,portraitIndex(hero.id,hero.name),
+        legacyHeroPortraitIndex(hero.id,hero.name));
       const portrait=portraitAtlasImage(portraits,index);
       if(portrait.complete&&portrait.naturalWidth>0){
         const rect=portraitSourceRect(portrait,index);

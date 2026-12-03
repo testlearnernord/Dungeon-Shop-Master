@@ -77,7 +77,7 @@ export function generateHeroName(random:SeededRandom,history:NameHistory,heroId?
   const occupied=new Set<number>();
   for(const hero of history)if(hero.status!=="dead"&&hero.id)
     occupied.add(heroPortraitIndex(hero.id,hero.name));
-  const free=new Set<number>([...FEMALE_PORTRAITS,...MALE_PORTRAITS].filter(index=>!occupied.has(index)));
+  const free=new Set<number>([...EXPANSION_FEMALE_PORTRAITS,...EXPANSION_MALE_PORTRAITS].filter(index=>!occupied.has(index)));
   for(const hero of history){
     const key=nameKey(hero.name);used.add(key);
     if(hero.status==="dead")continue;
@@ -91,7 +91,7 @@ export function generateHeroName(random:SeededRandom,history:NameHistory,heroId?
   ] as const){
     let fallback:string|undefined;
     for(const first of given){
-      const pool=heroNameGender(first)==="female"?FEMALE_PORTRAITS:MALE_PORTRAITS;
+      const pool=heroNameGender(first)==="female"?EXPANSION_FEMALE_PORTRAITS:EXPANSION_MALE_PORTRAITS;
       const canPrefer=!!heroId&&pool.some(index=>free.has(index));
       for(const last of family){
         const name=first+" "+last;
@@ -129,8 +129,9 @@ const LEGACY_UNSPECIFIED_PORTRAITS=[6,11,15,23] as const;
 export const FEMALE_PORTRAITS=[...LEGACY_FEMALE_PORTRAITS,26,27,30,31,33,35,37,39,42,45,46,48,49,51,54,56,58,60,62,64,65,68,70,72,74,76,79,82,84,87,88] as const;
 export const MALE_PORTRAITS=[...LEGACY_MALE_PORTRAITS,25,28,29,32,34,36,38,41,43,44,47,50,52,55,57,59,61,66,67,69,71,73,75,77,78,80,81,83,85,86] as const;
 export const UNSPECIFIED_PORTRAITS=[...LEGACY_UNSPECIFIED_PORTRAITS,40,53,63] as const;
-const LEGACY_FIRST_NAMES=new Set<string>(["Ada","Bram","Cora","Dain","Eira","Finn","Gwen","Hale","Iris","Joss"]);
-const LEGACY_SURNAMES=new Set<string>(["Flint","Moss","Reed","Vale","Ash","Stone"]);
+const EXPANSION_FEMALE_PORTRAITS=FEMALE_PORTRAITS.filter(index=>index>=LEGACY_PORTRAIT_COUNT);
+const EXPANSION_MALE_PORTRAITS=MALE_PORTRAITS.filter(index=>index>=LEGACY_PORTRAIT_COUNT);
+const EXPANSION_UNSPECIFIED_PORTRAITS=UNSPECIFIED_PORTRAITS.filter(index=>index>=LEGACY_PORTRAIT_COUNT);
 export function heroNameGender(name:string):PortraitGender{
   const first=name.trim().split(/\s+/)[0];
   return FEMALE_NAMES.has(first)?"female":MALE_NAMES.has(first)?"male":"unspecified";
@@ -139,23 +140,24 @@ export function portraitGender(index:number):PortraitGender{
   return FEMALE_PORTRAITS.some(i=>i===index)?"female":
     MALE_PORTRAITS.some(i=>i===index)?"male":"unspecified";
 }
-export function heroPortraitIndex(id:string,name:string):number{
+/** Technical image-load fallback only; never part of ordinary recruitment. */
+export function legacyHeroPortraitIndex(id:string,name:string):number{
   const match=/^adventurer-([1-9]\d*)$/.exec(id);
   const ordinal=match?Number(match[1])-1:
     [...id].reduce((hash,c)=>(Math.imul(hash,31)+c.charCodeAt(0))>>>0,0);
+  const gender=heroNameGender(name);
+  const old=ordinal%LEGACY_PORTRAIT_COUNT;
+  if(portraitGender(old)===gender)return old;
+  const pool=gender==="female"?LEGACY_FEMALE_PORTRAITS:gender==="male"?
+    LEGACY_MALE_PORTRAITS:LEGACY_UNSPECIFIED_PORTRAITS;
+  return pool[ordinal%pool.length];
+}
+export function heroPortraitIndex(id:string,name:string):number{
   const canonical=name.trim().replace(/\s+#\d+$/,"").replace(/\s+/g," ");
-  const [first,...family]=canonical.split(" ");
   const gender=heroNameGender(canonical);
-  // Original sixty generated name combinations retain their exact prior
-  // appearance. Display-only duplicate suffixes cannot change identity.
-  if(LEGACY_FIRST_NAMES.has(first)&&(!family.length||LEGACY_SURNAMES.has(family.join(" ")))){
-    const old=ordinal%LEGACY_PORTRAIT_COUNT;
-    if(portraitGender(old)===gender)return old;
-    const pool=gender==="female"?LEGACY_FEMALE_PORTRAITS:gender==="male"?
-      LEGACY_MALE_PORTRAITS:LEGACY_UNSPECIFIED_PORTRAITS;
-    return pool[ordinal%pool.length];
-  }
-  const pool=gender==="female"?FEMALE_PORTRAITS:gender==="male"?MALE_PORTRAITS:UNSPECIFIED_PORTRAITS;
+  const pool=gender==="female"?EXPANSION_FEMALE_PORTRAITS:gender==="male"?
+    EXPANSION_MALE_PORTRAITS:EXPANSION_UNSPECIFIED_PORTRAITS;
+  if(!pool.length)return legacyHeroPortraitIndex(id,canonical);
   // Immutable name and ID select the portrait. Neither membership,
   // death, ordering, equipment nor world ticks can reshuffle it.
   let hash=2166136261;

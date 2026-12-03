@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {portraitSourceRect,portraitCssFrame,portraitAssetPath,PORTRAIT_COUNT} from "../../src/game/portraitAtlas.ts";
+import {portraitSourceRect,portraitCssFrame,portraitAssetPath,PORTRAIT_COUNT,availablePortraitIndex} from "../../src/game/portraitAtlas.ts";
 test("HTML and canvas crops share the calibrated atlas centers without neighboring portraits",()=>{
   for(let index=0;index<25;index++){
     const {sx,sy,sw,sh}=portraitSourceRect({naturalWidth:350,naturalHeight:350},index);
@@ -36,4 +36,15 @@ test("portrait expansion uses all 64 exact row-major cells in canvas and CSS",()
     assert(Math.abs(y/100*(1024-sh)-sy)<1e-8);
     assert.equal(css.backgroundSize,"800% 800%");
   }
+});
+
+test("portrait expansion uses legacy only after an actual image failure",()=>{
+  const ready={complete:true,naturalWidth:350};
+  const images=(complete:boolean,naturalWidth:number)=>({
+    "assets/hero-portraits.webp":ready,
+    "assets/hero-portraits-expansion.webp":{complete,naturalWidth},
+  });
+  assert.equal(availablePortraitIndex(images(false,0),25,0),25);
+  assert.equal(availablePortraitIndex(images(true,1024),25,0),25);
+  assert.equal(availablePortraitIndex(images(true,0),25,0),0);
 });
