@@ -12,7 +12,7 @@ import {SHOP_PORTAL_GATE,SHOP_PORTAL_X,SHOP_PORTAL_INNER_Z,
   SHOP_PORTAL_OUTER_Z} from "./shopPortal.ts";
 import { salesByHero, type SaleReceipt } from "./saleView.ts";
 import { heroPortraitIndex } from "./heroIdentity.ts";
-import {portraitSourceRect} from "./portraitAtlas.ts";
+import {loadPortraitAtlases,portraitAtlasImage,portraitSourceRect,type PortraitAtlases} from "./portraitAtlas.ts";
 import {goldIconUrl} from "../uiIcons.ts";
 import { createHeroVisual, setHeroVisualEquipment, type HeroVisual } from "./heroVisual.ts";
 import { RESTOCK_WAIT_SECONDS, shopperVisualAction, type ShoppingIntent, type ShoppingInterest } from "./shopperIntents.ts";
@@ -125,13 +125,13 @@ function material(scene: Scene, name: string, color: Color3): StandardMaterial {
 /** Compact transparent nameplate: the persistent portrait, readable name,
  * role and actual health. No gameplay or inventory authority lives here. */
 let nameplateGold:HTMLImageElement|null=null;
-function paintIdentity(npc:NpcVisual,atlas:HTMLImageElement):void {
+function paintIdentity(npc:NpcVisual,atlases:PortraitAtlases):void {
   if(!nameplateGold){
     nameplateGold=new Image();
     nameplateGold.src=goldIconUrl();
   }
   if(!nameplateGold.complete)
-    nameplateGold.addEventListener("load",()=>paintIdentity(npc,atlas),{once:true});
+    nameplateGold.addEventListener("load",()=>paintIdentity(npc,atlases),{once:true});
   const ctx=npc.labelTexture.getContext();
   ctx.clearRect(0,0,640,160);
   // One thin translucent identity strip instead of an opaque 640px slab.
@@ -142,6 +142,7 @@ function paintIdentity(npc:NpcVisual,atlas:HTMLImageElement):void {
   ctx.strokeRect(9,11,622,130);
   setHeroVisualEquipment(npc.model,npc.visitor.equipment??{weapon:null,armor:null});
   const index=heroPortraitIndex(npc.visitor.id,npc.visitor.name);
+  const atlas=portraitAtlasImage(atlases,index);
   ctx.save();
   ctx.beginPath();
   ctx.arc(71,75,50,0,Math.PI*2);
@@ -192,7 +193,7 @@ function paintIdentity(npc:NpcVisual,atlas:HTMLImageElement):void {
   npc.root.metadata.portraitReady=atlas.complete&&atlas.naturalWidth>0;
 }
 
-function createHumanoid(scene: Scene, visitor: VisitorSnapshot, slot: number, position: Vector3, atlas: HTMLImageElement): NpcVisual {
+function createHumanoid(scene: Scene, visitor: VisitorSnapshot, slot: number, position: Vector3, atlas: PortraitAtlases): NpcVisual {
   const model = createHeroVisual(scene, {
     id: visitor.id, role: visitor.role,
     equipment: visitor.equipment ?? { weapon: null, armor: null },
@@ -241,7 +242,7 @@ function createHumanoid(scene: Scene, visitor: VisitorSnapshot, slot: number, po
 export class NpcVisualSystem {
   private readonly npcs = new Map<string, NpcVisual>();
   private stockTemplates:ReadonlyMap<ItemId,Mesh>|null=null;
-  private readonly portraits = new Image();
+  private readonly portraits:PortraitAtlases;
   private readonly doors: Record<GateSide, Mesh | null>;
   private readonly doorY: Record<GateSide, number> = {portal:DOOR_CLOSED_Y};
   private layout:ShopLayout|null=null;
@@ -528,10 +529,9 @@ export class NpcVisualSystem {
         this.syncCarriedProducts(npc,npc.heldLines);
       }
     }).catch(error=>console.error("Carried shop GLB assets unavailable",error));
-    this.portraits.addEventListener("load", () => {
-      for (const npc of this.npcs.values()) paintIdentity(npc, this.portraits);
+    this.portraits=loadPortraitAtlases(import.meta.env.BASE_URL,()=>{
+      for (const npc of this.npcs.values()) paintIdentity(npc,this.portraits);
     });
-    this.portraits.src = import.meta.env.BASE_URL + "assets/hero-portraits.webp";
     this.doors={
       portal:scene.getMeshByName("cursed-portal-door") as Mesh|null,
     };

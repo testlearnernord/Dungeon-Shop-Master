@@ -154,8 +154,8 @@ The worldwide Hero Cards, live event feed and shared 50-ms shop/dungeon world cl
 The project uses exactly one shared `HeroCardView` read-only presentation
 projection (`src/game/heroCardView.ts`) and one DOM renderer
 (`src/heroCard.ts`) with variants `mini`, `expanded` and `combat`.
-The same 5×5 hero portrait atlas (`hero-portraits.webp`), stable
-`heroPortraitIndex`, `ui-interface-icons.svg` and `ui-item-icons.svg`
+The same two hero portrait atlases (original `hero-portraits.webp` and
+the owner-supplied `hero-portraits-expansion.webp`), stable `heroPortraitIndex`, `ui-interface-icons.svg` and `ui-item-icons.svg`
 are mandatory everywhere. Existing equipment names and icon IDs must
 not be duplicated or redesigned in another view.
 
@@ -242,7 +242,7 @@ No duplicate completed-rest toasts. The parallel generic event panels are schedu
 
 ## Visual language pass — shared portrait identity and LIVE navigation
 
-The authored portrait atlas uses calibrated source centers instead of equal 5×5 cell crops. HTML and canvas share one crop calculation. New heroes draw from a larger authored first-name and family-name pool, preserving two name rolls on the existing RNG stream. Starting and dawn-influx recruitment reserve full names across all living and fallen heroes, preferring distinct given and family names among the living. Existing saved names remain immutable; historic duplicate labels still use the existing read-only disambiguation. Authored female/male portrait categories are selected deterministically from the saved name and stable ID. Compatible old assignments stay unchanged; mismatches are corrected without rewriting saved names, RNG or history. Custom/unnamed identities use the explicitly unspecified portraits. No new save schema.
+The original 25-slot atlas uses calibrated source centers instead of equal 5×5 cell crops. The owner-supplied expansion is a 1024×1024 lossless WebP, 8×8 row-major grid of exact 128px cells, global indices 25–88 (H026–H089). HTML and both canvas owners share one atlas selector and crop calculation; the original atlas stays byte-for-byte unchanged. New heroes draw from a larger authored first-name and family-name pool, preserving two name rolls on the existing RNG stream. Starting and dawn-influx recruitment reserve full names across all living and fallen heroes, preferring distinct given and family names among the living. Existing saved names remain immutable; historic duplicate labels still use the existing read-only disambiguation. Authored female/male portrait categories are selected deterministically from the saved name and stable ID. The original sixty name combinations retain the prior mapping; all other names use the expanded compatible pool. At recruitment, when multiple names meet the same diversity priority, prefer an unoccupied living portrait without additional RNG draws. Existing identities are not renamed or reshuffled by later recruitment, death, party or equipment changes. Previously generated expanded names acquire their new mapping once with this asset update; existing legacy duplicate portraits may remain. The seven explicitly unspecified slots are reserved for custom/unnamed identities. The 82 compatible slots cannot guarantee unique portraits in the optional 100-active configuration. No new save fields or migration.
 
 The LIVE whole-floor toolbar displays one portrait button per confirmed physically present hero, with role border, level, active combat indication and accessible name. Clicking follows the real hero and opens the existing global inspector, including arena focus for an actor in the observed fight; a different floor actor returns to the map. A departed hero disappears and a historical recording does not inherit the LIVE strip. No direct hero control or extra world state.
 

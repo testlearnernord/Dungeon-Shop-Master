@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {portraitSourceRect,portraitCssFrame} from "../../src/game/portraitAtlas.ts";
+import {portraitSourceRect,portraitCssFrame,portraitAssetPath,PORTRAIT_COUNT} from "../../src/game/portraitAtlas.ts";
 test("HTML and canvas crops share the calibrated atlas centers without neighboring portraits",()=>{
   for(let index=0;index<25;index++){
     const {sx,sy,sw,sh}=portraitSourceRect({naturalWidth:350,naturalHeight:350},index);
@@ -16,9 +16,24 @@ test("HTML and canvas crops share the calibrated atlas centers without neighbori
     assert(Math.abs(parseFloat(css.backgroundSize)-350/66*100)<1e-8);
   }
 });
-test("portrait crop scales and wraps consistently",()=>{
+test("original atlas crop scales without changing the existing cells",()=>{
   const base=portraitSourceRect({naturalWidth:350,naturalHeight:350},0);
-  const scaled=portraitSourceRect({naturalWidth:700,naturalHeight:700},25);
+  const scaled=portraitSourceRect({naturalWidth:700,naturalHeight:700},0);
   for(const key of ["sx","sy","sw","sh"] as const)assert(Math.abs(scaled[key]-base[key]*2)<1e-8);
   assert.deepEqual(portraitCssFrame(24),portraitCssFrame(-1));
+  assert.equal(portraitAssetPath(24),"assets/hero-portraits.webp");
+});
+
+test("portrait expansion uses all 64 exact row-major cells in canvas and CSS",()=>{
+  for(let index=25;index<PORTRAIT_COUNT;index++){
+    const local=index-25;
+    assert.equal(portraitAssetPath(index),"assets/hero-portraits-expansion.webp");
+    const {sx,sy,sw,sh}=portraitSourceRect({naturalWidth:1024,naturalHeight:1024},index);
+    assert.deepEqual([sx,sy,sw,sh],[(local%8)*128,Math.floor(local/8)*128,128,128]);
+    const css=portraitCssFrame(index);
+    const [x,y]=css.backgroundPosition.split(" ").map(parseFloat);
+    assert(Math.abs(x/100*(1024-sw)-sx)<1e-8);
+    assert(Math.abs(y/100*(1024-sh)-sy)<1e-8);
+    assert.equal(css.backgroundSize,"800% 800%");
+  }
 });

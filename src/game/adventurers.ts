@@ -47,10 +47,10 @@ export interface AdventurerState {
 const roles: readonly AdventurerRole[] = ["tank", "DPS", "healer"];
 
 export function generateAdventurer(serial: number, rngState: number,
-  history:readonly Pick<AdventurerState,"name"|"status">[]=[],
+  history:readonly Pick<AdventurerState,"id"|"name"|"status">[]=[],
 ): { adventurer: AdventurerState; rngState: number } {
   const random = new SeededRandom(rngState);
-  const name = generateHeroName(random,history);
+  const name = generateHeroName(random,history,`adventurer-${serial}`);
   const role = roles[random.int(roles.length)];
   const maxHealth = (role === "tank" ? 55 : 40) + random.int(11);
   const adventurer: AdventurerState = {

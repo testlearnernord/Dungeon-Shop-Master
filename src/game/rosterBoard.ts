@@ -13,7 +13,7 @@ import {liveRosterCards,rosterActivityLabel,heroXpProgress} from "./heroCardView
 import {GEAR_BY_ITEM,type GearItemId,type GearSlot} from "./gearCatalog.ts";
 import {HERO_XP_PER_LEVEL} from "./heroProgression.ts";
 import {canvasEquipmentSlotIcon,type EquipmentSlotIcon} from "../canvasSpriteIcons.ts";
-import {portraitSourceRect} from "./portraitAtlas.ts";
+import {loadPortraitAtlases,portraitAtlasImage,portraitSourceRect} from "./portraitAtlas.ts";
 import {TRAIT_IDS,traitAssetPath,type TraitId} from "./traitCatalog.ts";
 
 /** Read-only projection of the authoritative heroes onto the shop's front wall. */
@@ -38,9 +38,7 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
   boardMaterial.disableLighting = true;
   boardMaterial.backFaceCulling = false;
   board.material = boardMaterial;
-  const portraits = new Image();
-  portraits.src = import.meta.env.BASE_URL + "assets/hero-portraits.webp";
-  portraits.addEventListener("load", () => {if(!resting)paint();});
+  const portraits=loadPortraitAtlases(import.meta.env.BASE_URL,()=>{if(!resting)paint();});
   const traitSprites=new Map<TraitId,HTMLImageElement>();
   for(const id of TRAIT_IDS){
     const sprite=new Image();traitSprites.set(id,sprite);
@@ -125,10 +123,12 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
       const accent=hero.role==="tank"?"#a8c6e8":hero.role==="healer"?"#9bd4b2":"#ecc98e";
       ctx.fillStyle="#253535";ctx.fillRect(x,y,cardW,cardH);
       ctx.fillStyle=critical(hero)?"#de7762":accent;ctx.fillRect(x,y,5,cardH);
-      if(portraits.complete&&portraits.naturalWidth>0){
-        const rect=portraitSourceRect(portraits,portraitIndex(hero.id,hero.name));
+      const index=portraitIndex(hero.id,hero.name);
+      const portrait=portraitAtlasImage(portraits,index);
+      if(portrait.complete&&portrait.naturalWidth>0){
+        const rect=portraitSourceRect(portrait,index);
         ctx.save();ctx.beginPath();ctx.rect(x+14,y+14,84,84);ctx.clip();
-        ctx.drawImage(portraits,rect.sx,rect.sy,rect.sw,rect.sh,x+14,y+14,84,84);ctx.restore();
+        ctx.drawImage(portrait,rect.sx,rect.sy,rect.sw,rect.sh,x+14,y+14,84,84);ctx.restore();
         ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.strokeRect(x+14,y+14,84,84);
       }
       text(hero.name,x+112,y+31,29,"#f4e7ca",true,300);

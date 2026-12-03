@@ -1,5 +1,6 @@
 import type { AdventurerRole } from "./adventurers.ts";
 import type { SeededRandom } from "./random.ts";
+import {LEGACY_PORTRAIT_COUNT} from "./portraitAtlas.ts";
 
 /** UI-only, stable across living and fallen hero history. Saved names/RNG are untouched. */
 export function heroDisplayNames(heroes: readonly { readonly id: string; readonly name: string }[]): ReadonlyMap<string, string> {
@@ -59,7 +60,7 @@ export const HERO_SURNAMES=[
 const FEMALE_NAMES=new Set<string>(FEMALE_FIRST_NAMES);
 const MALE_NAMES=new Set<string>(MALE_FIRST_NAMES);
 
-type NameHistory=readonly {readonly name:string;readonly status:string}[];
+type NameHistory=readonly {readonly id?:string;readonly name:string;readonly status:string}[];
 const nameKey=(name:string)=>name.trim().replace(/\s+/g," ").toLowerCase();
 function rotate<T>(pool:readonly T[],start:number):T[]{
   return [...pool.slice(start),...pool.slice(0,start)];
@@ -69,10 +70,14 @@ function rotate<T>(pool:readonly T[],start:number):T[]{
  * collisions consumes no further campaign RNG and cannot reroll attributes.
  * Full names are reserved by living AND fallen heroes; first/surname
  * diversity is preferred among living heroes, not at history's expense. */
-export function generateHeroName(random:SeededRandom,history:NameHistory):string{
+export function generateHeroName(random:SeededRandom,history:NameHistory,heroId?:string):string{
   const firsts=rotate(HERO_FIRST_NAMES,random.int(HERO_FIRST_NAMES.length));
   const lasts=rotate(HERO_SURNAMES,random.int(HERO_SURNAMES.length));
   const used=new Set<string>(),activeFirst=new Set<string>(),activeLast=new Set<string>();
+  const occupied=new Set<number>();
+  for(const hero of history)if(hero.status!=="dead"&&hero.id)
+    occupied.add(heroPortraitIndex(hero.id,hero.name));
+  const free=new Set([...FEMALE_PORTRAITS,...MALE_PORTRAITS].filter(index=>!occupied.has(index)));
   for(const hero of history){
     const key=nameKey(hero.name);used.add(key);
     if(hero.status==="dead")continue;
@@ -84,10 +89,23 @@ export function generateHeroName(random:SeededRandom,history:NameHistory):string
   for(const [given,family] of [
     [freshFirst,freshLast],[freshFirst,lasts],[firsts,freshLast],[firsts,lasts],
   ] as const){
-    for(const first of given)for(const last of family){
-      const name=first+" "+last;
-      if(!used.has(nameKey(name)))return name;
+    let fallback:string|undefined;
+    for(const first of given){
+      const pool=heroNameGender(first)==="female"?FEMALE_PORTRAITS:MALE_PORTRAITS;
+      const canPrefer=!!heroId&&pool.some(index=>free.has(index));
+      for(const last of family){
+        const name=first+" "+last;
+        if(used.has(nameKey(name)))continue;
+        if(!heroId||!free.size||free.has(heroPortraitIndex(heroId,name)))return name;
+        fallback??=name;
+        // No portrait in this category is free. Try another given name
+        // instead of scanning the remaining surnames pointlessly.
+        if(!canPrefer)break;
+      }
     }
+    // Preserve the name-diversity priority even at populations larger
+    // than the finite compatible portrait pool.
+    if(fallback)return fallback;
   }
   // The authored combinations can be exhausted by very long campaigns.
   // Distinct compound family names extend the namespace without numeric
@@ -103,9 +121,16 @@ export function generateHeroName(random:SeededRandom,history:NameHistory):string
   throw new Error("Exhausted unique hero identity allocation");
 }
 export type PortraitGender="female"|"male"|"unspecified";
-export const FEMALE_PORTRAITS=[1,3,5,7,10,14,16,17,19,21,22] as const;
-export const MALE_PORTRAITS=[0,2,4,8,9,12,13,18,20,24] as const;
-const UNSPECIFIED_PORTRAITS=[6,11,15,23] as const;
+const LEGACY_FEMALE_PORTRAITS=[1,3,5,7,10,14,16,17,19,21,22] as const;
+const LEGACY_MALE_PORTRAITS=[0,2,4,8,9,12,13,18,20,24] as const;
+const LEGACY_UNSPECIFIED_PORTRAITS=[6,11,15,23] as const;
+// Authored visual categories for the supplied row-major H026–H089 sheet.
+// Indices 0–24 always retain the original calibrated atlas.
+export const FEMALE_PORTRAITS=[...LEGACY_FEMALE_PORTRAITS,26,27,30,31,33,35,37,39,42,45,46,48,49,51,54,56,58,60,62,64,65,68,70,72,74,76,79,82,84,87,88] as const;
+export const MALE_PORTRAITS=[...LEGACY_MALE_PORTRAITS,25,28,29,32,34,36,38,41,43,44,47,50,52,55,57,59,61,66,67,69,71,73,75,77,78,80,81,83,85,86] as const;
+export const UNSPECIFIED_PORTRAITS=[...LEGACY_UNSPECIFIED_PORTRAITS,40,53,63] as const;
+const LEGACY_FIRST_NAMES=new Set<string>(["Ada","Bram","Cora","Dain","Eira","Finn","Gwen","Hale","Iris","Joss"]);
+const LEGACY_SURNAMES=new Set<string>(["Flint","Moss","Reed","Vale","Ash","Stone"]);
 export function heroNameGender(name:string):PortraitGender{
   const first=name.trim().split(/\s+/)[0];
   return FEMALE_NAMES.has(first)?"female":MALE_NAMES.has(first)?"male":"unspecified";
@@ -116,14 +141,27 @@ export function portraitGender(index:number):PortraitGender{
 }
 export function heroPortraitIndex(id:string,name:string):number{
   const match=/^adventurer-([1-9]\d*)$/.exec(id);
-  // Preserve already compatible old assignments. Reassign mismatches
-  // deterministically without editing the saved name, ID, RNG or history.
   const ordinal=match?Number(match[1])-1:
     [...id].reduce((hash,c)=>(Math.imul(hash,31)+c.charCodeAt(0))>>>0,0);
-  const old=ordinal%25,gender=heroNameGender(name);
-  if(portraitGender(old)===gender)return old;
+  const canonical=name.trim().replace(/\s+#\d+$/,"").replace(/\s+/g," ");
+  const [first,...family]=canonical.split(" ");
+  const gender=heroNameGender(canonical);
+  // Original sixty generated name combinations retain their exact prior
+  // appearance. Display-only duplicate suffixes cannot change identity.
+  if(LEGACY_FIRST_NAMES.has(first)&&(!family.length||LEGACY_SURNAMES.has(family.join(" ")))){
+    const old=ordinal%LEGACY_PORTRAIT_COUNT;
+    if(portraitGender(old)===gender)return old;
+    const pool=gender==="female"?LEGACY_FEMALE_PORTRAITS:gender==="male"?
+      LEGACY_MALE_PORTRAITS:LEGACY_UNSPECIFIED_PORTRAITS;
+    return pool[ordinal%pool.length];
+  }
   const pool=gender==="female"?FEMALE_PORTRAITS:gender==="male"?MALE_PORTRAITS:UNSPECIFIED_PORTRAITS;
-  return pool[ordinal%pool.length];
+  // Immutable name and ID select the portrait. Neither membership,
+  // death, ordering, equipment nor world ticks can reshuffle it.
+  let hash=2166136261;
+  for(const c of id+"\u0000"+canonical.toLowerCase())hash=Math.imul(hash^c.charCodeAt(0),16777619)>>>0;
+  hash=(hash^hash>>>16)>>>0;
+  return pool[hash%pool.length];
 }
 
 

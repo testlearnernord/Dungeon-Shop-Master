@@ -1,5 +1,5 @@
 import {uiIcon,itemIcon,goldIcon,type InterfaceIcon} from "./uiIcons.ts";
-import {portraitCssFrame} from "./game/portraitAtlas.ts";
+import {portraitAssetPath,portraitCssFrame} from "./game/portraitAtlas.ts";
 import {heroPortraitIndex} from "./game/heroIdentity.ts";
 import {ITEMS} from "./game/economy.ts";
 import {GEAR_BY_ITEM,displayEquipment} from "./game/gearCatalog.ts";
@@ -39,7 +39,7 @@ export function renderHeroPortrait(hero:Pick<HeroCardView,"id"|"name">):HTMLElem
   node.dataset.portraitId=String(index);
   node.setAttribute("aria-hidden","true");
   node.style.backgroundImage="url('"+import.meta.env.BASE_URL+
-    "assets/hero-portraits.webp')";
+    portraitAssetPath(index)+"')";
   Object.assign(node.style,portraitCssFrame(index));
   return node;
 }

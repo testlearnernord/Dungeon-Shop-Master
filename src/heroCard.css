@@ -1,6 +1,6 @@
 /* WORLD WIDE HERO CARDS
  * One design surface for Shop, LIVE Dungeon, Roster, World Echoes and combat.
- * Sprites from hero-portraits.webp, items from ui-item-icons.svg.
+ * Shared calibrated portrait atlases, items from ui-item-icons.svg.
  * Kept outside the Babylon render loop; pointer events are presentation-only.
  */
 .hero-card{

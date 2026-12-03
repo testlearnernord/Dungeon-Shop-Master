@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { heroDisplayNames, heroPortraitIndex, heroNameGender, portraitGender, HERO_FIRST_NAMES, HERO_SURNAMES, generateHeroName } from "../../src/game/heroIdentity.ts";
+import { heroDisplayNames, heroPortraitIndex, heroNameGender, portraitGender, HERO_FIRST_NAMES, HERO_SURNAMES, generateHeroName, FEMALE_PORTRAITS, MALE_PORTRAITS, UNSPECIFIED_PORTRAITS } from "../../src/game/heroIdentity.ts";
 import { createGameState, advanceDay } from "../../src/game/gameState.ts";
 import { generateAdventurer, generateStartingPopulation, type AdventurerState } from "../../src/game/adventurers.ts";
 import { SeededRandom } from "../../src/game/random.ts";
+import {PORTRAIT_COUNT,LEGACY_PORTRAIT_COUNT} from "../../src/game/portraitAtlas.ts";
 import { finishLiveDungeonDay } from "../../src/game/liveDungeonRuntime.ts";
 import { lastWorldTickOfDay } from "../../src/game/worldClock.ts";
 import { createSave, parseSave } from "../../src/game/campaignSave.ts";
@@ -76,6 +77,9 @@ test("new hero names are unique in starting rosters and full active populations"
       history.push(generated.adventurer);rng=generated.rngState;
     }
     const names=history.map(hero=>hero.name);
+    const portraits=history.slice(0,20).map(hero=>heroPortraitIndex(hero.id,hero.name));
+    assert.equal(new Set(portraits).size,20,"Standard active roster has distinct portraits");
+    assert(portraits.some(index=>index>=LEGACY_PORTRAIT_COUNT));
     assert.equal(new Set(names).size,100);
     assert.equal(new Set(names.map(name=>name.split(" ")[0])).size,100);
     assert.equal(new Set(names.map(name=>name.split(" ")[1])).size,100);
@@ -115,4 +119,21 @@ test("new hero names are reserved by the actual dawn influx and saved unchanged"
   assert.equal(new Set(living.map(n=>n[0])).size,living.length);
   assert.equal(new Set(living.map(n=>n[1])).size,living.length);
   assert.deepEqual(finishLiveDungeonDay(state).state,next);
+  const portraits=next.adventurers.filter(h=>h.status!=="dead").map(h=>heroPortraitIndex(h.id,h.name));
+  assert.equal(new Set(portraits).size,portraits.length);
+});
+
+test("portrait expansion assigns every atlas slot exactly one authored category",()=>{
+  const pool=[...FEMALE_PORTRAITS,...MALE_PORTRAITS,...UNSPECIFIED_PORTRAITS];
+  assert.equal(pool.length,PORTRAIT_COUNT);
+  assert.deepEqual([...pool].sort((a,b)=>a-b),Array.from({length:89},(_,i)=>i));
+  const selected=new Set<number>();
+  for(let serial=1;serial<=150;serial++)for(const first of HERO_FIRST_NAMES){
+    const id="adventurer-"+serial,name=first+" Blackthorn";
+    const index=heroPortraitIndex(id,name);
+    assert.equal(heroPortraitIndex(id,name+" #2"),index);
+    selected.add(index);
+  }
+  assert.deepEqual([...selected].sort((a,b)=>a-b),
+    [...FEMALE_PORTRAITS,...MALE_PORTRAITS].sort((a,b)=>a-b));
 });
