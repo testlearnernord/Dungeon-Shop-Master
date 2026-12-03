@@ -26,6 +26,7 @@ export interface TettelMotionSample{
   readonly workGesture:boolean;
 }
 const finiteNonnegative=(value:number)=>Number.isFinite(value)?Math.max(0,value):0;
+const clamp=(value:number,low:number,high:number)=>Math.min(high,Math.max(low,value));
 const smootherstep=(n:number)=>{const x=Math.min(1,Math.max(0,n));return x*x*x*(x*(x*6-15)+10);};
 const idle=(seconds:number):TettelMotionSample=>{
   // A full 0 -> 0.6 -> 0 pulse, zero speed at BOTH endpoints. The old
