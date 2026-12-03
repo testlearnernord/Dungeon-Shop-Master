@@ -149,3 +149,35 @@ test("Tettel head follows only nearby front-facing live shoppers",async()=>{
   ]);
   assert(near<0,"nearer visitor should win without changing saved AI");
 });
+
+
+test("Tettel looks toward the actual player or physical heroes at comparable range",async()=>{
+  const {sampleTettelAttention}=await import("../../src/game/tettelMotion.ts");
+  const employee={x:0,z:0,yaw:0,headY:1.43};
+  const heroes=[{x:1.5,z:2,phase:"browsing",y:1.45}];
+  const heroOnly=sampleTettelAttention(employee,heroes);
+  assert.equal(heroOnly.kind,"hero");
+  assert(heroOnly.yaw>.2&&heroOnly.yaw<=.34);
+  assert(Math.abs(heroOnly.pitch)<.02);
+  const player=sampleTettelAttention(employee,heroes,{x:-1.2,y:1.7,z:1.9});
+  assert.equal(player.kind,"player","prefer the player at a comparable distance");
+  assert(player.yaw<-.2);
+  assert(player.pitch>.04&&player.pitch<.17);
+  assert.equal(sampleTettelAttention(employee,heroes,{x:0,y:8,z:2}).kind,"hero",
+    "never track the player through floors");
+  assert.equal(sampleTettelAttention(employee,[],{x:0,y:1.7,z:-2}).kind,null,
+    "never turn the head backward");
+  assert.equal(sampleTettelAttention(employee,[],{x:2,y:1.7,z:3}).kind,"player");
+  assert.equal(sampleTettelAttention(employee,[],{x:0,y:1.7,z:6}).kind,null);
+  assert.equal(sampleTettelAttention(employee,[{x:-1,z:2,phase:"leaving",y:1.4}]).kind,null);
+  assert.equal(sampleTettelAttention(employee,[],{x:NaN,y:1.7,z:1}).kind,null);
+  assert.equal(sampleTettelAttention(employee,[],{x:1,y:1.7,z:1}).yaw,.34);
+});
+test("Tettel prefers the nearest hero unless the player is comparably close",async()=>{
+  const {sampleTettelAttention}=await import("../../src/game/tettelMotion.ts");
+  const employee={x:0,z:0,yaw:0,headY:1.43};
+  assert.equal(sampleTettelAttention(employee,[{x:-.7,z:1.4,phase:"queueing"}],
+    {x:2.5,y:1.7,z:3}).kind,"hero");
+  assert.equal(sampleTettelAttention(employee,[{x:1.3,z:1.5,phase:"browsing"}],
+    {x:-1.2,y:1.7,z:1.5}).kind,"player");
+});
