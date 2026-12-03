@@ -24,6 +24,8 @@ export interface TettelArmInput {
   headYaw:number;
   headNod:number;
   headPitch:number;
+  /** Faded weight of actual physical player/hero gaze. */
+  headAttentionBlend:number;
 }
 export interface TettelArmPose {
   apply(input:TettelArmInput):number;
@@ -43,6 +45,29 @@ const clamp=(v:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,v));
  */
 export function tettelHeadPitchRadians(nod:number,attentionPitch:number){
   return nod-attentionPitch;
+}
+/** Measured from the owner GLB's rest Head transform and the original +Z
+ * face geometry. Unlike the tilted Mixamo Head bone +Z, this local vector
+ * follows the visible face. Safe idle #1 has ~5 degrees of authored yaw.
+ */
+export const TETTEL_BIND_FACE_FORWARD_LOCAL=
+  new Vector3(.39289661,.86803745,-.30355140);
+export function tettelNeutralHeadYaw(headWorld:Matrix,rigWorld:Matrix){
+  const face=Vector3.TransformNormal(TETTEL_BIND_FACE_FORWARD_LOCAL,headWorld);
+  const forward=Vector3.TransformNormal(new Vector3(0,0,1),rigWorld);
+  face.y=0;forward.y=0;
+  if(face.lengthSquared()<1e-8||forward.lengthSquared()<1e-8)return 0;
+  const facing=Math.atan2(face.x,face.z),body=Math.atan2(forward.x,forward.z);
+  return Math.atan2(Math.sin(facing-body),Math.cos(facing-body));
+}
+export function tettelCenteredLookYaw(requestedYaw:number,neutralYaw:number,
+  attentionWeight:number){
+  const requested=Number.isFinite(requestedYaw)?requestedYaw:0;
+  const neutral=Number.isFinite(neutralYaw)?neutralYaw:0;
+  const weight=clamp(Number.isFinite(attentionWeight)?attentionWeight:0,0,1);
+  // Source idle has a lateral face bias. Counterrotate only during a live
+  // gaze, leaving the approved unattended authored pose untouched.
+  return clamp(requested-neutral*weight,-.70,.70);
 }
 export function tettelWorldRotationAxis(parentWorld:Matrix,worldAxis:Vector3){
   const axis=Vector3.TransformNormal(worldAxis,
@@ -67,11 +92,14 @@ function rotateWorldAxis(node:TransformNode,worldAxis:Vector3,angle:number){
 export function applyTettelHeadLook(
   neck:TransformNode|null,head:TransformNode|null,
   rigOrigin:TransformNode,yaw:number,pitch:number,
+  attentionBlend=0,
 ){
   if(!head)return;
-  const turn=clamp(Number.isFinite(yaw)?yaw:0,-.55,.55);
-  const nod=clamp(Number.isFinite(pitch)?pitch:0,-.25,.25);
   const rigWorld=rigOrigin.computeWorldMatrix(true);
+  // Read the freshly sampled authored head BEFORE modifying Neck or Head.
+  const neutral=tettelNeutralHeadYaw(head.computeWorldMatrix(true),rigWorld);
+  const turn=tettelCenteredLookYaw(yaw,neutral,attentionBlend);
+  const nod=clamp(Number.isFinite(pitch)?pitch:0,-.25,.25);
   const forward=Vector3.TransformNormal(new Vector3(0,0,1),rigWorld);
   const horizontal=new Vector3(forward.x,0,forward.z);
   const right=horizontal.lengthSquared()>1e-8
@@ -164,8 +192,8 @@ export const TETTEL_PAYMENT_OFFER=new Vector3(.155,.60,.27);
  * Keep the wrist ~.138 outside the mesh and direct the fingertips toward
  * a point ~.038 outside the hair; the hand is not an IK collision proxy.
  */
-export const TETTEL_SCRATCH_WRIST_OFFSET=new Vector3(.240,-.025,.018);
-export const TETTEL_SCRATCH_FINGERTIP_OFFSET=new Vector3(.145,.080,.020);
+export const TETTEL_SCRATCH_WRIST_OFFSET=new Vector3(.200,.100,-.115);
+export const TETTEL_SCRATCH_FINGERTIP_OFFSET=new Vector3(.110,.055,-.120);
 /** The apron is near the belt line, below the head and outside the chest.
  * Use only a partial single-arm pose: this is an idle character beat, not
  * another work service or a physically attached cloth simulation. */
@@ -199,16 +227,37 @@ export function tettelPalmTwistRadians(
   return Math.atan2(Vector3.Dot(Vector3.Cross(current,target),forward),
     Vector3.Dot(current,target));
 }
-/** Rig-local outward displacement, transformed through the full mirrored
- * Armature matrix just like the carrying grips. Each target follows the
- * actual animated Head joint, not the static body origin. */
-export function tettelScratchTargets(headWorld:Vector3,rigWorld:Matrix,stroke:number){
-  const shift=clamp(stroke,-.016,.016);
-  const target=(offset:Vector3)=>headWorld.add(Vector3.TransformNormal(
-    new Vector3(offset.x,offset.y+shift,offset.z),rigWorld));
+/** Source GLB: the upper side/back scalp has hair at roughly
+ * (x=.15,y=.91,z=-.03). Convert those offsets into Head LOCAL space
+ * at bind pose, then follow the animated Head frame through any yaw/pitch.
+ */
+export interface TettelScratchFrame{
+  readonly wrist:Vector3;
+  readonly fingertips:Vector3;
+  readonly vertical:Vector3;
+  readonly palmInward:Vector3;
+}
+export function tettelScratchFrame(headRest:Matrix,rigRest:Matrix):TettelScratchFrame{
+  const inverse=headRest.clone().invert();
+  const toHead=(source:Vector3)=>Vector3.TransformNormal(
+    Vector3.TransformNormal(source,rigRest),inverse);
   return {
-    wrist:target(TETTEL_SCRATCH_WRIST_OFFSET),
-    fingertips:target(TETTEL_SCRATCH_FINGERTIP_OFFSET),
+    wrist:toHead(TETTEL_SCRATCH_WRIST_OFFSET),
+    fingertips:toHead(TETTEL_SCRATCH_FINGERTIP_OFFSET),
+    vertical:toHead(new Vector3(0,1,0)),
+    palmInward:toHead(new Vector3(-1,0,0)),
+  };
+}
+export function tettelScratchTargets(headPose:Matrix,
+  frame:TettelScratchFrame,stroke:number){
+  const origin=headPose.getTranslation();
+  const shift=frame.vertical.scale(clamp(stroke,-.016,.016));
+  const target=(offset:Vector3)=>origin.add(
+    Vector3.TransformNormal(offset.add(shift),headPose));
+  return {
+    wrist:target(frame.wrist),
+    fingertips:target(frame.fingertips),
+    palmInward:Vector3.TransformNormal(frame.palmInward,headPose),
   };
 }
 function curlFingers(arm:Arm,amount:number){
@@ -231,6 +280,9 @@ export function createTettelArmPose(
   if(!left||!right)return null;
   const head=nodes.find(node=>node.name==="mixamorig:Head")??null;
   const neck=nodes.find(node=>node.name==="mixamorig:Neck")??null;
+  // This loader constructs the pose BEFORE starting authored clips.
+  const scratchFrame=head?tettelScratchFrame(head.computeWorldMatrix(true),
+    rigOrigin.computeWorldMatrix(true)):null;
   const orientPalm=(arm:Arm,targetNormal:Vector3,blend:number,
     desiredFingertipDirection?:Vector3)=>{
     const index=arm.fingerRoots.find(n=>n.name.endsWith("Index1"));
@@ -303,7 +355,8 @@ export function createTettelArmPose(
       // The sampled authored animation remains the starting point each frame.
       // No extra animation group ever owns these joint transforms.
       applyTettelHeadLook(neck,head,rigOrigin,
-        input.headYaw,tettelHeadPitchRadians(input.headNod,input.headPitch));
+        input.headYaw,tettelHeadPitchRadians(input.headNod,input.headPitch),
+        input.headAttentionBlend);
       if(carry>.001){
         if(input.carryStyle==="one-hand"){
           const error=aim(right,TETTEL_SMALL_ITEM_GRIP,carry);
@@ -331,22 +384,18 @@ export function createTettelArmPose(
         curlFingers(left,.08*offer);
         return error;
       }
-      if(scratch>.001&&head){
-        // The wrist stays CLEAR of the head: only the fingers should
-        // approach the scalp. Earlier code aimed the wrist straight into
-        // Tettel's face and the entire palm disappeared into the mesh.
+      if(scratch>.001&&head&&scratchFrame){
+        // Raise the wrist and move behind the temple; the fingertips land
+        // near the rear-upper hair rather than the face. Both anchors and
+        // the approved inward-facing palm follow the moving skull.
         const rigWorld=rigOrigin.computeWorldMatrix(true);
-        const {wrist,fingertips}=tettelScratchTargets(
-          point(head),rigWorld,input.scratchStroke);
+        const {wrist,fingertips,palmInward}=tettelScratchTargets(
+          head.computeWorldMatrix(true),scratchFrame,input.scratchStroke);
         const localWrist=Vector3.TransformCoordinates(wrist,
           rigWorld.clone().invert());
         const error=aim(left,localWrist,scratch);
-        // Match the source rig's actual finger-forward axis, then roll the
-        // REAL palm plane toward the scalp. Pointing local hand +Y at the
-        // head without resolving palm roll was read as an open-handed wave.
         aimBone(left.hand,fingertips,scratch*.82);
-        orientPalm(left,Vector3.TransformNormal(new Vector3(-1,0,0),
-          rigOrigin.computeWorldMatrix(true)),scratch*.93);
+        orientPalm(left,palmInward,scratch*.93);
         curlFingers(left,.17*scratch);
         return error;
       }
