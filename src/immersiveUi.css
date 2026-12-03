@@ -487,6 +487,22 @@
 }
 .npc-wish-bubble.is-angry{background:rgba(53,22,23,.88);border-color:#d87f69}
 
+/* Ordinary item requests can read as free-floating art. Keep the
+ * explicit credit/angry warnings and actionable dialogue panels intact. */
+.npc-wish-bubble:not(.is-angry):not(.is-begging){
+  background:transparent;border-color:transparent;box-shadow:none;
+  backdrop-filter:none;padding:2px 3px;gap:4px;
+  flex-direction:column;text-shadow:0 1px 2px #000,0 0 4px #000;
+}
+.npc-wish-bubble:not(.is-angry):not(.is-begging)::after{display:none}
+.npc-wish-bubble:not(.is-angry):not(.is-begging) .npc-wish-icon{
+  filter:drop-shadow(0 1px 2px #000) drop-shadow(0 0 3px #000)
+}
+.npc-wish-bubble:not(.is-angry):not(.is-begging) .npc-wish-timer{
+  background:transparent;border-color:transparent;padding:0;
+  color:#f1cc7f;font-size:11px
+}
+
 /* One short, world-anchored customer line at a time. It never intercepts
  * the shelf/cashier ray, obscures a request icon or opens a dialogue.
  * Static presentation intentionally respects reduced-motion preferences. */

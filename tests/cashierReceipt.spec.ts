@@ -32,7 +32,16 @@ test("the register verifies goods, seals receipt and only then transfers gold @c
   expect(halfway.balance).toBe(start.balance);
   expect(halfway.carts).toBe(1);
   expect(halfway.manualReceipts).toBe(0);
+  // Load the read-only mesh probe before settling the real receipt.
+  await page.evaluate(async()=>{await import("/Dungeon-Shop-Master/tests/scene.ts");});
   expect(await stampAtMarker(page)).toBe(true);
+  const reward=await page.evaluate(async()=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectFloatingRewards()
+      .find(r=>r.label.endsWith("PAID AT REGISTER")));
+  expect(reward).toMatchObject({
+    transparent:true,corners:[0,0,0,0],pickable:false,collisions:false,
+    tokens:expect.arrayContaining([{kind:"item",itemId:"bread",amount:-1},{kind:"gold",amount:13}]),
+  });
   await expect(dialog.locator(".cashier-settlement")).toBeVisible();
   await expect(dialog.locator(".cashier-settlement-amount"))
     .toContainText("13g collected");

@@ -1817,3 +1817,21 @@ export function physicalAdventurerBoardTexture():string|null{
   const ctx=texture.getContext() as CanvasRenderingContext2D;
   return ctx.canvas.toDataURL("image/png");
 }
+
+/** Inspect the actual transient receipt texture, not a second renderer. */
+export function inspectFloatingRewards(){
+  const scene=currentTestScene();
+  if(!scene)return [];
+  return scene.meshes.filter(mesh=>mesh.metadata?.kind==="world-reward").flatMap(mesh=>{
+    const mat=mesh.material;
+    if(!(mat instanceof StandardMaterial))return [];
+    const texture=mat.diffuseTexture as DynamicTexture|null;
+    if(!texture)return [];
+    const ctx=texture.getContext() as unknown as CanvasRenderingContext2D;
+    const {width,height}=texture.getSize();
+    const corners=[[2,2],[width-3,2],[2,height-3],[width-3,height-3]].map(([x,y])=>ctx.getImageData(x,y,1,1).data[3]);
+    return [{label:mesh.metadata.label as string,tokens:mesh.metadata.tokens,
+      transparent:texture.hasAlpha&&mat.useAlphaFromDiffuseTexture,
+      corners,pickable:mesh.isPickable,collisions:mesh.checkCollisions}];
+  });
+}

@@ -66,7 +66,8 @@ This document is a maintainable implementation contract.
 ## World Echoes and transient feedback (owner UI refresh)
 - World Echoes use one compact semantic emblem, event title and actual observed identity/context. Canonical item and gold art and signed XP/HP values replace repetitive reward prose. The existing complete report remains available through Details and the action's accessible name; no clipping or death-location inference.
 - The existing event targets, two-card queue, dismiss/expiry, death acknowledgement, sleep capture and preset/category preferences remain authoritative. Category filters use shared icon toggles with native checkboxes; duration and importance retain native selection and exact values.
-- The encounter emblem (#466) replaces the active fight disc; #467 remains open for heavy short-lived reward backplates where legible. Neither changes simulation or reward ownership. Owner visual acceptance remains open.
+- The encounter emblem (#466) replaces the active fight disc. World Echoes show actual participant portraits through the existing atlas, compact reward rows and whole-card hover.
+- Shared floating reward feedback (#467) is transparent: centered icon/amount groups, outlined source text, shadowed art, and a centered final row. Same-anchor receipts stack without merging ownership. The original lifetime, eight-bubble cap, distance scaling and reduced-motion behavior remain. Shop/forge/checkout/restock/fishing and LIVE floor rewards use the same renderer; ordinary NPC wishes are transparent with a stacked item/timer, while credit/angry warnings, long prompts and nameplates retain their backgrounds. No change to simulation or reward ownership. Owner visual acceptance remains open.
 
 ## Surface coverage
 | Experience | Contract |
