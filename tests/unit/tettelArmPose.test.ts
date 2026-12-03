@@ -100,3 +100,23 @@ test("source left palm needs a deliberate inward roll, not a forward-facing wave
   assert(TETTEL_APRON_TUG_TARGET.y<.55);
   assert.equal(tettelPalmTwistRadians(Vector3.Zero(),palm,inward),0);
 });
+
+
+test("reflected glTF hierarchy preserves the true palm orientation",async()=>{
+  const {tettelPhysicalPalmNormal}=await import("../../src/game/tettelArmPose.ts");
+  // Original GLB left-hand joint bind positions (without the reflected root).
+  const wrist=new Vector3(.2677,.4803,-.0338);
+  const index=new Vector3(.275,.3609,.0134);
+  const pinky=new Vector3(.2729,.3609,-.0683);
+  const middle=new Vector3(.2771,.3578,-.0128);
+  const source=tettelPhysicalPalmNormal(wrist,index,pinky,middle,false).normalize();
+  assert(source.x>.95,"unreflected physical palm initially points outward");
+  const mirrored=Matrix.Scaling(-1,1,1);
+  const mirrorPoint=(p:Vector3)=>Vector3.TransformCoordinates(p,mirrored);
+  const reflected=tettelPhysicalPalmNormal(
+    mirrorPoint(wrist),mirrorPoint(index),mirrorPoint(pinky),mirrorPoint(middle),
+    mirrored.determinant()<0).normalize();
+  assert(reflected.x<-.95,"reflected palm normal must face the real mirrored side");
+  const expected=Vector3.TransformNormal(source,mirrored).normalize();
+  assert(Vector3.Dot(reflected,expected)>.999);
+});

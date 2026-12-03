@@ -121,6 +121,17 @@ export const TETTEL_APRON_TUG_TARGET=new Vector3(-.13,.46,.15);
  * normal from Index/Pinky knuckle positions, not hand local +Y (which is
  * finger-forward in this Mixamo rig). Both vectors must be in the same
  * parent-local coordinate space, including reflected glTF ancestry. */
+/** Cross products reverse their handedness through Babylon's reflected
+ * glTF conversion parent. Undo that parity flip before comparing the real
+ * palm (not just a geometric normal from mirrored positions) to the scalp.
+ */
+export function tettelPhysicalPalmNormal(
+  wrist:Vector3,index:Vector3,pinky:Vector3,middle:Vector3,
+  mirroredRig:boolean,
+):Vector3{
+  const cross=Vector3.Cross(index.subtract(pinky),middle.subtract(wrist));
+  return mirroredRig?cross.scale(-1):cross;
+}
 export function tettelPalmTwistRadians(
   fingerForward:Vector3,palmNormal:Vector3,targetNormal:Vector3,
 ):number{
@@ -172,10 +183,10 @@ export function createTettelArmPose(
     if(!index||!pinky||!middle||!parent||!left.hand.rotationQuaternion)return 0;
     const wrist=point(left.hand);
     const forwardWorld=point(middle).subtract(wrist);
-    const acrossWorld=point(index).subtract(point(pinky));
-    const palmWorld=Vector3.Cross(acrossWorld,forwardWorld);
-    const inwardWorld=Vector3.TransformNormal(new Vector3(-1,0,0),
-      rigOrigin.computeWorldMatrix(true));
+    const rigWorld=rigOrigin.computeWorldMatrix(true);
+    const palmWorld=tettelPhysicalPalmNormal(wrist,point(index),point(pinky),
+      point(middle),rigWorld.determinant()<0);
+    const inwardWorld=Vector3.TransformNormal(new Vector3(-1,0,0),rigWorld);
     const inverseParent=parent.computeWorldMatrix(true).clone().invert();
     const localForward=Vector3.TransformNormal(forwardWorld,inverseParent);
     const localPalm=Vector3.TransformNormal(palmWorld,inverseParent);
