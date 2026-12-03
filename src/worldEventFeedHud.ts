@@ -2,6 +2,7 @@ import type {GameStore} from "./game/gameStore.ts";
 import {uiIcon,itemIcon,goldIcon,type InterfaceIcon} from "./uiIcons.ts";
 import {rewardTokenAmount,rewardTokenName,type RewardToken} from "./game/rewardTokens.ts";
 import {hoverHeroId,hideHeroHover} from "./worldHeroCards.ts";
+import {renderHeroPortrait} from "./heroCard.ts";
 import type {WorldFeedCategory,WorldFeedEntry,WorldFeedTarget}
   from "./game/worldFeedProjection.ts";
 import {WORLD_FEED_CATEGORIES} from "./game/worldFeedProjection.ts";
@@ -202,18 +203,26 @@ export function setupWorldEventFeed(
       action.type="button";
       action.className="world-feed-jump";
       action.setAttribute("aria-label","Jump to event: "+item.title+". "+item.detail);
-      action.title=item.title+" · "+item.detail;
+      const portraits=document.createElement("span");
+      portraits.className="world-feed-portraits";
+      for(const participant of item.participants??[]){
+        const portrait=renderHeroPortrait(participant);
+        portrait.dataset.heroId=participant.id;
+        portraits.append(portrait);
+      }
       const emblem=document.createElement("span");
       emblem.className="world-feed-emblem";
       emblem.append(uiIcon(echoIcon(item)));
       const body=document.createElement("span");
       body.className="world-feed-body";
       const title=document.createElement("strong");
-      title.textContent=item.title;
+      title.append(emblem,document.createTextNode(item.title));
       const detail=document.createElement("span");
       detail.className="world-feed-detail";
       detail.textContent=item.card?.summary??item.detail;
       body.append(title,detail);
+      const rewardLines=document.createElement("span");
+      rewardLines.className="world-feed-reward-lines";
       if(item.card)for(const row of item.card.rows){
         const line=document.createElement("span");
         line.className="world-feed-reward-row";
@@ -222,8 +231,9 @@ export function setupWorldEventFeed(
           label.textContent=row.label;line.append(label);
         }
         line.append(...row.tokens.map(rewardPictogram));
-        body.append(line);
+        rewardLines.append(line);
       }
+      if(rewardLines.childElementCount)body.append(rewardLines);
       const prompt=document.createElement("small");
       prompt.className="world-feed-prompt";
       const replay=item.target.kind==="recorded-fight"||item.target.kind==="party-boss-recording";
@@ -231,7 +241,9 @@ export function setupWorldEventFeed(
       promptText.textContent=replay?"Replay":item.target.kind==="hero-profile"?"View hero":"Observe";
       prompt.append(uiIcon(replay?"play":item.target.kind==="hero-profile"?"users":"map"),promptText);
       body.append(prompt);
-      action.append(emblem,body);
+      if(portraits.childElementCount)action.append(portraits);
+      else action.classList.add("world-feed-jump--no-portrait");
+      action.append(body);
       const close=document.createElement("button");
       close.type="button";
       close.className="world-feed-dismiss";
@@ -243,7 +255,7 @@ export function setupWorldEventFeed(
         disclosure.className="world-feed-disclosure";
         const summary=document.createElement("summary");
         summary.textContent="Details";
-        summary.title="Full event report";
+        summary.setAttribute("aria-label","Full event report");
         const report=document.createElement("p");report.textContent=item.detail;
         disclosure.append(summary,report);toast.append(disclosure);
       }

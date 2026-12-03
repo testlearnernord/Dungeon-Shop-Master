@@ -49,8 +49,10 @@ test("a real lethal dungeon step raises ONE global world-feed warning and opens 
     await new CampaignStorage().saveGame(game.state);
     return hero.id;
   });
-  // Now boot ONE authoritative game process against the saved lethal step.
-  await page.reload();
+  // Boot ONE authoritative game process against the saved lethal step.
+  // Pause the real world clock before its first tick: this checks restored
+  // death acknowledgement, not unrelated events from advancing expeditions.
+  await page.goto("./?e2e-pause-world");
   await expect(page.locator("#day")).toHaveText("Day 1");
   // "Day 1" can be shown before the Babylon scene and asynchronous saved
   // World Feed have finished bootstrapping, especially on the CI GPU.
@@ -63,7 +65,8 @@ test("a real lethal dungeon step raises ONE global world-feed warning and opens 
     const state=await new CampaignStorage().loadGame();
     return {day:state?.day,deathSignals:state?.events.filter(e=>
       e.type==="hero-death-signal").map(e=>({id:e.id,day:e.day})),
-      visibleFeed:document.querySelectorAll("#world-event-feed .world-feed-toast").length,
+      visibleFeed:Array.from(document.querySelectorAll<HTMLElement>("#world-event-feed .world-feed-toast"),
+        node=>({id:node.dataset.feedId,category:node.dataset.category})),
       feedRoot:!!document.querySelector("#world-event-feed")};
   });
   console.log("Reloaded authoritative death-signal UI diagnostic",JSON.stringify(snapshot));
@@ -72,8 +75,18 @@ test("a real lethal dungeon step raises ONE global world-feed warning and opens 
   await expect(alert).not.toContainText(/trap|spikes|floor [0-9]|loot|killer/i);
   await expect(alert).toHaveAttribute("role","alert");
   await expect(alert.locator(".world-feed-emblem use")).toHaveAttribute("href",/#skull$/);
+  const portrait=alert.locator(".world-feed-portraits .hero-card-portrait");
+  await expect(portrait).toHaveCount(1);
+  await expect(portrait).toHaveAttribute("data-hero-id",heroId);
+  await expect(portrait).toHaveCSS("background-image",/hero-portraits\.webp/);
+  await expect(alert.locator(".world-feed-jump")).not.toHaveAttribute("title",/.+/);
+  await alert.locator(".world-feed-jump").hover();
+  await expect(alert.locator(".world-feed-jump")).toHaveCSS("outline-style","none");
   await expect(alert.locator(".world-feed-prompt")).toHaveText("Observe");
   await expect(alert.locator(".world-feed-jump")).toHaveAccessibleName(/magical signal/);
+  await expect(alert).toHaveCount(1);
+  expect(snapshot.deathSignals).toHaveLength(1);
+  await expect(alert).toHaveAttribute("data-feed-id",snapshot.deathSignals![0].id);
   await expect(page.locator("#world-event-feed .world-feed-toast")).toHaveCount(1);
   const recording=await page.evaluate(async(heroId)=>{
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");

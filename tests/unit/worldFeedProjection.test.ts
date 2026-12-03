@@ -19,6 +19,7 @@ test("one authentic magical death is a critical event with no hidden death cause
   assert.equal(feed.length,1);
   assert.equal(feed[0].category,"death");
   assert.equal(feed[0].priority,3);
+  assert.deepEqual(feed[0].participants,[{id:hero.id,name:hero.name}]);
   assert.deepEqual(feed[0].target,{kind:"death-footage",heroId:hero.id,signalId:death.id});
   assert.match(feed[0].detail,/magical signal/);
   assert.doesNotMatch(feed[0].detail,/trap|spike|killer|floor [0-9]/i);
@@ -40,6 +41,7 @@ test("two committed member joins are one real Party notification",()=>{
   const results=projectWorldFeedChanges(before,after);
   assert.equal(results.length,1);
   assert.equal(results[0].category,"party");
+  assert.deepEqual(results[0].participants,[a,b].map(h=>({id:h.id,name:h.name})));
   assert.match(results[0].detail,/Floor 3/);
   assert.match(results[0].detail,new RegExp(a.name.split(" ")[0]));
   assert.deepEqual(results[0].target,{kind:"hero",heroId:a.id});
@@ -58,6 +60,7 @@ test("live fight and boss notifications are based on new authoritative IDs only"
   const items=projectWorldFeedChanges(before,after);
   assert.equal(items.length,1);
   assert.equal(items[0].category,"combat");
+  assert.deepEqual(items[0].participants,[{id:hero.id,name:hero.name}]);
   assert.match(items[0].detail,/2 Ghouls · Floor 1/);
   assert.deepEqual(items[0].target,{kind:"combat",fightId:combat.id});
   assert.deepEqual(projectWorldFeedChanges(after,{
@@ -73,6 +76,7 @@ test("live fight and boss notifications are based on new authoritative IDs only"
   const important=projectWorldFeedChanges(after,facingBoss);
   assert.equal(important.length,1);
   assert.equal(important[0].category,"boss");
+  assert.deepEqual(important[0].participants,[hero,companion].map(h=>({id:h.id,name:h.name})));
   assert.equal(important[0].title,"FLOOR 10 · THE CAVE TROLL AWAKENS");
   assert.deepEqual(important[0].target,{kind:"combat",fightId:boss.id});
   assert.equal(important[0].priority,3);
@@ -115,6 +119,7 @@ test("one real party chest creates one notice with exact items, equipment and go
   const feed=projectWorldFeedChanges(before,after);
   assert.equal(feed.length,1,"One party, one real chest, one notification");
   assert.equal(feed[0].title,"PARTY CHEST LOOTED");
+  assert.deepEqual(feed[0].participants?.map(h=>h.id).sort(),[a.id,b.id].sort());
   assert.match(feed[0].detail,/2 Iron Ore/);
   assert.equal(feed[0].card?.rows[0].tokens.find(t=>t.kind==="item"&&t.itemId==="iron-ore")?.amount,2);
   assert.equal(feed[0].card?.rows[0].tokens.find(t=>t.kind==="gold")?.amount,13);
@@ -194,6 +199,7 @@ test("one authentic winning group combat reports exact per-hero XP, items and go
   assert.ok(win.detail.includes(a.name+" +24 XP"));
   assert.ok(win.detail.includes(b.name+" +24 XP"));
   assert.match(win.detail,/1 Iron Ore/);
+  assert.deepEqual(win.participants?.map(h=>h.id).sort(),[a.id,b.id].sort());
   assert.equal(win.card?.rows.filter(r=>r.tokens.some(t=>t.kind==="xp")).length,2);
   assert.equal(win.card?.rows.at(-1)?.tokens.find(t=>t.kind==="gold")?.amount,4);
   assert.match(win.detail,/1 Leather Vest/);

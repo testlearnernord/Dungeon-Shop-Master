@@ -26,6 +26,9 @@ export interface WorldFeedEntry{
   readonly detail:string;
   readonly target:WorldFeedTarget;
   readonly rewards?:readonly FloorRewardFeedback[];
+  /** Identity only, captured at the same committed event boundary. Never
+   * enrich a death signal with current floor, gear or hidden combat facts. */
+  readonly participants?:readonly {readonly id:string;readonly name:string}[];
   /** Compact live-card facts from the same observation as detail. No
    * location lookup or parsing display strings in the notification HUD. */
   readonly card?:{
@@ -46,10 +49,18 @@ const heroName=(state:GameState,id:string)=>
 const findHero=(state:GameState,id:string)=>
   state.adventurers.find(hero=>hero.id===id);
 
+function participantIdentities(state:GameState,ids:readonly string[]){
+  return [...new Set(ids)].flatMap(id=>{
+    const hero=findHero(state,id);
+    return hero?[{id:hero.id,name:hero.name}]:[];
+  });
+}
+
 function eventEntry(event:WorldEvent,state:GameState):WorldFeedEntry|null{
   if(event.type==="hero-death-signal"&&event.adventurerId){
     return {id:event.id,category:"death",priority:3,
       title:"LIFE-SIGNATURE EXTINGUISHED",
+      participants:participantIdentities(state,[event.adventurerId]),
       detail:event.message+" · A magical signal, not a report of where or how.",
       target:{kind:"death-footage",heroId:event.adventurerId,
         signalId:event.id}};
@@ -64,6 +75,7 @@ function eventEntry(event:WorldEvent,state:GameState):WorldFeedEntry|null{
     return {id:party?"party:"+event.day+":"+(event.worldTick??state.worldClock.tick)+":"+
         [...party.memberIds].sort().join("+"):event.id,
       category:"party",priority:2,title:"TEMPORARY PARTY FORMED",
+      participants:participantIdentities(state,party?.memberIds??[event.adventurerId]),
       detail:names.join(" + ")+
         (party?" · Floor "+party.floor:" · Companions joined"),
       target:observedFloorTarget(state,event.adventurerId)};
@@ -71,6 +83,7 @@ function eventEntry(event:WorldEvent,state:GameState):WorldFeedEntry|null{
   if(event.type==="shop-arrival"&&event.adventurerId){
     return {id:event.id,category:"travel",priority:1,
       title:"AN ADVENTURER RETURNS",
+      participants:participantIdentities(state,[event.adventurerId]),
       detail:heroName(state,event.adventurerId)+" returned to Galvik's shop.",
       target:{kind:"roster",heroId:event.adventurerId}};
   }
@@ -151,6 +164,7 @@ function dungeonSiteEntry(event:WorldEvent,before:GameState,after:GameState,
       .filter(Boolean).join(" · ");
     return {id:key,category:"treasure",priority:2,
       title:ids.length>1?"PARTY CHEST LOOTED":"CHEST LOOTED",
+      participants:participantIdentities(after,ids),
       detail:names+" · Floor "+floor+" · "+
         (contents||"No recoverable items"),
       target:observedFloorTarget(after,lead),rewards:floorRewards(before,after,ids),
@@ -168,6 +182,7 @@ function dungeonSiteEntry(event:WorldEvent,before:GameState,after:GameState,
     const losses=hurt.map(entry=>entry.name+" −"+entry.damage+" HP").join(" · ");
     return {id:key,category:"trap",priority:2,
       title:ids.length>1?"PARTY TRIGGERED A TRAP":"TRAP TRIGGERED",
+      participants:participantIdentities(after,ids),
       detail:"Floor "+floor+" · "+losses,
       target:observedFloorTarget(after,lead),
       card:{summary:"Floor "+floor,rows:hurt.map(entry=>({
@@ -176,6 +191,7 @@ function dungeonSiteEntry(event:WorldEvent,before:GameState,after:GameState,
   const action=newHero.floor>oldHero.floor?"DESCENDED":"ASCENDED";
   return {id:key,category:"depth",priority:2,
     title:ids.length>1?"PARTY "+action:"ADVENTURER "+action,
+    participants:participantIdentities(after,ids),
     detail:names+" · Floor "+oldHero.floor+" → "+newHero.floor,
     target:observedFloorTarget(after,lead)};
 }
@@ -224,6 +240,7 @@ function recordedVictoryEntry(
     replay.floor+":"+encounter.featureId+":"+generation;
   return {id:key,category:"combat",priority:2,
     title:ids.length>1?"PARTY VICTORIOUS":"DUNGEON VICTORY",
+    participants:participantIdentities(after,ids),
     detail:ids.map(id=>heroName(after,id)).join(" + ")+
       " · Floor "+replay.floor+" · "+rewards,
     target:{kind:"recorded-fight",eventId:saved.id,
@@ -231,7 +248,7 @@ function recordedVictoryEntry(
     rewards:floorRewards(before,after,ids,true),
     card:{summary:ids.map(id=>heroName(after,id)).join(" + ")+" · Floor "+replay.floor,
       rows:[
-        ...gains.filter(g=>g.xp>0).map(g=>({label:g.name,tokens:[{kind:"xp" as const,amount:g.xp}]})),
+        ...gains.filter(g=>g.xp>0).map(g=>({label:ids.length>1?g.name:undefined,tokens:[{kind:"xp" as const,amount:g.xp}]})),
         ...(!experience?[{label:"No XP awarded",tokens:[]}]:[]),
         {label:loot.items?undefined:"No items found",tokens:loot.tokens},
       ]}};
@@ -254,6 +271,7 @@ function heroLevelUps(before:GameState,after:GameState):
     return [{id:"hero-level:"+hero.id+":"+hero.level+":"+after.day,
       category:"levelup" as const,priority:2 as const,
       title:"HERO LEVEL UP",
+      participants:participantIdentities(after,[hero.id]),
       detail:hero.name+" · Level "+previous.level+" → "+hero.level+
         (earned?" · +"+earned+" XP":""),
       target:{kind:"hero-profile" as const,heroId:hero.id},rewards,
@@ -294,6 +312,7 @@ export function projectWorldFeedChanges(
       actor.team==="monsters").length;
     results.push({id:"fight:"+fight.id,category:"combat",priority:2,
       title:"LIVE DUNGEON ENGAGEMENT",
+      participants:participantIdentities(after,fight.heroIds),
       detail:participants.join(", ")+" face "+monsters+
         (monsters===1?" Ghoul":" Ghouls")+
         " · Floor "+fight.encounter.floor,
@@ -307,6 +326,7 @@ export function projectWorldFeedChanges(
       id:"boss-party:"+currentPartyBoss.id,
       category:"boss",priority:3,
       title:"FLOOR 10 · THE CAVE TROLL AWAKENS",
+      participants:participantIdentities(after,currentPartyBoss.heroIds),
       detail:"TEMPORARY PARTY CHALLENGE · "+
         participants.join(" + ")+" · "+
         participants.length+" real adventurers enter the boss chamber.",
@@ -326,6 +346,7 @@ export function projectWorldFeedChanges(
       id:"boss-result:"+previousPartyBoss.id,
       category:"boss",priority:3,
       title:won?"THE CAVE TROLL HAS FALLEN":"THE CAVE TROLL ENDURES",
+      participants:participantIdentities(after,previousPartyBoss.heroIds),
       detail:previousPartyBoss.heroIds.map(id=>heroName(after,id))
         .join(" + ")+(won?" · A historic party victory!":
         " · "+survivorIds.length+" of "+total+" survived the attempt."),
