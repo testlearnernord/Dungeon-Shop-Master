@@ -37,7 +37,7 @@ Manual acceptance is still required: verify shop scale, apron clipping, facial a
 - `src/game/tettelMotion.ts` defines deterministic, read-only authored clip sampling. Idle clip #1 uses a **2.8-second eased forward/backward pulse** inside its original safe 0–0.6 second segment, removing the visible hard snap every 0.6 seconds without inventing motion. Clip #9 (raised hands) remains excluded.
 - The approved walking clip #6 now follows **actual interpolated travel distance** rather than a free-running render-time timer. Calibrated to the previous nominal 1.47 m/s cadence, with movement pauses freezing gait and gross teleports ignored. The underlying route, travel speed and worker decisions remain untouched.
 - A single one-shot gesture from pickup/restock clip #0 runs when Tettel actually arrives and begins **collect** or **deliver** at a physical storage/shelf dock. Collect samples an initial bending segment, deliver a later placing segment. Once the first 1.1 seconds pass, he returns to the calm idle and does not replay the gesture on every frame of a longer service.
-- Transitions use gentler Babylon blending; the oversized name label has been reduced for his 1.65m model. Failed carry/coin prompts remain archived and are **not** turned into automatic checkout or walking poses.
+- Transitions use gentler Babylon blending; the oversized name label has been reduced for his 1.65m model. Rejected Tripo cashier/coin prompts remain archived. V3 provides an independent, short procedural cashier reach that is purely visual and does not control checkout.
 - Remaining visual review: actual apron skinning, finger-to-prop offsets, foot contact and gesture cutpoints. These cannot be certified by numerical tests alone.
 
 ### PR #458 Copilot review corrections
@@ -45,3 +45,15 @@ Manual acceptance is still required: verify shop scale, apron clipping, facial a
 - Rendering no longer hard-rejects valid >0.30 m travel at low frame rates: the allowed distance is computed from elapsed committed worker ticks, the real 1.47 m/s employee speed and the 50 ms world tick. Render discontinuities remain rejected.
 - Gait distance persists when movement is briefly blocked and resumes at its prior stride phase. An explicit visual reset still clears the accumulator.
 - The one-shot restock animation derives its age from the saved `readySince` tick and the current committed world clock. Reloading a partially completed long delivery does not replay an expired placement. `serviceIdentity` includes the slot, phase and saved start tick for diagnostics.
+
+## Tettel procedural arm animation V3
+
+The owner-approved Tripo source remains untouched. The physical shop overlays **two-bone procedural arm targeting** on the sampled original clips: when Tettel actually carries stock, both wrists approach a shared grip in front of the abdomen rather than swinging through the merchandise. The familiar walk continues to animate the lower body. The cargo marker is repositioned near the grip. A small, **non-looping one-hand cashier reach** is derived from the genuine saved `cashierReadySince` service age, not a random waving Tripo clip. Both overlays fade out when the activity ends; no new animation export, Blender dependency, save shape, AI behavior, economy or inventory mutation is introduced. The arm controller requires the actual Mixamo-style shoulder/forearm/hand TransformNodes and fails visibly if the rig is not found.
+
+Visual acceptance remains open: verify cargo contact, arm clipping against the apron, and elbow silhouette in the real shop at different camera angles. This does not constitute a full cloth-skinning repair, automatic grip retargeting for arbitrary box sizes, or a finished handoff event at the counter.
+
+The visual loader now crossfades between distinct authored clips using the already established Tripo boss blending approach, then applies the arm correction to the resulting sampled rig. The old clip is released once the 0.18-second transition completes. This avoids abrupt joints on walk/idle/work switches without changing the saved movement state.
+
+#### Procedural rig review corrections
+
+The imported `Armature` root, not the higher-level scale pivot, now defines all authored hand targets and elbow poles. Targeting converts movement vectors through the full inverse parent matrix to preserve Babylon's glTF mirrored coordinate transform. The cashier presentation clock keeps advancing the underlying safe idle during the saved transaction. Carrying is suspended only for the brief authored placement gesture; on multi-unit shelf jobs the pose resumes while stock is still physically carried. The original source GLB and gameplay state remain unchanged.
