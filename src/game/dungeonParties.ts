@@ -66,10 +66,13 @@ export function chooseBossRendezvous(
     step:leader.id.localeCompare(target.peer.id)<0?null:target.step};
 }
 
+type TravelCompatibility=(a:AdventurerState,b:AdventurerState)=>boolean;
+
 export function chooseCoLocatedDungeonParty(
   leader:AdventurerState, roster:readonly AdventurerState[],
   world:SpatialDungeonWorld, layout:DungeonLayout,
   processed:ReadonlySet<string>,
+  compatible:TravelCompatibility=()=>true,
 ):readonly AdventurerState[] {
   const validStatus="exploring";
   if(processed.has(leader.id)||leader.floor!==layout.floor||
@@ -90,7 +93,8 @@ export function chooseCoLocatedDungeonParty(
     const roles=new Set(selected.map(h=>h.role));
     companions.sort((a,b)=>Number(roles.has(a.role))-Number(roles.has(b.role))||
       a.id.localeCompare(b.id));
-    selected.push(companions.shift()!);
+    const candidate=companions.shift()!;
+    if(selected.every(member=>compatible(member,candidate)))selected.push(candidate);
   }
   return selected;
 }
@@ -127,17 +131,18 @@ export function choosePersistentDungeonParty(
   world:SpatialDungeonWorld, layout:DungeonLayout,
   processed:ReadonlySet<string>,
   saved:readonly DungeonPartyState[],
+  compatible:TravelCompatibility=()=>true,
 ):readonly AdventurerState[] {
   const protectedIds=new Set<string>();
   for(const prior of saved){
     const members=availableOldMembers(prior,roster,world,layout,processed);
-    if(!members)continue;
+    if(!members||!members.every(a=>members.every(b=>compatible(a,b))))continue;
     if(members.some(member=>member.id===leader.id))return members;
     for(const member of members)protectedIds.add(member.id);
   }
   return chooseCoLocatedDungeonParty(leader,
     roster.filter(hero=>hero.id===leader.id||!protectedIds.has(hero.id)),
-    world,layout,processed);
+    world,layout,processed,compatible);
 }
 
 /** A committed day may keep companionship across a shared floor transition. */
@@ -250,6 +255,7 @@ export function temporaryPartyChanges(
 export function negotiatePartyFloorDecisions(
   members:readonly AdventurerState[],
   independent:ReadonlyMap<string,HeroDungeonDecision>,
+  sharedRouteExhausted=false,
 ):ReadonlyMap<string,HeroDungeonDecision> {
   const decisions=new Map(independent);
   if(members.length<2||members.length>3||
@@ -300,8 +306,11 @@ export function negotiatePartyFloorDecisions(
   });
   if(canFollow)return change("descend");
 
-  // Patient companions can put off a desired descent for one more
-  // real expedition day. Waiting does not heal anyone or create loot.
+  // Patience is worthwhile while the party has a shared objective.
+  // Once its ordinary route is exhausted, a capable descender may leave
+  // without dragging an unwilling companion deeper or waiting forever.
+  // This is a voluntary decision, not a time cap or a forced descent.
+  if(sharedRouteExhausted)return decisions;
   // Do not trap a prepared party in perpetual waiting for a member who
   // still needs a weapon. Such an explorer can genuinely split and resupply.
   if(stayers.some(member=>!equipmentEffects(member.role,member.equipment).weapon&&
