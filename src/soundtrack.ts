@@ -1,5 +1,5 @@
 import {uiIcon} from "./uiIcons.ts";
-import {SCENE_TRACKS,isAmbientScene,alignedAmbientTime,isFightScene,sceneFadeMs,selectedTrackIndex,
+import {SCENE_TRACKS,isAmbientScene,alignedAmbientTime,isFightScene,sceneFadeMs,selectedTrackIndex,liveCombatEntryCue,
   type SoundtrackScene} from "./soundtrackPolicy.ts";
 export type {SoundtrackScene} from "./soundtrackPolicy.ts";
 
@@ -45,6 +45,7 @@ export class SceneSoundtrack {
   private error:string|null=null;
   private transitionId=0;
   private combatEntrySeconds=0;
+  private liveCombatBaseSeconds:number|null=null;
   private animationFrame:number|null=null;
 
   constructor(initial:SoundtrackScene="shop"){
@@ -92,6 +93,9 @@ export class SceneSoundtrack {
       const choice=SCENE_TRACKS[this.scene][Number(this.variant.value)];
       if(!choice)return;
       this.selected[this.scene]=choice.file;this.savePreferences();
+      if(previous!==this.audioFor(this.scene)&&this.liveCombatBaseSeconds!==null&&isFightScene(this.scene)){
+        this.combatEntrySeconds=this.liveFightEntrySeconds(this.scene,this.liveCombatBaseSeconds);
+      }
       if(this.enabled&&this.started&&previous!==this.audioFor(this.scene))this.fadeTo(this.scene);
       this.renderUi();
     });
@@ -128,6 +132,10 @@ export class SceneSoundtrack {
     const audio=this.audioFor("boss");
     return !this.enabled||this.scene!=="boss"||audio.paused||!Number.isFinite(audio.currentTime)?null:audio.currentTime;
   }
+  private liveFightEntrySeconds(scene:"combat"|"boss",cinematicCue:number):number{
+    const track=SCENE_TRACKS[scene][selectedTrackIndex(scene,this.selected[scene],false)];
+    return liveCombatEntryCue(track.file,cinematicCue);
+  }
   restartBossTheme():void{if(this.scene==="boss")this.seekCombatTrack("boss",0);}
   skipBossIntro(seconds:number):void{if(this.enabled&&this.scene==="boss")this.seekCombatTrack("boss",Math.max(0,seconds));}
   skipCombatIntro(seconds:number):void{
@@ -138,9 +146,16 @@ export class SceneSoundtrack {
   private seekCombatTrack(scene:"combat"|"boss",seconds:number):void{
     try{this.audioFor(scene).currentTime=seconds;}catch{/* Audio is optional. */}
   }
-  setScene(next:SoundtrackScene,combatEntrySeconds?:number):void{
+  setScene(next:SoundtrackScene,combatEntrySeconds?:number,live=false):void{
+    if(this.scene===next&&combatEntrySeconds===undefined)return;
+    // Keep the unmodified cinematic cue so LIVE variant changes can resolve
+    // the new track independently. Local playback and manual seeks keep their cues.
+    const base=Math.max(0,combatEntrySeconds??0);
+    this.liveCombatBaseSeconds=live&&isFightScene(next)?base:null;
+    const entry=this.liveCombatBaseSeconds!==null&&isFightScene(next)
+      ?this.liveFightEntrySeconds(next,this.liveCombatBaseSeconds):base;
     if(this.scene===next){
-      if(combatEntrySeconds!==undefined)this.skipCombatIntro(combatEntrySeconds);
+      this.skipCombatIntro(entry);
       return;
     }
     const previous=this.scene;
@@ -152,7 +167,7 @@ export class SceneSoundtrack {
       this.dungeonBed=null;
     }
     this.scene=next;
-    this.combatEntrySeconds=combatEntrySeconds??0;
+    this.combatEntrySeconds=entry;
     if(this.enabled&&this.started)this.fadeTo(next,previous);
     this.renderUi();
   }

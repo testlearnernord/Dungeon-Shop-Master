@@ -504,7 +504,7 @@ const dungeon = new DungeonViewer(engine, canvas, camera, store, (active) => {
   soundtrack.setScene(observingFight
     ?bossFight?"boss":"combat":"dungeon",observingFight
       ?live?(bossFight?BOSS_INTRO_SECONDS:GROUP_COMBAT_INTRO_SECONDS):0
-      :undefined);
+      :undefined,live);
 }, seconds=>soundtrack.skipCombatIntro(seconds),sfx);
 const observationTransition=new ObservationTransitionDirector(
   scene,camera,canvas,tableVisuals,dungeon,store,()=>isShopActive());

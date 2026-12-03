@@ -5,7 +5,7 @@ test("music uses the correct deployed assets and tracks shop / boss scenes", asy
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("./");
   await expect(page.locator("#day")).toHaveText("Day 1");
-  await expect(page.locator("#music-track")).toHaveText("A Place to Return");
+  await expect(page.locator("#music-track")).toHaveText("A Place to Return – Reimagined");
   await expect(page.locator("#music-status")).toContainText("first click");
   const sources = await page.locator("#music-panel audio").evaluateAll(nodes =>
     nodes.map(node => (node as HTMLAudioElement).src));
@@ -14,22 +14,22 @@ test("music uses the correct deployed assets and tracks shop / boss scenes", asy
   expect(new Set(filenames)).toEqual(new Set(["the-things-that-remain.mp3","behind-the-fifth-door-quiet-hours.mp3",
     "beneath-the-threshold-v2.mp3","blood-on-credit.mp3","the-lean-season.mp3",
     "beneath-the-surface.mp3","no-safe-passage.mp3","desperate-measures.mp3",
-    "a-place-to-return.mp3","a-place-beneath.mp3","a-place-to-die.mp3"]));
+    "a-place-to-return-reimagined.mp3","a-place-beneath-deep-below.mp3","a-place-to-die-reimagined-v10.mp3"]));
   for(const url of new Set(sources)){
     expect(url).toContain("/Dungeon-Shop-Master/audio/");
     expect((await page.request.head(url)).status()).toBe(200);
   }
   const gold = await page.locator("#merchant-gold").textContent();
   await page.locator("#open-arena").click();
-  await expect(page.locator("#music-track")).toHaveText("A Place to Die");
+  await expect(page.locator("#music-track")).toHaveText("A Place to Die – Reimagined V10");
   await page.locator("#close-arena").click();
-  await expect(page.locator("#music-track")).toHaveText("A Place to Return");
+  await expect(page.locator("#music-track")).toHaveText("A Place to Return – Reimagined");
   await expect(page.locator("#day")).toHaveText("Day 1");
   await expect(page.locator("#merchant-gold")).toHaveText(gold!);
   await page.locator("#open-dungeon").click();
-  await expect(page.locator("#music-track")).toHaveText("A Place Beneath");
+  await expect(page.locator("#music-track")).toHaveText("A Place Beneath – Deep Below");
   await page.locator("#close-dungeon").click();
-  await expect(page.locator("#music-track")).toHaveText("A Place to Return");
+  await expect(page.locator("#music-track")).toHaveText("A Place to Return – Reimagined");
   expect(errors).toEqual([]);
 });
 
@@ -185,7 +185,7 @@ test("table approach and departure synchronize the new ambient pair in both dire
       await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
     }
   }
-  await expect(page.locator("#music-track")).toHaveText("A Place to Return");
+  await expect(page.locator("#music-track")).toHaveText("A Place to Return – Reimagined");
   // Exercise an explicit stop/start on the initialized controller rather
   // than relying on a global first-pointerdown racing async boot.
   const toggle=page.locator("#music-toggle");
@@ -228,10 +228,10 @@ test("table approach and departure synchronize the new ambient pair in both dire
   };
   await shop.evaluate((a:HTMLAudioElement)=>{a.currentTime=47.25;});
   await page.evaluate(async()=>{(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtGalviksTable();});
-  await handoff(shop,dungeon,47.25,"A Place Beneath");
+  await handoff(shop,dungeon,47.25,"A Place Beneath – Deep Below");
   await dungeon.evaluate((a:HTMLAudioElement)=>{a.currentTime=68.5;});
   await page.evaluate(async()=>{(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtBlueprintFloor();});
-  await handoff(dungeon,shop,68.5,"A Place to Return");
+  await handoff(dungeon,shop,68.5,"A Place to Return – Reimagined");
   await page.locator("#music-variant").selectOption("2");
   await expect(page.locator("#music-track")).toHaveText("The Lean Season");
   await expect.poll(()=>page.locator("#music-shop-legacy-audio").evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
@@ -266,13 +266,37 @@ test("exploration audio keeps its playhead through a fight and releases on leavi
   const dungeon=page.locator("#music-dungeon-audio"),combat=page.locator("#music-combat-audio");
   await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
   await dungeon.evaluate((a:HTMLAudioElement)=>{a.currentTime=41;});
-  await page.evaluate(()=> (window as any).__soundtrackTest.setScene("combat",5.2));
+  await page.evaluate(()=> (window as any).__soundtrackTest.setScene("combat",5.2,true));
   await expect.poll(()=>combat.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
+  expect(await combat.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(20);
   expect(await dungeon.evaluate((a:HTMLAudioElement)=>({paused:a.paused,volume:a.volume}))).toEqual({paused:false,volume:0});
+  const variant=page.locator("#music-variant");
+  const previousCombat=page.locator("#music-combat-previous-audio");
+  await variant.selectOption("1");
+  await expect.poll(()=>previousCombat.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(5.2);
+  await variant.selectOption("0");
+  await expect.poll(()=>combat.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(20);
+  // Boss variants have a different original cue. Check both directions.
+  await page.evaluate(()=> (window as any).__soundtrackTest.setScene("boss",13.5,true));
+  const boss=page.locator("#music-boss-audio"),previousBoss=page.locator("#music-boss-previous-audio");
+  await expect.poll(()=>boss.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(20);
+  await variant.selectOption("1");
+  await expect.poll(()=>previousBoss.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(13.5);
+  await variant.selectOption("0");
+  await expect.poll(()=>boss.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(20);
   await dungeon.evaluate((a:HTMLAudioElement)=>{a.currentTime=53;});
   await page.evaluate(()=> (window as any).__soundtrackTest.setScene("dungeon"));
   await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.volume)).toBeCloseTo(.35,2);
   expect(await dungeon.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(53);
+  // Local playback and its manual skip must not inherit the LIVE override.
+  await page.evaluate(()=> (window as any).__soundtrackTest.setScene("combat",0));
+  await expect.poll(()=>combat.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(0);
+  await page.evaluate(()=> (window as any).__soundtrackTest.skipCombatIntro(5.2));
+  await expect.poll(()=>combat.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(5.2);
+  await variant.selectOption("1");
+  await expect.poll(()=>previousCombat.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(5.2);
+  await variant.selectOption("0");
+  await expect.poll(()=>combat.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(5.2);
   await page.evaluate(()=> (window as any).__soundtrackTest.setScene("shop"));
   await expect.poll(()=>dungeon.evaluate((a:HTMLAudioElement)=>a.paused)).toBe(true);
 });

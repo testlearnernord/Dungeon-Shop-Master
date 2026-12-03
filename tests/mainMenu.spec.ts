@@ -19,7 +19,7 @@ test("title menu starts no campaign until New Game / Load Game and preserves cur
   await page.locator("#new-game").click();
   await expect(page.locator("#main-menu")).toBeHidden();
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  await expect(page.locator("#music-track")).toHaveText("A Place to Return");
+  await expect(page.locator("#music-track")).toHaveText("A Place to Return – Reimagined");
   const original=await saved(page);expect(original).not.toBeNull();
   // The actual owner-supplied Tettel rig must load in the physical shop.
   // This is a read-only visual probe, not an employee simulation.

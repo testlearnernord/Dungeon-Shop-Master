@@ -21,7 +21,7 @@ function fixture(){
     "the-lean-season.mp3","beneath-the-surface.mp3","no-safe-passage.mp3",
     "desperate-measures.mp3","the-things-that-remain.mp3",
     "behind-the-fifth-door-quiet-hours.mp3","beneath-the-threshold-v2.mp3","blood-on-credit.mp3",
-    "a-place-to-return.mp3","a-place-beneath.mp3","a-place-to-die.mp3",
+    "a-place-to-return-reimagined.mp3","a-place-beneath-deep-below.mp3","a-place-to-die-reimagined-v10.mp3",
     ...Array.from({length:21},(_,i)=>"sfx/ghoul/ghoul-"+i+".wav"),
     ...Array.from({length:11},(_,i)=>"sfx/cave-troll/troll-"+i+".mp3"),
   ];
