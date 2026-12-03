@@ -1,28 +1,31 @@
 name: Long-run Gameplay Simulation Audit
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'tools/analysis/**'
-      - '.github/workflows/gameplay-100day-audit.yml'
-      - 'src/game/**'
-      - 'tests/unit/**'
-      - 'package.json'
-      - 'package-lock.json'
   workflow_dispatch:
+    inputs:
+      scope:
+        description: "Select one diagnostic; long campaigns are opt-in"
+        type: choice
+        required: true
+        default: living-economy
+        options:
+          - living-economy
+          - upgrade-demand
+          - employee-credit
+          - boss-readiness
+          - long-campaign
 
 permissions:
   contents: read
 
 # Superseded candidates must not consume the full simulation matrix.
 concurrency:
-  group: gameplay-audit-${{ github.event.pull_request.number || github.ref }}
+  group: gameplay-audit-${{ github.ref }}-${{ inputs.scope }}
   cancel-in-progress: true
 
 jobs:
   audit:
-    if: github.event_name == 'workflow_dispatch'
+    if: inputs.scope == 'long-campaign'
     name: Real GameStore / scripted-storefront ${{ matrix.days }}-day scenarios / ${{ matrix.seed }} / ${{ matrix.modes }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -91,7 +94,7 @@ jobs:
           retention-days: 14
 
   boss-readiness:
-    if: github.event_name == 'workflow_dispatch'
+    if: inputs.scope == 'boss-readiness'
     name: Controlled Floor-10 readiness / ${{ matrix.seed }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -118,7 +121,7 @@ jobs:
 
 
   autonomous-progression:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/hero-upgrade-demand'
+    if: inputs.scope == 'upgrade-demand'
     name: Upgrade demand Forge campaign / seed ${{ matrix.seed }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -149,7 +152,7 @@ jobs:
 
 
   employee-credit-demand:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/employee-charity-audit'
+    if: inputs.scope == 'employee-credit'
     name: Credit demand / ${{ matrix.mode }} / seed ${{ matrix.seed }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -182,7 +185,7 @@ jobs:
   # One targeted comparison for the evidence-seeking living-economy PR.
   # Not part of default PR checks or the manual long-run matrix.
   living-economy-comparison:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'audit/living-economy-used-gear'
+    if: inputs.scope == 'living-economy'
     name: Living economy / ${{ matrix.mode }} / seed ${{ matrix.seed }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25

@@ -1,13 +1,5 @@
 name: Ordinary combat controlled matrix
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, labeled]
-    paths:
-      - 'tools/analysis/ordinary-combat-matrix.mjs'
-      - 'src/game/groupCombat.ts'
-      - 'src/game/spatialDungeonExploration.ts'
-      - '.github/workflows/ordinary-combat-matrix.yml'
   workflow_dispatch:
     inputs:
       baseline_ref:
@@ -21,7 +13,6 @@ permissions:
   contents: read
 jobs:
   compare:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'combat-audit')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:

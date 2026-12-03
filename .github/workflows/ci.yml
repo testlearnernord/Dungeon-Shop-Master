@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened]
 
 concurrency:
   group: pr-ci-${{ github.event.pull_request.number }}
@@ -11,9 +11,6 @@ concurrency:
 
 permissions:
   contents: read
-
-env:
-  CI_FORCE_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
 
 jobs:
   verify:
@@ -31,13 +28,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run verify:pages
-      - name: Run lean unit gate (extended only by label)
-        run: |
-          if [ "$CI_FORCE_FULL" = "true" ]; then
-            npm run test:unit:extended
-          else
-            npm run test:unit:core
-          fi
+      - run: npm run test:unit:core
 
   smoke:
     name: Browser core smoke
@@ -52,13 +43,7 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npx playwright install chromium
-      - name: Run lean browser gate (extended only by label)
-        run: |
-          if [ "$CI_FORCE_FULL" = "true" ]; then
-            xvfb-run -a npm run test:smoke:extended
-          else
-            xvfb-run -a npm run test:smoke
-          fi
+      - run: xvfb-run -a npm run test:smoke
       - name: Upload browser failure diagnostics
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

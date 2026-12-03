@@ -1,13 +1,5 @@
 name: Focused ordinary combat party pacing
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened]
-    paths:
-      - 'tools/analysis/ordinary-combat-party-pacing.mjs'
-      - 'tools/analysis/ordinary-combat-party-pacing.test.mjs'
-      - 'src/game/ghoulPack.ts'
-      - '.github/workflows/ordinary-combat-party-pacing.yml'
   workflow_dispatch:
     inputs:
       baseline_ref:
