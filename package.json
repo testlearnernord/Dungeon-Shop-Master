@@ -9,7 +9,7 @@
     "prebuild": "node tools/asset_generation/merge_tripo_grab_throw.mjs && node tools/asset_generation/consolidate_tripo_ghoul.mjs public/assets/models/dungeon-ghoul-tripo.glb && node tools/asset_generation/copy_tripo_tettel.mjs public/assets/models/tettel-tripo.glb",
     "build": "tsc -b && vite build",
     "test": "playwright test",
-    "test:smoke": "playwright test tests/mainMenu.spec.ts tests/cashierReceipt.spec.ts tests/liveDungeonClock.spec.ts tests/soundtrack.spec.ts --grep @ci-smoke --grep-invert \"checkout stays non-modal|V arena temporarily|exploration audio keeps\"",
+    "test:smoke": "playwright test tests/mainMenu.spec.ts tests/cashierReceipt.spec.ts tests/liveDungeonClock.spec.ts --grep @ci-smoke --grep-invert \"checkout stays non-modal\"",
     "test:unit:core": "node --experimental-strip-types --test tests/unit/worldClock.test.ts tests/unit/combatEncounter.test.ts tests/unit/physicalCheckoutAuthority.test.ts tests/unit/shopTraffic.test.ts tests/unit/campaignSaveCadence.test.ts tests/unit/dungeonThreatDecisions.test.ts",
     "test:unit": "node --experimental-strip-types --test tests/unit/*.test.ts",
     "preview": "vite preview",
