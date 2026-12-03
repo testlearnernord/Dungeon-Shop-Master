@@ -114,6 +114,8 @@ export function tettelCarryStyle(item:ItemId|null):TettelCarryStyle{
 export interface TettelAmbientSample{
   readonly scratchWeight:number;
   readonly scratchStroke:number;
+  readonly apronWeight:number;
+  readonly fidgetWeight:number;
   readonly lookYaw:number;
   readonly headNod:number;
 }
@@ -126,12 +128,19 @@ export function sampleTettelAmbient(seconds:number):TettelAmbientSample{
   const start=8+(cycle*7+3)%12;
   const rise=smootherstep((local-start)/.40);
   const fall=1-smootherstep((local-(start+1.30))/.45);
-  const scratchWeight=rise*fall;
+  const envelope=rise*fall;
+  // Only one characteristic action may play per ambient cycle. The scratch
+  // is genuinely occasional (once every three 27s cycles), not incessant.
+  const variant=cycle%3;
+  const scratchWeight=variant===0?envelope:0;
+  const apronWeight=variant===1?envelope:0;
+  const fidgetWeight=variant===2?envelope:0;
   return {
     scratchWeight,
     scratchStroke:.012*Math.sin((local-start)*Math.PI*6)*scratchWeight,
-    lookYaw:.055*Math.sin(time*.49)+.020*Math.sin(time*.18),
-    headNod:.024*Math.sin(time*.64)-.035*scratchWeight,
+    apronWeight,fidgetWeight,
+    lookYaw:.040*Math.sin(time*.49)+.025*Math.sin(time*.18),
+    headNod:.021*Math.sin(time*.64)-.028*scratchWeight,
   };
 }
 
@@ -158,4 +167,33 @@ export function sampleTettelCashierGesture(serviceAgeSeconds:number):TettelCashi
   const headNod=time>.3&&time<2.5
     ?.05*Math.sin(nodPhase*Math.PI):0;
   return {receiveWeight,offerWeight,receivePinch,headNod};
+}
+
+
+/** Read-only eye/head attention to nearby, physically present shop actors.
+ * The face can glance only into the forward cone. No target is saved, and
+ * the animation cannot change what the shopper or employee decides to do.
+ */
+export interface TettelLookPose{readonly x:number;readonly z:number;readonly yaw:number}
+export interface TettelLookActor{readonly x:number;readonly z:number;readonly phase:string}
+export function sampleTettelNearbyLook(
+  employee:TettelLookPose,actors:readonly TettelLookActor[],
+):number{
+  if(!Number.isFinite(employee.x)||!Number.isFinite(employee.z)||
+    !Number.isFinite(employee.yaw))return 0;
+  let bestDistanceSquared=3.5*3.5,bestAngle=0;
+  for(const actor of actors){
+    if(actor.phase==="leaving"||!Number.isFinite(actor.x)||
+      !Number.isFinite(actor.z))continue;
+    const dx=actor.x-employee.x,dz=actor.z-employee.z;
+    const distanceSquared=dx*dx+dz*dz;
+    if(distanceSquared<.65*.65||distanceSquared>=bestDistanceSquared)continue;
+    const heading=Math.atan2(dx,dz);
+    const delta=Math.atan2(Math.sin(heading-employee.yaw),
+      Math.cos(heading-employee.yaw));
+    if(Math.abs(delta)>1.25)continue;
+    bestDistanceSquared=distanceSquared;
+    bestAngle=delta;
+  }
+  return clamp(bestAngle*.3,-.17,.17);
 }
