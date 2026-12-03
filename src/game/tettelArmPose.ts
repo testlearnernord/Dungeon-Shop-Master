@@ -1,5 +1,5 @@
 import type {TransformNode} from "@babylonjs/core/Meshes/transformNode";
-import {Quaternion,Vector3} from "@babylonjs/core/Maths/math.vector.js";
+import {Quaternion,Vector3,type Matrix} from "@babylonjs/core/Maths/math.vector.js";
 import type {TettelCarryStyle} from "./tettelMotion.ts";
 
 /** Presentation-only two-bone arm adjustment on the imported 66-joint rig.
@@ -102,6 +102,27 @@ export const TETTEL_WIDE_LEFT_GRIP=new Vector3(.145,.595,.23);
 export const TETTEL_WIDE_RIGHT_GRIP=new Vector3(-.145,.595,.23);
 export const TETTEL_PAYMENT_RECEIVE=new Vector3(-.15,.62,.27);
 export const TETTEL_PAYMENT_OFFER=new Vector3(.155,.60,.27);
+/** Derived from the original checked-in Tettel GLB's rest-pose geometry:
+ * head bone at roughly x=.048, head-weighted scalp ends near x=.145.
+ * The old +.102 wrist offset placed the HAND ROOT virtually inside the
+ * scalp (x~.150), leaving no room for fingers or the palm.
+ * Keep the wrist ~.138 outside the mesh and direct the fingertips toward
+ * a point ~.038 outside the hair; the hand is not an IK collision proxy.
+ */
+export const TETTEL_SCRATCH_WRIST_OFFSET=new Vector3(.235,.040,.006);
+export const TETTEL_SCRATCH_FINGERTIP_OFFSET=new Vector3(.135,.045,.009);
+/** Rig-local outward displacement, transformed through the full mirrored
+ * Armature matrix just like the carrying grips. Each target follows the
+ * actual animated Head joint, not the static body origin. */
+export function tettelScratchTargets(headWorld:Vector3,rigWorld:Matrix,stroke:number){
+  const shift=clamp(stroke,-.016,.016);
+  const target=(offset:Vector3)=>headWorld.add(Vector3.TransformNormal(
+    new Vector3(offset.x,offset.y+shift,offset.z),rigWorld));
+  return {
+    wrist:target(TETTEL_SCRATCH_WRIST_OFFSET),
+    fingertips:target(TETTEL_SCRATCH_FINGERTIP_OFFSET),
+  };
+}
 function curlFingers(arm:Arm,amount:number){
   const curl=clamp(amount,0,.48);
   if(curl<.001)return;
@@ -176,17 +197,19 @@ export function createTettelArmPose(
         return error;
       }
       if(scratch>.001&&head){
-        // Scratch behind the left ear, following the ACTUAL animated head.
-        // A tiny rhythmic stroke makes this read as scratching, not waving.
-        const headWorld=point(head);
-        const offset=Vector3.TransformNormal(
-          new Vector3(.102,.005+clamp(input.scratchStroke,-.016,.016),-.025),
-          rigOrigin.computeWorldMatrix(true));
-        const goalWorld=headWorld.add(offset);
-        const inverse=rigOrigin.computeWorldMatrix(true).clone().invert();
-        const localTarget=Vector3.TransformCoordinates(goalWorld,inverse);
-        const error=aim(left,localTarget,scratch);
-        curlFingers(left,.20*scratch);
+        // The wrist stays CLEAR of the head: only the fingers should
+        // approach the scalp. Earlier code aimed the wrist straight into
+        // Tettel's face and the entire palm disappeared into the mesh.
+        const rigWorld=rigOrigin.computeWorldMatrix(true);
+        const {wrist,fingertips}=tettelScratchTargets(
+          point(head),rigWorld,input.scratchStroke);
+        const localWrist=Vector3.TransformCoordinates(wrist,
+          rigWorld.clone().invert());
+        const error=aim(left,localWrist,scratch);
+        // Turn the hand itself so fingers point toward the outside of the
+        // hair, rather than punching the whole fist through the head.
+        aimBone(left.hand,fingertips,scratch*.82);
+        curlFingers(left,.09*scratch);
         return error;
       }
       return 0;
