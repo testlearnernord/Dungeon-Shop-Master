@@ -1,5 +1,6 @@
 import type { AdventurerState } from "./adventurers.ts";
 import type {DungeonMonsterState} from "./dungeonMonsterWorld.ts";
+import {MONSTER_STEP_TICKS} from "./dungeonPacing.ts";
 import {dungeonCurrentSight,dungeonExploredSight,hasDungeonLineOfSight,HERO_SIGHT_RADIUS} from "./heroPerception.ts";
 import {
   dungeonNeighbors, dungeonShortestPath, generateExpeditionLayout, tileAt,
@@ -980,7 +981,18 @@ export function settleSpatialDungeonCombat(
       ...(world.monsters!==undefined?{monsters:world.monsters.filter(monster=>
         monster.id!==encounter.featureId)}:{}),
     }:world.monsters!==undefined?{monsters:world.monsters.map(monster=>monster.id===encounter.featureId?
-      {...monster,packHp:remainingHp}:monster)}:{}),
+      (()=>{
+        // The arena reservation ends at settlement, not one map step later.
+        // Resume ordinary pursuit on its own cadence: time spent inside the
+        // arena is not a banked instantaneous map move. The pack remains
+        // solid and visible, with exactly the same surviving actor HP.
+        if(worldTick===undefined)return {...monster,packHp:remainingHp};
+        const {target:_target,targetHeroId:_hero,lastKnown:_known,
+          lastSeenTick:_seen,lostSightChecks:_misses,...released}=monster;
+        return {...released,packHp:remainingHp,mode:"IDLE" as const,
+          lastMoveTick:worldTick,
+          nextDecisionTick:Math.max(monster.nextDecisionTick,worldTick+MONSTER_STEP_TICKS)};
+      })():monster)}:{}),
   };
   return {world:nextWorld,ticks:result.map(tick=>({...tick,world:nextWorld}))};
 }
