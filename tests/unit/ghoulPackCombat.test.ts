@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
+import {advanceDungeonMonsterWorld} from "../../src/game/dungeonMonsterWorld.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 import {generateExpeditionLayout,dungeonNeighbors,tileAt}
   from "../../src/game/dungeonLayout.ts";
@@ -108,21 +109,24 @@ test("single authored Ghoul pack LIVE combat saves and reloads one authoritative
     }
   }
   assert(fixture,"Expected a genuinely generated two-Ghoul pack");
-  const {seed,site,approach,layout}=fixture;
+  const {seed,site,layout}=fixture;
   const initial=createGameState(seed);
   const hero=initial.adventurers.find(a=>a.status==="exploring")!;
   const active={...hero,status:"exploring" as const,floor:3 as const};
-  const targetIndex=site.z*layout.width+site.x;
   const visited=layout.tiles.flatMap((tile,index)=>
-    tile!=="wall"&&index!==targetIndex?[index]:[]);
+    tile!=="wall"?[index]:[]);
   const positioned={...initial,
     adventurers:initial.adventurers.map(a=>a.id===active.id?active:
       {...a,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
     dungeonWorlds:[{floor:3 as const,world:{
       ...emptySpatialDungeonWorld(),
+      // A genuine occupied contact, independent of the obsolete requirement
+      // that the explorer step onto every unvisited square.
+      monsters:advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),layout,1,0)
+        .monsters!.filter(m=>m.id===site.id),
       resolvedFeatureIds:layout.features.filter(f=>f.id!==site.id).map(f=>f.id),
       heroes:[{
-        heroId:active.id,...approach,visited,
+        heroId:active.id,x:site.x,z:site.z,visited,
       }],
     }}],
   };
@@ -130,7 +134,7 @@ test("single authored Ghoul pack LIVE combat saves and reloads one authoritative
   a.enableLiveDungeon();
   a.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
   const encounter=a.state.liveDungeon.combats.find(c=>c.heroIds.includes(active.id));
-  assert(encounter,"An actual adjacent pack must start a real LIVE fight");
+  assert(encounter,"A genuinely occupied monster tile must start a real LIVE fight");
   const monsters=encounter.state.actors.filter(actor=>actor.team==="monsters");
   assert(monsters.length>=2);
   assert.equal(encounter.frames.length,1);
