@@ -1,7 +1,7 @@
 import type { AdventurerState } from "./adventurers.ts";
 import type {DungeonMonsterState} from "./dungeonMonsterWorld.ts";
 import {MONSTER_STEP_TICKS} from "./dungeonPacing.ts";
-import {dungeonCurrentSight,dungeonExploredSight,hasDungeonLineOfSight,HERO_SIGHT_RADIUS} from "./heroPerception.ts";
+import {dungeonCurrentSight,dungeonExploredSight,hasDungeonLineOfSight} from "./heroPerception.ts";
 import {
   dungeonNeighbors, dungeonShortestPath, generateExpeditionLayout, tileAt,
   type DungeonFeature, type DungeonLayout, type DungeonPoint,
@@ -109,41 +109,53 @@ const tileIndex = (layout: DungeonLayout, p: DungeonPoint) =>
   p.z * layout.width + p.x;
 const byPoint = (a: DungeonPoint,b: DungeonPoint) => a.z-b.z||a.x-b.x;
 
-/**
- * A cautious autonomous walker. It can inspect only its own visited cells
- * and their immediate open neighbours; it does not navigate directly to
- * unknown monster/chest coordinates. No UI/camera input is consulted.
- */
-export function chooseSpatialDungeonStep(
-  layout: DungeonLayout, progress: SpatialDungeonHeroProgress,
-  avoided:ReadonlySet<number>=new Set(),
-): DungeonPoint | null {
-  const current = {x:progress.x,z:progress.z};
-  const known = new Set(progress.visited);
-  const adjacent = dungeonNeighbors(layout,current).filter(p=>!avoided.has(tileIndex(layout,p))).sort(byPoint);
-  const newNeighbor = adjacent.find(p=>!known.has(tileIndex(layout,p)));
-  if(newNeighbor)return newNeighbor;
-  // One BFS over visited tiles, not a shortest-path search for each frontier.
-  // The first reached frontier is the nearest known branch needing exploration.
+/** Sight is knowledge; visited remains the exact physical travel history.
+ * A co-located group can pool observations without writing them into saves. */
+function observedDungeonCells(layout:DungeonLayout,
+  progress:readonly SpatialDungeonHeroProgress[]):Set<number>{
+  const observed=new Set<number>();
+  for(const hero of progress){
+    for(const id of hero.visited)observed.add(id);
+    for(const id of dungeonExploredSight(layout,hero.visited))observed.add(id);
+  }
+  if(progress.length)for(const id of dungeonCurrentSight(layout,progress[0]))observed.add(id);
+  return observed;
+}
+
+/** Find the nearest connected observed vantage point bordering unknown
+ * space. The unknown neighbour may be a wall: we do not peek at its type.
+ * Previously seen room interiors are transit, not mandatory destinations.
+ * Every returned step crosses one actual known edge. */
+function chooseSightFrontier(layout:DungeonLayout,current:DungeonPoint,
+  observed:ReadonlySet<number>,avoided:ReadonlySet<number>):DungeonPoint|null{
   const start=tileIndex(layout,current);
-  const queue:[number]=[start];
-  const parent=new Map<number,number>([[start,start]]);
+  const queue=[start],parents=new Map<number,number>([[start,start]]);
+  const frontier=(p:DungeonPoint)=>[[0,-1],[-1,0],[1,0],[0,1]].some(([dx,dz])=>{
+    const x=p.x+dx,z=p.z+dz,id=z*layout.width+x;
+    return x>=0&&z>=0&&x<layout.width&&z<layout.height&&
+      !observed.has(id)&&!avoided.has(id);
+  });
   for(let i=0;i<queue.length;i++){
     const idx=queue[i],here={x:idx%layout.width,z:Math.floor(idx/layout.width)};
-    const neighbors=dungeonNeighbors(layout,here).filter(p=>!avoided.has(tileIndex(layout,p))).sort(byPoint);
-    if(idx!==start && neighbors.some(n=>!known.has(tileIndex(layout,n)))){
+    if(idx!==start&&frontier(here)){
       let toward=idx;
-      while(parent.get(toward)!==start)toward=parent.get(toward)!;
+      while(parents.get(toward)!==start)toward=parents.get(toward)!;
       return {x:toward%layout.width,z:Math.floor(toward/layout.width)};
     }
-    for(const next of neighbors){
-      const key=tileIndex(layout,next);
-      if(!known.has(key)||parent.has(key))continue;
-      parent.set(key,idx);
-      queue.push(key);
+    for(const next of dungeonNeighbors(layout,here).sort(byPoint)){
+      const id=tileIndex(layout,next);
+      if(!observed.has(id)||parents.has(id)||avoided.has(id))continue;
+      parents.set(id,idx);queue.push(id);
     }
   }
   return null;
+}
+
+export function chooseSpatialDungeonStep(
+  layout:DungeonLayout,progress:SpatialDungeonHeroProgress,
+  avoided:ReadonlySet<number>=new Set(),
+):DungeonPoint|null{
+  return chooseSightFrontier(layout,progress,observedDungeonCells(layout,[progress]),avoided);
 }
 
 /**
@@ -299,38 +311,17 @@ function fightAgainst(
   };
 }
 
-/**
- * Each companion proposes a legal next edge using only their own
- * discovered tiles. Shared direction is chosen by majority support;
- * tied proposals prefer an edge which is new to more companions and
- * finally stable grid coordinates. A camera/roster order does not lead
- * the group or reveal an unvisited hidden feature.
- */
+/** Co-located companions pursue the closest frontier of their shared
+ * observed map. They need not revisit a room known to another member.
+ * Individual walked paths remain unchanged; ordering cannot alter a route. */
 export function choosePartyDungeonStep(
   layout:DungeonLayout,
   progress:readonly SpatialDungeonHeroProgress[],
-):DungeonPoint|null {
+):DungeonPoint|null{
   if(!progress.length)return null;
-  if(progress.some(hero=>hero.x!==progress[0].x||
-    hero.z!==progress[0].z))
+  if(progress.some(hero=>hero.x!==progress[0].x||hero.z!==progress[0].z))
     throw new RangeError("A party cannot vote on paths from separate tiles");
-  if(progress.length===1)return chooseSpatialDungeonStep(layout,progress[0]);
-  const counts=new Map<string,{point:DungeonPoint;votes:number;unknown:number}>();
-  for(const hero of progress){
-    const candidate=chooseSpatialDungeonStep(layout,hero);
-    if(!candidate)continue;
-    const key=candidate.x+":"+candidate.z;
-    const existing=counts.get(key);
-    counts.set(key,{point:candidate,votes:(existing?.votes??0)+1,unknown:0});
-  }
-  if(!counts.size)return null;
-  for(const item of counts.values()){
-    const index=tileIndex(layout,item.point);
-    item.unknown=progress.filter(hero=>!hero.visited.includes(index)).length;
-  }
-  return [...counts.values()].sort((a,b)=>
-    b.votes-a.votes||b.unknown-a.unknown||
-    byPoint(a.point,b.point))[0].point;
+  return chooseSightFrontier(layout,progress[0],observedDungeonCells(layout,progress),new Set());
 }
 
 export interface SpatialDungeonTick {
@@ -418,29 +409,11 @@ export function chooseDungeonTransitionRoute(
   const walked=chooseKnownRouteStep(layout,shared,target,avoided);
   if(walked)return {kind:"walked-route",step:walked};
 
-  // Only inspect sight from actual walked viewpoints near the stair. This
-  // avoids rebuilding an entire fog-of-war graph on every scheduled step.
-  // The target must have been genuinely visible before any routing can use it.
-  const observed=new Set(known);
-  let seen=false;
-  for(const cell of known){
-    const view={x:cell%layout.width,z:Math.floor(cell/layout.width)};
-    const dx=view.x-target.x,dz=view.z-target.z;
-    if(dx*dx+dz*dz>HERO_SIGHT_RADIUS*HERO_SIGHT_RADIUS||
-      !hasDungeonLineOfSight(layout,view,target))continue;
-    seen=true;
-    for(const visible of dungeonCurrentSight(layout,view)){
-      if(layout.tiles[visible]!=="wall")observed.add(visible);
-    }
-  }
-  if(seen){
-    const route=chooseKnownRouteStep(layout,{...current,visited:[...observed]},target,avoided);
-    if(route)return {kind:"observed-route",step:route};
-  }
-  // Until a route is observed, every step pursues the nearest reachable
-  // unexplored frontier in the group's actual walked graph. Unlike voting
-  // on independent maps, its distance decreases on each known transit edge.
-  const frontier=chooseSpatialDungeonStep(layout,shared,avoided);
+  const observed=observedDungeonCells(layout,progress);
+  // A stair must be personally observed before it can guide a route.
+  const route=chooseKnownRouteStep(layout,{...current,visited:[...observed]},target,avoided);
+  if(route)return {kind:"observed-route",step:route};
+  const frontier=chooseSightFrontier(layout,current,observed,avoided);
   return frontier?{kind:"frontier",step:frontier}:{kind:"blocked",step:null};
 }
 
@@ -471,7 +444,10 @@ export function chooseKnownReturnStep(
   if(start===goal)return null;
   const known=chooseKnownRouteStep(layout,progress,layout.entrance);
   if(known)return known;
-  const exploration=chooseSpatialDungeonStep(layout,progress);
+  const observed=observedDungeonCells(layout,[progress]);
+  const observedReturn=chooseKnownRouteStep(layout,{...progress,visited:[...observed]},layout.entrance);
+  if(observedReturn)return observedReturn;
+  const exploration=chooseSightFrontier(layout,progress,observed,new Set());
   if(exploration)return exploration;
   throw new RangeError("No physical connected route to dungeon entrance");
 }
