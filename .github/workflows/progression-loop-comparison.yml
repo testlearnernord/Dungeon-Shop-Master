@@ -1,61 +1,47 @@
-name: Focused dungeon progression loop
+name: Dungeon retreat continuity comparison (PR 486)
 on:
+  push:
+    branches: [audit/dungeon-retreat-continuity-486]
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: progression-loop-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
 jobs:
-  compare:
+  audit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         seed: [7351, 42]
         mode: [absent, forge-used]
     env:
-      AUDIT_DAYS: "5"
+      AUDIT_DAYS: "10"
       AUDIT_SEED: ${{ matrix.seed }}
       AUDIT_MODES: ${{ matrix.mode }}
       AUDIT_PROGRESSION_LOOP: "1"
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          path: candidate
-      - uses: actions/checkout@v4
-        with:
-          # Exact post-#433 main: isolate the withdrawal-intent change.
-          ref: 1560530352158d9220eb15ea86ed07b2f866f9ed
-          path: baseline
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: candidate/package-lock.json
       - run: npm ci --ignore-scripts
-        working-directory: candidate
-      - run: npm ci --ignore-scripts
-        working-directory: baseline
-      - name: Verify the shared observational counters
-        working-directory: candidate
-        run: node --experimental-strip-types --test tools/analysis/progression-loop-telemetry.test.mjs
-      - name: Run both revisions with the identical scripted storefront
+      - name: Focused production dungeon regressions
+        run: npm run test:unit:dungeon && node --experimental-strip-types --test tests/unit/dungeonMonsterWorld.test.ts && node --experimental-strip-types --test tools/analysis/progression-loop-telemetry.test.mjs
+      - name: Observe one full day of actual scheduler decisions without shop service
+        run: node --experimental-strip-types tools/analysis/dungeon-movement-audit.mjs "$AUDIT_SEED" 28800 > movement-audit.txt
+      - name: Observe ten actual campaign days under the specified storefront policy
+        run: node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs > campaign-audit.txt
+      - name: Print compact progression and retreat summary
         run: |
-          cp candidate/tools/analysis/gameplay-100day-audit.mjs candidate/tools/analysis/progression-loop-telemetry.mjs candidate/tools/analysis/campaign-progression-telemetry.mjs baseline/tools/analysis/
-          for version in baseline candidate; do
-            echo "PROGRESSION_VERSION $version"
-            (cd "$version" && node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs)
-          done
-          node candidate/tools/analysis/compare-progression-loop.mjs baseline/gameplay-100day-audit.json candidate/gameplay-100day-audit.json
+          node --input-type=module -e 'import fs from "node:fs";const {reports,failures}=JSON.parse(fs.readFileSync("gameplay-100day-audit.json"));if(failures.length||reports.length!==1)throw Error("Incomplete audit");for(const r of reports){const p=r.progressionLoop;const {individuals,resupply,retreat,...movement}=p;console.log(JSON.stringify({seed:r.seed,mode:r.mode,days:r.daysRequested,movement,retreat,deepestFloor:r.progression.deepestFloor,stairCrossings:r.progression.crossingStability,final:r.final,noviceStagnation:individuals.sort((a,b)=>b.longestNoviceNoXpTicks-a.longestNoviceNoXpTicks).slice(0,5),resupplyStagnation:resupply.individuals.sort((a,b)=>b.longestWithoutReturnTicks-a.longestWithoutReturnTicks).slice(0,5)}));}'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: progression-loop-${{ matrix.seed }}-${{ matrix.mode }}
+          name: dungeon-softlocks-${{ matrix.seed }}-${{ matrix.mode }}
           path: |
-            baseline/gameplay-100day-audit.json
-            candidate/gameplay-100day-audit.json
-          if-no-files-found: ignore
+            movement-audit.txt
+            campaign-audit.txt
+            gameplay-100day-audit.json
+          if-no-files-found: warn
           retention-days: 14
