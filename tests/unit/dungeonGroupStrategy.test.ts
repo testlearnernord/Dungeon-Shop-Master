@@ -88,48 +88,21 @@ test("cautious climbers may be escorted but shop, death and opposite directions 
     "Solo strategy is not modified by absent companions");
 });
 
-test("route voting uses only known lawful edges and is deterministic under roster reordering",()=>{
+test("co-located parties share sight without rewriting personal travel or depending on roster order",()=>{
   const layout=generateExpeditionLayout(SEED,1);
-  let pivot:{x:number;z:number}|null=null;
-  let neighbors:ReturnType<typeof dungeonNeighbors>=[];
-  for(let z=0;z<layout.height&&!pivot;z++)for(let x=0;x<layout.width;x++){
-    const adjacent=dungeonNeighbors(layout,{x,z}).sort((a,b)=>a.z-b.z||a.x-b.x);
-    if(adjacent.length>=2){pivot={x,z};neighbors=adjacent;break;}
-  }
-  assert(pivot&&neighbors.length>=2);
-  const base=(p:{x:number;z:number})=>p.z*layout.width+p.x;
-  const [left,right]=neighbors;
-  const current=pivot;
-  const voteLeft:SpatialDungeonHeroProgress={heroId:"adventurer-1",
-    ...current,visited:[base(current),base(right)]};
-  const voteRight:SpatialDungeonHeroProgress={heroId:"adventurer-2",
-    ...current,visited:[base(current),base(left)]};
-  const tie=choosePartyDungeonStep(layout,[voteRight,voteLeft]);
-  assert.deepEqual(tie,left,
-    "A tie must resolve through stable map coordinates, never array order");
-  assert.deepEqual(choosePartyDungeonStep(layout,[voteLeft,voteRight]),tie);
-  const majority=choosePartyDungeonStep(layout,[
-    voteRight,voteLeft,{...voteRight,heroId:"adventurer-3"},
-  ]);
-  assert.deepEqual(majority,right,
-    "Two votes for the other direction must beat the coordinate tie-break");
-  assert.notDeepEqual(majority,tie,
-    "Consensus must genuinely differ from a split vote");
-  assert.deepEqual(choosePartyDungeonStep(layout,[
-    {...voteRight,heroId:"adventurer-3"},voteLeft,voteRight,
-  ]),majority,"Voting must not change when the roster is re-sorted");
-  assert.deepEqual(choosePartyDungeonStep(layout,[voteLeft]),
-    chooseSpatialDungeonStep(layout,voteLeft),"Solo route must be identical");
-  assert(dungeonNeighbors(layout,current).some(p=>p.x===majority?.x&&p.z===majority?.z));
-  assert.throws(()=>choosePartyDungeonStep(layout,[
-    voteLeft,{...voteRight,x:left.x,z:left.z},
-  ]),/separate tiles/);
-  const none:[SpatialDungeonHeroProgress,SpatialDungeonHeroProgress]=[
-    {...voteLeft,visited:layout.tiles.map((t,i)=>t==="wall"?-1:i).filter(i=>i>=0)},
-    {...voteRight,visited:layout.tiles.map((t,i)=>t==="wall"?-1:i).filter(i=>i>=0)},
-  ];
-  assert.equal(choosePartyDungeonStep(layout,none),null,
-    "Explored floors should use the existing renewable-site route fallback");
+  const entry=layout.entrance;
+  const cell=(p:{x:number;z:number})=>p.z*layout.width+p.x;
+  const a:SpatialDungeonHeroProgress={heroId:"a",...entry,visited:[cell(entry)]};
+  const b:SpatialDungeonHeroProgress={heroId:"b",...entry,visited:
+    layout.tiles.flatMap((t,i)=>t==="wall"?[]:[i])};
+  const before=structuredClone([a,b]);
+  assert(chooseSpatialDungeonStep(layout,a),"Novice alone has an unknown frontier");
+  assert.equal(choosePartyDungeonStep(layout,[a,b]),null);
+  assert.equal(choosePartyDungeonStep(layout,[b,a]),null);
+  assert.deepEqual([a,b],before);
+  assert.deepEqual(choosePartyDungeonStep(layout,[a]),chooseSpatialDungeonStep(layout,a));
+  const next=dungeonNeighbors(layout,entry)[0];
+  assert.throws(()=>choosePartyDungeonStep(layout,[a,{...b,...next}]),/separate tiles/);
 });
 
 test("real multi-day party strategy is reproducible after a v13 save/reload",()=>{
