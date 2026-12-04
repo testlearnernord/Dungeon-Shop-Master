@@ -246,18 +246,18 @@ test("a real LIVE retreat releases the pack and informs the next physical escape
   assert(site,"Expected a real pack with onward escape routes");
   const path=dungeonShortestPath(layout,layout.entrance,site);
   assert(path.length>1);
-  const approach=path.at(-2)!;
-  // A fully walked fixture except for the real encounter tile. This uses
-  // the existing walker to enter combat; no fabricated fight or outcome.
+  // A fully observed fixture with actual physical pack contact. The
+  // existing monster-contact scheduler starts the fight, not a mock.
   const visited=layout.tiles.flatMap((tile,i)=>tile!=="wall"&&
     i!==site.z*layout.width+site.x?[i]:[]);
   const ready={...initial,
     adventurers:initial.adventurers.map(h=>h.id===hero.id?hero:
       {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
     dungeonWorlds:[{floor:1 as const,world:{
-      ...emptySpatialDungeonWorld(),
+      ...advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),layout,1,0),
+      monsters:advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),layout,1,0).monsters!.filter(m=>m.id===site.id),
       resolvedFeatureIds:layout.features.filter(f=>f.id!==site.id).map(f=>f.id),
-      heroes:[{heroId:hero.id,...approach,visited}],
+      heroes:[{heroId:hero.id,x:site.x,z:site.z,visited:[...visited,site.z*layout.width+site.x]}],
     }}]};
   const store=new GameStore(ready);
   store.enableLiveDungeon();
