@@ -69,6 +69,19 @@ export function dungeonCurrentSight(
 /** A permanent-looking view derives strictly from the hero's actual saved
  * path. It never writes knowledge into GameState or unites another party's
  * visited tiles. The cached result is keyed by immutable save arrays. */
+// Static geometry never changes during an expedition. Reuse LOS for each
+// walked viewpoint instead of raycasting the same tile for every hero step.
+const sightByLayout=new WeakMap<DungeonLayout,Map<number,ReadonlySet<number>>>();
+function cachedViewpointSight(layout:DungeonLayout,cell:number):ReadonlySet<number>{
+  let cells=sightByLayout.get(layout);
+  if(!cells){cells=new Map();sightByLayout.set(layout,cells);}
+  let sight=cells.get(cell);
+  if(!sight){
+    sight=dungeonCurrentSight(layout,{x:cell%layout.width,z:Math.floor(cell/layout.width)});
+    cells.set(cell,sight);
+  }
+  return sight;
+}
 const discoveredByLayout=new WeakMap<DungeonLayout,WeakMap<readonly number[],ReadonlySet<number>>>();
 export function dungeonExploredSight(
   layout:DungeonLayout,visited:readonly number[],
@@ -80,8 +93,7 @@ export function dungeonExploredSight(
   const explored=new Set<number>();
   for(const cell of visited){
     if(!Number.isInteger(cell)||cell<0||cell>=layout.tiles.length)continue;
-    const point={x:cell%layout.width,z:Math.floor(cell/layout.width)};
-    for(const visible of dungeonCurrentSight(layout,point))explored.add(visible);
+    for(const visible of cachedViewpointSight(layout,cell))explored.add(visible);
   }
   byPath.set(visited,explored);
   return explored;
