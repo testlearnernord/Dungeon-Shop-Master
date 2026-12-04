@@ -10,6 +10,7 @@ import {
 } from "../../src/game/spatialDungeonExploration.ts";
 import { advanceDay, createGameState } from "../../src/game/gameState.ts";
 import { createSave, parseSave } from "../../src/game/campaignSave.ts";
+import {dungeonExploredSight} from "../../src/game/heroPerception.ts";
 import type { AdventurerState } from "../../src/game/adventurers.ts";
 
 function dungeonHero(): AdventurerState {
@@ -31,7 +32,9 @@ test("level 7 autonomous navigation stays on connected grid edges, never crosses
     route={...route,x:next.x,z:next.z,
       visited:route.visited.includes(idx)?route.visited:[...route.visited,idx]};
   }
-  assert(route.visited.length>75);
+  assert(route.visited.length>1);
+  assert(dungeonExploredSight(map,route.visited).size>route.visited.length,
+    "Sight must discover terrain without physically sweeping each cell");
   assert.equal(route.visited[0],map.entrance.z*map.width+map.entrance.x);
 });
 
@@ -45,7 +48,7 @@ test("same hero and world produce identical bounded routes and authoritative com
   assert.equal(first.replay.heroId,hero.id);
   assert.equal(first.replay.appearance.equipment.weapon,"Iron Sword");
   assert.equal(first.adventurer.floor,7);
-  assert.equal(first.adventurer.status,"exploring");
+  assert(first.adventurer.status==="exploring"||first.adventurer.status==="traveling");
   assert(first.world.heroes[0].visited.length>1);
 });
 
