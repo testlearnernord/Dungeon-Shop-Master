@@ -51,6 +51,7 @@ export function predictDungeonHeroSteps(
       next=chooseDungeonTravelStep(layout,progress,resolvedSet,{
         ...(homeward?{returnToEntrance:true}:target?{routeToKnownTarget:target}:{}),
         ...(resourceTarget?{routeToResource:resourceTarget}:{}),
+        ...(context?.monsters!==undefined?{deferCombat:true}:{}),
       });
     }catch(error){
       if(!(error instanceof RangeError)||!homeward)throw error;
