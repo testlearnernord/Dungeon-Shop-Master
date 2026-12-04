@@ -1250,7 +1250,16 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
           action:decision.action,goal:decision.goal,reason:reasons.get(id)});
         recordLivePlan(plans,tick.adventurer,decision,state.worldClock.tick);
         const plan=plans.get(id);
-        if(plan?.threatMemory?.evasion)plans.set(id,{...plan,
+        const escapedPack=retreatDestination&&settled.world.monsters?.find(m=>
+          m.id===fight.encounter.featureId);
+        if(plan&&escapedPack&&retreatDestination){
+          // This is the opponent the hero just physically fought, not an
+          // omniscient observation. Seed a new evasion episode across the
+          // committed exit edge so the first map decision sees the danger.
+          plans.set(id,{...plan,threatMemory:recordDungeonThreatObservation(
+            layout,undefined,escapedPack,state.worldClock.tick,fight.encounter,
+            retreatDestination,{action:"ESCAPING",monsterId:escapedPack.id,step:retreatDestination})});
+        }else if(plan?.threatMemory?.evasion)plans.set(id,{...plan,
           threatMemory:forgetDungeonEvasion(plan.threatMemory)});
         if(!returns.some(j=>j.heroId===id)&&decision.action==="shop")
           returns.push({heroId:id,fromFloor:floor,
