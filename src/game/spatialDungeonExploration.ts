@@ -1,7 +1,7 @@
 import type { AdventurerState } from "./adventurers.ts";
 import type {DungeonMonsterState} from "./dungeonMonsterWorld.ts";
 import {MONSTER_STEP_TICKS} from "./dungeonPacing.ts";
-import {dungeonCurrentSight,dungeonExploredSight,hasDungeonLineOfSight} from "./heroPerception.ts";
+import {dungeonCurrentSight,dungeonExploredSight} from "./heroPerception.ts";
 import {
   dungeonNeighbors, dungeonShortestPath, generateExpeditionLayout, tileAt,
   type DungeonFeature, type DungeonLayout, type DungeonPoint,
@@ -167,15 +167,25 @@ export function chooseRenewedSiteStep(
   layout: DungeonLayout, current: DungeonPoint,
   visited: ReadonlySet<number>, resolved: ReadonlySet<string>,
 ): DungeonPoint | null {
-  const available = layout.features
-    .filter(feature => !resolved.has(feature.id) &&
-      visited.has(tileIndex(layout,feature)) &&
-      (feature.x !== current.x || feature.z !== current.z))
-    .map(feature => dungeonShortestPath(layout,current,feature))
-    .filter(route => route.length > 1)
-    .sort((a,b) => a.length-b.length ||
-      tileIndex(layout,a.at(-1)!)-tileIndex(layout,b.at(-1)!));
-  return available[0]?.[1] ?? null;
+  const targets=new Set(layout.features.filter(feature=>!resolved.has(feature.id)&&
+    visited.has(tileIndex(layout,feature))).map(feature=>tileIndex(layout,feature)));
+  const start=tileIndex(layout,current);
+  const queue=[start],parents=new Map<number,number>([[start,start]]);
+  for(let i=0;i<queue.length;i++){
+    const id=queue[i];
+    if(id!==start&&targets.has(id)){
+      let toward=id;
+      while(parents.get(toward)!==start)toward=parents.get(toward)!;
+      return {x:toward%layout.width,z:Math.floor(toward/layout.width)};
+    }
+    const here={x:id%layout.width,z:Math.floor(id/layout.width)};
+    for(const next of dungeonNeighbors(layout,here).sort(byPoint)){
+      const key=tileIndex(layout,next);
+      if(!visited.has(key)||parents.has(key))continue;
+      parents.set(key,id);queue.push(key);
+    }
+  }
+  return null;
 }
 
 /** Prepare the original fight geometry/stats without advancing its clock. */
@@ -480,7 +490,7 @@ export interface SpatialDungeonAdvanceOptions {
 export function chooseDungeonTravelStep(
   layout:DungeonLayout,progress:readonly SpatialDungeonHeroProgress[],
   resolved:ReadonlySet<string>,options:Pick<SpatialDungeonAdvanceOptions,
-    "returnToEntrance"|"routeToKnownTarget"|"routeToResource"|"tacticalStep"|"waitForCompanion">={},
+    "returnToEntrance"|"routeToKnownTarget"|"routeToResource"|"tacticalStep"|"waitForCompanion"|"deferCombat">={},
 ):DungeonPoint|null{
   if(!progress.length)return null;
   const current=progress[0];
@@ -495,16 +505,19 @@ export function chooseDungeonTravelStep(
   if(options.routeToKnownTarget)
     return chooseDungeonTransitionRoute(layout,progress,options.routeToKnownTarget).step;
   const resource=options.routeToResource?chooseKnownResourceStep(layout,current,options.routeToResource):null;
-  const visited=new Set(progress.flatMap(p=>p.visited));
-  const next=resource??choosePartyDungeonStep(layout,progress)??
-    chooseRenewedSiteStep(layout,current,visited,resolved);
+  const observed=observedDungeonCells(layout,progress);
+  const next=resource??chooseSightFrontier(layout,current,observed,new Set())??
+    // Only the isolated static-site walker can use authored monster
+    // coordinates. LIVE uses its real visible-pack and chest goals;
+    // a cleared sight frontier must not start a tour of empty old spawns.
+    (options.deferCombat?null:chooseRenewedSiteStep(layout,current,observed,resolved));
   if(next)return next;
   // Do not camp on an exhausted renewal point. One known, non-feature
   // neighbour is enough to clear the physical spawn. A quiet floor does
   // not otherwise fabricate wandering, income or newly discovered tiles.
   if(layout.features.some(f=>f.x===current.x&&f.z===current.z&&resolved.has(f.id)))
     return dungeonNeighbors(layout,current).sort(byPoint).find(n=>
-      visited.has(tileIndex(layout,n))&&!layout.features.some(f=>f.x===n.x&&f.z===n.z))??null;
+      observed.has(tileIndex(layout,n))&&!layout.features.some(f=>f.x===n.x&&f.z===n.z))??null;
   return null;
 }
 
@@ -608,7 +621,9 @@ export function simulateSpatialDungeonPartyDay(
     current=next;
     const idx=tileIndex(layout,current);
     for(const m of members)if(!m.visited.has(idx)){
-      m.visited.add(idx);m.visitedOrder.push(idx);
+      // Sight memory is cached by immutable path identity, including in
+      // bounded multi-step fixtures. Do not mutate a previously read path.
+      m.visited.add(idx);m.visitedOrder=[...m.visitedOrder,idx];
     }
     step(t,"walk");
     const dynamicMonster=world.monsters?.find(m=>
