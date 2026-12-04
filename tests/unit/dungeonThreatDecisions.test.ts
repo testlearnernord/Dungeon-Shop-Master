@@ -11,7 +11,7 @@ import {chooseDungeonThreatReaction,canSoloChallengeVisiblePack,canGroupChalleng
 import {observedGhoulPackSize} from "../../src/game/ghoulPack.ts";
 import {selectKnownResourceSite} from "../../src/game/dungeonDecisions.ts";
 import {heroProgression} from "../../src/game/heroProgression.ts";
-import {hasDungeonLineOfSight} from "../../src/game/heroPerception.ts";
+import {hasDungeonLineOfSight,dungeonExploredSight} from "../../src/game/heroPerception.ts";
 import type {AdventurerState} from "../../src/game/adventurers.ts";
 
 const seed=7351,layout=generateExpeditionLayout(seed,1);
@@ -206,7 +206,13 @@ test("remembered LOS threat blocks the return to an exposed corridor, even when 
     assert(next.z>traveled.z,"Do not oscillate back into the exposed branch");
     traveled={...traveled,...next,visited:[...new Set([...traveled.visited,next.z*width+next.x])]};
   }
-  assert.equal(traveled.z,5,"The safe frontier is exhausted before waiting.");
+  // Sight, not stepping onto the last square, exhausts this safe branch.
+  const sight=dungeonExploredSight(map,traveled.visited);
+  assert(cells.slice(5).every(p=>sight.has(p.z*width+p.x)),
+    "Every cell of the safe branch must be genuinely seen before waiting.");
+  assert(traveled.z>at.z&&traveled.z<=5);
+  assert.equal(chooseRememberedThreatReaction(map,{...hidden,heroes:[traveled]},
+    [weak],memory,cells[4])?.action,"WAITING_FOR_SAFETY");
   const safe={...progress,x:1,z:5,visited:cells.map(p=>p.z*width+p.x)};
   assert.equal(chooseRememberedThreatReaction(map,{...hidden,heroes:[safe]},[weak],memory,cells[4])?.action,
     "WAITING_FOR_SAFETY");
