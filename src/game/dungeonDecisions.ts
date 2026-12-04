@@ -177,6 +177,9 @@ export function chooseHeroDungeonDecision(
   // Reckless novices may risk the first descent; deeper progress requires
   // an actual class weapon and adequate vitality. No artificial stat gain.
   const prepared=canRiskOrdinaryDescent(hero);
+  // Physical travel remains a modest expedition-exposure threshold, not
+  // a room-clearing quota. Exhaustion now means no reachable sight frontier.
+  // Do not inflate readiness by counting every cell in one LOS radius.
   const enoughExperience=known >= (reckless?9:careful?17:13) ||
     replay.outcome==="completed";
   // Both chests and Ghoul victories can create a real haul. LIVE callers
