@@ -192,3 +192,13 @@ node tools/asset_generation/probe_hq_hero_babylon.mjs
 The renderer probe is designed to require all 135 candidate groups on both bodies, four distinct 65-bone skeletons (two independently cloned actors per body), non-shared animation targets, finite actual Babylon skin matrices, nontrivial sampled motion, advancing animation frames and skin matrices during real engine playback, unchanged paused peers, and skeleton cleanup. It exercises the seven existing CPU-probe IDs on both bodies (14 representative body/clip pairs): female-027, female-005, female-028, male-011, male-007, male-038, male-025. Screenshots are diagnostic material, not visual acceptance. No animation disposition is changed and no weapon/foot-contact artistic judgment is inferred.
 
 The original PR head `08a46deebcf62c1c0968cd983b98b8f33f1adc59` passed both required CI jobs in [run 47457975504](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/47457975504). That run did not execute either focused command above. The current local container has Node 22 but cannot resolve github.com or clone the checkout; no browser playback evidence is available yet. The required PR gate and deployment workflow remain unchanged, and the renderer probe is not part of the production runtime. Keep #488 partial and #496 draft until the focused commands actually pass and remaining technical defects are resolved or documented.
+
+### Manual GitHub Actions execution
+
+The existing **Full browser regression** workflow now has an explicit `hq-hero` scope on this branch. It runs only the focused Node contracts and Babylon probe, installs Chromium, and uploads the diagnostic JSON and PNG files even on probe failure. The default required PR CI is unchanged. Before merge, manually dispatch the existing workflow against the PR branch:
+
+```sh
+gh workflow run full-browser-ci.yml --ref hq-heroes/488-rig-audit -f suite=hq-hero
+````
+
+The GitHub connector cannot dispatch a workflow; the owner can start it in Actions or with the above command. Verify the resulting run's commit SHA, both focused command results and diagnostics before acceptance. A standard CI pass is insufficient. No execution or visual acceptance is claimed by this documentation change.
