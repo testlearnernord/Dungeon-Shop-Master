@@ -16,6 +16,7 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import type { Scene } from "@babylonjs/core/scene";
 import { createHeroVisual,setHeroVisualEquipment,type HeroVisual } from "./heroVisual.ts";
 import {presentRemainsSearch} from "./heroRemainsPresentation.ts";
+import {HqDungeonDetail} from "./hqDungeonDetail.ts";
 import type { DungeonLayout, DungeonPoint } from "./dungeonLayout.ts";
 import { dungeonShortestPath,tileAt } from "./dungeonLayout.ts";
 import type { SpatialDungeonReplay } from "./spatialDungeonExploration.ts";
@@ -99,6 +100,7 @@ export class DungeonReplayScene {
   private lastSnapshot:DungeonPlaybackSnapshot|null=null;
   private readonly indicator:HTMLCanvasElement;
   private readonly heroPreview:HeroVisual|null;
+  private readonly hqDetail:HqDungeonDetail|null;
 
   constructor(
     private readonly scene:Scene,
@@ -111,9 +113,15 @@ export class DungeonReplayScene {
     minimap:HTMLCanvasElement,
     private readonly ghoulMap?:GhoulMapInstances,
     private readonly roomThemes:ReadonlyMap<number,DungeonRoomTheme>=new Map(),
+    enableHqDetail=false,
   ){
     this.heroPreview=heroPreview;
     this.indicator=minimap;
+    this.hqDetail=enableHqDetail?new HqDungeonDetail(scene,async target=>{
+      const {createHqShopPreviewOwner}=await import("./hqShopPreviewBootstrap.ts");
+      if(target.isDisposed)return undefined;
+      return createHqShopPreviewOwner(target,import.meta.env.BASE_URL);
+    }):null;
   }
   get currentReplay(){return this.replay;}
   get isLive(){return this.liveFrame!==null;}
@@ -128,6 +136,7 @@ export class DungeonReplayScene {
   }
 
   private clearCombatModels():void {
+    this.hqDetail?.setTarget(null);
     this.battleMarker?.dispose(false,true);
     this.battleMarker=null;
     for(const model of this.floorModels.values())model.root.dispose(false,true);
@@ -860,6 +869,19 @@ export class DungeonReplayScene {
       model.torso.outlineWidth=.045;
     }
     this.paintFloorPerspective();
+    this.refreshHqFloorDetail();
+  }
+
+  private refreshHqFloorDetail():void{
+    if(!this.hqDetail)return;
+    const id=this.selectedFloorHero;
+    const hero=this.floorFrame?.heroes.find(h=>h.id===id);
+    const model=id?this.floorModels.get(id):undefined;
+    if(!hero||!model||hero.inCombat||(hero.activity==="looting"||hero.activity==="portal")||!model.root.isEnabled()){
+      this.hqDetail.setTarget(null);return;
+    }
+    this.hqDetail.setTarget({model,identity:{id:hero.id,name:hero.name,role:hero.role,equipment:hero.equipment},
+      walking:model.root.metadata.combatPhase==="move",gait:this.floorTravel.get(hero.id)?.gait??0,floorPick:true});
   }
 
   private poseLiveFloor(dt:number):void {
@@ -889,6 +911,7 @@ export class DungeonReplayScene {
       if(transit&&transit.seconds>=LIVE_PARTY_STEP_SECONDS)
         this.floorTravel.delete(hero.id);
     }
+    this.refreshHqFloorDetail();
   }
 
   private poseLiveMonsters(dt:number):void{
@@ -928,7 +951,7 @@ export class DungeonReplayScene {
    */
   private poseLiveParty():void {
     const view=this.liveFrame;
-    if(!view||!this.hero||view.combat)return;
+    if(!view||!this.hero||view.combat){this.hqDetail?.setTarget(null);return;}
     const location=sampleLivePartyStep(this.liveTransit,
       this.liveTransitSeconds,view);
     const center=toWorld(this.layout,location);
@@ -943,6 +966,10 @@ export class DungeonReplayScene {
       this.animateHero(model,location.walking?"move":"recover",
         this.liveGaitSeconds);
     }
+    const lead=view.heroes.find(h=>h.id===view.heroId);
+    this.hqDetail?.setTarget(lead&&this.hero.root.isEnabled()?{model:this.hero,
+      identity:{id:lead.id,name:lead.name??null,role:lead.role,equipment:lead.equipment},
+      walking:location.walking,gait:this.liveGaitSeconds,floorPick:false}:null);
   }
 
   /** Cheap cosmetic RAF work only during one already committed tile step. */
@@ -1004,6 +1031,7 @@ export class DungeonReplayScene {
       encounter:null,frame:null,finished:false,percent:0,
     } satisfies DungeonPlaybackSnapshot;
     this.lastSnapshot=observed;
+    setHeroVisualEquipment(this.hero,lead.equipment);
     this.hero.root.metadata.hp=lead.health;
     // An actual fight gets ONLY the map beacon. All animated combat cast
     // belongs in the separately requested LIVE Group Arena.
@@ -1025,6 +1053,7 @@ export class DungeonReplayScene {
       }
       const model=this.companionHeroes.get(h.id)!;
       model.root.setEnabled(!view.combat);
+      setHeroVisualEquipment(model,h.equipment);
       model.root.metadata.hp=h.health;
     }
     // All party members now share one actual saved travel step and one
@@ -1083,7 +1112,9 @@ export class DungeonReplayScene {
     this.camera.position.set(p.x,Math.max(22,this.camera.position.y),p.z-15);
     this.camera.setTarget(new Vector3(p.x,0,p.z));
   }
+  inspectHqDetail(){return this.hqDetail?.snapshot()??null;}
   dispose():void {
+    this.hqDetail?.dispose();
     this.ghoulMap?.dispose();
     this.clearCombatModels();
     this.replay=null;this.timeline=null;this.lastSnapshot=null;

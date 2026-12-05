@@ -1092,7 +1092,7 @@ export class DungeonViewer {
       layout.features.filter(f=>f.kind==="trap").length+" traps";
     this.replayScene=new DungeonReplayScene(scene,camera,layout,
       replayTiles,replayMarkers,replayDecorations,reference,this.minimap,
-      ghoulMap,roomThemes);
+      ghoulMap,roomThemes,import.meta.env.VITE_HQ_SHOP_PREVIEW==="1");
     this.drawMinimap(layout);
     this.centerOn(0);
   }
