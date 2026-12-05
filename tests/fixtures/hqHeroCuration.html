@@ -13,8 +13,8 @@
 <label for="action">Chosen canonical action (optional)</label><select id="action"></select>
 <label for="replacement">Replacement source ID (optional)</label><input id="replacement" placeholder="female-000">
 <label for="note">Reason / repair notes</label><textarea id="note"></textarea>
-<button id="save">Record decision</button><p id="saved" role="status"></p>
-<div class="line"><button id="export">Export review JSON</button><button id="import">Import review JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<button id="save">Record decision</button><p id="saved" role="status"></p><p id="coverage"></p>
+<div class="line"><button id="export">Export review JSON</button><button id="import">Import review JSON</button><button id="project-draft">Load project draft</button><input id="file" type="file" accept=".json,application/json" hidden></div>
 <p id="notice">Review records are local drafts until exported and reviewed. No source clip is implicitly approved.</p></aside>
 <main><header><div class="line"><button id="play">Play</button><button id="reset">Reset</button><label><input type="checkbox" id="loop" checked> Loop</label><label for="speed">Speed</label><select id="speed"><option>.25</option><option>.5</option><option selected>1</option><option>1.5</option><option>2</option></select><button data-camera="front">Front</button><button data-camera="side">Side</button><button data-camera="back">Back</button><label><input type="checkbox" id="ground" checked> Ground</label><label><input type="checkbox" id="skeleton"> Skeleton</label><label><input type="checkbox" id="root"> Root axes</label><label for="weapon">Grip proxy</label><select id="weapon"><option value="none">None</option><option value="sword-shield">Sword &amp; shield</option><option value="spear">Spear</option><option value="staff">Staff</option></select></div><div id="bodyLabels"><span>Female</span><span>Male</span></div></header>
 <canvas id="view"></canvas><footer><div class="line"><span id="clock">0.00 / 0.00 s</span><small>Drag to orbit · scroll to zoom · synchronized normalized time</small></div><input id="scrub" type="range" min="0" max="1" step=".001" value="0" aria-label="Animation time"></footer></main>
@@ -34,7 +34,14 @@ const statuses=["UNREVIEWED","ACCEPTED","REPAIR REQUIRED","REJECTED","DUPLICATE"
 const bodyStatuses=["UNREVIEWED","ACCEPTED","REPAIR REQUIRED","REJECTED"];
 const storageKey="dsm-hq-curation:"+audit.sourceCommit;
 const empty=()=>({female:"UNREVIEWED",male:"UNREVIEWED",decision:"UNREVIEWED",action:"",replacement:"",note:""});
-const report=()=>({schema:1,sourceCommit:audit.sourceCommit,scope:"Draft manual curation decisions; not a production whitelist",records:clips.map(c=>({id:c.id,...(records[c.id]??empty())}))});
+function coverage(){
+  return semantics.actions.map(a=>{
+    const assigned=clips.filter(c=>records[c.id]?.action===a.id).map(c=>c.id);
+    const accepted=assigned.filter(id=>records[id].decision==="ACCEPTED"&&records[id].female==="ACCEPTED"&&records[id].male==="ACCEPTED");
+    return {action:a.id,tentativeCandidates:a.candidates,assigned,accepted,status:accepted.length?"DRAFT_ACCEPTED":a.candidates.length||assigned.length?"REVIEW_PENDING":"NO_TENTATIVE_CANDIDATE"};
+  });
+}
+const report=()=>({schema:1,sourceCommit:audit.sourceCommit,scope:"Draft manual curation decisions; not a production whitelist",records:clips.map(c=>({id:c.id,...(records[c.id]??empty())})),coverage:coverage()});
 let records={};
 function validate(data){
   if(data.schema!==1||data.sourceCommit!==audit.sourceCommit||!Array.isArray(data.records)||data.records.length!==clips.length)throw Error("Review schema or source version mismatch");
@@ -106,6 +113,7 @@ function refreshList(){
   $("list").replaceChildren(...visibleClips.map(c=>new Option(c.id+" · "+(records[c.id]?.decision??"UNREVIEWED")+" · "+c.name,c.id)));
   if(current&&visibleClips.some(c=>c.id===current.id))$("list").value=current.id;else $("list").selectedIndex=-1;
   $("status").textContent=clips.filter(c=>(records[c.id]?.decision??"UNREVIEWED")!=="UNREVIEWED").length+" / "+clips.length+" decisions recorded";
+  $("coverage").textContent=coverage().filter(a=>a.status==="DRAFT_ACCEPTED").length+" / "+semantics.actions.length+" semantic actions have draft-accepted clips";
 }
 function navigate(step){const i=visibleClips.findIndex(c=>c.id===current?.id);const next=visibleClips[Math.max(0,Math.min(visibleClips.length-1,i+step))];if(next)selectClip(next.id);}
 $("search").oninput=refreshList;$("list").onchange=()=>selectClip($("list").value);$("prev").onclick=()=>navigate(-1);$("next").onclick=()=>navigate(1);
@@ -124,6 +132,7 @@ $("save").onclick=()=>{
   try{const candidate=report();candidate.records=candidate.records.map(x=>x.id===current.id?{id:x.id,...d}:x);records=validate(candidate);localStorage.setItem(storageKey,JSON.stringify(report()));$("saved").textContent="Recorded "+current.id;refreshList();}catch(e){$("saved").textContent=e.message;}
 };
 $("export").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(report(),null,2)+"\n"],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="hq-hero-curation-draft.json";a.click();URL.revokeObjectURL(url);};
+$("project-draft").onclick=()=>{if(!confirm("Replace all local review decisions with the checked-in project draft? Export your work first."))return;records=validate(projectDraft);localStorage.setItem(storageKey,JSON.stringify(report()));refreshList();loadFields();$("saved").textContent="Loaded project draft";};
 $("import").onclick=()=>$("file").click();$("file").onchange=async()=>{try{const f=$("file").files[0];if(!f)return;const next=validate(JSON.parse(await f.text()));if(!confirm("Replace all local review decisions?"))return;records=next;localStorage.setItem(storageKey,JSON.stringify(report()));refreshList();loadFields();$("saved").textContent="Imported review draft";}catch(e){$("saved").textContent=e.message;}finally{$("file").value="";}};
 window.addEventListener("resize",()=>engine.resize());
 async function start(){
