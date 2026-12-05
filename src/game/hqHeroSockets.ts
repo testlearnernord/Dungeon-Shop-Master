@@ -1,4 +1,4 @@
-import {Quaternion,Vector3} from "@babylonjs/core/Maths/math.vector";
+import {Quaternion,Vector3} from "@babylonjs/core/Maths/math.vector.js";
 import type {Skeleton} from "@babylonjs/core/Bones/skeleton";
 import type {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import type {AdventurerRole} from "./adventurers.ts";
