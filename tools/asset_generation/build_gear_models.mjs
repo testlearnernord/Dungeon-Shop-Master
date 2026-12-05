@@ -3,14 +3,14 @@ import {fileURLToPath} from "node:url";
 import {resolve} from "node:path";
 
 /** Rebuild committed original gear GLBs without external dependencies. */
-function generateGearModels(){
+function generateGearModels({wearable=false}={}){
   // Original shelf-scale gear. glTF Y-up; +X points toward the customer.
   const results=new Map();
   const C={iron:[112,120,125],edge:[183,191,187],dark:[63,73,77],steel:[153,167,172],
     brass:[174,125,61],gold:[213,163,86],wood:[87,57,37],oak:[139,92,53],
     wrap:[70,48,34],hide:[110,117,78],leather:[81,93,67],stitch:[180,151,97],
     amethyst:[108,120,175],crystal:[150,174,215]};
-  function make(id,author){
+  function make(id,author,fit){
     const pos=[],nor=[],col=[];
     const sub=(a,b)=>a.map((v,i)=>v-b[i]);
     const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -55,7 +55,8 @@ function generateGearModels(){
           [4,5,8],[5,6,8],[6,7,8],[7,4,8]],c);
       box(x0+(mid-x0)*.48,y+h*.96,z,(mid-x0)*.87,.003,.007,C.edge);
     }
-    function sword(t2){
+    function sword(t2,part="both"){
+      if(part!=="sword"){
       // Bundled shield under a beveled sword: a single economic item.
       const outline=[[-.14,-.105],[.085,-.105],[.145,0],[.085,.105],[-.14,.105],[-.173,0]];
       prism(outline,0,.019,t2?C.steel:C.dark);prism(outline,.019,.036,t2?C.brass:C.iron,.95);
@@ -64,6 +65,8 @@ function generateGearModels(){
       tube([-.02,.049,0],[-.02,.071,0],.035,.022,t2?C.gold:C.edge,10);
       for(const [x,z] of [[-.12,-.068],[-.12,.068],[.071,-.071],[.071,.071],[.109,0]])
         tube([x,.038,z],[x,.054,z],.009,.006,t2?C.gold:C.edge,6);
+      }
+      if(part!=="shield"){
       const y=.091,z=.012;
       tube([-.248,y,z],[-.137,y,z],.015,.015,C.wrap);
       for(let i=0;i<5;i++)tube([-.244+i*.021,y,z],[-.238+i*.021,y,z],.018,.018,t2?C.brass:C.wood);
@@ -72,6 +75,7 @@ function generateGearModels(){
       tube([-.106,y,z],[-.080,y,z],.025,.025,t2?C.gold:C.dark);
       blade(-.083,.257,y,z,t2?.041:.032,.014,t2?C.steel:C.iron);
       if(t2){box(-.107,y+.025,z,.046,.012,.046,C.gold);tube([-.12,y+.023,z],[-.12,y+.037,z],.013,.006,C.dark,6)}
+      }
     }
     function spear(t2){
       const y=.037,z=0;
@@ -112,8 +116,19 @@ function generateGearModels(){
       for(const z of [-.075,0,.075])box(.039,.045,z,.025,.028,.062,C.hide);
     }
     author({sword,spear,staff,vest});
-    const minY=Math.min(...pos.filter((_,i)=>i%3===1));
-    for(let i=1;i<pos.length;i+=3)pos[i]-=minY;
+    if(fit){
+      // Cycle shelf axes (X,Y,Z) to grip axes (Y,Z,X), preserving handedness.
+      // Fit offsets are the original authored handle centers, not bounds guesses.
+      const [x,y,z]=fit.center;
+      for(let i=0;i<pos.length;i+=3){
+        const p=[pos[i],pos[i+1],pos[i+2]],n=[nor[i],nor[i+1],nor[i+2]];
+        pos[i]=(p[2]-z)*fit.scale;pos[i+1]=(p[0]-x)*fit.scale;pos[i+2]=(p[1]-y)*fit.scale;
+        nor[i]=n[2];nor[i+1]=n[0];nor[i+2]=n[1];
+      }
+    }else{
+      const minY=Math.min(...pos.filter((_,i)=>i%3===1));
+      for(let i=1;i<pos.length;i+=3)pos[i]-=minY;
+    }
     for(let i=0;i<pos.length;i++)pos[i]=Math.fround(pos[i]);
     const count=pos.length/3,align=n=>(n+3)&~3;
     if(count<24||count>=65536)throw Error("Invalid vertex count "+id);
@@ -143,6 +158,16 @@ function generateGearModels(){
     for(let i=0;i<json.length;i++)bytes[20+i]=json.charCodeAt(i);
     h.setUint32(20+jsize,total,true);h.setUint32(24+jsize,0x004e4942,true);
     bytes.set(binary,28+jsize);results.set(id,{bytes,count,min,max});
+  }
+  if(wearable){
+    for(const tier of [1,2]){
+      const t2=tier===2;
+      make("sword-t"+tier,s=>s.sword(t2,"sword"),{center:[-.1925,.091,.012],scale:1.75});
+      make("shield-t"+tier,s=>s.sword(t2,"shield"),{center:[-.02,-.025,0],scale:1.65});
+      make("spear-t"+tier,s=>s.spear(t2),{center:[-.06,.037,0],scale:2.8});
+      make("staff-t"+tier,s=>s.staff(t2),{center:[-.0975,.041,0],scale:2.6});
+    }
+    return results;
   }
   make("iron-sword",s=>s.sword(false));make("forged-sword-shield",s=>s.sword(true));
   make("spear",s=>s.spear(false));make("forged-spear",s=>s.spear(true));
