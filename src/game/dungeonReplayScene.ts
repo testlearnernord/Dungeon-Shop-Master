@@ -101,6 +101,7 @@ export class DungeonReplayScene {
   private readonly indicator:HTMLCanvasElement;
   private readonly heroPreview:HeroVisual|null;
   private readonly hqDetail:HqDungeonDetail|null;
+  private hqDetailSuspended=false;
 
   constructor(
     private readonly scene:Scene,
@@ -874,6 +875,7 @@ export class DungeonReplayScene {
 
   private refreshHqFloorDetail():void{
     if(!this.hqDetail)return;
+    if(this.hqDetailSuspended){this.hqDetail.setTarget(null);return;}
     const id=this.selectedFloorHero;
     const hero=this.floorFrame?.heroes.find(h=>h.id===id);
     const model=id?this.floorModels.get(id):undefined;
@@ -967,7 +969,7 @@ export class DungeonReplayScene {
         this.liveGaitSeconds);
     }
     const lead=view.heroes.find(h=>h.id===view.heroId);
-    this.hqDetail?.setTarget(lead&&this.hero.root.isEnabled()?{model:this.hero,
+    this.hqDetail?.setTarget(!this.hqDetailSuspended&&lead&&this.hero.root.isEnabled()?{model:this.hero,
       identity:{id:lead.id,name:lead.name??null,role:lead.role,equipment:lead.equipment},
       walking:location.walking,gait:this.liveGaitSeconds,floorPick:false}:null);
   }
@@ -1112,7 +1114,17 @@ export class DungeonReplayScene {
     this.camera.position.set(p.x,Math.max(22,this.camera.position.y),p.z-15);
     this.camera.setTarget(new Vector3(p.x,0,p.z));
   }
+  /** Release the selected rig while an exclusive combat stage is rendered.
+   * Keep the original map state and templates for the return handoff. */
+  setHqDetailSuspended(suspended:boolean):void{
+    if(this.hqDetailSuspended===suspended)return;
+    this.hqDetailSuspended=suspended;
+    if(suspended)this.hqDetail?.setTarget(null);
+    else if(this.floorFrame)this.refreshHqFloorDetail();
+    else if(this.liveFrame)this.poseLiveParty();
+  }
   inspectHqDetail(){return this.hqDetail?.snapshot()??null;}
+  inspectHqFloorCandidates(){return this.floorFrame?.heroes.filter(h=>!h.inCombat&&h.activity!=="looting"&&h.activity!=="portal").map(h=>({id:h.id,name:h.name}))??[];}
   dispose():void {
     this.hqDetail?.dispose();
     this.ghoulMap?.dispose();
