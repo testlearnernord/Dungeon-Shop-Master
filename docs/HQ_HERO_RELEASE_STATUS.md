@@ -71,3 +71,7 @@ Previously delivered standalone changes are not reopened solely for manual accep
 2. #489/#492: replacement spear source, roll/backstep and grapple cues; make weapon contact and transitions credible without motor changes. #490: garment, footwear and weapon fit as indicated by play.
 3. #491: close the remaining physical shop interaction gaps. #493: finish applicable 3D surfaces, preserve cheap abstract representations and resolve recorded identity without save migration or fabricated appearance.
 4. #494/#294: verify cross-surface consistency, actual current-format reload, performance and owner acceptance; then remove proven-unused legacy code. Keep #428 and #376 as independent ongoing tracks; #460 can be investigated separately.
+
+## Owner playtest follow-up — shop gait
+
+2026-12-05: owner reported excessive limb/body animation speed despite normal shop travel speed. The previous projection compressed complete female-020 walk (2.3333333 s) and female-007 one-hand carry walk (3.9583333 s) into the same legacy procedural 2π/8 s cycle. This candidate uses the audited source durations at nominal actual speed, preserving measured-speed scaling and all movement, traffic, checkout and save contracts. The focused unit test verifies original source durations, quarter/loop sampling and half-speed scaling. This is a timing correction, not proof of perfect foot planting; owner in-game review is still required. Combat and map locomotion use separate sampling paths and are unchanged.
