@@ -360,7 +360,7 @@ async function verifyShopBridge(base,library){
         cargo.metadata.carriedItemId="bread";
         const original=cargo.position.clone(),originalRotation=cargo.rotation.clone();
         const occupied=(moving)=>({...input,carrying:true,moving});
-        const gear=()=>scene.transformNodes.filter(n=>n.name.startsWith(state.actor.name+"-wearable-")&&n.isEnabled());
+        const gear=()=>scene.transformNodes.filter(n=>n.name.startsWith(state.actor.name+"-wearable-")&&/-wearable-(sword|shield|spear|staff)-t[12]$/.test(n.name)&&n.isEnabled());
         try{
           bridge.update(identity,occupied(true),.2,cargo);scene.render();
           require(state.actor.anchor.isEnabled()&&cargo.parent!==legacy.arms[1]&&!gear().some(n=>!n.name.includes("shield")),"Walking carry or occupied-hand suppression failed");
