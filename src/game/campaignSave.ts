@@ -21,6 +21,7 @@ import {
   type SpatialDungeonFloor,
 } from "./spatialDungeonExploration.ts";
 import { dungeonDownStair, generateDungeonLayout, generateExpeditionLayout, tileAt } from "./dungeonLayout.ts";
+import {dungeonExploredSight} from "./heroPerception.ts";
 import {isShelfId,MAX_SHOP_SHELVES,shopLayoutProblem,
   type ShelfPlacement,type ShopLayout} from "./shopLayout.ts";
 import {rosterBoardProblem,type RosterBoardPlacement} from "./rosterBoardPlacement.ts";
@@ -860,7 +861,7 @@ function validateLivePlans(
   const roster=array(state.adventurers,"payload.adventurers") as RecordValue[];
   for(const [index,raw] of rawPlans.entries()){
     const path="payload.liveDungeon.plans["+index+"]";
-    const plan=object(raw,path,["heroId","floor","goal","action","updatedTick"],["threatMemory","depthWithdrawal"]);
+    const plan=object(raw,path,["heroId","floor","goal","action","updatedTick"],["threatMemory","depthWithdrawal","surveyTarget"]);
     const id=text(plan.heroId,path+".heroId");
     unique(id,ids,path+".heroId");
     choice(plan.floor,[1,2,3,4,5,6,7,8,9],path+".floor");
@@ -869,6 +870,20 @@ function validateLivePlans(
       path+".goal");
     choice(plan.action,["stay","ascend","descend","shop"],path+".action");
     integer(plan.updatedTick,path+".updatedTick",0,clockTick);
+    if(plan.surveyTarget!==undefined){
+      const target=object(plan.surveyTarget,path+".surveyTarget",["x","z"]);
+      const map=generateExpeditionLayout(state.seed as number,plan.floor as number);
+      const x=integer(target.x,path+".surveyTarget.x",0,map.width-1);
+      const z=integer(target.z,path+".surveyTarget.z",0,map.height-1);
+      const world=(state.dungeonWorlds as {floor:number;world:SpatialDungeonWorld}[]|undefined)
+        ?.find(w=>w.floor===plan.floor)?.world;
+      const progress=world?.heroes.find(p=>p.heroId===id);
+      if(plan.action!=="stay"||plan.goal==="caution"||
+        !map.rooms.some(room=>room.x===x&&room.z===z)||
+        tileAt(map,x,z)==="wall"||!progress||
+        !dungeonExploredSight(map,progress.visited).has(z*map.width+x))
+        fail(path+".surveyTarget","must be a personally observed room landmark of a willing resident");
+    }
     if(plan.depthWithdrawal!==undefined){
       const retreat=object(plan.depthWithdrawal,path+".depthWithdrawal",
         ["fromFloor","atTick","health","readiness"]);
