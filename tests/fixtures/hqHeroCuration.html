@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DSM HQ Hero Animation Curation</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171b20;color:#e9e9e7;font:14px system-ui,sans-serif;display:grid;grid-template-columns:320px 1fr;height:100vh}aside{overflow:auto;padding:16px;border-right:1px solid #444}main{min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto}header,footer{padding:12px;background:#21262d}h1{font-size:19px;margin:0 0 12px}h2{font-size:15px;margin:14px 0 6px}label{display:block;color:#aab2bd;margin:8px 0 3px}input,select,button,textarea{font:inherit;color:inherit;background:#292f37;border:1px solid #555e68;border-radius:4px;padding:7px}button{cursor:pointer}button:disabled,input:disabled,select:disabled{opacity:.5;cursor:default}input[type=range]{width:100%;padding:0}aside input,aside select,aside textarea{width:100%}textarea{min-height:70px;resize:vertical}#list{height:240px}#view{width:100%;height:100%;min-height:0;display:block;touch-action:none;outline:none}.line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.line>*{margin:0}#error{white-space:pre-wrap;color:#ffa6a6}#meta{color:#b9c3cf;white-space:pre-wrap;overflow-wrap:anywhere}#bodyLabels{display:flex;justify-content:space-around;font-weight:600;color:#d4bd9b}#notice{color:#c8bba4}#clock{font-variant-numeric:tabular-nums}small{color:#aab2bd}
+</style></head>
+<body><aside><h1>HQ Hero Curation</h1><p id="status">Loading candidates…</p><p id="error" role="alert"></p>
+<label for="search">Search source ID, name or proposed action</label><input id="search" placeholder="walk, male-025…">
+<label for="list">Source clips</label><select id="list" size="10"></select>
+<div class="line"><button id="prev">Previous</button><button id="next">Next</button><button id="unreviewed">Next unreviewed</button></div>
+<p id="meta"></p><h2>Review decision</h2>
+<label for="female">Female body</label><select id="female"></select><label for="male">Male body</label><select id="male"></select>
+<label for="decision">Overall source disposition</label><select id="decision"></select>
+<label for="action">Chosen canonical action (optional)</label><select id="action"></select>
+<label for="replacement">Replacement source ID (optional)</label><input id="replacement" placeholder="female-000">
+<label for="note">Reason / repair notes</label><textarea id="note"></textarea>
+<button id="save">Record decision</button><p id="saved" role="status"></p>
+<div class="line"><button id="export">Export review JSON</button><button id="import">Import review JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<p id="notice">Review records are local drafts until exported and reviewed. No source clip is implicitly approved.</p></aside>
+<main><header><div class="line"><button id="play">Play</button><button id="reset">Reset</button><label><input type="checkbox" id="loop" checked> Loop</label><label for="speed">Speed</label><select id="speed"><option>.25</option><option>.5</option><option selected>1</option><option>1.5</option><option>2</option></select><button data-camera="front">Front</button><button data-camera="side">Side</button><button data-camera="back">Back</button><label><input type="checkbox" id="ground" checked> Ground</label><label><input type="checkbox" id="skeleton"> Skeleton</label><label><input type="checkbox" id="root"> Root axes</label></div><div id="bodyLabels"><span>Female</span><span>Male</span></div></header>
+<canvas id="view"></canvas><footer><div class="line"><span id="clock">0.00 / 0.00 s</span><small>Drag to orbit · scroll to zoom · synchronized normalized time</small></div><input id="scrub" type="range" min="0" max="1" step=".001" value="0" aria-label="Animation time"></footer></main>
+<script type="module">
+import {Engine,Scene,ArcRotateCamera,Vector3,HemisphericLight,Color3,Color4,TransformNode,MeshBuilder,StandardMaterial,AxesViewer,SkeletonViewer} from "@babylonjs/core";
+import {loadAssetContainerAsync} from "@babylonjs/core/Loading/sceneLoader";
+import "@babylonjs/loaders/glTF/2.0";
+import audit from "../../assets/tripo/hq-heroes.audit.json";
+import semantics from "../../assets/tripo/hq-heroes.semantics.json";
+const $=id=>document.getElementById(id);
+const clips=audit.bodies.flatMap(b=>b.clips.map(c=>({...c,body:b.body})));
+const proposed=new Map(semantics.sourceDispositions.map(x=>[x.id,x]));
+const ids=new Set(clips.map(c=>c.id)),actions=new Set(semantics.actions.map(a=>a.id));
+const statuses=["UNREVIEWED","ACCEPTED","REPAIR REQUIRED","REJECTED","DUPLICATE","MISSING / REPLACEMENT REQUIRED"];
+const bodyStatuses=["UNREVIEWED","ACCEPTED","REPAIR REQUIRED","REJECTED"];
+const storageKey="dsm-hq-curation:"+audit.sourceCommit;
+const empty=()=>({female:"UNREVIEWED",male:"UNREVIEWED",decision:"UNREVIEWED",action:"",replacement:"",note:""});
+const report=()=>({schema:1,sourceCommit:audit.sourceCommit,scope:"Draft manual curation decisions; not a production whitelist",records:clips.map(c=>({id:c.id,...(records[c.id]??empty())}))});
+let records={};
+function validate(data){
+  if(data.schema!==1||data.sourceCommit!==audit.sourceCommit||!Array.isArray(data.records)||data.records.length!==clips.length)throw Error("Review schema or source version mismatch");
+  const result={};for(const x of data.records){
+    if(!ids.has(x.id)||Object.hasOwn(result,x.id)||!bodyStatuses.includes(x.female)||!bodyStatuses.includes(x.male)||!statuses.includes(x.decision)||!(x.action===""||actions.has(x.action))||!(x.replacement===""||(ids.has(x.replacement)&&x.replacement!==x.id))||typeof x.note!=="string")throw Error("Invalid record: "+x.id);
+    if(x.decision==="ACCEPTED"&&(x.female!=="ACCEPTED"||x.male!=="ACCEPTED"||!x.action))throw Error("Acceptance requires both bodies and canonical action: "+x.id);
+    if(x.decision==="DUPLICATE"&&!x.replacement)throw Error("Duplicate requires replacement: "+x.id);
+    if(x.decision!=="UNREVIEWED"&&!x.note.trim())throw Error("Decision requires reason: "+x.id);
+    result[x.id]={female:x.female,male:x.male,decision:x.decision,action:x.action,replacement:x.replacement,note:x.note};
+  }return result;
+}
+try{const saved=localStorage.getItem(storageKey);if(saved)records=validate(JSON.parse(saved));}catch(e){$("error").textContent="Saved review not loaded: "+e.message;}
+for(const id of ["female","male","decision"]){for(const s of id==="decision"?statuses:bodyStatuses)$(id).add(new Option(s,s));}
+$("action").add(new Option("Unassigned",""));for(const a of semantics.actions)$("action").add(new Option(a.id,a.id));
+const engine=new Engine($("view"),true);
+const scene=new Scene(engine);scene.clearColor=new Color4(.09,.11,.14,1);
+const camera=new ArcRotateCamera("review-camera",Math.PI/2,Math.PI/2.15,2.7,new Vector3(0,.5,0),scene);
+camera.lowerRadiusLimit=.65;camera.upperRadiusLimit=5;camera.minZ=.01;camera.attachControl($("view"),true);
+new HemisphericLight("review-light",new Vector3(0,1,-1),scene).intensity=1.15;
+new HemisphericLight("fill",new Vector3(0,.5,1),scene).intensity=.45;
+const ground=MeshBuilder.CreateGround("ground",{width:6,height:6},scene);ground.position.y=-.002;
+const groundMat=new StandardMaterial("ground-mat",scene);groundMat.diffuseColor=new Color3(.23,.25,.28);ground.material=groundMat;
+const divider=MeshBuilder.CreateLines("center-divider",{points:[new Vector3(0,.002,-2),new Vector3(0,.002,2)]},scene);divider.color=new Color3(.55,.55,.55);
+const actors=[],containers=[];let current=null,time=0,playing=false,ready=false,visibleClips=clips;
+const assert=(x,m)=>{if(!x)throw Error(m)};
+async function addBody(body,x){
+  const c=await loadAssetContainerAsync("/__hq_candidates__/"+body+"-hq-candidates.glb",scene);containers.push(c);
+  const instance=c.instantiateModelsToScene(n=>body+":"+n,false,{doNotInstantiate:true});
+  const anchor=new TransformNode(body+":anchor",scene);anchor.position.x=x;for(const n of instance.rootNodes)n.parent=anchor;
+  assert(instance.skeletons.length===1&&instance.skeletons[0].bones.length===65,body+": unexpected skeleton");
+  const skeleton=instance.skeletons[0],mesh=anchor.getChildMeshes().find(m=>m.skeleton===skeleton);
+  assert(mesh&&c.animationGroups.length===clips.length&&instance.animationGroups.length===clips.length,body+": incomplete candidate inventory");
+  const groups=new Map();
+  for(const [index,original] of c.animationGroups.entries()){
+    const g=instance.animationGroups[index];assert(ids.has(original.name)&&!groups.has(original.name),body+": invalid ID "+original.name);
+    assert(g.targetedAnimations.length===original.targetedAnimations.length,body+": track count "+original.name);
+    for(const [i,t] of original.targetedAnimations.entries()){
+      const copy=g.targetedAnimations[i];assert(copy.animation===t.animation&&copy.target!==t.target&&copy.target.name===body+":"+t.target.name,body+": invalid target mapping "+original.name);
+    }g.name=body+":"+original.name;groups.set(original.name,g);
+  }
+  const viewer=new SkeletonViewer(skeleton,mesh,scene,true);viewer.isEnabled=false;viewer.color=Color3.Yellow();
+  const axes=new AxesViewer(scene,.22);axes.update(anchor.position,new Vector3(1,0,0),new Vector3(0,1,0),new Vector3(0,0,1));for(const m of [axes.xAxis,axes.yAxis,axes.zAxis])m.setEnabled(false);
+  actors.push({body,instance,anchor,skeleton,mesh,groups,viewer,axes,group:null});
+}
+function pose(){
+  if(!current)return;
+  for(const a of actors){const g=a.group;if(g)g.goToFrame(g.from+(g.to-g.from)*time);}
+  $("scrub").value=String(time);$("clock").textContent=(time*current.duration).toFixed(2)+" / "+current.duration.toFixed(2)+" s";
+}
+function loadFields(){
+  if(!current)return;const d=records[current.id]??empty();for(const id of ["female","male","decision","action","replacement","note"])$(id).value=d[id];
+}
+function selectClip(id){
+  const c=clips.find(x=>x.id===id);if(!ready||!c)return;
+  current=c;time=0;for(const a of actors){a.group?.stop();a.group=a.groups.get(id);a.group.start(true,1,a.group.from,a.group.to);a.group.pause();}
+  $("list").value=id;const guess=proposed.get(id);
+  $("meta").textContent=id+" · "+c.body+" source · "+c.duration.toFixed(2)+" s\n"+c.name+"\nProposed: "+(guess?.actionCandidates.join(", ")||"none")+"\nHips span XYZ: "+c.root.span.map(x=>x.toFixed(4)).join(", ");
+  loadFields();pose();
+}
+function refreshList(){
+  const q=$("search").value.trim().toLowerCase();visibleClips=clips.filter(c=>[c.id,c.name,...(proposed.get(c.id)?.actionCandidates??[])].join(" ").toLowerCase().includes(q));
+  $("list").replaceChildren(...visibleClips.map(c=>new Option(c.id+" · "+(records[c.id]?.decision??"UNREVIEWED")+" · "+c.name,c.id)));
+  if(current&&visibleClips.some(c=>c.id===current.id))$("list").value=current.id;else $("list").selectedIndex=-1;
+  $("status").textContent=clips.filter(c=>(records[c.id]?.decision??"UNREVIEWED")!=="UNREVIEWED").length+" / "+clips.length+" decisions recorded";
+}
+function navigate(step){const i=visibleClips.findIndex(c=>c.id===current?.id);const next=visibleClips[Math.max(0,Math.min(visibleClips.length-1,i+step))];if(next)selectClip(next.id);}
+$("search").oninput=refreshList;$("list").onchange=()=>selectClip($("list").value);$("prev").onclick=()=>navigate(-1);$("next").onclick=()=>navigate(1);
+$("unreviewed").onclick=()=>{const index=clips.findIndex(c=>c.id===current?.id);const ordered=[...clips.slice(index+1),...clips.slice(0,index+1)];const c=ordered.find(c=>(records[c.id]?.decision??"UNREVIEWED")==="UNREVIEWED");if(c){$("search").value="";refreshList();selectClip(c.id);}};
+$("play").onclick=()=>{if(!ready)return;playing=!playing;if(playing&&time===1)time=0;$("play").textContent=playing?"Pause":"Play";};
+$("reset").onclick=()=>{playing=false;$("play").textContent="Play";time=0;pose();};
+$("scrub").oninput=()=>{time=Number($("scrub").value);pose();};
+for(const b of document.querySelectorAll("[data-camera]"))b.onclick=()=>{camera.alpha={front:Math.PI/2,side:0,back:-Math.PI/2}[b.dataset.camera];camera.beta=Math.PI/2.15;camera.radius=2.7;camera.target.set(0,.5,0);};
+$("ground").onchange=()=>{ground.setEnabled($("ground").checked);divider.setEnabled($("ground").checked);};
+$("skeleton").onchange=()=>actors.forEach(a=>a.viewer.isEnabled=$("skeleton").checked);
+$("root").onchange=()=>actors.forEach(a=>{for(const m of [a.axes.xAxis,a.axes.yAxis,a.axes.zAxis])m.setEnabled($("root").checked);});
+$("save").onclick=()=>{
+  if(!current)return;const d=Object.fromEntries(["female","male","decision","action","replacement","note"].map(id=>[id,$(id).value.trim()]));
+  try{const candidate=report();candidate.records=candidate.records.map(x=>x.id===current.id?{id:x.id,...d}:x);records=validate(candidate);localStorage.setItem(storageKey,JSON.stringify(report()));$("saved").textContent="Recorded "+current.id;refreshList();}catch(e){$("saved").textContent=e.message;}
+};
+$("export").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(report(),null,2)+"\n"],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="hq-hero-curation-draft.json";a.click();URL.revokeObjectURL(url);};
+$("import").onclick=()=>$("file").click();$("file").onchange=async()=>{try{const f=$("file").files[0];if(!f)return;const next=validate(JSON.parse(await f.text()));if(!confirm("Replace all local review decisions?"))return;records=next;localStorage.setItem(storageKey,JSON.stringify(report()));refreshList();loadFields();$("saved").textContent="Imported review draft";}catch(e){$("saved").textContent=e.message;}finally{$("file").value="";}};
+window.addEventListener("resize",()=>engine.resize());
+async function start(){
+  await addBody("female",-.56);await addBody("male",.56);
+  assert(actors[0].skeleton!==actors[1].skeleton,"Shared skeleton");await scene.whenReadyAsync();
+  ready=true;refreshList();selectClip(clips[0].id);
+  engine.runRenderLoop(()=>{if(playing&&current){time+=Math.min(engine.getDeltaTime(),100)/1000*Number($("speed").value)/Math.max(current.duration,.001);if(time>=1){if($("loop").checked)time%=1;else{time=1;playing=false;$("play").textContent="Play";}}pose();}scene.render();});
+}
+start().catch(e=>{$("error").textContent=e.stack??String(e);$("status").textContent="Initialization failed";});
+</script></body></html>
