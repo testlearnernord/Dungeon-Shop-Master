@@ -55,6 +55,11 @@ function checkMirrored(root,subdir){
 /** Purely checks an already built Vite deployment tree; never edits anything. */
 export function verifyPagesDist(root){
   const project=resolve(root),dist=resolve(project,"dist");
+  // The unapproved HQ draft library belongs only to an isolated preview.
+  for(const tree of ["public","dist"]){
+    if(existsSync(resolve(project,tree,"assets/models/hq-hero-preview")))
+      throw Error("HQ draft preview leaked into normal "+tree+" tree");
+  }
   const html=readFileSync(requireFile(join(dist,"index.html"),"Vite index"),"utf8");
   if(html.includes("/src/main.ts"))
     throw new Error("Vite left a development entrypoint in production HTML");

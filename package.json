@@ -16,7 +16,9 @@
     "audit:modules": "node tools/maintenance/module_graph.mjs",
     "assets:gear": "node tools/asset_generation/build_gear_models.mjs",
     "verify:pages": "node tools/maintenance/verify_pages_dist.mjs",
-    "test:unit:dungeon": "node --experimental-strip-types --test tests/unit/dungeonThreatDecisions.test.ts tests/unit/dungeonMonsterContact.test.ts tests/unit/dungeonIntentPreview.test.ts tests/unit/ghoulPackCombat.test.ts tests/unit/liveDungeonReturnRegression.test.ts"
+    "test:unit:dungeon": "node --experimental-strip-types --test tests/unit/dungeonThreatDecisions.test.ts tests/unit/dungeonMonsterContact.test.ts tests/unit/dungeonIntentPreview.test.ts tests/unit/ghoulPackCombat.test.ts tests/unit/liveDungeonReturnRegression.test.ts",
+    "assets:hq-preview": "node tools/asset_generation/probe_hq_hero_deployment.mjs --dev",
+    "verify:hq-preview": "node tools/asset_generation/probe_hq_hero_deployment.mjs --verify"
   },
   "dependencies": {
     "@babylonjs/core": "^9.31.0",

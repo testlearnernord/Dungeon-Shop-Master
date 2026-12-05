@@ -10,6 +10,7 @@ import { HqHeroActionCatalog } from "../../src/game/hqHeroActions.ts";
 import { HqHeroAnimationController } from "../../src/game/hqHeroAnimationController.ts";
 import { HqHeroSockets,hqHeroRestCalibration,hqTwoHandSpearFrame } from "../../src/game/hqHeroSockets.ts";
 import { createGripPreview } from "./hqHeroGripPreview.js";
+import { loadHqHeroPreviewLibrary } from "../../src/game/hqHeroPreviewLibrary.ts";
 
 const require = (condition, message) => { if (!condition) throw new Error(message); };
 const difference = (a,b) => {
@@ -43,7 +44,7 @@ async function initialize(config) {
   for(const [body,x] of [["female",-1.5],["male",.5]]) {
     const file=config?.files?.[body]??body+"-hq-candidates.glb";
     require(/^(female|male)-hq-(candidates|draft-[a-f0-9]{16})\.glb$/.test(file),"Invalid probe asset");
-    const spec={body,url:"/__hq_candidates__/"+file,clipIds:expectedIds};
+    const spec=config?.assets?.[body]??{body,url:"/__hq_candidates__/"+file,clipIds:expectedIds};
     const [a,b]=await Promise.all([
       assets.createActor(spec,body+"-a"),assets.createActor(spec,body+"-b")
     ]);
@@ -72,12 +73,12 @@ async function initialize(config) {
   await scene.whenReadyAsync();
   engine.runRenderLoop(()=>scene.render());
   await nextFrame();
-  const semantic=config?.actions?verifySemantic(config.actions,expectedIds):null;
-  const physical=config?.actions?verifyPhysical(config.actions,expectedIds):null;
+  const catalog=config?.catalog??(config?.actions?new HqHeroActionCatalog(config.actions,expectedIds):null);
+  const semantic=catalog?verifySemantic(catalog):null;
+  const physical=catalog?verifyPhysical(catalog):null;
   return {actors:actors.map(a=>({name:a.name,bones:a.skeleton.bones.length,clips:a.groups.size})),distinctSkeletons:skeletons.size,distinctAnimationTargets:ownership.size,semantic,physical};
 }
-function verifySemantic(entries,ids){
-  const catalog=new HqHeroActionCatalog(entries,ids);
+function verifySemantic(catalog){
   const results=[];
   for(const [actor,peer] of [[actors[0],actors[1]],[actors[2],actors[3]]]){
     const controller=new HqHeroAnimationController(actor,catalog);
@@ -106,8 +107,8 @@ function verifySemantic(entries,ids){
   }
   return results;
 }
-function verifyPhysical(entries,ids){
-  const catalog=new HqHeroActionCatalog(entries,ids),results=[];
+function verifyPhysical(catalog){
+  const results=[];
   for(const actor of [actors[0],actors[2]]){
     const controller=new HqHeroAnimationController(actor,catalog),sockets=new HqHeroSockets(actor.skeleton);
     const calibration=hqHeroRestCalibration(actor.body),original=actor.anchor.position.clone();
@@ -202,5 +203,12 @@ function dispose() {
   require(remaining===0,"Skeletons leaked after instance disposal: "+remaining);
   return {remainingSkeletons:remaining};
 }
-window.hqProbe={initialize,play,dispose};
+async function initializeDeployed(base){
+  const library=await loadHqHeroPreviewLibrary(base);
+  const ids=library.assets.female.clipIds;
+  // The parsed catalog remains the source of semantic selections. The
+  // raw-probe initializer shares the same actor factory and verification.
+  return initialize({ids,assets:library.assets,catalog:library.catalog});
+}
+window.hqProbe={initialize,initializeDeployed,play,dispose};
 </script></body></html>
