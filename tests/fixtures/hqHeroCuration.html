@@ -74,8 +74,9 @@ async function addBody(body,x){
     }g.name=body+":"+original.name;groups.set(original.name,g);
   }
   const viewer=new SkeletonViewer(skeleton,mesh,scene,true);viewer.isEnabled=false;viewer.color=Color3.Yellow();
+  const hips=skeleton.bones.find(b=>b.name==="mixamorig:Hips");assert(hips,body+": missing hips bone");
   const axes=new AxesViewer(scene,.22);axes.update(anchor.position,new Vector3(1,0,0),new Vector3(0,1,0),new Vector3(0,0,1));for(const m of [axes.xAxis,axes.yAxis,axes.zAxis])m.setEnabled(false);
-  actors.push({body,instance,anchor,skeleton,mesh,groups,viewer,axes,group:null});
+  actors.push({body,instance,anchor,skeleton,mesh,groups,viewer,axes,hips,group:null});
 }
 function pose(){
   if(!current)return;
@@ -104,7 +105,8 @@ $("unreviewed").onclick=()=>{const index=clips.findIndex(c=>c.id===current?.id);
 $("play").onclick=()=>{if(!ready)return;playing=!playing;if(playing&&time===1)time=0;$("play").textContent=playing?"Pause":"Play";};
 $("reset").onclick=()=>{playing=false;$("play").textContent="Play";time=0;pose();};
 $("scrub").oninput=()=>{time=Number($("scrub").value);pose();};
-for(const b of document.querySelectorAll("[data-camera]"))b.onclick=()=>{camera.alpha={front:Math.PI/2,side:0,back:-Math.PI/2}[b.dataset.camera];camera.beta=Math.PI/2.15;camera.radius=2.7;camera.target.set(0,.5,0);};
+// Rotate each actor in place for orthogonal comparisons so the side view never occludes the other body.
+for(const b of document.querySelectorAll("[data-camera]"))b.onclick=()=>{for(const a of actors)a.anchor.rotation.y={front:0,side:Math.PI/2,back:Math.PI}[b.dataset.camera];camera.alpha=Math.PI/2;camera.beta=Math.PI/2.15;camera.radius=2.7;camera.target.set(0,.5,0);};
 $("ground").onchange=()=>{ground.setEnabled($("ground").checked);divider.setEnabled($("ground").checked);};
 $("skeleton").onchange=()=>actors.forEach(a=>a.viewer.isEnabled=$("skeleton").checked);
 $("root").onchange=()=>actors.forEach(a=>{for(const m of [a.axes.xAxis,a.axes.yAxis,a.axes.zAxis])m.setEnabled($("root").checked);});
@@ -119,7 +121,7 @@ async function start(){
   await addBody("female",-.56);await addBody("male",.56);
   assert(actors[0].skeleton!==actors[1].skeleton,"Shared skeleton");await scene.whenReadyAsync();
   ready=true;refreshList();selectClip(clips[0].id);
-  engine.runRenderLoop(()=>{if(playing&&current){time+=Math.min(engine.getDeltaTime(),100)/1000*Number($("speed").value)/Math.max(current.duration,.001);if(time>=1){if($("loop").checked)time%=1;else{time=1;playing=false;$("play").textContent="Play";}}pose();}scene.render();});
+  engine.runRenderLoop(()=>{if(playing&&current){time+=Math.min(engine.getDeltaTime(),100)/1000*Number($("speed").value)/Math.max(current.duration,.001);if(time>=1){if($("loop").checked)time%=1;else{time=1;playing=false;$("play").textContent="Play";}}pose();}if($("root").checked)for(const a of actors){a.skeleton.computeAbsoluteMatrices(true);a.axes.update(a.hips.getAbsolutePosition(a.mesh),a.hips.getDirection(Vector3.Right(),a.mesh),a.hips.getDirection(Vector3.Up(),a.mesh),a.hips.getDirection(Vector3.Forward(),a.mesh));}scene.render();});
 }
 start().catch(e=>{$("error").textContent=e.stack??String(e);$("status").textContent="Initialization failed";});
 </script></body></html>
