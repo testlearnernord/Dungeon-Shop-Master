@@ -106,6 +106,7 @@ jobs:
             ${{ runner.temp }}/dsm-hq-curation-*/report.json
             ${{ runner.temp }}/dsm-hq-curation-*/*.png
             ${{ runner.temp }}/dsm-hq-curation-*/roll-repair.json
+            ${{ runner.temp }}/dsm-hq-curation-*/spear-wrist-fit.json
             ${{ runner.temp }}/dsm-hq-curation-*/*.mp4
             ${{ runner.temp }}/dsm-hq-motion-*/motion-report.json
             ${{ runner.temp }}/dsm-hq-motion-*/motion-summary.json
