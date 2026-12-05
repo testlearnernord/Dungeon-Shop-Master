@@ -175,3 +175,20 @@ The independent [CPU skin probe](../tools/asset_generation/probe_hq_hero_skinnin
 ## Next (#488 remains open)
 
 Review provisional semantic hypotheses against actual motion. Verify independent skeletons and representative native/cross-source locomotion, combat and interaction playback in Babylon; inspect FK, hand twist and foot contact. The current algorithm is a candidate, not a guarantee of convincing motion; compare native alternatives, repair or replace failed motions. #489 owns the complete visual review and approved whitelist. Do not start gameplay integration or close #488 on structural checks alone.
+
+## Opt-in Babylon renderer acceptance probe (implementation added; execution pending)
+
+The isolated [browser fixture](../tests/fixtures/hqHeroPlayback.html) and [runner](../tools/asset_generation/probe_hq_hero_babylon.mjs) load the actual generated candidate GLBs with Babylon's glTF loader through a private, loopback-only Vite server. This is not a game scene or the #489 curation UI. The runner creates candidates in an OS temporary directory, never in public/ or the repository. It keeps seven diagnostic screenshots and a JSON report outside the repository and removes the candidate binaries and temporary Vite cache on exit.
+
+From the PR checkout, with Node 22 and the lockfile dependencies installed, run:
+
+```sh
+npm ci
+npx playwright install chromium
+node --experimental-strip-types --test tests/unit/hqHeroSourceAudit.test.ts
+node tools/asset_generation/probe_hq_hero_babylon.mjs
+````
+
+The renderer probe is designed to require all 135 candidate groups on both bodies, four distinct 65-bone skeletons (two independently cloned actors per body), non-shared animation targets, finite actual Babylon skin matrices, nontrivial sampled motion, advancing animation frames and skin matrices during real engine playback, unchanged paused peers, and skeleton cleanup. It exercises the seven existing CPU-probe IDs on both bodies (14 representative body/clip pairs): female-027, female-005, female-028, male-011, male-007, male-038, male-025. Screenshots are diagnostic material, not visual acceptance. No animation disposition is changed and no weapon/foot-contact artistic judgment is inferred.
+
+The original PR head `08a46deebcf62c1c0968cd983b98b8f33f1adc59` passed both required CI jobs in [run 47457975504](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/47457975504). That run did not execute either focused command above. The current local container has Node 22 but cannot resolve github.com or clone the checkout; no browser playback evidence is available yet. The required PR gate and deployment workflow remain unchanged, and the renderer probe is not part of the production runtime. Keep #488 partial and #496 draft until the focused commands actually pass and remaining technical defects are resolved or documented.
