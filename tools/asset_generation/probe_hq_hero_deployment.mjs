@@ -100,9 +100,17 @@ try{
     if(await game.locator("#lab-cinematics-toggle").getAttribute("aria-pressed")==="true")
       await game.locator("#lab-cinematics-toggle").click();
     const combatChecks=[];
+    report.combatLab=combatChecks;
     for(const [enemy,arena] of [["ghoul","crypt"],["cave-troll","cave-troll"]]){
       await game.locator("#lab-enemy").selectOption(enemy);
-      await game.locator("#lab-enemy-count").selectOption("1");
+      const count=game.locator("#lab-enemy-count");
+      if(enemy==="cave-troll"){
+        // The real Lab deliberately locks boss count to one.
+        if(!await count.isDisabled()||await count.inputValue()!=="1")
+          throw Error("Troll Lab must enforce exactly one opponent");
+      }else{
+        await count.selectOption("1");
+      }
       await game.locator("#lab-arena").selectOption(arena);
       await game.locator("#lab-start").click();
       await game.locator("#lab-pause").click();
