@@ -23,7 +23,7 @@ Draft decisions are per-source, include separate female and male judgments, over
 
 The manual `hq-hero` scope of Full browser regression additionally runs `probe_hq_hero_curation.mjs`, which is intended to exercise initialization, search, scrub/play, camera, overlays, rejected invalid acceptance, draft saving/export and persistence. It is not part of the required CI; the initial implementation passed in PR #497. Review JSON and diagnostic PNGs are uploaded by the manual scope. Run locally after installing Chromium or dispatch against the current review branch.
 
-The initial checked-in draft in #498 contained one evidenced technical `REPAIR REQUIRED` disposition (`male-025`, both bodies) and 134 UNREVIEWED sources; see the latest batch below for current dispositions. No accepted or rejected clip. Fresh review sessions initialize from the project draft; existing browser drafts take precedence, and the explicit Load project draft action requires confirmation before replacing local work. Draft export includes the current 33-action coverage matrix, distinguishing draft acceptance, pending review and missing tentative candidates. This is not a production whitelist. Review native and transferred variants in actual motion; inspect loop seams, feet, wrists and shoulders, root motion, grip and transitions. The male-025 defect is recorded but not repaired; compare alternatives before choosing a repair. Four provisional semantic gaps remain open. No production integration before final visual and semantic acceptance.
+The initial checked-in draft in #498 contained one evidenced technical `REPAIR REQUIRED` disposition (`male-025`, both bodies) and 134 UNREVIEWED sources; see the latest batch below for current dispositions. No accepted or rejected clip. Fresh review sessions initialize from the project draft; existing browser drafts take precedence, and the explicit Load project draft action requires confirmation before replacing local work. Draft export includes the current 33-action coverage matrix, distinguishing draft acceptance, pending review and missing tentative candidates. This is not a production whitelist. Apply the current bulk selection policy below; review selected prompt-style candidates and flagged critical transitions in actual motion, with both bodies, inspecting loop seams, feet, wrists and shoulders, root motion and grip. The male-025 defect is recorded but not repaired; compare alternatives before choosing a repair. Four provisional semantic gaps remain open. No production integration before final visual and semantic acceptance.
 
 ### First review UI run
 
@@ -68,10 +68,56 @@ Project draft: 4 REPAIR REQUIRED (female-036, female-063, male-006, male-025), 1
 
 The local workbench generates a proposed vertical-only correction for female-063 from 61 even samples of the actual skinned meshes and independently checks the 60 intervening times. The profile is capped at 0.09 source units and 0.7 units/s, leaving horizontal movement, rotations and source GLBs unchanged. The reported residual tolerance (-0.02) is diagnostic; failure to meet it is not acceptance. Preview defaults off and resets on other clips. These provisional engineering limits are not calibrated artistic criteria. The two-hand spear proxy aligns the shaft through both grip centers and reports palm-axis alignment, left grip distance and whether the left grip lies on the finite shaft. It does not curl hands or perform IK; a mathematical fit is not a believable grasp.
 
-The manual `hq-hero-curation` scope runs offline/Babylon regressions, expanded curation smoke and five front/side MP4 sequences sampled at approximately 24 fps: female-042 death; female-063 original and corrected; female-005 right-hand and two-hand previews. This is deterministic rendering of the actual interpolated poses, not a second game simulation. It uploads the videos, screenshots and numerical repair/fit report. The regular PR gate is unchanged. The new implementation has not yet been executed; no repair success or full-motion review is claimed.
+The manual `hq-hero-curation` scope runs offline/Babylon regressions, expanded curation smoke and five front/side MP4 sequences sampled at approximately 24 fps: female-042 death; female-063 original and corrected; female-005 right-hand and two-hand previews. This is deterministic rendering of the actual interpolated poses, not a second game simulation. It uploads the videos, screenshots and numerical repair/fit report. The regular PR gate is unchanged. Manual run [47531481359](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/47531481359) and required CI 47531183421 passed on `c68252078eecc2cebcfa71628c93b0aeac5bc7fc`. FFmpeg was installed exclusively for the manual curation suite. Artifact 15937881779 contains all five videos (327 frames, 960×400), reports and stills. Sampled video frames at 6 fps were inspected, not real-time playback. #499 merged as `378913dae2c6ee4835340be975287a54f22f29b3`. Dense roll minima female -0.127341 → -0.037341 and male -0.120523 → -0.030523 fail the -0.02 preview tolerance on both bodies. Two-hand spear alignment fixes the shaft-axis distance at sampled phases but palm-axis alignment remains poor; neither preview is a final repair.
 
 ```sh
 gh workflow run full-browser-ci.yml --ref hq-heroes/489-first-curation -f suite=hq-hero-curation
 ```
 
-Next: inspect actual motion sequences and residuals, choose or revise the shortlist, then systematically continue through the remaining semantic families. #489 remains open; no production cutover.
+## Bulk curation — preset fast path and targeted prompt shortlist
+
+Owner instruction (2026-12-05): accelerate curation in large batches; known standard Tripo presets do not require individual artistic review by default. Names distinguish 61 preset-style exports and 74 prompt-style exports in the audit; this is a naming inference, not authenticated provider provenance. All 270 body/clip pairs were already numerically sampled in #498. Reused the complete artifact 15910925845 and inspected 30 targeted front/side sheets (both bodies, 0/50/100%) in this batch; did not replay all clips. Draft ACCEPTED now means selection via the owner-authorized preset fast path. For prompt-style clips the shortlist remains UNREVIEWED until targeted motion review; these are not 25 randomly unprocessed records. REJECTED means excluded from the initial production selection (scope or redundant coverage), not necessarily poor quality, no source deletion and no claims of exact duplicates. Body verdicts remain UNREVIEWED for excluded alternatives without individual approval. Keep known repair dispositions. The existing diagnostic thresholds are triage hints, not blanket rejection criteria. Expected motion, such as toe travel on a walk, does not independently block selection.
+
+**Current draft:** 19 ACCEPTED (preset draft), 87 REJECTED (initial-set exclusion), 4 REPAIR REQUIRED, 25 UNREVIEWED (targeted shortlist). This is not a production whitelist. One representative per family where practical; native-body alternatives remain available in the original GLBs if the chosen cross-body version fails. No gameplay, CI, source assets or review tooling changes.
+
+### Semantic coverage (draft, 33 actions)
+
+| Action | Draft accepted preset | Targeted motion candidate | Repair recorded |
+| --- | --- | --- | --- |
+| `hero.idle` | female-030, female-041 | female-000, female-044, female-049 | — |
+| `hero.walk` | female-020 | — | — |
+| `hero.run` | female-058 | — | — |
+| `hero.turn` | — | — | — |
+| `shop.inspect` | female-013 | — | — |
+| `shop.pickup` | — | female-028 | — |
+| `shop.carry.one_hand` | — | female-007 | — |
+| `shop.carry.two_hand` | — | female-016 | — |
+| `shop.wait` | female-001 | — | — |
+| `shop.request.attention` | — | female-026 | — |
+| `shop.conversation` | female-018, male-037, male-048, male-056 | — | — |
+| `shop.checkout.wait` | — | female-047 | — |
+| `shop.checkout.paid` | — | female-046 | — |
+| `dungeon.party.gesture` | female-024 | female-054 | — |
+| `dungeon.chest.open` | — | female-039 | — |
+| `dungeon.loot.search` | — | female-048 | — |
+| `combat.idle` | — | female-008, female-012 | — |
+| `combat.attack.melee.unresolved` | — | female-006, female-017, female-037 | — |
+| `combat.attack.spear` | — | female-005 | — |
+| `combat.attack.unarmed` | male-019 | — | — |
+| `combat.defend.parry` | — | female-061 | — |
+| `combat.defend.block` | — | female-064 | — |
+| `combat.defend.roll` | — | — | female-063, male-006 |
+| `combat.cast.offensive` | female-051 | female-056 | — |
+| `combat.heal.spell` | — | female-062 | — |
+| `combat.heal.item` | — | female-034 | — |
+| `combat.hurt` | female-014, female-015, female-021, female-025, female-038 | — | — |
+| `combat.death` | female-042 | — | female-036, male-025 |
+| `combat.grapple.grabbed` | — | — | — |
+| `combat.grapple.thrown` | — | female-004, male-027 | — |
+| `combat.attack.sword_shield` | — | — | — |
+| `combat.move.backstep` | — | — | — |
+| `combat.grapple.escape` | — | — | — |
+
+Rows with no candidate require a deliberate fallback or new source, not a false acceptance. Existing hero heading can provide turn-in-place presentation without inventing motion; use existing idle/wait for checkout only as an explicit fallback. Sword/shield assignment remains dependent on the three unresolved melee candidates and actual equipped grip. Backstep, grapple grabbed and escape still lack confirmed assets; preserve committed motor cues and existing presentation fallbacks until a proper visual solution is verified. For thrown, distinguish impact/landing from survival recovery. Chest/loot clips need actual low interaction fit; two-hand carry has a stationary handling candidate but no approved gait. Run loop seam, death/corpse contact timing, and staff/weapon fit remain integration gates. Do not equate draft selection with shipping or owner artistic approval.
+
+Next: one focused batch of the 25 retained candidates, preferably group capture or existing workbench rather than individual PRs; prioritize sword/shield, shop carry/checkout/pickup, combat defense and real chest/loot cues, then fill genuine gaps. #489 remains open; no production cutover.
