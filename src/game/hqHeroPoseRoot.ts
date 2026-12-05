@@ -9,6 +9,7 @@ export class HqHeroPoseRoot{
   private readonly hips;
   private readonly rest:Vector3;
   private readonly calibration;
+  private groundLift=0;
   constructor(private readonly actor:HqHeroActor){
     const hips=actor.skeleton.bones.find(b=>b.name==="mixamorig:Hips")?.getTransformNode();
     if(!hips)throw Error("Missing HQ hips landmark");
@@ -19,7 +20,7 @@ export class HqHeroPoseRoot{
     this.rest=this.localHip();
   }
   private resetOffset():void{
-    this.actor.visualRoot.position.set(0,this.calibration.groundOffset,0);
+    this.actor.visualRoot.position.set(0,this.calibration.groundOffset+this.groundLift,0);
     this.actor.visualRoot.computeWorldMatrix(true);
   }
   private localHip():Vector3{
@@ -27,6 +28,10 @@ export class HqHeroPoseRoot{
     anchor.computeWorldMatrix(true);
     this.hips.computeWorldMatrix(true);
     return Vector3.TransformCoordinates(this.hips.getAbsolutePosition(),anchor.getWorldMatrix().clone().invert());
+  }
+  setGroundLift(lift:number):void{
+    if(!Number.isFinite(lift)||lift<0||lift>.025)throw RangeError("Invalid HQ ground lift");
+    this.groundLift=lift;
   }
   /** Run after the sampled animation is applied. Idempotent on a paused pose. */
   update():void{
@@ -39,6 +44,6 @@ export class HqHeroPoseRoot{
   snapshot(){
     const hip=this.localHip();
     return {rest:this.rest.asArray(),hip:hip.asArray(),offset:this.actor.visualRoot.position.asArray(),
-      horizontalError:Math.hypot(hip.x-this.rest.x,hip.z-this.rest.z)};
+      groundLift:this.groundLift,horizontalError:Math.hypot(hip.x-this.rest.x,hip.z-this.rest.z)};
   }
 }
