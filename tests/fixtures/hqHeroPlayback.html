@@ -4,7 +4,7 @@
 <style>html,body{margin:0;width:100%;height:100%;background:#15171b;color:white;font:16px sans-serif}canvas{width:100%;height:calc(100% - 35px);display:block}#label{height:35px;display:grid;grid-template-columns:repeat(4,1fr);text-align:center;align-items:center}</style></head>
 <body><canvas id="view"></canvas><div id="label"><span>Female A</span><span>Female B (paused)</span><span>Male A</span><span>Male B (paused)</span></div>
 <script type="module">
-import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, Color4 } from "@babylonjs/core";
+import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, Color4, MeshBuilder } from "@babylonjs/core";
 import { HqHeroSceneAssets } from "../../src/game/hqHeroSceneAssets.ts";
 import { HqHeroActionCatalog } from "../../src/game/hqHeroActions.ts";
 import { HqHeroAnimationController } from "../../src/game/hqHeroAnimationController.ts";
@@ -13,6 +13,9 @@ import { createGripPreview } from "./hqHeroGripPreview.js";
 import { loadHqHeroPreviewLibrary,HQ_HERO_PREVIEW_PATH } from "../../src/game/hqHeroPreviewLibrary.ts";
 import { HqWeaponAssets,parseHqWeaponManifest,HQ_WEARABLE_MANIFEST } from "../../src/game/hqHeroWearableWeapons.ts";
 import { HqHeroPresentationScene } from "../../src/game/hqHeroPresentation.ts";
+import { hqHeroGroundLift } from "../../src/game/hqHeroGroundLift.ts";
+import { HqShopVisualAdapter } from "../../src/game/hqShopVisualAdapter.ts";
+import { createHeroVisual } from "../../src/game/heroVisual.ts";
 
 const require = (condition, message) => { if (!condition) throw new Error(message); };
 const difference = (a,b) => {
@@ -284,9 +287,11 @@ async function verifyPresentation(base,library){
       let minY=Infinity,maxY=-Infinity,maxError=0;
       for(const cue of ["hero.idle","hero.walk","hero.run","combat.defend.roll","combat.death"]){
         for(const t of [0,.25,.5,.75,1,.25]){
-          require(request.pose(cue,t).status==="selected","Missing presentation cue "+cue);
+          const selected=request.pose(cue,t);
+          require(selected.status==="selected","Missing presentation cue "+cue);
           scene.render();
           const d=request.diagnostics();
+          require(Math.abs(d.root.groundLift-hqHeroGroundLift(actor.body,selected.clip))<1e-8,"Wrong ground lift");
           minY=Math.min(minY,d.root.hip[1]);maxY=Math.max(maxY,d.root.hip[1]);
           maxError=Math.max(maxError,d.root.horizontalError);
           require(d.root.horizontalError<1e-4,"Visual root drift "+JSON.stringify(d.root));
@@ -299,7 +304,12 @@ async function verifyPresentation(base,library){
       require(!actor.anchor.isEnabled()&&request.diagnostics().weapons.every(p=>!p.enabled),"Missing action leaked HQ body or equipment");
       request.pose("hero.idle",.25);scene.render();
       require(actor.anchor.isEnabled(),"Supported cue did not restore actor");
-      records.push({body:actor.body,maxHorizontalError:maxError,verticalRange:maxY-minY});
+      const idleLift=request.diagnostics().root.groundLift;
+      request.pose("hero.run",.25,0,.5);scene.render();
+      require(Math.abs(request.diagnostics().root.groundLift-idleLift*.5)<1e-8,"Ground lift transition not blended");
+      request.pose("hero.run",.25,0,1);scene.render();
+      require(request.diagnostics().root.groundLift===0,"Run must preserve authored height");
+      records.push({body:actor.body,maxHorizontalError:maxError,verticalRange:maxY-minY,groundLiftBlend:true});
     }
     requests[0].dispose();
     require(requests[0].state.status==="disposed"&&requests[1].state.status==="ready","Peer lifecycle not independent");
@@ -318,6 +328,44 @@ async function verifyPresentation(base,library){
   require((await pending.ready).status==="disposed","Owner close resurrected pending actor");
   return records;
 }
+async function verifyShopBridge(base,library){
+  const response=await fetch(base+HQ_HERO_PREVIEW_PATH+HQ_WEARABLE_MANIFEST);
+  const owner=new HqHeroPresentationScene(scene,library,parseHqWeaponManifest(await response.json(),base+HQ_HERO_PREVIEW_PATH));
+  const records=[];
+  const input={phase:"queueing",shoppingPhase:"awaiting-checkout",reason:"no-need",moving:false,time:2,slot:0,carrying:false,confirmedAction:null,confirmedSeconds:0,conversing:false};
+  try{
+    for(const [id,name,role,weapon] of [["bridge-f","Ada Stone","tank","Iron Sword"],["bridge-m","Gareth Stone","DPS","Forged Spear"]]){
+      const identity={id,name,role,equipment:{weapon,armor:null}};
+      const legacy=createHeroVisual(scene,identity,"legacy-"+id);
+      const meshes=legacy.root.getChildMeshes();
+      const label=MeshBuilder.CreatePlane("bridge-label-"+id,{size:.3},scene);label.parent=legacy.root;
+      const bridge=new HqShopVisualAdapter(owner,legacy.root,meshes,identity);
+      try{
+        bridge.update(identity,input,0);
+        require(meshes.some(m=>m.isVisible),"Loading hid legacy");
+        const state=await bridge.ready;
+        require(state.status==="ready","Shop bridge failed to load");
+        legacy.root.position.set(1.3,-.08,-1.4);legacy.root.rotation.y=.5;
+        bridge.update(identity,input,0);scene.render();
+        require(state.actor.anchor.isEnabled()&&meshes.every(m=>!m.isVisible)&&label.isVisible,"Duplicate or missing shop body/label");
+        require(state.actor.anchor.parent===legacy.root&&Math.abs(state.actor.anchor.position.y-.08)<1e-6,"Incorrect shop root projection");
+        require(legacy.root.position.y===-.08&&legacy.root.rotation.y===.5,"Shop root mutated");
+        bridge.update(identity,{...input,carrying:true},0);scene.render();
+        require(!state.actor.anchor.isEnabled()&&meshes.some(m=>m.isVisible)&&label.isVisible,"Carry fallback failed");
+        bridge.update(identity,{...input,confirmedAction:"paid",confirmedSeconds:.45},0);scene.render();
+        require(state.actor.anchor.isEnabled(),"Confirmed paid cue did not restore HQ");
+        bridge.update({...identity,equipment:{weapon,armor:"Leather Vest"}},input,0);scene.render();
+        require(!state.actor.anchor.isEnabled()&&meshes.some(m=>m.isVisible),"Armor fallback failed");
+        bridge.update(identity,{...input,moving:true},.3);scene.render();
+        require(state.actor.anchor.isEnabled(),"Walk did not restore HQ");
+        bridge.dispose();
+        require(meshes.some(m=>m.isVisible)&&label.isVisible,"Dispose did not restore legacy");
+        records.push({body:state.actor.body,legacyFallback:true,labelPreserved:true,rootPreserved:true});
+      }finally{bridge.dispose();legacy.root.dispose(false,true);}
+    }
+  }finally{owner.dispose();}
+  return records;
+}
 async function initializeDeployed(base){
   const library=await loadHqHeroPreviewLibrary(base);
   const ids=library.assets.female.clipIds;
@@ -326,6 +374,8 @@ async function initializeDeployed(base){
   const result=await initialize({ids,assets:library.assets,catalog:library.catalog});
   result.wearables=await verifyWearables(base,library.catalog);
   result.presentation=await verifyPresentation(base,library);
+  result.shopBridge=await verifyShopBridge(base,library);
+  result.groundLifts=Object.fromEntries(["female","male"].map(body=>[body,Object.fromEntries(ids.map(id=>[id,hqHeroGroundLift(body,id)]))]));
   return result;
 }
 window.hqProbe={initialize,initializeDeployed,play,dispose};
