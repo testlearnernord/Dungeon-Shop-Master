@@ -222,7 +222,14 @@ let bedtime:BedtimeController|null=null;
 let ledger:MerchantLedger|null=null;
 let beggarHud:ReturnType<typeof setupBeggarHud>|null=null;
 const blueprint=setupBlueprintHud(canvas,camera,store,()=>isShopActive());
-const npcVisuals = new NpcVisualSystem(scene);
+// Compile-time opt-in from the isolated HQ Vite server only. Ordinary
+// builds never request draft assets, even with arbitrary URL parameters.
+const hqShopPreview=import.meta.env.VITE_HQ_SHOP_PREVIEW==="1";
+const hqOwner=hqShopPreview
+  ?await (await import("./game/hqShopPreviewBootstrap.ts")).createHqShopPreviewOwner(scene,import.meta.env.BASE_URL)
+  :undefined;
+if(hqShopPreview)document.body.dataset.hqShopPreview=hqOwner?"ready":"fallback";
+const npcVisuals = new NpcVisualSystem(scene,hqOwner);
 const employeeVisuals=setupEmployeeVisuals(scene,store);
 const employeeHud=setupEmployeeHud(canvas,camera,store,()=>isShopActive());
 // The physical customer motor reports exits after removing its outgoing mesh.
