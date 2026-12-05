@@ -16,8 +16,8 @@ function list(value:unknown):unknown[]{
   return value;
 }
 
-/** Explicit draft-only loader. No automatic fetch at startup and no normal
- * gameplay caller. The caller supplies the deployed Vite base, not "/". */
+/** Parse the provisional compact library, retaining its draft provenance.
+ * The caller supplies the deployed Vite base, not "/". */
 export function parseHqHeroPreviewLibrary(raw:unknown,baseUrl:string):HqHeroPreviewLibrary{
   if(!baseUrl.endsWith("/"))throw Error("HQ preview base URL must end in /");
   const manifest=object(raw);
