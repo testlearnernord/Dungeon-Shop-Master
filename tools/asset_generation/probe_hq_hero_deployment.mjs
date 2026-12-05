@@ -24,7 +24,7 @@ try{
   execFileSync(process.execPath,[join(root,"tools/asset_generation/merge_tripo_grab_throw.mjs")],{cwd:root,stdio:"inherit",timeout:120_000});
   execFileSync(process.execPath,[join(root,"tools/asset_generation/consolidate_tripo_ghoul.mjs"),"public/assets/models/dungeon-ghoul-tripo.glb"],{cwd:root,stdio:"inherit",timeout:120_000});
   execFileSync(process.execPath,[join(root,"tools/asset_generation/copy_tripo_tettel.mjs"),"public/assets/models/tettel-tripo.glb"],{cwd:root,stdio:"inherit",timeout:120_000});
-  const config={root,base,plugins:[hqPreviewAssetsPlugin(stage)],cacheDir:join(output,"cache"),
+  const config={configFile:false,root,base,plugins:[hqPreviewAssetsPlugin(stage)],cacheDir:join(output,"cache"),
     define:{"import.meta.env.VITE_HQ_SHOP_PREVIEW":JSON.stringify("1"),
       ...(mode==="--verify"?{"import.meta.env.VITE_E2E":JSON.stringify("1")}:{})}};
   if(mode==="--dev"){

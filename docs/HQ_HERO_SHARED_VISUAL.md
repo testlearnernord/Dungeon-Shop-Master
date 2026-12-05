@@ -1,6 +1,6 @@
 # Shared HQ hero visual contract — #490 (partial)
 
-The normal-use visual owner remains `src/game/heroVisual.ts`. The following modules are an opt-in HQ foundation, not a second gameplay engine or a shipped replacement.
+Owner-directed provisional release: the existing single Pages site and ordinary development now enable the shared HQ presentation on supported surfaces. Legacy geometry remains for unsupported surfaces/actions and load failures. Earlier preview-only milestones below describe historical stages, not the current release policy. No save migration. The following modules are an opt-in HQ foundation, not a second gameplay engine or a shipped replacement.
 
 | Module | Contract |
 | --- | --- |
@@ -81,6 +81,10 @@ The deployed verification build additionally enables the existing E2E clock cont
 PR #517 merged as 5b70ebd7e3c8c0c04f88c7221cd4e20c5fc07999 after required CI 47564244314 and manual curation 47566275267 passed. Both spear wrist-repair experiments remain review-only. Artifact 15952436262 demonstrates bounded continuous correction but near-perpendicular worst-case grip alignment and a large variation of hand spacing (~0.40 source units). A replacement authored thrust is requested; female-005 remains outside the compact library and the spear attack retains legacy presentation.
 
 The next candidate extends the isolated verification build's existing real Combat Lab scenarios (tank and healer against a Ghoul and Cave Troll) to natural outcomes. A compile-time E2E-and-HQ-only hook advances the actual paused Lab 60Hz engine in batches of compact 10Hz checkpoints, calls the existing presentation method, and checks that presentation leaves both motor and campaign state unchanged. It neither fabricates outcomes nor writes a campaign. The deployed test checks the actual actor and phase, exclusive HQ/legacy visibility, and finite HQ anchor coordinates/heading against the committed frame, logs sampled phases/cues/fallback reasons, and captures representative checkpoint and result screenshots. A 90-second simulated horizon fails explicitly if the configured encounter does not conclude. This is a bounded deterministic browser test of two scenarios, not comprehensive animation coverage, frame-rate measurement, or an aesthetic judgment. Actual phase coverage remains to be measured; the new required CI and manual HQ library gate are pending. No runtime cue or normal-use activation changes.
+
+## Owner-directed single-site provisional activation (#494)
+
+The owner explicitly rejects a parallel Pages preview. Normal Vite development and the existing Pages build enable the curated compact HQ library through the existing scene owners. The Vite configuration generates the audited library in a temporary external staging directory, captures its bytes and removes staging; only two compact body GLBs, eight canonical wearable GLBs and two manifests are emitted. No raw rig candidates enter public/ or the release. The existing Pages artifact guard validates exact generated wearable bytes, body digests and complete inventory. The draft manifest provenance is retained; this is permission to display the provisional selection, not final clip/art approval. No save schema, database name, gameplay or world-clock changes. Legacy E2E fixtures retain their explicit test-only renderer; the HQ browser gate also tests the actual normal dist build without E2E hooks. Ordinary shop, supported arena cues and selected LIVE map actors receive HQ; unsupported cues, neutral overview, miniature table and historical replays retain legacy. Device performance and final visual approval remain open. No legacy deletion.
 
 ## Migration gates
 

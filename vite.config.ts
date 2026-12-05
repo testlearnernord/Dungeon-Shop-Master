@@ -1,9 +1,28 @@
 import { defineConfig } from "vite";
+import {execFileSync} from "node:child_process";
+import {mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join,resolve} from "node:path";
+import {hqPreviewAssetsPlugin} from "./tools/asset_generation/hq_hero_preview_assets.mjs";
 
-export default defineConfig({
+// Keep generated model bytes external; the plugin captures the exact audited
+// compact library before staging is removed. No generated HQ files in public/.
+function releaseHqAssets(){
+  const stage=mkdtempSync(join(tmpdir(),"dsm-hq-release-"));
+  try{
+    execFileSync(process.execPath,[resolve("tools/asset_generation/build_hq_hero_library.mjs"),stage],{stdio:"pipe",timeout:120_000});
+    return hqPreviewAssetsPlugin(stage);
+  }finally{rmSync(stage,{recursive:true,force:true});}
+}
+
+export default defineConfig(()=>{
+  // Ordinary game and Pages use HQ. Existing E2E-only legacy fixtures stay
+  // deterministic; the dedicated HQ browser gate covers the new renderer.
+  const hq=process.env.VITE_E2E!=="1";
+  return {
   base: "/Dungeon-Shop-Master/",
-  // Only the explicit isolated preview script overrides this compile-time value.
-  define: {"import.meta.env.VITE_HQ_SHOP_PREVIEW": JSON.stringify("0")},
+  define: {"import.meta.env.VITE_HQ_SHOP_PREVIEW": JSON.stringify(hq?"1":"0")},
+  plugins:hq?[releaseHqAssets()]:[],
   // Playwright imports browser-side probes on demand. Scan their dependency
   // graph before the first page loads, rather than discovering Babylon
   // modules halfway through a forge transaction or combat presentation.
@@ -20,4 +39,5 @@ export default defineConfig({
       ],
     },
   } : {}),
+  };
 });

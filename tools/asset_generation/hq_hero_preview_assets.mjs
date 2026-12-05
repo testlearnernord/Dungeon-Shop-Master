@@ -1,6 +1,6 @@
-/** Build-only staging contract for the not-yet-approved compact HQ library.
- * Normal Vite development and Pages deployment never enable this plugin.
- * The external generator's status and provenance are deliberately preserved. */
+/** Build-only staging contract for the compact, provisionally released HQ library.
+ * The existing game uses this plugin; source models and the draft provenance
+ * remain unchanged. No raw candidate files are published. */
 import {readFileSync,readdirSync,statSync} from "node:fs";
 import {resolve,join} from "node:path";
 import {createHash} from "node:crypto";
@@ -9,7 +9,7 @@ import {generateGearModels} from "./build_gear_models.mjs";
 export const HQ_PREVIEW_PATH="assets/models/hq-hero-preview/";
 export const HQ_PREVIEW_MANIFEST="hq-heroes.draft-manifest.json";
 const digest=bytes=>createHash("sha256").update(bytes).digest("hex");
-export function readHqPreviewAssets(directory){
+export function readHqPreviewAssets(directory,{deployed=false}={}){
   const root=resolve(directory), manifestBytes=readFileSync(join(root,HQ_PREVIEW_MANIFEST));
   const manifest=JSON.parse(manifestBytes);
   if(manifest.schema!==1||manifest.status!=="DRAFT_NOT_FOR_RUNTIME"||manifest.bodies?.length!==2)
@@ -26,7 +26,7 @@ export function readHqPreviewAssets(directory){
       throw Error("Invalid HQ preview GLB: "+file);
     files.set(file,data);bodies.add(body);
   }
-  if(readdirSync(root).sort().join("|")!==[...files.keys()].sort().join("|"))
+  if(!deployed&&readdirSync(root).sort().join("|")!==[...files.keys()].sort().join("|"))
     throw Error("Unexpected files in HQ preview staging directory");
   const weapons=[];
   for(const [id,model] of generateGearModels({wearable:true})){
@@ -65,7 +65,10 @@ export function hqPreviewAssetsPlugin(directory){
 }
 
 export function verifyHqPreviewDeployment(dist,directory){
-  const files=readHqPreviewAssets(directory),target=join(dist,HQ_PREVIEW_PATH);
+  const target=join(dist,HQ_PREVIEW_PATH);
+  // When validating an already-built release, verify the manifest's body
+  // digests and regenerate the canonical weapons to compare exact bytes.
+  const files=readHqPreviewAssets(directory??target,{deployed:directory===undefined});
   const names=readdirSync(target).sort();
   if(names.join("|")!==[...files.keys()].sort().join("|"))throw Error("Unexpected deployed HQ preview inventory");
   for(const [name,bytes] of files){
