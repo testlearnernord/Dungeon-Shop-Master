@@ -1,0 +1,1222 @@
+{
+  "schema": 1,
+  "sourceCommit": "bf11085470d3c972c3c93c56161c452826d5453e",
+  "scope": "Project draft technical triage; not a production whitelist",
+  "records": [
+    {
+      "id": "female-000",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-001",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-002",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-003",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-004",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-005",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-006",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-007",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-008",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-009",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-010",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-011",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-012",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-013",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-014",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-015",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-016",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-017",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-018",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-019",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-020",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-021",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-022",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-023",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-024",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-025",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-026",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-027",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-028",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-029",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-030",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-031",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-032",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-033",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-034",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-035",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-036",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-037",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-038",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-039",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-040",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-041",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-042",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-043",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-044",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-045",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-046",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-047",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-048",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-049",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-050",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-051",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-052",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-053",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-054",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-055",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-056",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-057",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-058",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-059",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-060",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-061",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-062",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-063",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "female-064",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-000",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-001",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-002",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-003",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-004",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-005",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-006",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-007",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-008",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-009",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-010",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-011",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-012",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-013",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-014",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-015",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-016",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-017",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-018",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-019",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-020",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-021",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-022",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-023",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-024",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-025",
+      "female": "REPAIR REQUIRED",
+      "male": "REPAIR REQUIRED",
+      "decision": "REPAIR REQUIRED",
+      "action": "combat.death",
+      "replacement": "",
+      "note": "Technical finding: final sampled mesh minimum Y=-0.120710 (female retargeted) and -0.117786 (male native) relative to ground Y=0, confirmed visible clipping in the #497 review overlay screenshot. Compare other death candidates before repair or selection. No artistic acceptance. Evidence: #489, Actions run 47465921146."
+    },
+    {
+      "id": "male-026",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-027",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-028",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-029",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-030",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-031",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-032",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-033",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-034",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-035",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-036",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-037",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-038",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-039",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-040",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-041",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-042",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-043",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-044",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-045",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-046",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-047",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-048",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-049",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-050",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-051",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-052",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-053",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-054",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-055",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-056",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-057",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-058",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-059",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-060",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-061",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-062",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-063",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-064",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-065",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-066",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-067",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-068",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    },
+    {
+      "id": "male-069",
+      "female": "UNREVIEWED",
+      "male": "UNREVIEWED",
+      "decision": "UNREVIEWED",
+      "action": "",
+      "replacement": "",
+      "note": ""
+    }
+  ]
+}
