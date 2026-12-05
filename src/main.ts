@@ -230,6 +230,10 @@ const hqOwner=hqShopPreview
   :undefined;
 if(hqShopPreview)document.body.dataset.hqShopPreview=hqOwner?"ready":"fallback";
 const npcVisuals = new NpcVisualSystem(scene,hqOwner);
+if(hqShopPreview){
+  document.title="Dungeon Shop Master · HQ Shop Preview";
+  (window as Window & {__hqShopPreviewSnapshot?:()=>unknown}).__hqShopPreviewSnapshot=()=>npcVisuals.inspectHqPreview();
+}
 const employeeVisuals=setupEmployeeVisuals(scene,store);
 const employeeHud=setupEmployeeHud(canvas,camera,store,()=>isShopActive());
 // The physical customer motor reports exits after removing its outgoing mesh.
