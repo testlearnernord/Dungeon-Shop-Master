@@ -102,6 +102,8 @@ export class HqDungeonDetail{
     const active=this.active,state=active?.request.state;
     return {selected:this.desired?.identity.id??null,status:state?.status??(this.unavailable?"unavailable":this.loading&&!this.owner?"loading":"none"),
       count:active?1:0,body:state?.status==="ready"?state.actor.body:null,
+      action:active?(active.target.walking?"hero.walk":"hero.idle"):null,
+      position:state?.status==="ready"?state.actor.anchor.position.asArray():null,
       visible:state?.status==="ready"&&state.actor.anchor.isEnabled(),
       legacyVisible:active?.legacy.some(e=>!e.mesh.isDisposed()&&e.mesh.isVisible&&e.mesh.isEnabled())??false};
   }
