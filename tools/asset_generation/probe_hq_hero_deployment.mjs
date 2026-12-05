@@ -88,6 +88,40 @@ try{
     if(live.some(n=>n.visual?.visible&&n.visual.legacyVisible))throw Error("Duplicate live shop visual");
     report.liveShop={day:await game.locator("#day").textContent(),visitors:live};
     await game.screenshot({path:join(output,"live-shop.png")});
+    // Real V Lab entrypoint and the actual production group motor. No
+    // synthetic encounter events, direct simulation access or pose injection.
+    await game.locator("#open-arena").click();
+    await game.locator("#arena-lab-panel").waitFor({state:"visible"});
+    await game.locator("#lab-mode").selectOption("custom");
+    await game.locator("#lab-hero-count").selectOption("2");
+    await game.locator("#lab-hero-slot").selectOption("1");
+    await game.locator("#lab-hero-role").selectOption("healer");
+    await game.locator("#lab-hero-weapon").selectOption("2");
+    if(await game.locator("#lab-cinematics-toggle").getAttribute("aria-pressed")==="true")
+      await game.locator("#lab-cinematics-toggle").click();
+    const combatChecks=[];
+    for(const [enemy,arena] of [["ghoul","crypt"],["cave-troll","cave-troll"]]){
+      await game.locator("#lab-enemy").selectOption(enemy);
+      await game.locator("#lab-enemy-count").selectOption("1");
+      await game.locator("#lab-arena").selectOption(arena);
+      await game.locator("#lab-start").click();
+      await game.locator("#lab-pause").click();
+      await game.waitForFunction(()=>{
+        const actors=window.__hqCombatPreviewSnapshot?.()??[];
+        return actors.length===2&&actors.every(a=>a.visual?.status==="ready"&&a.visual.visible&&!a.visual.legacyVisible);
+      },{},{timeout:90000});
+      const before=await game.evaluate(()=>window.__hqCombatPreviewSnapshot());
+      if(new Set(before.map(a=>a.visual.body)).size!==2)throw Error("Combat Lab did not cover both body rigs");
+      await game.locator("#lab-step").click();
+      const after=await game.evaluate(()=>window.__hqCombatPreviewSnapshot());
+      if(after.some(a=>a.visual?.visible&&a.visual.legacyVisible))throw Error("Duplicate HQ/legacy combat body");
+      combatChecks.push({enemy,before,after,status:await game.locator("#lab-status").textContent()});
+      await game.screenshot({path:join(output,"hq-combat-"+enemy+".png")});
+    }
+    await game.locator("#close-arena").click();
+    const disposedCombat=await game.evaluate(()=>window.__hqCombatPreviewSnapshot());
+    if(disposedCombat.length)throw Error("Combat Lab actors leaked on close");
+    report.combatLab=combatChecks;
     await game.close();
     const fallback=await browser.newPage({viewport:{width:1280,height:720}});
     fallback.on("pageerror",error=>errors.push(String(error)));
