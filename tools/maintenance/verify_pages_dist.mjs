@@ -5,6 +5,7 @@
 import {existsSync,readFileSync,readdirSync,statSync} from "node:fs";
 import {resolve,join,relative,sep} from "node:path";
 import {pathToFileURL} from "node:url";
+import {verifyHqPreviewDeployment,HQ_PREVIEW_PATH} from "../asset_generation/hq_hero_preview_assets.mjs";
 
 const BASE="/Dungeon-Shop-Master/";
 const REQUIRED_MUSIC=[
@@ -55,11 +56,10 @@ function checkMirrored(root,subdir){
 /** Purely checks an already built Vite deployment tree; never edits anything. */
 export function verifyPagesDist(root){
   const project=resolve(root),dist=resolve(project,"dist");
-  // The unapproved HQ draft library belongs only to an isolated preview.
-  for(const tree of ["public","dist"]){
-    if(existsSync(resolve(project,tree,"assets/models/hq-hero-preview")))
-      throw Error("HQ draft preview leaked into normal "+tree+" tree");
-  }
+  // The single release contains generated compact HQ assets, never raw
+  // staged models in public/. Validate the published bytes and inventory.
+  if(existsSync(resolve(project,"public",HQ_PREVIEW_PATH)))
+    throw Error("HQ generated library leaked into public tree");
   const html=readFileSync(requireFile(join(dist,"index.html"),"Vite index"),"utf8");
   if(html.includes("/src/main.ts"))
     throw new Error("Vite left a development entrypoint in production HTML");
@@ -88,7 +88,8 @@ export function verifyPagesDist(root){
     requireFile(join(modelDir,name),"Required curated/generated model");
   const audio=checkMirrored(project,"audio");
   const models=checkMirrored(project,"assets/models");
-  return {base:BASE,htmlAssets:assets.length,audio,models};
+  const hq=verifyHqPreviewDeployment(dist);
+  return {base:BASE,htmlAssets:assets.length,audio,models,hq};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const result=verifyPagesDist(process.cwd());

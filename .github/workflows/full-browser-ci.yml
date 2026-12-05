@@ -64,6 +64,12 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }}
         run: npm run verify:hq-preview
+      - if: inputs.suite == 'hq-hero-library'
+        run: npm run build
+      - if: inputs.suite == 'hq-hero-library'
+        run: node --experimental-strip-types --test tests/unit/pagesDistGuard.test.ts
+      - if: inputs.suite == 'hq-hero-library'
+        run: node tools/asset_generation/probe_hq_pages_release.mjs
       - if: inputs.suite == 'hq-hero'
         timeout-minutes: 10
         env:

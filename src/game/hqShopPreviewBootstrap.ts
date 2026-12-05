@@ -3,8 +3,8 @@ import {loadHqHeroPreviewLibrary,HQ_HERO_PREVIEW_PATH} from "./hqHeroPreviewLibr
 import {parseHqWeaponManifest,HQ_WEARABLE_MANIFEST} from "./hqHeroWearableWeapons.ts";
 import {HqHeroPresentationScene} from "./hqHeroPresentation.ts";
 
-/** Only invoked by the explicitly isolated preview build. No URL flag
- * can activate this on normal Pages or ordinary development. */
+/** Scene-scoped asset loader for the ordinary HQ-enabled game and the
+ * dedicated verification build. Failed assets retain legacy presentation. */
 export async function createHqShopPreviewOwner(scene:Scene,base:string):Promise<HqHeroPresentationScene|undefined>{
   const abort=new AbortController();
   const observer=scene.onDisposeObservable.addOnce(()=>abort.abort());

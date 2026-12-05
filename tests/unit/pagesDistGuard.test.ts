@@ -4,6 +4,8 @@ import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {resolve,dirname} from "node:path";
 import {verifyPagesDist} from "../../tools/maintenance/verify_pages_dist.mjs";
+import {createHash} from "node:crypto";
+import {readHqPreviewAssets,HQ_PREVIEW_PATH,HQ_PREVIEW_MANIFEST} from "../../tools/asset_generation/hq_hero_preview_assets.mjs";
 
 const BASE="/Dungeon-Shop-Master/";
 function fixture(){
@@ -37,7 +39,15 @@ function fixture(){
     put("public/assets/models/"+name,glb);
     put("dist/assets/models/"+name,glb);
   }
-  return {root,put};
+  const bodies=["female","male"].map(body=>{
+    const sha256=createHash("sha256").update(glb).digest("hex");
+    const file=body+"-hq-draft-"+sha256.slice(0,16)+".glb";
+    put("stage/"+file,glb);
+    return {body,file,sha256,bytes:glb.length};
+  });
+  put("stage/"+HQ_PREVIEW_MANIFEST,JSON.stringify({schema:1,status:"DRAFT_NOT_FOR_RUNTIME",bodies}));
+  for(const [name,data] of readHqPreviewAssets(resolve(root,"stage")))put("dist/"+HQ_PREVIEW_PATH+name,data);
+  return {root,put,bodies};
 }
 test("Pages dist contains correctly based JS/CSS, 32 creature sounds and all required GLBs",()=>{
   const {root}=fixture();
@@ -47,6 +57,7 @@ test("Pages dist contains correctly based JS/CSS, 32 creature sounds and all req
     assert.equal(status.htmlAssets,2);
     assert.equal(status.audio.count,43);
     assert.equal(status.models.count,3);
+    assert.equal(status.hq.count,12);
     assert.equal(status.audio.bytes>0,true);
   }finally{rmSync(root,{recursive:true,force:true});}
 });
@@ -71,5 +82,24 @@ test("generated GLB corruption is detected despite a matching filename",()=>{
     put("public/assets/models/dungeon-ghoul-tripo.glb",Buffer.alloc(20));
     put("dist/assets/models/dungeon-ghoul-tripo.glb",Buffer.alloc(20));
     assert.throws(()=>verifyPagesDist(root),/Invalid or truncated GLB/);
+  }finally{rmSync(root,{recursive:true,force:true});}
+});
+
+test("Pages requires the compact HQ inventory and rejects tampered bodies or stray assets",()=>{
+  const {root,put,bodies}=fixture();
+  try{
+    const name="dist/"+HQ_PREVIEW_PATH+bodies[0].file;
+    const original=readFileSync(resolve(root,name));
+    put(name,Buffer.alloc(original.length));
+    assert.throws(()=>verifyPagesDist(root),/HQ preview bytes mismatch/);
+    put(name,original);
+    put("dist/"+HQ_PREVIEW_PATH+"raw-candidates.glb",original);
+    assert.throws(()=>verifyPagesDist(root),/Unexpected deployed HQ preview inventory/);
+    rmSync(resolve(root,"dist/"+HQ_PREVIEW_PATH+"raw-candidates.glb"));
+    rmSync(resolve(root,name));
+    assert.throws(()=>verifyPagesDist(root),/ENOENT/);
+    put(name,original);
+    put("public/"+HQ_PREVIEW_PATH+"source.glb",original);
+    assert.throws(()=>verifyPagesDist(root),/leaked into public/);
   }finally{rmSync(root,{recursive:true,force:true});}
 });
