@@ -59,6 +59,11 @@ try{
     }
     if(corrections.length!==18)throw Error("Incomplete ground correction coverage");
     report.ground.corrections=corrections;
+    await page.evaluate(base=>window.hqProbe.showGarmentReview(base,"hero.idle",.25),base);
+    await page.screenshot({path:join(output,"garments-idle.png")});
+    await page.evaluate(base=>window.hqProbe.showGarmentReview(base,"hero.walk",.55),base);
+    await page.screenshot({path:join(output,"garments-walk.png")});
+    await page.evaluate(()=>window.hqProbe.closeGarmentReview());
     report.playback=await page.evaluate(()=>window.hqProbe.play("female-020"));
     await page.screenshot({path:join(output,"deployment.png")});
     report.disposal=await page.evaluate(()=>window.hqProbe.dispose());
