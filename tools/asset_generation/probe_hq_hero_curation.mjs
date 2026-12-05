@@ -35,7 +35,8 @@ try{
     assert(matches.length===1&&matches[0]===id,"Exact ID search failed: "+id+" => "+matches.join(", "));
   }
   await page.locator("#list").selectOption("male-025");
-  await page.locator("#scrub").fill(".5");
+  // Playwright requires canonical numeric strings for range inputs.
+  await page.locator("#scrub").fill("0.5");
   assert(Number(await page.locator("#scrub").inputValue())===.5,"Scrub failed");
   await page.locator("#speed").selectOption(".5");
   await page.locator("#play").click();
