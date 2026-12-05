@@ -6,6 +6,8 @@
 <script type="module">
 import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, Color4 } from "@babylonjs/core";
 import { HqHeroSceneAssets } from "../../src/game/hqHeroSceneAssets.ts";
+import { HqHeroActionCatalog } from "../../src/game/hqHeroActions.ts";
+import { HqHeroAnimationController } from "../../src/game/hqHeroAnimationController.ts";
 
 const require = (condition, message) => { if (!condition) throw new Error(message); };
 const difference = (a,b) => {
@@ -68,7 +70,38 @@ async function initialize(config) {
   await scene.whenReadyAsync();
   engine.runRenderLoop(()=>scene.render());
   await nextFrame();
-  return {actors:actors.map(a=>({name:a.name,bones:a.skeleton.bones.length,clips:a.groups.size})),distinctSkeletons:skeletons.size,distinctAnimationTargets:ownership.size};
+  const semantic=config?.actions?verifySemantic(config.actions,expectedIds):null;
+  return {actors:actors.map(a=>({name:a.name,bones:a.skeleton.bones.length,clips:a.groups.size})),distinctSkeletons:skeletons.size,distinctAnimationTargets:ownership.size,semantic};
+}
+function verifySemantic(entries,ids){
+  const catalog=new HqHeroActionCatalog(entries,ids);
+  const results=[];
+  for(const [actor,peer] of [[actors[0],actors[1]],[actors[2],actors[3]]]){
+    const controller=new HqHeroAnimationController(actor,catalog);
+    const other=new HqHeroAnimationController(peer,catalog);
+    try{
+      other.pose("hero.idle",.25);scene.render();
+      const fixed=matrixSnapshot(peer);
+      const selected=controller.pose("hero.walk",.15);scene.render();
+      require(selected.status==="selected","Walk missing");
+      const first=matrixSnapshot(actor);
+      controller.pose("hero.walk",.65);scene.render();
+      require(difference(first,matrixSnapshot(actor))>1e-5,"Semantic walk did not sample motion");
+      controller.pose("hero.walk",.15);scene.render();
+      require(difference(first,matrixSnapshot(actor))<1e-4,"Reverse seek is not deterministic");
+      const incoming=controller.pose("hero.idle",.3,0,.5);scene.render();
+      require(incoming.status==="selected","Idle missing");
+      require(actor.groups.get(selected.clip).isStarted&&actor.groups.get(incoming.clip).isStarted,"Transition did not retain both groups");
+      matrixSnapshot(actor);
+      controller.pose("hero.idle",.3,0,1);scene.render();
+      require(!actor.groups.get(selected.clip).isStarted,"Outgoing group not stopped");
+      require(difference(fixed,matrixSnapshot(peer))<1e-5,"Controller changed peer pose");
+      require(controller.pose("combat.attack.spear",.5).status==="missing","Missing spear cue was silently substituted");
+      require([...actor.groups.values()].every(g=>!g.isStarted),"Missing cue left playback active");
+      results.push({body:actor.body,reverseSeek:true,transitionLifecycle:true,peerIsolation:true,explicitGap:true});
+    }finally{controller.dispose();other.dispose();}
+  }
+  return results;
 }
 async function play(id) {
   const records=[];
