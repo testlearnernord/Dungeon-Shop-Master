@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>HQ hero Babylon playback probe</title>
+<style>html,body{margin:0;width:100%;height:100%;background:#15171b;color:white;font:16px sans-serif}canvas{width:100%;height:calc(100% - 35px);display:block}#label{height:35px;display:grid;grid-template-columns:repeat(4,1fr);text-align:center;align-items:center}</style></head>
+<body><canvas id="view"></canvas><div id="label"><span>Female A</span><span>Female B (paused)</span><span>Male A</span><span>Male B (paused)</span></div>
+<script type="module">
+import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, TransformNode, Color4 } from "@babylonjs/core";
+import { loadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+import "@babylonjs/loaders/glTF/2.0";
+
+const require = (condition, message) => { if (!condition) throw new Error(message); };
+const difference = (a,b) => {
+  require(a.length === b.length, "Matrix length changed");
+  return a.reduce((max,v,i) => Math.max(max,Math.abs(v-b[i])),0);
+};
+const engine = new Engine(document.querySelector("#view"), true);
+const scene = new Scene(engine);
+scene.clearColor = new Color4(.10,.12,.15,1);
+const camera = new ArcRotateCamera("probe-camera",-Math.PI/2,Math.PI/2.15,4.6,new Vector3(0,.48,0),scene);
+camera.minZ=.01;
+new HemisphericLight("probe-light",new Vector3(0,1,-1),scene);
+const containers = [];
+const actors = [];
+const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+const matrixSnapshot = actor => {
+  const values = Array.from(actor.skeleton.getTransformMatrices(actor.mesh));
+  require(values.length >= 65*16 && values.every(Number.isFinite),actor.name+": invalid bone matrices");
+  return values;
+};
+function actorFrom(container,body,index,x) {
+  const name=body+"-"+index;
+  const instance=container.instantiateModelsToScene(n=>name+":"+n,false,{doNotInstantiate:true});
+  const anchor=new TransformNode(name+":anchor",scene);
+  anchor.position.x=x;
+  for(const node of instance.rootNodes) node.parent=anchor;
+  require(instance.skeletons.length===1 && instance.skeletons[0].bones.length===65,name+": unexpected skeleton");
+  const skeleton=instance.skeletons[0];
+  const meshes=anchor.getChildMeshes().filter(mesh=>mesh.skeleton===skeleton);
+  require(meshes.length===1,name+": missing independently skinned mesh");
+  require(instance.animationGroups.length===135,name+": animation count");
+  const groups=new Map();
+  // Babylon clones groups in container order, but display names are not stable
+  // identifiers. Verify track provenance before assigning a canonical source ID.
+  for(const [index,original] of container.animationGroups.entries()) {
+    const clone=instance.animationGroups[index];
+    require(/^(female|male)-\d{3}$/.test(original.name)&&!groups.has(original.name),name+": invalid source ID "+original.name);
+    require(clone.targetedAnimations.length===original.targetedAnimations.length,name+": clone track count mismatch "+original.name);
+    for(const [i,track] of original.targetedAnimations.entries()) {
+      const copied=clone.targetedAnimations[i];
+      require(copied.animation===track.animation,name+": clone track provenance mismatch "+original.name+" at "+i+" (clone "+clone.name+")");
+      require(copied.target!==track.target,name+": source target reused "+original.name+" at "+i);
+      require(copied.target.name===name+":"+track.target.name,name+": unexpected clone target "+copied.target.name+" for "+track.target.name+" in "+original.name);
+    }
+    clone.name=name+":"+original.name;
+    groups.set(original.name,clone);
+  }
+  for(const [prefix,count] of [["female",65],["male",70]]) for(let i=0;i<count;i++) {
+    const id=prefix+"-"+String(i).padStart(3,"0");
+    require(groups.has(id),name+": missing canonical ID "+id);
+  }
+  return {name,body,instance,anchor,skeleton,mesh:meshes[0],groups};
+}
+function sample(actor,group,fraction) {
+  group.start(true,1,group.from,group.to);
+  group.pause();
+  group.goToFrame(group.from+(group.to-group.from)*fraction);
+  scene.render();
+  return matrixSnapshot(actor);
+}
+async function initialize() {
+  for(const [body,x] of [["female",-1.5],["male",.5]]) {
+    const c=await loadAssetContainerAsync("/__hq_candidates__/"+body+"-hq-candidates.glb",scene);
+    containers.push(c);
+    require(c.animationGroups.length===135,body+": source group count");
+    actors.push(actorFrom(c,body,"a",x),actorFrom(c,body,"b",x+1));
+  }
+  const skeletons=new Set(actors.map(a=>a.skeleton));
+  require(skeletons.size===4,"Shared skeleton instances");
+  // Check every clip's linked animation targets, not merely group names.
+  const ownership=new Map();
+  for(const actor of actors) for(const [id,g] of actor.groups) {
+    require(g.targetedAnimations.length>0,actor.name+": empty "+id);
+    for(const entry of g.targetedAnimations) {
+      require(entry.target,actor.name+": missing target "+id);
+      const previous=ownership.get(entry.target);
+      require(!previous||previous===actor.name,"Animation target shared between "+previous+" and "+actor.name);
+      ownership.set(entry.target,actor.name);
+    }
+  }
+  await scene.whenReadyAsync();
+  engine.runRenderLoop(()=>scene.render());
+  await nextFrame();
+  return {actors:actors.map(a=>({name:a.name,bones:a.skeleton.bones.length,clips:a.groups.size})),distinctSkeletons:skeletons.size,distinctAnimationTargets:ownership.size};
+}
+async function play(id) {
+  const records=[];
+  const running=[];
+  for(const actor of actors) for(const g of actor.groups.values()) if(g.isStarted) g.stop();
+  for(const [moving,peer] of [[actors[0],actors[1]],[actors[2],actors[3]]]) {
+    const g=moving.groups.get(id),p=peer.groups.get(id);
+    require(g&&p&&g.to>g.from&&p.to>p.from,"Missing or empty clip "+id);
+    const fixed=sample(peer,p,.25);
+    const first=sample(moving,g,.15);
+    let poseDelta=0;
+    for(const f of [.35,.55,.75,.9]) {
+      g.goToFrame(g.from+(g.to-g.from)*f);
+      scene.render();
+      poseDelta=Math.max(poseDelta,difference(first,matrixSnapshot(moving)));
+    }
+    require(poseDelta>1e-5,moving.name+": sampled clip has no skeletal motion "+id);
+    require(difference(fixed,matrixSnapshot(peer))<1e-5,peer.name+": changed during peer scrubbing "+id);
+    g.goToFrame(g.from+(g.to-g.from)*.15);
+    scene.render();
+    running.push({moving,peer,g,p,fixed,poseDelta,before:matrixSnapshot(moving),frame:g.animatables[0].masterFrame});
+  }
+  for(const r of running) r.g.play(true);
+  const started=performance.now();
+  // Actual engine playback must advance both frame clocks and bone matrices.
+  while(performance.now()-started<2500) {
+    await nextFrame();
+    if(running.every(r=>Math.abs(r.g.animatables[0].masterFrame-r.frame)>0.1&&difference(r.before,matrixSnapshot(r.moving))>1e-5)) break;
+  }
+  for(const r of running) {
+    const frameDelta=Math.abs(r.g.animatables[0].masterFrame-r.frame);
+    const playbackDelta=difference(r.before,matrixSnapshot(r.moving));
+    require(frameDelta>.1&&playbackDelta>1e-5,r.moving.name+": engine playback failed "+id);
+    r.g.pause();
+    const peerDelta=difference(r.fixed,matrixSnapshot(r.peer));
+    require(peerDelta<1e-5,r.peer.name+": changed while peer played "+id);
+    r.g.goToFrame(r.g.from+(r.g.to-r.g.from)*.65);
+    scene.render();
+    records.push({body:r.moving.body,clip:id,mode:id.startsWith(r.moving.body+"-")?"native":"retargeted",poseDelta:r.poseDelta,frameDelta,playbackDelta,peerDelta});
+  }
+  return records;
+}
+function dispose() {
+  engine.stopRenderLoop();
+  for(const a of actors){a.instance.dispose();a.anchor.dispose();}
+  for(const c of containers)c.dispose();
+  const remaining=scene.skeletons.length;
+  scene.dispose();engine.dispose();
+  require(remaining===0,"Skeletons leaked after instance disposal: "+remaining);
+  return {remainingSkeletons:remaining};
+}
+window.hqProbe={initialize,play,dispose};
+</script></body></html>

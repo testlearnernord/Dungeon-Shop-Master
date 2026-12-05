@@ -45,6 +45,8 @@ The three new Reimagined exports have one current tracked runtime copy each. The
 | `public/assets/models/dungeon-ghoul-tripo.glb` | Consolidated Ghoul runtime model | Build-generated; ignored |
 | `assets/tripo/source/tripo_convert_eacb9990-b07c-4509-af44-a55dada97868.glb` | Tettel source: 66 joints, 11 clips | Retain unchanged as exact canonical source |
 | `public/assets/models/tettel-tripo.glb` | Authored Tettel runtime visual | Predev/prebuild generated exact-byte copy, ignored by Git |
+| `assets/tripo/source/female body 3d model (2).glb` and `assets/tripo/source/muscular male 3d model (1).glb` | HQ hero source archives (65/70 clips); #488 offline audit/candidate generation | Immutable; never copied to Pages or deleted; see [HQ rig audit](HQ_HERO_RIG_AUDIT.md) |
+| `assets/tripo/hq-heroes.audit.json`, `hq-heroes.candidates.json`, `hq-heroes.semantics.json` | Measured source inventory, structural candidate availability and provisional action mapping | Not a curated runtime whitelist; generated candidate GLBs remain outside the repository |
 | Other original GLBs in `assets/tripo/source/` | Provenance archives | Preserve until substantive rig/clip audit |
 | Other `public/assets/models/*.glb` | Committed game assets | Preserve; not all are generator outputs |
 
