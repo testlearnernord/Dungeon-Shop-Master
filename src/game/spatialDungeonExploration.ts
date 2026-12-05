@@ -427,6 +427,29 @@ export function chooseDungeonTransitionRoute(
   return frontier?{kind:"frontier",step:frontier}:{kind:"blocked",step:null};
 }
 
+/** After real sight exhaustion, voluntarily revisit familiar room
+ * landmarks to look for renewed resources and roaming contacts. Only
+ * personally observed, reachable room centres qualify. The selected
+ * landmark says nothing about whether an unseen pack/chest exists.
+ * A quiet single-room area may legitimately have no further survey goal. */
+export function chooseKnownSurveyTarget(layout:DungeonLayout,
+  progress:SpatialDungeonHeroProgress):DungeonPoint|null{
+  const observed=observedDungeonCells(layout,[progress]);
+  const known={...progress,visited:[...observed]};
+  const rooms=layout.rooms.filter(room=>observed.has(tileIndex(layout,room))&&
+    layout.tiles[tileIndex(layout,room)]!=="wall").sort(byPoint);
+  if(rooms.length<2)return null;
+  const current=rooms.findIndex(room=>room.x===progress.x&&room.z===progress.z);
+  const candidates=current>=0?
+    [...rooms.slice(current+1),...rooms.slice(0,current)]:
+    [...rooms].sort((a,b)=>
+      (Math.abs(a.x-progress.x)+Math.abs(a.z-progress.z))-
+      (Math.abs(b.x-progress.x)+Math.abs(b.z-progress.z))||byPoint(a,b));
+  for(const room of candidates)if(chooseKnownRouteStep(layout,known,room))
+    return {x:room.x,z:room.z};
+  return null;
+}
+
 /** Directly adjacent resource sites are known even if still unvisited.
  * Other resource routes must remain on the hero's own explored tiles. */
 export function chooseKnownResourceStep(
@@ -473,6 +496,8 @@ export interface SpatialDungeonAdvanceOptions {
   readonly routeToKnownTarget?:DungeonPoint;
   /** Targeted known resource tile, selected by one individual real LIVE goal. */
   readonly routeToResource?:DungeonPoint;
+  /** Optional previously observed survey landmark, subordinate to fresh frontiers. */
+  readonly surveyTarget?:DungeonPoint;
   /** Exactly one physically adjacent tactical choice from the same LIVE AI.
    * It never provides a long, undiscovered or teleporting route. */
   readonly tacticalStep?:DungeonPoint;
@@ -490,7 +515,7 @@ export interface SpatialDungeonAdvanceOptions {
 export function chooseDungeonTravelStep(
   layout:DungeonLayout,progress:readonly SpatialDungeonHeroProgress[],
   resolved:ReadonlySet<string>,options:Pick<SpatialDungeonAdvanceOptions,
-    "returnToEntrance"|"routeToKnownTarget"|"routeToResource"|"tacticalStep"|"waitForCompanion"|"deferCombat">={},
+    "returnToEntrance"|"routeToKnownTarget"|"routeToResource"|"tacticalStep"|"waitForCompanion"|"deferCombat"|"surveyTarget">={},
 ):DungeonPoint|null{
   if(!progress.length)return null;
   const current=progress[0];
@@ -506,7 +531,9 @@ export function chooseDungeonTravelStep(
     return chooseDungeonTransitionRoute(layout,progress,options.routeToKnownTarget).step;
   const resource=options.routeToResource?chooseKnownResourceStep(layout,current,options.routeToResource):null;
   const observed=observedDungeonCells(layout,progress);
-  const next=resource??chooseSightFrontier(layout,current,observed,new Set())??
+  const survey=options.surveyTarget?chooseKnownRouteStep(layout,
+    {...current,visited:[...observed]},options.surveyTarget):null;
+  const next=resource??chooseSightFrontier(layout,current,observed,new Set())??survey??
     // Only the isolated static-site walker can use authored monster
     // coordinates. LIVE uses its real visible-pack and chest goals;
     // a cleared sight frontier must not start a tour of empty old spawns.
