@@ -26,7 +26,7 @@ export interface LiveSpectatorFrame {
   readonly day:number;
   readonly heroId:string;
   readonly floor:SpatialDungeonFloor;
-  readonly heroes:readonly Pick<AdventurerState,"id"|"role"|"equipment"|"health">[];
+  readonly heroes:readonly (Pick<AdventurerState,"id"|"role"|"equipment"|"health">&{readonly name?:string})[];
   readonly x:number;
   readonly z:number;
   readonly visited:readonly number[];
@@ -82,7 +82,7 @@ export function selectLiveSpectatorFrame(
   const last=partyBoss?.frames.at(-1)??fight?.frames.at(-1);
   return {
     worldTick:state.worldClock.tick,day:state.day,heroId,floor,
-    heroes:party.map(h=>({id:h.id,role:h.role,equipment:h.equipment,health:h.health})),
+    heroes:party.map(h=>({id:h.id,name:h.name,role:h.role,equipment:h.equipment,health:h.health})),
     x,z,visited,resolved,
     combat:partyBoss&&last?{
       id:partyBoss.id,featureId:"cave-troll",
