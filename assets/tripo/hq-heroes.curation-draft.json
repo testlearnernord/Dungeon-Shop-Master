@@ -1,16 +1,16 @@
 {
   "schema": 1,
   "sourceCommit": "bf11085470d3c972c3c93c56161c452826d5453e",
-  "scope": "Owner-authorized preset fast path and bulk production triage; accepted means draft selection, not production whitelist or artistic approval. Prompt-style selected candidates remain unreviewed pending targeted motion. Rejected means excluded from initial production set, not source deletion or necessarily poor quality.",
+  "scope": "Complete source triage; accepted means curated draft body-motion selection, not final production or owner artistic approval. All 135 source dispositions recorded; retained repair defects and semantic gaps are explicit. Rejected means excluded from the initial selection, never source deletion.",
   "records": [
     {
       "id": "female-000",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "hero.idle",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both fee\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.006/-0.004; 1-degree sampled step and 3-degree endpoint; sampled standing is quiet and balanced."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Quiet upright stance with slight breathing in all nine sampled video poses; useful neutral base on both bodies. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both fee\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.006/-0.004; 1-degree sampled step and 3-degree endpoint; sampled standing is quiet and balanced."
     },
     {
       "id": "female-001",
@@ -41,48 +41,48 @@
     },
     {
       "id": "female-004",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "combat.grapple.thrown",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "combat.defend.roll",
       "replacement": "",
-      "note": "Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"dive.001\". Preset dive: sampled airborne extended limbs, returns upright; compare as surviving throw/landing fallback only, not roll. Prior #499 evidence retained. Previous evidence: Dive preset, not confirmed evasive roll. Front/side midpoint is airborne with extended limbs; endpoint standing/crouched like start. Prefer review for a genuine throw/landing cue only if compatible; not a new mechanic."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Preset dive actually contains running preparation, airborne forward tuck/somersault (~1.33–2.04 s), then rising to a locomotion pose. Both bodies show the complete sequence. #498 sampled min Y -0.011932/-0.010771, much better than the AI rolls. Select as draft replacement; crop the roll/recovery phase and verify ground contact and blending at the existing motor dodge duration. Do not copy root translation. Previous evidence: Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"dive.001\". Preset dive: sampled airborne extended limbs, returns upright; compare as surviving throw/landing fallback only, not roll. Prior #499 evidence retained. Previous evidence: Dive preset, not confirmed evasive roll. Front/side midpoint is airborne with extended limbs; endpoint standing/crouched like start. Prefer review for a genuine throw/landing cue only if compatible; not a new mechanic."
     },
     {
       "id": "female-005",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "REPAIR REQUIRED",
+      "male": "REPAIR REQUIRED",
+      "decision": "REPAIR REQUIRED",
       "action": "combat.attack.spear",
       "replacement": "",
-      "note": "Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy fighter performs one powerful two-handed spe\". Preferred spear. #499 motion frame review: two-hand proxy brings shaft axis through left grip (<0.0001 at sampled phases), but right palm alignment as low as 0.284/0.125 and left 0.496/0.318; grip still needs actual equipped review. Not accepted. Previous evidence: Priority spear candidate; minima -0.016931 female / -0.005316 male, better than male-063. Actual right-hand grip proxy at 75% does not align with extended left hand. Need compare two-hand socket geometry versus source motion; no artistic acceptance."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Readable two-hand thrust/recovery near 0.5–1.2 s, both bodies; retain as preferred motion, but fingers/shaft alignment is not credible throughout and #499 palm alignment remains deficient. Fix per-body grip/hand attachment or replace; no approved spear clip yet. Previous evidence: Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy fighter performs one powerful two-handed spe\". Preferred spear. #499 motion frame review: two-hand proxy brings shaft axis through left grip (<0.0001 at sampled phases), but right palm alignment as low as 0.284/0.125 and left 0.496/0.318; grip still needs actual equipped review. Not accepted. Previous evidence: Priority spear candidate; minima -0.016931 female / -0.005316 male, better than male-063. Actual right-hand grip proxy at 75% does not align with extended left hand. Need compare two-hand socket geometry versus source motion; no artistic acceptance."
     },
     {
       "id": "female-006",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "combat.attack.melee.unresolved",
-      "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy warrior performs a single quick, controlled \". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.010/-0.005; 31-degree sampled step; sampled guard/arm extension, attack contact not established."
+      "replacement": "female-017",
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Small guard shift/feint and recovery; no clear decisive strike in the sampled sequence. Do not use as primary sword attack. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy warrior performs a single quick, controlled \". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.010/-0.005; 31-degree sampled step; sampled guard/arm extension, attack contact not established."
     },
     {
       "id": "female-007",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "shop.carry.one_hand",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Carry some light item in one hand while walking towards the cam\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.015/-0.014; sampled gait with one arm held up. Endpoint rotation 50 degrees: phase-match/crop if looping, fit actual item before acceptance."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Alternating gait with one forearm held forward across the sequence. Use selected gait cycle, not full clip as seamless loop; synchronize with physical walking and actual cargo. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Carry some light item in one hand while walking towards the cam\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.015/-0.014; sampled gait with one arm held up. Endpoint rotation 50 degrees: phase-match/crop if looping, fit actual item before acceptance."
     },
     {
       "id": "female-008",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "combat.idle",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Combat-ready idle animation. Stand in place facing forward with\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.009/-0.005; 9-degree sampled step and 5-degree endpoint; sampled hands-up guard; use as unarmed-style stance, not weapon-fit proof."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Consistent hands-up boxing guard, slight stance movement; select unarmed guard, not a universal equipped stance. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Combat-ready idle animation. Stand in place facing forward with\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.009/-0.005; 9-degree sampled step and 5-degree endpoint; sampled hands-up guard; use as unarmed-style stance, not weapon-fit proof."
     },
     {
       "id": "female-009",
@@ -113,12 +113,12 @@
     },
     {
       "id": "female-012",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "combat.idle",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer maintains a cautious combat-ready\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.011/-0.001; 3-degree sampled step, 13-degree endpoint; sampled low wide guard, promising alternative to boxing stance."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Low wide stance and restrained guard motion throughout; alternate equipped guard candidate. Final weapon/arm pose fitting remains required. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer maintains a cautious combat-ready\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.011/-0.001; 3-degree sampled step, 13-degree endpoint; sampled low wide guard, promising alternative to boxing stance."
     },
     {
       "id": "female-013",
@@ -149,21 +149,21 @@
     },
     {
       "id": "female-016",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "shop.carry.two_hand",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid shop worker carries a small to medium shop item in b\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.005; sampled both hands move forward; 4-degree endpoint. Candidate for hold/handling, not proven walking cycle."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Standing two-hand receive/hold and lower sequence around 0.75–2.2 s; select only as stationary handling/hold motion, not as evidence of a two-hand walk. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid shop worker carries a small to medium shop item in b\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.005; sampled both hands move forward; 4-degree endpoint. Candidate for hold/handling, not proven walking cycle."
     },
     {
       "id": "female-017",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "combat.attack.melee.unresolved",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "combat.attack.sword_shield",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded medieval fantasy fighter performs one deliberate one\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.013/-0.006; sampled broad swing, 44-degree sampled step; sword/shield intent and grip must be checked before assignment."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Clear forward weapon-arm extension around 0.75–1.21 s with guarded stance and return, both bodies; strongest primary sword/shield motion in this batch. The diagnostic sword can point upright during extension, so final socket/strike orientation and contact phase require equipped validation; do not treat proxy as a finished swing. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded medieval fantasy fighter performs one deliberate one\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.013/-0.006; sampled broad swing, 44-degree sampled step; sword/shield intent and grip must be checked before assignment."
     },
     {
       "id": "female-018",
@@ -239,12 +239,12 @@
     },
     {
       "id": "female-026",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "shop.request.attention",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid character performs a short beckoning gesture as if c\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.005; sampled one-arm beckoning and return to neutral; 7-degree endpoint."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Clear arm raises/beckons around 0.5–0.75 s, returns to neutral on both bodies; short existing attention gesture. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid character performs a short beckoning gesture as if c\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.005; sampled one-arm beckoning and return to neutral; 7-degree endpoint."
     },
     {
       "id": "female-027",
@@ -257,12 +257,12 @@
     },
     {
       "id": "female-028",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "shop.pickup",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid shop worker performs a simple, believable pickup mot\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.010/-0.007; sampled crouch/reach and standing recovery, 38-degree sampled step; actual shelf heights still matter."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Visible crouch, downward reach, rise and return around 0.5–1.5 s; usable low pickup one-shot. Real shelf reach height and actual committed inventory transition remain authoritative. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid shop worker performs a simple, believable pickup mot\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.010/-0.007; sampled crouch/reach and standing recovery, 38-degree sampled step; actual shelf heights still matter."
     },
     {
       "id": "female-029",
@@ -311,12 +311,12 @@
     },
     {
       "id": "female-034",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "combat.heal.item",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid combatant quickly drinks a potion during combat. Sta\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.011/-0.005; sampled recognizable drinking gesture and return to guard; presentation only for existing herb use."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Recognizable hand to mouth, head tilted, then combat guard recovered on both bodies. Existing herb-use presentation only; no potion mechanic. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid combatant quickly drinks a potion during combat. Sta\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.011/-0.005; sampled recognizable drinking gesture and return to guard; presentation only for existing herb use."
     },
     {
       "id": "female-035",
@@ -340,10 +340,10 @@
       "id": "female-037",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "combat.attack.melee.unresolved",
-      "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy warrior performs a single quick, control.001\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.014/-0.005; sampled overhead/diagonal swing and recovery, 33-degree sampled step; candidate for weapon-specific mapping."
+      "replacement": "female-017",
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Overhead shield/weapon movement with recovery, less clear as an offensive hit than the forward extension of female-017; no extra variant required. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy warrior performs a single quick, control.001\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.014/-0.005; sampled overhead/diagonal swing and recovery, 33-degree sampled step; candidate for weapon-specific mapping."
     },
     {
       "id": "female-038",
@@ -358,10 +358,10 @@
       "id": "female-039",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "dungeon.chest.open",
       "replacement": "",
-      "note": "Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer approaches an imaginary closed tr\". Sampled midpoint shows elevated/open hands with no convincing low chest contact. Verify complete motion or replace with specific low chest lid opening; no invented interaction."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Arms rise overhead and open outward while standing, no convincing low chest lid reach or hinge motion in nine sampled poses. Exclude; needs specific replacement or explicit low-interaction fallback. Previous evidence: Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer approaches an imaginary closed tr\". Sampled midpoint shows elevated/open hands with no convincing low chest contact. Verify complete motion or replace with specific low chest lid opening; no invented interaction."
     },
     {
       "id": "female-040",
@@ -403,10 +403,10 @@
       "id": "female-044",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "hero.idle",
-      "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both.001\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.006/-0.006; 1-degree sampled step/endpoint; sampled relaxed standing variation."
+      "replacement": "female-000",
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Very similar restrained upright idle in sampled poses; select one quiet base rather than several near-purpose copies. Not an exact duplicate claim. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both.001\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.006/-0.006; 1-degree sampled step/endpoint; sampled relaxed standing variation."
     },
     {
       "id": "female-045",
@@ -419,39 +419,39 @@
     },
     {
       "id": "female-046",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "shop.checkout.paid",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer hands a small imaginary item to a\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.005; sampled hand extension and lowering; 56-degree endpoint is intentional for one-shot; no item or payment event."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Hand extends in a believable offering/handover at 0.75–1.21 s then lowers; visual only after genuine paid checkout. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer hands a small imaginary item to a\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.005; sampled hand extension and lowering; 56-degree endpoint is intentional for one-shot; no item or payment event."
     },
     {
       "id": "female-047",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "shop.checkout.wait",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Carry some light item in one hand to pay for it at the cashier.\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.006; sampled hands raised to carry/pay, 13-degree sampled step; use pose/one-shot, not an unverified repeating cycle."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Stable elevated hands held in front, consistent across samples. Use as stationary holding pose only with real cargo, otherwise regular idle/wait. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Carry some light item in one hand to pay for it at the cashier.\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.006; sampled hands raised to carry/pay, 13-degree sampled step; use pose/one-shot, not an unverified repeating cycle."
     },
     {
       "id": "female-048",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "dungeon.loot.search",
       "replacement": "",
-      "note": "Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer kneels slightly beside an imagina\". Sampled middle pose stands with arm gesture rather than kneeling beside remains; full movement or replacement required. Pickup pose may be a temporary candidate, not equivalent proof."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Stands throughout with across-chest arm gestures, no kneel or floor-level search; fails its intended purpose. Needs specific replacement or explicit low-pickup fallback. Previous evidence: Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer kneels slightly beside an imagina\". Sampled middle pose stands with arm gesture rather than kneeling beside remains; full movement or replacement required. Pickup pose may be a temporary candidate, not equivalent proof."
     },
     {
       "id": "female-049",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "hero.idle",
-      "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both.002\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.006; 1-degree sampled step, 2-degree endpoint; sampled standing variation."
+      "replacement": "female-000",
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Restrained upright idle; no meaningful additional initial coverage compared with female-000; not proven identical. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both.002\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.006; 1-degree sampled step, 2-degree endpoint; sampled standing variation."
     },
     {
       "id": "female-050",
@@ -477,8 +477,8 @@
       "male": "UNREVIEWED",
       "decision": "REJECTED",
       "action": "hero.idle",
-      "replacement": "female-044",
-      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded medieval fantasy adventurer stands naturally at .001\". Sampled standing pose is redundant for initial idle set; 70-degree sampled step versus very quiet selected variants."
+      "replacement": "female-000",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded medieval fantasy adventurer stands naturally at .001\". Sampled standing pose is redundant for initial idle set; 70-degree sampled step versus very quiet selected variants. Final batch supersedes earlier replacement female-044: female-000."
     },
     {
       "id": "female-053",
@@ -491,12 +491,12 @@
     },
     {
       "id": "female-054",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "dungeon.party.gesture",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer notices a nearby ally, turns the \". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.009/-0.005; sampled hand gesture facing nearby ally; 44-degree sampled step; not a turn-in-place clip."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Short unilateral outward arm gesture and recovery; useful party invitation/communication presentation alongside greeting preset, not proof of turn-in-place or negotiation success. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer notices a nearby ally, turns the \". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.009/-0.005; sampled hand gesture facing nearby ally; 44-degree sampled step; not a turn-in-place clip."
     },
     {
       "id": "female-055",
@@ -509,12 +509,12 @@
     },
     {
       "id": "female-056",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "combat.cast.offensive",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded dark fantasy spellcaster performs one focused offens\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.012/-0.002; sampled fighting stance to outward arm gesture; shorter alternative to cast preset; 82-degree sampled step merits actual motion review."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Visible staff sweep/lift with wide stance and recovery; select body motion as shorter offensive cast alternative. Proxy staff direction varies considerably, so final grip and cue alignment remain integration requirements. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded dark fantasy spellcaster performs one focused offens\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.012/-0.002; sampled fighting stance to outward arm gesture; shorter alternative to cast preset; 82-degree sampled step merits actual motion review."
     },
     {
       "id": "female-057",
@@ -554,21 +554,21 @@
     },
     {
       "id": "female-061",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "combat.defend.parry",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A skilled medieval fantasy fighter executes one fast defensive \". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.022/-0.014; sampled overhead defensive arm with wide stance. Slight ground excursion is a diagnostic flag, not sufficient alone to reject; verify phase and weapon."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Wide guard followed by quick overhead/cross-body weapon defense and recovery; use for parry reaction. Minor #498 ground flag (-0.022274 female, -0.014417 male) and proxy orientation require final presentation check. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A skilled medieval fantasy fighter executes one fast defensive \". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.022/-0.014; sampled overhead defensive arm with wide stance. Slight ground excursion is a diagnostic flag, not sufficient alone to reject; verify phase and weapon."
     },
     {
       "id": "female-062",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "combat.heal.spell",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy healer performs one calm restorative spell g\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.005; sampled symmetric open-handed gesture and neutral endpoints; 36-degree sampled step."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Balanced open-handed outward/upward casting gesture and return to upright on both bodies; suitable restorative spell one-shot. No animation-driven healing. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy healer performs one calm restorative spell g\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.005; sampled symmetric open-handed gesture and neutral endpoints; 36-degree sampled step."
     },
     {
       "id": "female-063",
@@ -576,17 +576,17 @@
       "male": "REPAIR REQUIRED",
       "decision": "REPAIR REQUIRED",
       "action": "combat.defend.roll",
-      "replacement": "",
-      "note": "#498 run 47468232895 sampled both bodies (13 poses each); source name \"A trained medieval fantasy adventurer performs one fast evasive\". #499 121 samples: original minima -0.127341/-0.120523, corrected -0.037341/-0.030523; both fail -0.02 tolerance despite 0.09 lift cap. Sampled video frames confirm improved but insufficient ground contact. Repair or replacement needed. Previous evidence: Preferred roll repair candidate: run 47468232895 mesh minima -0.066170 female / -0.064856 male, versus male-006 at -0.089300 / -0.095138. Sampled front/side poses show evasive motion ending crouched. Test a bounded vertical-only presentation correction; full motion and recovery blend still require review."
+      "replacement": "female-004",
+      "note": "#498 run 47468232895 sampled both bodies (13 poses each); source name \"A trained medieval fantasy adventurer performs one fast evasive\". #499 121 samples: original minima -0.127341/-0.120523, corrected -0.037341/-0.030523; both fail -0.02 tolerance despite 0.09 lift cap. Sampled video frames confirm improved but insufficient ground contact. Repair or replacement needed. Previous evidence: Preferred roll repair candidate: run 47468232895 mesh minima -0.066170 female / -0.064856 male, versus male-006 at -0.089300 / -0.095138. Sampled front/side poses show evasive motion ending crouched. Test a bounded vertical-only presentation correction; full motion and recovery blend still require review. Run 47533309774 confirms the standard dive preset contains a full forward somersault; select female-004 as the preferred draft roll rather than continue repairing both AI clips. Preserve the defect record."
     },
     {
       "id": "female-064",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "combat.defend.block",
       "replacement": "",
-      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy shield fighter raises the left forearm defen\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.010/-0.005; sampled guard/recovery with forearms raised; shield socket and contact phase require equipped validation."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Guard dips, shield-arm brace near 0.5–1.0 s and return; both bodies recognizable. Final shield orientation and committed defense timing remain integration gates. Previous evidence: Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy shield fighter raises the left forearm defen\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.010/-0.005; sampled guard/recovery with forearms raised; shield socket and contact phase require equipped validation."
     },
     {
       "id": "male-000",
@@ -648,8 +648,8 @@
       "male": "REPAIR REQUIRED",
       "decision": "REPAIR REQUIRED",
       "action": "combat.defend.roll",
-      "replacement": "female-063",
-      "note": "#498 run 47468232895 sampled both bodies (13 poses each); source name \"A trained medieval fantasy adventurer performs one fast evasive\". Existing confirmed deep ground penetration; inferior alternative, do not repair both. Previous evidence: Run 47468232895: mesh minima -0.089300 female / -0.095138 male. Static comparison shows grounded tuck/recovery; deeper clipping than female-063, which is the preferred repair candidate. No automatic duplicate or rejection."
+      "replacement": "female-004",
+      "note": "#498 run 47468232895 sampled both bodies (13 poses each); source name \"A trained medieval fantasy adventurer performs one fast evasive\". Existing confirmed deep ground penetration; inferior alternative, do not repair both. Previous evidence: Run 47468232895: mesh minima -0.089300 female / -0.095138 male. Static comparison shows grounded tuck/recovery; deeper clipping than female-063, which is the preferred repair candidate. No automatic duplicate or rejection. Run 47533309774 confirms the standard dive preset contains a full forward somersault; select female-004 as the preferred draft roll rather than continue repairing both AI clips. Preserve the defect record."
     },
     {
       "id": "male-007",
@@ -828,17 +828,17 @@
       "male": "UNREVIEWED",
       "decision": "REJECTED",
       "action": "combat.attack.melee.unresolved",
-      "replacement": "female-037",
-      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy warrior performs a single quick, controlled \". Similar named/action-family alternative; female-037 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
+      "replacement": "female-017",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy warrior performs a single quick, controlled \". Similar named/action-family alternative; female-037 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed. Final batch supersedes earlier replacement female-037: female-017."
     },
     {
       "id": "male-027",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
       "action": "combat.grapple.thrown",
       "replacement": "",
-      "note": "Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"fall\". Preset fall: front/side samples show airborne extension then side/prone landing. Good candidate for impact; final pose and survivor recovery must match real committed cue. No full grapple approval. Previous evidence: Alternative fall/throw candidate: sampled minima -0.012202 female / -0.007841 male; final pose is on the side, final minimum Y +0.0231 / +0.0253 approximately. More suitable for throw/landing review than primary death; not approved."
+      "note": "Run 47533309774, artifact 15938084259: nine evenly spaced decoded video frames compared on both bodies, front/side; not real-time playback or final equipped approval. Visible backward stumble/airborne extension and side/prone landing around 1.5–2.25 s; select only the throw/impact/landing segment, not a grab or survivor get-up. Actual Troll socket, flight, impact position and living/dead recovery remain motor/presentation integration requirements. Previous evidence: Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"fall\". Preset fall: front/side samples show airborne extension then side/prone landing. Good candidate for impact; final pose and survivor recovery must match real committed cue. No full grapple approval. Previous evidence: Alternative fall/throw candidate: sampled minima -0.012202 female / -0.007841 male; final pose is on the side, final minimum Y +0.0231 / +0.0253 approximately. More suitable for throw/landing review than primary death; not approved."
     },
     {
       "id": "male-028",
@@ -936,8 +936,8 @@
       "male": "UNREVIEWED",
       "decision": "REJECTED",
       "action": "dungeon.chest.open",
-      "replacement": "female-039",
-      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer approaches an imaginary closed tr\". Similar named/action-family alternative; female-039 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
+      "replacement": "",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer approaches an imaginary closed tr\". Similar named/action-family alternative; female-039 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed. Final batch supersedes earlier replacement female-039: no selected matching clip; explicit action gap."
     },
     {
       "id": "male-039",
@@ -999,8 +999,8 @@
       "male": "UNREVIEWED",
       "decision": "REJECTED",
       "action": "dungeon.loot.search",
-      "replacement": "female-048",
-      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer kneels slightly beside an imagina\". Similar named/action-family alternative; female-048 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
+      "replacement": "",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer kneels slightly beside an imagina\". Similar named/action-family alternative; female-048 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed. Final batch supersedes earlier replacement female-048: no selected matching clip; explicit action gap."
     },
     {
       "id": "male-046",
@@ -1035,8 +1035,8 @@
       "male": "UNREVIEWED",
       "decision": "REJECTED",
       "action": "hero.idle",
-      "replacement": "female-049",
-      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both.001\". Similar named/action-family alternative; female-049 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
+      "replacement": "female-000",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both.001\". Similar named/action-family alternative; female-049 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed. Final batch supersedes earlier replacement female-049: female-000."
     },
     {
       "id": "male-050",
@@ -1062,8 +1062,8 @@
       "male": "UNREVIEWED",
       "decision": "REJECTED",
       "action": "hero.idle",
-      "replacement": "female-044",
-      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both.002\". Similar named/action-family alternative; female-044 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
+      "replacement": "female-000",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both.002\". Similar named/action-family alternative; female-044 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed. Final batch supersedes earlier replacement female-044: female-000."
     },
     {
       "id": "male-053",
@@ -1152,8 +1152,8 @@
       "male": "UNREVIEWED",
       "decision": "REJECTED",
       "action": "combat.attack.melee.unresolved",
-      "replacement": "female-006",
-      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy warrior performs a single quick, control.001\". Similar named/action-family alternative; female-006 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
+      "replacement": "female-017",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy warrior performs a single quick, control.001\". Similar named/action-family alternative; female-006 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed. Final batch supersedes earlier replacement female-006: female-017."
     },
     {
       "id": "male-063",
@@ -1179,8 +1179,8 @@
       "male": "UNREVIEWED",
       "decision": "REJECTED",
       "action": "hero.idle",
-      "replacement": "female-044",
-      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded medieval fantasy adventurer stands naturally at .001\". Similar named/action-family alternative; female-044 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
+      "replacement": "female-000",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded medieval fantasy adventurer stands naturally at .001\". Similar named/action-family alternative; female-044 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed. Final batch supersedes earlier replacement female-044: female-000."
     },
     {
       "id": "male-066",
