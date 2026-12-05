@@ -47,6 +47,18 @@ try{
     await page.goto(origin+base+fixture,{waitUntil:"load",timeout:120_000});
     await page.waitForFunction(()=>!!window.hqProbe,{},{timeout:120_000});
     report.initialization=await page.evaluate(base=>window.hqProbe.initializeDeployed(base),base);
+    const corrections=[];
+    for(const body of ground.bodies)for(const clip of body.clips){
+      const lift=report.initialization.groundLifts[body.body][clip.id];
+      if(!Number.isFinite(lift)||lift<0||lift>.025)throw Error("Invalid ground lift "+body.body+"/"+clip.id);
+      if(!lift)continue;
+      if(!clip.nominalGroundContact||clip.action==="hero.run")throw Error("Unexpected lift for authored vertical motion "+clip.id);
+      const residual=clip.minY+lift;
+      if(residual< -1e-6||residual>.002)throw Error("Ground evidence changed "+body.body+"/"+clip.id+" residual "+residual);
+      corrections.push({body:body.body,id:clip.id,lift,residual});
+    }
+    if(corrections.length!==18)throw Error("Incomplete ground correction coverage");
+    report.ground.corrections=corrections;
     report.playback=await page.evaluate(()=>window.hqProbe.play("female-020"));
     await page.screenshot({path:join(output,"deployment.png")});
     report.disposal=await page.evaluate(()=>window.hqProbe.dispose());
