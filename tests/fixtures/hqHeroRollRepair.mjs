@@ -9,8 +9,9 @@ export function buildLiftProfile(minima,duration,{tolerance=.005,maxLift=.09,max
   const step=maxSpeed*duration/(minima.length-1);
   // Least nonnegative sampled majorant with bounded slope. Leave aerial
   // clearance intact; no blanket floor snap or horizontal/root rotation change.
-  const profile=minima.map(y=>Math.max(0,-y-tolerance));
-  if(profile.some(y=>y>maxLift))throw Error("Required lift exceeds preview limit");
+  // A capped preview can remain insufficient; the independent report records
+  // residual penetration rather than pretending that a capped repair passed.
+  const profile=minima.map(y=>Math.min(maxLift,Math.max(0,-y-tolerance)));
   for(let i=1;i<profile.length;i++)profile[i]=Math.max(profile[i],profile[i-1]-step);
   for(let i=profile.length-2;i>=0;i--)profile[i]=Math.max(profile[i],profile[i+1]-step);
   return profile;
