@@ -1,0 +1,69 @@
+/** Build-only staging contract for the not-yet-approved compact HQ library.
+ * Normal Vite development and Pages deployment never enable this plugin.
+ * The external generator's status and provenance are deliberately preserved. */
+import {readFileSync,readdirSync,statSync} from "node:fs";
+import {resolve,join} from "node:path";
+import {createHash} from "node:crypto";
+
+export const HQ_PREVIEW_PATH="assets/models/hq-hero-preview/";
+export const HQ_PREVIEW_MANIFEST="hq-heroes.draft-manifest.json";
+const digest=bytes=>createHash("sha256").update(bytes).digest("hex");
+export function readHqPreviewAssets(directory){
+  const root=resolve(directory), manifestBytes=readFileSync(join(root,HQ_PREVIEW_MANIFEST));
+  const manifest=JSON.parse(manifestBytes);
+  if(manifest.schema!==1||manifest.status!=="DRAFT_NOT_FOR_RUNTIME"||manifest.bodies?.length!==2)
+    throw Error("Unexpected HQ preview manifest");
+  const files=new Map([[HQ_PREVIEW_MANIFEST,manifestBytes]]),bodies=new Set();
+  for(const entry of manifest.bodies){
+    const {body,file,sha256,bytes}=entry;
+    if(!["female","male"].includes(body)||bodies.has(body)||!(/^[a-f0-9]{64}$/).test(sha256)||
+      file!==body+"-hq-draft-"+sha256.slice(0,16)+".glb")
+      throw Error("Invalid HQ preview body or filename");
+    const data=readFileSync(join(root,file));
+    if(data.length!==bytes||digest(data)!==sha256)throw Error("HQ preview bytes mismatch: "+file);
+    if(data.length<20||data.toString("ascii",0,4)!=="glTF"||data.readUInt32LE(4)!==2||data.readUInt32LE(8)!==data.length)
+      throw Error("Invalid HQ preview GLB: "+file);
+    files.set(file,data);bodies.add(body);
+  }
+  if(readdirSync(root).sort().join("|")!==[...files.keys()].sort().join("|"))
+    throw Error("Unexpected files in HQ preview staging directory");
+  return files;
+}
+
+/** Only an explicitly constructed preview build/server receives these files. */
+export function hqPreviewAssetsPlugin(directory){
+  const files=readHqPreviewAssets(directory);
+  return {
+    name:"dsm-hq-preview-assets",
+    configureServer(server){
+      const base=server.config.base;
+      server.middlewares.use((req,res,next)=>{
+        const url=(req.url??"").split("?")[0];
+        const prefix=base+HQ_PREVIEW_PATH;
+        // Vite may strip its configured base before downstream middleware.
+        const relative=url.startsWith(prefix)?url.slice(prefix.length):
+          url.startsWith("/"+HQ_PREVIEW_PATH)?url.slice(HQ_PREVIEW_PATH.length+1):null;
+        if(relative===null)return next();
+        const data=files.get(relative);
+        if(!data){res.statusCode=404;res.end();return;}
+        res.setHeader("Content-Type",relative.endsWith(".glb")?"model/gltf-binary":"application/json");
+        res.setHeader("Content-Length",data.length);
+        res.end(data);
+      });
+    },
+    generateBundle(){
+      for(const [name,source] of files)this.emitFile({type:"asset",fileName:HQ_PREVIEW_PATH+name,source});
+    },
+  };
+}
+
+export function verifyHqPreviewDeployment(dist,directory){
+  const files=readHqPreviewAssets(directory),target=join(dist,HQ_PREVIEW_PATH);
+  const names=readdirSync(target).sort();
+  if(names.join("|")!==[...files.keys()].sort().join("|"))throw Error("Unexpected deployed HQ preview inventory");
+  for(const [name,bytes] of files){
+    const path=join(target,name);
+    if(!statSync(path).isFile()||!bytes.equals(readFileSync(path)))throw Error("Deployed HQ preview mismatch: "+name);
+  }
+  return {count:files.size,bytes:[...files.values()].reduce((sum,b)=>sum+b.length,0)};
+}
