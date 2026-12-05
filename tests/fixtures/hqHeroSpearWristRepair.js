@@ -45,7 +45,7 @@ export function createSpearWristRepair(skeleton){
     }
     evidence=null;
   }
-  function apply(){
+  function apply(profileCorrections=null){
     if(original)throw Error("Restore authored wrists before sampling");
     const start=sample();if(!start)return null;
     original=Object.fromEntries(sides.map(side=>[side,nodes[side].rotationQuaternion.clone()]));
@@ -54,7 +54,16 @@ export function createSpearWristRepair(skeleton){
     try{
       // Recompute the grip centers after each correction; rotating a
       // palm shifts its center even though the wrist pivot stays fixed.
-      for(let iteration=0;iteration<4;iteration++)for(const side of sides){
+      if(profileCorrections){
+        for(const [i,side] of sides.entries()){
+          const q=profileCorrections[i];
+          if(!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||Math.abs(Math.hypot(...q)-1)>1e-5)throw Error("Invalid profile correction");
+          const angle=2*Math.acos(clamp(Math.abs(q[3]),0,1));
+          if(angle>MAX_WRIST_CORRECTION+1e-6)throw Error("Profile exceeded wrist budget");
+          nodes[side].rotationQuaternion.copyFrom(Quaternion.FromArray(q).multiply(original[side]).normalize());
+          nodes[side].computeWorldMatrix(true);spent[side]=angle;
+        }
+      }else for(let iteration=0;iteration<4;iteration++)for(const side of sides){
         const current=sample();if(!current)throw Error("Degenerate shaft during wrist fit");
         const hand=side==="Right"?current.right:current.left;
         const node=nodes[side];node.parent.computeWorldMatrix(true);

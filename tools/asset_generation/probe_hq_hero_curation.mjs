@@ -129,6 +129,57 @@ try{
   writeFileSync(join(evidence,"spear-wrist-fit.json"),JSON.stringify({metrics,...wristAudit},null,2)+"\n");
   await page.screenshot({path:join(evidence,"grip-spear-wrist-fit.png")});
   report.checks.push("Bounded two-wrist fit, 122 body/phase samples, restored source poses and reverse seek");
+  // Independent half-step samples of the continuous profile, including
+  // interpolation between its 61 construction knots. Record residual
+  // grip and spacing errors rather than treating smoothness as art approval.
+  const continuousAudit=await page.evaluate(()=>{
+    const samples=[];
+    for(let i=0;i<=120;i++){
+      const fraction=i/120;
+      const corrected=window.hqReviewCapture.sampleWristFit(fraction,"continuous");
+      const restored=window.hqReviewCapture.sampleWristFit(fraction,false);
+      samples.push({fraction,corrected,restored});
+    }
+    const a=window.hqReviewCapture.sampleWristFit(.371,"continuous");
+    window.hqReviewCapture.sampleWristFit(.913,"continuous");
+    const b=window.hqReviewCapture.sampleWristFit(.371,"continuous");
+    return {samples,repeated:[a,b]};
+  });
+  const continuousMetrics={};
+  const angleDegrees=(a,b)=>2*Math.acos(Math.min(1,Math.abs(dot(a,b))))*180/Math.PI;
+  for(const body of ["female","male"]){
+    const fits=[],rotations=[];
+    for(const sample of continuousAudit.samples){
+      const corrected=sample.corrected.find(a=>a.body===body),restored=sample.restored.find(a=>a.body===body),fit=corrected.fit;
+      assert(fit&&restored.fit===null,"Missing continuous fit or retained correction");
+      assert(fit.wrists.every(w=>w.angle<=Math.PI/3+1e-5&&w.drift<1e-5&&w.correction.every(Number.isFinite)),"Continuous wrist exceeded budget or moved pivot");
+      assert(fit.before.every((v,i)=>Math.abs(v-(i===0?restored.parts[0].spearFit.rightPalmAxisAlignment:restored.parts[0].spearFit.leftPalmAxisAlignment))<1e-5),"Continuous fit changed authored pose");
+      assert([...fit.before,...fit.after,fit.separationBefore,fit.separationAfter,...fit.shaftDirection].every(Number.isFinite),"Nonfinite continuous fit");
+      assert(corrected.parts[0].spearFit.leftAxisDistance<1e-5,"Continuous shaft alignment lost");
+      fits.push({...fit,leftWithinShaft:corrected.parts[0].spearFit.leftWithinShaft});
+      rotations.push(corrected.rotations);
+    }
+    const mean=key=>fits.reduce((sum,f)=>sum+(f[key][0]+f[key][1])/2,0)/fits.length;
+    const spread=key=>Math.max(...fits.map(f=>f[key]))-Math.min(...fits.map(f=>f[key]));
+    let maxCorrectionJump=0,maxWristPoseJump=0;
+    for(let i=1;i<fits.length;i++)for(let side=0;side<2;side++){
+      maxCorrectionJump=Math.max(maxCorrectionJump,angleDegrees(fits[i-1].wrists[side].correction,fits[i].wrists[side].correction));
+      maxWristPoseJump=Math.max(maxWristPoseJump,angleDegrees(rotations[i-1][side],rotations[i][side]));
+    }
+    const first=continuousAudit.repeated[0].find(a=>a.body===body),second=continuousAudit.repeated[1].find(a=>a.body===body);
+    assert(first.rotations.every((q,i)=>difference(q,second.rotations[i])<1e-6),"Continuous profile depends on seek direction");
+    assert(maxCorrectionJump<=5.001,"Continuous correction exceeded half-step rate cap "+body+": "+maxCorrectionJump);
+    assert(fits.some(f=>f.wrists.some(w=>w.angle>.001)),"Continuous profile applied no correction");
+    continuousMetrics[body]={samples:fits.length,meanAlignmentBefore:mean("before"),meanAlignmentAfter:mean("after"),
+      minimumAlignmentAfter:Math.min(...fits.flatMap(f=>f.after)),separationSpreadBefore:spread("separationBefore"),
+      separationSpreadAfter:spread("separationAfter"),leftOutsideShaft:fits.filter(f=>!f.leftWithinShaft).length,
+      maxCorrectionJumpDegrees:maxCorrectionJump,maxWristPoseJumpDegrees:maxWristPoseJump,
+      maxWristCorrectionDegrees:Math.max(...fits.flatMap(f=>f.wrists.map(w=>w.angle)))*180/Math.PI};
+  }
+  report.spearContinuousRepair=continuousMetrics;
+  writeFileSync(join(evidence,"spear-wrist-continuous.json"),JSON.stringify({metrics:continuousMetrics,...continuousAudit},null,2)+"\n");
+  await page.screenshot({path:join(evidence,"grip-spear-wrist-continuous.png")});
+  report.checks.push("Continuous correction: 242 half-step body samples, 5 degree cap and deterministic reverse seek");
   await page.locator("#weapon").selectOption("none");
   assert((await page.evaluate(()=>window.hqReviewCapture.gripSnapshot())).every(a=>a.parts.length===0),"Grip proxy did not clear");
   report.checks.push("Provisional weapon sockets follow animated hands on both bodies");
@@ -196,7 +247,8 @@ try{
       .map(x=>[x.id,x.id,{weapon:weaponForAction[x.action]??"none"}]);
     // The retained spear is REPAIR REQUIRED, not part of the unreviewed list.
     specs.push(["female-005","spear-original",{weapon:"spear-two-hand"}],
-      ["female-005","spear-wrist-fit",{weapon:"spear-wrist-fit"}]);
+      ["female-005","spear-wrist-fit",{weapon:"spear-wrist-fit"}],
+      ["female-005","spear-wrist-continuous",{weapon:"spear-wrist-continuous"}]);
     report.motionRequested=specs.map(([id,,options])=>({id,...options}));
     console.log("HQ targeted motion candidates: "+specs.length);
     report.motion=[];
