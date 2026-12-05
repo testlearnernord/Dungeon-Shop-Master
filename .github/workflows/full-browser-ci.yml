@@ -11,6 +11,7 @@ on:
         options:
           - dungeon
           - soundtrack
+          - hq-hero
           - unit
           - browser
           - full
@@ -37,6 +38,25 @@ jobs:
         run: npm run test:unit:dungeon
       - if: inputs.suite == 'unit' || inputs.suite == 'full'
         run: npm run test:unit
+      - if: inputs.suite == 'hq-hero'
+        run: node --experimental-strip-types --test tests/unit/hqHeroSourceAudit.test.ts
+      - if: inputs.suite == 'hq-hero'
+        run: npx playwright install --with-deps chromium
+      - if: inputs.suite == 'hq-hero'
+        timeout-minutes: 10
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: node tools/asset_generation/probe_hq_hero_babylon.mjs
+      - name: Upload HQ hero playback evidence
+        if: always() && inputs.suite == 'hq-hero'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: hq-hero-playback-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/dsm-hq-babylon-*/report.json
+            ${{ runner.temp }}/dsm-hq-babylon-*/*.png
+          if-no-files-found: warn
+          retention-days: 7
       # Advisory static reachability audit only during an explicit full regression.
       - if: inputs.suite == 'full'
         run: npm run audit:modules -- --json
@@ -47,7 +67,7 @@ jobs:
       - if: inputs.suite == 'browser' || inputs.suite == 'full'
         run: xvfb-run -a npm test
       - name: Upload browser failure diagnostics
-        if: failure()
+        if: failure() && inputs.suite != 'hq-hero'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-full-failure-${{ github.run_id }}
