@@ -10,7 +10,8 @@ import { HqHeroActionCatalog } from "../../src/game/hqHeroActions.ts";
 import { HqHeroAnimationController } from "../../src/game/hqHeroAnimationController.ts";
 import { HqHeroSockets,hqHeroRestCalibration,hqTwoHandSpearFrame } from "../../src/game/hqHeroSockets.ts";
 import { createGripPreview } from "./hqHeroGripPreview.js";
-import { loadHqHeroPreviewLibrary } from "../../src/game/hqHeroPreviewLibrary.ts";
+import { loadHqHeroPreviewLibrary,HQ_HERO_PREVIEW_PATH } from "../../src/game/hqHeroPreviewLibrary.ts";
+import { HqWeaponAssets,parseHqWeaponManifest,HQ_WEARABLE_MANIFEST } from "../../src/game/hqHeroWearableWeapons.ts";
 
 const require = (condition, message) => { if (!condition) throw new Error(message); };
 const difference = (a,b) => {
@@ -203,12 +204,63 @@ function dispose() {
   require(remaining===0,"Skeletons leaked after instance disposal: "+remaining);
   return {remainingSkeletons:remaining};
 }
+async function verifyWearables(base,catalog){
+  const prefix=base+HQ_HERO_PREVIEW_PATH;
+  const response=await fetch(prefix+HQ_WEARABLE_MANIFEST);
+  require(response.ok,"Wearable manifest request failed");
+  const owner=new HqWeaponAssets(scene,parseHqWeaponManifest(await response.json(),prefix));
+  const results=[];
+  const cases=[
+    ["tank","Iron Sword",["sword-t1","shield-t1"]],
+    ["tank","Forged Sword & Shield",["sword-t2","shield-t2"]],
+    ["DPS","Spear",["spear-t1"]],
+    ["DPS","Forged Spear",["spear-t2"]],
+    ["healer","Staff",["staff-t1"]],
+    ["healer","Forged Staff",["staff-t2"]],
+    ["tank","Spear",[]],["DPS",null,[]]
+  ];
+  try{
+    await Promise.all([owner.prepare(),owner.prepare()]);
+    for(const actor of [actors[0],actors[2]]){
+      const other=actor===actors[0]?actors[1]:actors[3];
+      const gear=owner.create(actor),peer=owner.create(other);
+      const controller=new HqHeroAnimationController(actor,catalog);
+      const sockets=new HqHeroSockets(actor.skeleton),originalScale=actor.anchor.scaling.clone();
+      try{
+        actor.anchor.scaling.setAll(hqHeroRestCalibration(actor.body).scale);
+        peer.setEquipment("healer",{weapon:"Staff",armor:null});scene.render();peer.update();
+        const fixed=JSON.stringify(peer.snapshot());
+        for(const [role,weapon,ids] of cases){
+          controller.pose("hero.walk",.15);scene.render();
+          gear.setEquipment(role,{weapon,armor:null});
+          const initial=gear.snapshot();
+          require(initial.map(p=>p.id).sort().join("|")===[...ids].sort().join("|"),"Wrong equipped weapon inventory");
+          controller.pose("hero.walk",.65);scene.render();gear.update();
+          for(const part of gear.snapshot()){
+            const frame=sockets.hand(part.part==="shield"?"Left":"Right");
+            require(frame&&part.enabled&&part.position.every(Number.isFinite)&&part.rotation.every(Number.isFinite),"Invalid actual wearable transform");
+            require(Vector3.Distance(Vector3.FromArray(part.position),frame.center)<1e-5,"Wearable detached from animated grip");
+          }
+          require(JSON.stringify(peer.snapshot())===fixed,"Peer equipment changed");
+          results.push({body:actor.body,role,weapon,parts:gear.snapshot()});
+        }
+        gear.setEquipment("tank",{weapon:"Iron Sword",armor:null});
+        actor.anchor.setEnabled(false);gear.update();require(gear.snapshot().every(p=>!p.enabled),"Hidden actor leaked equipment");
+        actor.anchor.setEnabled(true);gear.update();require(gear.snapshot().every(p=>p.enabled),"Visible actor did not restore equipment");
+      }finally{actor.anchor.setEnabled(true);gear.dispose();peer.dispose();controller.dispose();actor.anchor.scaling.copyFrom(originalScale);}
+    }
+  }finally{owner.dispose();}
+  require(!scene.transformNodes.some(n=>n.name.includes("-wearable-")),"Wearable nodes leaked");
+  return results;
+}
 async function initializeDeployed(base){
   const library=await loadHqHeroPreviewLibrary(base);
   const ids=library.assets.female.clipIds;
   // The parsed catalog remains the source of semantic selections. The
   // raw-probe initializer shares the same actor factory and verification.
-  return initialize({ids,assets:library.assets,catalog:library.catalog});
+  const result=await initialize({ids,assets:library.assets,catalog:library.catalog});
+  result.wearables=await verifyWearables(base,library.catalog);
+  return result;
 }
 window.hqProbe={initialize,initializeDeployed,play,dispose};
 </script></body></html>
