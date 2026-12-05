@@ -89,6 +89,13 @@ export class HqHeroPresentation {
     this.sync();
     return result;
   }
+  /** Explicit visual fallback without discarding the loaded actor. */
+  hide():void{
+    this.shown=false;this.clip=null;this.outgoingLift=null;
+    if(this.current.status!=="ready")return;
+    this.animation?.clear();this.root?.setGroundLift(0);
+    this.current.actor.anchor.setEnabled(false);this.weapons?.update();
+  }
   setEquipment(role:AdventurerRole,equipment:HqPresentationIdentity["equipment"]):void{
     if(this.current.status!=="ready"||!this.weapons)throw Error("HQ presentation is not ready");
     this.weapons.setEquipment(role,equipment);
