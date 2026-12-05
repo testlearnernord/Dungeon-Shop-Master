@@ -202,3 +202,9 @@ gh workflow run full-browser-ci.yml --ref hq-heroes/488-rig-audit -f suite=hq-he
 ````
 
 The GitHub connector cannot dispatch a workflow; the owner can start it in Actions or with the above command. Verify the resulting run's commit SHA, both focused command results and diagnostics before acceptance. A standard CI pass is insufficient. No execution or visual acceptance is claimed by this documentation change.
+
+### First focused Actions run — offline contracts passed, renderer initialization failed
+
+Manual [run 47459669318](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/47459669318), head `aaaf387e9d54ea7eb4697f0b8e0d26504e624ecf`, executed Node 22.23.5. All three focused offline contracts passed (9.17 s total; 0 failures), including deterministic candidate generation and CPU skinning. The browser runner generated and reloaded 135 groups on each body, then failed in the first female clone's group lookup: `female-a: cannot identify male-000`. The failure occurred before representative playback or isolation checks; the uploaded report and failure screenshot are not successful rendering evidence.
+
+Commit `4023947b43b350008d2e598bbfb652ed5b19dce4` replaces ambiguous suffix matching with the container clone order plus explicit shared animation-track identity, target remapping, unique canonical source ID and full inventory checks. This is a proposed correction for the observed lookup failure, not a confirmed fix. Re-run the manual HQ scope against the latest branch head, not the failed run's historical SHA. The renderer acceptance and #488 remain open until the focused run passes and evidence is reviewed.
