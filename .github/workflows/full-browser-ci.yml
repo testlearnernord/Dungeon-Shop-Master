@@ -79,6 +79,8 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }}
         run: node tools/asset_generation/probe_hq_hero_curation.mjs --capture-all
+      - if: inputs.suite == 'hq-hero-curation'
+        run: node --test tests/unit/hqHeroSpearCorrectionProfile.test.mjs
       - name: Install FFmpeg for HQ motion encoding
         if: inputs.suite == 'hq-hero-curation'
         timeout-minutes: 5
