@@ -80,6 +80,55 @@ try{
   }
   report.spearFit=spearFit;
   await page.screenshot({path:join(evidence,"grip-spear-two-hand.png")});
+  // Sample the retained actual thrust on both bodies at 61 phases.
+  // Report fit quality rather than confusing geometric correction with art approval.
+  const wristAudit=await page.evaluate(()=>{
+    const samples=[];
+    for(let i=0;i<=60;i++){
+      const fraction=i/60;
+      const original=window.hqReviewCapture.sampleWristFit(fraction,false);
+      const corrected=window.hqReviewCapture.sampleWristFit(fraction,true);
+      const restored=window.hqReviewCapture.sampleWristFit(fraction,false);
+      samples.push({fraction,original,corrected,restored});
+    }
+    const a=window.hqReviewCapture.sampleWristFit(.37,true);
+    window.hqReviewCapture.sampleWristFit(.91,true);
+    const b=window.hqReviewCapture.sampleWristFit(.37,true);
+    return {samples,repeated:[a,b]};
+  });
+  const difference=(a,b)=>Math.max(...a.map((v,i)=>Math.abs(v-b[i])));
+  const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
+  const metrics={};
+  for(const body of ["female","male"]){
+    const fits=[];
+    for(const sample of wristAudit.samples){
+      const original=sample.original.find(a=>a.body===body),corrected=sample.corrected.find(a=>a.body===body),
+        restored=sample.restored.find(a=>a.body===body),fit=corrected.fit;
+      assert(fit&&original.fit===null&&restored.fit===null,"Missing/retained wrist fit");
+      assert(fit.wrists.every(w=>w.spent<=Math.PI/3+1e-6&&w.angle<=Math.PI/3+1e-5&&w.drift<1e-5&&w.correction.every(Number.isFinite)),"Wrist repair exceeded correction or pivot budget");
+      assert(original.rotations.every((q,i)=>difference(q,restored.rotations[i])<1e-6),"Original wrist rotation not restored");
+      assert(fit.before.every((v,i)=>Math.abs(v-(i===0?original.parts[0].spearFit.rightPalmAxisAlignment:original.parts[0].spearFit.leftPalmAxisAlignment))<1e-5),"Fit baseline differs from authored pose");
+      assert([...fit.before,...fit.after,fit.separationBefore,fit.separationAfter,...fit.shaftDirection].every(Number.isFinite),"Nonfinite wrist fit");
+      assert(corrected.parts[0].spearFit.leftAxisDistance<1e-5,"Corrected proxy lost shaft alignment");
+      fits.push({...fit,leftWithinShaft:corrected.parts[0].spearFit.leftWithinShaft});
+    }
+    const mean=(key)=>fits.reduce((sum,f)=>sum+(f[key][0]+f[key][1])/2,0)/fits.length;
+    const spread=key=>Math.max(...fits.map(f=>f[key]))-Math.min(...fits.map(f=>f[key]));
+    let maxCorrectionJump=0;
+    for(let i=1;i<fits.length;i++)for(let side=0;side<2;side++)
+      maxCorrectionJump=Math.max(maxCorrectionJump,2*Math.acos(Math.min(1,Math.abs(dot(fits[i-1].wrists[side].correction,fits[i].wrists[side].correction)))));
+    const first=wristAudit.repeated[0].find(a=>a.body===body),second=wristAudit.repeated[1].find(a=>a.body===body);
+    assert(first.rotations.every((q,i)=>difference(q,second.rotations[i])<1e-6),"Wrist repair depends on seek direction");
+    metrics[body]={samples:fits.length,meanAlignmentBefore:mean("before"),meanAlignmentAfter:mean("after"),
+      minimumAlignmentAfter:Math.min(...fits.flatMap(f=>f.after)),separationSpreadBefore:spread("separationBefore"),
+      separationSpreadAfter:spread("separationAfter"),leftOutsideShaft:fits.filter(f=>!f.leftWithinShaft).length,
+      maxCorrectionJumpDegrees:maxCorrectionJump*180/Math.PI,maxWristCorrectionDegrees:Math.max(...fits.flatMap(f=>f.wrists.map(w=>w.angle)))*180/Math.PI};
+    assert(fits.some(f=>f.wrists.some(w=>w.angle>.001)),"No actual wrist repair applied");
+  }
+  report.spearWristRepair=metrics;
+  writeFileSync(join(evidence,"spear-wrist-fit.json"),JSON.stringify({metrics,...wristAudit},null,2)+"\n");
+  await page.screenshot({path:join(evidence,"grip-spear-wrist-fit.png")});
+  report.checks.push("Bounded two-wrist fit, 122 body/phase samples, restored source poses and reverse seek");
   await page.locator("#weapon").selectOption("none");
   assert((await page.evaluate(()=>window.hqReviewCapture.gripSnapshot())).every(a=>a.parts.length===0),"Grip proxy did not clear");
   report.checks.push("Provisional weapon sockets follow animated hands on both bodies");
@@ -145,6 +194,9 @@ try{
     const specs=projectDraft.records
       .filter(x=>x.decision==="UNREVIEWED"&&x.action)
       .map(x=>[x.id,x.id,{weapon:weaponForAction[x.action]??"none"}]);
+    // The retained spear is REPAIR REQUIRED, not part of the unreviewed list.
+    specs.push(["female-005","spear-original",{weapon:"spear-two-hand"}],
+      ["female-005","spear-wrist-fit",{weapon:"spear-wrist-fit"}]);
     report.motionRequested=specs.map(([id,,options])=>({id,...options}));
     console.log("HQ targeted motion candidates: "+specs.length);
     report.motion=[];
