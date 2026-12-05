@@ -80,6 +80,7 @@ export class HqHeroWearableWeapons{
   private readonly sockets:HqHeroSockets;
   private readonly visible=new Map<WeaponId,WeaponInstance>();
   private closed=false;
+  private occupied:ReadonlySet<"Left"|"Right">=new Set();
   constructor(private readonly scene:Scene,private readonly actor:HqHeroActor,
     private readonly templates:ReadonlyMap<WeaponId,AssetContainer>,private readonly onDispose:()=>void){
     this.sockets=new HqHeroSockets(actor.skeleton);
@@ -108,12 +109,15 @@ export class HqHeroWearableWeapons{
     }
     this.update();
   }
+  setOccupiedHands(hands:readonly ("Left"|"Right")[]):void{
+    this.occupied=new Set(hands);this.update();
+  }
   update():void{
     if(this.closed)return;
     for(const [id,{root}] of this.visible){
       const side=id.startsWith("shield")?"Left":"Right";
       const frame=this.sockets.hand(side);
-      if(!frame||!this.actor.anchor.isEnabled()){root.setEnabled(false);continue;}
+      if(this.occupied.has(side)||!frame||!this.actor.anchor.isEnabled()){root.setEnabled(false);continue;}
       root.position.copyFrom(frame.center);
       root.rotationQuaternion!.copyFrom(frame.rotation);
       root.setEnabled(true);root.computeWorldMatrix(true);
