@@ -94,7 +94,9 @@ function selectClip(id){
   loadFields();pose();
 }
 function refreshList(){
-  const q=$("search").value.trim().toLowerCase();visibleClips=clips.filter(c=>[c.id,c.name,...(proposed.get(c.id)?.actionCandidates??[])].join(" ").toLowerCase().includes(q));
+  const q=$("search").value.trim().toLowerCase();
+  // Explicit source IDs must not match the other body by substring.
+  visibleClips=/^(female|male)-\d{3}$/.test(q)?clips.filter(c=>c.id===q):clips.filter(c=>[c.id,c.name,...(proposed.get(c.id)?.actionCandidates??[])].join(" ").toLowerCase().includes(q));
   $("list").replaceChildren(...visibleClips.map(c=>new Option(c.id+" · "+(records[c.id]?.decision??"UNREVIEWED")+" · "+c.name,c.id)));
   if(current&&visibleClips.some(c=>c.id===current.id))$("list").value=current.id;else $("list").selectedIndex=-1;
   $("status").textContent=clips.filter(c=>(records[c.id]?.decision??"UNREVIEWED")!=="UNREVIEWED").length+" / "+clips.length+" decisions recorded";
@@ -118,7 +120,8 @@ $("export").onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(
 $("import").onclick=()=>$("file").click();$("file").onchange=async()=>{try{const f=$("file").files[0];if(!f)return;const next=validate(JSON.parse(await f.text()));if(!confirm("Replace all local review decisions?"))return;records=next;localStorage.setItem(storageKey,JSON.stringify(report()));refreshList();loadFields();$("saved").textContent="Imported review draft";}catch(e){$("saved").textContent=e.message;}finally{$("file").value="";}};
 window.addEventListener("resize",()=>engine.resize());
 async function start(){
-  await addBody("female",-.56);await addBody("male",.56);
+  // Front camera at +Z reverses world X on screen in this scene.
+  await addBody("female",.56);await addBody("male",-.56);
   assert(actors[0].skeleton!==actors[1].skeleton,"Shared skeleton");await scene.whenReadyAsync();
   ready=true;refreshList();selectClip(clips[0].id);
   engine.runRenderLoop(()=>{if(playing&&current){time+=Math.min(engine.getDeltaTime(),100)/1000*Number($("speed").value)/Math.max(current.duration,.001);if(time>=1){if($("loop").checked)time%=1;else{time=1;playing=false;$("play").textContent="Play";}}pose();}if($("root").checked)for(const a of actors){a.skeleton.computeAbsoluteMatrices(true);a.axes.update(a.hips.getAbsolutePosition(a.mesh),a.hips.getDirection(Vector3.Right(),a.mesh),a.hips.getDirection(Vector3.Up(),a.mesh),a.hips.getDirection(Vector3.Forward(),a.mesh));}scene.render();});
