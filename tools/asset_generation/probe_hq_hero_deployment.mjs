@@ -6,7 +6,7 @@ import {tmpdir} from "node:os";
 import {join,resolve} from "node:path";
 import {build,preview,createServer} from "vite";
 import {chromium} from "@playwright/test";
-import {hqPreviewAssetsPlugin,verifyHqPreviewDeployment,HQ_PREVIEW_PATH,HQ_PREVIEW_MANIFEST} from "./hq_hero_preview_assets.mjs";
+import {hqPreviewAssetsPlugin,verifyHqPreviewDeployment,HQ_PREVIEW_PATH,HQ_PREVIEW_MANIFEST,readHqPreviewAssets} from "./hq_hero_preview_assets.mjs";
 
 const root=resolve(import.meta.dirname,"../..");
 const output=mkdtempSync(join(tmpdir(),"dsm-hq-deployment-"));
@@ -47,8 +47,7 @@ try{
     report.disposal=await page.evaluate(()=>window.hqProbe.dispose());
     report.requests=requested;
     report.errors=errors;
-    const manifest=JSON.parse(readFileSync(join(stage,HQ_PREVIEW_MANIFEST),"utf8"));
-    for(const name of [HQ_PREVIEW_MANIFEST,...manifest.bodies.map(b=>b.file)]){
+    for(const name of readHqPreviewAssets(stage).keys()){
       if(!requested.some(r=>r.url===origin+base+HQ_PREVIEW_PATH+name&&r.status===200))throw Error("Missing actual deployment request: "+name);
     }
     if(errors.length)throw Error(errors.join("; "));
