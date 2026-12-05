@@ -16,6 +16,7 @@ async function close(){
 }
 try{
   execFileSync(process.execPath,[join(root,"tools/asset_generation/build_hq_hero_candidates.mjs"),candidates],{cwd:root,stdio:"inherit",timeout:120_000});
+  execFileSync(process.execPath,[join(root,"tools/asset_generation/build_hq_hero_roll_repair.mjs"),candidates],{cwd:root,stdio:"inherit",timeout:120_000});
   server=await createServer({
     root,configFile:false,base:"/",cacheDir:join(temp,"vite-cache"),
     server:{host:"127.0.0.1",port:5178,strictPort:true},
@@ -23,10 +24,10 @@ try{
     plugins:[{name:"hq-review-local-assets",configureServer(s){
       s.middlewares.use((req,res,next)=>{
         const url=req.url?.split("?")[0];
-        const names={"/__hq_candidates__/female-hq-candidates.glb":"female-hq-candidates.glb","/__hq_candidates__/male-hq-candidates.glb":"male-hq-candidates.glb"};
+        const names={"/__hq_candidates__/female-hq-candidates.glb":"female-hq-candidates.glb","/__hq_candidates__/male-hq-candidates.glb":"male-hq-candidates.glb","/__hq_candidates__/roll-repair.json":"roll-repair.json"};
         if(!Object.hasOwn(names,url))return next();
         const path=join(candidates,names[url]);
-        res.setHeader("Content-Type","model/gltf-binary");
+        res.setHeader("Content-Type",path.endsWith(".json")?"application/json":"model/gltf-binary");
         res.setHeader("Content-Length",statSync(path).size);
         res.setHeader("Cache-Control","no-store");
         if(req.method==="HEAD")return res.end();

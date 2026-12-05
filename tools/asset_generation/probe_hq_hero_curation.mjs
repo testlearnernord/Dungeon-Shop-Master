@@ -1,13 +1,16 @@
 /** Focused #489 review-tool UI smoke. No artistic approval is inferred. */
-import {spawn} from "node:child_process";
+import {spawn,execFileSync} from "node:child_process";
 import {resolve,join} from "node:path";
-import {mkdtempSync,writeFileSync} from "node:fs";
+import {mkdtempSync,writeFileSync,readFileSync,mkdirSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {chromium} from "@playwright/test";
 const root=resolve(import.meta.dirname,"../..");
 const evidence=mkdtempSync(join(tmpdir(),"dsm-hq-curation-"));
 const url="http://127.0.0.1:5178/tests/fixtures/hqHeroCuration.html";
 const captureAll=process.argv.includes("--capture-all");
+const captureMotion=process.argv.includes("--motion-shortlist");
+const projectDraft=JSON.parse(readFileSync(join(root,"assets/tripo/hq-heroes.curation-draft.json"),"utf8"));
+const initialCount=projectDraft.records.filter(x=>x.decision!=="UNREVIEWED").length;
 const child=spawn(process.execPath,[join(root,"tools/asset_generation/serve_hq_hero_curation.mjs")],{cwd:root,stdio:["ignore","pipe","pipe"]});
 let browser,page,serverLog="";
 child.stdout.on("data",chunk=>{serverLog+=chunk;process.stdout.write(chunk);});
@@ -27,7 +30,7 @@ try{
   page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
   page.on("pageerror",error=>report.errors.push(String(error)));
   await page.goto(url+"?capture=1",{waitUntil:"load",timeout:120_000});
-  await page.waitForFunction(()=>document.querySelector("#status").textContent==="1 / 135 decisions recorded",{},{timeout:120_000});
+  await page.waitForFunction(n=>document.querySelector("#status").textContent===n+" / 135 decisions recorded",initialCount,{timeout:120_000});
   assert(await page.locator("#list option").count()===135,"Missing source clips");
   report.checks.push("All 135 source clips loaded; both rigs initialized");
   for(const id of ["female-025","male-025"]){
@@ -63,6 +66,20 @@ try{
     await page.screenshot({path:join(evidence,"grip-"+kind+".png")});
     await page.locator("#scrub").fill("0.15");
   }
+  const spearFit=[];
+  for(const fraction of ["0.15","0.5","0.75"]){
+    await page.locator("#scrub").fill(fraction);
+    const pair={fraction:Number(fraction)};
+    for(const kind of ["spear","spear-two-hand"]){
+      await page.locator("#weapon").selectOption(kind);
+      await page.waitForFunction(()=>window.hqReviewCapture.gripSnapshot().every(a=>a.parts.length===1&&a.parts[0].enabled&&a.parts[0].spearFit!==null&&a.parts[0].gripError!==null&&a.parts[0].gripError<.0001));
+      pair[kind]=await page.evaluate(()=>window.hqReviewCapture.gripSnapshot());
+    }
+    assert(pair["spear-two-hand"].every(a=>a.parts[0].spearFit.leftAxisDistance<.0001),"Two-hand shaft alignment failed");
+    spearFit.push(pair);
+  }
+  report.spearFit=spearFit;
+  await page.screenshot({path:join(evidence,"grip-spear-two-hand.png")});
   await page.locator("#weapon").selectOption("none");
   assert((await page.evaluate(()=>window.hqReviewCapture.gripSnapshot())).every(a=>a.parts.length===0),"Grip proxy did not clear");
   report.checks.push("Provisional weapon sockets follow animated hands on both bodies");
@@ -74,12 +91,28 @@ try{
   await page.locator("#decision").selectOption("REPAIR REQUIRED");
   await page.locator("#note").fill("Smoke fixture only; not a curation verdict");
   await page.locator("#save").click();
-  assert((await page.locator("#status").textContent()).startsWith("2 / 135"),"Record not saved");
+  assert((await page.locator("#status").textContent()).startsWith((initialCount+1)+" / 135"),"Record not saved");
   const download=page.waitForEvent("download");await page.locator("#export").click();await (await download).saveAs(join(evidence,"smoke-draft.json"));
-  await page.reload({waitUntil:"load"});await page.waitForFunction(()=>document.querySelector("#status").textContent==="2 / 135 decisions recorded",{},{timeout:120_000});
+  await page.reload({waitUntil:"load"});await page.waitForFunction(n=>document.querySelector("#status").textContent===n+" / 135 decisions recorded",initialCount+1,{timeout:120_000});
   await page.locator("#list").selectOption("female-005");
   assert(await page.locator("#note").inputValue()==="Smoke fixture only; not a curation verdict","Saved record lost");
   report.checks.push("Validated draft decision, export and reload persistence");
+  await page.locator("#search").fill("female-063");await page.locator("#list").selectOption("female-063");
+  await page.locator("#scrub").fill("0.666");
+  const baseline=await page.evaluate(()=>window.hqReviewCapture.repairSnapshot());
+  assert(baseline.actors.every(a=>a.y===0),"Unexpected default repair");
+  await page.locator("#roll-repair").check();
+  const repaired=await page.evaluate(()=>window.hqReviewCapture.repairSnapshot());
+  assert(repaired.actors.every((a,i)=>a.y>0&&a.x===baseline.actors[i].x&&a.z===baseline.actors[i].z),"Repair should only raise the presentation anchor");
+  assert(Object.values(repaired.report.bodies).every(b=>b.validatedSamples===121&&b.correctedMinimum>b.originalMinimum&&b.maxLift<=.09),"Invalid numerical repair evidence");
+  writeFileSync(join(evidence,"roll-repair.json"),JSON.stringify(repaired.report,null,2)+"\n");
+  report.rollRepair=Object.fromEntries(Object.entries(repaired.report.bodies).map(([k,{profile,...v}])=>[k,v]));
+  await page.screenshot({path:join(evidence,"roll-repair-preview.png")});
+  await page.locator("#roll-repair").uncheck();
+  assert((await page.evaluate(()=>window.hqReviewCapture.repairSnapshot())).actors.every(a=>a.y===0),"Repair did not reset");
+  report.checks.push("Bounded roll height preview, independent interpolation evidence and reset");
+  await page.locator("#search").fill("");
+
   const sheetIds=await page.locator("#list option").evaluateAll(options=>options.map(o=>o.value));
   assert(sheetIds.length===135,"Incomplete contact-sheet inventory");
   const captureIds=captureAll?sheetIds:["male-025"];
@@ -90,6 +123,31 @@ try{
     if((index+1)%15===0)console.log("HQ contact sheets: "+(index+1)+"/"+captureIds.length);
   }
   report.capturedIds=captureIds;
+  if(captureMotion){
+    const specs=[
+      ["female-042","death",{}],
+      ["female-063","roll-original",{}],
+      ["female-063","roll-repair",{repair:true}],
+      ["female-005","spear-right",{weapon:"spear"}],
+      ["female-005","spear-two-hand",{weapon:"spear-two-hand"}],
+    ];
+    report.motion=[];
+    for(const [id,label,options] of specs){
+      const meta=await page.evaluate(({id,options})=>window.hqReviewCapture.prepareMotion(id,options),{id,options});
+      const frames=Math.max(2,Math.ceil(meta.duration*24)+1),folder=join(evidence,"frames-"+label);
+      mkdirSync(folder);
+      try{
+        for(let i=0;i<frames;i++){
+          const png=await page.evaluate(f=>window.hqReviewCapture.motionFrame(f),i/(frames-1));
+          assert(png.startsWith("data:image/png;base64,")&&png.length>10000,"Missing motion frame "+id);
+          writeFileSync(join(folder,String(i).padStart(4,"0")+".png"),Buffer.from(png.split(",")[1],"base64"));
+        }
+        execFileSync("ffmpeg",["-hide_banner","-loglevel","error","-y","-framerate",String((frames-1)/meta.duration),"-i",join(folder,"%04d.png"),"-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",join(evidence,"motion-"+label+".mp4")],{timeout:120_000});
+        report.motion.push({...meta,label,frames});
+        console.log("HQ motion preview: "+label+" "+frames+" frames");
+      }finally{rmSync(folder,{recursive:true,force:true});}
+    }
+  }
   report.checks.push("Deterministic front/side contact sheets; static samples only");
   await page.screenshot({path:join(evidence,"review-ui.png")});
   assert(report.errors.length===0,"Browser exceptions: "+report.errors.join("; "));

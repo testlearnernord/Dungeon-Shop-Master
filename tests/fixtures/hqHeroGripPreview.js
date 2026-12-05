@@ -33,7 +33,7 @@ export function createGripPreview(scene,skeleton,label){
   const staff=addRoot("staff","Right");
   cylinder(staff,"-staff-shaft",.64,.025,0,.12,0,wood);
   part(staff,MeshBuilder.CreateSphere(label+"-staff-orb",{diameter:.075,segments:12},scene),orb,0,.47,0);
-  const kinds={none:[],"sword-shield":["sword","shield"],spear:["spear"],staff:["staff"]};
+  const kinds={none:[],"sword-shield":["sword","shield"],spear:["spear"],"spear-two-hand":["spear"],staff:["staff"]};
   let selected="none";
   function select(kind){
     if(!Object.hasOwn(kinds,kind))throw Error("Unknown grip preview "+kind);
@@ -50,19 +50,42 @@ export function createGripPreview(scene,skeleton,label){
     if(x.lengthSquared()<1e-10)return null;
     x.normalize();const z=Vector3.Cross(x,y).normalize();
     const center=Vector3.Lerp(Vector3.Lerp(index,pinky,.5),thumb,.2);
-    return {center,rotation:Quaternion.RotationQuaternionFromAxis(x,y,z)};
+    return {center,axis:y,across:x,rotation:Quaternion.RotationQuaternionFromAxis(x,y,z)};
+  }
+  function frameFor(name,side){
+    const frame=handFrame(side);
+    if(!frame||name!=="spear"||selected!=="spear-two-hand")return frame;
+    const left=handFrame("Left");
+    if(!left)return null;
+    const y=left.center.subtract(frame.center);
+    if(y.lengthSquared()<1e-8)return null;
+    y.normalize();
+    // The forward shaft axis connects the two grip centers. Neither hand moves.
+    const x=frame.across.subtract(y.scale(Vector3.Dot(frame.across,y)));
+    if(x.lengthSquared()<1e-8)return null;
+    x.normalize();
+    const z=Vector3.Cross(x,y).normalize();
+    return {center:frame.center,axis:y,across:x,rotation:Quaternion.RotationQuaternionFromAxis(x,y,z)};
   }
   function update(){
     for(const name of kinds[selected]){
-      const {root,side}=roots.get(name),frame=handFrame(side);
+      const {root,side}=roots.get(name),frame=frameFor(name,side);
       if(!frame){root.setEnabled(false);continue;}
       root.setEnabled(true);root.position.copyFrom(frame.center);root.rotationQuaternion.copyFrom(frame.rotation);root.computeWorldMatrix(true);
     }
   }
   function snapshot(){
     return kinds[selected].map(name=>{
-      const {root,side}=roots.get(name),frame=handFrame(side);
-      return {name,side,enabled:root.isEnabled(),position:root.position.asArray(),rotation:root.rotationQuaternion.asArray(),gripError:frame?Vector3.Distance(root.position,frame.center):null};
+      const {root,side}=roots.get(name),frame=frameFor(name,side);
+      const right=name==="spear"?handFrame("Right"):null,left=name==="spear"?handFrame("Left"):null;
+      let spearFit=null;
+      if(frame&&right&&left){
+        const delta=left.center.subtract(frame.center),along=Vector3.Dot(delta,frame.axis);
+        spearFit={handSeparation:delta.length(),leftAxisDistance:delta.subtract(frame.axis.scale(along)).length(),
+          leftAlongShaft:along,leftWithinShaft:along>=-.255&&along<=.495,
+          rightPalmAxisAlignment:Math.abs(Vector3.Dot(frame.axis,right.axis)),leftPalmAxisAlignment:Math.abs(Vector3.Dot(frame.axis,left.axis))};
+      }
+      return {name,side,enabled:root.isEnabled(),position:root.position.asArray(),rotation:root.rotationQuaternion.asArray(),gripError:frame?Vector3.Distance(root.position,frame.center):null,spearFit};
     });
   }
   return {select,update,snapshot};
