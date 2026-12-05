@@ -60,7 +60,7 @@ export function createSpearWristRepair(skeleton){
         const node=nodes[side];node.parent.computeWorldMatrix(true);
         const inverse=node.parent.getWorldMatrix().clone().invert();
         const from=Vector3.TransformNormal(hand.axis,inverse),to=Vector3.TransformNormal(current.shaft.axis,inverse);
-        const {rotation,angle}=wristDelta(from,to,Math.min(MAX_WRIST_CORRECTION-spent[side],MAX_WRIST_CORRECTION/2));
+        const {rotation,angle}=wristDelta(from,to,Math.max(0,Math.min(MAX_WRIST_CORRECTION-spent[side],MAX_WRIST_CORRECTION/2)));
         if(!angle)continue;
         node.rotationQuaternion.copyFrom(rotation.multiply(node.rotationQuaternion).normalize());
         node.computeWorldMatrix(true);spent[side]+=angle;
