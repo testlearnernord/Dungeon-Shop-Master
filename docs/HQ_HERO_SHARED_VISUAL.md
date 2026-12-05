@@ -1,0 +1,19 @@
+# Shared HQ hero visual contract — #490 (partial)
+
+The normal-use visual owner remains `src/game/heroVisual.ts`. The following modules are an opt-in HQ foundation, not a second gameplay engine or a shipped replacement.
+
+| Module | Contract |
+| --- | --- |
+| `heroIdentity.ts` | `hqHeroBodyForIdentity(id,name)` uses authored portrait categories. Unspecified names use an immutable ID fallback; unresolved historical names return null and retain legacy presentation. |
+| `hqHeroSceneAssets.ts` | Scene-lifetime cache, independently cloned skeletons and animation groups, explicit async rejection and disposal. |
+| `hqHeroActions.ts` | Validates the complete manifest inventory and semantic vocabulary; missing actions are explicit. |
+| `hqHeroAnimationController.ts` | Caller-clocked normalized pose sampling and weighted transition lifecycle; no animation-driven gameplay. |
+| `hqHeroSockets.ts` | Class-valid committed gear part/tier projection, source-rest calibration and animated world-space hand/torso landmarks. |
+
+The #503 scene asset owner and #504 semantic controller passed required CI and compact browser runs 47538490898 and 47539043032 respectively. The physical calibration candidate adds a shared across-palm axis from wrist, index, middle, pinky and thumb landmarks; the two-handed spear frame follows the line between both grip centers. Neither changes finger pose. The review-only geometry now uses this same math and can be scaled with the preview body. Sword/right, shield/left, spear/right and staff/right are the provisional attachment policy; vest uses a torso landmark, not a fitted garment. Unknown or off-class equipment never projects a weapon. Both tiers derive from the existing gear catalog. No asset ownership or stats change.
+
+A provisional common scale derives from the measured female rest height (0.9790715575 source units) and a nominal 1.80-world-unit target. Male rest height uses the same scale, preserving the source ratio. This is not a claim about intended final stature, orientation, dynamic feet contact or camera clearance. The browser test temporarily scales both preview bodies, samples actual linked bone transforms and proxy props, checks anchor position and reports hand separation and palm alignment. That does not repair the unapproved female-005 spear motion. A geometric attachment can still clip through open fingers. T1/T2 rendered mesh differentiation, fitted vest, safe base clothing, back attachment, root-motion compensation, posed ground contact, actual wearable weapons and visual approval remain open. No draft assets enter public/ or the production build.
+
+## Migration gates
+
+Keep the existing factory and procedural callers in the shop, combat arena, dungeon replay, reference view, Galvik's table and corpse search until each adapter passes the relevant visual and physical gates. Abstract map markers stay lightweight. Portrait face/hair/color work requires separately demonstrated identity preservation; do not project a flat atlas onto a head and claim success. #489 still owns missing semantic coverage and final curation; #490 still owns the common production-ready asset and visual contract. #491–#494 remain open.
