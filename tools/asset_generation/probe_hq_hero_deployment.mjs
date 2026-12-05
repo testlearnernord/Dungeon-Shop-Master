@@ -20,17 +20,23 @@ let server,browser;
 const report={scope:"Isolated draft deployment; not production approval",status:"failed"};
 try{
   execFileSync(process.execPath,[join(root,"tools/asset_generation/build_hq_hero_library.mjs"),stage],{cwd:root,stdio:"inherit",timeout:120_000});
-  const config={root,base,plugins:[hqPreviewAssetsPlugin(stage)],cacheDir:join(output,"cache")};
+  // Existing mandatory production asset generation; no HQ draft enters public/.
+  execFileSync(process.execPath,[join(root,"tools/asset_generation/merge_tripo_grab_throw.mjs")],{cwd:root,stdio:"inherit",timeout:120_000});
+  execFileSync(process.execPath,[join(root,"tools/asset_generation/consolidate_tripo_ghoul.mjs"),"public/assets/models/dungeon-ghoul-tripo.glb"],{cwd:root,stdio:"inherit",timeout:120_000});
+  execFileSync(process.execPath,[join(root,"tools/asset_generation/copy_tripo_tettel.mjs"),"public/assets/models/tettel-tripo.glb"],{cwd:root,stdio:"inherit",timeout:120_000});
+  const config={root,base,plugins:[hqPreviewAssetsPlugin(stage)],cacheDir:join(output,"cache"),
+    define:{"import.meta.env.VITE_HQ_SHOP_PREVIEW":JSON.stringify("1")}};
   if(mode==="--dev"){
     server=await createServer({...config,server:{host:"127.0.0.1",port:5179,strictPort:true}});
     await server.listen();
-    console.log("Opt-in HQ preview assets at http://127.0.0.1:5179"+base+HQ_PREVIEW_PATH);
+    console.log("Playable isolated HQ shop: http://127.0.0.1:5179"+base);
+    console.log("Separate browser origin/save slot; do not import your main campaign unless you intend to use a copy.");
     console.log("Press Ctrl+C to close; normal public/ and dist/ are untouched.");
     await new Promise(resolve=>{process.once("SIGINT",resolve);process.once("SIGTERM",resolve);});
   }else{
-    // Use actual Vite bundling with the normal Pages base. This isolated
-    // fixture does not become an entrypoint in the ordinary game build.
-    await build({...config,build:{outDir:dist,emptyOutDir:true,rollupOptions:{input:join(root,fixture)}}});
+    // Build both the actual game and fixture into the external preview tree.
+    // The normal Pages build never receives this compile-time opt-in.
+    await build({...config,build:{outDir:dist,emptyOutDir:true,rollupOptions:{input:{game:join(root,"index.html"),fixture:join(root,fixture)}}}});
     report.deployment=verifyHqPreviewDeployment(dist,stage);
     const ground=measureHqPreviewGround(stage);
     writeFileSync(join(output,"ground-report.json"),JSON.stringify(ground,null,2)+"\n");
@@ -63,10 +69,36 @@ try{
     await page.screenshot({path:join(output,"garments-idle.png")});
     await page.evaluate(base=>window.hqProbe.showGarmentReview(base,"hero.walk",.55),base);
     await page.screenshot({path:join(output,"garments-walk.png")});
+    await page.evaluate(base=>window.hqProbe.showGarmentReview(base,"hero.idle",.25,"side"),base);
+    await page.screenshot({path:join(output,"garments-side.png")});
     await page.evaluate(()=>window.hqProbe.closeGarmentReview());
     report.playback=await page.evaluate(()=>window.hqProbe.play("female-020"));
     await page.screenshot({path:join(output,"deployment.png")});
     report.disposal=await page.evaluate(()=>window.hqProbe.dispose());
+    await page.close();
+    // Fresh Playwright storage: actual title-screen selection and live game,
+    // no fabricated hero or direct economic/traffic state mutation.
+    const game=await browser.newPage({viewport:{width:1280,height:720}});
+    game.on("pageerror",error=>errors.push(String(error)));
+    await game.goto(origin+base,{waitUntil:"load",timeout:120_000});
+    await game.locator("#new-game").click({timeout:60_000});
+    await game.waitForFunction(()=>document.body.dataset.hqShopPreview==="ready",{},{timeout:90_000});
+    await game.waitForFunction(()=>window.__hqShopPreviewSnapshot?.().some(n=>n.visual?.visible&&!n.visual.legacyVisible),{},{timeout:90_000});
+    const live=await game.evaluate(()=>window.__hqShopPreviewSnapshot());
+    if(live.some(n=>n.visual?.visible&&n.visual.legacyVisible))throw Error("Duplicate live shop visual");
+    report.liveShop={day:await game.locator("#day").textContent(),visitors:live};
+    await game.screenshot({path:join(output,"live-shop.png")});
+    await game.close();
+    const fallback=await browser.newPage({viewport:{width:1280,height:720}});
+    fallback.on("pageerror",error=>errors.push(String(error)));
+    await fallback.route("**/"+HQ_PREVIEW_MANIFEST,route=>route.fulfill({status:503,body:"Intentional preview test failure"}));
+    await fallback.goto(origin+base,{waitUntil:"load",timeout:120_000});
+    await fallback.locator("#new-game").click({timeout:60_000});
+    await fallback.waitForFunction(()=>document.body.dataset.hqShopPreview==="fallback"&&window.__hqShopPreviewSnapshot?.().length>0,{},{timeout:90_000});
+    const fallbackVisitors=await fallback.evaluate(()=>window.__hqShopPreviewSnapshot());
+    if(fallbackVisitors.some(n=>n.visual!==null))throw Error("Failed preview still injected HQ visuals");
+    report.liveShopFallback={visitors:fallbackVisitors.length};
+    await fallback.close();
     report.requests=requested;
     report.errors=errors;
     for(const name of readHqPreviewAssets(stage).keys()){
