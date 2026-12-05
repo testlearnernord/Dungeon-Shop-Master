@@ -149,6 +149,32 @@ async function start(){
 if(captureMode)window.hqReviewCapture={
   gripSnapshot(){return actors.map(a=>({body:a.body,parts:a.grip.snapshot()}));},
   repairSnapshot(){return {report:repairReport,actors:actors.map(a=>({body:a.body,y:a.anchor.position.y,x:a.anchor.position.x,z:a.anchor.position.z}))};},
+  prepareMotion(id,{repair=false,weapon="none"}={}){
+    if(!ready||!ids.has(id))throw Error("Review is not ready or unknown clip");
+    playing=false;$("play").textContent="Play";$("skeleton").checked=false;$("skeleton").onchange();$("root").checked=false;$("root").onchange();
+    $("ground").checked=true;$("ground").onchange();selectClip(id);
+    if(repair&&$("roll-repair").disabled)throw Error("Repair unavailable for "+id);
+    $("roll-repair").checked=repair;$("roll-repair").onchange();
+    $("weapon").value=weapon;$("weapon").onchange();
+    return {duration:current.duration,id,repair,weapon};
+  },
+  motionFrame(fraction){
+    if(!current||!Number.isFinite(fraction)||fraction<0||fraction>1)throw Error("Invalid motion sample");
+    const canvas=$("view"),frame=document.createElement("canvas");
+    frame.width=960;frame.height=400;
+    const ctx=frame.getContext("2d");ctx.fillStyle="#15191e";ctx.fillRect(0,0,960,400);
+    time=fraction;pose();
+    for(const [index,view] of ["front","side"].entries()){
+      document.querySelector('[data-camera="'+view+'"]').click();
+      if($("weapon").value!=="none")for(const a of actors)a.grip.update();
+      scene.render();
+      const scale=Math.min(480/canvas.width,340/canvas.height),w=canvas.width*scale,h=canvas.height*scale;
+      ctx.drawImage(canvas,index*480+(480-w)/2,45+(340-h)/2,w,h);
+      ctx.font="14px sans-serif";ctx.fillStyle="#ddd";ctx.fillText(view+" · Female / Male",index*480+12,38);
+    }
+    ctx.font="bold 17px sans-serif";ctx.fillStyle="#fff";ctx.fillText(current.id+"  |  "+(fraction*current.duration).toFixed(2)+" s  |  "+($("roll-repair").checked?"height preview":"original candidate")+"  |  "+$("weapon").value,12,18);
+    return frame.toDataURL("image/png");
+  },
   capture(id){
     if(!ready||!ids.has(id))throw Error("Review is not ready or unknown clip");
     playing=false;$("play").textContent="Play";$("roll-repair").checked=false;$("weapon").value="none";$("weapon").onchange();
