@@ -2,6 +2,7 @@
 import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
 import {createHash} from "node:crypto";
+import {pathToFileURL} from "node:url";
 import {parseGlb,makeCandidates,floatTrack,qnorm} from "./build_hq_hero_candidates.mjs";
 
 function readSkinAccessor(g,index,expected){
@@ -66,11 +67,56 @@ function makeSkinProbe(g){
     }
     const round=n=>Number(n.toFixed(6));return {min:min.map(round),max:max.map(round),maxRestDisplacement:round(maxRestDisplacement)};
   }
-  return {vertices:pos.length/3,rest:evaluate(rest),sample(clip,fractions){
+  function prepare(clip){
     const a=j.animations.find(x=>x.name===clip);if(!a)throw Error("Missing sample "+clip);
     const tracks=a.channels.map(c=>{const s=a.samplers[c.sampler],components=c.target.path==="rotation"?4:3;return {node:c.target.node,path:c.target.path,components,mode:s.interpolation??"LINEAR",times:floatTrack(g,s.input,1),values:floatTrack(g,s.output,components)};});
     const start=Math.min(...tracks.map(x=>x.times[0])),end=Math.max(...tracks.map(x=>x.times[x.times.length-1]));
-    return {clip,mode:a.extras.mode,frames:fractions.map(fraction=>{const t=start+fraction*(end-start),nodes=j.nodes.map(n=>({...n}));for(const tr of tracks){nodes[tr.node][tr.path]=sampleTrack(tr.times,tr.values,tr.components,tr.mode,t,tr.path==="rotation");}return {fraction,...evaluate(worldMatrices(nodes))};})};
+    return {mode:a.extras.mode,pose(fraction){const t=start+fraction*(end-start),nodes=j.nodes.map(n=>({...n}));for(const tr of tracks){nodes[tr.node][tr.path]=sampleTrack(tr.times,tr.values,tr.components,tr.mode,t,tr.path==="rotation");}return {nodes,world:worldMatrices(nodes)};}};
+  }
+  const landmarks=["Hips","LeftFoot","RightFoot","LeftToeBase","RightToeBase","LeftHand","RightHand","Head"].map(name=>{
+    const index=j.nodes.findIndex(n=>n.name==="mixamorig:"+name);if(index<0)throw Error("Missing landmark "+name);return {name,index};
+  });
+  const point=(world,index)=>Array.from(world[index].slice(12,15));
+  const round=n=>Number(n.toFixed(6));
+  const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+  const angle=(a,b)=>2*Math.acos(Math.min(1,Math.abs(qnorm(a).reduce((s,v,i)=>s+v*qnorm(b)[i],0))))*180/Math.PI;
+  return {vertices:pos.length/3,rest:evaluate(rest),sample(clip,fractions){
+    const p=prepare(clip);return {clip,mode:p.mode,frames:fractions.map(fraction=>({fraction,...evaluate(p.pose(fraction).world)}))};
+  },motion(clip,fractions){
+    const p=prepare(clip);
+    let first,last,previous,largestJointStep={degrees:0,joint:null,fraction:0};
+    const toeTravel={LeftToeBase:0,RightToeBase:0};
+    const frames=fractions.map(fraction=>{
+      const pose=p.pose(fraction);
+      const points=Object.fromEntries(landmarks.map(({name,index})=>[name,point(pose.world,index)]));
+      if(!first)first={pose,points};last={pose,points};
+      if(previous){
+        for(const node of skin.joints){
+          const degrees=angle(previous.pose.nodes[node].rotation??[0,0,0,1],pose.nodes[node].rotation??[0,0,0,1]);
+          if(degrees>largestJointStep.degrees)largestJointStep={degrees,joint:j.nodes[node].name,fraction};
+        }
+        // Toe landmark travel while both sampled positions are near the floor.
+        // This is a review hint, not a foot-contact solver or proof of sliding.
+        for(const name of Object.keys(toeTravel)){
+          const a=previous.points[name],b=points[name],index=landmarks.find(x=>x.name===name).index;
+          const threshold=point(rest,index)[1]+.02;
+          if(a[1]<=threshold&&b[1]<=threshold)toeTravel[name]+=Math.hypot(b[0]-a[0],b[2]-a[2]);
+        }
+      }
+      previous={pose,points};
+      return {fraction,...evaluate(pose.world),landmarks:Object.fromEntries(Object.entries(points).map(([name,v])=>[name,v.map(round)]))};
+    });
+    let seam={degrees:0,joint:null};
+    for(const node of skin.joints){
+      const degrees=angle(first.pose.nodes[node].rotation??[0,0,0,1],last.pose.nodes[node].rotation??[0,0,0,1]);
+      if(degrees>seam.degrees)seam={degrees,joint:j.nodes[node].name};
+    }
+    const heights=frames.map(x=>x.min[1]);
+    return {clip,mode:p.mode,frames,minMeshY:Math.min(...heights),maxMeshY:Math.max(...heights),
+      endpointLandmarkDistance:Object.fromEntries(landmarks.map(({name})=>[name,round(distance(first.points[name],last.points[name]))])),
+      sampledJointStep:{...largestJointStep,degrees:round(largestJointStep.degrees)},
+      endpointJointRotation:{...seam,degrees:round(seam.degrees)},
+      nearFloorToeTravel:Object.fromEntries(Object.entries(toeTravel).map(([name,v])=>[name,round(v)]))};
   }};
 }
 
@@ -85,6 +131,9 @@ function runProbe(glbs,audit,encode,decode){
   return report;
 }
 
+export {makeSkinProbe};
+
+if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
 const root=resolve(import.meta.dirname,"../..");
 const audit=JSON.parse(readFileSync(resolve(root,"assets/tripo/hq-heroes.audit.json"),"utf8"));
 const encode=s=>new TextEncoder().encode(s),decode=b=>new TextDecoder("utf-8",{fatal:true}).decode(b);
@@ -99,3 +148,5 @@ function compare(a,b,path="report"){
 }
 compare(actual,expected);
 console.log("HQ CPU skinning probe passed: "+actual.reduce((n,x)=>n+x.vertexPoseSamples,0)+" vertex/pose samples");
+
+}
