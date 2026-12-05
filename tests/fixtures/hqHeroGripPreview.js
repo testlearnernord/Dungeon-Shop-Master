@@ -2,12 +2,13 @@
 import {Color3,MeshBuilder,Quaternion,StandardMaterial,TransformNode,Vector3} from "@babylonjs/core";
 import {HqHeroSockets,hqTwoHandSpearFrame} from "../../src/game/hqHeroSockets.ts";
 
-export function createGripPreview(scene,skeleton,label){
+export function createGripPreview(scene,skeleton,label,worldScale=1){
+  if(!Number.isFinite(worldScale)||worldScale<=0)throw Error("Invalid grip preview scale");
   const roots=new Map(),sockets=new HqHeroSockets(skeleton);
   const material=(name,color)=>{const m=new StandardMaterial(label+name,scene);m.diffuseColor=Color3.FromHexString(color);return m;};
   const steel=material("-proxy-steel","#b3c5ce"),wood=material("-proxy-wood","#8d5e36"),gold=material("-proxy-gold","#d5ae6a"),orb=material("-proxy-orb","#7089d7");
   const addRoot=(name,side)=>{
-    const root=new TransformNode(label+"-proxy-"+name,scene);root.rotationQuaternion=Quaternion.Identity();
+    const root=new TransformNode(label+"-proxy-"+name,scene);root.rotationQuaternion=Quaternion.Identity();root.scaling.setAll(worldScale);
     root.setEnabled(false);roots.set(name,{root,side});return root;
   };
   const part=(root,mesh,material,x,y,z)=>{mesh.parent=root;mesh.position.set(x,y,z);mesh.material=material;mesh.isPickable=false;return mesh;};
@@ -54,11 +55,16 @@ export function createGripPreview(scene,skeleton,label){
       if(frame&&right&&left){
         const delta=left.center.subtract(frame.center),along=Vector3.Dot(delta,frame.axis);
         spearFit={handSeparation:delta.length(),leftAxisDistance:delta.subtract(frame.axis.scale(along)).length(),
-          leftAlongShaft:along,leftWithinShaft:along>=-.255&&along<=.495,
+          leftAlongShaft:along,leftWithinShaft:along>=-.255*worldScale&&along<=.495*worldScale,
           rightPalmAxisAlignment:Math.abs(Vector3.Dot(frame.axis,right.axis)),leftPalmAxisAlignment:Math.abs(Vector3.Dot(frame.axis,left.axis))};
       }
       return {name,side,enabled:root.isEnabled(),position:root.position.asArray(),rotation:root.rotationQuaternion.asArray(),gripError:frame?Vector3.Distance(root.position,frame.center):null,spearFit};
     });
   }
-  return {select,update,snapshot};
+  function dispose(){
+    for(const {root} of roots.values())root.dispose();
+    roots.clear();
+    for(const m of [steel,wood,gold,orb])m.dispose();
+  }
+  return {select,update,snapshot,dispose};
 }
