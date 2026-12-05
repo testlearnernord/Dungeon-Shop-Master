@@ -46,7 +46,7 @@
       "decision": "UNREVIEWED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Dive preset, not confirmed evasive roll. Front/side midpoint is airborne with extended limbs; endpoint standing/crouched like start. Prefer review for a genuine throw/landing cue only if compatible; not a new mechanic."
     },
     {
       "id": "female-005",
@@ -55,7 +55,7 @@
       "decision": "UNREVIEWED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Priority spear candidate; minima -0.016931 female / -0.005316 male, better than male-063. Actual right-hand grip proxy at 75% does not align with extended left hand. Need compare two-hand socket geometry versus source motion; no artistic acceptance."
     },
     {
       "id": "female-006",
@@ -329,12 +329,12 @@
     },
     {
       "id": "female-036",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "REPAIR REQUIRED",
+      "male": "REPAIR REQUIRED",
+      "decision": "REPAIR REQUIRED",
+      "action": "combat.death",
       "replacement": "",
-      "note": ""
+      "note": "Full-library run 47468232895: mesh minimum Y -0.080198 female / -0.078593 male; left-hand adjacent sampled rotation 176.071 degrees on both. Front/side contact sheets show clipping of the prone body. Prefer reviewing female-042 before investing in this variant; no full-motion verdict."
     },
     {
       "id": "female-037",
@@ -388,7 +388,7 @@
       "decision": "UNREVIEWED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Priority death candidate (not accepted). Run 47468232895: sampled mesh minima +0.001939 female / -0.001791 male; front and side captures end prone on both bodies. Compare complete motion including ~75.76 degree sampled right-hand change near 2/3 duration and corpse alignment before acceptance."
     },
     {
       "id": "female-043",
@@ -572,12 +572,12 @@
     },
     {
       "id": "female-063",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "REPAIR REQUIRED",
+      "male": "REPAIR REQUIRED",
+      "decision": "REPAIR REQUIRED",
+      "action": "combat.defend.roll",
       "replacement": "",
-      "note": ""
+      "note": "Preferred roll repair candidate: run 47468232895 mesh minima -0.066170 female / -0.064856 male, versus male-006 at -0.089300 / -0.095138. Sampled front/side poses show evasive motion ending crouched. Test a bounded vertical-only presentation correction; full motion and recovery blend still require review."
     },
     {
       "id": "female-064",
@@ -644,12 +644,12 @@
     },
     {
       "id": "male-006",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "REPAIR REQUIRED",
+      "male": "REPAIR REQUIRED",
+      "decision": "REPAIR REQUIRED",
+      "action": "combat.defend.roll",
       "replacement": "",
-      "note": ""
+      "note": "Run 47468232895: mesh minima -0.089300 female / -0.095138 male. Static comparison shows grounded tuck/recovery; deeper clipping than female-063, which is the preferred repair candidate. No automatic duplicate or rejection."
     },
     {
       "id": "male-007",
@@ -721,7 +721,7 @@
       "decision": "UNREVIEWED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Exclude from provisional combat.death shortlist: final captured pose is standing on both bodies (final mesh maxima Y 0.968049 / 0.925225; near-identical endpoint joint rotations). A possible non-death action remains unreviewed, so no global rejection."
     },
     {
       "id": "male-015",
@@ -811,7 +811,7 @@
       "decision": "UNREVIEWED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Dive variant, not confirmed evasive roll; analogous airborne midpoint to female-004, minima -0.035525 female / -0.013293 male. Prefer female-004 if reviewing this preset. Not a confirmed duplicate."
     },
     {
       "id": "male-025",
@@ -820,7 +820,7 @@
       "decision": "REPAIR REQUIRED",
       "action": "combat.death",
       "replacement": "",
-      "note": "Technical finding: final sampled mesh minimum Y=-0.120710 (female retargeted) and -0.117786 (male native) relative to ground Y=0, confirmed visible clipping in the #497 review overlay screenshot. Compare other death candidates before repair or selection. No artistic acceptance. Evidence: #489, Actions run 47465921146."
+      "note": "Technical finding: final sampled mesh minimum Y=-0.120710 (female retargeted) and -0.117786 (male native) relative to ground Y=0, confirmed visible clipping in the #497 review overlay screenshot. Compare other death candidates before repair or selection. No artistic acceptance. Evidence: #489, Actions run 47465921146. Full-library run 47468232895 confirmed deeper minima -0.126457 / -0.120471 and a 176.07-degree sampled left-hand change; prefer female-042 for motion review."
     },
     {
       "id": "male-026",
@@ -838,7 +838,7 @@
       "decision": "UNREVIEWED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Alternative fall/throw candidate: sampled minima -0.012202 female / -0.007841 male; final pose is on the side, final minimum Y +0.0231 / +0.0253 approximately. More suitable for throw/landing review than primary death; not approved."
     },
     {
       "id": "male-028",
@@ -955,7 +955,7 @@
       "decision": "UNREVIEWED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Alternative death candidate; same named preset as female-042, similar captured poses, but minima -0.015130 female / -0.017934 male. Prefer female-042 for next motion review. Similarity does not establish duplicate."
     },
     {
       "id": "male-041",
@@ -1162,7 +1162,7 @@
       "decision": "UNREVIEWED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Alternative spear candidate; near-identical sampled posture to female-005, minima -0.032771 female / -0.019869 male. Prefer female-005 for grip review. No duplicate claim."
     },
     {
       "id": "male-064",
