@@ -129,7 +129,7 @@ async function play(id) {
     require(peerDelta<1e-5,r.peer.name+": changed while peer played "+id);
     r.g.goToFrame(r.g.from+(r.g.to-r.g.from)*.65);
     scene.render();
-    records.push({body:r.moving.body,clip:id,mode:id.startsWith(r.moving.body+"-")?"native":"retargeted",poseDelta,frameDelta,playbackDelta,peerDelta});
+    records.push({body:r.moving.body,clip:id,mode:id.startsWith(r.moving.body+"-")?"native":"retargeted",poseDelta:r.poseDelta,frameDelta,playbackDelta,peerDelta});
   }
   return records;
 }
