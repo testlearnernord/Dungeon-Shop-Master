@@ -25,7 +25,8 @@ try{
   execFileSync(process.execPath,[join(root,"tools/asset_generation/consolidate_tripo_ghoul.mjs"),"public/assets/models/dungeon-ghoul-tripo.glb"],{cwd:root,stdio:"inherit",timeout:120_000});
   execFileSync(process.execPath,[join(root,"tools/asset_generation/copy_tripo_tettel.mjs"),"public/assets/models/tettel-tripo.glb"],{cwd:root,stdio:"inherit",timeout:120_000});
   const config={root,base,plugins:[hqPreviewAssetsPlugin(stage)],cacheDir:join(output,"cache"),
-    define:{"import.meta.env.VITE_HQ_SHOP_PREVIEW":JSON.stringify("1")}};
+    define:{"import.meta.env.VITE_HQ_SHOP_PREVIEW":JSON.stringify("1"),
+      ...(mode==="--verify"?{"import.meta.env.VITE_E2E":JSON.stringify("1")}:{})}};
   if(mode==="--dev"){
     server=await createServer({...config,server:{host:"127.0.0.1",port:5179,strictPort:true}});
     await server.listen();
@@ -76,11 +77,13 @@ try{
     await page.screenshot({path:join(output,"deployment.png")});
     report.disposal=await page.evaluate(()=>window.hqProbe.dispose());
     await page.close();
+    // E2E verification defaults to direct boot. Explicitly exercise the
+    // real title screen in every fresh campaign, including the paused map.
     // Fresh Playwright storage: actual title-screen selection and live game,
     // no fabricated hero or direct economic/traffic state mutation.
     const game=await browser.newPage({viewport:{width:1280,height:720}});
     game.on("pageerror",error=>errors.push(String(error)));
-    await game.goto(origin+base,{waitUntil:"load",timeout:120_000});
+    await game.goto(origin+base+"?e2e-main-menu",{waitUntil:"load",timeout:120_000});
     await game.locator("#new-game").click({timeout:60_000});
     await game.waitForFunction(()=>document.body.dataset.hqShopPreview==="ready",{},{timeout:90_000});
     await game.waitForFunction(()=>window.__hqShopPreviewSnapshot?.().some(n=>n.visual?.visible&&!n.visual.legacyVisible),{},{timeout:90_000});
@@ -131,10 +134,79 @@ try{
     if(disposedCombat.length)throw Error("Combat Lab actors leaked on close");
     report.combatLab=combatChecks;
     await game.close();
+    // Fresh paused campaign: only the existing E2E clock hook advances the
+    // real scheduler; the viewer itself must leave that tick unchanged.
+    // These hooks are compiled into --verify only, not the playable server.
+    const liveMap=await browser.newPage({viewport:{width:1280,height:720}});
+    liveMap.on("pageerror",error=>errors.push(String(error)));
+    await liveMap.goto(origin+base+"?e2e-main-menu&e2e-pause-world",{waitUntil:"load",timeout:120_000});
+    await liveMap.locator("#new-game").click({timeout:60_000});
+    await liveMap.waitForFunction(()=>typeof window.__hqDungeonPreviewSnapshot==="function"&&typeof window.__shopTestAdvanceDungeonTick==="function",{},{timeout:90000});
+    await liveMap.evaluate(()=>window.__shopTestPauseWorld(true));
+    await liveMap.evaluate(()=>window.__shopTestAdvanceDungeonTick());
+    await liveMap.locator("#open-dungeon").click();
+    await liveMap.locator("#dungeon-floor-controls").waitFor({state:"visible"});
+    const read=()=>liveMap.evaluate(()=>window.__hqDungeonPreviewSnapshot());
+    let chosen=null,chosenFloor=null;
+    for(let step=0;step<3&&!chosen;step++){
+      for(const floor of [1,2,3,4]){
+        await liveMap.locator('#dungeon-floor-controls button[data-floor="'+floor+'"]').click();
+        const snapshot=await read();
+        if(snapshot.detail?.count!==0||snapshot.mapResources.activeHqAnchors!==0)
+          throw Error("Neutral floor unexpectedly allocated HQ detail");
+        if(snapshot.candidates.length){chosen=snapshot.candidates[0];chosenFloor=floor;break;}
+      }
+      if(!chosen&&step<2)await liveMap.evaluate(()=>window.__shopTestAdvanceDungeonTick());
+    }
+    if(!chosen)throw Error("No eligible LIVE explorer in initial bounded campaign");
+    const baseline=await read();
+    report.liveDungeon={chosen,floor:chosenFloor,baseline,cycles:[]};
+    // RAF cadence is a software-renderer diagnostic, not hardware FPS.
+    const cadence=()=>liveMap.evaluate(()=>new Promise(resolve=>{
+      const samples=[];let prior=performance.now();
+      const sample=now=>{samples.push(now-prior);prior=now;
+        if(samples.length<12)requestAnimationFrame(sample);
+        else{const sorted=samples.slice(1).sort((a,b)=>a-b);
+          resolve({samples:sorted.length,medianMs:sorted[Math.floor(sorted.length/2)],maxMs:sorted.at(-1)});}};
+      requestAnimationFrame(sample);
+    }));
+    report.liveDungeon.neutralCadence=await cadence();
+    for(let i=0;i<2;i++){
+      await liveMap.locator('#dungeon-hero-strip button[data-hero-id="'+chosen.id+'"]').click();
+      await liveMap.waitForFunction(id=>{
+        const s=window.__hqDungeonPreviewSnapshot?.();
+        return s?.detail?.selected===id&&s.detail.status==="ready"&&s.detail.visible&&!s.detail.legacyVisible;
+      },chosen.id,{timeout:90000});
+      const selected=await read();
+      if(selected.detail.count!==1||selected.mapResources.activeHqAnchors!==1||selected.worldTick!==baseline.worldTick)
+        throw Error("Selected LIVE detail violated resource/clock boundary");
+      if(i===0){
+        report.liveDungeon.selectedCadence=await cadence();
+        await liveMap.screenshot({path:join(output,"hq-live-dungeon.png")});
+      }
+      await liveMap.locator("#dungeon-whole-floor").click();
+      const neutral=await read();
+      if(neutral.detail.count!==0||neutral.mapResources.activeHqAnchors!==0||neutral.worldTick!==baseline.worldTick)
+        throw Error("Deselect failed to release active HQ rig");
+      report.liveDungeon.cycles.push({selected,neutral});
+    }
+    const [warm,repeat]=report.liveDungeon.cycles.map(c=>c.neutral.mapResources);
+    for(const key of ["meshes","skeletons","transforms","groups"])
+      if(repeat[key]>warm[key])throw Error("Repeated LIVE selection leaked "+key);
+    await liveMap.locator('#dungeon-floor-controls button[data-floor="'+(chosenFloor===1?2:1)+'"]').click();
+    const switched=await read();
+    if(switched.detail.count!==0||switched.mapResources.activeHqAnchors!==0||switched.worldTick!==baseline.worldTick)
+      throw Error("Floor switch retained selected HQ detail");
+    await liveMap.locator("#close-dungeon").click();
+    const closed=await read();
+    if(closed.active||closed.mapResources!==null||closed.detail!==null||closed.worldTick!==baseline.worldTick)
+      throw Error("Closing LIVE viewer did not release its scene");
+    report.liveDungeon.switched=switched;report.liveDungeon.closed=closed;
+    await liveMap.close();
     const fallback=await browser.newPage({viewport:{width:1280,height:720}});
     fallback.on("pageerror",error=>errors.push(String(error)));
     await fallback.route("**/"+HQ_PREVIEW_MANIFEST,route=>route.fulfill({status:503,body:"Intentional preview test failure"}));
-    await fallback.goto(origin+base,{waitUntil:"load",timeout:120_000});
+    await fallback.goto(origin+base+"?e2e-main-menu",{waitUntil:"load",timeout:120_000});
     await fallback.locator("#new-game").click({timeout:60_000});
     await fallback.waitForFunction(()=>document.body.dataset.hqShopPreview==="fallback"&&window.__hqShopPreviewSnapshot?.().length>0,{},{timeout:90_000});
     const fallbackVisitors=await fallback.evaluate(()=>window.__hqShopPreviewSnapshot());
