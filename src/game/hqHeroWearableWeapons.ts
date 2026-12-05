@@ -6,7 +6,7 @@ import {loadAssetContainerAsync} from "@babylonjs/core/Loading/sceneLoader";
 import "@babylonjs/loaders/glTF/2.0";
 import type {AdventurerRole} from "./adventurers.ts";
 import type {HqHeroActor} from "./hqHeroSceneAssets.ts";
-import {HqHeroSockets,hqGearAttachments,type HqGearPart} from "./hqHeroSockets.ts";
+import {HqHeroSockets,hqGearAttachments} from "./hqHeroSockets.ts";
 
 const PARTS=["sword","shield","spear","staff"] as const;
 type WeaponPart=typeof PARTS[number];
@@ -101,7 +101,9 @@ export class HqHeroWearableWeapons{
       root.setEnabled(false);
       const entries=template.instantiateModelsToScene(n=>root.name+":"+n,false,{doNotInstantiate:true});
       for(const node of entries.rootNodes)node.parent=root;
-      for(const mesh of root.getChildMeshes()){mesh.isPickable=false;mesh.checkCollisions=false;}
+      const meshes=root.getChildMeshes();
+      if(!meshes.some(mesh=>mesh.getTotalVertices()>0)){entries.dispose();root.dispose();throw Error("Empty wearable geometry "+id);}
+      for(const mesh of meshes){mesh.isPickable=false;mesh.checkCollisions=false;}
       this.visible.set(id,{root,entries});
     }
     this.update();
