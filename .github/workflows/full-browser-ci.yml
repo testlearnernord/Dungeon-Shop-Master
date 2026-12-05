@@ -12,6 +12,7 @@ on:
           - dungeon
           - soundtrack
           - hq-hero
+          - hq-hero-motion
           - unit
           - browser
           - full
@@ -38,11 +39,11 @@ jobs:
         run: npm run test:unit:dungeon
       - if: inputs.suite == 'unit' || inputs.suite == 'full'
         run: npm run test:unit
-      - if: inputs.suite == 'hq-hero'
+      - if: inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion'
         run: node --experimental-strip-types --test tests/unit/hqHeroSourceAudit.test.ts
-      - if: inputs.suite == 'hq-hero'
+      - if: inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion'
         run: npx playwright install --with-deps chromium
-      - if: inputs.suite == 'hq-hero'
+      - if: inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion'
         timeout-minutes: 10
         env:
           TMPDIR: ${{ runner.temp }}
@@ -52,8 +53,18 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }}
         run: node tools/asset_generation/probe_hq_hero_curation.mjs
+      - if: inputs.suite == 'hq-hero-motion'
+        timeout-minutes: 20
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: node tools/asset_generation/probe_hq_hero_motion.mjs
+      - if: inputs.suite == 'hq-hero-motion'
+        timeout-minutes: 20
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: node tools/asset_generation/probe_hq_hero_curation.mjs --capture-all
       - name: Upload HQ hero playback evidence
-        if: always() && inputs.suite == 'hq-hero'
+        if: always() && (inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: hq-hero-playback-${{ github.run_id }}
@@ -62,6 +73,8 @@ jobs:
             ${{ runner.temp }}/dsm-hq-babylon-*/*.png
             ${{ runner.temp }}/dsm-hq-curation-*/report.json
             ${{ runner.temp }}/dsm-hq-curation-*/*.png
+            ${{ runner.temp }}/dsm-hq-motion-*/motion-report.json
+            ${{ runner.temp }}/dsm-hq-motion-*/motion-summary.json
           if-no-files-found: warn
           retention-days: 7
       # Advisory static reachability audit only during an explicit full regression.
@@ -74,7 +87,7 @@ jobs:
       - if: inputs.suite == 'browser' || inputs.suite == 'full'
         run: xvfb-run -a npm test
       - name: Upload browser failure diagnostics
-        if: failure() && inputs.suite != 'hq-hero'
+        if: failure() && inputs.suite != 'hq-hero' && inputs.suite != 'hq-hero-motion'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-full-failure-${{ github.run_id }}
