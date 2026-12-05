@@ -21,9 +21,9 @@ Draft decisions are per-source, include separate female and male judgments, over
 
 ## Validation and open work
 
-The manual `hq-hero` scope of Full browser regression additionally runs `probe_hq_hero_curation.mjs`, which is intended to exercise initialization, search, scrub/play, camera, overlays, rejected invalid acceptance, draft saving/export and persistence. It is not part of the required CI and has not yet been executed at this checkpoint. Review JSON and diagnostic PNGs are uploaded by the manual scope. Run locally after installing Chromium or dispatch against `hq-heroes/489-animation-curation`.
+The manual `hq-hero` scope of Full browser regression additionally runs `probe_hq_hero_curation.mjs`, which is intended to exercise initialization, search, scrub/play, camera, overlays, rejected invalid acceptance, draft saving/export and persistence. It is not part of the required CI; the initial implementation passed in PR #497. Review JSON and diagnostic PNGs are uploaded by the manual scope. Run locally after installing Chromium or dispatch against the current review branch.
 
-The checked-in project draft now contains one evidenced technical `REPAIR REQUIRED` disposition (`male-025`, both bodies) and 134 UNREVIEWED sources. No accepted or rejected clip. Fresh review sessions initialize from the project draft; existing browser drafts take precedence, and the explicit Load project draft action requires confirmation before replacing local work. Draft export includes the current 33-action coverage matrix, distinguishing draft acceptance, pending review and missing tentative candidates. This is not a production whitelist. Review native and transferred variants in actual motion; inspect loop seams, feet, wrists and shoulders, root motion, grip and transitions. The male-025 defect is recorded but not repaired; compare alternatives before choosing a repair. Four provisional semantic gaps remain open. No production integration before final visual and semantic acceptance.
+The initial checked-in draft in #498 contained one evidenced technical `REPAIR REQUIRED` disposition (`male-025`, both bodies) and 134 UNREVIEWED sources; see the latest batch below for current dispositions. No accepted or rejected clip. Fresh review sessions initialize from the project draft; existing browser drafts take precedence, and the explicit Load project draft action requires confirmation before replacing local work. Draft export includes the current 33-action coverage matrix, distinguishing draft acceptance, pending review and missing tentative candidates. This is not a production whitelist. Review native and transferred variants in actual motion; inspect loop seams, feet, wrists and shoulders, root motion, grip and transitions. The male-025 defect is recorded but not repaired; compare alternatives before choosing a repair. Four provisional semantic gaps remain open. No production integration before final visual and semantic acceptance.
 
 ### First review UI run
 
@@ -40,7 +40,7 @@ The numerical probe samples 13 normalized times for each of the 270 body/clip pa
 Run the full package against the latest branch:
 
 ```sh
-gh workflow run full-browser-ci.yml --ref hq-heroes/489-motion-review -f suite=hq-hero-motion
+gh workflow run full-browser-ci.yml --ref main -f suite=hq-hero-motion
 ```
 
 Or locally, with dependencies and Chromium installed:
@@ -50,7 +50,7 @@ node tools/asset_generation/probe_hq_hero_motion.mjs
 node tools/asset_generation/probe_hq_hero_curation.mjs --capture-all
 ```
 
-**Current limitation:** the new numerical probe, grip proxies, coverage export and batch capture have not yet executed in a real checkout. Do not report the expected coverage as a result. Download the new evidence, prioritize concrete defects, evaluate actual motion using the workbench, and compare alternatives before recording further dispositions. Full visual motion review, final wearable socket calibration and whitelist remain open.
+**#498 acceptance:** run 47468232895 verified the numerical probe, grip proxies, curation smoke and all 135 static comparison sheets; see the first comparative batch below. Evaluate actual motion using the workbench and compare alternatives before recording final dispositions. Full visual motion review, final wearable socket calibration and whitelist remain open.
 
 ## First comparative curation batch (partial)
 
