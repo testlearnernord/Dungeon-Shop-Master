@@ -4,6 +4,7 @@
 import {readFileSync,readdirSync,statSync} from "node:fs";
 import {resolve,join} from "node:path";
 import {createHash} from "node:crypto";
+import {generateGearModels} from "./build_gear_models.mjs";
 
 export const HQ_PREVIEW_PATH="assets/models/hq-hero-preview/";
 export const HQ_PREVIEW_MANIFEST="hq-heroes.draft-manifest.json";
@@ -27,6 +28,12 @@ export function readHqPreviewAssets(directory){
   }
   if(readdirSync(root).sort().join("|")!==[...files.keys()].sort().join("|"))
     throw Error("Unexpected files in HQ preview staging directory");
+  const weapons=[];
+  for(const [id,model] of generateGearModels({wearable:true})){
+    const sha256=digest(model.bytes),file=id+"-"+sha256.slice(0,16)+".glb";
+    files.set(file,Buffer.from(model.bytes));weapons.push({id,file,sha256,bytes:model.bytes.length});
+  }
+  files.set("hq-gear-preview.json",Buffer.from(JSON.stringify({schema:1,status:"DRAFT_WEARABLE_WEAPONS",weapons},null,2)+"\n"));
   return files;
 }
 
