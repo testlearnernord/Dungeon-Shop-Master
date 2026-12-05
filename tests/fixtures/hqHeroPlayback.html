@@ -305,6 +305,17 @@ async function verifyPresentation(base,library){
     require(requests[0].state.status==="disposed"&&requests[1].state.status==="ready","Peer lifecycle not independent");
   }finally{owner.dispose();}
   require(!scene.transformNodes.some(n=>n.name.startsWith("shared-")),"Shared presentation nodes leaked");
+  const invalidLibrary={...library,assets:{...library.assets,female:{...library.assets.female,clipIds:["female-000"]}}};
+  const failingOwner=new HqHeroPresentationScene(scene,invalidLibrary,urls);
+  try{
+    const failed=failingOwner.create(identity("invalid","Ada Stone","tank",null),"shared-invalid");
+    require((await failed.ready).status==="failed","Invalid asset inventory did not produce explicit failure");
+    failed.dispose();
+  }finally{failingOwner.dispose();}
+  const closingOwner=new HqHeroPresentationScene(scene,library,urls);
+  const pending=closingOwner.create(identity("closing","Ada Stone","tank",null),"shared-closing");
+  closingOwner.dispose();
+  require((await pending.ready).status==="disposed","Owner close resurrected pending actor");
   return records;
 }
 async function initializeDeployed(base){
