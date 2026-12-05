@@ -51,7 +51,7 @@ jobs:
           TMPDIR: ${{ runner.temp }}
         run: node tools/asset_generation/probe_hq_hero_babylon.mjs
       - if: inputs.suite == 'hq-hero-library'
-        run: node --experimental-strip-types --test tests/unit/hqHeroLibrary.test.ts tests/unit/hqHeroPresentation.test.ts tests/unit/hqHeroSockets.test.ts tests/unit/hqHeroPreviewLibrary.test.ts
+        run: node --experimental-strip-types --test tests/unit/hqHeroLibrary.test.ts tests/unit/hqHeroPresentation.test.ts tests/unit/hqHeroSockets.test.ts tests/unit/hqHeroPreviewLibrary.test.ts tests/unit/hqHeroWearableWeapons.test.ts
       - if: inputs.suite == 'hq-hero-library'
         run: npx playwright install --with-deps chromium
       - if: inputs.suite == 'hq-hero-library'
