@@ -9,6 +9,7 @@ import { HqHeroSceneAssets } from "../../src/game/hqHeroSceneAssets.ts";
 import { HqHeroActionCatalog } from "../../src/game/hqHeroActions.ts";
 import { HqHeroAnimationController } from "../../src/game/hqHeroAnimationController.ts";
 import { HqHeroSockets,hqHeroRestCalibration,hqTwoHandSpearFrame } from "../../src/game/hqHeroSockets.ts";
+import { createGripPreview } from "./hqHeroGripPreview.js";
 
 const require = (condition, message) => { if (!condition) throw new Error(message); };
 const difference = (a,b) => {
@@ -111,11 +112,13 @@ function verifyPhysical(entries,ids){
     const controller=new HqHeroAnimationController(actor,catalog),sockets=new HqHeroSockets(actor.skeleton);
     const calibration=hqHeroRestCalibration(actor.body),original=actor.anchor.position.clone();
     const scale=actor.anchor.scaling.clone();
+    const preview=createGripPreview(scene,actor.skeleton,actor.name+"-physical",calibration.scale);
     const vectorFinite=v=>v.asArray().every(Number.isFinite);
     try{
       actor.anchor.scaling.setAll(calibration.scale);
       actor.anchor.position.y+=calibration.groundOffset;
-      let previous=null,maxGripMotion=0,minSeparation=Infinity,maxSeparation=0,minPalmAlignment=1;
+      let previous=null,maxGripMotion=0,minSeparation=Infinity,maxSeparation=0,minPalmAlignment=1,proxySamples=0;
+      const proxies={"hero.idle":"none","hero.walk":"spear","combat.attack.sword_shield":"sword-shield","combat.cast.offensive":"staff","combat.defend.block":"sword-shield"};
       for(const action of ["hero.idle","hero.walk","combat.attack.sword_shield","combat.cast.offensive","combat.defend.block"]){
         for(const fraction of [.15,.5,.85]){
           require(controller.pose(action,fraction).status==="selected","Missing physical sample "+action);
@@ -133,13 +136,18 @@ function verifyPhysical(entries,ids){
             minSeparation=Math.min(minSeparation,distance);maxSeparation=Math.max(maxSeparation,distance);
             minPalmAlignment=Math.min(minPalmAlignment,Math.abs(Vector3.Dot(two.axis,right.axis)),Math.abs(Vector3.Dot(two.axis,left.axis)));
           }
+          preview.select(proxies[action]);preview.update();scene.render();
+          const parts=preview.snapshot();
+          const expected=proxies[action]==="none"?0:proxies[action]==="sword-shield"?2:1;
+          require(parts.length===expected&&parts.every(p=>p.enabled&&p.position.every(Number.isFinite)&&p.rotation.every(Number.isFinite)&&p.gripError<1e-5),"Invalid weapon proxy");
+          proxySamples+=parts.length;
           require(Vector3.Distance(actor.anchor.position,original.add(new Vector3(0,calibration.groundOffset,0)))<1e-6,"Pose moved the authoritative anchor");
         }
       }
       require(maxGripMotion>.01&&Number.isFinite(minSeparation),"Animated grip samples did not move");
-      results.push({body:actor.body,calibration,maxGripMotion,minSeparation,maxSeparation,minPalmAlignment,scope:"Landmark geometry only; not equipped fit or posed ground acceptance"});
+      results.push({body:actor.body,calibration,maxGripMotion,minSeparation,maxSeparation,minPalmAlignment,proxySamples,scope:"Landmark geometry only; not equipped fit or posed ground acceptance"});
     }finally{
-      controller.dispose();actor.anchor.position.copyFrom(original);actor.anchor.scaling.copyFrom(scale);
+      preview.dispose();controller.dispose();actor.anchor.position.copyFrom(original);actor.anchor.scaling.copyFrom(scale);
     }
   }
   return results;
