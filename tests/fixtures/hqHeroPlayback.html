@@ -16,6 +16,8 @@ import { HqHeroPresentationScene } from "../../src/game/hqHeroPresentation.ts";
 import { hqHeroGroundLift } from "../../src/game/hqHeroGroundLift.ts";
 import { HqShopVisualAdapter } from "../../src/game/hqShopVisualAdapter.ts";
 import { createHeroVisual } from "../../src/game/heroVisual.ts";
+import { DungeonReplayScene } from "../../src/game/dungeonReplayScene.ts";
+import { generateExpeditionLayout,dungeonNeighbors } from "../../src/game/dungeonLayout.ts";
 import { getShopStockTemplates,cloneShopStockModel } from "../../src/game/shopStockAssets.ts";
 
 const require = (condition, message) => { if (!condition) throw new Error(message); };
@@ -434,6 +436,66 @@ function closeGarmentReview(){
   camera.alpha=-Math.PI/2;camera.setTarget(new Vector3(0,.48,0));camera.radius=4.6;
   document.querySelector("#label").innerHTML="<span>Female A</span><span>Female B (paused)</span><span>Male A</span><span>Male B (paused)</span>";
 }
+async function verifyDungeonDetail(){
+  const layout=generateExpeditionLayout(17,1),start=layout.entrance,next=dungeonNeighbors(layout,start)[0];
+  require(next,"Missing lawful fixture step");
+  const map=new DungeonReplayScene(scene,camera,layout,[],[],[],null,document.createElement("canvas"),undefined,new Map(),true);
+  const hero=(id,name,role,weapon)=>({id,name,role,level:1,stats:{strength:8,agility:8,intellect:8,maxHealth:60},
+    traits:[],inventory:{bread:0,healing:0},goal:null,plannedAction:null,activity:"exploring",
+    equipment:{weapon,armor:null},...start,health:60,gold:0,visited:[start.z*layout.width+start.x],
+    partyId:null,partyMemberIds:[],inCombat:false,threatAction:"WAITING_FOR_SAFETY"});
+  const female=hero("detail-f","Ada Stone","tank","Iron Sword"),male=hero("detail-m","Gareth Stone","DPS","Forged Spear");
+  const frame={day:1,worldTick:100,floor:1,heroes:[female,male],fights:[],monsters:[],resolved:[]};
+  const anchors=()=>scene.transformNodes.filter(n=>/^dungeon-hq-[0-9]+:anchor$/.test(n.name));
+  const wait=async body=>{
+    const end=performance.now()+45000;
+    while(performance.now()<end){
+      const d=map.inspectHqDetail();
+      if(d.status==="ready"&&d.visible&&d.body===body){scene.render();return d;}
+      if(d.status==="failed"||d.status==="unavailable")throw Error("Dungeon detail failed "+JSON.stringify(d));
+      await new Promise(resolve=>setTimeout(resolve,25));
+    }
+    throw Error("Dungeon detail timeout "+JSON.stringify(map.inspectHqDetail()));
+  };
+  const records=[];
+  try{
+    const original=JSON.stringify(frame);
+    map.showLiveFloor(frame);map.setSelectedFloorHero(null);
+    require(map.inspectHqDetail().count===0&&anchors().length===0,"Neutral overview allocated HQ actor");
+    map.setSelectedFloorHero(female.id);
+    const first=await wait("female");
+    require(first.count===1&&!first.legacyVisible&&anchors().length===1,"Selected floor has duplicate actors");
+    const token=scene.getMeshByName("dungeon-floor-token-"+female.id);
+    require(token?.isEnabled()&&token.isPickable,"Selected ground token lost");
+    require(anchors()[0].getChildMeshes().some(m=>m.isPickable&&m.metadata?.floorHeroId===female.id),"HQ detail lost floor picking");
+    const moved={...female,...next,visited:[...female.visited,next.z*layout.width+next.x]};
+    const moving={...frame,worldTick:150,heroes:[moved,male]};
+    map.showLiveFloor(moving);map.setSelectedFloorHero(female.id);
+    map.advanceLiveFloorPresentation(.1);scene.render();
+    const walk=map.inspectHqDetail();
+    require(walk.action==="hero.walk"&&Vector3.Distance(Vector3.FromArray(first.position),Vector3.FromArray(walk.position))>.01,"HQ detail missed committed movement");
+    const root=scene.getTransformNodeByName("dungeon-floor-"+female.id);
+    require(root&&Vector3.Distance(root.position,Vector3.FromArray(walk.position))<1e-6,"HQ detail changed authoritative map position");
+    map.setSelectedFloorHero(male.id);const second=await wait("male");
+    require(second.count===1&&anchors().length===1&&root.getChildMeshes().some(m=>m.name.endsWith("-torso")&&m.isVisible),"Selection did not restore old body");
+    const looting={...moving,worldTick:200,heroes:[moved,{...male,activity:"looting",lootProgress:.5}]};
+    map.showLiveFloor(looting);map.setSelectedFloorHero(male.id);scene.render();
+    require(map.inspectHqDetail().count===0&&anchors().length===0,"Loot search should retain procedural body");
+    require(scene.getMeshByName("dungeon-floor-"+male.id+"-search-bar")?.isEnabled(),"Loot progress indicator lost");
+    map.setSelectedFloorHero(null);
+    require(map.inspectHqDetail().count===0,"Neutral overview retained active HQ detail");
+    map.showLive({day:1,worldTick:250,heroId:female.id,floor:1,heroes:[female,male],
+      ...start,visited:female.visited,resolved:[],combat:null});
+    const lead=await wait("female");
+    require(lead.count===1&&anchors().length===1,"Live lead detail not bounded");
+    map.setReplay(null);
+    require(map.inspectHqDetail().count===0&&anchors().length===0,"Replay switch leaked HQ actor");
+    require(JSON.stringify(frame)===original,"Viewer mutated committed floor fixture");
+    records.push({female:first,movement:walk,male:second,liveLead:lead,neutralAndLootFallback:true});
+  }finally{map.dispose();}
+  require(anchors().length===0,"Dungeon detail teardown leaked anchors");
+  return records;
+}
 async function initializeDeployed(base){
   const library=await loadHqHeroPreviewLibrary(base);
   const ids=library.assets.female.clipIds;
@@ -443,6 +505,7 @@ async function initializeDeployed(base){
   result.wearables=await verifyWearables(base,library.catalog);
   result.presentation=await verifyPresentation(base,library);
   result.shopBridge=await verifyShopBridge(base,library);
+  result.dungeonDetail=await verifyDungeonDetail();
   result.groundLifts=Object.fromEntries(["female","male"].map(body=>[body,Object.fromEntries(ids.map(id=>[id,hqHeroGroundLift(body,id)]))]));
   return result;
 }
