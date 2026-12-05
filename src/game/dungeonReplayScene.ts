@@ -877,7 +877,7 @@ export class DungeonReplayScene {
     const id=this.selectedFloorHero;
     const hero=this.floorFrame?.heroes.find(h=>h.id===id);
     const model=id?this.floorModels.get(id):undefined;
-    if(!hero||!model||hero.inCombat||hero.activity==="looting"||!model.root.isEnabled()){
+    if(!hero||!model||hero.inCombat||(hero.activity==="looting"||hero.activity==="portal")||!model.root.isEnabled()){
       this.hqDetail.setTarget(null);return;
     }
     this.hqDetail.setTarget({model,identity:{id:hero.id,name:hero.name,role:hero.role,equipment:hero.equipment},
@@ -1031,6 +1031,7 @@ export class DungeonReplayScene {
       encounter:null,frame:null,finished:false,percent:0,
     } satisfies DungeonPlaybackSnapshot;
     this.lastSnapshot=observed;
+    setHeroVisualEquipment(this.hero,lead.equipment);
     this.hero.root.metadata.hp=lead.health;
     // An actual fight gets ONLY the map beacon. All animated combat cast
     // belongs in the separately requested LIVE Group Arena.
@@ -1052,6 +1053,7 @@ export class DungeonReplayScene {
       }
       const model=this.companionHeroes.get(h.id)!;
       model.root.setEnabled(!view.combat);
+      setHeroVisualEquipment(model,h.equipment);
       model.root.metadata.hp=h.health;
     }
     // All party members now share one actual saved travel step and one
