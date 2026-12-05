@@ -52,7 +52,7 @@ try{
   await page.screenshot({path:join(evidence,"review-overlays.png")});
   await page.locator("#skeleton").uncheck();await page.locator("#root").uncheck();
   report.checks.push("Search, selection, synchronized scrub/play, speed, camera presets and overlays");
-  assert(await page.locator("#decision").inputValue()==="REPAIR REQUIRED","Checked-in death defect not loaded");
+  assert(await page.locator("#decision").inputValue()===projectDraft.records.find(x=>x.id==="male-025").decision,"Checked-in death disposition not loaded");
   await page.locator("#search").fill("female-005");
   await page.locator("#list").selectOption("female-005");
   await page.locator("#scrub").fill("0.15");
@@ -83,6 +83,14 @@ try{
   await page.locator("#weapon").selectOption("none");
   assert((await page.evaluate(()=>window.hqReviewCapture.gripSnapshot())).every(a=>a.parts.length===0),"Grip proxy did not clear");
   report.checks.push("Provisional weapon sockets follow animated hands on both bodies");
+  // Choose a real draft record independently of the grip probe so the smoke
+  // remains valid as the shortlist is progressively accepted or rejected.
+  const smokeRecord=projectDraft.records.find(x=>x.decision==="UNREVIEWED")??projectDraft.records[0];
+  const smokeCount=initialCount+(smokeRecord.decision==="UNREVIEWED"?1:0);
+  await page.locator("#search").fill(smokeRecord.id);
+  await page.locator("#list").selectOption(smokeRecord.id);
+  await page.locator("#female").selectOption("UNREVIEWED");
+  await page.locator("#male").selectOption("UNREVIEWED");
   await page.locator("#decision").selectOption("ACCEPTED");
   await page.locator("#save").click();
   assert((await page.locator("#saved").textContent()).includes("Acceptance requires"),"Unvalidated acceptance allowed");
@@ -91,10 +99,10 @@ try{
   await page.locator("#decision").selectOption("REPAIR REQUIRED");
   await page.locator("#note").fill("Smoke fixture only; not a curation verdict");
   await page.locator("#save").click();
-  assert((await page.locator("#status").textContent()).startsWith((initialCount+1)+" / 135"),"Record not saved");
+  assert((await page.locator("#status").textContent()).startsWith(smokeCount+" / 135"),"Record not saved");
   const download=page.waitForEvent("download");await page.locator("#export").click();await (await download).saveAs(join(evidence,"smoke-draft.json"));
-  await page.reload({waitUntil:"load"});await page.waitForFunction(n=>document.querySelector("#status").textContent===n+" / 135 decisions recorded",initialCount+1,{timeout:120_000});
-  await page.locator("#list").selectOption("female-005");
+  await page.reload({waitUntil:"load"});await page.waitForFunction(n=>document.querySelector("#status").textContent===n+" / 135 decisions recorded",smokeCount,{timeout:120_000});
+  await page.locator("#list").selectOption(smokeRecord.id);
   assert(await page.locator("#note").inputValue()==="Smoke fixture only; not a curation verdict","Saved record lost");
   report.checks.push("Validated draft decision, export and reload persistence");
   await page.locator("#search").fill("female-063");await page.locator("#list").selectOption("female-063");
@@ -124,13 +132,21 @@ try{
   }
   report.capturedIds=captureIds;
   if(captureMotion){
-    const specs=[
-      ["female-042","death",{}],
-      ["female-063","roll-original",{}],
-      ["female-063","roll-repair",{repair:true}],
-      ["female-005","spear-right",{weapon:"spear"}],
-      ["female-005","spear-two-hand",{weapon:"spear-two-hand"}],
-    ];
+    // Capture only the explicitly selected, unresolved project candidates.
+    // The smoke fixture's local edits must not change this inventory.
+    const weaponForAction={
+      "combat.attack.melee.unresolved":"sword-shield",
+      "combat.attack.sword_shield":"sword-shield",
+      "combat.defend.parry":"sword-shield",
+      "combat.defend.block":"sword-shield",
+      "combat.attack.spear":"spear-two-hand",
+      "combat.cast.offensive":"staff",
+    };
+    const specs=projectDraft.records
+      .filter(x=>x.decision==="UNREVIEWED"&&x.action)
+      .map(x=>[x.id,x.id,{weapon:weaponForAction[x.action]??"none"}]);
+    report.motionRequested=specs.map(([id,,options])=>({id,...options}));
+    console.log("HQ targeted motion candidates: "+specs.length);
     report.motion=[];
     for(const [id,label,options] of specs){
       const meta=await page.evaluate(({id,options})=>window.hqReviewCapture.prepareMotion(id,options),{id,options});
@@ -147,6 +163,8 @@ try{
         console.log("HQ motion preview: "+label+" "+frames+" frames");
       }finally{rmSync(folder,{recursive:true,force:true});}
     }
+    assert(report.motion.length===specs.length,"Incomplete targeted motion inventory");
+    report.checks.push("Targeted motion frame sequences encoded: "+report.motion.length+" / "+specs.length);
   }
   report.checks.push("Deterministic front/side contact sheets; static samples only");
   await page.screenshot({path:join(evidence,"review-ui.png")});

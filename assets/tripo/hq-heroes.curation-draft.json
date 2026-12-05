@@ -1,331 +1,331 @@
 {
   "schema": 1,
   "sourceCommit": "bf11085470d3c972c3c93c56161c452826d5453e",
-  "scope": "Project draft technical triage; not a production whitelist",
+  "scope": "Owner-authorized preset fast path and bulk production triage; accepted means draft selection, not production whitelist or artistic approval. Prompt-style selected candidates remain unreviewed pending targeted motion. Rejected means excluded from initial production set, not source deletion or necessarily poor quality.",
   "records": [
     {
       "id": "female-000",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "hero.idle",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both fee\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.006/-0.004; 1-degree sampled step and 3-degree endpoint; sampled standing is quiet and balanced."
     },
     {
       "id": "female-001",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "shop.wait",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"wait.001\". Min Y female/male and findings: -0.007/-0.009; endpoint rotation 0 degrees; stable wait preset. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "female-002",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.heal.item",
+      "replacement": "female-034",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid combatant quickly uses an item during combat. Start \". At the three sampled poses hands remain close to the face; the longer drinking gesture has clearer sampled use. Excluded from initial set, not a quality verdict."
     },
     {
       "id": "female-003",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "shop.carry.two_hand",
+      "replacement": "female-016",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"Carry some heave item with both hands while walking towards the\". Sampled wide separated arms while walking are not a convincing small/medium cargo hold. Prefer the compact handling pose; a moving two-hand carry may still be needed."
     },
     {
       "id": "female-004",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "combat.grapple.thrown",
       "replacement": "",
-      "note": "Dive preset, not confirmed evasive roll. Front/side midpoint is airborne with extended limbs; endpoint standing/crouched like start. Prefer review for a genuine throw/landing cue only if compatible; not a new mechanic."
+      "note": "Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"dive.001\". Preset dive: sampled airborne extended limbs, returns upright; compare as surviving throw/landing fallback only, not roll. Prior #499 evidence retained. Previous evidence: Dive preset, not confirmed evasive roll. Front/side midpoint is airborne with extended limbs; endpoint standing/crouched like start. Prefer review for a genuine throw/landing cue only if compatible; not a new mechanic."
     },
     {
       "id": "female-005",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "combat.attack.spear",
       "replacement": "",
-      "note": "Priority spear candidate; minima -0.016931 female / -0.005316 male, better than male-063. Actual right-hand grip proxy at 75% does not align with extended left hand. Need compare two-hand socket geometry versus source motion; no artistic acceptance."
+      "note": "Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy fighter performs one powerful two-handed spe\". Preferred spear. #499 motion frame review: two-hand proxy brings shaft axis through left grip (<0.0001 at sampled phases), but right palm alignment as low as 0.284/0.125 and left 0.496/0.318; grip still needs actual equipped review. Not accepted. Previous evidence: Priority spear candidate; minima -0.016931 female / -0.005316 male, better than male-063. Actual right-hand grip proxy at 75% does not align with extended left hand. Need compare two-hand socket geometry versus source motion; no artistic acceptance."
     },
     {
       "id": "female-006",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "combat.attack.melee.unresolved",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy warrior performs a single quick, controlled \". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.010/-0.005; 31-degree sampled step; sampled guard/arm extension, attack contact not established."
     },
     {
       "id": "female-007",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "shop.carry.one_hand",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Carry some light item in one hand while walking towards the cam\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.015/-0.014; sampled gait with one arm held up. Endpoint rotation 50 degrees: phase-match/crop if looping, fit actual item before acceptance."
     },
     {
       "id": "female-008",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "combat.idle",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Combat-ready idle animation. Stand in place facing forward with\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.009/-0.005; 9-degree sampled step and 5-degree endpoint; sampled hands-up guard; use as unarmed-style stance, not weapon-fit proof."
     },
     {
       "id": "female-009",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"dig.001\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "female-010",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid shop worker places a carried shop item onto a shelf \". Merchant/employee motion rather than an existing hero caller; Tettel and Galvik are outside this epic."
     },
     {
       "id": "female-011",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"complain_01.001\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "female-012",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "combat.idle",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer maintains a cautious combat-ready\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.011/-0.001; 3-degree sampled step, 13-degree endpoint; sampled low wide guard, promising alternative to boxing stance."
     },
     {
       "id": "female-013",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "shop.inspect",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"look_around.001\". Min Y female/male and findings: -0.003/-0.009; endpoint rotation 5 degrees; generic look-around, not precise shelf reach. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "female-014",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "combat.hurt",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"hit_to_head.001\". Min Y female/male and findings: +0.002/-0.002; head-hit preset, endpoint rotation 0 degrees. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "female-015",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "combat.hurt",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"hit_to_body_01.001\". Min Y female/male and findings: -0.006/-0.009; body-hit preset, endpoint rotation 0 degrees. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "female-016",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "shop.carry.two_hand",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid shop worker carries a small to medium shop item in b\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.005; sampled both hands move forward; 4-degree endpoint. Candidate for hold/handling, not proven walking cycle."
     },
     {
       "id": "female-017",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "combat.attack.melee.unresolved",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded medieval fantasy fighter performs one deliberate one\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.013/-0.006; sampled broad swing, 44-degree sampled step; sword/shield intent and grip must be checked before assignment."
     },
     {
       "id": "female-018",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "shop.conversation",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"agree.001\". Min Y female/male and findings: -0.009/-0.010; agreement/nod, endpoint rotation 0 degrees. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "female-019",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"lift_heavy.001\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "female-020",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "hero.walk",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"walk.001\". Min Y female/male and findings: -0.005/-0.008; endpoint rotation 0 degrees; toe travel expected for gait; match stride to committed position. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "female-021",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "combat.hurt",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"hit_to_stomach.001\". Min Y female/male and findings: -0.006/-0.007; stomach-hit preset, endpoint rotation 0 degrees. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "female-022",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"climb.001\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "female-023",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "shop.request.attention",
+      "replacement": "female-026",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid character makes a short, clear attention gesture to \". Sampled across-chest gesture is less clear than the shorter beckon. No need for two near-purpose AI gestures initially."
     },
     {
       "id": "female-024",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "dungeon.party.gesture",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"greet_02.001\". Min Y female/male and findings: -0.005/-0.003; greeting, endpoint rotation 1 degree; visual greeting only. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "female-025",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "combat.hurt",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"hit_to_side.001\". Min Y female/male and findings: -0.006/-0.006; side-hit preset, endpoint rotation 0 degrees. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "female-026",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "shop.request.attention",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid character performs a short beckoning gesture as if c\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.005; sampled one-arm beckoning and return to neutral; 7-degree endpoint."
     },
     {
       "id": "female-027",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.walk",
+      "replacement": "female-020",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer walks forward at a natural, purpo\". Preset walk covers this action; AI alternative has 51-degree endpoint difference and loop-seam flag. No claim of identical motion."
     },
     {
       "id": "female-028",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "shop.pickup",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid shop worker performs a simple, believable pickup mot\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.010/-0.007; sampled crouch/reach and standing recovery, 38-degree sampled step; actual shelf heights still matter."
     },
     {
       "id": "female-029",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"frustrated_02.001\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "female-030",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "hero.idle",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"idle.001\". Min Y female/male and findings: -0.005/-0.005; endpoint rotation 0 degrees; varied longer idle, not necessarily stationary every frame. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "female-031",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.run",
+      "replacement": "female-058",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer runs urgently with athletic, beli\". Preset run covers this action; AI alternative has loop-seam flag and 30-degree endpoint difference."
     },
     {
       "id": "female-032",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"chop.001\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "female-033",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"scared_01.001\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "female-034",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "combat.heal.item",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid combatant quickly drinks a potion during combat. Sta\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.011/-0.005; sampled recognizable drinking gesture and return to guard; presentation only for existing herb use."
     },
     {
       "id": "female-035",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"depressed.001\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "female-036",
@@ -333,242 +333,242 @@
       "male": "REPAIR REQUIRED",
       "decision": "REPAIR REQUIRED",
       "action": "combat.death",
-      "replacement": "",
-      "note": "Full-library run 47468232895: mesh minimum Y -0.080198 female / -0.078593 male; left-hand adjacent sampled rotation 176.071 degrees on both. Front/side contact sheets show clipping of the prone body. Prefer reviewing female-042 before investing in this variant; no full-motion verdict."
+      "replacement": "female-042",
+      "note": "#498 run 47468232895 sampled both bodies (13 poses each); source name \"A wounded medieval fantasy adventurer loses strength after a fa\". Existing confirmed ground/wrist defect; preferred preset avoids it. No reason to spend repair time before other critical actions. Previous evidence: Full-library run 47468232895: mesh minimum Y -0.080198 female / -0.078593 male; left-hand adjacent sampled rotation 176.071 degrees on both. Front/side contact sheets show clipping of the prone body. Prefer reviewing female-042 before investing in this variant; no full-motion verdict."
     },
     {
       "id": "female-037",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "combat.attack.melee.unresolved",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy warrior performs a single quick, control.001\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.014/-0.005; sampled overhead/diagonal swing and recovery, 33-degree sampled step; candidate for weapon-specific mapping."
     },
     {
       "id": "female-038",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "combat.hurt",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"hit_to_body_02.001\". Min Y female/male and findings: -0.003/-0.002; second body-hit preset, endpoint rotation 0 degrees. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "female-039",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "dungeon.chest.open",
       "replacement": "",
-      "note": ""
+      "note": "Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer approaches an imaginary closed tr\". Sampled midpoint shows elevated/open hands with no convincing low chest contact. Verify complete motion or replace with specific low chest lid opening; no invented interaction."
     },
     {
       "id": "female-040",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"sit.001\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "female-041",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "hero.idle",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"standing_relax.001\". Min Y female/male and findings: -0.007/-0.005; endpoint rotation 2 degrees; relaxed standing variation. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "female-042",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "combat.death",
       "replacement": "",
-      "note": "Priority death candidate (not accepted). Run 47468232895: sampled mesh minima +0.001939 female / -0.001791 male; front and side captures end prone on both bodies. Compare complete motion including ~75.76 degree sampled right-hand change near 2/3 duration and corpse alignment before acceptance."
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"defeat_03.001\". Min Y female/male and findings: Full #499 video sampled at 6 fps: stagger, knees and prone finish on both bodies; minima +0.001939/-0.001791 in #498. Right-hand sampled change ~75.76 degrees and 5.54 s duration require cue timing/corpse transition tuning, not another full review of alternatives. Draft selection only; contextual integration checks remain. Previous evidence: Priority death candidate (not accepted). Run 47468232895: sampled mesh minima +0.001939 female / -0.001791 male; front and side captures end prone on both bodies. Compare complete motion including ~75.76 degree sampled right-hand change near 2/3 duration and corpse alignment before acceptance."
     },
     {
       "id": "female-043",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid combatant uses a throwable item during combat. Start\". No committed throwable-item action in the current hero semantic contract."
     },
     {
       "id": "female-044",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "hero.idle",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both.001\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.006/-0.006; 1-degree sampled step/endpoint; sampled relaxed standing variation."
     },
     {
       "id": "female-045",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.idle",
+      "replacement": "female-000",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded medieval fantasy adventurer stands naturally at rest\". Initial idle set already contains quiet sampled and preset variants; this prompt variant has 95-degree sampled joint step, no need to investigate for initial coverage."
     },
     {
       "id": "female-046",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "shop.checkout.paid",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer hands a small imaginary item to a\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.005; sampled hand extension and lowering; 56-degree endpoint is intentional for one-shot; no item or payment event."
     },
     {
       "id": "female-047",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "shop.checkout.wait",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Carry some light item in one hand to pay for it at the cashier.\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.006; sampled hands raised to carry/pay, 13-degree sampled step; use pose/one-shot, not an unverified repeating cycle."
     },
     {
       "id": "female-048",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "dungeon.loot.search",
       "replacement": "",
-      "note": ""
+      "note": "Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer kneels slightly beside an imagina\". Sampled middle pose stands with arm gesture rather than kneeling beside remains; full movement or replacement required. Pickup pose may be a temporary candidate, not equivalent proof."
     },
     {
       "id": "female-049",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "hero.idle",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both.002\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.006; 1-degree sampled step, 2-degree endpoint; sampled standing variation."
     },
     {
       "id": "female-050",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.grapple.thrown",
+      "replacement": "male-027",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"jump_down.001\". Jump-down preset is not clearly the current Troll throw; cross-body ground flag and standing endpoint; prefer targeted fall/dive comparison."
     },
     {
       "id": "female-051",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "combat.cast.offensive",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"cast_a_spell.001\". Min Y female/male and findings: -0.002/-0.001; endpoint rotation 0 degrees; inspected front/side samples show active casting gesture; 103-degree adjacent sample is a triage flag, not proof of discontinuity. Staff grip/contact phase still integration work. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "female-052",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.idle",
+      "replacement": "female-044",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded medieval fantasy adventurer stands naturally at .001\". Sampled standing pose is redundant for initial idle set; 70-degree sampled step versus very quiet selected variants."
     },
     {
       "id": "female-053",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"swim.001\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "female-054",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "dungeon.party.gesture",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer notices a nearby ally, turns the \". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.009/-0.005; sampled hand gesture facing nearby ally; 44-degree sampled step; not a turn-in-place clip."
     },
     {
       "id": "female-055",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.hurt",
+      "replacement": "female-015",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer reacts to a moderate frontal comb\". Sampled frontal reaction is adequately covered by multiple existing hit presets; no extra AI variant needed initially."
     },
     {
       "id": "female-056",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "combat.cast.offensive",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded dark fantasy spellcaster performs one focused offens\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.012/-0.002; sampled fighting stance to outward arm gesture; shorter alternative to cast preset; 82-degree sampled step merits actual motion review."
     },
     {
       "id": "female-057",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"jump.001\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "female-058",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "hero.run",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"run.001\". Min Y female/male and findings: -0.008/-0.003; endpoint rotation 20 degrees; front/side samples show running; loop seam flag retained. Select/trim gait cycle before runtime looping. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "female-059",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"complain_02.001\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "female-060",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy archer performs one controlled ranged attack\". No bow/archer gameplay role in the current semantic contract."
     },
     {
       "id": "female-061",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "combat.defend.parry",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A skilled medieval fantasy fighter executes one fast defensive \". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.022/-0.014; sampled overhead defensive arm with wide stance. Slight ground excursion is a diagnostic flag, not sufficient alone to reject; verify phase and weapon."
     },
     {
       "id": "female-062",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "combat.heal.spell",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy healer performs one calm restorative spell g\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.007/-0.005; sampled symmetric open-handed gesture and neutral endpoints; 36-degree sampled step."
     },
     {
       "id": "female-063",
@@ -577,70 +577,70 @@
       "decision": "REPAIR REQUIRED",
       "action": "combat.defend.roll",
       "replacement": "",
-      "note": "Preferred roll repair candidate: run 47468232895 mesh minima -0.066170 female / -0.064856 male, versus male-006 at -0.089300 / -0.095138. Sampled front/side poses show evasive motion ending crouched. Test a bounded vertical-only presentation correction; full motion and recovery blend still require review."
+      "note": "#498 run 47468232895 sampled both bodies (13 poses each); source name \"A trained medieval fantasy adventurer performs one fast evasive\". #499 121 samples: original minima -0.127341/-0.120523, corrected -0.037341/-0.030523; both fail -0.02 tolerance despite 0.09 lift cap. Sampled video frames confirm improved but insufficient ground contact. Repair or replacement needed. Previous evidence: Preferred roll repair candidate: run 47468232895 mesh minima -0.066170 female / -0.064856 male, versus male-006 at -0.089300 / -0.095138. Sampled front/side poses show evasive motion ending crouched. Test a bounded vertical-only presentation correction; full motion and recovery blend still require review."
     },
     {
       "id": "female-064",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "combat.defend.block",
       "replacement": "",
-      "note": ""
+      "note": "Selected prompt-style candidate for targeted motion review, not accepted yet. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy shield fighter raises the left forearm defen\". Front/side contact sheets at 0/50/100% inspected on both bodies. Min Y female/male and findings: -0.010/-0.005; sampled guard/recovery with forearms raised; shield socket and contact phase require equipped validation."
     },
     {
       "id": "male-000",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "shop.carry.two_hand",
+      "replacement": "female-016",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"Carry some heave item with both hands while walking towards the\". Similar named/action-family alternative; female-016 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-001",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.heal.item",
+      "replacement": "female-034",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid combatant quickly drinks a potion during combat. Sta\". Similar named/action-family alternative; female-034 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-002",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy archer performs one controlled ranged attack\". No bow/archer gameplay role in the current semantic contract."
     },
     {
       "id": "male-003",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.hurt",
+      "replacement": "female-015",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"hit_to_body_01\". Similar named/action-family alternative; female-015 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-004",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.idle",
+      "replacement": "female-008",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"Combat-ready idle animation. Stand in place facing forward with\". Similar named/action-family alternative; female-008 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-005",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"clap\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "male-006",
@@ -648,170 +648,170 @@
       "male": "REPAIR REQUIRED",
       "decision": "REPAIR REQUIRED",
       "action": "combat.defend.roll",
-      "replacement": "",
-      "note": "Run 47468232895: mesh minima -0.089300 female / -0.095138 male. Static comparison shows grounded tuck/recovery; deeper clipping than female-063, which is the preferred repair candidate. No automatic duplicate or rejection."
+      "replacement": "female-063",
+      "note": "#498 run 47468232895 sampled both bodies (13 poses each); source name \"A trained medieval fantasy adventurer performs one fast evasive\". Existing confirmed deep ground penetration; inferior alternative, do not repair both. Previous evidence: Run 47468232895: mesh minima -0.089300 female / -0.095138 male. Static comparison shows grounded tuck/recovery; deeper clipping than female-063, which is the preferred repair candidate. No automatic duplicate or rejection."
     },
     {
       "id": "male-007",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.defend.parry",
+      "replacement": "female-061",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A skilled medieval fantasy fighter executes one fast defensive \". Similar named/action-family alternative; female-061 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-008",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.hurt",
+      "replacement": "female-021",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"hit_to_stomach\". Similar named/action-family alternative; female-021 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-009",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.attack.melee.unresolved",
+      "replacement": "female-017",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded medieval fantasy fighter performs one deliberate one\". Similar named/action-family alternative; female-017 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-010",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "shop.request.attention",
+      "replacement": "female-026",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid character performs a short beckoning gesture as if c\". Similar named/action-family alternative; female-026 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-011",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.walk",
+      "replacement": "female-020",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer walks forward at a natural, purpo\". Similar named/action-family alternative; female-020 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-012",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A hunched fantasy shop worker stands behind an invisible counte\". Merchant/employee motion rather than an existing hero caller; Tettel and Galvik are outside this epic."
     },
     {
       "id": "male-013",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.run",
+      "replacement": "female-058",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer runs urgently with athletic, beli\". Similar named/action-family alternative; female-058 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-014",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": "Exclude from provisional combat.death shortlist: final captured pose is standing on both bodies (final mesh maxima Y 0.968049 / 0.925225; near-identical endpoint joint rotations). A possible non-death action remains unreviewed, so no global rejection."
+      "decision": "REJECTED",
+      "action": "combat.death",
+      "replacement": "female-042",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"defeat_02\". Defeat_02 ends standing; not a death/corpse clip. No distinct current semantic need for this alternate standing defeat. Previous evidence: Exclude from provisional combat.death shortlist: final captured pose is standing on both bodies (final mesh maxima Y 0.968049 / 0.925225; near-identical endpoint joint rotations). A possible non-death action remains unreviewed, so no global rejection."
     },
     {
       "id": "male-015",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"complain_02\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "male-016",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "shop.checkout.wait",
+      "replacement": "female-047",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"Carry some light item in one hand to pay for it at the cashier\". Similar named/action-family alternative; female-047 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-017",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"scared_02\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "male-018",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.idle",
+      "replacement": "female-030",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"idle\". Similar named/action-family alternative; female-030 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-019",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "combat.attack.unarmed",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"front_kick_02\". Min Y female/male and findings: -0.011/-0.010; 53-degree sampled step; front-kick preset; contact timing belongs to motor. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "male-020",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.hurt",
+      "replacement": "female-014",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"hit_to_head\". Similar named/action-family alternative; female-014 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-021",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.turn",
+      "replacement": "female-054",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer notices a nearby ally, turns the \". Similar named/action-family alternative; female-054 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-022",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "shop.conversation",
+      "replacement": "female-024",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"greet_02\". Similar named/action-family alternative; female-024 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-023",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"angry_01\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "male-024",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": "Dive variant, not confirmed evasive roll; analogous airborne midpoint to female-004, minima -0.035525 female / -0.013293 male. Prefer female-004 if reviewing this preset. Not a confirmed duplicate."
+      "decision": "REJECTED",
+      "action": "combat.defend.roll",
+      "replacement": "female-004",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"dive\". Alternative dive has worse cross-body ground clearance; prefer female-source version for targeted throw review, not a proven duplicate. Previous evidence: Dive variant, not confirmed evasive roll; analogous airborne midpoint to female-004, minima -0.035525 female / -0.013293 male. Prefer female-004 if reviewing this preset. Not a confirmed duplicate."
     },
     {
       "id": "male-025",
@@ -819,404 +819,404 @@
       "male": "REPAIR REQUIRED",
       "decision": "REPAIR REQUIRED",
       "action": "combat.death",
-      "replacement": "",
-      "note": "Technical finding: final sampled mesh minimum Y=-0.120710 (female retargeted) and -0.117786 (male native) relative to ground Y=0, confirmed visible clipping in the #497 review overlay screenshot. Compare other death candidates before repair or selection. No artistic acceptance. Evidence: #489, Actions run 47465921146. Full-library run 47468232895 confirmed deeper minima -0.126457 / -0.120471 and a 176.07-degree sampled left-hand change; prefer female-042 for motion review."
+      "replacement": "female-042",
+      "note": "#498 run 47468232895 sampled both bodies (13 poses each); source name \"A wounded medieval fantasy adventurer loses strength after a fa\". Existing confirmed prone clipping; use preferred death preset instead of repairing both. Previous evidence: Technical finding: final sampled mesh minimum Y=-0.120710 (female retargeted) and -0.117786 (male native) relative to ground Y=0, confirmed visible clipping in the #497 review overlay screenshot. Compare other death candidates before repair or selection. No artistic acceptance. Evidence: #489, Actions run 47465921146. Full-library run 47468232895 confirmed deeper minima -0.126457 / -0.120471 and a 176.07-degree sampled left-hand change; prefer female-042 for motion review."
     },
     {
       "id": "male-026",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.attack.melee.unresolved",
+      "replacement": "female-037",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy warrior performs a single quick, controlled \". Similar named/action-family alternative; female-037 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-027",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
       "decision": "UNREVIEWED",
-      "action": "",
+      "action": "combat.grapple.thrown",
       "replacement": "",
-      "note": "Alternative fall/throw candidate: sampled minima -0.012202 female / -0.007841 male; final pose is on the side, final minimum Y +0.0231 / +0.0253 approximately. More suitable for throw/landing review than primary death; not approved."
+      "note": "Targeted review only. #498 run 47468232895 sampled both bodies (13 poses each); source name \"fall\". Preset fall: front/side samples show airborne extension then side/prone landing. Good candidate for impact; final pose and survivor recovery must match real committed cue. No full grapple approval. Previous evidence: Alternative fall/throw candidate: sampled minima -0.012202 female / -0.007841 male; final pose is on the side, final minimum Y +0.0231 / +0.0253 approximately. More suitable for throw/landing review than primary death; not approved."
     },
     {
       "id": "male-028",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid combatant uses a throwable item during combat. Start\". No committed throwable-item action in the current hero semantic contract."
     },
     {
       "id": "male-029",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid shop worker places a carried shop item onto a shelf \". Merchant/employee motion rather than an existing hero caller; Tettel and Galvik are outside this epic."
     },
     {
       "id": "male-030",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"dig\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "male-031",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"sit\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "male-032",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.idle",
+      "replacement": "female-000",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both fee\". Similar named/action-family alternative; female-000 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-033",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"shovel\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "male-034",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.heal.item",
+      "replacement": "female-034",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid combatant quickly uses an item during combat. Start \". Similar named/action-family alternative; female-034 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-035",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"warm_up\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "male-036",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.heal.spell",
+      "replacement": "female-062",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy healer performs one calm restorative spell g\". Similar named/action-family alternative; female-062 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-037",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "shop.conversation",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"greet_04\". Min Y female/male and findings: -0.009/-0.008; endpoint rotation 1 degree; short greeting, 97-degree sampled step is a triage flag. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "male-038",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "dungeon.chest.open",
+      "replacement": "female-039",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer approaches an imaginary closed tr\". Similar named/action-family alternative; female-039 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-039",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.grapple.thrown",
+      "replacement": "male-027",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"jump_down\". Jump-down variant has ground flags on both bodies and no confirmed throw fit; prefer fall/dive shortlist."
     },
     {
       "id": "male-040",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": "Alternative death candidate; same named preset as female-042, similar captured poses, but minima -0.015130 female / -0.017934 male. Prefer female-042 for next motion review. Similarity does not establish duplicate."
+      "decision": "REJECTED",
+      "action": "combat.death",
+      "replacement": "female-042",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"defeat_03\". Same named preset, similar sampled poses but more ground penetration; preferred female-source death selected. Not a proven duplicate. Previous evidence: Alternative death candidate; same named preset as female-042, similar captured poses, but minima -0.015130 female / -0.017934 male. Prefer female-042 for next motion review. Similarity does not establish duplicate."
     },
     {
       "id": "male-041",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"angry_03\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "male-042",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"fire\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "male-043",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.idle",
+      "replacement": "female-012",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer maintains a cautious combat-ready\". Similar named/action-family alternative; female-012 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-044",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.walk",
+      "replacement": "female-020",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"walk\". Similar named/action-family alternative; female-020 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-045",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "dungeon.loot.search",
+      "replacement": "female-048",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer kneels slightly beside an imagina\". Similar named/action-family alternative; female-048 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-046",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"swim\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "male-047",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"climb\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "male-048",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "shop.conversation",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"greet_03\". Min Y female/male and findings: -0.005/-0.007; endpoint rotation 6 degrees; longer greeting variation, not a blocking service timer. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "male-049",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.idle",
+      "replacement": "female-049",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both.001\". Similar named/action-family alternative; female-049 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-050",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "shop.conversation",
+      "replacement": "female-018",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"agree\". Similar named/action-family alternative; female-018 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-051",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.run",
+      "replacement": "female-058",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"run\". Similar named/action-family alternative; female-058 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-052",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.idle",
+      "replacement": "female-044",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"Neutral idle animation. Stand in place facing forward. Both.002\". Similar named/action-family alternative; female-044 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-053",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"A quirky, hunched fantasy shop assistant performs a short cashi\". Merchant/employee motion rather than an existing hero caller; Tettel and Galvik are outside this epic."
     },
     {
       "id": "male-054",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "shop.carry.one_hand",
+      "replacement": "female-007",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"Carry some light item in one hand while walking towards the cam\". Similar named/action-family alternative; female-007 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-055",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "shop.carry.two_hand",
+      "replacement": "female-016",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid shop worker carries a small to medium shop item in b\". Similar named/action-family alternative; female-016 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-056",
-      "female": "UNREVIEWED",
-      "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
+      "female": "ACCEPTED",
+      "male": "ACCEPTED",
+      "decision": "ACCEPTED",
+      "action": "shop.conversation",
       "replacement": "",
-      "note": ""
+      "note": "Owner-authorized preset fast path (preset-style export name, provenance inferred; not individual full-motion artistic approval). #498 run 47468232895 sampled both bodies (13 poses each); source name \"greet_01\". Min Y female/male and findings: -0.009/-0.005; endpoint rotation 19 degrees; alternate greeting, 79-degree sampled step is a triage flag. Draft selection only; contextual integration checks remain."
     },
     {
       "id": "male-057",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.hurt",
+      "replacement": "female-025",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"hit_to_side\". Similar named/action-family alternative; female-025 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-058",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "shop.conversation",
+      "replacement": "female-046",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer hands a small imaginary item to a\". Similar named/action-family alternative; female-046 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-059",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.cast.offensive",
+      "replacement": "female-056",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded dark fantasy spellcaster performs one focused offens\". Similar named/action-family alternative; female-056 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-060",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.defend.block",
+      "replacement": "female-064",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy shield fighter raises the left forearm defen\". Similar named/action-family alternative; female-064 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-061",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.hurt",
+      "replacement": "female-015",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy adventurer reacts to a moderate frontal comb\". Similar named/action-family alternative; female-015 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-062",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.attack.melee.unresolved",
+      "replacement": "female-006",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy warrior performs a single quick, control.001\". Similar named/action-family alternative; female-006 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-063",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": "Alternative spear candidate; near-identical sampled posture to female-005, minima -0.032771 female / -0.019869 male. Prefer female-005 for grip review. No duplicate claim."
+      "decision": "REJECTED",
+      "action": "combat.attack.spear",
+      "replacement": "female-005",
+      "note": "Excluded from first production selection (not global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A medieval fantasy fighter performs one powerful two-handed spe\". Same prompted spear action, worse sampled female-body ground clearance. Prioritize one grip correction, not both; no duplicate claim. Previous evidence: Alternative spear candidate; near-identical sampled posture to female-005, minima -0.032771 female / -0.019869 male. Prefer female-005 for grip review. No duplicate claim."
     },
     {
       "id": "male-064",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.idle",
+      "replacement": "female-000",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded medieval fantasy adventurer stands naturally at rest\". Similar named/action-family alternative; female-000 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-065",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "hero.idle",
+      "replacement": "female-044",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A grounded medieval fantasy adventurer stands naturally at .001\". Similar named/action-family alternative; female-044 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-066",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
+      "decision": "REJECTED",
       "action": "",
       "replacement": "",
-      "note": ""
+      "note": "Excluded from first production selection on scope, not judged artistically. #498 run 47468232895 sampled both bodies (13 poses each); source name \"wave_goodbye_02\". No currently mapped hero semantic action or required caller in the audited catalog; retain source for future needs, not a quality rejection."
     },
     {
       "id": "male-067",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "combat.hurt",
+      "replacement": "female-038",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"hit_to_body_02\". Similar named/action-family alternative; female-038 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-068",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "shop.pickup",
+      "replacement": "female-028",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid shop worker performs a simple, believable pickup mot\". Similar named/action-family alternative; female-028 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     },
     {
       "id": "male-069",
       "female": "UNREVIEWED",
       "male": "UNREVIEWED",
-      "decision": "UNREVIEWED",
-      "action": "",
-      "replacement": "",
-      "note": ""
+      "decision": "REJECTED",
+      "action": "shop.request.attention",
+      "replacement": "female-026",
+      "note": "Excluded from first production selection (not a proven duplicate or global artistic rejection). #498 run 47468232895 sampled both bodies (13 poses each); source name \"A humanoid character makes a short, clear attention gesture to \". Similar named/action-family alternative; female-026 is the selected or targeted cross-body representative. Keep original source; reopen if the selected candidate fails or native-body variation is needed."
     }
   ]
 }
