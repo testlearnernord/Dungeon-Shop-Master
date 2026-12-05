@@ -7,6 +7,7 @@ import {chromium} from "@playwright/test";
 const root=resolve(import.meta.dirname,"../..");
 const evidence=mkdtempSync(join(tmpdir(),"dsm-hq-curation-"));
 const url="http://127.0.0.1:5178/tests/fixtures/hqHeroCuration.html";
+const captureAll=process.argv.includes("--capture-all");
 const child=spawn(process.execPath,[join(root,"tools/asset_generation/serve_hq_hero_curation.mjs")],{cwd:root,stdio:["ignore","pipe","pipe"]});
 let browser,page,serverLog="";
 child.stdout.on("data",chunk=>{serverLog+=chunk;process.stdout.write(chunk);});
@@ -25,8 +26,8 @@ try{
   browser=await chromium.launch({headless:true,args:["--enable-unsafe-swiftshader"]});
   page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
   page.on("pageerror",error=>report.errors.push(String(error)));
-  await page.goto(url,{waitUntil:"load",timeout:120_000});
-  await page.waitForFunction(()=>document.querySelector("#status").textContent==="0 / 135 decisions recorded",{},{timeout:120_000});
+  await page.goto(url+"?capture=1",{waitUntil:"load",timeout:120_000});
+  await page.waitForFunction(()=>document.querySelector("#status").textContent==="1 / 135 decisions recorded",{},{timeout:120_000});
   assert(await page.locator("#list option").count()===135,"Missing source clips");
   report.checks.push("All 135 source clips loaded; both rigs initialized");
   for(const id of ["female-025","male-025"]){
@@ -48,6 +49,23 @@ try{
   await page.screenshot({path:join(evidence,"review-overlays.png")});
   await page.locator("#skeleton").uncheck();await page.locator("#root").uncheck();
   report.checks.push("Search, selection, synchronized scrub/play, speed, camera presets and overlays");
+  assert(await page.locator("#decision").inputValue()==="REPAIR REQUIRED","Checked-in death defect not loaded");
+  await page.locator("#search").fill("female-005");
+  await page.locator("#list").selectOption("female-005");
+  await page.locator("#scrub").fill("0.15");
+  for(const [kind,count] of [["sword-shield",2],["spear",1],["staff",1]]){
+    await page.locator("#weapon").selectOption(kind);
+    const snapshot=()=>page.evaluate(()=>window.hqReviewCapture.gripSnapshot());
+    await page.waitForFunction(count=>window.hqReviewCapture.gripSnapshot().every(a=>a.parts.length===count&&a.parts.every(p=>p.enabled&&p.gripError!==null&&p.gripError<.0001&&p.position.every(Number.isFinite)&&p.rotation.every(Number.isFinite))),count);
+    const first=await snapshot();
+    await page.locator("#scrub").fill("0.75");
+    await page.waitForFunction(first=>window.hqReviewCapture.gripSnapshot().every((a,i)=>a.parts.some((p,k)=>Math.hypot(...p.position.map((v,q)=>v-first[i].parts[k].position[q]))>.0001)&&a.parts.every(p=>p.enabled&&p.gripError!==null&&p.gripError<.0001)),first);
+    await page.screenshot({path:join(evidence,"grip-"+kind+".png")});
+    await page.locator("#scrub").fill("0.15");
+  }
+  await page.locator("#weapon").selectOption("none");
+  assert((await page.evaluate(()=>window.hqReviewCapture.gripSnapshot())).every(a=>a.parts.length===0),"Grip proxy did not clear");
+  report.checks.push("Provisional weapon sockets follow animated hands on both bodies");
   await page.locator("#decision").selectOption("ACCEPTED");
   await page.locator("#save").click();
   assert((await page.locator("#saved").textContent()).includes("Acceptance requires"),"Unvalidated acceptance allowed");
@@ -56,12 +74,23 @@ try{
   await page.locator("#decision").selectOption("REPAIR REQUIRED");
   await page.locator("#note").fill("Smoke fixture only; not a curation verdict");
   await page.locator("#save").click();
-  assert((await page.locator("#status").textContent()).startsWith("1 / 135"),"Record not saved");
+  assert((await page.locator("#status").textContent()).startsWith("2 / 135"),"Record not saved");
   const download=page.waitForEvent("download");await page.locator("#export").click();await (await download).saveAs(join(evidence,"smoke-draft.json"));
-  await page.reload({waitUntil:"load"});await page.waitForFunction(()=>document.querySelector("#status").textContent==="1 / 135 decisions recorded",{},{timeout:120_000});
-  await page.locator("#list").selectOption("male-025");
+  await page.reload({waitUntil:"load"});await page.waitForFunction(()=>document.querySelector("#status").textContent==="2 / 135 decisions recorded",{},{timeout:120_000});
+  await page.locator("#list").selectOption("female-005");
   assert(await page.locator("#note").inputValue()==="Smoke fixture only; not a curation verdict","Saved record lost");
   report.checks.push("Validated draft decision, export and reload persistence");
+  const sheetIds=await page.locator("#list option").evaluateAll(options=>options.map(o=>o.value));
+  assert(sheetIds.length===135,"Incomplete contact-sheet inventory");
+  const captureIds=captureAll?sheetIds:["male-025"];
+  for(const [index,id] of captureIds.entries()){
+    const png=await page.evaluate(id=>window.hqReviewCapture.capture(id),id);
+    assert(png.startsWith("data:image/png;base64,")&&png.length>10000,"Missing rendered contact sheet "+id);
+    writeFileSync(join(evidence,"sheet-"+id+".png"),Buffer.from(png.split(",")[1],"base64"));
+    if((index+1)%15===0)console.log("HQ contact sheets: "+(index+1)+"/"+captureIds.length);
+  }
+  report.capturedIds=captureIds;
+  report.checks.push("Deterministic front/side contact sheets; static samples only");
   await page.screenshot({path:join(evidence,"review-ui.png")});
   assert(report.errors.length===0,"Browser exceptions: "+report.errors.join("; "));
   report.status="passed";
