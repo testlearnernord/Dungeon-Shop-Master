@@ -47,6 +47,7 @@ The three new Reimagined exports have one current tracked runtime copy each. The
 | `public/assets/models/tettel-tripo.glb` | Authored Tettel runtime visual | Predev/prebuild generated exact-byte copy, ignored by Git |
 | `assets/tripo/source/female body 3d model (2).glb` and `assets/tripo/source/muscular male 3d model (1).glb` | HQ hero source archives (65/70 clips); #488 offline audit/candidate generation | Immutable; never copied to Pages or deleted; see [HQ rig audit](HQ_HERO_RIG_AUDIT.md) |
 | `assets/tripo/hq-heroes.audit.json`, `hq-heroes.candidates.json`, `hq-heroes.semantics.json` | Measured source inventory, structural candidate availability and provisional action mapping | Not a curated runtime whitelist; generated candidate GLBs remain outside the repository |
+| `assets/tripo/hq-heroes.curation-draft.json`, `tools/asset_generation/build_hq_hero_library.mjs` | Complete draft selection and compact two-body generator | External staging only; output manifest is DRAFT_NOT_FOR_RUNTIME, no predev/prebuild or public/ integration until #489/#490 acceptance |
 | Other original GLBs in `assets/tripo/source/` | Provenance archives | Preserve until substantive rig/clip audit |
 | Other `public/assets/models/*.glb` | Committed game assets | Preserve; not all are generator outputs |
 
