@@ -78,7 +78,7 @@ gh workflow run full-browser-ci.yml --ref hq-heroes/489-first-curation -f suite=
 
 Owner instruction (2026-12-05): accelerate curation in large batches; known standard Tripo presets do not require individual artistic review by default. Names distinguish 61 preset-style exports and 74 prompt-style exports in the audit; this is a naming inference, not authenticated provider provenance. All 270 body/clip pairs were already numerically sampled in #498. Reused the complete artifact 15910925845 and inspected 30 targeted front/side sheets (both bodies, 0/50/100%) in this batch; did not replay all clips. Draft ACCEPTED now means selection via the owner-authorized preset fast path. For prompt-style clips the shortlist remains UNREVIEWED until targeted motion review; these are not 25 randomly unprocessed records. REJECTED means excluded from the initial production selection (scope or redundant coverage), not necessarily poor quality, no source deletion and no claims of exact duplicates. Body verdicts remain UNREVIEWED for excluded alternatives without individual approval. Keep known repair dispositions. The existing diagnostic thresholds are triage hints, not blanket rejection criteria. Expected motion, such as toe travel on a walk, does not independently block selection.
 
-**Current draft:** 19 ACCEPTED (preset draft), 87 REJECTED (initial-set exclusion), 4 REPAIR REQUIRED, 25 UNREVIEWED (targeted shortlist). This is not a production whitelist. One representative per family where practical; native-body alternatives remain available in the original GLBs if the chosen cross-body version fails. No gameplay, CI trigger, required PR gate or source asset changes. The existing manual motion shortlist now reads the explicitly selected unresolved draft records, rather than recapturing the five historical preview sequences.
+**Historical first bulk draft:** 19 ACCEPTED (preset draft), 87 REJECTED (initial-set exclusion), 4 REPAIR REQUIRED, 25 UNREVIEWED (targeted shortlist). This is not a production whitelist. One representative per family where practical; native-body alternatives remain available in the original GLBs if the chosen cross-body version fails. No gameplay, CI trigger, required PR gate or source asset changes. The existing manual motion shortlist now reads the explicitly selected unresolved draft records, rather than recapturing the five historical preview sequences.
 
 ### Semantic coverage (draft, 33 actions)
 
@@ -122,10 +122,65 @@ Rows with no candidate require a deliberate fallback or new source, not a false 
 
 ### Single targeted batch capture
 
-The existing `hq-hero-curation` manual scope uses the checked-in project draft, not local smoke edits. Its `--motion-shortlist` captures every UNREVIEWED record with a selected action (25 currently), using stable clip IDs as file names, with existing sword/shield proxies for melee/parry/block, two-hand spear proxy for thrust, staff proxy for offensive casting and bare motion for the rest. The report lists requested and actually encoded sequences and checks their counts. It does not regenerate the 135 contact sheets or the five historical previews. The historical #499 artifact remains the evidence for the roll/death/spear experiments. The standard PR gate and 20-minute explicit capture timeout are unchanged. Motion capture is unverified on this branch until its actual run; this is not artistic acceptance. Dispatch once for the retained shortlist:
+The existing `hq-hero-curation` manual scope uses the checked-in project draft, not local smoke edits. Its `--motion-shortlist` captures every UNREVIEWED record with a selected action (25 currently), using stable clip IDs as file names, with existing sword/shield proxies for melee/parry/block, two-hand spear proxy for thrust, staff proxy for offensive casting and bare motion for the rest. The report lists requested and actually encoded sequences and checks their counts. It does not regenerate the 135 contact sheets or the five historical previews. The historical #499 artifact remains the evidence for the roll/death/spear experiments. The standard PR gate and 20-minute explicit capture timeout are unchanged. Manual run [47533309774](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/47533309774) and required CI 47533158145 passed on `009f220aa4f7e7de4d6605b1ec5227345f9e0460`. The archive [15938084259](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/47533309774/artifacts/15938084259) contains 25/25 requested MP4s, 1,771 decoded frames, no browser errors; all frame counts matched the report. Nine evenly spaced frames per video were inspected in both views, not real-time playback. #500 merged as `366229d9fca4c5b54c4f922333b70359f9f1a6f7`. Dispatch once for the retained shortlist:
 
 ```sh
 gh workflow run full-browser-ci.yml --ref hq-heroes/489-bulk-curation -f suite=hq-hero-curation
 ```
 
-Next: inspect the grouped output, prioritize sword/shield, shop carry/checkout/pickup, combat defense and chest/loot cues, then fill genuine gaps. #489 remains open; no production cutover.
+## Final source disposition batch (draft catalog)
+
+All 25 retained candidates have been assigned a reasoned decision from the #500 sequences. All 135 source IDs now have dispositions: **37 ACCEPTED, 93 REJECTED, 5 REPAIR REQUIRED, zero UNREVIEWED**. Accepted = curated body-motion draft, not final equipped artistic approval or production cutover. The 19 initial preset choices used the owner-approved fast path; 18 additional selected candidates were reviewed using actual decoded sequences (9 sampled frames each, both bodies/views). All 25 MP4s are preserved in the linked artifact; original GLBs remain immutable. No exact duplicate claims.
+
+The standard dive female-004 shows a forward somersault and recovery, with much less sampled ground penetration than the failed AI rolls. Select it in place of further repair of female-063 and male-006, but verify crop and blend against actual dodge timing. female-017 is now a selected sword/shield body-motion candidate, not an unresolved label; final sword direction/impact remains open. female-039 and female-048 fail their intended low chest/open and corpse/search semantics. female-005 retains a real thrust but still requires grip repair. The two death and two AI-roll repair records remain preserved even though alternatives are selected.
+
+### Current semantic selection and explicit remaining gaps
+
+| Action | Selected draft IDs | Retained repair defects | Integration gate / proposed temporary fallback |
+| --- | --- | --- | --- |
+| `hero.idle` | female-000, female-030, female-041 | — | Contextual cue/loop and equipment validation in integration. |
+| `hero.walk` | female-020 | — | Contextual cue/loop and equipment validation in integration. |
+| `hero.run` | female-058 | — | Contextual cue/loop and equipment validation in integration. |
+| `hero.turn` | — | — | Use committed heading with neutral/locomotion blend; no root-motion navigation. |
+| `shop.inspect` | female-013 | — | Contextual cue/loop and equipment validation in integration. |
+| `shop.pickup` | female-028 | — | Contextual cue/loop and equipment validation in integration. |
+| `shop.carry.one_hand` | female-007 | — | Contextual cue/loop and equipment validation in integration. |
+| `shop.carry.two_hand` | female-016 | — | Stationary hold only. Moving two-hand cargo needs verified upper-body hold over gait or a dedicated clip; no dropping/phantom cargo. |
+| `shop.wait` | female-001 | — | Contextual cue/loop and equipment validation in integration. |
+| `shop.request.attention` | female-026 | — | Contextual cue/loop and equipment validation in integration. |
+| `shop.conversation` | female-018, male-037, male-048, male-056 | — | Contextual cue/loop and equipment validation in integration. |
+| `shop.checkout.wait` | female-047 | — | Contextual cue/loop and equipment validation in integration. |
+| `shop.checkout.paid` | female-046 | — | Contextual cue/loop and equipment validation in integration. |
+| `dungeon.party.gesture` | female-024, female-054 | — | Contextual cue/loop and equipment validation in integration. |
+| `dungeon.chest.open` | — | — | No accepted clip. If actual caller exists, use a short low reach from female-028 as temporary presentation only, not a fake lid/loot event; dedicated lid-opening clip preferred. |
+| `dungeon.loot.search` | — | — | No accepted clip. Test held crouch/downward reach from female-028 against existing presentRemainsSearch progress, not an actual new search animation; dedicated low search preferred. |
+| `combat.idle` | female-008, female-012 | — | Contextual cue/loop and equipment validation in integration. |
+| `combat.attack.melee.unresolved` | — | — | Retired provisional family; actual sword/shield mapped to female-017. |
+| `combat.attack.spear` | — | female-005 | female-005 retained for grip repair; no approved equipped thrust. Keep this explicit blocker until per-body socket/hand fit is demonstrated or replacement supplied. |
+| `combat.attack.unarmed` | male-019 | — | Contextual cue/loop and equipment validation in integration. |
+| `combat.defend.parry` | female-061 | — | Contextual cue/loop and equipment validation in integration. |
+| `combat.defend.block` | female-064 | — | Contextual cue/loop and equipment validation in integration. |
+| `combat.defend.roll` | female-004 | female-063, male-006 | female-004 dive somersault selected; phase crop, ground and actual dodge-duration match required. |
+| `combat.cast.offensive` | female-051, female-056 | — | Contextual cue/loop and equipment validation in integration. |
+| `combat.heal.spell` | female-062 | — | Contextual cue/loop and equipment validation in integration. |
+| `combat.heal.item` | female-034 | — | Contextual cue/loop and equipment validation in integration. |
+| `combat.hurt` | female-014, female-015, female-021, female-025, female-038 | — | Contextual cue/loop and equipment validation in integration. |
+| `combat.death` | female-042 | female-036, male-025 | Contextual cue/loop and equipment validation in integration. |
+| `combat.grapple.grabbed` | — | — | No authored victim hold. Existing Troll animated left-hand attachment is authoritative; test a held/posed guard while attached, with no autonomous world movement; dedicated victim clip preferred. |
+| `combat.grapple.thrown` | male-027 | — | male-027 impact/landing only. Existing committed flight and holder release remain authoritative; living recovery needs verified blend/get-up. |
+| `combat.attack.sword_shield` | female-017 | — | female-017 forward extension; final equipped socket/strike orientation and contact phase required. |
+| `combat.move.backstep` | — | — | No authored backstep. Test reversed/cropped walk cycle facing the committed target; strip root displacement, never change retreat direction or speed. |
+| `combat.grapple.escape` | — | — | No authored victim escape. Test short defensive recovery/parry only on committed escape cue; dedicated struggle/break-free clip preferred. |
+
+The fallback entries are proposals grounded in existing heading, motor and physical presentation owners; they are not implemented or validated. The selected ID list is a compact **draft whitelist input**, not a runtime asset manifest or authorization to ship missing essential actions. Production whitelist generation and final gate remain open until the spear fit and explicit fallbacks/replacements are accepted and tested. No save, gameplay, source asset or CI changes in this decision batch.
+
+### Targeted replacement requests (if not resolved by verified presentation fallback)
+
+- **Chest open:** stand facing a knee-high chest, hinge at hips and bend knees, both hands reach low to the front edge, lift lid forward/up to chest height, pause, lower hands and recover. Feet planted; never raise arms overhead, never move the root horizontally. 2–3 s.
+- **Corpse search:** crouch/kneel beside a body at floor level; both hands reach down and search with small controlled alternating hand movements, hold low search loop, separate rise/recovery if supported. No standing or chest-level gesture; no root motion.
+- **Troll grabbed:** suspended victim, feet off ground, torso tensed, arms bent struggling near the grip, legs dangling/kicking subtly, stable root and neutral facing, no free translation. Loopable 2–3 s, no falling or escape.
+- **Troll escape:** from suspended victim/struggle pose, pull arms inward and twist away sharply, then separate into guarded recovery. No self-propelled translation or impact; existing holder releases the actor. 1–1.5 s.
+- **Backstep:** combat guard, two controlled backward steps facing forward with feet alternating and knees bent, no turn around or jump; in-place/root compensated, seamless stride cycle.
+- **Spear if attachment calibration fails:** two-handed grip at fixed spacing, dominant hand behind, support hand forward; one straight thrust and controlled recovery without opening/regripping fingers or crossing wrists, stable forward guard, no root motion; approximately 1.5–2 s. Both hands follow a single rigid shaft axis throughout.
+
+#489 remains open for essential action coverage/verified fallbacks and final production whitelist, not for unprocessed source clips. Next focus: resolve the genuinely missing actions and grip at the existing visual owner; avoid another full-library review.
