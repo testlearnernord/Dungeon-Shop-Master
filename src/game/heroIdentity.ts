@@ -184,3 +184,17 @@ export function appearanceForHero(id: string, role: AdventurerRole) {
   };
 }
 
+
+/** Canonical body choice for HQ visuals. The authored name/portrait category
+ * is authoritative, not class, scene, roster order or a loaded image.
+ * Unspecified named identities use a stable ID-only fallback. A missing
+ * historical name is unresolved: callers must retain legacy presentation
+ * until they can recover the same canonical identity, not guess a body. */
+export function hqHeroBodyForIdentity(id:string,name:string|null|undefined):"female"|"male"|null {
+  if(!id.trim()||!name?.trim())return null;
+  const category=portraitGender(heroPortraitIndex(id,name));
+  if(category!=="unspecified")return category;
+  let hash=2166136261;
+  for(let i=0;i<id.length;i++)hash=Math.imul(hash^id.charCodeAt(i),16777619)>>>0;
+  return ((hash^hash>>>16)&1)===0?"female":"male";
+}
