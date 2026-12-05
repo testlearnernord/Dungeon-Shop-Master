@@ -231,7 +231,7 @@ const hqOwner=hqShopPreview
 if(hqShopPreview)document.body.dataset.hqShopPreview=hqOwner?"ready":"fallback";
 const npcVisuals = new NpcVisualSystem(scene,hqOwner);
 if(hqShopPreview){
-  document.title="Dungeon Shop Master · HQ Shop Preview";
+  document.title="Dungeon Shop Master";
   (window as Window & {__hqShopPreviewSnapshot?:()=>unknown}).__hqShopPreviewSnapshot=()=>npcVisuals.inspectHqPreview();
 }
 const employeeVisuals=setupEmployeeVisuals(scene,store);
