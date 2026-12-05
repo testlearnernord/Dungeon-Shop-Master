@@ -16,7 +16,7 @@
 <button id="save">Record decision</button><p id="saved" role="status"></p>
 <div class="line"><button id="export">Export review JSON</button><button id="import">Import review JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div>
 <p id="notice">Review records are local drafts until exported and reviewed. No source clip is implicitly approved.</p></aside>
-<main><header><div class="line"><button id="play">Play</button><button id="reset">Reset</button><label><input type="checkbox" id="loop" checked> Loop</label><label for="speed">Speed</label><select id="speed"><option>.25</option><option>.5</option><option selected>1</option><option>1.5</option><option>2</option></select><button data-camera="front">Front</button><button data-camera="side">Side</button><button data-camera="back">Back</button><label><input type="checkbox" id="ground" checked> Ground</label><label><input type="checkbox" id="skeleton"> Skeleton</label><label><input type="checkbox" id="root"> Root axes</label></div><div id="bodyLabels"><span>Female</span><span>Male</span></div></header>
+<main><header><div class="line"><button id="play">Play</button><button id="reset">Reset</button><label><input type="checkbox" id="loop" checked> Loop</label><label for="speed">Speed</label><select id="speed"><option>.25</option><option>.5</option><option selected>1</option><option>1.5</option><option>2</option></select><button data-camera="front">Front</button><button data-camera="side">Side</button><button data-camera="back">Back</button><label><input type="checkbox" id="ground" checked> Ground</label><label><input type="checkbox" id="skeleton"> Skeleton</label><label><input type="checkbox" id="root"> Root axes</label><label for="weapon">Grip proxy</label><select id="weapon"><option value="none">None</option><option value="sword-shield">Sword &amp; shield</option><option value="spear">Spear</option><option value="staff">Staff</option></select></div><div id="bodyLabels"><span>Female</span><span>Male</span></div></header>
 <canvas id="view"></canvas><footer><div class="line"><span id="clock">0.00 / 0.00 s</span><small>Drag to orbit · scroll to zoom · synchronized normalized time</small></div><input id="scrub" type="range" min="0" max="1" step=".001" value="0" aria-label="Animation time"></footer></main>
 <script type="module">
 import {Engine,Scene,ArcRotateCamera,Vector3,HemisphericLight,Color3,Color4,TransformNode,MeshBuilder,StandardMaterial,AxesViewer,SkeletonViewer} from "@babylonjs/core";
@@ -24,6 +24,7 @@ import {loadAssetContainerAsync} from "@babylonjs/core/Loading/sceneLoader";
 import "@babylonjs/loaders/glTF/2.0";
 import audit from "../../assets/tripo/hq-heroes.audit.json";
 import semantics from "../../assets/tripo/hq-heroes.semantics.json";
+import {createGripPreview} from "./hqHeroGripPreview.js";
 const $=id=>document.getElementById(id);
 const clips=audit.bodies.flatMap(b=>b.clips.map(c=>({...c,body:b.body})));
 const proposed=new Map(semantics.sourceDispositions.map(x=>[x.id,x]));
@@ -47,7 +48,8 @@ function validate(data){
 try{const saved=localStorage.getItem(storageKey);if(saved)records=validate(JSON.parse(saved));}catch(e){$("error").textContent="Saved review not loaded: "+e.message;}
 for(const id of ["female","male","decision"]){for(const s of id==="decision"?statuses:bodyStatuses)$(id).add(new Option(s,s));}
 $("action").add(new Option("Unassigned",""));for(const a of semantics.actions)$("action").add(new Option(a.id,a.id));
-const engine=new Engine($("view"),true);
+const captureMode=new URLSearchParams(location.search).has("capture");
+const engine=new Engine($("view"),true,captureMode?{preserveDrawingBuffer:true}:{});
 const scene=new Scene(engine);scene.clearColor=new Color4(.09,.11,.14,1);
 const camera=new ArcRotateCamera("review-camera",Math.PI/2,Math.PI/2.15,2.7,new Vector3(0,.5,0),scene);
 camera.lowerRadiusLimit=.65;camera.upperRadiusLimit=5;camera.minZ=.01;camera.attachControl($("view"),true);
@@ -76,7 +78,9 @@ async function addBody(body,x){
   const viewer=new SkeletonViewer(skeleton,mesh,scene,true);viewer.isEnabled=false;viewer.color=Color3.Yellow();
   const hips=skeleton.bones.find(b=>b.name==="mixamorig:Hips");assert(hips,body+": missing hips bone");
   const axes=new AxesViewer(scene,.22);axes.update(anchor.position,new Vector3(1,0,0),new Vector3(0,1,0),new Vector3(0,0,1));for(const m of [axes.xAxis,axes.yAxis,axes.zAxis])m.setEnabled(false);
-  actors.push({body,instance,anchor,skeleton,mesh,groups,viewer,axes,hips,group:null});
+  const grip=createGripPreview(scene,skeleton,body);
+  grip.select($("weapon").value);
+  actors.push({body,instance,anchor,skeleton,mesh,groups,viewer,axes,hips,grip,group:null});
 }
 function pose(){
   if(!current)return;
@@ -112,6 +116,7 @@ for(const b of document.querySelectorAll("[data-camera]"))b.onclick=()=>{for(con
 $("ground").onchange=()=>{ground.setEnabled($("ground").checked);divider.setEnabled($("ground").checked);};
 $("skeleton").onchange=()=>actors.forEach(a=>a.viewer.isEnabled=$("skeleton").checked);
 $("root").onchange=()=>actors.forEach(a=>{for(const m of [a.axes.xAxis,a.axes.yAxis,a.axes.zAxis])m.setEnabled($("root").checked);});
+$("weapon").onchange=()=>actors.forEach(a=>{a.grip.select($("weapon").value);a.grip.update();});
 $("save").onclick=()=>{
   if(!current)return;const d=Object.fromEntries(["female","male","decision","action","replacement","note"].map(id=>[id,$(id).value.trim()]));
   try{const candidate=report();candidate.records=candidate.records.map(x=>x.id===current.id?{id:x.id,...d}:x);records=validate(candidate);localStorage.setItem(storageKey,JSON.stringify(report()));$("saved").textContent="Recorded "+current.id;refreshList();}catch(e){$("saved").textContent=e.message;}
@@ -124,7 +129,32 @@ async function start(){
   await addBody("female",.56);await addBody("male",-.56);
   assert(actors[0].skeleton!==actors[1].skeleton,"Shared skeleton");await scene.whenReadyAsync();
   ready=true;refreshList();selectClip(clips[0].id);
-  engine.runRenderLoop(()=>{if(playing&&current){time+=Math.min(engine.getDeltaTime(),100)/1000*Number($("speed").value)/Math.max(current.duration,.001);if(time>=1){if($("loop").checked)time%=1;else{time=1;playing=false;$("play").textContent="Play";}}pose();}if($("root").checked)for(const a of actors){a.skeleton.computeAbsoluteMatrices(true);a.axes.update(a.hips.getAbsolutePosition(a.mesh),a.hips.getDirection(Vector3.Right(),a.mesh),a.hips.getDirection(Vector3.Up(),a.mesh),a.hips.getDirection(Vector3.Forward(),a.mesh));}scene.render();});
+  engine.runRenderLoop(()=>{if(playing&&current){time+=Math.min(engine.getDeltaTime(),100)/1000*Number($("speed").value)/Math.max(current.duration,.001);if(time>=1){if($("loop").checked)time%=1;else{time=1;playing=false;$("play").textContent="Play";}}pose();}if($("root").checked)for(const a of actors){a.skeleton.computeAbsoluteMatrices(true);a.axes.update(a.hips.getAbsolutePosition(a.mesh),a.hips.getDirection(Vector3.Right(),a.mesh),a.hips.getDirection(Vector3.Up(),a.mesh),a.hips.getDirection(Vector3.Forward(),a.mesh));}if($("weapon").value!=="none")for(const a of actors)a.grip.update();scene.render();});
 }
+// Explicit local-only automation surface; never exposed by the production game.
+if(captureMode)window.hqReviewCapture={
+  gripSnapshot(){return actors.map(a=>({body:a.body,parts:a.grip.snapshot()}));},
+  capture(id){
+    if(!ready||!ids.has(id))throw Error("Review is not ready or unknown clip");
+    playing=false;$("play").textContent="Play";$("weapon").value="none";$("weapon").onchange();
+    $("skeleton").checked=false;$("skeleton").onchange();$("root").checked=false;$("root").onchange();
+    $("ground").checked=true;$("ground").onchange();selectClip(id);
+    const sheet=document.createElement("canvas"),tileW=440,tileH=300,header=44;
+    sheet.width=tileW*3;sheet.height=header+tileH*2;
+    const ctx=sheet.getContext("2d");ctx.fillStyle="#15191e";ctx.fillRect(0,0,sheet.width,sheet.height);
+    ctx.font="bold 19px sans-serif";ctx.fillStyle="#fff";ctx.fillText(current.id+"  |  "+current.duration.toFixed(2)+" s  |  Female (left) / Male (right)",12,22);
+    ctx.font="13px sans-serif";ctx.fillText(current.name.slice(0,145),12,39);
+    for(const [row,view] of ["front","side"].entries()){
+      document.querySelector('[data-camera="'+view+'"]').click();
+      for(const [col,fraction] of [0,.5,1].entries()){
+        time=fraction;pose();scene.render();
+        const canvas=$("view"),scale=Math.min(tileW/canvas.width,(tileH-24)/canvas.height),w=canvas.width*scale,h=canvas.height*scale;
+        ctx.drawImage(canvas,col*tileW+(tileW-w)/2,header+row*tileH+24+(tileH-24-h)/2,w,h);
+        ctx.fillStyle="#ddd";ctx.font="14px sans-serif";ctx.fillText(view+" · "+Math.round(fraction*100)+"%",col*tileW+12,header+row*tileH+18);
+      }
+    }
+    return sheet.toDataURL("image/png");
+  }
+};
 start().catch(e=>{$("error").textContent=e.stack??String(e);$("status").textContent="Initialization failed";});
 </script></body></html>
