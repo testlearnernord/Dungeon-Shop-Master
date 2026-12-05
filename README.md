@@ -89,7 +89,7 @@ The fixed chest reads **SELL LOOT HERE**. E or left-click toggles the actual hin
 
 ### Dungeon autonomy
 
-Hero and party tiles commit every 2.5 unpaused seconds, monsters no faster than every 5 seconds; arena combat runs at 60 Hz. Heroes remember actually seen threats and choose their own expeditions, resupply and boss readiness. The owner has prioritized the reported repeated LOS/retreat oscillations and ordinary combat pacing before the next economic comparison. See [issue #428](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/428) and the [Roadmap](docs/ROADMAP.md).
+Hero and party tiles commit every 2.5 unpaused seconds, monsters no faster than every 5 seconds; arena combat runs at 60 Hz. Heroes remember actually seen threats and choose their own expeditions, resupply and boss readiness. Dungeon movement, party strategy and combat pacing are an ongoing quality track; critical reproducible regressions take priority while approved merchant and visual work can proceed in parallel. The active HQ hero visual modernization is tracked in #487/#488–#494; it is not a gameplay rewrite. See [issue #428](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/428) and the [Roadmap](docs/ROADMAP.md).
 
 ### Employee Management V0.001 A–E
 
