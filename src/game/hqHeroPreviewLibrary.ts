@@ -43,7 +43,7 @@ export function parseHqHeroPreviewLibrary(raw:unknown,baseUrl:string):HqHeroPrev
   for(const rawBody of list(manifest.bodies)){
     const row=object(rawBody),body=row.body,sha=row.sha256;
     if((body!=="female"&&body!=="male")||assets[body]||typeof sha!=="string"||
-      !(/^[a-f0-9]{64}$/).test(sha)||row.file!==body+"-hq-draft-"+sha.slice(0,16)+".glb"||
+      !(/^[a-f0-9]{64}$/).test(sha)||typeof row.file!=="string"||row.file!==body+"-hq-draft-"+sha.slice(0,16)+".glb"||
       row.clips!==clipIds.length||typeof row.bytes!=="number"||!Number.isSafeInteger(row.bytes)||row.bytes<=0)
       throw Error("Invalid HQ preview body");
     assets[body]={body,url:baseUrl+HQ_HERO_PREVIEW_PATH+row.file,clipIds:Object.freeze([...clipIds])};
