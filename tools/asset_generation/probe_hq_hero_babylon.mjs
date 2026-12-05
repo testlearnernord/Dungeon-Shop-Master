@@ -23,7 +23,7 @@ try {
     if(manifest.status!=="DRAFT_NOT_FOR_RUNTIME")throw Error("Unexpected compact library status");
     clips=manifest.selected.map(s=>s.id);
     allowedFiles=manifest.bodies.map(b=>b.file);
-    config={ids:clips,files:Object.fromEntries(manifest.bodies.map(b=>[b.body,b.file]))};
+    config={ids:clips,actions:manifest.actions,files:Object.fromEntries(manifest.bodies.map(b=>[b.body,b.file]))};
     report.manifest=manifest;
   }
   server=await createServer({
