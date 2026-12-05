@@ -2,6 +2,8 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   base: "/Dungeon-Shop-Master/",
+  // Only the explicit isolated preview script overrides this compile-time value.
+  define: {"import.meta.env.VITE_HQ_SHOP_PREVIEW": JSON.stringify("0")},
   // Playwright imports browser-side probes on demand. Scan their dependency
   // graph before the first page loads, rather than discovering Babylon
   // modules halfway through a forge transaction or combat presentation.
