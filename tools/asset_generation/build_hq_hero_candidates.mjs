@@ -2,6 +2,7 @@
 import {readFileSync,writeFileSync,mkdirSync,existsSync,realpathSync} from "node:fs";
 import {resolve,relative,isAbsolute} from "node:path";
 import {createHash} from "node:crypto";
+import {pathToFileURL} from "node:url";
 function parseGlb(bytes,decode) {
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   if(view.getUint32(0,true)!==0x46546c67||view.getUint32(4,true)!==2||view.getUint32(8,true)!==bytes.length)throw Error("Invalid GLB header");
@@ -199,6 +200,9 @@ function rotationSelfTest(){
   if(!equal(restTransfer(s,t,s.rotation),t.rotation)||!equal(restTransfer(s,s,t.rotation),t.rotation))throw Error("Rest/identity retarget self test failed");
 }
 
+export {parseGlb,makeCandidates,floatTrack,qnorm};
+
+if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
 const root=resolve(import.meta.dirname,"../..");
 const audit=JSON.parse(readFileSync(resolve(root,"assets/tripo/hq-heroes.audit.json"),"utf8"));
 const encode=s=>new TextEncoder().encode(s),decode=b=>new TextDecoder("utf-8",{fatal:true}).decode(b);
@@ -228,3 +232,5 @@ for(const target of bodies){
 const actual=JSON.stringify(report)+"\n",expected=readFileSync(resolve(root,"assets/tripo/hq-heroes.candidates.json"),"utf8");
 if(actual!==expected)throw Error("Candidate evidence mismatch; investigate before release");
 console.log("HQ candidate structural reload and deterministic rerun passed: "+report.map(x=>x.targetBody+" "+x.clips).join(", "));
+
+}
