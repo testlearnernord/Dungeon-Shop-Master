@@ -3,7 +3,7 @@ import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import type {Mesh} from "@babylonjs/core/Meshes/mesh";
 import type {Node} from "@babylonjs/core/node";
 import type {HqHeroActor} from "./hqHeroSceneAssets.ts";
-import {HqHeroSockets,type HqHand} from "./hqHeroSockets.ts";
+import {HqHeroSockets,hqTwoHandSpearFrame,type HqHand} from "./hqHeroSockets.ts";
 
 interface Borrowed {
   mesh:Mesh;parent:Node|null;position:Vector3;rotation:Vector3;
@@ -16,13 +16,13 @@ export class HqShopCarriedProp{
   private readonly socket:TransformNode;
   private readonly sockets:HqHeroSockets;
   private borrowed:Borrowed|null=null;
-  private hand:HqHand="Right";
+  private hand:HqHand|"Both"="Right";
   constructor(private readonly actor:HqHeroActor){
     this.socket=new TransformNode(actor.name+":cargo-socket",actor.anchor.getScene());
     this.socket.rotationQuaternion=Quaternion.Identity();
     this.sockets=new HqHeroSockets(actor.skeleton);
   }
-  attach(mesh:Mesh,hand:HqHand):void{
+  attach(mesh:Mesh,hand:HqHand|"Both"):void{
     if(this.borrowed?.mesh!==mesh){
       this.restore();
       this.borrowed={mesh,parent:mesh.parent,position:mesh.position.clone(),
@@ -37,9 +37,11 @@ export class HqShopCarriedProp{
   }
   update():void{
     if(!this.borrowed||this.borrowed.mesh.isDisposed())return;
-    const frame=this.sockets.hand(this.hand);
+    const right=this.sockets.hand(this.hand==="Left"?"Left":"Right");
+    const left=this.hand==="Both"?this.sockets.hand("Left"):null;
+    const frame=this.hand==="Both"?(right&&left?hqTwoHandSpearFrame(right,left):null):right;
     if(!frame)throw Error("Missing animated merchandise grip");
-    this.socket.position.copyFrom(frame.center);
+    this.socket.position.copyFrom(left&&right?Vector3.Center(right.center,left.center):frame.center);
     this.socket.rotationQuaternion!.copyFrom(frame.rotation);
     this.socket.computeWorldMatrix(true);
   }
