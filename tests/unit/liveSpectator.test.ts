@@ -22,6 +22,7 @@ test("LIVE spectator is explicit, read-only, fogged and reproducible after reloa
   assert(view);
   assert.equal(view.worldTick,before.worldClock.tick);
   assert.equal(view.floor,1);
+  assert.equal(view.heroes.find(h=>h.id===remote.id)?.name,remote.name);
   assert(view.visited.includes(view.z*generateExpeditionLayout(7351,1).width+view.x));
   assert.equal(store.state.worldClock.tick,before.worldClock.tick);
   assert.deepEqual(store.state,before,"Observing must never commit a gameplay mutation");
