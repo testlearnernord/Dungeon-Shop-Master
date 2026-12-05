@@ -1,0 +1,126 @@
+import type {Scene} from "@babylonjs/core/scene";
+import type {Observer} from "@babylonjs/core/Misc/observable";
+import type {AdventurerRole} from "./adventurers.ts";
+import {hqHeroBodyForIdentity} from "./heroIdentity.ts";
+import {HqHeroSceneAssets,type HqHeroActor} from "./hqHeroSceneAssets.ts";
+import {HqHeroAnimationController} from "./hqHeroAnimationController.ts";
+import type {HqHeroAction,HqHeroSelection} from "./hqHeroActions.ts";
+import {HqHeroPoseRoot} from "./hqHeroPoseRoot.ts";
+import {HqWeaponAssets,type HqHeroWearableWeapons,type HqWeaponUrls} from "./hqHeroWearableWeapons.ts";
+import type {HqHeroPreviewLibrary} from "./hqHeroPreviewLibrary.ts";
+
+export interface HqPresentationIdentity {
+  readonly id:string;
+  readonly name:string|null;
+  readonly role:AdventurerRole;
+  readonly equipment:{readonly weapon:string|null;readonly armor:string|null};
+}
+export type HqPresentationState =
+  | {readonly status:"loading"}
+  | {readonly status:"unresolved"}
+  | {readonly status:"failed";readonly error:unknown}
+  | {readonly status:"disposed"}
+  | {readonly status:"ready";readonly actor:HqHeroActor};
+
+/** One opt-in visual instance. Callers retain the authoritative world anchor,
+ * action and progress. Unsupported cues hide the HQ body and explicitly ask
+ * the caller to use its existing presentation; no invented fallback action. */
+export class HqHeroPresentation {
+  private current:HqPresentationState={status:"loading"};
+  private readonly cancellation=new AbortController();
+  private animation:HqHeroAnimationController|null=null;
+  private root:HqHeroPoseRoot|null=null;
+  private weapons:HqHeroWearableWeapons|null=null;
+  private shown=false;
+  readonly ready:Promise<HqPresentationState>;
+  get state():HqPresentationState{return this.current;}
+  constructor(identity:HqPresentationIdentity,name:string,
+    assets:HqHeroSceneAssets,weaponAssets:HqWeaponAssets,library:HqHeroPreviewLibrary,
+    private readonly release:()=>void){
+    const body=hqHeroBodyForIdentity(identity.id,identity.name);
+    if(!body){
+      this.current={status:"unresolved"};
+      this.ready=Promise.resolve(this.current);
+      return;
+    }
+    const role=identity.role,equipment={...identity.equipment};
+    this.ready=(async()=>{
+      let actor:HqHeroActor|null=null;
+      try{
+        await weaponAssets.prepare();
+        if(this.cancellation.signal.aborted)return this.current;
+        actor=await assets.createActor(library.assets[body],name,this.cancellation.signal);
+        if(this.cancellation.signal.aborted){actor.dispose();return this.current;}
+        actor.anchor.setEnabled(false);
+        this.animation=new HqHeroAnimationController(actor,library.catalog);
+        this.root=new HqHeroPoseRoot(actor);
+        this.weapons=weaponAssets.create(actor);
+        this.weapons.setEquipment(role,equipment);
+        this.current={status:"ready",actor};
+      }catch(error){
+        this.weapons?.dispose();this.animation?.dispose();actor?.dispose();
+        this.weapons=null;this.animation=null;this.root=null;
+        if(!this.cancellation.signal.aborted)this.current={status:"failed",error};
+      }
+      return this.current;
+    })();
+  }
+  pose(action:HqHeroAction,progress:number,variant=0,blend=1):HqHeroSelection{
+    if(this.current.status!=="ready"||!this.animation)throw Error("HQ presentation is not ready");
+    const result=this.animation.pose(action,progress,variant,blend);
+    this.shown=result.status==="selected";
+    this.current.actor.anchor.setEnabled(this.shown);
+    this.sync();
+    return result;
+  }
+  setEquipment(role:AdventurerRole,equipment:HqPresentationIdentity["equipment"]):void{
+    if(this.current.status!=="ready"||!this.weapons)throw Error("HQ presentation is not ready");
+    this.weapons.setEquipment(role,equipment);
+  }
+  sync():void{
+    if(this.current.status!=="ready")return;
+    if(this.shown)this.root?.update();
+    this.weapons?.update();
+  }
+  diagnostics(){
+    if(this.current.status!=="ready")throw Error("HQ presentation is not ready");
+    return {root:this.root!.snapshot(),weapons:this.weapons!.snapshot()};
+  }
+  dispose():void{
+    if(this.current.status==="disposed")return;
+    const previous=this.current;
+    this.current={status:"disposed"};this.cancellation.abort();this.shown=false;
+    this.weapons?.dispose();this.animation?.dispose();
+    if(previous.status==="ready")previous.actor.dispose();
+    this.weapons=null;this.animation=null;this.root=null;this.release();
+  }
+}
+
+/** Explicit scene owner, with one post-animation sync and independent
+ * actor resources. Not connected to normal gameplay while art gates remain. */
+export class HqHeroPresentationScene{
+  private readonly assets:HqHeroSceneAssets;
+  private readonly weapons:HqWeaponAssets;
+  private readonly requests=new Map<string,HqHeroPresentation>();
+  private readonly observer:Observer<Scene>;
+  private closed=false;
+  constructor(private readonly scene:Scene,private readonly library:HqHeroPreviewLibrary,urls:HqWeaponUrls){
+    this.assets=new HqHeroSceneAssets(scene);
+    this.weapons=new HqWeaponAssets(scene,urls);
+    this.observer=scene.onAfterAnimationsObservable.add(()=>{
+      for(const actor of this.requests.values())actor.sync();
+    });
+    scene.onDisposeObservable.addOnce(()=>this.dispose());
+  }
+  create(identity:HqPresentationIdentity,name:string):HqHeroPresentation{
+    if(this.closed||!name||this.requests.has(name))throw Error("Duplicate or closed HQ presentation: "+name);
+    const request=new HqHeroPresentation(identity,name,this.assets,this.weapons,this.library,()=>this.requests.delete(name));
+    this.requests.set(name,request);return request;
+  }
+  dispose():void{
+    if(this.closed)return;this.closed=true;
+    this.scene.onAfterAnimationsObservable.remove(this.observer);
+    for(const request of this.requests.values())request.dispose();
+    this.requests.clear();this.weapons.dispose();this.assets.dispose();
+  }
+}

@@ -17,6 +17,8 @@ export interface HqHeroActor {
   readonly name: string;
   readonly body: HqHeroBody;
   readonly anchor: TransformNode;
+  /** Child transform for presentation scale and in-place root compensation. */
+  readonly visualRoot: TransformNode;
   readonly skeleton: Skeleton;
   readonly mesh: AbstractMesh;
   readonly groups: ReadonlyMap<string, AnimationGroup>;
@@ -32,6 +34,8 @@ function instantiate(scene: Scene, container: AssetContainer, asset: HqHeroAsset
   const instance = container.instantiateModelsToScene(n => name + ":" + n, false,
     { doNotInstantiate: true });
   const anchor = new TransformNode(name + ":anchor", scene);
+  const visualRoot = new TransformNode(name + ":visual", scene);
+  visualRoot.parent = anchor;
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
@@ -41,7 +45,7 @@ function instantiate(scene: Scene, container: AssetContainer, asset: HqHeroAsset
     onDispose();
   };
   try {
-    for (const node of instance.rootNodes) node.parent = anchor;
+    for (const node of instance.rootNodes) node.parent = visualRoot;
     invariant(instance.skeletons.length === 1 && instance.skeletons[0].bones.length === 65,
       name + ": unexpected skeleton");
     const skeleton = instance.skeletons[0];
@@ -67,7 +71,7 @@ function instantiate(scene: Scene, container: AssetContainer, asset: HqHeroAsset
       groups.set(original.name, clone);
     }
     for (const id of asset.clipIds) invariant(groups.has(id), name + ": missing canonical ID " + id);
-    return {name, body: asset.body, anchor, skeleton, mesh: meshes[0], groups, dispose};
+    return {name, body: asset.body, anchor, visualRoot, skeleton, mesh: meshes[0], groups, dispose};
   } catch (error) {
     dispose();
     throw error;

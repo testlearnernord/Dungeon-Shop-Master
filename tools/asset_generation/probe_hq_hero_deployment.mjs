@@ -8,6 +8,8 @@ import {build,preview,createServer} from "vite";
 import {chromium} from "@playwright/test";
 import {hqPreviewAssetsPlugin,verifyHqPreviewDeployment,HQ_PREVIEW_PATH,HQ_PREVIEW_MANIFEST,readHqPreviewAssets} from "./hq_hero_preview_assets.mjs";
 
+import {measureHqPreviewGround} from "./measure_hq_preview_ground.mjs";
+
 const root=resolve(import.meta.dirname,"../..");
 const output=mkdtempSync(join(tmpdir(),"dsm-hq-deployment-"));
 const stage=join(output,"stage"),dist=join(output,"dist"),base="/Dungeon-Shop-Master/";
@@ -30,6 +32,9 @@ try{
     // fixture does not become an entrypoint in the ordinary game build.
     await build({...config,build:{outDir:dist,emptyOutDir:true,rollupOptions:{input:join(root,fixture)}}});
     report.deployment=verifyHqPreviewDeployment(dist,stage);
+    const ground=measureHqPreviewGround(stage);
+    writeFileSync(join(output,"ground-report.json"),JSON.stringify(ground,null,2)+"\n");
+    report.ground={totalPoses:ground.totalPoses,bodyCount:ground.bodies.length,deepPenetrationPairs:ground.bodies.reduce((sum,b)=>sum+b.clips.filter(c=>c.deepPenetration).length,0)};
     server=await preview({...config,build:{outDir:dist},preview:{host:"127.0.0.1",port:0,strictPort:true}});
     const address=server.httpServer.address();
     if(!address||typeof address==="string")throw Error("No preview server address");

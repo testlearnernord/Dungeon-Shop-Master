@@ -12,6 +12,7 @@ import { HqHeroSockets,hqHeroRestCalibration,hqTwoHandSpearFrame } from "../../s
 import { createGripPreview } from "./hqHeroGripPreview.js";
 import { loadHqHeroPreviewLibrary,HQ_HERO_PREVIEW_PATH } from "../../src/game/hqHeroPreviewLibrary.ts";
 import { HqWeaponAssets,parseHqWeaponManifest,HQ_WEARABLE_MANIFEST } from "../../src/game/hqHeroWearableWeapons.ts";
+import { HqHeroPresentationScene } from "../../src/game/hqHeroPresentation.ts";
 
 const require = (condition, message) => { if (!condition) throw new Error(message); };
 const difference = (a,b) => {
@@ -253,6 +254,70 @@ async function verifyWearables(base,catalog){
   require(!scene.transformNodes.some(n=>n.name.includes("-wearable-")),"Wearable nodes leaked");
   return results;
 }
+async function verifyPresentation(base,library){
+  const prefix=base+HQ_HERO_PREVIEW_PATH;
+  const response=await fetch(prefix+HQ_WEARABLE_MANIFEST);
+  const urls=parseHqWeaponManifest(await response.json(),prefix);
+  const owner=new HqHeroPresentationScene(scene,library,urls);
+  const records=[];
+  const identity=(id,name,role,weapon)=>({id,name,role,equipment:{weapon,armor:null}});
+  const requests=[
+    owner.create(identity("adventurer-901","Ada Stone","tank","Iron Sword"),"shared-female"),
+    owner.create(identity("adventurer-902","Gareth Stone","DPS","Forged Spear"),"shared-male")
+  ];
+  try{
+    require(requests.every(r=>r.state.status==="loading"),"Expected loading state");
+    const unresolved=owner.create(identity("unknown",null,"tank",null),"shared-unresolved");
+    require((await unresolved.ready).status==="unresolved","Missing identity must remain unresolved");
+    unresolved.dispose();
+    const cancelled=owner.create(identity("cancel","Ada Stone","tank",null),"shared-cancel");
+    cancelled.dispose();
+    require((await cancelled.ready).status==="disposed","Cancelled request resurrected");
+    const states=await Promise.all(requests.map(r=>r.ready));
+    require(states.every(s=>s.status==="ready"),"Shared presentation failed: "+states.map(s=>s.status==="failed"?String(s.error):s.status).join(","));
+    require(states[0].actor.body==="female"&&states[1].actor.body==="male","Incorrect shared identity body");
+    for(let i=0;i<requests.length;i++){
+      const request=requests[i],actor=states[i].actor;
+      actor.anchor.position.set(i?1.1:-1.1,0,2);
+      actor.anchor.rotation.y=.73;
+      const anchor=actor.anchor.position.clone();
+      let minY=Infinity,maxY=-Infinity,maxError=0;
+      for(const cue of ["hero.idle","hero.walk","hero.run","combat.defend.roll","combat.death"]){
+        for(const t of [0,.25,.5,.75,1,.25]){
+          require(request.pose(cue,t).status==="selected","Missing presentation cue "+cue);
+          scene.render();
+          const d=request.diagnostics();
+          minY=Math.min(minY,d.root.hip[1]);maxY=Math.max(maxY,d.root.hip[1]);
+          maxError=Math.max(maxError,d.root.horizontalError);
+          require(d.root.horizontalError<1e-4,"Visual root drift "+JSON.stringify(d.root));
+          require(Vector3.Distance(anchor,actor.anchor.position)<1e-7,"Authoritative anchor changed");
+          require(d.weapons.every(p=>p.enabled&&p.position.every(Number.isFinite)),"Missing attached weapon");
+        }
+      }
+      require(maxY-minY>.1,"Authored vertical motion was flattened");
+      require(request.pose("combat.attack.spear",.5).status==="missing","Unsupported action silently substituted");
+      require(!actor.anchor.isEnabled()&&request.diagnostics().weapons.every(p=>!p.enabled),"Missing action leaked HQ body or equipment");
+      request.pose("hero.idle",.25);scene.render();
+      require(actor.anchor.isEnabled(),"Supported cue did not restore actor");
+      records.push({body:actor.body,maxHorizontalError:maxError,verticalRange:maxY-minY});
+    }
+    requests[0].dispose();
+    require(requests[0].state.status==="disposed"&&requests[1].state.status==="ready","Peer lifecycle not independent");
+  }finally{owner.dispose();}
+  require(!scene.transformNodes.some(n=>n.name.startsWith("shared-")),"Shared presentation nodes leaked");
+  const invalidLibrary={...library,assets:{...library.assets,female:{...library.assets.female,clipIds:["female-000"]}}};
+  const failingOwner=new HqHeroPresentationScene(scene,invalidLibrary,urls);
+  try{
+    const failed=failingOwner.create(identity("invalid","Ada Stone","tank",null),"shared-invalid");
+    require((await failed.ready).status==="failed","Invalid asset inventory did not produce explicit failure");
+    failed.dispose();
+  }finally{failingOwner.dispose();}
+  const closingOwner=new HqHeroPresentationScene(scene,library,urls);
+  const pending=closingOwner.create(identity("closing","Ada Stone","tank",null),"shared-closing");
+  closingOwner.dispose();
+  require((await pending.ready).status==="disposed","Owner close resurrected pending actor");
+  return records;
+}
 async function initializeDeployed(base){
   const library=await loadHqHeroPreviewLibrary(base);
   const ids=library.assets.female.clipIds;
@@ -260,6 +325,7 @@ async function initializeDeployed(base){
   // raw-probe initializer shares the same actor factory and verification.
   const result=await initialize({ids,assets:library.assets,catalog:library.catalog});
   result.wearables=await verifyWearables(base,library.catalog);
+  result.presentation=await verifyPresentation(base,library);
   return result;
 }
 window.hqProbe={initialize,initializeDeployed,play,dispose};
