@@ -77,11 +77,13 @@ try{
     await page.screenshot({path:join(output,"deployment.png")});
     report.disposal=await page.evaluate(()=>window.hqProbe.dispose());
     await page.close();
+    // E2E verification defaults to direct boot. Explicitly exercise the
+    // real title screen in every fresh campaign, including the paused map.
     // Fresh Playwright storage: actual title-screen selection and live game,
     // no fabricated hero or direct economic/traffic state mutation.
     const game=await browser.newPage({viewport:{width:1280,height:720}});
     game.on("pageerror",error=>errors.push(String(error)));
-    await game.goto(origin+base,{waitUntil:"load",timeout:120_000});
+    await game.goto(origin+base+"?e2e-main-menu",{waitUntil:"load",timeout:120_000});
     await game.locator("#new-game").click({timeout:60_000});
     await game.waitForFunction(()=>document.body.dataset.hqShopPreview==="ready",{},{timeout:90_000});
     await game.waitForFunction(()=>window.__hqShopPreviewSnapshot?.().some(n=>n.visual?.visible&&!n.visual.legacyVisible),{},{timeout:90_000});
@@ -137,7 +139,7 @@ try{
     // These hooks are compiled into --verify only, not the playable server.
     const liveMap=await browser.newPage({viewport:{width:1280,height:720}});
     liveMap.on("pageerror",error=>errors.push(String(error)));
-    await liveMap.goto(origin+base+"?e2e-pause-world",{waitUntil:"load",timeout:120_000});
+    await liveMap.goto(origin+base+"?e2e-main-menu&e2e-pause-world",{waitUntil:"load",timeout:120_000});
     await liveMap.locator("#new-game").click({timeout:60_000});
     await liveMap.waitForFunction(()=>typeof window.__hqDungeonPreviewSnapshot==="function"&&typeof window.__shopTestAdvanceDungeonTick==="function",{},{timeout:90000});
     await liveMap.evaluate(()=>window.__shopTestPauseWorld(true));
@@ -204,7 +206,7 @@ try{
     const fallback=await browser.newPage({viewport:{width:1280,height:720}});
     fallback.on("pageerror",error=>errors.push(String(error)));
     await fallback.route("**/"+HQ_PREVIEW_MANIFEST,route=>route.fulfill({status:503,body:"Intentional preview test failure"}));
-    await fallback.goto(origin+base,{waitUntil:"load",timeout:120_000});
+    await fallback.goto(origin+base+"?e2e-main-menu",{waitUntil:"load",timeout:120_000});
     await fallback.locator("#new-game").click({timeout:60_000});
     await fallback.waitForFunction(()=>document.body.dataset.hqShopPreview==="fallback"&&window.__hqShopPreviewSnapshot?.().length>0,{},{timeout:90_000});
     const fallbackVisitors=await fallback.evaluate(()=>window.__hqShopPreviewSnapshot());
