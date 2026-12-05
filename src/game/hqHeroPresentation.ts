@@ -6,6 +6,7 @@ import {HqHeroSceneAssets,type HqHeroActor} from "./hqHeroSceneAssets.ts";
 import {HqHeroAnimationController} from "./hqHeroAnimationController.ts";
 import type {HqHeroAction,HqHeroSelection} from "./hqHeroActions.ts";
 import {HqHeroPoseRoot} from "./hqHeroPoseRoot.ts";
+import {hqHeroGroundLift} from "./hqHeroGroundLift.ts";
 import {HqWeaponAssets,type HqHeroWearableWeapons,type HqWeaponUrls} from "./hqHeroWearableWeapons.ts";
 import type {HqHeroPreviewLibrary} from "./hqHeroPreviewLibrary.ts";
 
@@ -32,6 +33,8 @@ export class HqHeroPresentation {
   private root:HqHeroPoseRoot|null=null;
   private weapons:HqHeroWearableWeapons|null=null;
   private shown=false;
+  private clip:string|null=null;
+  private outgoingLift:number|null=null;
   readonly ready:Promise<HqPresentationState>;
   get state():HqPresentationState{return this.current;}
   constructor(identity:HqPresentationIdentity,name:string,
@@ -68,10 +71,30 @@ export class HqHeroPresentation {
   pose(action:HqHeroAction,progress:number,variant=0,blend=1):HqHeroSelection{
     if(this.current.status!=="ready"||!this.animation)throw Error("HQ presentation is not ready");
     const result=this.animation.pose(action,progress,variant,blend);
+    if(result.status==="selected"){
+      const target=hqHeroGroundLift(this.current.actor.body,result.clip);
+      if(this.clip!==result.clip){
+        this.outgoingLift=this.clip===null?null:hqHeroGroundLift(this.current.actor.body,this.clip);
+        this.clip=result.clip;
+      }
+      const weight=Math.max(0,Math.min(1,blend));
+      if(weight===1)this.outgoingLift=null;
+      const lift=this.outgoingLift===null?target:this.outgoingLift*(1-weight)+target*weight;
+      this.root?.setGroundLift(lift);
+    }else{
+      this.clip=null;this.outgoingLift=null;this.root?.setGroundLift(0);
+    }
     this.shown=result.status==="selected";
     this.current.actor.anchor.setEnabled(this.shown);
     this.sync();
     return result;
+  }
+  /** Explicit visual fallback without discarding the loaded actor. */
+  hide():void{
+    this.shown=false;this.clip=null;this.outgoingLift=null;
+    if(this.current.status!=="ready")return;
+    this.animation?.clear();this.root?.setGroundLift(0);
+    this.current.actor.anchor.setEnabled(false);this.weapons?.update();
   }
   setEquipment(role:AdventurerRole,equipment:HqPresentationIdentity["equipment"]):void{
     if(this.current.status!=="ready"||!this.weapons)throw Error("HQ presentation is not ready");
