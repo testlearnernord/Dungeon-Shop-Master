@@ -44,6 +44,8 @@ export class HqCombatVisualAdapter{
     const state=this.request.state;
     return {status:state.status,cue:this.current,body:state.status==="ready"?state.actor.body:null,
       visible:state.status==="ready"&&state.actor.anchor.isEnabled(),
+      position:state.status==="ready"?state.actor.anchor.position.asArray():null,
+      heading:state.status==="ready"?state.actor.anchor.rotation.y:null,
       legacyVisible:this.legacy.some(e=>!e.mesh.isDisposed()&&e.mesh.isVisible&&e.mesh.isEnabled())};
   }
   dispose():void{

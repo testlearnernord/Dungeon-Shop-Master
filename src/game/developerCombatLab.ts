@@ -86,6 +86,32 @@ export class DeveloperCombatLab {
     this.renderer=new LiveGroupCombatArena(engine,canvas,host,this.sfx);
     if(import.meta.env.VITE_HQ_SHOP_PREVIEW==="1"){
       (window as Window & {__hqCombatPreviewSnapshot?:()=>unknown}).__hqCombatPreviewSnapshot=()=>this.renderer.inspectHqPreview();
+      if(import.meta.env.VITE_E2E==="1"){
+        // Verification only: advance the actual paused Lab motor in compact
+        // checkpoint batches. Never advance the campaign or create poses.
+        (window as Window & {__hqCombatPreviewAdvance?:(samples:number)=>unknown}).__hqCombatPreviewAdvance=samples=>{
+          if(!this.active||!this.state||!this.paused||this.renderer.isIntroActive||
+            !Number.isSafeInteger(samples)||samples<1||samples>20)
+            throw Error("HQ evidence requires an active paused Lab without intro");
+          const campaign=this.store.state;
+          const result=[];
+          for(let i=0;i<samples&&this.state.outcome==="fighting";i++){
+            this.simulateTicks(LAB_CAPTURE_STRIDE);
+            this.capturePendingFrame();
+            const committed=JSON.stringify(this.state);
+            this.presentFrame();
+            if(JSON.stringify(this.state)!==committed||this.store.state!==campaign)
+              throw Error("Combat presentation mutated motor or campaign");
+            result.push({
+              frame:this.frames.at(-1),outcome:this.state.outcome,
+              visuals:this.renderer.inspectHqPreview(),
+              hits:this.state.events.filter(e=>e.kind==="hit").length,
+            });
+          }
+          this.paintStatus();
+          return result;
+        };
+      }
     }
     const get=<T extends Element>(selector:string)=>this.panel.querySelector<T>(selector)!;
     this.opponent=get("#lab-enemy");
