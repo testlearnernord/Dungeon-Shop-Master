@@ -126,8 +126,59 @@ try{
       await game.locator("#lab-step").click();
       const after=await game.evaluate(()=>window.__hqCombatPreviewSnapshot());
       if(after.some(a=>a.visual?.visible&&a.visual.legacyVisible))throw Error("Duplicate HQ/legacy combat body");
-      combatChecks.push({enemy,before,after,status:await game.locator("#lab-status").textContent()});
+      const encounter={enemy,before,after,status:await game.locator("#lab-status").textContent(),
+        samples:0,phases:{},visualCues:{},fallbackReasons:{},outcome:"fighting",last:null,
+        maxAnchorError:0};
+      combatChecks.push(encounter);
       await game.screenshot({path:join(output,"hq-combat-"+enemy+".png")});
+      // Advance the already running, paused production Lab in bounded
+      // batches of 10Hz checkpoints. No synthetic damage, phases or poses.
+      const captured=new Set();
+      for(let batch=0;batch<45&&encounter.outcome==="fighting";batch++){
+        const samples=await game.evaluate(()=>window.__hqCombatPreviewAdvance(20));
+        if(!samples.length)throw Error("Paused combat evidence made no progress");
+        for(const sample of samples){
+          encounter.samples++;
+          encounter.outcome=sample.outcome;
+          encounter.last={t:sample.frame.t,hits:sample.hits,actors:sample.frame.actors};
+          for(const hero of sample.visuals){
+            const actor=sample.frame.actors.find(a=>a.id===hero.id),visual=hero.visual;
+            if(!actor||!visual||visual.status!=="ready"||hero.phase!==actor.phase)
+              throw Error("Combat visual lost committed hero/phase: "+hero.id);
+            if(visual.visible===visual.legacyVisible)
+              throw Error("Expected exactly one visible combat body: "+hero.id+"/"+actor.phase);
+            const phase=actor.phase;
+            encounter.phases[phase]=(encounter.phases[phase]??0)+1;
+            const key=visual.cue;
+            const counts=visual.visible?encounter.visualCues:encounter.fallbackReasons;
+            counts[key]=(counts[key]??0)+1;
+            if(visual.visible){
+              const p=visual.position;
+              const error=Math.hypot(p[0]-actor.x,p[2]-actor.z);
+              encounter.maxAnchorError=Math.max(encounter.maxAnchorError,error);
+              if(!p.every(Number.isFinite)||!Number.isFinite(visual.heading)||error>1e-5||
+                 Math.abs(Math.sin((visual.heading-actor.heading)/2))>1e-5)
+                throw Error("HQ animation moved authoritative combat anchor: "+hero.id);
+            }
+          }
+        }
+        // Capture the real displayed last checkpoint of this batch,
+        // never pose a screenshot independently of the motor.
+        const last=samples.at(-1);
+        for(const hero of last.visuals){
+          const phase=hero.phase;
+          if(!["windup","strike","cast","heal","parry","roll","grabbed","thrown","hurt","dead"].includes(phase)||
+             captured.has(phase))continue;
+          captured.add(phase);
+          await game.screenshot({path:join(output,"hq-combat-"+enemy+"-"+phase+".png")});
+        }
+      }
+      encounter.status=await game.locator("#lab-status").textContent();
+      if(encounter.outcome==="fighting")
+        throw Error("Configured Lab encounter did not reach natural outcome within 90 simulated seconds: "+enemy);
+      if(!encounter.samples||!encounter.last?.hits)
+        throw Error("No actual committed combat contact in "+enemy);
+      await game.screenshot({path:join(output,"hq-combat-"+enemy+"-result.png")});
     }
     await game.locator("#close-arena").click();
     const disposedCombat=await game.evaluate(()=>window.__hqCombatPreviewSnapshot());
