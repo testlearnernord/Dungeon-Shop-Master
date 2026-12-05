@@ -23,6 +23,8 @@ import {CombatPartyRoster} from "./combatPartyRoster.ts";
 import type {GameStore} from "./gameStore.ts";
 import {heroDisplayNames} from "./heroIdentity.ts";
 import {createHeroVisual,type HeroVisual} from "./heroVisual.ts";
+import type {HqCombatVisualAdapter} from "./hqCombatVisualAdapter.ts";
+import type {HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
 import {createDungeonGhoulVisual,type GhoulVisual} from "./dungeonGhoulVisual.ts";
 import type {CombatantSpec,GroupPhase,GroupReplayFrame} from "./groupCombat.ts";
 import {sampleGroupReplayPresentation} from "./groupReplayPresentation.ts";
@@ -36,11 +38,15 @@ import {GroupCombatIntroHud} from "./groupCombatIntroHud.ts";
 import type {CinematicFrame} from "./combatCinematic.ts";
 
 /** Shared presentation contract for committed LIVE and archived fight frames. */
-export type CombatArenaView=Pick<LiveSpectatorFrame,"combat"|"heroes">;
+export type CombatArenaView=Pick<LiveSpectatorFrame,"combat">&{
+  readonly heroes:readonly (LiveSpectatorFrame["heroes"][number]&{readonly name?:string})[];
+};
 
 interface VisualActor {
   readonly spec:CombatantSpec;
   readonly hero:HeroVisual|null;
+  hq?:HqCombatVisualAdapter;
+  hqIdentity?:HqPresentationIdentity;
   readonly ghoul:GhoulVisual|null;
   readonly troll:CaveTrollVisual|null;
 }
@@ -66,6 +72,7 @@ interface ObservedGrip {
  */
 export class LiveGroupCombatArena{
   private scene:Scene|null=null;
+  private hqOwner:HqHeroPresentationScene|null=null;
   private camera:UniversalCamera|null=null;
   private fightId:string|null=null;
   private readonly actors=new Map<string,VisualActor>();
@@ -211,6 +218,7 @@ export class LiveGroupCombatArena{
     for(const [id,model] of this.actors){
       const actor=frame.actors.find(candidate=>candidate.id===id);
       if(!actor){
+        model.hq?.hide();
         model.hero?.root.setEnabled(false);
         model.ghoul?.root.setEnabled(false);
         model.troll?.root.setEnabled(false);
@@ -277,8 +285,9 @@ export class LiveGroupCombatArena{
         model.hero.root.rotation.y=actor.heading;
         model.hero.root.metadata={...model.hero.root.metadata,
           hp:actor.hp,combatPhase:actor.phase,liveArenaOnly:true};
-        animateHero(model.hero,actor.phase,frame.t,
-          ghoulRecordedPhaseAge(fight.frames,id,frame.t));
+        const age=ghoulRecordedPhaseAge(fight.frames,id,frame.t);
+        animateHero(model.hero,actor.phase,frame.t,age);
+        model.hq?.update(model.spec,actor,frame.t,age,fight.frames,fight.cues??[]);
       }
       if(model.ghoul){
         // Never display the superseded anonymous monster sphere. The actual
@@ -513,7 +522,8 @@ export class LiveGroupCombatArena{
     this.sfx?.stopCombatSamples();
     this.bossStage=false;
     this.introSfxIndex=0;
-    for(const model of this.actors.values())model.ghoul?.dispose();
+    for(const model of this.actors.values()){model.hq?.dispose();model.ghoul?.dispose();}
+    this.hqOwner?.dispose();this.hqOwner=null;
     for(const fx of this.bossImpactVisuals.values())fx.dispose();
     this.bossImpactVisuals.clear();
     this.introHud?.dispose();this.introHud=null;
@@ -595,7 +605,12 @@ export class LiveGroupCombatArena{
         },"live-fight-hero-"+spec.id);
         hero.root.metadata={...hero.root.metadata,liveArenaOnly:true,
           actorId:spec.id};
-        this.actors.set(spec.id,{spec,hero,ghoul:null,troll:null});
+        // In recorded mode never reconstruct an old identity from the
+        // current roster. Old nameless footage remains legacy.
+        const name=known?.name??(mode==="live"?this.store?.state.adventurers.find(h=>h.id===spec.id)?.name:null)??null;
+        this.actors.set(spec.id,{spec,hero,ghoul:null,troll:null,
+          hqIdentity:{id:spec.id,name,role:known?.role??(spec.role==="monster"?"DPS":spec.role),
+            equipment:spec.equipment??known?.equipment??{weapon:null,armor:null}}});
       }else{
         if(spec.specialAbility==="grapple-throw"){
           // Optional party boss, SAME skinned Troll asset and animations as
@@ -624,6 +639,42 @@ export class LiveGroupCombatArena{
         });
       }
     }
+    // Same compile-time-only isolated preview flag as the actual shop.
+    // No default production request or second engine.
+    if(import.meta.env.VITE_HQ_SHOP_PREVIEW==="1")void this.prepareHqPreview(scene,fight.id);
+  }
+
+  private async prepareHqPreview(scene:Scene,fightId:string):Promise<void>{
+    try{
+      const [{createHqShopPreviewOwner},{HqCombatVisualAdapter}]=await Promise.all([
+        import("./hqShopPreviewBootstrap.ts"),import("./hqCombatVisualAdapter.ts"),
+      ]);
+      if(this.scene!==scene||this.fightId!==fightId)return;
+      const owner=await createHqShopPreviewOwner(scene,import.meta.env.BASE_URL);
+      if(!owner)return;
+      if(this.scene!==scene||this.fightId!==fightId){owner.dispose();return;}
+      this.hqOwner=owner;
+      for(const model of this.actors.values()){
+        if(!model.hero||!model.hqIdentity?.name||!model.spec.equipment)continue;
+        try{
+          const bridge=new HqCombatVisualAdapter(owner,model.hero,model.hqIdentity);
+          model.hq=bridge;
+          void bridge.ready.then(()=>{
+            if(this.scene!==scene||this.fightId!==fightId)return;
+            const committed=this.lastCommittedView;
+            if(committed)this.show(committed,this.localPresentationTime??undefined);
+          });
+        }catch(error){console.warn("HQ combat actor fallback",error);}
+      }
+    }catch(error){console.warn("HQ combat preview unavailable",error);}
+  }
+
+  /** Read-only preview diagnostics, no combat state or clock changes. */
+  inspectHqPreview(){
+    return [...this.actors.values()].filter(a=>a.hero).map(a=>({
+      id:a.spec.id,visual:a.hq?.snapshot()??null,
+      phase:a.hero?.root.metadata?.combatPhase,
+    }));
   }
 }
 

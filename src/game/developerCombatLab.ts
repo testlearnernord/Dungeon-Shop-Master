@@ -60,6 +60,7 @@ export class DeveloperCombatLab {
   private readonly cinematicsButton:HTMLButtonElement;
   private readonly speed:HTMLSelectElement;
   private heroes:DeveloperHero[]=[{...DEFAULT_DEVELOPER_HERO}];
+  private previewNames=new Map<string,string>();
   private state:GroupCombatState|null=null;
   private options:GroupCombatOptions|null=null;
   private frames:GroupReplayFrame[]=[];
@@ -83,6 +84,9 @@ export class DeveloperCombatLab {
   ){
     this.panel=host.querySelector<HTMLElement>("#arena-lab-panel")!;
     this.renderer=new LiveGroupCombatArena(engine,canvas,host,this.sfx);
+    if(import.meta.env.VITE_HQ_SHOP_PREVIEW==="1"){
+      (window as Window & {__hqCombatPreviewSnapshot?:()=>unknown}).__hqCombatPreviewSnapshot=()=>this.renderer.inspectHqPreview();
+    }
     const get=<T extends Element>(selector:string)=>this.panel.querySelector<T>(selector)!;
     this.opponent=get("#lab-enemy");
     this.enemyCount=get("#lab-enemy-count");
@@ -311,6 +315,7 @@ export class DeveloperCombatLab {
     return {
       heroes:options.actors.filter(a=>a.team==="heroes").map(a=>({
         id:a.id,role:a.role==="monster"?"DPS":a.role,
+        ...(this.previewNames.has(a.id)?{name:this.previewNames.get(a.id)}:{}),
         equipment:a.equipment??{weapon:null,armor:null},
         health:state.actors.find(f=>f.id===a.id)?.hp??a.hp,
       })),
@@ -334,6 +339,17 @@ export class DeveloperCombatLab {
       this.renderer.dispose();
       this.renderer.setDeveloperTheme(captured?.arena??config.arena);
       this.renderer.setCinematicsEnabled(this.cinematicsEnabled);
+      this.previewNames.clear();
+      if(import.meta.env.VITE_HQ_SHOP_PREVIEW==="1"){
+        options.actors.filter(a=>a.team==="heroes").forEach((a,i)=>{
+          const label=captured?this.store.state.adventurers.find(h=>h.id===a.id)?.name:config.heroes[i]?.label;
+          // Explicit visual-only identities for anonymous training slots;
+          // never change the configured label, hero stats or saved identity.
+          const name=!captured&&(!label||/^(Training hero(?: [0-9]+)?|Random hero [0-9]+)$/.test(label))
+            ?["Ada Training","Gareth Training","Cora Training"][i]:label;
+          if(name)this.previewNames.set(a.id,name);
+        });
+      }
       this.options=options;this.state=state;
       this.frames=[captureGroupCombatFrame(state)];
       this.session++;
