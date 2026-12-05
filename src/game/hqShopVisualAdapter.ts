@@ -24,6 +24,9 @@ export class HqShopVisualAdapter{
   suspend():void{
     this.request.hide();this.visibility(false);
   }
+  equipmentChanged(identity:HqPresentationIdentity):void{
+    if(this.equipmentKey!==JSON.stringify([identity.role,identity.equipment]))this.suspend();
+  }
   update(identity:HqPresentationIdentity,input:NpcShopGestureInput,gaitTime:number):void{
     if(this.closed)return;
     const cue=hqShopCue(input,gaitTime);
