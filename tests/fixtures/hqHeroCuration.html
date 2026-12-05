@@ -24,6 +24,7 @@ import {loadAssetContainerAsync} from "@babylonjs/core/Loading/sceneLoader";
 import "@babylonjs/loaders/glTF/2.0";
 import audit from "../../assets/tripo/hq-heroes.audit.json";
 import semantics from "../../assets/tripo/hq-heroes.semantics.json";
+import projectDraft from "../../assets/tripo/hq-heroes.curation-draft.json";
 import {createGripPreview} from "./hqHeroGripPreview.js";
 const $=id=>document.getElementById(id);
 const clips=audit.bodies.flatMap(b=>b.clips.map(c=>({...c,body:b.body})));
@@ -45,6 +46,7 @@ function validate(data){
     result[x.id]={female:x.female,male:x.male,decision:x.decision,action:x.action,replacement:x.replacement,note:x.note};
   }return result;
 }
+records=validate(projectDraft);
 try{const saved=localStorage.getItem(storageKey);if(saved)records=validate(JSON.parse(saved));}catch(e){$("error").textContent="Saved review not loaded: "+e.message;}
 for(const id of ["female","male","decision"]){for(const s of id==="decision"?statuses:bodyStatuses)$(id).add(new Option(s,s));}
 $("action").add(new Option("Unassigned",""));for(const a of semantics.actions)$("action").add(new Option(a.id,a.id));
