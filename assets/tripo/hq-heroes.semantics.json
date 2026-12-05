@@ -1,0 +1,1598 @@
+{
+  "schema": 1,
+  "sourceCommit": "bf11085470d3c972c3c93c56161c452826d5453e",
+  "scope": "Provisional semantic candidate catalog, no approved mappings or runtime whitelist; all source clips remain available on both bodies in structural candidates.",
+  "owners": [
+    {
+      "path": "src/game/npcShopGestures.ts",
+      "contract": "NpcShopGesture: walking, idle, inspect, pickup, restock, credit, checkout, paid, conversation. ConfirmedVisualAction pickup/paid only after successful transaction."
+    },
+    {
+      "path": "src/game/npcVisualSystem.ts",
+      "contract": "Physical displacement controls locomotion; heldLines controls carried product mesh; real shelf/counter/player orientation and gestures."
+    },
+    {
+      "path": "src/game/groupCombat.ts",
+      "contract": "GroupPhase move, windup, strike, recover, cast, heal, roll, parry, hurt, dead, grab, grabMiss, throw, grabbed, thrown. Enemy-only phases must not create hero actions. GroupCueKind includes attack, cast, projectile, hit, miss, dodge, parry, heal, death, blocked, grab, throw, landing, escape, lava, retreat-start, retreat, stalemate. Heals use actual herbs or innate healer spell."
+    },
+    {
+      "path": "src/game/liveGroupCombatArena.ts",
+      "contract": "Existing shared combat phase projection and actual Troll animated grip socket. Preserve motor positions/heading, recorded age, held/launch orientation, and landing."
+    },
+    {
+      "path": "src/game/dungeonReplayScene.ts",
+      "contract": "Historical snapshot walk/death/recover and recorded group phases; no current equipment backfill."
+    },
+    {
+      "path": "src/game/liveFloorSpectator.ts",
+      "contract": "Hero activity combat, exploring, backtracking, portal, looting; no inferred uncommitted interaction."
+    },
+    {
+      "path": "src/game/galviksTableDiorama.ts",
+      "contract": "Same hero factory; committed miniature position/equipment; looting uses shared remains presentation."
+    },
+    {
+      "path": "src/game/heroRemainsPresentation.ts",
+      "contract": "Committed remains search fraction drives crouch/reach, never rewards."
+    },
+    {
+      "path": "src/game/dungeonViewer.ts",
+      "contract": "Static reference model at entry and replay owner; preserve preview-only identity and lightweight abstract view."
+    },
+    {
+      "path": "src/game/heroVisual.ts",
+      "contract": "Actual T1/T2 sword+shield (tank), spear (DPS), staff (healer), armor; none if unequipped. No bow or throwable/potion item feature invented."
+    }
+  ],
+  "actions": [
+    {
+      "id": "hero.idle",
+      "description": "Neutral and varied standing",
+      "candidates": [
+        "female-000",
+        "female-030",
+        "female-041",
+        "female-044",
+        "female-045",
+        "female-049",
+        "female-052",
+        "male-018",
+        "male-032",
+        "male-049",
+        "male-052",
+        "male-064",
+        "male-065"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "No approved loop yet."
+    },
+    {
+      "id": "hero.walk",
+      "description": "Physical locomotion",
+      "candidates": [
+        "female-020",
+        "female-027",
+        "male-011",
+        "male-044"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Match committed displacement; no animation-driven movement."
+    },
+    {
+      "id": "hero.run",
+      "description": "Urgent locomotion and retreat variants",
+      "candidates": [
+        "female-031",
+        "female-058",
+        "male-013",
+        "male-051"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Run/sprint distinction and backstep not established."
+    },
+    {
+      "id": "hero.turn",
+      "description": "Direction change",
+      "candidates": [
+        "female-054",
+        "male-021"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Ally-turn prompt only; independent turn-in-place clip not established; root heading remains presentation of committed direction."
+    },
+    {
+      "id": "shop.inspect",
+      "description": "Shelf or buyback inspection",
+      "candidates": [
+        "female-013"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "No clear shelf-specific inspection source; generic look-around is a hypothesis."
+    },
+    {
+      "id": "shop.pickup",
+      "description": "Confirmed merchandise pickup",
+      "candidates": [
+        "female-028",
+        "male-068"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Only after existing confirmed pickup cue; no animation event owns stock."
+    },
+    {
+      "id": "shop.carry.one_hand",
+      "description": "Carry physical reserved items",
+      "candidates": [
+        "female-007",
+        "male-054"
+      ],
+      "review": "UNREVIEWED",
+      "notes": ""
+    },
+    {
+      "id": "shop.carry.two_hand",
+      "description": "Carry physical reserved items",
+      "candidates": [
+        "female-003",
+        "female-016",
+        "male-000",
+        "male-055"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Variants, not proof of good hand sockets."
+    },
+    {
+      "id": "shop.wait",
+      "description": "Queue and idle waiting",
+      "candidates": [
+        "female-001",
+        "female-030",
+        "female-041",
+        "male-018"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "May use hero.idle when appropriate."
+    },
+    {
+      "id": "shop.request.attention",
+      "description": "Restock or credit petition",
+      "candidates": [
+        "female-023",
+        "female-026",
+        "male-010",
+        "male-069"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Distinct existing restock/credit gestures may share a candidate with different contextual blend; no state change."
+    },
+    {
+      "id": "shop.conversation",
+      "description": "Player dialog or visible social gesture",
+      "candidates": [
+        "female-018",
+        "female-024",
+        "female-046",
+        "male-022",
+        "male-037",
+        "male-048",
+        "male-050",
+        "male-056",
+        "male-058"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "No voice or transactional event inferred from animation."
+    },
+    {
+      "id": "shop.checkout.wait",
+      "description": "Customer waiting at the till",
+      "candidates": [
+        "female-047",
+        "male-016"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Customer action, not cashier employee motion."
+    },
+    {
+      "id": "shop.checkout.paid",
+      "description": "Confirmed payment gesture",
+      "candidates": [
+        "female-018",
+        "female-046",
+        "male-050",
+        "male-058"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Candidate handover/nod; no money or receipt is generated."
+    },
+    {
+      "id": "dungeon.party.gesture",
+      "description": "Visible ally-turn or invitation candidate",
+      "candidates": [
+        "female-023",
+        "female-024",
+        "female-026",
+        "female-054",
+        "male-010",
+        "male-021",
+        "male-022",
+        "male-069"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "No additional party formation mechanic or inferred invitation success."
+    },
+    {
+      "id": "dungeon.chest.open",
+      "description": "Existing chest interaction candidate",
+      "candidates": [
+        "female-039",
+        "male-038"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Trigger only if actual committed chest event/projection supports it."
+    },
+    {
+      "id": "dungeon.loot.search",
+      "description": "Existing corpse search pose",
+      "candidates": [
+        "female-048",
+        "male-045"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Current presentRemainsSearch reads committed search progress."
+    },
+    {
+      "id": "combat.idle",
+      "description": "Combat-ready stance / recover",
+      "candidates": [
+        "female-008",
+        "female-012",
+        "male-004",
+        "male-043"
+      ],
+      "review": "UNREVIEWED",
+      "notes": ""
+    },
+    {
+      "id": "combat.attack.melee.unresolved",
+      "description": "Melee attack candidates with truncated prompts",
+      "candidates": [
+        "female-006",
+        "female-017",
+        "female-037",
+        "male-009",
+        "male-026",
+        "male-062"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Weapon/handedness assignment requires motion inspection; cannot assert sword or unarmed coverage."
+    },
+    {
+      "id": "combat.attack.spear",
+      "description": "Two-handed spear attack candidate",
+      "candidates": [
+        "female-005",
+        "male-063"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Prompt truncated at spe; verify thrust and grip."
+    },
+    {
+      "id": "combat.attack.unarmed",
+      "description": "Unarmed melee attack candidate",
+      "candidates": [
+        "male-019"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Preset front kick only; exact suitable unarmed motion still open."
+    },
+    {
+      "id": "combat.defend.parry",
+      "description": "Parry candidate",
+      "candidates": [
+        "female-061",
+        "male-007"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Fast defensive prompt; verify actual motion and contact."
+    },
+    {
+      "id": "combat.defend.block",
+      "description": "Shield defense candidate",
+      "candidates": [
+        "female-064",
+        "male-060"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Existing blocked cue/defense presentation, not a new block mechanic."
+    },
+    {
+      "id": "combat.defend.roll",
+      "description": "Evasive roll/dodge candidate",
+      "candidates": [
+        "female-063",
+        "female-004",
+        "male-006",
+        "male-024"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Dive preset is not established as a usable roll; motor owns displacement."
+    },
+    {
+      "id": "combat.cast.offensive",
+      "description": "Staff/ranged magic cast candidate",
+      "candidates": [
+        "female-051",
+        "female-056",
+        "male-059"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Current ranged projectile is not a bow gameplay role; no archer feature."
+    },
+    {
+      "id": "combat.heal.spell",
+      "description": "Healer magic healing",
+      "candidates": [
+        "female-062",
+        "male-036"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Only actual heal phase/cue."
+    },
+    {
+      "id": "combat.heal.item",
+      "description": "Purchased healing herb use candidate",
+      "candidates": [
+        "female-002",
+        "female-034",
+        "male-001",
+        "male-034"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Potion/item prompt is a motion candidate, not an actual potion item."
+    },
+    {
+      "id": "combat.hurt",
+      "description": "Hit and stagger reactions",
+      "candidates": [
+        "female-014",
+        "female-015",
+        "female-021",
+        "female-025",
+        "female-038",
+        "female-055",
+        "male-003",
+        "male-008",
+        "male-020",
+        "male-057",
+        "male-061",
+        "male-067"
+      ],
+      "review": "UNREVIEWED",
+      "notes": ""
+    },
+    {
+      "id": "combat.death",
+      "description": "Death/fall and corpse pose candidate",
+      "candidates": [
+        "female-036",
+        "female-042",
+        "male-014",
+        "male-025",
+        "male-027",
+        "male-040"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Final corpse pose and ground contact not verified."
+    },
+    {
+      "id": "combat.grapple.grabbed",
+      "description": "Hero victim grab/lift hold",
+      "candidates": [],
+      "review": "UNREVIEWED",
+      "notes": "No clearly labelled victim clip. Existing Troll grip/socket remains authoritative for presentation; fallback or new asset required."
+    },
+    {
+      "id": "combat.grapple.thrown",
+      "description": "Hero victim throw/landing reaction",
+      "candidates": [
+        "female-004",
+        "female-050",
+        "male-024",
+        "male-027",
+        "male-039"
+      ],
+      "review": "UNREVIEWED",
+      "notes": "Generic fall/dive only; exact grab/throw reaction not established."
+    },
+    {
+      "id": "combat.attack.sword_shield",
+      "description": "Sword+shield attack",
+      "candidates": [],
+      "review": "UNREVIEWED",
+      "notes": "No confirmed sword-specific motion from truncated names. Inspect unresolved melee variants before requesting source."
+    },
+    {
+      "id": "combat.move.backstep",
+      "description": "Backstep / moving guard",
+      "candidates": [],
+      "review": "UNREVIEWED",
+      "notes": "No explicitly identified source; verify whether necessary as distinct clip versus heading/stride presentation."
+    },
+    {
+      "id": "combat.grapple.escape",
+      "description": "Escape from actual grab",
+      "candidates": [],
+      "review": "UNREVIEWED",
+      "notes": "No clearly labelled escape clip; preserve committed motor cue; no invented action."
+    }
+  ],
+  "sourceDispositions": [
+    {
+      "id": "female-000",
+      "sourceName": "Neutral idle animation. Stand in place facing forward. Both fee",
+      "actionCandidates": [
+        "hero.idle"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-001",
+      "sourceName": "wait.001",
+      "actionCandidates": [
+        "shop.wait"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-002",
+      "sourceName": "A humanoid combatant quickly uses an item during combat. Start ",
+      "actionCandidates": [
+        "combat.heal.item"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-003",
+      "sourceName": "Carry some heave item with both hands while walking towards the",
+      "actionCandidates": [
+        "shop.carry.two_hand"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-004",
+      "sourceName": "dive.001",
+      "actionCandidates": [
+        "combat.defend.roll",
+        "combat.grapple.thrown"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-005",
+      "sourceName": "A medieval fantasy fighter performs one powerful two-handed spe",
+      "actionCandidates": [
+        "combat.attack.spear"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-006",
+      "sourceName": "A medieval fantasy warrior performs a single quick, controlled ",
+      "actionCandidates": [
+        "combat.attack.melee.unresolved"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-007",
+      "sourceName": "Carry some light item in one hand while walking towards the cam",
+      "actionCandidates": [
+        "shop.carry.one_hand"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-008",
+      "sourceName": "Combat-ready idle animation. Stand in place facing forward with",
+      "actionCandidates": [
+        "combat.idle"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-009",
+      "sourceName": "dig.001",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-010",
+      "sourceName": "A humanoid shop worker places a carried shop item onto a shelf ",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-011",
+      "sourceName": "complain_01.001",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-012",
+      "sourceName": "A medieval fantasy adventurer maintains a cautious combat-ready",
+      "actionCandidates": [
+        "combat.idle"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-013",
+      "sourceName": "look_around.001",
+      "actionCandidates": [
+        "shop.inspect"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-014",
+      "sourceName": "hit_to_head.001",
+      "actionCandidates": [
+        "combat.hurt"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-015",
+      "sourceName": "hit_to_body_01.001",
+      "actionCandidates": [
+        "combat.hurt"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-016",
+      "sourceName": "A humanoid shop worker carries a small to medium shop item in b",
+      "actionCandidates": [
+        "shop.carry.two_hand"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-017",
+      "sourceName": "A grounded medieval fantasy fighter performs one deliberate one",
+      "actionCandidates": [
+        "combat.attack.melee.unresolved"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-018",
+      "sourceName": "agree.001",
+      "actionCandidates": [
+        "shop.conversation",
+        "shop.checkout.paid"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-019",
+      "sourceName": "lift_heavy.001",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-020",
+      "sourceName": "walk.001",
+      "actionCandidates": [
+        "hero.walk"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-021",
+      "sourceName": "hit_to_stomach.001",
+      "actionCandidates": [
+        "combat.hurt"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-022",
+      "sourceName": "climb.001",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-023",
+      "sourceName": "A humanoid character makes a short, clear attention gesture to ",
+      "actionCandidates": [
+        "shop.request.attention",
+        "dungeon.party.gesture"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-024",
+      "sourceName": "greet_02.001",
+      "actionCandidates": [
+        "shop.conversation",
+        "dungeon.party.gesture"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-025",
+      "sourceName": "hit_to_side.001",
+      "actionCandidates": [
+        "combat.hurt"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-026",
+      "sourceName": "A humanoid character performs a short beckoning gesture as if c",
+      "actionCandidates": [
+        "shop.request.attention",
+        "dungeon.party.gesture"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-027",
+      "sourceName": "A medieval fantasy adventurer walks forward at a natural, purpo",
+      "actionCandidates": [
+        "hero.walk"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-028",
+      "sourceName": "A humanoid shop worker performs a simple, believable pickup mot",
+      "actionCandidates": [
+        "shop.pickup"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-029",
+      "sourceName": "frustrated_02.001",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-030",
+      "sourceName": "idle.001",
+      "actionCandidates": [
+        "hero.idle",
+        "shop.wait"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-031",
+      "sourceName": "A medieval fantasy adventurer runs urgently with athletic, beli",
+      "actionCandidates": [
+        "hero.run"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-032",
+      "sourceName": "chop.001",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-033",
+      "sourceName": "scared_01.001",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-034",
+      "sourceName": "A humanoid combatant quickly drinks a potion during combat. Sta",
+      "actionCandidates": [
+        "combat.heal.item"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-035",
+      "sourceName": "depressed.001",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-036",
+      "sourceName": "A wounded medieval fantasy adventurer loses strength after a fa",
+      "actionCandidates": [
+        "combat.death"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-037",
+      "sourceName": "A medieval fantasy warrior performs a single quick, control.001",
+      "actionCandidates": [
+        "combat.attack.melee.unresolved"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-038",
+      "sourceName": "hit_to_body_02.001",
+      "actionCandidates": [
+        "combat.hurt"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-039",
+      "sourceName": "A medieval fantasy adventurer approaches an imaginary closed tr",
+      "actionCandidates": [
+        "dungeon.chest.open"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-040",
+      "sourceName": "sit.001",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-041",
+      "sourceName": "standing_relax.001",
+      "actionCandidates": [
+        "hero.idle",
+        "shop.wait"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-042",
+      "sourceName": "defeat_03.001",
+      "actionCandidates": [
+        "combat.death"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-043",
+      "sourceName": "A humanoid combatant uses a throwable item during combat. Start",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-044",
+      "sourceName": "Neutral idle animation. Stand in place facing forward. Both.001",
+      "actionCandidates": [
+        "hero.idle"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-045",
+      "sourceName": "A grounded medieval fantasy adventurer stands naturally at rest",
+      "actionCandidates": [
+        "hero.idle"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-046",
+      "sourceName": "A medieval fantasy adventurer hands a small imaginary item to a",
+      "actionCandidates": [
+        "shop.conversation",
+        "shop.checkout.paid"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-047",
+      "sourceName": "Carry some light item in one hand to pay for it at the cashier.",
+      "actionCandidates": [
+        "shop.checkout.wait"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-048",
+      "sourceName": "A medieval fantasy adventurer kneels slightly beside an imagina",
+      "actionCandidates": [
+        "dungeon.loot.search"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-049",
+      "sourceName": "Neutral idle animation. Stand in place facing forward. Both.002",
+      "actionCandidates": [
+        "hero.idle"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-050",
+      "sourceName": "jump_down.001",
+      "actionCandidates": [
+        "combat.grapple.thrown"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-051",
+      "sourceName": "cast_a_spell.001",
+      "actionCandidates": [
+        "combat.cast.offensive"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-052",
+      "sourceName": "A grounded medieval fantasy adventurer stands naturally at .001",
+      "actionCandidates": [
+        "hero.idle"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-053",
+      "sourceName": "swim.001",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-054",
+      "sourceName": "A medieval fantasy adventurer notices a nearby ally, turns the ",
+      "actionCandidates": [
+        "hero.turn",
+        "dungeon.party.gesture"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-055",
+      "sourceName": "A medieval fantasy adventurer reacts to a moderate frontal comb",
+      "actionCandidates": [
+        "combat.hurt"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-056",
+      "sourceName": "A grounded dark fantasy spellcaster performs one focused offens",
+      "actionCandidates": [
+        "combat.cast.offensive"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-057",
+      "sourceName": "jump.001",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-058",
+      "sourceName": "run.001",
+      "actionCandidates": [
+        "hero.run"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-059",
+      "sourceName": "complain_02.001",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-060",
+      "sourceName": "A medieval fantasy archer performs one controlled ranged attack",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "female-061",
+      "sourceName": "A skilled medieval fantasy fighter executes one fast defensive ",
+      "actionCandidates": [
+        "combat.defend.parry"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-062",
+      "sourceName": "A medieval fantasy healer performs one calm restorative spell g",
+      "actionCandidates": [
+        "combat.heal.spell"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-063",
+      "sourceName": "A trained medieval fantasy adventurer performs one fast evasive",
+      "actionCandidates": [
+        "combat.defend.roll"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "female-064",
+      "sourceName": "A medieval fantasy shield fighter raises the left forearm defen",
+      "actionCandidates": [
+        "combat.defend.block"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-000",
+      "sourceName": "Carry some heave item with both hands while walking towards the",
+      "actionCandidates": [
+        "shop.carry.two_hand"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-001",
+      "sourceName": "A humanoid combatant quickly drinks a potion during combat. Sta",
+      "actionCandidates": [
+        "combat.heal.item"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-002",
+      "sourceName": "A medieval fantasy archer performs one controlled ranged attack",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-003",
+      "sourceName": "hit_to_body_01",
+      "actionCandidates": [
+        "combat.hurt"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-004",
+      "sourceName": "Combat-ready idle animation. Stand in place facing forward with",
+      "actionCandidates": [
+        "combat.idle"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-005",
+      "sourceName": "clap",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-006",
+      "sourceName": "A trained medieval fantasy adventurer performs one fast evasive",
+      "actionCandidates": [
+        "combat.defend.roll"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-007",
+      "sourceName": "A skilled medieval fantasy fighter executes one fast defensive ",
+      "actionCandidates": [
+        "combat.defend.parry"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-008",
+      "sourceName": "hit_to_stomach",
+      "actionCandidates": [
+        "combat.hurt"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-009",
+      "sourceName": "A grounded medieval fantasy fighter performs one deliberate one",
+      "actionCandidates": [
+        "combat.attack.melee.unresolved"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-010",
+      "sourceName": "A humanoid character performs a short beckoning gesture as if c",
+      "actionCandidates": [
+        "shop.request.attention",
+        "dungeon.party.gesture"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-011",
+      "sourceName": "A medieval fantasy adventurer walks forward at a natural, purpo",
+      "actionCandidates": [
+        "hero.walk"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-012",
+      "sourceName": "A hunched fantasy shop worker stands behind an invisible counte",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-013",
+      "sourceName": "A medieval fantasy adventurer runs urgently with athletic, beli",
+      "actionCandidates": [
+        "hero.run"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-014",
+      "sourceName": "defeat_02",
+      "actionCandidates": [
+        "combat.death"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-015",
+      "sourceName": "complain_02",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-016",
+      "sourceName": "Carry some light item in one hand to pay for it at the cashier",
+      "actionCandidates": [
+        "shop.checkout.wait"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-017",
+      "sourceName": "scared_02",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-018",
+      "sourceName": "idle",
+      "actionCandidates": [
+        "hero.idle",
+        "shop.wait"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-019",
+      "sourceName": "front_kick_02",
+      "actionCandidates": [
+        "combat.attack.unarmed"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-020",
+      "sourceName": "hit_to_head",
+      "actionCandidates": [
+        "combat.hurt"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-021",
+      "sourceName": "A medieval fantasy adventurer notices a nearby ally, turns the ",
+      "actionCandidates": [
+        "hero.turn",
+        "dungeon.party.gesture"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-022",
+      "sourceName": "greet_02",
+      "actionCandidates": [
+        "shop.conversation",
+        "dungeon.party.gesture"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-023",
+      "sourceName": "angry_01",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-024",
+      "sourceName": "dive",
+      "actionCandidates": [
+        "combat.defend.roll",
+        "combat.grapple.thrown"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-025",
+      "sourceName": "A wounded medieval fantasy adventurer loses strength after a fa",
+      "actionCandidates": [
+        "combat.death"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-026",
+      "sourceName": "A medieval fantasy warrior performs a single quick, controlled ",
+      "actionCandidates": [
+        "combat.attack.melee.unresolved"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-027",
+      "sourceName": "fall",
+      "actionCandidates": [
+        "combat.death",
+        "combat.grapple.thrown"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-028",
+      "sourceName": "A humanoid combatant uses a throwable item during combat. Start",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-029",
+      "sourceName": "A humanoid shop worker places a carried shop item onto a shelf ",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-030",
+      "sourceName": "dig",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-031",
+      "sourceName": "sit",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-032",
+      "sourceName": "Neutral idle animation. Stand in place facing forward. Both fee",
+      "actionCandidates": [
+        "hero.idle"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-033",
+      "sourceName": "shovel",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-034",
+      "sourceName": "A humanoid combatant quickly uses an item during combat. Start ",
+      "actionCandidates": [
+        "combat.heal.item"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-035",
+      "sourceName": "warm_up",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-036",
+      "sourceName": "A medieval fantasy healer performs one calm restorative spell g",
+      "actionCandidates": [
+        "combat.heal.spell"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-037",
+      "sourceName": "greet_04",
+      "actionCandidates": [
+        "shop.conversation"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-038",
+      "sourceName": "A medieval fantasy adventurer approaches an imaginary closed tr",
+      "actionCandidates": [
+        "dungeon.chest.open"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-039",
+      "sourceName": "jump_down",
+      "actionCandidates": [
+        "combat.grapple.thrown"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-040",
+      "sourceName": "defeat_03",
+      "actionCandidates": [
+        "combat.death"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-041",
+      "sourceName": "angry_03",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-042",
+      "sourceName": "fire",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-043",
+      "sourceName": "A medieval fantasy adventurer maintains a cautious combat-ready",
+      "actionCandidates": [
+        "combat.idle"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-044",
+      "sourceName": "walk",
+      "actionCandidates": [
+        "hero.walk"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-045",
+      "sourceName": "A medieval fantasy adventurer kneels slightly beside an imagina",
+      "actionCandidates": [
+        "dungeon.loot.search"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-046",
+      "sourceName": "swim",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-047",
+      "sourceName": "climb",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-048",
+      "sourceName": "greet_03",
+      "actionCandidates": [
+        "shop.conversation"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-049",
+      "sourceName": "Neutral idle animation. Stand in place facing forward. Both.001",
+      "actionCandidates": [
+        "hero.idle"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-050",
+      "sourceName": "agree",
+      "actionCandidates": [
+        "shop.conversation",
+        "shop.checkout.paid"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-051",
+      "sourceName": "run",
+      "actionCandidates": [
+        "hero.run"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-052",
+      "sourceName": "Neutral idle animation. Stand in place facing forward. Both.002",
+      "actionCandidates": [
+        "hero.idle"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-053",
+      "sourceName": "A quirky, hunched fantasy shop assistant performs a short cashi",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-054",
+      "sourceName": "Carry some light item in one hand while walking towards the cam",
+      "actionCandidates": [
+        "shop.carry.one_hand"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-055",
+      "sourceName": "A humanoid shop worker carries a small to medium shop item in b",
+      "actionCandidates": [
+        "shop.carry.two_hand"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-056",
+      "sourceName": "greet_01",
+      "actionCandidates": [
+        "shop.conversation"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-057",
+      "sourceName": "hit_to_side",
+      "actionCandidates": [
+        "combat.hurt"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-058",
+      "sourceName": "A medieval fantasy adventurer hands a small imaginary item to a",
+      "actionCandidates": [
+        "shop.conversation",
+        "shop.checkout.paid"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-059",
+      "sourceName": "A grounded dark fantasy spellcaster performs one focused offens",
+      "actionCandidates": [
+        "combat.cast.offensive"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-060",
+      "sourceName": "A medieval fantasy shield fighter raises the left forearm defen",
+      "actionCandidates": [
+        "combat.defend.block"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-061",
+      "sourceName": "A medieval fantasy adventurer reacts to a moderate frontal comb",
+      "actionCandidates": [
+        "combat.hurt"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-062",
+      "sourceName": "A medieval fantasy warrior performs a single quick, control.001",
+      "actionCandidates": [
+        "combat.attack.melee.unresolved"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-063",
+      "sourceName": "A medieval fantasy fighter performs one powerful two-handed spe",
+      "actionCandidates": [
+        "combat.attack.spear"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-064",
+      "sourceName": "A grounded medieval fantasy adventurer stands naturally at rest",
+      "actionCandidates": [
+        "hero.idle"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-065",
+      "sourceName": "A grounded medieval fantasy adventurer stands naturally at .001",
+      "actionCandidates": [
+        "hero.idle"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-066",
+      "sourceName": "wave_goodbye_02",
+      "actionCandidates": [],
+      "status": "UNREVIEWED",
+      "note": "No current gameplay action mapping established; retained for curation, not rejected."
+    },
+    {
+      "id": "male-067",
+      "sourceName": "hit_to_body_02",
+      "actionCandidates": [
+        "combat.hurt"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-068",
+      "sourceName": "A humanoid shop worker performs a simple, believable pickup mot",
+      "actionCandidates": [
+        "shop.pickup"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    },
+    {
+      "id": "male-069",
+      "sourceName": "A humanoid character makes a short, clear attention gesture to ",
+      "actionCandidates": [
+        "shop.request.attention",
+        "dungeon.party.gesture"
+      ],
+      "status": "UNREVIEWED",
+      "note": "Name/intent hypothesis only; test both target bodies."
+    }
+  ]
+}
