@@ -231,3 +231,62 @@ test("arena retreat handoff uses only a genuine open cardinal dungeon edge",()=>
   assert.equal(spatialRetreatDestination(map,world,contact,{x:6.75,z:6.75}),null);
   assert.equal(spatialRetreatDestination(map,world,contact,{x:6.75,z:0}),null);
 });
+
+
+test("a real LIVE retreat releases the pack and informs the next physical escape step",()=>{
+  const initial=createGameState(seed);
+  const original=initial.adventurers.find(h=>h.status==="exploring"&&h.role!=="healer");
+  assert(original);
+  const hero={...original,health:Math.floor(heroProgression(original).maxHealth*.25),
+    floor:1 as const,equipment:{weapon:null,armor:null},gold:0,
+    inventory:{...original.inventory,healing:0}};
+  const site=layout.features.find(f=>f.kind==="monster"&&
+    dungeonNeighbors(layout,f).length>=2&&
+    dungeonNeighbors(layout,f).every(p=>dungeonNeighbors(layout,p).length>=2));
+  assert(site,"Expected a real pack with onward escape routes");
+  const path=dungeonShortestPath(layout,layout.entrance,site);
+  assert(path.length>1);
+  // A fully observed fixture with actual physical pack contact. The
+  // existing monster-contact scheduler starts the fight, not a mock.
+  const visited=layout.tiles.flatMap((tile,i)=>tile!=="wall"&&
+    i!==site.z*layout.width+site.x?[i]:[]);
+  const ready={...initial,
+    adventurers:initial.adventurers.map(h=>h.id===hero.id?hero:
+      {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
+    dungeonWorlds:[{floor:1 as const,world:{
+      ...advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),layout,1,0),
+      monsters:advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),layout,1,0).monsters!.filter(m=>m.id===site.id),
+      resolvedFeatureIds:layout.features.filter(f=>f.id!==site.id).map(f=>f.id),
+      heroes:[{heroId:hero.id,x:site.x,z:site.z,visited:[...visited,site.z*layout.width+site.x]}],
+    }}]};
+  const store=new GameStore(ready);
+  store.enableLiveDungeon();
+  store.advanceWorldTime(50);
+  const fight=store.state.liveDungeon.combats.find(c=>c.heroIds.includes(hero.id));
+  assert(fight,"A real adjacent Ghoul should enter the combat motor");
+  for(let i=0;i<200&&store.state.liveDungeon.combats.some(c=>c.id===fight.id);i++)
+    store.advanceWorldTime(10);
+  const event=store.state.events.find(e=>e.adventurerId===hero.id&&
+    e.dungeonReplay?.encounters.some(c=>c.featureId===site.id&&c.combat.outcome==="retreat"));
+  assert(event?.dungeonReplay&&event.worldTick!==undefined,"Expected natural low-health retreat");
+  const tail=event.dungeonReplay.steps.at(-1)!;
+  assert.equal(tail.action,"walk");
+  assert.equal(Math.abs(tail.x-site.x)+Math.abs(tail.z-site.z),1);
+  const world=store.state.dungeonWorlds.find(w=>w.floor===1)!.world;
+  const pack=world.monsters!.find(m=>m.id===site.id)!;
+  assert.notEqual(pack.mode,"ENGAGED","The settled pack must be perceivable before the next map step");
+  assert.equal(pack.lastMoveTick,event.worldTick,"Arena time must not bank an instant pursuit step");
+  const plan=store.state.liveDungeon.plans.find(p=>p.heroId===hero.id);
+  assert.equal(plan?.threatMemory?.monsterId,site.id);
+  assert(plan?.threatMemory?.evasion,"The actual escape edge starts an evasion episode");
+  assert(store.state.liveDungeon.returns.some(j=>j.heroId===hero.id),
+    "Combat retreat keeps its physical homeward intention");
+  const saved=parseSave(JSON.stringify(createSave(store.state)));
+  const resumed=new GameStore(saved);
+  // One normal movement opportunity, not a bespoke post-combat scheduler.
+  store.advanceWorldTime(50);
+  resumed.advanceWorldTime(50);
+  assert.deepEqual(store.state,resumed.state);
+  assert(!store.state.liveDungeon.combats.some(c=>c.heroIds.includes(hero.id)&&
+    c.encounter.featureId===site.id),"A hero with a real open route should not instantly re-enter the same fight");
+});

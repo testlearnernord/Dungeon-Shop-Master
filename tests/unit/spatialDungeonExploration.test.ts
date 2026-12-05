@@ -2,7 +2,7 @@ import {emptyShopTraffic} from "../../src/game/shopTraffic.ts";
 import {WORLD_TICKS_PER_DAY} from "../../src/game/worldClock.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { generateDungeonLayout, generateExpeditionLayout,dungeonDownStair,dungeonShortestPath,dungeonNeighbors, tileAt } from "../../src/game/dungeonLayout.ts";
+import { generateDungeonLayout, generateExpeditionLayout,dungeonDownStair,dungeonShortestPath,dungeonNeighbors, tileAt, type DungeonLayout } from "../../src/game/dungeonLayout.ts";
 import {
   emptySpatialDungeonWorld, getSpatialDungeonProgress, simulateSpatialDungeonDay, advanceSpatialDungeonPartyStep,
   chooseSpatialDungeonStep,chooseDungeonTransitionRoute,chooseKnownRouteStep, SPATIAL_DUNGEON_STEP_BUDGET,
@@ -10,6 +10,7 @@ import {
 } from "../../src/game/spatialDungeonExploration.ts";
 import { advanceDay, createGameState } from "../../src/game/gameState.ts";
 import { createSave, parseSave } from "../../src/game/campaignSave.ts";
+import {dungeonExploredSight} from "../../src/game/heroPerception.ts";
 import type { AdventurerState } from "../../src/game/adventurers.ts";
 
 function dungeonHero(): AdventurerState {
@@ -31,7 +32,9 @@ test("level 7 autonomous navigation stays on connected grid edges, never crosses
     route={...route,x:next.x,z:next.z,
       visited:route.visited.includes(idx)?route.visited:[...route.visited,idx]};
   }
-  assert(route.visited.length>75);
+  assert(route.visited.length>1);
+  assert(dungeonExploredSight(map,route.visited).size>route.visited.length,
+    "Sight must discover terrain without physically sweeping each cell");
   assert.equal(route.visited[0],map.entrance.z*map.width+map.entrance.x);
 });
 
@@ -45,7 +48,7 @@ test("same hero and world produce identical bounded routes and authoritative com
   assert.equal(first.replay.heroId,hero.id);
   assert.equal(first.replay.appearance.equipment.weapon,"Iron Sword");
   assert.equal(first.adventurer.floor,7);
-  assert.equal(first.adventurer.status,"exploring");
+  assert(first.adventurer.status==="exploring"||first.adventurer.status==="traveling");
   assert(first.world.heroes[0].visited.length>1);
 });
 
@@ -300,5 +303,41 @@ test("uninterrupted physical stair search terminates on all audit maps without h
         progress.visited:[...progress.visited,cell]};
     }
     assert(reached,seed+":"+floor+" failed bounded physical stair search");
+  }
+});
+
+test("a completely visible room is explored without walking its floor tiles",()=>{
+  const width=7,height=7;
+  const room:DungeonLayout={version:1,floor:1,seed:1,width,height,
+    tiles:Array.from({length:width*height},(_,i)=>
+      i%width===0||i%width===width-1||Math.floor(i/width)===0||Math.floor(i/width)===height-1?"wall":"room"),
+    entrance:{x:3,z:3},rooms:[],features:[]};
+  const progress={heroId:"scout",...room.entrance,visited:[24]};
+  assert.equal(chooseSpatialDungeonStep(room,progress),null);
+  assert.deepEqual(progress.visited,[24]);
+});
+
+test("sight-frontier exploration sees every reachable walkable tile without a coverage walk",()=>{
+  for(const seed of [7351,42,2026,9321])for(let floor=1;floor<=9;floor++){
+    const map=generateExpeditionLayout(seed,floor),entry=map.entrance;
+    const id=(p:{x:number;z:number})=>p.z*map.width+p.x;
+    let progress={heroId:"scout",...entry,visited:[id(entry)]};
+    let moves=0;
+    for(;moves<map.tiles.length*4;moves++){
+      const before=progress.visited.slice();
+      const next=chooseSpatialDungeonStep(map,progress);
+      assert.deepEqual(progress.visited,before);
+      if(!next)break;
+      assert(dungeonNeighbors(map,progress).some(p=>p.x===next.x&&p.z===next.z));
+      assert(dungeonExploredSight(map,progress.visited).has(id(next)),
+        "Frontier routing uses observed connected space, not unseen shortcuts");
+      progress={...progress,...next,visited:progress.visited.includes(id(next))?
+        progress.visited:[...progress.visited,id(next)]};
+    }
+    assert(moves<map.tiles.length*4,seed+":"+floor+" failed to exhaust sight frontiers");
+    const observed=dungeonExploredSight(map,progress.visited);
+    const allOpen=map.tiles.flatMap((t,i)=>t==="wall"?[]:[i]);
+    assert(allOpen.every(i=>observed.has(i)),seed+":"+floor+" missed open terrain");
+    assert(progress.visited.length<allOpen.length,seed+":"+floor+" swept every open cell");
   }
 });

@@ -3,7 +3,7 @@ import {REMAINS_LOOT_TICKS,type FallenHero} from "./fallenHeroes.ts";
 import type {AdventurerState} from "./adventurers.ts";
 import type {SpatialDungeonFloor} from "./spatialDungeonExploration.ts";
 import type {DungeonMonsterState} from "./dungeonMonsterWorld.ts";
-import {needsHealthResupply,isBossExpeditionCandidate,selectKnownResourceSite} from "./dungeonDecisions.ts";
+import {needsHealthResupply,needsExpeditionRecovery,isBossExpeditionCandidate,selectKnownResourceSite} from "./dungeonDecisions.ts";
 import {chooseDungeonThreatReaction,chooseRememberedThreatReaction,recentDungeonThreat,type DungeonThreatAction}
   from "./dungeonThreatDecisions.ts";
 import {generateExpeditionLayout,dungeonDownStair,type DungeonPoint} from "./dungeonLayout.ts";
@@ -40,6 +40,7 @@ export interface LiveFloorHero {
   /** Selected by the same readiness policy as the walker; null is an
    * explicit rejection, not permission for the viewer to select again. */
   readonly resourceTarget?:DungeonPoint|null;
+  readonly surveyTarget?:DungeonPoint;
 }
 export interface LiveFloorFight {
   readonly id:string;
@@ -164,6 +165,9 @@ export function selectLiveFloorSpectatorFrame(
         partyMemberIds:partyIds,
         inCombat:!!fight,
         resourceTarget:selectedResource?{x:selectedResource.x,z:selectedResource.z}:null,
+        ...(!returning&&!fight&&!target&&!threat&&!remembered&&!selectedResource&&
+          plan?.action==="stay"&&plan.goal!=="caution"&&plan.surveyTarget&&
+          group.every(h=>!needsExpeditionRecovery(h))?{surveyTarget:plan.surveyTarget}:{}),
         ...(threat?{
           threatAction:threat.action,...(threat.step?{threatNextStep:threat.step}:{}),
           pursuingMonsterId:threat.monsterId,
