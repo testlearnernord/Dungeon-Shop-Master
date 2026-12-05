@@ -32,7 +32,7 @@ test("rest calibration preserves source proportions and ground reference",()=>{
     assert(Math.abs(bounds.min[1]*c.scale+c.groundOffset)<1e-10);
     assert(Math.abs(bounds.max[1]*c.scale+c.groundOffset-c.height)<1e-10);
   }
-  assert.equal(hqHeroRestCalibration("female").height,1.8);
+  assert(Math.abs(hqHeroRestCalibration("female").height-1.8)<1e-10);
   assert(hqHeroRestCalibration("male").height<1.8);
 });
 test("grip math is orthonormal, translation invariant and rejects degenerate hands",()=>{
