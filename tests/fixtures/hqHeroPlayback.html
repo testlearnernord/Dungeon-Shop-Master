@@ -27,7 +27,7 @@ const matrixSnapshot = actor => {
   require(values.length >= 65*16 && values.every(Number.isFinite),actor.name+": invalid bone matrices");
   return values;
 };
-function actorFrom(container,body,index,x) {
+function actorFrom(container,body,index,x,expectedIds) {
   const name=body+"-"+index;
   const instance=container.instantiateModelsToScene(n=>name+":"+n,false,{doNotInstantiate:true});
   const anchor=new TransformNode(name+":anchor",scene);
@@ -37,7 +37,7 @@ function actorFrom(container,body,index,x) {
   const skeleton=instance.skeletons[0];
   const meshes=anchor.getChildMeshes().filter(mesh=>mesh.skeleton===skeleton);
   require(meshes.length===1,name+": missing independently skinned mesh");
-  require(instance.animationGroups.length===135,name+": animation count");
+  require(instance.animationGroups.length===expectedIds.length,name+": animation count");
   const groups=new Map();
   // Babylon clones groups in container order, but display names are not stable
   // identifiers. Verify track provenance before assigning a canonical source ID.
@@ -54,10 +54,7 @@ function actorFrom(container,body,index,x) {
     clone.name=name+":"+original.name;
     groups.set(original.name,clone);
   }
-  for(const [prefix,count] of [["female",65],["male",70]]) for(let i=0;i<count;i++) {
-    const id=prefix+"-"+String(i).padStart(3,"0");
-    require(groups.has(id),name+": missing canonical ID "+id);
-  }
+  for(const id of expectedIds) require(groups.has(id),name+": missing canonical ID "+id);
   return {name,body,instance,anchor,skeleton,mesh:meshes[0],groups};
 }
 function sample(actor,group,fraction) {
@@ -67,12 +64,16 @@ function sample(actor,group,fraction) {
   scene.render();
   return matrixSnapshot(actor);
 }
-async function initialize() {
+async function initialize(config) {
+  const expectedIds=config?.ids??[...Array.from({length:65},(_,i)=>"female-"+String(i).padStart(3,"0")),...Array.from({length:70},(_,i)=>"male-"+String(i).padStart(3,"0"))];
+  require(expectedIds.length>0&&new Set(expectedIds).size===expectedIds.length,"Invalid expected inventory");
   for(const [body,x] of [["female",-1.5],["male",.5]]) {
-    const c=await loadAssetContainerAsync("/__hq_candidates__/"+body+"-hq-candidates.glb",scene);
+    const file=config?.files?.[body]??body+"-hq-candidates.glb";
+    require(/^(female|male)-hq-(candidates|draft-[a-f0-9]{16})\.glb$/.test(file),"Invalid probe asset");
+    const c=await loadAssetContainerAsync("/__hq_candidates__/"+file,scene);
     containers.push(c);
-    require(c.animationGroups.length===135,body+": source group count");
-    actors.push(actorFrom(c,body,"a",x),actorFrom(c,body,"b",x+1));
+    require(c.animationGroups.length===expectedIds.length,body+": source group count");
+    actors.push(actorFrom(c,body,"a",x,expectedIds),actorFrom(c,body,"b",x+1,expectedIds));
   }
   const skeletons=new Set(actors.map(a=>a.skeleton));
   require(skeletons.size===4,"Shared skeleton instances");
