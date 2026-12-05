@@ -64,6 +64,12 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }}
         run: node tools/asset_generation/probe_hq_hero_curation.mjs --capture-all
+      - name: Install FFmpeg for HQ motion encoding
+        if: inputs.suite == 'hq-hero-curation'
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
       - if: inputs.suite == 'hq-hero-curation'
         timeout-minutes: 20
         env:
