@@ -1,18 +1,21 @@
+import type {Mesh} from "@babylonjs/core/Meshes/mesh";
 import type {AbstractMesh} from "@babylonjs/core/Meshes/abstractMesh";
 import type {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import type {HqPresentationIdentity,HqHeroPresentation,HqHeroPresentationScene} from "./hqHeroPresentation.ts";
 import type {NpcShopGestureInput} from "./npcShopGestures.ts";
+import {HqShopCarriedProp} from "./hqShopCarriedProp.ts";
 import {hqShopCue} from "./hqShopCue.ts";
 
 /** Opt-in shop bridge. Keeps the existing NPC root, label, route, collision
  * and commerce authority. Only the original body/gear meshes are hidden.
- * Merchandise, buyback, armor and failures retain the complete legacy body
+ * Unsupported merchandise, buyback, armor and failures retain the complete legacy body
  * until their physical HQ attachment and garment contracts are approved. */
 export class HqShopVisualAdapter{
   private readonly request:HqHeroPresentation;
   private readonly legacy:ReadonlyArray<{mesh:AbstractMesh;visible:boolean}>;
   private equipmentKey="";
   private closed=false;
+  private cargo:HqShopCarriedProp|null=null;
   constructor(owner:HqHeroPresentationScene,private readonly root:TransformNode,meshes:readonly AbstractMesh[],identity:HqPresentationIdentity){
     this.legacy=meshes.map(mesh=>({mesh,visible:mesh.isVisible}));
     this.request=owner.create(identity,"npc-hq-"+identity.id);
@@ -21,15 +24,20 @@ export class HqShopVisualAdapter{
   private visibility(hq:boolean):void{
     for(const entry of this.legacy)if(!entry.mesh.isDisposed())entry.mesh.isVisible=hq?false:entry.visible;
   }
+  releaseCargo():void{
+    this.request.setAfterSync(null);
+    this.cargo?.restore();this.request.setOccupiedHands([]);
+  }
   suspend():void{
-    this.request.hide();this.visibility(false);
+    this.releaseCargo();this.request.hide();this.visibility(false);
   }
   equipmentChanged(identity:HqPresentationIdentity):void{
     if(this.equipmentKey!==JSON.stringify([identity.role,identity.equipment]))this.suspend();
   }
-  update(identity:HqPresentationIdentity,input:NpcShopGestureInput,gaitTime:number):void{
+  update(identity:HqPresentationIdentity,input:NpcShopGestureInput,gaitTime:number,cargo?:Mesh):void{
     if(this.closed)return;
-    const cue=hqShopCue(input,gaitTime);
+    const supported=!!cargo&&!cargo.isDisposed()&&["healing-herb","bread","mana-potion"].includes(cargo.metadata?.carriedItemId);
+    const cue=hqShopCue(input,gaitTime,supported);
     if(this.request.state.status!=="ready"||cue.status==="legacy"||identity.equipment.armor!==null){
       this.suspend();return;
     }
@@ -45,8 +53,21 @@ export class HqShopVisualAdapter{
         this.request.setEquipment(identity.role,identity.equipment);
         this.equipmentKey=key;
       }
+      // Restore before changing the pose or falling back; the stock owner
+      // still holds the exact same mesh and original legacy local transform.
+      this.releaseCargo();
       const result=this.request.pose(cue.action,cue.progress);
-      this.visibility(result.status==="selected");
+      if(result.status!=="selected"){this.suspend();return;}
+      if(cue.occupied&&cargo&&supported){
+        this.cargo??=new HqShopCarriedProp(actor);
+        this.cargo.attach(cargo,cue.occupied);
+        this.request.setOccupiedHands(cue.occupied==="Both"?["Left","Right"]:["Right"]);
+        this.request.setAfterSync(()=>{
+          try{this.cargo?.update();}
+          catch(error){console.warn("HQ cargo fallback",error);this.suspend();}
+        });
+      }
+      this.visibility(true);
     }catch(error){
       console.warn("HQ shop visual fallback",error);
       this.dispose();
@@ -54,6 +75,7 @@ export class HqShopVisualAdapter{
   }
   dispose():void{
     if(this.closed)return;
-    this.closed=true;this.visibility(false);this.request.dispose();
+    this.closed=true;this.releaseCargo();this.cargo?.dispose();this.cargo=null;
+    this.visibility(false);this.request.dispose();
   }
 }

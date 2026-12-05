@@ -16,6 +16,7 @@ import { HqHeroPresentationScene } from "../../src/game/hqHeroPresentation.ts";
 import { hqHeroGroundLift } from "../../src/game/hqHeroGroundLift.ts";
 import { HqShopVisualAdapter } from "../../src/game/hqShopVisualAdapter.ts";
 import { createHeroVisual } from "../../src/game/heroVisual.ts";
+import { getShopStockTemplates,cloneShopStockModel } from "../../src/game/shopStockAssets.ts";
 
 const require = (condition, message) => { if (!condition) throw new Error(message); };
 const difference = (a,b) => {
@@ -332,6 +333,7 @@ async function verifyShopBridge(base,library){
   const response=await fetch(base+HQ_HERO_PREVIEW_PATH+HQ_WEARABLE_MANIFEST);
   const owner=new HqHeroPresentationScene(scene,library,parseHqWeaponManifest(await response.json(),base+HQ_HERO_PREVIEW_PATH));
   const records=[];
+  const templates=await getShopStockTemplates(scene);
   const input={phase:"queueing",shoppingPhase:"awaiting-checkout",reason:"no-need",moving:false,time:2,slot:0,carrying:false,confirmedAction:null,confirmedSeconds:0,conversing:false};
   try{
     for(const [id,name,role,weapon] of [["bridge-f","Ada Stone","tank","Iron Sword"],["bridge-m","Gareth Stone","DPS","Forged Spear"]]){
@@ -352,7 +354,29 @@ async function verifyShopBridge(base,library){
         require(legacy.root.position.y===-.08&&legacy.root.rotation.y===.5,"Shop root mutated");
         bridge.update(identity,{...input,carrying:true},0);scene.render();
         require(!state.actor.anchor.isEnabled()&&meshes.some(m=>m.isVisible)&&label.isVisible,"Carry fallback failed");
+        const cargo=cloneShopStockModel(templates.get("bread"),"bridge-cargo-"+id);
+        cargo.parent=legacy.arms[1];cargo.position.set(.08,-.5,-.22);
+        cargo.rotation.set(.1,.2,.3);cargo.scaling.setAll(.72);
+        cargo.metadata.carriedItemId="bread";
+        const original=cargo.position.clone(),originalRotation=cargo.rotation.clone();
+        const occupied=(moving)=>({...input,carrying:true,moving});
+        const gear=()=>scene.transformNodes.filter(n=>n.name.startsWith(state.actor.name+"-wearable-")&&/-wearable-(sword|shield|spear|staff)-t[12]$/.test(n.name)&&n.isEnabled());
+        try{
+          bridge.update(identity,occupied(true),.2,cargo);scene.render();
+          require(state.actor.anchor.isEnabled()&&cargo.parent!==legacy.arms[1]&&!gear().some(n=>!n.name.includes("shield")),"Walking carry or occupied-hand suppression failed");
+          const first=cargo.getAbsolutePosition().clone();
+          bridge.update(identity,occupied(true),.5,cargo);scene.render();
+          require(Vector3.Distance(first,cargo.getAbsolutePosition())>.001,"Cargo did not follow animated hand");
+          bridge.update(identity,occupied(false),0,cargo);scene.render();
+          require(state.actor.anchor.isEnabled()&&gear().length===0,"Stationary two-hand hold failed");
+          bridge.update(identity,{...input,carrying:true,confirmedAction:"pickup",confirmedSeconds:.5},0,cargo);scene.render();
+          require(!state.actor.anchor.isEnabled()&&cargo.parent===legacy.arms[1]&&Vector3.Distance(cargo.position,original)<1e-8&&Vector3.Distance(cargo.rotation,originalRotation)<1e-8,"Pickup fallback did not restore exact borrowed transform");
+          bridge.update(identity,occupied(true),.3,cargo);scene.render();
+          bridge.releaseCargo();
+          require(cargo.parent===legacy.arms[1]&&!cargo.isDisposed(),"Cart release lost original merchandise");
+        }finally{bridge.releaseCargo();cargo.dispose();}
         bridge.update(identity,{...input,confirmedAction:"paid",confirmedSeconds:.45},0);scene.render();
+        require(gear().length===(role==="tank"?2:1),"Equipped gear did not return after cargo release");
         require(state.actor.anchor.isEnabled(),"Confirmed paid cue did not restore HQ");
         bridge.update({...identity,equipment:{weapon,armor:"Leather Vest"}},input,0);scene.render();
         require(!state.actor.anchor.isEnabled()&&meshes.some(m=>m.isVisible),"Armor fallback failed");

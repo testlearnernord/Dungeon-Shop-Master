@@ -33,3 +33,11 @@ test("sampled lifts are small and never flatten run, death, roll or grapple",()=
       assert.equal(hqHeroGroundLift(body,id),0);
   }
 });
+
+test("supported small committed stock uses walking carry and stationary hold only",()=>{
+  assert.deepEqual(hqShopCue({...base,carrying:true,moving:true},0,true),{status:"hq",action:"shop.carry.one_hand",progress:0,occupied:"Right"});
+  assert.deepEqual(hqShopCue({...base,carrying:true},0,true),{status:"hq",action:"shop.carry.two_hand",progress:.4,occupied:"Both"});
+  assert.deepEqual(hqShopCue({...base,carrying:true,confirmedAction:"pickup",confirmedSeconds:.5},0,true),{status:"legacy",reason:"merchandise"});
+  assert.deepEqual(hqShopCue({...base,carrying:true,conversing:true},0,true),{status:"legacy",reason:"merchandise"});
+  assert.deepEqual(hqShopCue({...base,carrying:true,shoppingPhase:"selling-loot"},0,true),{status:"legacy",reason:"buyback"});
+});
