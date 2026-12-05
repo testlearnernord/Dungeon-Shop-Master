@@ -13,6 +13,7 @@ on:
           - soundtrack
           - hq-hero
           - hq-hero-motion
+          - hq-hero-curation
           - unit
           - browser
           - full
@@ -39,11 +40,11 @@ jobs:
         run: npm run test:unit:dungeon
       - if: inputs.suite == 'unit' || inputs.suite == 'full'
         run: npm run test:unit
-      - if: inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion'
+      - if: inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion' || inputs.suite == 'hq-hero-curation'
         run: node --experimental-strip-types --test tests/unit/hqHeroSourceAudit.test.ts
-      - if: inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion'
+      - if: inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion' || inputs.suite == 'hq-hero-curation'
         run: npx playwright install --with-deps chromium
-      - if: inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion'
+      - if: inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion' || inputs.suite == 'hq-hero-curation'
         timeout-minutes: 10
         env:
           TMPDIR: ${{ runner.temp }}
@@ -63,8 +64,15 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }}
         run: node tools/asset_generation/probe_hq_hero_curation.mjs --capture-all
+      - if: inputs.suite == 'hq-hero-curation'
+        timeout-minutes: 20
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          ffmpeg -version
+          node tools/asset_generation/probe_hq_hero_curation.mjs --motion-shortlist
       - name: Upload HQ hero playback evidence
-        if: always() && (inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion')
+        if: always() && (inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion' || inputs.suite == 'hq-hero-curation')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: hq-hero-playback-${{ github.run_id }}
@@ -73,6 +81,8 @@ jobs:
             ${{ runner.temp }}/dsm-hq-babylon-*/*.png
             ${{ runner.temp }}/dsm-hq-curation-*/report.json
             ${{ runner.temp }}/dsm-hq-curation-*/*.png
+            ${{ runner.temp }}/dsm-hq-curation-*/roll-repair.json
+            ${{ runner.temp }}/dsm-hq-curation-*/*.mp4
             ${{ runner.temp }}/dsm-hq-motion-*/motion-report.json
             ${{ runner.temp }}/dsm-hq-motion-*/motion-summary.json
           if-no-files-found: warn
@@ -87,7 +97,7 @@ jobs:
       - if: inputs.suite == 'browser' || inputs.suite == 'full'
         run: xvfb-run -a npm test
       - name: Upload browser failure diagnostics
-        if: failure() && inputs.suite != 'hq-hero' && inputs.suite != 'hq-hero-motion'
+        if: failure() && inputs.suite != 'hq-hero' && inputs.suite != 'hq-hero-motion' && inputs.suite != 'hq-hero-curation'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-full-failure-${{ github.run_id }}
