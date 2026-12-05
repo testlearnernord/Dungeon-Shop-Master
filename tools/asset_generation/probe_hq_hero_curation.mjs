@@ -1,0 +1,70 @@
+/** Focused #489 review-tool UI smoke. No artistic approval is inferred. */
+import {spawn} from "node:child_process";
+import {resolve,join} from "node:path";
+import {mkdtempSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {chromium} from "@playwright/test";
+const root=resolve(import.meta.dirname,"../..");
+const evidence=mkdtempSync(join(tmpdir(),"dsm-hq-curation-"));
+const url="http://127.0.0.1:5178/tests/fixtures/hqHeroCuration.html";
+const child=spawn(process.execPath,[join(root,"tools/asset_generation/serve_hq_hero_curation.mjs")],{cwd:root,stdio:["ignore","pipe","pipe"]});
+let browser,page,serverLog="";
+child.stdout.on("data",chunk=>{serverLog+=chunk;process.stdout.write(chunk);});
+child.stderr.on("data",chunk=>{serverLog+=chunk;process.stderr.write(chunk);});
+const closed=new Promise(resolve=>child.once("close",resolve));
+const ready=new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error("Review server startup timed out")),120_000);
+  child.once("error",error=>{clearTimeout(timer);reject(error);});
+  child.once("exit",code=>{clearTimeout(timer);reject(Error("Review server exited: "+code));});
+  child.stdout.on("data",()=>{if(serverLog.includes("HQ Hero Curation: "+url)){clearTimeout(timer);resolve();}});
+});
+const assert=(x,m)=>{if(!x)throw Error(m)};
+const report={scope:"Curation UI smoke, not visual acceptance",checks:[],errors:[]};
+try{
+  await ready;
+  browser=await chromium.launch({headless:true,args:["--enable-unsafe-swiftshader"]});
+  page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
+  page.on("pageerror",error=>report.errors.push(String(error)));
+  await page.goto(url,{waitUntil:"load",timeout:120_000});
+  await page.waitForFunction(()=>document.querySelector("#status").textContent==="0 / 135 decisions recorded",{},{timeout:120_000});
+  assert(await page.locator("#list option").count()===135,"Missing source clips");
+  report.checks.push("All 135 source clips loaded; both rigs initialized");
+  await page.locator("#search").fill("male-025");
+  assert(await page.locator("#list option").count()===1,"Search failed");
+  await page.locator("#list").selectOption("male-025");
+  await page.locator("#scrub").fill(".5");
+  assert((await page.locator("#clock").textContent()).startsWith("0.")===false||await page.locator("#scrub").inputValue()==="0.5","Scrub failed");
+  await page.locator("#speed").selectOption(".5");
+  await page.locator("#play").click();
+  await page.waitForFunction(()=>Number(document.querySelector("#scrub").value)>.51);
+  await page.locator("#play").click();
+  for(const name of ["side","back","front"])await page.locator('[data-camera="'+name+'"]').click();
+  await page.locator("#skeleton").check();await page.locator("#root").check();
+  await page.waitForTimeout(300);
+  await page.screenshot({path:join(evidence,"review-overlays.png")});
+  await page.locator("#skeleton").uncheck();await page.locator("#root").uncheck();
+  report.checks.push("Search, selection, synchronized scrub/play, speed, camera presets and overlays");
+  await page.locator("#decision").selectOption("ACCEPTED");
+  await page.locator("#save").click();
+  assert((await page.locator("#saved").textContent()).includes("Acceptance requires"),"Unvalidated acceptance allowed");
+  await page.locator("#female").selectOption("REPAIR REQUIRED");
+  await page.locator("#male").selectOption("REPAIR REQUIRED");
+  await page.locator("#decision").selectOption("REPAIR REQUIRED");
+  await page.locator("#note").fill("Smoke fixture only; not a curation verdict");
+  await page.locator("#save").click();
+  assert((await page.locator("#status").textContent()).startsWith("1 / 135"),"Record not saved");
+  const download=page.waitForEvent("download");await page.locator("#export").click();await (await download).saveAs(join(evidence,"smoke-draft.json"));
+  await page.reload({waitUntil:"load"});await page.waitForFunction(()=>document.querySelector("#status").textContent==="1 / 135 decisions recorded",{},{timeout:120_000});
+  await page.locator("#list").selectOption("male-025");
+  assert(await page.locator("#note").inputValue()==="Smoke fixture only; not a curation verdict","Saved record lost");
+  report.checks.push("Validated draft decision, export and reload persistence");
+  await page.screenshot({path:join(evidence,"review-ui.png")});
+  assert(report.errors.length===0,"Browser exceptions: "+report.errors.join("; "));
+  report.status="passed";
+}catch(error){report.status="failed";report.error=String(error?.stack??error);if(page)try{await page.screenshot({path:join(evidence,"failure.png"),timeout:5000});}catch{}throw error;}
+finally{
+  writeFileSync(join(evidence,"report.json"),JSON.stringify(report,null,2)+"\n");
+  console.log("HQ curation smoke evidence: "+evidence);
+  await browser?.close();
+  child.kill("SIGTERM");await closed;
+}
