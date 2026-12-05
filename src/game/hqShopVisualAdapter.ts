@@ -21,6 +21,12 @@ export class HqShopVisualAdapter{
     this.request=owner.create(identity,"npc-hq-"+identity.id);
   }
   get ready(){return this.request.ready;}
+  inspect(){
+    const state=this.request.state;
+    return {status:state.status,body:state.status==="ready"?state.actor.body:null,
+      visible:state.status==="ready"&&state.actor.anchor.isEnabled(),
+      legacyVisible:this.legacy.some(({mesh})=>!mesh.isDisposed()&&mesh.isEnabled()&&mesh.isVisible)};
+  }
   private visibility(hq:boolean):void{
     for(const entry of this.legacy)if(!entry.mesh.isDisposed())entry.mesh.isVisible=hq?false:entry.visible;
   }
