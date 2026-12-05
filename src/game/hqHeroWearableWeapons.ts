@@ -1,0 +1,131 @@
+import type {Scene} from "@babylonjs/core/scene";
+import type {AssetContainer,InstantiatedEntries} from "@babylonjs/core/assetContainer";
+import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
+import {Quaternion} from "@babylonjs/core/Maths/math.vector";
+import {loadAssetContainerAsync} from "@babylonjs/core/Loading/sceneLoader";
+import "@babylonjs/loaders/glTF/2.0";
+import type {AdventurerRole} from "./adventurers.ts";
+import type {HqHeroActor} from "./hqHeroSceneAssets.ts";
+import {HqHeroSockets,hqGearAttachments} from "./hqHeroSockets.ts";
+
+const PARTS=["sword","shield","spear","staff"] as const;
+type WeaponPart=typeof PARTS[number];
+type WeaponId=`${WeaponPart}-t${1|2}`;
+const IDS=PARTS.flatMap(p=>[p+"-t1",p+"-t2"]) as WeaponId[];
+export const HQ_WEARABLE_MANIFEST="hq-gear-preview.json";
+export type HqWeaponUrls=ReadonlyMap<WeaponId,string>;
+
+export function parseHqWeaponManifest(raw:unknown,base:string):HqWeaponUrls{
+  if(!base.endsWith("/"))throw Error("Invalid HQ wearable base");
+  if(!raw||typeof raw!=="object")throw Error("Invalid HQ wearable manifest");
+  const m=raw as Record<string,unknown>;
+  if(m.schema!==1||m.status!=="DRAFT_WEARABLE_WEAPONS"||!Array.isArray(m.weapons)||m.weapons.length!==IDS.length)
+    throw Error("Unexpected HQ wearable manifest");
+  const urls=new Map<WeaponId,string>();
+  for(const entry of m.weapons){
+    if(!entry||typeof entry!=="object")throw Error("Invalid HQ wearable entry");
+    const {id,file,sha256,bytes}=entry;
+    if(!IDS.includes(id)||urls.has(id)||typeof sha256!=="string"||!(/^[a-f0-9]{64}$/).test(sha256)||
+      file!==id+"-"+sha256.slice(0,16)+".glb"||!Number.isSafeInteger(bytes)||bytes<=0)
+      throw Error("Invalid HQ wearable asset");
+    urls.set(id,base+file);
+  }
+  return urls;
+}
+
+interface WeaponInstance {root:TransformNode;entries:InstantiatedEntries}
+export interface HqWeaponAttachmentSnapshot {
+  id:WeaponId;part:WeaponPart;enabled:boolean;position:number[];rotation:number[];
+}
+
+/** Shared per-scene template owner. Only the opted-in preview loads these
+ * unapproved meshes. Templates never own a hero's pose or gameplay gear. */
+export class HqWeaponAssets {
+  private readonly templates=new Map<WeaponId,AssetContainer>();
+  private readonly pending=new Map<WeaponId,Promise<AssetContainer>>();
+  private readonly instances=new Set<HqHeroWearableWeapons>();
+  private closed=false;
+  constructor(private readonly scene:Scene,private readonly urls:HqWeaponUrls){
+    scene.onDisposeObservable.addOnce(()=>this.dispose());
+  }
+  private load(id:WeaponId):Promise<AssetContainer>{
+    if(this.closed)return Promise.reject(Error("HQ weapon scene closed"));
+    const existing=this.templates.get(id);if(existing)return Promise.resolve(existing);
+    const inFlight=this.pending.get(id);if(inFlight)return inFlight;
+    const url=this.urls.get(id);if(!url)return Promise.reject(Error("Missing weapon asset "+id));
+    const task=loadAssetContainerAsync(url,this.scene).then(container=>{
+      if(this.closed){container.dispose();throw Error("HQ weapon scene closed during load");}
+      this.templates.set(id,container);return container;
+    }).finally(()=>this.pending.delete(id));
+    this.pending.set(id,task);return task;
+  }
+  async prepare():Promise<void>{await Promise.all(IDS.map(id=>this.load(id)));}
+  create(actor:HqHeroActor):HqHeroWearableWeapons{
+    if(this.closed||IDS.some(id=>!this.templates.has(id)))throw Error("HQ weapon assets not prepared");
+    const instance=new HqHeroWearableWeapons(this.scene,actor,this.templates,()=>this.instances.delete(instance));
+    this.instances.add(instance);return instance;
+  }
+  dispose():void{
+    if(this.closed)return;this.closed=true;
+    for(const instance of this.instances)instance.dispose();
+    for(const container of this.templates.values())container.dispose();
+    this.templates.clear();this.pending.clear();
+  }
+}
+
+/** Per-actor equipment projection. Only equipped class-valid weapons are
+ * instantiated. Armor is intentionally excluded until fitted clothing exists.
+ * The caller samples the committed pose, then calls update. */
+export class HqHeroWearableWeapons{
+  private readonly sockets:HqHeroSockets;
+  private readonly visible=new Map<WeaponId,WeaponInstance>();
+  private closed=false;
+  constructor(private readonly scene:Scene,private readonly actor:HqHeroActor,
+    private readonly templates:ReadonlyMap<WeaponId,AssetContainer>,private readonly onDispose:()=>void){
+    this.sockets=new HqHeroSockets(actor.skeleton);
+    actor.anchor.onDisposeObservable.addOnce(()=>this.dispose());
+  }
+  private remove(id:WeaponId):void{
+    const item=this.visible.get(id);if(!item)return;
+    this.visible.delete(id);item.entries.dispose();item.root.dispose();
+  }
+  setEquipment(role:AdventurerRole,equipment:{readonly weapon:string|null;readonly armor:string|null}):void{
+    if(this.closed)throw Error("HQ wearable actor disposed");
+    const wanted=new Set(hqGearAttachments(role,equipment).filter(p=>p.part!=="vest").map(p=>(p.part+"-t"+p.tier) as WeaponId));
+    for(const id of this.visible.keys())if(!wanted.has(id))this.remove(id);
+    for(const id of wanted){
+      if(this.visible.has(id))continue;
+      const template=this.templates.get(id);if(!template)throw Error("Missing prepared weapon "+id);
+      const root=new TransformNode(this.actor.name+"-wearable-"+id,this.scene);
+      root.rotationQuaternion=Quaternion.Identity();
+      root.setEnabled(false);
+      const entries=template.instantiateModelsToScene(n=>root.name+":"+n,false,{doNotInstantiate:true});
+      for(const node of entries.rootNodes)node.parent=root;
+      const meshes=root.getChildMeshes();
+      if(!meshes.some(mesh=>mesh.getTotalVertices()>0)){entries.dispose();root.dispose();throw Error("Empty wearable geometry "+id);}
+      for(const mesh of meshes){mesh.isPickable=false;mesh.checkCollisions=false;}
+      this.visible.set(id,{root,entries});
+    }
+    this.update();
+  }
+  update():void{
+    if(this.closed)return;
+    for(const [id,{root}] of this.visible){
+      const side=id.startsWith("shield")?"Left":"Right";
+      const frame=this.sockets.hand(side);
+      if(!frame||!this.actor.anchor.isEnabled()){root.setEnabled(false);continue;}
+      root.position.copyFrom(frame.center);
+      root.rotationQuaternion!.copyFrom(frame.rotation);
+      root.setEnabled(true);root.computeWorldMatrix(true);
+    }
+  }
+  snapshot():HqWeaponAttachmentSnapshot[]{
+    return [...this.visible].map(([id,{root}])=>({id,part:id.split("-")[0] as WeaponPart,
+      enabled:root.isEnabled(),position:root.position.asArray(),rotation:root.rotationQuaternion!.asArray()}));
+  }
+  dispose():void{
+    if(this.closed)return;this.closed=true;
+    for(const id of this.visible.keys())this.remove(id);
+    this.onDispose();
+  }
+}
