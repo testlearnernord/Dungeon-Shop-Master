@@ -51,7 +51,7 @@ export class HqHeroGarmentAssets{
     const key=region==="tunic"?region+":"+role:region;
     let material=this.materials.get(key);
     if(!material){
-      const color=region==="trousers"?"#39312a":region==="vest-t1"?"#705039":region==="vest-t2"?"#52685b":
+      const color=region==="boots"?"#35291f":region==="trousers"?"#39312a":region==="vest-t1"?"#705039":region==="vest-t2"?"#52685b":
         role==="tank"?"#526375":role==="DPS"?"#785043":"#536956";
       material=new StandardMaterial("hq-garment:"+key,this.scene);
       material.diffuseColor=Color3.FromHexString(color);material.specularColor=new Color3(.08,.07,.06);
@@ -101,7 +101,7 @@ export class HqHeroGarments{
     const tier=gear?.slot==="armor"?gear.tier:null;
     for(const [region,mesh] of this.meshes){
       mesh.material=this.material(region,role);
-      mesh.setEnabled(region==="tunic"||region==="trousers"||(tier!==null&&region==="vest-t"+tier));
+      mesh.setEnabled(region==="tunic"||region==="trousers"||region==="boots"||(tier!==null&&region==="vest-t"+tier));
     }
   }
   snapshot(){

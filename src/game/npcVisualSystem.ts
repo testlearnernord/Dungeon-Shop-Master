@@ -848,6 +848,10 @@ export class NpcVisualSystem {
 
   /** Read-only traffic snapshot for the opt-in F9 diagnostic panel.
    * This never changes shopping state or game saves. */
+  inspectHqPreview(){
+    return [...this.npcs.values()].map(npc=>({id:npc.visitor.id,role:npc.visitor.role,
+      x:npc.root.position.x,z:npc.root.position.z,visual:npc.hq?.inspect()??null}));
+  }
   inspectTraffic():readonly {
     id:string;phase:string;status:string;reason:string;goal:string;
     target:string;blockedSeconds:number;waypoint:string;cartUnits:number;

@@ -1,7 +1,7 @@
 import type {HqHeroBody} from "./hqHeroSceneAssets.ts";
 
-export type HqGarmentRegion="tunic"|"trousers"|"vest-t1"|"vest-t2";
-export const HQ_GARMENT_REGIONS:readonly HqGarmentRegion[]=["tunic","trousers","vest-t1","vest-t2"];
+export type HqGarmentRegion="tunic"|"trousers"|"boots"|"vest-t1"|"vest-t2";
+export const HQ_GARMENT_REGIONS:readonly HqGarmentRegion[]=["tunic","trousers","boots","vest-t1","vest-t2"];
 /** Body-specific rest-space envelopes, based on the audited joint landmarks.
  * Source coordinates are retained; offsets are in source units. */
 const FIT={
@@ -11,6 +11,7 @@ const FIT={
 export function hqGarmentContains(body:HqHeroBody,region:HqGarmentRegion,x:number,y:number):boolean{
   const f=FIT[body],side=Math.abs(x-.0019);
   switch(region){
+    case "boots":return y<=f.ankle+.048&&side<=.20;
     case "trousers":return y>=f.ankle&&y<=f.waist&&side<=f.legWidth;
     case "tunic":return y>=f.shirtHem&&y<=f.neck&&side<=f.shoulder;
     case "vest-t1":return y>=f.vestLow&&y<=f.vestHigh&&side<=f.vestWidth;
@@ -18,7 +19,7 @@ export function hqGarmentContains(body:HqHeroBody,region:HqGarmentRegion,x:numbe
   }
 }
 export function hqGarmentOffset(region:HqGarmentRegion):number{
-  return region==="vest-t2"?.009:region==="vest-t1"?.007:region==="tunic"?.0035:.0025;
+  return region==="boots"?.0045:region==="vest-t2"?.009:region==="vest-t1"?.007:region==="tunic"?.0035:.0025;
 }
 export interface HqGarmentGeometry{
   positions:number[];normals:number[];indices:number[];
