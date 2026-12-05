@@ -7,6 +7,7 @@ import {HqHeroAnimationController} from "./hqHeroAnimationController.ts";
 import type {HqHeroAction,HqHeroSelection} from "./hqHeroActions.ts";
 import {HqHeroPoseRoot} from "./hqHeroPoseRoot.ts";
 import {hqHeroGroundLift} from "./hqHeroGroundLift.ts";
+import {HqHeroGarmentAssets,type HqHeroGarments} from "./hqHeroGarments.ts";
 import {HqWeaponAssets,type HqHeroWearableWeapons,type HqWeaponUrls} from "./hqHeroWearableWeapons.ts";
 import type {HqHeroPreviewLibrary} from "./hqHeroPreviewLibrary.ts";
 
@@ -32,6 +33,7 @@ export class HqHeroPresentation {
   private animation:HqHeroAnimationController|null=null;
   private root:HqHeroPoseRoot|null=null;
   private weapons:HqHeroWearableWeapons|null=null;
+  private garments:HqHeroGarments|null=null;
   private shown=false;
   private afterSync:(()=>void)|null=null;
   private clip:string|null=null;
@@ -39,7 +41,7 @@ export class HqHeroPresentation {
   readonly ready:Promise<HqPresentationState>;
   get state():HqPresentationState{return this.current;}
   constructor(identity:HqPresentationIdentity,name:string,
-    assets:HqHeroSceneAssets,weaponAssets:HqWeaponAssets,library:HqHeroPreviewLibrary,
+    assets:HqHeroSceneAssets,weaponAssets:HqWeaponAssets,garmentAssets:HqHeroGarmentAssets,library:HqHeroPreviewLibrary,
     private readonly release:()=>void){
     const body=hqHeroBodyForIdentity(identity.id,identity.name);
     if(!body){
@@ -60,9 +62,12 @@ export class HqHeroPresentation {
         this.root=new HqHeroPoseRoot(actor);
         this.weapons=weaponAssets.create(actor);
         this.weapons.setEquipment(role,equipment);
+        this.garments=garmentAssets.create(actor);
+        this.garments.setEquipment(role,equipment.armor);
         this.current={status:"ready",actor};
       }catch(error){
-        this.weapons?.dispose();this.animation?.dispose();actor?.dispose();
+        this.garments?.dispose();this.weapons?.dispose();this.animation?.dispose();actor?.dispose();
+        this.garments=null;
         this.weapons=null;this.animation=null;this.root=null;
         if(!this.cancellation.signal.aborted)this.current={status:"failed",error};
       }
@@ -100,6 +105,7 @@ export class HqHeroPresentation {
   setEquipment(role:AdventurerRole,equipment:HqPresentationIdentity["equipment"]):void{
     if(this.current.status!=="ready"||!this.weapons)throw Error("HQ presentation is not ready");
     this.weapons.setEquipment(role,equipment);
+    this.garments?.setEquipment(role,equipment.armor);
   }
   setOccupiedHands(hands:readonly ("Left"|"Right")[]):void{
     this.weapons?.setOccupiedHands(hands);
@@ -114,12 +120,13 @@ export class HqHeroPresentation {
   }
   diagnostics(){
     if(this.current.status!=="ready")throw Error("HQ presentation is not ready");
-    return {root:this.root!.snapshot(),weapons:this.weapons!.snapshot()};
+    return {root:this.root!.snapshot(),weapons:this.weapons!.snapshot(),garments:this.garments!.snapshot()};
   }
   dispose():void{
     if(this.current.status==="disposed")return;
     const previous=this.current;
     this.current={status:"disposed"};this.cancellation.abort();this.shown=false;
+    this.garments?.dispose();this.garments=null;
     this.weapons?.dispose();this.animation?.dispose();
     if(previous.status==="ready")previous.actor.dispose();
     this.afterSync=null;this.weapons=null;this.animation=null;this.root=null;this.release();
@@ -131,12 +138,14 @@ export class HqHeroPresentation {
 export class HqHeroPresentationScene{
   private readonly assets:HqHeroSceneAssets;
   private readonly weapons:HqWeaponAssets;
+  private readonly garments:HqHeroGarmentAssets;
   private readonly requests=new Map<string,HqHeroPresentation>();
   private readonly observer:Observer<Scene>;
   private closed=false;
   constructor(private readonly scene:Scene,private readonly library:HqHeroPreviewLibrary,urls:HqWeaponUrls){
     this.assets=new HqHeroSceneAssets(scene);
     this.weapons=new HqWeaponAssets(scene,urls);
+    this.garments=new HqHeroGarmentAssets(scene);
     this.observer=scene.onAfterAnimationsObservable.add(()=>{
       for(const actor of this.requests.values())actor.sync();
     });
@@ -144,13 +153,13 @@ export class HqHeroPresentationScene{
   }
   create(identity:HqPresentationIdentity,name:string):HqHeroPresentation{
     if(this.closed||!name||this.requests.has(name))throw Error("Duplicate or closed HQ presentation: "+name);
-    const request=new HqHeroPresentation(identity,name,this.assets,this.weapons,this.library,()=>this.requests.delete(name));
+    const request=new HqHeroPresentation(identity,name,this.assets,this.weapons,this.garments,this.library,()=>this.requests.delete(name));
     this.requests.set(name,request);return request;
   }
   dispose():void{
     if(this.closed)return;this.closed=true;
     this.scene.onAfterAnimationsObservable.remove(this.observer);
     for(const request of this.requests.values())request.dispose();
-    this.requests.clear();this.weapons.dispose();this.assets.dispose();
+    this.requests.clear();this.garments.dispose();this.weapons.dispose();this.assets.dispose();
   }
 }

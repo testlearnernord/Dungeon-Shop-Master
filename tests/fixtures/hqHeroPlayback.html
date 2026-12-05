@@ -282,6 +282,18 @@ async function verifyPresentation(base,library){
     require(states[0].actor.body==="female"&&states[1].actor.body==="male","Incorrect shared identity body");
     for(let i=0;i<requests.length;i++){
       const request=requests[i],actor=states[i].actor;
+      const peer=owner.create(identity("garment-peer-"+i,i?"Gareth Stone":"Ada Stone","healer",null),"shared-garment-peer-"+i);
+      require((await peer.ready).status==="ready","Garment peer load failed");
+      const garments=request.diagnostics().garments,other=peer.diagnostics().garments;
+      require(garments.length===4&&garments.every(g=>g.vertices>0&&g.vertices<actor.mesh.getTotalVertices()&&g.indices>0),"Empty or uncompact garment");
+      require(garments.every(g=>g.geometry===other.find(p=>p.region===g.region).geometry&&g.skeleton!==other.find(p=>p.region===g.region).skeleton),"Garment geometry or skeleton ownership incorrect");
+      const enabled=()=>request.diagnostics().garments.filter(g=>g.enabled).map(g=>g.region).sort().join("|");
+      require(enabled()==="trousers|tunic","Base clothing not distinct from equipped armor");
+      for(const [armor,expected] of [["Leather Vest","trousers|tunic|vest-t1"],["Ghoul Leather Vest","trousers|tunic|vest-t2"],[null,"trousers|tunic"]]){
+        request.setEquipment(i?"DPS":"tank",{weapon:i?"Forged Spear":"Iron Sword",armor});
+        require(enabled()===expected,"Garment tier mismatch");
+      }
+      peer.dispose();
       actor.anchor.position.set(i?1.1:-1.1,0,2);
       actor.anchor.rotation.y=.73;
       const anchor=actor.anchor.position.clone();
@@ -298,6 +310,10 @@ async function verifyPresentation(base,library){
           require(d.root.horizontalError<1e-4,"Visual root drift "+JSON.stringify(d.root));
           require(Vector3.Distance(anchor,actor.anchor.position)<1e-7,"Authoritative anchor changed");
           require(d.weapons.every(p=>p.enabled&&p.position.every(Number.isFinite)),"Missing attached weapon");
+          for(const mesh of actor.anchor.getChildMeshes().filter(m=>m.name.includes(":garment:")&&m.isEnabled())){
+            require(mesh.skeleton===actor.skeleton&&mesh.getTotalVertices()>0,"Garment lost actor skinning");
+            require(mesh.getWorldMatrix().asArray().every(Number.isFinite),"Invalid garment transform");
+          }
         }
       }
       require(maxY-minY>.1,"Authored vertical motion was flattened");
@@ -379,9 +395,9 @@ async function verifyShopBridge(base,library){
         require(gear().length===(role==="tank"?2:1),"Equipped gear did not return after cargo release");
         require(state.actor.anchor.isEnabled(),"Confirmed paid cue did not restore HQ");
         bridge.update({...identity,equipment:{weapon,armor:"Leather Vest"}},input,0);scene.render();
-        require(!state.actor.anchor.isEnabled()&&meshes.some(m=>m.isVisible),"Armor fallback failed");
+        require(state.actor.anchor.isEnabled()&&meshes.every(m=>!m.isVisible)&&state.actor.anchor.getChildMeshes().some(m=>m.name.endsWith(":garment:vest-t1")&&m.isEnabled()),"Equipped HQ vest not projected");
         bridge.update(identity,{...input,moving:true},.3);scene.render();
-        require(state.actor.anchor.isEnabled(),"Walk did not restore HQ");
+        require(state.actor.anchor.isEnabled()&&!state.actor.anchor.getChildMeshes().some(m=>m.name.includes(":garment:vest-")&&m.isEnabled()),"Walk or armor removal failed");
         bridge.dispose();
         require(meshes.some(m=>m.isVisible)&&label.isVisible,"Dispose did not restore legacy");
         records.push({body:state.actor.body,legacyFallback:true,labelPreserved:true,rootPreserved:true});
@@ -389,6 +405,31 @@ async function verifyShopBridge(base,library){
     }
   }finally{owner.dispose();}
   return records;
+}
+let garmentReview=null;
+async function showGarmentReview(base,action="hero.idle",fraction=.25){
+  if(garmentReview)garmentReview.owner.dispose();
+  const library=await loadHqHeroPreviewLibrary(base);
+  const response=await fetch(base+HQ_HERO_PREVIEW_PATH+HQ_WEARABLE_MANIFEST);
+  const owner=new HqHeroPresentationScene(scene,library,parseHqWeaponManifest(await response.json(),base+HQ_HERO_PREVIEW_PATH));
+  garmentReview={owner};
+  for(const a of actors)a.anchor.setEnabled(false);
+  const specs=[["Ada Stone","tank",null],["Gareth Stone","DPS","Leather Vest"],["Ada Stone","healer","Ghoul Leather Vest"],["Gareth Stone","tank",null]];
+  for(let i=0;i<specs.length;i++){
+    const [name,role,armor]=specs[i],request=owner.create({id:"review-"+i,name,role,equipment:{weapon:null,armor}},"garment-review-"+i);
+    const state=await request.ready;
+    require(state.status==="ready","Garment visual review load failed");
+    state.actor.anchor.position.set((i-1.5)*.95,0,0);
+    state.actor.anchor.rotation.y=0;
+    require(request.pose(action,fraction).status==="selected","Garment review pose missing");
+  }
+  camera.setTarget(new Vector3(0,.95,0));camera.radius=4.8;
+  scene.render();await nextFrame();
+}
+function closeGarmentReview(){
+  garmentReview?.owner.dispose();garmentReview=null;
+  for(const a of actors)a.anchor.setEnabled(true);
+  camera.setTarget(new Vector3(0,.48,0));camera.radius=4.6;
 }
 async function initializeDeployed(base){
   const library=await loadHqHeroPreviewLibrary(base);
@@ -402,5 +443,5 @@ async function initializeDeployed(base){
   result.groundLifts=Object.fromEntries(["female","male"].map(body=>[body,Object.fromEntries(ids.map(id=>[id,hqHeroGroundLift(body,id)]))]));
   return result;
 }
-window.hqProbe={initialize,initializeDeployed,play,dispose};
+window.hqProbe={initialize,initializeDeployed,play,dispose,showGarmentReview,closeGarmentReview};
 </script></body></html>

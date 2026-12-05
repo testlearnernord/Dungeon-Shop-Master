@@ -8,8 +8,8 @@ import {hqShopCue} from "./hqShopCue.ts";
 
 /** Opt-in shop bridge. Keeps the existing NPC root, label, route, collision
  * and commerce authority. Only the original body/gear meshes are hidden.
- * Unsupported merchandise, buyback, armor and failures retain the complete legacy body
- * until their physical HQ attachment and garment contracts are approved. */
+ * Unsupported merchandise, buyback and failures retain the complete legacy body
+ * until their physical HQ attachment contracts are approved. Garments are draft-only. */
 export class HqShopVisualAdapter{
   private readonly request:HqHeroPresentation;
   private readonly legacy:ReadonlyArray<{mesh:AbstractMesh;visible:boolean}>;
@@ -38,7 +38,7 @@ export class HqShopVisualAdapter{
     if(this.closed)return;
     const supported=!!cargo&&!cargo.isDisposed()&&["healing-herb","bread","mana-potion"].includes(cargo.metadata?.carriedItemId);
     const cue=hqShopCue(input,gaitTime,supported);
-    if(this.request.state.status!=="ready"||cue.status==="legacy"||identity.equipment.armor!==null){
+    if(this.request.state.status!=="ready"||cue.status==="legacy"){
       this.suspend();return;
     }
     try{
