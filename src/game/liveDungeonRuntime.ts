@@ -26,7 +26,7 @@ import {choosePersistentDungeonParty,chooseBossRendezvous,negotiatePartyFloorDec
   type DungeonPartyState} from "./dungeonParties.ts";
 import {advanceSpatialDungeonPartyStep,emptySpatialDungeonWorld,
   prepareSpatialDungeonCombat,settleSpatialDungeonCombat,spatialRetreatDestination,
-  getSpatialDungeonProgress,chooseKnownRouteStep,chooseDungeonTransitionRoute,type PreparedSpatialEncounter,type SpatialDungeonReplay,
+  getSpatialDungeonProgress,chooseKnownRouteStep,chooseDungeonTransitionRoute,chooseKnownSurveyTarget,type PreparedSpatialEncounter,type SpatialDungeonReplay,
   type SpatialDungeonFloor,type SpatialDungeonWorld} from "./spatialDungeonExploration.ts";
 import {createGroupCombat,stepGroupCombat,captureGroupCombatFrame,
   groupCombatReplayFromFrames,type GroupCombatState,
@@ -125,6 +125,8 @@ export interface LiveDungeonPlan {
   readonly updatedTick:number;
   readonly threatMemory?:DungeonThreatMemory;
   readonly depthWithdrawal?:DepthWithdrawal;
+  /** Personally observed room landmark for a voluntary renewed survey. */
+  readonly surveyTarget?:DungeonPoint;
 }
 export interface LiveDungeonState {
   readonly enabled:boolean;
@@ -655,6 +657,9 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       {worldTick:tick,deferCombat:true,deferReturn:true,returnToEntrance:!!homeward,
         ...(target?{routeToKnownTarget:target}:{}),
         ...(resourceTarget&&!seeking?{routeToResource:resourceTarget}:{}),
+        ...(!homeward&&!target&&!resourceTarget&&!tactical&&!waiting&&!threat&&!remembered&&
+          priorPlan?.action==="stay"&&priorPlan.goal!=="caution"&&priorPlan.surveyTarget&&
+          readyGroup.every(h=>!needsExpeditionRecovery(h))?{surveyTarget:priorPlan.surveyTarget}:{}),
         ...(tactical?{tacticalStep:tactical}:{}),
         ...((waiting||threat&&!threat.step||remembered&&!remembered.step)&&!tactical?{waitForCompanion:true}:{}),
         blockedCombatSites:blocked});
@@ -834,6 +839,21 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
         (seen||remembered))plans.set(id,{...savedPlan,threatMemory:committedMemory});
       else if(savedPlan?.threatMemory&&(!memory||threat?.action==="PREPARING_TO_FIGHT"||!remembered&&!seen)){
         const {threatMemory:_expired,...rest}=savedPlan;plans.set(id,rest);
+      }
+      // Exhaustion is still a strategic decision boundary: real shopping,
+      // ascent/descent and safe owned recovery outrank a fresh survey.
+      // Commit only a landmark personally observed by this member, so
+      // leaving a party never grants remote knowledge. No second step.
+      const surveyPlan=plans.get(id);
+      if(surveyPlan&&sharedRouteExhausted&&decision?.action==="stay"&&
+        decision.goal!=="caution"&&!needsExpeditionRecovery(individual.adventurer)&&
+        individual.adventurer.health>0){
+        const progress=result.world.heroes.find(p=>p.heroId===id);
+        const waypoint=progress?chooseKnownSurveyTarget(layout,progress):null;
+        if(waypoint)plans.set(id,{...surveyPlan,surveyTarget:waypoint});
+        else if(surveyPlan.surveyTarget){
+          const {surveyTarget:_ended,...rest}=surveyPlan;plans.set(id,rest);
+        }
       }
       if(individual.adventurer.status==="dead"){
         if(hero.health>0)
