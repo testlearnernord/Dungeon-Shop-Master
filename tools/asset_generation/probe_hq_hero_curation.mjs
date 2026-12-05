@@ -29,11 +29,14 @@ try{
   await page.waitForFunction(()=>document.querySelector("#status").textContent==="0 / 135 decisions recorded",{},{timeout:120_000});
   assert(await page.locator("#list option").count()===135,"Missing source clips");
   report.checks.push("All 135 source clips loaded; both rigs initialized");
-  await page.locator("#search").fill("male-025");
-  assert(await page.locator("#list option").count()===1,"Search failed");
+  for(const id of ["female-025","male-025"]){
+    await page.locator("#search").fill(id);
+    const matches=await page.locator("#list option").evaluateAll(options=>options.map(o=>o.value));
+    assert(matches.length===1&&matches[0]===id,"Exact ID search failed: "+id+" => "+matches.join(", "));
+  }
   await page.locator("#list").selectOption("male-025");
   await page.locator("#scrub").fill(".5");
-  assert((await page.locator("#clock").textContent()).startsWith("0.")===false||await page.locator("#scrub").inputValue()==="0.5","Scrub failed");
+  assert(Number(await page.locator("#scrub").inputValue())===.5,"Scrub failed");
   await page.locator("#speed").selectOption(".5");
   await page.locator("#play").click();
   await page.waitForFunction(()=>Number(document.querySelector("#scrub").value)>.51);
