@@ -8,7 +8,7 @@ import type {LiveFloorHero,LiveFloorSpectatorFrame} from "./liveFloorSpectator.t
 
 type PreviewHero=Pick<LiveFloorHero,
   "id"|"x"|"z"|"visited"|"activity"|"inCombat"|"plannedAction"> &
-  Partial<Pick<LiveFloorHero,"goal"|"partyMemberIds"|"threatNextStep"|"threatAction"|"resourceTarget">>;
+  Partial<Pick<LiveFloorHero,"goal"|"partyMemberIds"|"threatNextStep"|"threatAction"|"resourceTarget"|"surveyTarget">>;
 type PreviewContext=Pick<LiveFloorSpectatorFrame,"heroes"|"monsters">;
 
 function stairTarget(layout:DungeonLayout,hero:PreviewHero):DungeonPoint|null{
@@ -52,6 +52,7 @@ export function predictDungeonHeroSteps(
         ...(homeward?{returnToEntrance:true}:target?{routeToKnownTarget:target}:{}),
         ...(resourceTarget?{routeToResource:resourceTarget}:{}),
         ...(context?.monsters!==undefined?{deferCombat:true}:{}),
+        ...(hero.surveyTarget?{surveyTarget:hero.surveyTarget}:{}),
       });
     }catch(error){
       if(!(error instanceof RangeError)||!homeward)throw error;
