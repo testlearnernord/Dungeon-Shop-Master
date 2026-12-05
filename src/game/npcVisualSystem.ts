@@ -36,7 +36,9 @@ import { isObstructed, pathToShopGoal, shopSegmentClear, type ShopperRoute, type
 import { ShopServiceSpots } from "./shopServiceSpots.ts";
 
 import {npcLocomotion,easedNpcWalkSpeed,turnNpcToward} from "./npcLocomotion.ts";
-import {npcShopPose,type ConfirmedVisualAction} from "./npcShopGestures.ts";
+import {npcShopPose,type ConfirmedVisualAction,type NpcShopGestureInput} from "./npcShopGestures.ts";
+import type {HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
+import {HqShopVisualAdapter} from "./hqShopVisualAdapter.ts";
 import {getCounterPlacement} from "./shopLayout.ts";
 
 import type { ShopLayout } from "./shopLayout.ts";
@@ -55,6 +57,7 @@ interface NpcVisual {
   readonly legs: readonly TransformNode[];
   readonly torso: Mesh;
   readonly model: HeroVisual;
+  hq?:HqShopVisualAdapter;
   visitor: VisitorSnapshot;
   phase: "entering" | "browsing" | "considering" | "queueing" | "leaving";
   intent:ShoppingIntent|null;
@@ -141,6 +144,7 @@ function paintIdentity(npc:NpcVisual,atlases:PortraitAtlases):void {
   ctx.lineWidth=3;
   ctx.strokeRect(9,11,622,130);
   setHeroVisualEquipment(npc.model,npc.visitor.equipment??{weapon:null,armor:null});
+  npc.hq?.equipmentChanged(hqIdentity(npc.visitor));
   const index=availablePortraitIndex(atlases,heroPortraitIndex(npc.visitor.id,npc.visitor.name),
     legacyHeroPortraitIndex(npc.visitor.id,npc.visitor.name));
   const atlas=portraitAtlasImage(atlases,index);
@@ -194,12 +198,17 @@ function paintIdentity(npc:NpcVisual,atlases:PortraitAtlases):void {
   npc.root.metadata.portraitReady=atlas.complete&&atlas.naturalWidth>0;
 }
 
-function createHumanoid(scene: Scene, visitor: VisitorSnapshot, slot: number, position: Vector3, atlas: PortraitAtlases): NpcVisual {
+function hqIdentity(visitor:VisitorSnapshot):HqPresentationIdentity {
+  return {id:visitor.id,name:visitor.name,role:visitor.role,equipment:visitor.equipment??{weapon:null,armor:null}};
+}
+
+function createHumanoid(scene: Scene, visitor: VisitorSnapshot, slot: number, position: Vector3, atlas: PortraitAtlases,hqOwner?:HqHeroPresentationScene): NpcVisual {
   const model = createHeroVisual(scene, {
     id: visitor.id, role: visitor.role,
     equipment: visitor.equipment ?? { weapon: null, armor: null },
   }, `npc-${visitor.id}`);
   const { root, arms, legs, torso } = model;
+  const legacyMeshes=hqOwner?root.getChildMeshes():[];
   root.position.copyFrom(position);
   // Entrants begin facing into the shop, not walking backward while turning.
   root.rotation.y=Math.PI;
@@ -237,6 +246,10 @@ function createHumanoid(scene: Scene, visitor: VisitorSnapshot, slot: number, po
     phase: visual.phase, simulationStatus: visitor.status, gateSide: visual.gateSide,
   };
   paintIdentity(visual, atlas);
+  if(hqOwner){
+    try{visual.hq=new HqShopVisualAdapter(hqOwner,root,legacyMeshes,hqIdentity(visitor));}
+    catch(error){console.warn("HQ shop creation fallback",error);}
+  }
   return visual;
 }
 
@@ -407,7 +420,7 @@ export class NpcVisualSystem {
       let npc=this.npcs.get(actor.heroId);
       if(!npc){
         npc=createHumanoid(this.scene,visitor,actor.slot,
-          new Vector3(actor.x,0,actor.z),this.portraits);
+          new Vector3(actor.x,0,actor.z),this.portraits,this.hqOwner);
         this.npcs.set(actor.heroId,npc);
       }
       npc.visitor=visitor;
@@ -500,7 +513,7 @@ export class NpcVisualSystem {
     this.engagedBeggarId=heroId;
   }
 
-  constructor(private readonly scene: Scene) {
+  constructor(private readonly scene: Scene,private readonly hqOwner?:HqHeroPresentationScene) {
     this.customerBubble=createNpcCustomerBubble();
     // A single, world-anchored offer for the actual occupied buyback dock.
     this.usedOfferBubble.root.id="npc-used-gear-offer";
@@ -566,7 +579,7 @@ export class NpcVisualSystem {
           x:n.root.position.x,z:n.root.position.z,
         })));
         const visual=createHumanoid(this.scene,visitor,slot,
-          new Vector3(laneX,0,spawnZ),this.portraits);
+          new Vector3(laneX,0,spawnZ),this.portraits,this.hqOwner);
         this.npcs.set(visitor.id, visual);
         this.beginEntering(visual, slot, true);
       }
@@ -596,7 +609,7 @@ export class NpcVisualSystem {
           x:n.root.position.x,z:n.root.position.z,
         })));
         const visual=createHumanoid(this.scene,visitor,slot,
-          new Vector3(laneX,0,spawnZ),this.portraits);
+          new Vector3(laneX,0,spawnZ),this.portraits,this.hqOwner);
         this.npcs.set(visitor.id, visual);
         this.beginEntering(visual, slot, true);
       }
@@ -951,6 +964,7 @@ export class NpcVisualSystem {
   private syncCarriedProducts(
     npc:NpcVisual,lines:readonly ShoppingInterest[],
   ):boolean {
+    if(lines.length)npc.hq?.suspend();
     const key=JSON.stringify(lines);
     if(key===npc.heldKey)return false;
     for(const mesh of npc.heldMeshes)mesh.dispose();
@@ -1930,14 +1944,15 @@ export class NpcVisualSystem {
     npc.performanceTime+=delta;
     npc.confirmedSeconds=Math.max(0,npc.confirmedSeconds-delta);
     if(npc.confirmedSeconds===0)npc.confirmedAction=null;
-    const pose=npcShopPose({
+    const gestureInput:NpcShopGestureInput={
       phase:npc.phase,shoppingPhase,reason:npc.intent?.reason??"no-need",
       moving:motion.moving,
       time:npc.performanceTime,slot:npc.slot,
       carrying:npc.heldLines.length>0,
       confirmedAction:npc.confirmedAction,
       confirmedSeconds:npc.confirmedSeconds,conversing,
-    });
+    };
+    const pose=npcShopPose(gestureInput);
     const swing=motion.moving
       ?Math.sin(npc.animationTime*8)*0.65
       :Math.sin(npc.animationTime*2)*0.035;
@@ -1967,6 +1982,7 @@ export class NpcVisualSystem {
     npc.root.metadata.animatingWalk=motion.moving;
     npc.root.metadata.actualSpeed=Math.round(motion.speed*100)/100;
     npc.root.metadata.shopGesture=pose.gesture;
+    npc.hq?.update(hqIdentity(npc.visitor),gestureInput,npc.animationTime);
   }
 
   private dispose(npc: NpcVisual): void {
@@ -1982,6 +1998,7 @@ export class NpcVisualSystem {
     this.clearWish(npc);
     this.clearSaleTag(npc);
     this.syncCarriedProducts(npc, []);
+    npc.hq?.dispose();
     npc.root.dispose(false, true);
     this.npcs.delete(npc.visitor.id);
   }
