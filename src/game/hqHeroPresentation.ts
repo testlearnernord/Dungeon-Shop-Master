@@ -33,6 +33,7 @@ export class HqHeroPresentation {
   private root:HqHeroPoseRoot|null=null;
   private weapons:HqHeroWearableWeapons|null=null;
   private shown=false;
+  private afterSync:(()=>void)|null=null;
   private clip:string|null=null;
   private outgoingLift:number|null=null;
   readonly ready:Promise<HqPresentationState>;
@@ -100,10 +101,16 @@ export class HqHeroPresentation {
     if(this.current.status!=="ready"||!this.weapons)throw Error("HQ presentation is not ready");
     this.weapons.setEquipment(role,equipment);
   }
+  setOccupiedHands(hands:readonly ("Left"|"Right")[]):void{
+    this.weapons?.setOccupiedHands(hands);
+  }
+  /** Optional borrowed-prop synchronization after root and weapon updates. */
+  setAfterSync(callback:(()=>void)|null):void{this.afterSync=callback;}
   sync():void{
     if(this.current.status!=="ready")return;
     if(this.shown)this.root?.update();
     this.weapons?.update();
+    if(this.shown)this.afterSync?.();
   }
   diagnostics(){
     if(this.current.status!=="ready")throw Error("HQ presentation is not ready");
@@ -115,7 +122,7 @@ export class HqHeroPresentation {
     this.current={status:"disposed"};this.cancellation.abort();this.shown=false;
     this.weapons?.dispose();this.animation?.dispose();
     if(previous.status==="ready")previous.actor.dispose();
-    this.weapons=null;this.animation=null;this.root=null;this.release();
+    this.afterSync=null;this.weapons=null;this.animation=null;this.root=null;this.release();
   }
 }
 
