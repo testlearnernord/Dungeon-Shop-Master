@@ -2,6 +2,10 @@
 
 These are immutable originals from [2ffe545](https://github.com/testlearnernord/Dungeon-Shop-Master/commit/2ffe54525d01077a4f4153774823dcd44700dc60), **not active design or implementation instructions**. Older save requirements, pending work, measurements and candidate proposals belong to their original revisions. No Git history was rewritten. Follow [Roadmap](ROADMAP.md) and [Architecture](ARCHITECTURE.md) for current work.
 
+## Backlog reconciliation (2026-12-05)
+- [Pre-reconciliation roadmap at bf11085](https://github.com/testlearnernord/Dungeon-Shop-Master/blob/bf11085470d3c972c3c93c56161c452826d5453e/docs/ROADMAP.md): historical campaign methods, controlled pacing measurements, prior candidate plans and trait acceptance context. Superseded as an active work order; evidence remains intact.
+- Implementation issues #445, #465–#467, #475–#476, #482 and #484 were closed with manual acceptance transferred to #294. #376 and #428 retain the remaining development tracks. The historical cellar browser failures and original-campaign reproduction limits are recorded in #294; no new tests or acceptance were implied by cleanup.
+
 ## Acceptance checkpoints
 - [Alpha v40](https://github.com/testlearnernord/Dungeon-Shop-Master/blob/2ffe54525d01077a4f4153774823dcd44700dc60/docs/ALPHA_V40_ACCEPTANCE.md)
 - [Alpha v41](https://github.com/testlearnernord/Dungeon-Shop-Master/blob/2ffe54525d01077a4f4153774823dcd44700dc60/docs/ALPHA_V41_ACCEPTANCE.md)
