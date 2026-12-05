@@ -345,7 +345,7 @@ export class DeveloperCombatLab {
           const label=captured?this.store.state.adventurers.find(h=>h.id===a.id)?.name:config.heroes[i]?.label;
           // Explicit visual-only identities for anonymous training slots;
           // never change the configured label, hero stats or saved identity.
-          const name=!captured&&(!label||/^(Training hero|Random hero \\d+)$/.test(label))
+          const name=!captured&&(!label||/^(Training hero(?: [0-9]+)?|Random hero [0-9]+)$/.test(label))
             ?["Ada Training","Gareth Training","Cora Training"][i]:label;
           if(name)this.previewNames.set(a.id,name);
         });
