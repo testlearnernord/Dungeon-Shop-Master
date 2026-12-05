@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
+import {heroProgression} from "../../src/game/heroProgression.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 import {selectLiveSpectatorFrame} from "../../src/game/liveSpectator.ts";
 import {selectLiveBoardHeroes} from "../../src/game/liveBoardProjection.ts";
@@ -43,21 +44,31 @@ test("LIVE combat observation displays only committed frames, never a synthetic 
   const visited=layout.tiles.flatMap((tile,i)=>
     tile!=="wall"&&i!==monsterIndex?[i]:[]);
   const hero=initial.adventurers.find(h=>h.floor===1&&h.status==="exploring")!;
-  const store=new GameStore({...initial,dungeonWorlds:[{
-    floor:1 as const,world:{...emptySpatialDungeonWorld(),heroes:[{
-      heroId:hero.id,...approach,visited,
-    }]},
-  }]});
+  // Match the genuine active-fight fixture in liveDungeonWorld.test.ts.
+  // Observation tests must not assume an unprepared novice hunts a monster
+  // instead of pursuing supplies, retreating, or selecting another site.
+  const armed={...hero,role:"tank" as const,equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
+    traits:["brave","quiet","stubborn"] as const};
+  const ready={...armed,health:heroProgression(armed).maxHealth};
+  const store=new GameStore({...initial,adventurers:initial.adventurers.map(h=>h.id===hero.id?ready:
+    {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
+    dungeonWorlds:[{
+      floor:1 as const,world:{...emptySpatialDungeonWorld(),
+        resolvedFeatureIds:layout.features.filter(f=>f.id!==monster.id).map(f=>f.id),
+        heroes:[{heroId:hero.id,...approach,visited}],
+      },
+    }],
+  });
   store.enableLiveDungeon();
   store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
-  const before=store.state.liveDungeon.combats[0];
+  const before=store.state.liveDungeon.combats.find(f=>f.heroIds.includes(hero.id));
   assert(before);
   const first=selectLiveSpectatorFrame(store.state,hero.id);
   assert(first?.combat);
   assert.deepEqual(first.combat.frame,before.frames.at(-1));
   assert.equal(first.combat.frames.length,1);
   store.advanceWorldTime(LIVE_COMBAT_INTERVAL_TICKS);
-  const after=store.state.liveDungeon.combats[0];
+  const after=store.state.liveDungeon.combats.find(f=>f.id===before.id);
   assert(after);
   const watched=selectLiveSpectatorFrame(store.state,hero.id);
   assert(watched?.combat);
