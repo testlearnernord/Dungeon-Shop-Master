@@ -517,6 +517,9 @@ const dungeon = new DungeonViewer(engine, canvas, camera, store, (active) => {
       ?live?(bossFight?BOSS_INTRO_SECONDS:GROUP_COMBAT_INTRO_SECONDS):0
       :undefined,live);
 }, seconds=>soundtrack.skipCombatIntro(seconds),sfx);
+if(hqShopPreview&&import.meta.env.VITE_E2E==="1"){
+  (window as Window & {__hqDungeonPreviewSnapshot?:()=>unknown}).__hqDungeonPreviewSnapshot=()=>dungeon.inspectHqPreview();
+}
 const observationTransition=new ObservationTransitionDirector(
   scene,camera,canvas,tableVisuals,dungeon,store,()=>isShopActive());
 observeTable=()=>observationTransition.enter();
