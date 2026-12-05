@@ -478,6 +478,13 @@ async function verifyDungeonDetail(){
     require(root&&Vector3.Distance(root.position,Vector3.FromArray(walk.position))<1e-6,"HQ detail changed authoritative map position");
     map.setSelectedFloorHero(male.id);const second=await wait("male");
     require(second.count===1&&anchors().length===1&&root.getChildMeshes().some(m=>m.name.endsWith("-torso")&&m.isVisible),"Selection did not restore old body");
+    map.setHqDetailSuspended(true);
+    require(map.inspectHqDetail().count===0&&anchors().length===0,"Arena handoff retained map rig");
+    map.showLiveFloor(moving);map.setSelectedFloorHero(male.id);
+    require(map.inspectHqDetail().count===0&&anchors().length===0,"Suspended map allocated HQ rig");
+    map.setHqDetailSuspended(false);
+    const returned=await wait("male");
+    require(returned.count===1&&anchors().length===1,"Arena return did not restore selected detail");
     const looting={...moving,worldTick:200,heroes:[moved,{...male,activity:"looting",lootProgress:.5}]};
     map.showLiveFloor(looting);map.setSelectedFloorHero(male.id);scene.render();
     require(map.inspectHqDetail().count===0&&anchors().length===0,"Loot search should retain procedural body");
