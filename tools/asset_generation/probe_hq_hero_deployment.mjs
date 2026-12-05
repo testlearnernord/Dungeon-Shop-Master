@@ -1,0 +1,67 @@
+/** Isolated, opt-in build and genuine Pages-base browser preview.
+ * Never writes HQ draft bytes to public/, normal dist/ or Git. */
+import {execFileSync} from "node:child_process";
+import {mkdtempSync,rmSync,readFileSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join,resolve} from "node:path";
+import {build,preview,createServer} from "vite";
+import {chromium} from "@playwright/test";
+import {hqPreviewAssetsPlugin,verifyHqPreviewDeployment,HQ_PREVIEW_PATH,HQ_PREVIEW_MANIFEST} from "./hq_hero_preview_assets.mjs";
+
+const root=resolve(import.meta.dirname,"../..");
+const output=mkdtempSync(join(tmpdir(),"dsm-hq-deployment-"));
+const stage=join(output,"stage"),dist=join(output,"dist"),base="/Dungeon-Shop-Master/";
+const fixture="tests/fixtures/hqHeroPlayback.html";
+const mode=process.argv[2]??"--verify";
+if(process.argv.length>3||!["--verify","--dev"].includes(mode))throw Error("Expected --verify or --dev");
+let server,browser;
+const report={scope:"Isolated draft deployment; not production approval",status:"failed"};
+try{
+  execFileSync(process.execPath,[join(root,"tools/asset_generation/build_hq_hero_library.mjs"),stage],{cwd:root,stdio:"inherit",timeout:120_000});
+  const config={root,base,plugins:[hqPreviewAssetsPlugin(stage)],cacheDir:join(output,"cache")};
+  if(mode==="--dev"){
+    server=await createServer({...config,server:{host:"127.0.0.1",port:5179,strictPort:true}});
+    await server.listen();
+    console.log("Opt-in HQ preview assets at http://127.0.0.1:5179"+base+HQ_PREVIEW_PATH);
+    console.log("Press Ctrl+C to close; normal public/ and dist/ are untouched.");
+    await new Promise(resolve=>{process.once("SIGINT",resolve);process.once("SIGTERM",resolve);});
+  }else{
+    // Use actual Vite bundling with the normal Pages base. This isolated
+    // fixture does not become an entrypoint in the ordinary game build.
+    await build({...config,build:{outDir:dist,emptyOutDir:true,rollupOptions:{input:join(root,fixture)}}});
+    report.deployment=verifyHqPreviewDeployment(dist,stage);
+    server=await preview({...config,build:{outDir:dist},preview:{host:"127.0.0.1",port:0,strictPort:true}});
+    const address=server.httpServer.address();
+    if(!address||typeof address==="string")throw Error("No preview server address");
+    const origin="http://127.0.0.1:"+address.port;
+    browser=await chromium.launch({headless:true,args:["--enable-unsafe-swiftshader"]});
+    const page=await browser.newPage({viewport:{width:1280,height:720}});
+    const errors=[],requested=[];
+    page.on("pageerror",error=>errors.push(String(error)));
+    page.on("response",response=>{if(response.url().includes(HQ_PREVIEW_PATH))requested.push({url:response.url(),status:response.status()});});
+    await page.goto(origin+base+fixture,{waitUntil:"load",timeout:120_000});
+    await page.waitForFunction(()=>!!window.hqProbe,{},{timeout:120_000});
+    report.initialization=await page.evaluate(base=>window.hqProbe.initializeDeployed(base),base);
+    report.playback=await page.evaluate(()=>window.hqProbe.play("female-020"));
+    await page.screenshot({path:join(output,"deployment.png")});
+    report.disposal=await page.evaluate(()=>window.hqProbe.dispose());
+    report.requests=requested;
+    report.errors=errors;
+    const manifest=JSON.parse(readFileSync(join(stage,HQ_PREVIEW_MANIFEST),"utf8"));
+    for(const name of [HQ_PREVIEW_MANIFEST,...manifest.bodies.map(b=>b.file)]){
+      if(!requested.some(r=>r.url===origin+base+HQ_PREVIEW_PATH+name&&r.status===200))throw Error("Missing actual deployment request: "+name);
+    }
+    if(errors.length)throw Error(errors.join("; "));
+    report.status="passed";
+  }
+}catch(error){
+  report.error=String(error?.stack??error);throw error;
+}finally{
+  writeFileSync(join(output,"report.json"),JSON.stringify(report,null,2)+"\n");
+  console.log("HQ deployment evidence: "+output);
+  try{await browser?.close();}finally{
+    try{if(server){if(mode==="--dev")await server.close();else await new Promise((resolve,reject)=>server.httpServer.close(e=>e?reject(e):resolve()));}}finally{
+      for(const path of [stage,dist,join(output,"cache")])rmSync(path,{recursive:true,force:true});
+    }
+  }
+}
