@@ -484,6 +484,16 @@ export class DungeonViewer {
     return this.active?(this.liveArena.currentScene??this.scene):null;
   }
   get map(): DungeonLayout | null { return this.layout; }
+  /** Isolated preview diagnostics: no new observer state or gameplay writes. */
+  inspectHqPreview(){
+    const scene=this.scene;
+    return {active:this.active,floor:this.liveFloor,worldTick:this.store.state.worldClock.tick,
+      candidates:this.replayScene?.inspectHqFloorCandidates()??[],detail:this.replayScene?.inspectHqDetail()??null,
+      mapResources:scene?{meshes:scene.meshes.length,skeletons:scene.skeletons.length,
+        transforms:scene.transformNodes.length,groups:scene.animationGroups.length,
+        activeHqAnchors:scene.transformNodes.filter(n=>/^dungeon-hq-[0-9]+:anchor$/.test(n.name)).length}:null,
+      arena:this.liveArena.isActive?this.liveArena.inspectHqPreview():[]};
+  }
 
   /** Authoritative UI floor selection shared with Galvik's physical
    * table. The diorama consumes the same LIVE projection contract, but owns
@@ -1215,7 +1225,7 @@ export class DungeonViewer {
     return {
       heroes:fight.actors.filter(actor=>actor.team==="heroes").map(actor=>{
         const saved=this.store.state.adventurers.find(h=>h.id===actor.id);
-        return {id:actor.id,
+        return {id:actor.id,name:saved?.name,
           role:saved?.role??(actor.role==="monster"?"DPS":actor.role),
           equipment:saved?.equipment??actor.equipment??{weapon:null,armor:null},
           health:fight.frame.actors.find(frame=>frame.id===actor.id)?.hp??
@@ -1496,6 +1506,7 @@ export class DungeonViewer {
         this.leaveLiveCombat();
       else this.liveArena.show(this.floorCombatView(selected));
     }
+    if(this.liveArena.isActive)this.replayScene?.setHqDetailSuspended(true);
     this.replayScene?.showLiveFloor(view);
     if(this.selectedFloorHeroId&&!view.heroes.some(hero=>
        hero.id===this.selectedFloorHeroId)){
@@ -1504,6 +1515,7 @@ export class DungeonViewer {
       this.stripInspectedHero=null;this.selectedFloorHeroId=null;this.followActor=null;
     }
     this.replayScene?.setSelectedFloorHero(this.selectedFloorHeroId);
+    this.replayScene?.setHqDetailSuspended(this.liveArena.isActive);
     this.syncHeroStrip(view);
     this.syncFightLocator(view);
     this.renderFloorHeroDetail(view);
@@ -1708,7 +1720,9 @@ export class DungeonViewer {
         this.leaveLiveCombat(); // Fight ended or was replaced. Never replay it.
       else this.liveArena.show(view);
     }
+    if(this.liveArena.isActive)this.replayScene?.setHqDetailSuspended(true);
     this.replayScene?.showLive(view);
+    this.replayScene?.setHqDetailSuspended(this.liveArena.isActive);
     this.liveCombatPanel.hidden=!view.combat;
     this.watchCombatButton.textContent="⚔ Watch LIVE fight in arena";
     document.querySelector<HTMLElement>("#dungeon-combat-heading")!.textContent=
