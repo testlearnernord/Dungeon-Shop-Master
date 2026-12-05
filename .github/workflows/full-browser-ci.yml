@@ -99,6 +99,7 @@ jobs:
           name: hq-hero-playback-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/dsm-hq-deployment-*/report.json
+            ${{ runner.temp }}/dsm-hq-deployment-*/ground-report.json
             ${{ runner.temp }}/dsm-hq-deployment-*/*.png
             ${{ runner.temp }}/dsm-hq-babylon-*/report.json
             ${{ runner.temp }}/dsm-hq-babylon-*/*.png
