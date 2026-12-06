@@ -114,6 +114,8 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   const engine=new Engine(canvas,true,{antialias:true});
   const scene=new Scene(engine);scene.clearColor=new Color4(.09,.11,.14,1);
   const camera=new ArcRotateCamera("appearance-camera",Math.PI/2,Math.PI/2,.7,new Vector3(0,1.55,0),scene);
+  // Head portraits orbit well inside Babylon's default one-unit near clip.
+  camera.minZ=.01;camera.maxZ=40;scene.activeCamera=camera;
   camera.lowerRadiusLimit=.18;camera.upperRadiusLimit=5;camera.wheelPrecision=70;camera.attachControl(canvas,true);
   new HemisphericLight("appearance-light",new Vector3(.3,1,.6),scene).intensity=1.15;
   new HemisphericLight("appearance-fill",new Vector3(-.6,.2,-1),scene).intensity=.45;
@@ -142,16 +144,18 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     camera.setTarget(low.add(high).scale(.5));
     // setTarget can recompute orbit angles and radius; set all three afterwards.
     camera.alpha=viewAlpha;camera.beta=Math.PI/2;
-    camera.radius=Math.max(.2,extent/Math.sin(half)*(head?1.13:1.06));
-    camera.upperRadiusLimit=Math.max(5,camera.radius*2);
+    const radius=Math.max(.2,extent/Math.sin(half)*(head?1.13:1.06));
+    camera.upperRadiusLimit=Math.max(5,radius*2);camera.radius=radius;
     camera.inertialAlphaOffset=0;camera.inertialBetaOffset=0;camera.inertialRadiusOffset=0;
+    camera.getViewMatrix(true);
     root.dataset.frame=head?"head":"body";
+    root.dataset.frameReport=JSON.stringify({target:camera.target.asArray(),radius:camera.radius,near:camera.minZ,far:camera.maxZ,low:low.asArray(),high:high.asArray(),aspect,body:actor.body,meshEnabled:mesh.isEnabled(),meshVisible:mesh.isVisible});
   };
   const pose=()=>{
     if(!request||request.state.status!=="ready")return;
     const result=request.pose(action.value as HqHeroAction,Number(progress.value));
     if(result.status!=="selected"){setStatus("failed","Selected pose is not available.");return;}
-    setStatus("ready",result.clip+" · source geometry / experimental appearance");
+    status.textContent=result.clip+" · source geometry / experimental appearance";
   };
   const inspect=(current:HqHeroActor)=>{
     const mesh=current.mesh;
@@ -179,7 +183,16 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       request=next;const state=await next.ready;
       if(closed||id!==sequence)return;
       if(state.status!=="ready")throw Error(state.status==="failed"?String(state.error):state.status);
-      actor=state.actor;actor.mesh.isPickable=true;pose();scene.render();frame();scene.render();inspect(actor);updateFaceButtons();
+      actor=state.actor;actor.mesh.isPickable=true;pose();
+      if(root.dataset.status==="failed")throw Error(status.textContent??"Pose unavailable");
+      // The actor and its skinned garment layers belong only to this inspection
+      // scene. Static import bounds must not cull a posed close-up.
+      for(const mesh of actor.anchor.getChildMeshes())mesh.alwaysSelectAsActiveMesh=true;
+      engine.resize();scene.render();frame();
+      await scene.whenReadyAsync();
+      if(closed||id!==sequence)return;
+      engine.resize();scene.render();frame();scene.render();
+      inspect(actor);updateFaceButtons();setStatus("ready",status.textContent??"Appearance ready");
     }catch(error){if(!closed&&id===sequence){request?.dispose();request=null;actor=null;updateFaceButtons();setStatus("failed",String(error));}}
   };
   for(let i=LEGACY_PORTRAIT_COUNT;i<PORTRAIT_COUNT;i++){
@@ -193,7 +206,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   role.onchange=equip;armor.onchange=equip;action.onchange=pose;progress.oninput=pose;
   for(const button of root.querySelectorAll<HTMLButtonElement>("[data-view]"))button.onclick=()=>{
     switch(button.dataset.view){case "front":viewAlpha=Math.PI/2;break;case "side":viewAlpha=0;break;case "back":viewAlpha=-Math.PI/2;break;case "body":head=false;break;case "head":head=true;break;}
-    frame();
+    frame();scene.render();
   };
   canvas.addEventListener("click",()=>{
     if(!actor)return;
