@@ -2,7 +2,7 @@ import type {HqHeroBody} from "./hqHeroSceneAssets.ts";
 
 /** Source-space neck landmarks from the immutable rig audit. The cut is
  * an exploratory head region, not a production seam or anatomical mask. */
-const NECK_Y={female:.83565,male:.80347} as const;
+export const HQ_HEAD_NECK_Y={female:.83565,male:.80347} as const;
 const GRID=128;
 export interface HqHeadAudit {
   headVertices:number;headTriangles:number;bodyTriangles:number;mixedTriangles:number;
@@ -18,7 +18,7 @@ export interface HqHeadAudit {
 export function auditHqHeadGeometry(body:HqHeroBody,positions:ArrayLike<number>,uv:ArrayLike<number>,
   indices:ArrayLike<number>,joints:ArrayLike<number>,weights:ArrayLike<number>,
   headJointIndices:readonly number[]):HqHeadAudit{
-  const count=positions.length/3,cut=NECK_Y[body];
+  const count=positions.length/3,cut=HQ_HEAD_NECK_Y[body];
   if(!Number.isInteger(count)||!count||uv.length!==count*2||joints.length!==count*4||
     weights.length!==count*4||indices.length%3!==0||!headJointIndices.length)throw Error("Invalid HQ head audit input");
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];

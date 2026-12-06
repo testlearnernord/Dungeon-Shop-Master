@@ -103,3 +103,49 @@ test("developer appearance selection covers all references on both rigs without 
   assert.throws(()=>hqAppearanceForPreview(89,"male"));
   assert.deepEqual(hqAppearanceForIdentity("adventurer-1","Ada Stone"),canonical);
 });
+
+import {HQ_FACE_REFERENCES,hqFaceReference,HQ_FACE_DEFAULT_FIT,bakeHqFacePixels,sampleHqFace} from "../../src/game/hqHeroFaceBake.ts";
+test("eight authored face candidates cover visible humanlike portraits only",()=>{
+  assert.equal(HQ_FACE_REFERENCES.length,8);
+  assert.equal(new Set(HQ_FACE_REFERENCES.map(r=>r.portrait)).size,8);
+  for(const r of HQ_FACE_REFERENCES){
+    const reference=hqPortraitReference(r.portrait);
+    assert.equal(reference?.form,"humanlike");assert.equal(reference?.visibility,"full");assert.equal(reference?.headwear,"none");
+    assert.deepEqual(hqFaceReference(r.portrait),r);
+  }
+  assert.equal(hqFaceReference(40),null);assert.equal(hqFaceReference(32),null);
+  assert.equal(new Set(HQ_FACE_REFERENCES.map(r=>JSON.stringify(sampleHqFace(r,0,.58)))).size,8);
+});
+test("face UV bake preserves source, back, body, mixed, overlapping and alpha bytes",()=>{
+  const width=64,height=64,pixels=new Uint8Array(width*height*4).fill(170);
+  for(let i=3;i<pixels.length;i+=4)pixels[i]=230;
+  const positions=[
+    -.05,.85,.05, .05,.85,.05, -.05,.98,.05, .05,.98,.05,
+    -.05,.85,-.05, .05,.85,-.05, -.05,.98,-.05,
+    -.05,.5,0, .05,.5,0, -.05,.6,0,
+    -.05,.85,.05, .05,.85,.05, -.05,.5,0
+  ];
+  const uv=[.04,.04,.48,.04,.04,.48,.48,.48, .55,.04,.95,.04,.55,.44, .55,.55,.95,.55,.55,.95, .04,.55,.48,.55,.04,.95];
+  const indices=[0,1,2,1,3,2,4,5,6,7,8,9,10,11,12];
+  const input={body:"female" as const,positions,uv,indices,pixels,width,height,reference:HQ_FACE_REFERENCES[0],fit:HQ_FACE_DEFAULT_FIT};
+  const before=JSON.stringify([positions,uv,indices,Array.from(pixels)]);
+  const result=bakeHqFacePixels(input);
+  assert(result.changedPixels>0);
+  assert(result.protectedPixels>0);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const i=(y*width+x)*4;
+    assert.equal(result.pixels[i+3],230);
+    if(x>=width/2||y>=height/2)assert.deepEqual(result.pixels.slice(i,i+4),pixels.slice(i,i+4));
+  }
+  assert.equal(JSON.stringify([positions,uv,indices,Array.from(pixels)]),before);
+  const second=bakeHqFacePixels({...input,reference:HQ_FACE_REFERENCES[1]});
+  assert.notDeepEqual(second.pixels,result.pixels);
+  // Add a non-head triangle sharing the first head triangle's UVs.
+  const overlap=bakeHqFacePixels({...input,uv:[...uv,.04,.04,.48,.04,.04,.48],
+    positions:[...positions, -.05,.4,0,.05,.4,0,-.05,.5,0],indices:[...indices,13,14,15]});
+  for(let y=3;y<28;y++)for(let x=3;x<28-y;x++){
+    const i=(y*width+x)*4;assert.deepEqual(overlap.pixels.slice(i,i+4),pixels.slice(i,i+4));
+  }
+  assert(overlap.changedPixels<result.changedPixels);
+  assert.throws(()=>bakeHqFacePixels({...input,fit:{...HQ_FACE_DEFAULT_FIT,width:0}}));
+});
