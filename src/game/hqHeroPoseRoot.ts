@@ -24,7 +24,7 @@ export class HqHeroPoseRoot{
     this.actor.visualRoot.computeWorldMatrix(true);
   }
   private localHip():Vector3{
-    const anchor=this.actor.anchor;
+    const anchor=this.actor.placementRoot;
     anchor.computeWorldMatrix(true);
     this.hips.computeWorldMatrix(true);
     return Vector3.TransformCoordinates(this.hips.getAbsolutePosition(),anchor.getWorldMatrix().clone().invert());
