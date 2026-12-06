@@ -35,7 +35,11 @@ export class HqCombatVisualAdapter{
       body.anchor.rotation.set(0,actor.heading,0);
       body.mesh.isPickable=false;body.mesh.checkCollisions=false;
       this.request.setOccupiedHands(selection.action==="combat.heal.item"?["Right"]:[]);
-      const result=this.request.pose(selection.action,selection.progress);
+      // Only the child visual turns into an actual lateral roll. The
+      // authoritative anchor and its heading remain untouched.
+      body.visualRoot.rotationQuaternion=null;
+      body.visualRoot.rotation.set(0,selection.visualYaw??0,0);
+      const result=this.request.pose(selection.action,selection.progress,selection.variant??0);
       if(result.status!=="selected"){this.hide("missing-clip");return;}
       this.current=selection.action;this.visibility(true);
     }catch(error){console.warn("HQ combat visual fallback",error);this.dispose();}
