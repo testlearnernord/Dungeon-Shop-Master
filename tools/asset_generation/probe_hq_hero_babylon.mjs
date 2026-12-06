@@ -45,6 +45,14 @@ try {
   await page.goto("http://127.0.0.1:"+address.port+"/tests/fixtures/hqHeroPlayback.html",{waitUntil:"load",timeout:120_000});
   await page.waitForFunction(()=>!!window.hqProbe,{},{timeout:120_000});
   report.initialization=await page.evaluate(config=>window.hqProbe.initialize(config),config);
+  if(compact){
+    const heads=await page.evaluate(()=>window.hqProbe.headAudit());
+    report.headAudit=heads.map(({uvPng,...head})=>{
+      writeFileSync(join(output,head.body+"-head-uv.png"),Buffer.from(uvPng.split(",")[1],"base64"));
+      console.log("HQ head audit: "+JSON.stringify(head));
+      return head;
+    });
+  }
   for(const id of clips){
     const records=await page.evaluate(id=>window.hqProbe.play(id),id);
     report.clips.push(...records);

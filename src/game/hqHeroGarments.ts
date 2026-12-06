@@ -6,6 +6,7 @@ import {VertexData} from "@babylonjs/core/Meshes/mesh.vertexData";
 import type {Scene} from "@babylonjs/core/scene";
 import type {AdventurerRole} from "./adventurers.ts";
 import {gearFromName} from "./gearCatalog.ts";
+import {HQ_APPEARANCE_ACCENTS,type HqAccent} from "./hqHeroAppearance.ts";
 import type {HqHeroActor,HqHeroBody} from "./hqHeroSceneAssets.ts";
 import {buildHqGarment,HQ_GARMENT_REGIONS,type HqGarmentRegion} from "./hqHeroGarmentGeometry.ts";
 
@@ -47,19 +48,19 @@ export class HqHeroGarmentAssets{
     }catch(error){for(const mesh of result.values())mesh.dispose();throw error;}
     this.templates.set(actor.body,result);return result;
   }
-  private material(region:HqGarmentRegion,role:AdventurerRole):StandardMaterial{
-    const key=region==="tunic"?region+":"+role:region;
+  private material(region:HqGarmentRegion,role:AdventurerRole,accent:HqAccent|null):StandardMaterial{
+    const key=region==="tunic"?region+":"+role+":"+(accent??"base"):region;
     let material=this.materials.get(key);
     if(!material){
       const color=region==="boots"?"#35291f":region==="trousers"?"#39312a":region==="vest-t1"?"#705039":region==="vest-t2"?"#52685b":
         role==="tank"?"#526375":role==="DPS"?"#785043":"#536956";
       material=new StandardMaterial("hq-garment:"+key,this.scene);
-      material.diffuseColor=Color3.FromHexString(color);material.specularColor=new Color3(.08,.07,.06);
+      material.diffuseColor=region==="tunic"&&accent?Color3.Lerp(Color3.FromHexString(color),Color3.FromHexString(HQ_APPEARANCE_ACCENTS[accent]),.38):Color3.FromHexString(color);material.specularColor=new Color3(.08,.07,.06);
       this.materials.set(key,material);
     }
     return material;
   }
-  create(actor:HqHeroActor):HqHeroGarments{
+  create(actor:HqHeroActor,accent:HqAccent|null=null):HqHeroGarments{
     if(this.closed)throw Error("HQ garments closed");
     const source=actor.mesh;
     if(!(source instanceof Mesh))throw Error("Unsupported HQ garment source mesh");
@@ -72,10 +73,10 @@ export class HqHeroGarmentAssets{
         if(!mesh||!template.geometry)throw Error("Missing HQ garment geometry");
         meshes.set(region,mesh);template.geometry.applyToMesh(mesh);
         mesh.skeleton=actor.skeleton;mesh.numBoneInfluencers=source.numBoneInfluencers;
-        mesh.material=this.material(region,"tank");
+        mesh.material=this.material(region,"tank",accent);
         mesh.isPickable=false;mesh.checkCollisions=false;mesh.setEnabled(false);
       }
-      const instance=new HqHeroGarments(meshes,(r,role)=>this.material(r,role),()=>this.instances.delete(instance));
+      const instance=new HqHeroGarments(meshes,(r,role)=>this.material(r,role,accent),()=>this.instances.delete(instance));
       this.instances.add(instance);
       actor.anchor.onDisposeObservable.addOnce(()=>instance.dispose());
       return instance;
@@ -107,7 +108,7 @@ export class HqHeroGarments{
   snapshot(){
     return [...this.meshes].map(([region,mesh])=>({region,enabled:mesh.isEnabled(false),
       vertices:mesh.getTotalVertices(),indices:mesh.getTotalIndices(),geometry:mesh.geometry?.uniqueId,
-      skeleton:mesh.skeleton?.uniqueId}));
+      skeleton:mesh.skeleton?.uniqueId,material:mesh.material?.name}));
   }
   dispose():void{
     if(this.closed)return;this.closed=true;
