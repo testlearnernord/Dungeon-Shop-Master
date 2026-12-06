@@ -1,0 +1,169 @@
+import type {HqHeroBody} from "./hqHeroSceneAssets.ts";
+import {HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
+
+type RGB=readonly [number,number,number];
+export interface HqFaceReference{
+  readonly portrait:number;readonly label:string;
+  readonly skin:RGB;readonly brow:RGB;readonly iris:RGB;readonly lip:RGB;
+  readonly eyeWidth:number;readonly browSlope:number;readonly mouthWidth:number;
+  readonly age:number;readonly freckles:number;readonly stubble:number;
+}
+/** Provisional neutral albedo interpretations of eight visible humanlike
+ * atlas tiles, not extracted photographs or approved portrait reconstructions.
+ * Eye colors, bilateral symmetry and proportions are authored approximations.
+ * No hair, beard geometry, jewelry, shadow, armor or hidden features baked in. */
+export const HQ_FACE_REFERENCES:readonly HqFaceReference[]=Object.freeze([
+  {portrait:26,label:"Copper-haired woman",skin:[205,151,121],brow:[105,49,32],iris:[107,119,76],lip:[151,79,71],eyeWidth:.145,browSlope:.14,mouthWidth:.28,age:.05,freckles:.65,stubble:0},
+  {portrait:29,label:"Dark-skinned bearded man",skin:[126,81,56],brow:[42,29,25],iris:[77,50,34],lip:[104,54,49],eyeWidth:.13,browSlope:.08,mouthWidth:.33,age:.23,freckles:0,stubble:.3},
+  {portrait:33,label:"Brown-haired young man",skin:[202,152,119],brow:[81,52,36],iris:[93,103,103],lip:[151,83,70],eyeWidth:.155,browSlope:.19,mouthWidth:.28,age:.08,freckles:.08,stubble:.05},
+  {portrait:34,label:"Golden-haired young man",skin:[220,172,130],brow:[149,102,49],iris:[90,118,83],lip:[162,94,76],eyeWidth:.15,browSlope:-.02,mouthWidth:.35,age:.02,freckles:.28,stubble:0},
+  {portrait:37,label:"Dark-skinned woman",skin:[113,72,48],brow:[40,28,25],iris:[83,53,34],lip:[100,49,48],eyeWidth:.17,browSlope:.12,mouthWidth:.34,age:.04,freckles:0,stubble:0},
+  {portrait:43,label:"Dark-haired young man",skin:[180,124,84],brow:[53,36,29],iris:[78,63,40],lip:[130,69,55],eyeWidth:.145,browSlope:.21,mouthWidth:.31,age:.05,freckles:.03,stubble:.07},
+  {portrait:45,label:"Silver-haired elder",skin:[188,142,117],brow:[137,125,115],iris:[101,116,119],lip:[141,79,72],eyeWidth:.125,browSlope:-.12,mouthWidth:.28,age:.86,freckles:.08,stubble:0},
+  {portrait:54,label:"Red-haired mature woman",skin:[199,137,106],brow:[116,51,32],iris:[103,115,73],lip:[158,75,63],eyeWidth:.15,browSlope:.24,mouthWidth:.32,age:.25,freckles:.36,stubble:0},
+]);
+export function hqFaceReference(portrait:number):HqFaceReference|null{
+  return HQ_FACE_REFERENCES.find(r=>r.portrait===portrait)??null;
+}
+export interface HqFaceFit{
+  readonly shiftX:number;readonly shiftY:number;
+  readonly width:number;readonly height:number;readonly front:1|-1;
+}
+export const HQ_FACE_DEFAULT_FIT:HqFaceFit=Object.freeze({shiftX:0,shiftY:0,width:1,height:1,front:1});
+const clamp=(v:number)=>Math.max(0,Math.min(1,v));
+const smooth=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
+const mix=(a:RGB,b:RGB,t:number):RGB=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const ellipse=(x:number,y:number,rx:number,ry:number)=>1-smooth(.62,1,Math.hypot(x/rx,y/ry));
+/** Neutral, unlit face-color swatch. Eyelids, brows, mouth and fine pigment
+ * are intentionally conservative. This does not change facial geometry. */
+export function sampleHqFace(reference:HqFaceReference,x:number,y:number):RGB{
+  const side=Math.abs(x);
+  const eyeX=side-.32,eyeY=y-(.43+reference.browSlope*.12*eyeX);
+  let color:RGB=reference.skin;
+  const cheek=ellipse(side-.48,y-.58,.27,.12);
+  color=mix(color,reference.lip,cheek*.12);
+  const brow=ellipse(eyeX,y-(.345+reference.browSlope*eyeX-.025*(1-Math.min(1,Math.abs(eyeX)/.19))),.2,.024);
+  color=mix(color,reference.brow,brow*.84);
+  const eye=ellipse(eyeX,eyeY,reference.eyeWidth,.025);
+  color=mix(color,[211,195,179],eye*.88);
+  const iris=ellipse(eyeX,eyeY,.044,.035)*eye;
+  color=mix(color,reference.iris,iris);
+  color=mix(color,[29,22,22],ellipse(eyeX,eyeY,.017,.024)*eye);
+  const lash=ellipse(eyeX,eyeY+.025,reference.eyeWidth,.01);
+  color=mix(color,reference.brow,lash*.56);
+  const nostril=ellipse(side-.088,y-.615,.035,.014);
+  color=mix(color,reference.brow,nostril*.45);
+  const lips=ellipse(x,y-.727+.013*Math.cos(x*7),reference.mouthWidth,.036);
+  color=mix(color,reference.lip,lips*.75);
+  const line=ellipse(x,y-.73,reference.mouthWidth*.9,.008);
+  color=mix(color,reference.brow,line*.38);
+  // Stable tiny pigment variations, not a directional light or a photo shadow.
+  const hash=Math.sin(Math.floor((x+1)*124)*127.1+Math.floor(y*193)*311.7)*43758.5453;
+  const noise=hash-Math.floor(hash);
+  const freckleBand=ellipse(side-.35,y-.555,.42,.09);
+  if(noise>.935)color=mix(color,reference.brow,freckleBand*reference.freckles*.48);
+  const crease=ellipse(side-.5,y-.48-.018*Math.sin(side*11),.19,.008)+
+    ellipse(x,y-.24-.008*Math.cos(x*11),.57,.009)+
+    ellipse(side-.18,y-.69-.1*(side-.18),.014,.075);
+  color=mix(color,reference.brow,clamp(crease)*reference.age*.34);
+  color=mix(color,reference.brow,reference.stubble*(noise>.55?.33:.1)*smooth(.65,.83,y)*(1-smooth(.72,.97,side)));
+  return color;
+}
+export interface HqFaceBakeInput{
+  readonly body:HqHeroBody;readonly positions:ArrayLike<number>;readonly uv:ArrayLike<number>;readonly indices:ArrayLike<number>;
+  readonly pixels:Uint8Array;readonly width:number;readonly height:number;
+  readonly reference:HqFaceReference;readonly fit:HqFaceFit;
+}
+export interface HqFaceBakeResult{
+  readonly pixels:Uint8Array;readonly changedPixels:number;readonly candidatePixels:number;
+  readonly protectedPixels:number;readonly skippedBorderPixels:number;readonly headTriangles:number;
+}
+function validateFit(fit:HqFaceFit){
+  if(![fit.shiftX,fit.shiftY,fit.width,fit.height].every(Number.isFinite)||
+    Math.abs(fit.shiftX)>.35||Math.abs(fit.shiftY)>.25||fit.width<.6||fit.width>1.5||fit.height<.6||fit.height>1.5||
+    (fit.front!==1&&fit.front!==-1))throw RangeError("Invalid HQ face fit");
+}
+/** Full-resolution UV raster. Source +Z is the provisional front direction
+ * (both audited toe chains extend toward +Z). Only pure-head triangles and a
+ * feathered frontal ellipse are eligible. Any other triangle coverage, UV
+ * collision or neighboring protected sample wins over painting. Original
+ * alpha, all unselected bytes and source inputs remain unchanged. */
+export function bakeHqFacePixels(input:HqFaceBakeInput):HqFaceBakeResult{
+  const {body,positions,uv,indices,pixels,width,height,reference,fit}=input;
+  validateFit(fit);
+  const count=positions.length/3,cut=HQ_HEAD_NECK_Y[body];
+  if(!Number.isInteger(count)||!count||uv.length!==count*2||indices.length%3||
+    !Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2||width>4096||height>4096||
+    pixels.length!==width*height*4)throw Error("Invalid HQ face bake buffers");
+  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity],head=new Uint8Array(count);
+  for(let i=0;i<count;i++){
+    const x=positions[i*3],y=positions[i*3+1],z=positions[i*3+2],u=uv[i*2],v=uv[i*2+1];
+    if(![x,y,z,u,v].every(Number.isFinite)||u<0||u>1||v<0||v>1)throw Error("Unsupported HQ face UV or geometry");
+    if(y<cut)continue;head[i]=1;
+    min[0]=Math.min(min[0],x);min[1]=Math.min(min[1],y);min[2]=Math.min(min[2],z);
+    max[0]=Math.max(max[0],x);max[1]=Math.max(max[1],y);max[2]=Math.max(max[2],z);
+  }
+  const span=max.map((v,i)=>v-min[i]);
+  if(span.some(v=>!Number.isFinite(v)||v<1e-6))throw Error("Missing three-dimensional head bounds");
+  const center=(min[0]+max[0])*.5;
+  const plane=(x:number,y:number,z:number)=>{
+    const nx=((x-center)/(span[0]*.5)-fit.shiftX)/fit.width;
+    const ny=((max[1]-y)/span[1]-.5-fit.shiftY)/fit.height+.5;
+    const depth=fit.front===1?(z-min[2])/span[2]:(max[2]-z)/span[2];
+    const edge=Math.hypot(nx/.88,(ny-.52)/.43);
+    return {x:nx,y:ny,alpha:(1-smooth(.72,1,edge))*smooth(.48,.75,depth)*.94};
+  };
+  const mask=new Uint8Array(width*height),result=new Uint8Array(pixels);
+  const pure:number[]=[];
+  // Barycentric evaluation in UV texel coordinates; no vertex/color mutation.
+  const raster=(ia:number,ib:number,ic:number,visit:(offset:number,a:number,b:number,c:number)=>void)=>{
+    const ax=uv[ia*2]*width,ay=uv[ia*2+1]*height,bx=uv[ib*2]*width,by=uv[ib*2+1]*height,cx=uv[ic*2]*width,cy=uv[ic*2+1]*height;
+    const den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
+    if(Math.abs(den)<1e-10)return;
+    const left=Math.max(0,Math.floor(Math.min(ax,bx,cx))),right=Math.min(width-1,Math.floor(Math.max(ax,bx,cx)));
+    const top=Math.max(0,Math.floor(Math.min(ay,by,cy))),bottom=Math.min(height-1,Math.floor(Math.max(ay,by,cy)));
+    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
+      const a=((by-cy)*(x+.5-cx)+(cx-bx)*(y+.5-cy))/den;
+      const b=((cy-ay)*(x+.5-cx)+(ax-cx)*(y+.5-cy))/den,c=1-a-b;
+      if(a>=-1e-8&&b>=-1e-8&&c>=-1e-8)visit(y*width+x,a,b,c);
+    }
+  };
+  const project=(i:number,j:number,k:number,a:number,b:number,c:number)=>plane(
+    positions[i*3]*a+positions[j*3]*b+positions[k*3]*c,
+    positions[i*3+1]*a+positions[j*3+1]*b+positions[k*3+1]*c,
+    positions[i*3+2]*a+positions[j*3+2]*b+positions[k*3+2]*c);
+  for(let t=0;t<indices.length;t+=3){
+    const i=indices[t],j=indices[t+1],k=indices[t+2];
+    if(![i,j,k].every(v=>Number.isInteger(v)&&v>=0&&v<count))throw Error("Invalid HQ face triangle");
+    const isHead=!!(head[i]&&head[j]&&head[k]);if(isHead)pure.push(t);
+    raster(i,j,k,(offset,a,b,c)=>{
+      // Overlaps, including head/head and head/body, are fail-closed.
+      if(mask[offset]!==0||!isHead){mask[offset]=2;return;}
+      mask[offset]=project(i,j,k,a,b,c).alpha>0.005?1:2;
+    });
+  }
+  let candidatePixels=0,protectedPixels=0,changedPixels=0,skippedBorderPixels=0;
+  for(const flag of mask){if(flag===1)candidatePixels++;else if(flag===2)protectedPixels++;}
+  const touchesProtected=(index:number)=>{
+    const x=index%width,y=Math.floor(index/width);
+    if(x===0||y===0||x===width-1||y===height-1)return true;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(mask[index+dy*width+dx]===2)return true;
+    return false;
+  };
+  for(const t of pure){
+    const i=indices[t],j=indices[t+1],k=indices[t+2];
+    raster(i,j,k,(offset,a,b,c)=>{
+      if(mask[offset]!==1)return;
+      if(touchesProtected(offset)){skippedBorderPixels++;return;}
+      const p=project(i,j,k,a,b,c),color=sampleHqFace(reference,p.x,p.y),idx=offset*4;
+      let changed=false;
+      for(let channel=0;channel<3;channel++){
+        const next=Math.round(pixels[idx+channel]*(1-p.alpha)+color[channel]*p.alpha);
+        result[idx+channel]=next;changed||=next!==pixels[idx+channel];
+      }
+      if(changed)changedPixels++;
+    });
+  }
+  if(!changedPixels)throw Error("No eligible face texels; inspect projection fit and UV protection");
+  return {pixels:result,changedPixels,candidatePixels,protectedPixels,skippedBorderPixels,headTriangles:pure.length};
+}

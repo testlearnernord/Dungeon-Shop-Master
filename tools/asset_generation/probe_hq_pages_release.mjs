@@ -2,7 +2,9 @@
  * No preview flag, E2E mode, alternate save namespace or fixture build. */
 import {preview} from "vite";
 import {chromium} from "@playwright/test";
-import {resolve} from "node:path";
+import {resolve,join} from "node:path";
+import {mkdtempSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
 import {verifyPagesDist} from "../maintenance/verify_pages_dist.mjs";
 
 const root=resolve(import.meta.dirname,"../..");
@@ -40,8 +42,31 @@ try{
   if(await lab.locator("[data-portrait]").count()!==64)throw Error("Appearance portrait inventory incomplete");
   await lab.locator("[data-portrait='26']").click();
   await page.waitForFunction(()=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")==="female"&&e?.getAttribute("data-portrait")==="26";},{},{timeout:90000});
+  if(await lab.locator("[data-face-candidate='true']").count()!==8)throw Error("Face candidate inventory incomplete");
+  const faceEvidence=mkdtempSync(join(tmpdir(),"dsm-hq-deployment-")),faceReports=[];
+  const bakeFace=async(body,portrait)=>{
+    await lab.locator("#face-bake").click();
+    await page.waitForFunction(()=>["ready","failed"].includes(document.querySelector("#hq-appearance-lab")?.getAttribute("data-face-state")),{},{timeout:90000});
+    const info=await lab.locator("#face-info").textContent();
+    if(await lab.getAttribute("data-face-state")!=="ready")throw Error("Face preview failed: "+info);
+    const report=JSON.parse(info.slice(info.indexOf("{")));
+    if(report.changedPixels<=0||report.protectedPixels<=0||report.changedPixels>report.candidatePixels)throw Error("Invalid face report "+info);
+    faceReports.push({body,portrait,...report});
+    await lab.locator("#appearance-3d").screenshot({path:join(faceEvidence,body+"-face-"+portrait+".png")});
+    await lab.locator("#face-original").click();
+    if(await lab.getAttribute("data-face-state")!=="original")throw Error("Source albedo restoration failed");
+  };
+  await bakeFace("female",26);
   await lab.locator("#appearance-body").selectOption("male");
   await page.waitForFunction(()=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")==="male";},{},{timeout:90000});
+  await lab.locator("[data-portrait='29']").click();
+  await page.waitForFunction(()=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-portrait")==="29";},{},{timeout:90000});
+  await bakeFace("male",29);
+  await lab.locator("[data-portrait='32']").click();
+  await page.waitForFunction(()=>document.querySelector("#hq-appearance-lab")?.getAttribute("data-status")==="ready",{},{timeout:90000});
+  if(!await lab.locator("#face-bake").isDisabled())throw Error("Occluded portrait offered a face bake");
+  writeFileSync(join(faceEvidence,"report.json"),JSON.stringify({scope:"Experimental face bake, not artistic approval",faces:faceReports},null,2));
+  console.log("Verified protected HQ face previews: "+JSON.stringify(faceReports));
   await lab.locator("#appearance-armor").selectOption("Ghoul Leather Vest");
   await lab.locator("#appearance-action").selectOption("hero.walk");
   await lab.locator("[data-view='head']").click();

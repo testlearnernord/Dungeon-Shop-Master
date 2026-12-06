@@ -9,6 +9,8 @@ import type {AdventurerRole} from "./adventurers.ts";
 import {portraitGender} from "./heroIdentity.ts";
 import {LEGACY_PORTRAIT_COUNT,PORTRAIT_COUNT,portraitAssetPath,portraitCssFrame} from "./portraitAtlas.ts";
 import {hqAppearanceForPreview} from "./hqHeroAppearance.ts";
+import {hqFaceReference,type HqFaceFit} from "./hqHeroFaceBake.ts";
+import {createHqFacePreview,type HqFacePreview} from "./hqHeroFacePreview.ts";
 import {HQ_HERO_ACTIONS,type HqHeroAction} from "./hqHeroActions.ts";
 import {auditHqHeadGeometry} from "./hqHeroHeadAudit.ts";
 import type {HqHeroActor,HqHeroBody} from "./hqHeroSceneAssets.ts";
@@ -32,7 +34,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     #hq-appearance-lab .portrait{width:128px;height:128px;border:1px solid #887554;margin:12px auto}
     #hq-appearance-lab .portrait-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
     #hq-appearance-lab .portrait-grid button{aspect-ratio:1;padding:0;min-width:0;background-repeat:no-repeat}
-    #hq-appearance-lab .portrait-grid button[aria-pressed=true]{outline:2px solid #e8c378}
+    #hq-appearance-lab .portrait-grid button[aria-pressed=true]{outline:2px solid #e8c378}#hq-appearance-lab .portrait-grid button[data-face-candidate=true]{border-bottom:3px solid #76c6a4}#hq-appearance-lab .face-fit{display:grid;grid-template-columns:1fr 1fr;gap:4px}#hq-appearance-lab .face-fit input{width:100%;background:#262d36;color:#fff;border:1px solid #59616a;padding:3px}
     #hq-appearance-lab .view{min-height:440px;display:flex;flex-direction:column;gap:8px}
     #hq-appearance-lab #appearance-3d{display:block;position:static;width:100%;height:auto;min-height:380px;flex:1;touch-action:none;outline:none}
     #hq-appearance-lab .diag{width:100%;height:auto;background:#202630;image-rendering:pixelated}
@@ -46,6 +48,17 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       <label>Class<select id="appearance-role"><option value="tank">Tank</option><option value="DPS">DPS</option><option value="healer">Healer</option></select></label>
       <label>Armor<select id="appearance-armor"><option value="">Base clothing</option><option>Leather Vest</option><option>Ghoul Leather Vest</option></select></label>
       <h2>Authored reference</h2><pre id="appearance-metadata"></pre>
+      <h2>Experimental face bake · 8 references</h2>
+      <p>Green underline: face candidate. Neutral interpretation only; fit and color are provisional.</p>
+      <div class="face-fit">
+        <label>Horizontal offset<input id="face-x" type="number" min="-.35" max=".35" step=".025" value="0"></label>
+        <label>Vertical offset<input id="face-y" type="number" min="-.25" max=".25" step=".025" value="0"></label>
+        <label>Width<input id="face-width" type="number" min=".6" max="1.5" step=".05" value="1"></label>
+        <label>Height<input id="face-height" type="number" min=".6" max="1.5" step=".05" value="1"></label>
+      </div>
+      <label>Source front<select id="face-front"><option value="1">+Z (audited toe direction)</option><option value="-1">-Z (review override)</option></select></label>
+      <button id="face-bake" disabled>Bake candidate</button> <button id="face-original" disabled>Restore original</button>
+      <pre id="face-info" aria-live="polite">Select a candidate.</pre>
     </section>
     <section class="view"><div><button data-view="front">Front</button> <button data-view="side">Side</button> <button data-view="back">Back</button> <button data-view="body">Full body</button> <button data-view="head">Head</button></div>
       <canvas id="appearance-3d"></canvas><p>Drag to orbit · scroll to zoom · click source mesh to inspect a point</p>
@@ -55,8 +68,8 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     <section><h2>Source head UV coverage</h2><canvas class="diag" id="appearance-uv"></canvas>
       <p>Green: head · blue: body · amber: mixed · red: overlap. Coarse diagnostic; not a face mask.</p>
       <pre id="appearance-audit"></pre><h2>Mesh point / UV landmark</h2><pre id="appearance-point">Click visible source mesh.</pre>
-      <h2>Source albedo</h2><button id="appearance-texture">Inspect source texture</button><canvas class="diag" id="appearance-albedo" hidden></canvas>
-      <p>Raw GPU readback, orientation not calibrated. No portrait bake or face reconstruction is applied.</p></section>`;
+      <h2>Active albedo</h2><button id="appearance-texture">Inspect active texture</button><canvas class="diag" id="appearance-albedo" hidden></canvas>
+      <p>Raw GPU readback. Experimental texture candidates do not reconstruct facial geometry or hidden portrait details.</p></section>`;
   document.body.replaceChildren(root);document.title="Hero Appearance Lab · Dungeon Shop Master";
   const get=<T extends HTMLElement>(id:string)=>root.querySelector<T>("#"+id)!;
   const canvas=get<HTMLCanvasElement>("appearance-3d"),status=get("appearance-status");
@@ -64,6 +77,25 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   const action=get<HTMLSelectElement>("appearance-action"),progress=get<HTMLInputElement>("appearance-progress");
   const texture=get<HTMLButtonElement>("appearance-texture"),albedo=get<HTMLCanvasElement>("appearance-albedo");
   const grid=root.querySelector<HTMLDivElement>(".portrait-grid")!;
+  const bake=get<HTMLButtonElement>("face-bake"),restore=get<HTMLButtonElement>("face-original"),faceInfo=get("face-info");
+  let facePatch:HqFacePreview|null=null,faceSerial=0;
+  const updateFaceButtons=()=>{
+    const ref=hqFaceReference(portrait);
+    bake.disabled=!ref||!actor||root.dataset.faceState==="baking";
+    restore.disabled=!facePatch&&root.dataset.faceState!=="baking";
+  };
+  const clearFace=()=>{
+    faceSerial++;facePatch?.dispose();facePatch=null;root.dataset.faceState="original";
+    const ref=hqFaceReference(portrait);
+    faceInfo.textContent=ref?ref.label+" · original source albedo":"No face candidate for this reference yet.";
+    albedo.hidden=true;albedo.width=1;albedo.height=1;
+    updateFaceButtons();
+  };
+  const fitValue=():HqFaceFit=>({
+    shiftX:Number(get<HTMLInputElement>("face-x").value),shiftY:Number(get<HTMLInputElement>("face-y").value),
+    width:Number(get<HTMLInputElement>("face-width").value),height:Number(get<HTMLInputElement>("face-height").value),
+    front:Number(get<HTMLSelectElement>("face-front").value)===1?1:-1,
+  });
   let portrait=LEGACY_PORTRAIT_COUNT,request:HqHeroPresentation|null=null,actor:HqHeroActor|null=null,sequence=0,closed=false,head=true;
   const setStatus=(state:string,message:string)=>{root.dataset.status=state;status.textContent=message;};
   const crop=(element:HTMLElement,index:number)=>{
@@ -86,7 +118,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   new HemisphericLight("appearance-fill",new Vector3(-.6,.2,-1),scene).intensity=.45;
   let owner:HqHeroPresentationScene|undefined;
   const resize=()=>engine.resize();const observer=new ResizeObserver(resize);observer.observe(canvas);
-  const dispose=()=>{if(closed)return;closed=true;sequence++;observer.disconnect();engine.stopRenderLoop();owner?.dispose();scene.dispose();engine.dispose();};
+  const dispose=()=>{if(closed)return;closed=true;sequence++;clearFace();observer.disconnect();engine.stopRenderLoop();owner?.dispose();scene.dispose();engine.dispose();};
   window.addEventListener("pagehide",dispose,{once:true});
   engine.runRenderLoop(()=>scene.render());
   const frame=()=>{
@@ -103,7 +135,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     if(!request||request.state.status!=="ready")return;
     const result=request.pose(action.value as HqHeroAction,Number(progress.value));
     if(result.status!=="selected"){setStatus("failed","Selected pose is not available.");return;}
-    setStatus("ready",result.clip+" · source geometry / portrait accent only");
+    setStatus("ready",result.clip+" · source geometry / experimental appearance");
   };
   const inspect=(current:HqHeroActor)=>{
     const mesh=current.mesh;
@@ -122,8 +154,8 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     get("appearance-audit").textContent=JSON.stringify({geometry,headJointIndices:joints,morphTargets:mesh.morphTargetManager?.numTargets??0,textures:mesh.material?.getActiveTextures().map(t=>({name:t.name,size:t.getSize(),coordinatesIndex:t.coordinatesIndex}))},null,2);
   };
   const rebuild=async()=>{
-    showReference();if(!owner||closed)return;
-    const id=++sequence;request?.dispose();request=null;actor=null;albedo.hidden=true;albedo.width=1;albedo.height=1;
+    showReference();clearFace();if(!owner||closed)return;
+    const id=++sequence;request?.dispose();request=null;actor=null;updateFaceButtons();
     get("appearance-point").textContent="Click visible source mesh.";
     setStatus("loading","Loading selected presentation…");
     try{
@@ -131,15 +163,15 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       request=next;const state=await next.ready;
       if(closed||id!==sequence)return;
       if(state.status!=="ready")throw Error(state.status==="failed"?String(state.error):state.status);
-      actor=state.actor;actor.mesh.isPickable=true;pose();scene.render();frame();inspect(actor);
-    }catch(error){if(!closed&&id===sequence){request?.dispose();request=null;actor=null;setStatus("failed",String(error));}}
+      actor=state.actor;actor.mesh.isPickable=true;pose();scene.render();frame();inspect(actor);updateFaceButtons();
+    }catch(error){if(!closed&&id===sequence){request?.dispose();request=null;actor=null;updateFaceButtons();setStatus("failed",String(error));}}
   };
   for(let i=LEGACY_PORTRAIT_COUNT;i<PORTRAIT_COUNT;i++){
     const button=document.createElement("button");button.type="button";button.dataset.portrait=String(i);
-    button.title="H"+String(i+1).padStart(3,"0");button.setAttribute("aria-label",button.title);crop(button,i);
+    button.dataset.faceCandidate=String(!!hqFaceReference(i));button.title="H"+String(i+1).padStart(3,"0");button.setAttribute("aria-label",button.title);crop(button,i);
     button.addEventListener("click",()=>{portrait=i;const category=portraitGender(i);if(category!=="unspecified")bodySelect.value=category;void rebuild();});grid.append(button);
   }
-  bodySelect.value=portraitGender(portrait)==="female"?"female":"male";showReference();
+  bodySelect.value=portraitGender(portrait)==="female"?"female":"male";showReference();clearFace();
   bodySelect.onchange=()=>void rebuild();
   const equip=()=>{if(request?.state.status==="ready")request.setEquipment(role.value as AdventurerRole,{weapon:null,armor:armor.value||null});};
   role.onchange=equip;armor.onchange=equip;action.onchange=pose;progress.oninput=pose;
@@ -153,19 +185,34 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     if(!hit?.hit||!hit.pickedPoint)return;
     get("appearance-point").textContent=JSON.stringify({world:hit.pickedPoint.asArray(),uv:hit.getTextureCoordinates()?.asArray(),triangle:hit.faceId},null,2);
   });
+  restore.onclick=clearFace;
+  bake.onclick=async()=>{
+    const current=actor,ref=hqFaceReference(portrait);
+    if(!current||!ref)return;
+    clearFace();const serial=faceSerial;
+    root.dataset.faceState="baking";faceInfo.textContent="Baking full-resolution protected face UVs…";updateFaceButtons();
+    try{
+      const patch=await createHqFacePreview(current,ref,fitValue(),()=>!closed&&current===actor&&serial===faceSerial);
+      if(!patch)return;
+      if(closed||current!==actor||serial!==faceSerial){patch.dispose();return;}
+      facePatch=patch;root.dataset.faceState="ready";
+      faceInfo.textContent=ref.label+" · provisional bake\n"+JSON.stringify(patch.report,null,2);
+    }catch(error){if(!closed&&serial===faceSerial){root.dataset.faceState="failed";faceInfo.textContent=String(error);}}
+    finally{if(!closed&&serial===faceSerial)updateFaceButtons();}
+  };
   texture.onclick=async()=>{
-    const current=actor,id=sequence;
+    const current=actor,id=sequence,serial=faceSerial;
     if(!current||!(current.mesh.material instanceof PBRMaterial)||!current.mesh.material.albedoTexture)return;
     texture.disabled=true;
     try{
       const source=current.mesh.material.albedoTexture,size=source.getSize(),pixels=await source.readPixels();
-      if(id!==sequence||closed)return;
+      if(id!==sequence||serial!==faceSerial||closed)return;
       if(!(pixels instanceof Uint8Array)||pixels.length!==size.width*size.height*4)throw Error("Unsupported albedo readback format");
       const raw=document.createElement("canvas");raw.width=size.width;raw.height=size.height;
       raw.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(pixels),size.width,size.height),0,0);
       albedo.width=512;albedo.height=Math.max(1,Math.round(512*size.height/size.width));
       albedo.getContext("2d")!.drawImage(raw,0,0,albedo.width,albedo.height);albedo.hidden=false;raw.width=1;raw.height=1;
-    }catch(error){if(!closed&&id===sequence)get("appearance-point").textContent=String(error);}
+    }catch(error){if(!closed&&id===sequence&&serial===faceSerial)get("appearance-point").textContent=String(error);}
     finally{texture.disabled=false;}
   };
   try{
