@@ -49,7 +49,6 @@ test("manifest vocabulary and all 37 curated choices agree; gaps stay explicit",
 
 import {hqAppearanceForIdentity,hqPortraitReference,HQ_APPEARANCE_ACCENTS} from "../../src/game/hqHeroAppearance.ts";
 import {auditHqHeadGeometry} from "../../src/game/hqHeroHeadAudit.ts";
-import {heroPortraitIndex} from "../../src/game/heroIdentity.ts";
 test("all expansion portraits have authored appearance references without changing canonical identity",()=>{
   for(let i=25;i<89;i++){
     const reference=hqPortraitReference(i);
