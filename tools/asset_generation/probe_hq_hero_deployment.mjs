@@ -145,7 +145,7 @@ try{
       if(after.some(a=>a.visual?.visible&&a.visual.legacyVisible))throw Error("Duplicate HQ/legacy combat body");
       const encounter={enemy,name,heroes,before,after,status:await game.locator("#lab-status").textContent(),
         samples:0,phases:{},visualCues:{},fallbackReasons:{},outcome:"fighting",last:null,
-        maxAnchorError:0};
+        maxAnchorError:0,maxGripError:0,physicalSamples:0};
       combatChecks.push(encounter);
       await game.screenshot({path:join(output,"hq-combat-"+name+".png")});
       // Advance the already running, paused production Lab in bounded
@@ -165,10 +165,25 @@ try{
             if(visual.visible===visual.legacyVisible)
               throw Error("Expected exactly one visible combat body: "+hero.id+"/"+actor.phase);
             const phase=actor.phase;
-            if(["move","roll","parry"].includes(phase)&&!visual.visible)
+            if(["move","roll","parry","grabbed","thrown"].includes(phase)&&!visual.visible)
               throw Error("Ready hero lost HQ body during supported locomotion/defense: "+hero.id+"/"+phase+"/"+visual.cue);
             if(phase==="roll"&&visual.cue!=="combat.defend.roll")
               throw Error("Actual dodge did not sample the cropped HQ roll");
+            if(visual.visible){
+              const physical=phase==="grabbed"?"held":phase==="thrown"?"flight":null;
+              if(visual.physical!==physical||!visual.placement?.every(Number.isFinite))
+                throw Error("Invalid HQ physical phase/placement: "+hero.id+"/"+phase);
+              if(physical){
+                encounter.physicalSamples++;
+                if(physical==="held"){
+                  if(visual.cue!=="grapple-held-provisional"||!Number.isFinite(visual.gripError)||visual.gripError>.005)
+                    throw Error("HQ held torso missed existing grip target: "+hero.id+"/"+visual.gripError);
+                  encounter.maxGripError=Math.max(encounter.maxGripError,visual.gripError);
+                }else if(visual.cue!=="combat.grapple.thrown")
+                  throw Error("HQ flight did not use the retained fall clip");
+              }else if(Math.hypot(...visual.placement)>1e-6)
+                throw Error("Physical placement leaked into normal combat: "+hero.id);
+            }
             encounter.phases[phase]=(encounter.phases[phase]??0)+1;
             const key=visual.cue;
             const counts=visual.visible?encounter.visualCues:encounter.fallbackReasons;
