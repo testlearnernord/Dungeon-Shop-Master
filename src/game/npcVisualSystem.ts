@@ -970,7 +970,7 @@ export class NpcVisualSystem {
   ):boolean {
     const key=JSON.stringify(lines);
     if(key===npc.heldKey)return false;
-    npc.hq?.suspend();
+    npc.hq?.releaseCargo();
     for(const mesh of npc.heldMeshes)mesh.dispose();
     npc.heldMeshes=[];
     npc.heldKey=key;
@@ -1987,7 +1987,7 @@ export class NpcVisualSystem {
     npc.root.metadata.actualSpeed=Math.round(motion.speed*100)/100;
     npc.root.metadata.shopGesture=pose.gesture;
     npc.hq?.update(hqIdentity(npc.visitor),gestureInput,npc.animationTime,
-      npc.heldLines.length===1&&npc.heldLines[0].quantity===1&&npc.heldMeshes.length===1?npc.heldMeshes[0]:undefined);
+      npc.heldMeshes);
   }
 
   private dispose(npc: NpcVisual): void {
