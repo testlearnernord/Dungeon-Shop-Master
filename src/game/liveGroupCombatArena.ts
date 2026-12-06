@@ -389,6 +389,13 @@ export class LiveGroupCombatArena{
           root.metadata.gripAttached=false;
           root.metadata.gripJoint=null;
         }
+        // Use the very same eased legacy torso target, but align the actual
+        // HQ Spine2 landmark rather than assuming identical body proportions.
+        const orientation=root.rotationQuaternion??Quaternion.RotationYawPitchRoll(root.rotation.y,root.rotation.x,root.rotation.z);
+        const rotation=Matrix.Identity();
+        Matrix.FromQuaternionToRef(orientation,rotation);
+        const torso=root.position.add(Vector3.TransformNormal(new Vector3(0,1.14*root.scaling.y,0),rotation));
+        model.hq?.applyGrapple(root.position,orientation,torso);
         observed.heldRoot=root.position.clone();
         observed.launchRoot=null;
         observed.launchMotor=null;
@@ -407,6 +414,9 @@ export class LiveGroupCombatArena{
           2*Math.PI*progress);
         root.metadata.gripAttached=false;
         root.metadata.gripJoint=null;
+        // The fall clip already rotates the limbs/body. Do not layer the
+        // procedural full-body spin onto it. Follow the same flight path.
+        model.hq?.applyGrapple(root.position.add(new Vector3(0,.10,0)),null,null);
       }
     }
   }

@@ -14,7 +14,12 @@ test("combat cue projection follows committed phases and never substitutes an un
   assert.deepEqual(at("strike",0,{equipment:{weapon:null,armor:null}}),{status:"hq",action:"combat.attack.unarmed",progress:.36});
   assert.deepEqual(at("strike",.2,{role:"DPS",equipment:{weapon:"Spear",armor:null}}),{status:"legacy",reason:"unapproved-melee"});
   assert.deepEqual(at("strike",.2,{equipment:undefined}),{status:"legacy",reason:"unknown-equipment"});
-  for(const phase of ["grabbed","thrown"] as const)assert.equal(at(phase,.1).status,"legacy");
+  assert.deepEqual(at("grabbed",.1),{status:"hq",action:"combat.grapple.thrown",progress:.5,physical:"held"});
+  assert.deepEqual(at("grabbed",1),at("grabbed",.1));
+  assert.deepEqual(at("thrown",0),{status:"hq",action:"combat.grapple.thrown",progress:.5,physical:"flight"});
+  assert.deepEqual(at("thrown",.45),{status:"hq",action:"combat.grapple.thrown",progress:.625,physical:"flight"});
+  assert.deepEqual(at("thrown",.90),{status:"hq",action:"combat.grapple.thrown",progress:.75,physical:"flight"});
+  assert.deepEqual(at("thrown",5),at("thrown",.90));
   const roll=at("roll",.1);
   assert(roll.status==="hq"&&roll.action==="combat.defend.roll");
   assert(roll.progress>.49&&roll.progress<1);

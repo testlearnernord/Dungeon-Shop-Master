@@ -17,6 +17,8 @@ export interface HqHeroActor {
   readonly name: string;
   readonly body: HqHeroBody;
   readonly anchor: TransformNode;
+  /** Optional physical presentation offset, independent of the committed anchor. */
+  readonly placementRoot: TransformNode;
   /** Child transform for presentation scale and in-place root compensation. */
   readonly visualRoot: TransformNode;
   readonly skeleton: Skeleton;
@@ -34,8 +36,10 @@ function instantiate(scene: Scene, container: AssetContainer, asset: HqHeroAsset
   const instance = container.instantiateModelsToScene(n => name + ":" + n, false,
     { doNotInstantiate: true });
   const anchor = new TransformNode(name + ":anchor", scene);
+  const placementRoot = new TransformNode(name + ":placement", scene);
+  placementRoot.parent = anchor;
   const visualRoot = new TransformNode(name + ":visual", scene);
-  visualRoot.parent = anchor;
+  visualRoot.parent = placementRoot;
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
@@ -71,7 +75,7 @@ function instantiate(scene: Scene, container: AssetContainer, asset: HqHeroAsset
       groups.set(original.name, clone);
     }
     for (const id of asset.clipIds) invariant(groups.has(id), name + ": missing canonical ID " + id);
-    return {name, body: asset.body, anchor, visualRoot, skeleton, mesh: meshes[0], groups, dispose};
+    return {name, body: asset.body, anchor, placementRoot, visualRoot, skeleton, mesh: meshes[0], groups, dispose};
   } catch (error) {
     dispose();
     throw error;

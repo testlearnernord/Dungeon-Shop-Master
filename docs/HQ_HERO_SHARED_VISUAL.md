@@ -94,6 +94,11 @@ PR #519 merged as `0afc2ec967aa8ec75ea0e471522c4c31bcba5532`. Required CI 475756
 
 Keep the existing factory and procedural callers in the shop, combat arena, dungeon replay, reference view, Galvik's table and corpse search until each adapter passes the relevant visual and physical gates. Abstract map markers stay lightweight. Portrait face/hair/color work requires separately demonstrated identity preservation; do not project a flat atlas onto a head and claim success. #489 still owns missing semantic coverage and final curation; #490 still owns the common production-ready asset and visual contract. #491–#494 remain open.
 
-## Combat continuity candidate
+## Combat continuity — merged #522
 
 The arena's HQ adapter retains the committed x/z and heading at its anchor. Recorded signed path distance determines the full authored walk phase, including reverse travel and stopped intervals; the nominal 2.5 units/s stride reference is provisional. The adapter can select the equipped guard variant and a roll-only yaw on the visual child without affecting the anchor, root-motion compensation or motor. The crop uses the reviewed tumble/recovery portion of female-004 rather than the run-up. Missing spear/unsupported melee and true physical grapple hold/throw remain explicit legacy cases. Forearm brace for an unequipped tank's actual parry does not create gear. No new library entries or gameplay fields. Human clip fit/blending and real-device performance remain open; see [release status](HQ_HERO_RELEASE_STATUS.md).
+
+
+## Physical combat placement candidate
+
+The shared actor has an identity placement child between the committed anchor and calibrated visual root. Normal shop/dungeon/combat poses use identity placement. During actual Troll hold and flight the combat adapter alone applies the existing physical presentation there; compensation works in placement-local coordinates, garments inherit the rig and world-space weapon sockets update normally. Held torso alignment uses Spine2; male-027 is a provisional frozen held sample and cropped flight pose, not approval of a grab animation. The manifest still declares the missing grab action. No change to authority or equipment. See release ledger for remaining gates.
