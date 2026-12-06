@@ -371,7 +371,7 @@ async function verifyShopBridge(base,library){
         require(state.actor.anchor.parent===legacy.root&&Math.abs(state.actor.anchor.position.y-.08)<1e-6,"Incorrect shop root projection");
         require(legacy.root.position.y===-.08&&legacy.root.rotation.y===.5,"Shop root mutated");
         bridge.update(identity,{...input,carrying:true},0);scene.render();
-        require(!state.actor.anchor.isEnabled()&&meshes.some(m=>m.isVisible)&&label.isVisible,"Carry fallback failed");
+        require(state.actor.anchor.isEnabled()&&meshes.every(m=>!m.isVisible)&&label.isVisible,"Missing stock clone changed body");
         const cargo=cloneShopStockModel(templates.get("bread"),"bridge-cargo-"+id);
         cargo.parent=legacy.arms[1];cargo.position.set(.08,-.5,-.22);
         cargo.rotation.set(.1,.2,.3);cargo.scaling.setAll(.72);
@@ -380,18 +380,31 @@ async function verifyShopBridge(base,library){
         const occupied=(moving)=>({...input,carrying:true,moving});
         const gear=()=>scene.transformNodes.filter(n=>n.name.startsWith(state.actor.name+"-wearable-")&&/-wearable-(sword|shield|spear|staff)-t[12]$/.test(n.name)&&n.isEnabled());
         try{
-          bridge.update(identity,occupied(true),.2,cargo);scene.render();
+          bridge.update(identity,occupied(true),.2,[cargo]);scene.render();
           require(state.actor.anchor.isEnabled()&&cargo.parent!==legacy.arms[1]&&!gear().some(n=>!n.name.includes("shield")),"Walking carry or occupied-hand suppression failed");
           const first=cargo.getAbsolutePosition().clone();
-          bridge.update(identity,occupied(true),.5,cargo);scene.render();
+          bridge.update(identity,occupied(true),.5,[cargo]);scene.render();
           require(Vector3.Distance(first,cargo.getAbsolutePosition())>.001,"Cargo did not follow animated hand");
-          bridge.update(identity,occupied(false),0,cargo);scene.render();
+          bridge.update(identity,occupied(false),0,[cargo]);scene.render();
           require(state.actor.anchor.isEnabled()&&gear().length===0,"Stationary two-hand hold failed");
-          bridge.update(identity,{...input,carrying:true,confirmedAction:"pickup",confirmedSeconds:.5},0,cargo);scene.render();
-          require(!state.actor.anchor.isEnabled()&&cargo.parent===legacy.arms[1]&&Vector3.Distance(cargo.position,original)<1e-8&&Vector3.Distance(cargo.rotation,originalRotation)<1e-8,"Pickup fallback did not restore exact borrowed transform");
-          bridge.update(identity,occupied(true),.3,cargo);scene.render();
-          bridge.releaseCargo();
-          require(cargo.parent===legacy.arms[1]&&!cargo.isDisposed(),"Cart release lost original merchandise");
+          bridge.update(identity,{...input,carrying:true,confirmedAction:"pickup",confirmedSeconds:.5},0,[cargo]);scene.render();
+          require(state.actor.anchor.isEnabled()&&meshes.every(m=>!m.isVisible)&&cargo.parent!==legacy.arms[1],"Pickup unexpectedly changed HQ body");
+          bridge.update(identity,occupied(true),.3,[cargo]);scene.render();
+          const extra=cloneShopStockModel(templates.get("bread"),"bridge-extra-"+id);
+          extra.parent=legacy.arms[1];extra.position.set(.2,-.6,-.3);extra.metadata.carriedItemId="bread";
+          const extraOriginal=extra.position.clone();
+          try{
+            bridge.update(identity,occupied(true),.4,[cargo,extra]);scene.render();
+            require(state.actor.anchor.isEnabled()&&meshes.every(m=>!m.isVisible)&&cargo.parent===extra.parent&&extra.parent!==legacy.arms[1],"Multi-stock cart changed HQ body or lost stock");
+            require(Vector3.Distance(cargo.getAbsolutePosition(),extra.getAbsolutePosition())>.01,"Stock centers overlapped");
+            bridge.equipmentChanged({...identity,equipment:{weapon,armor:"Leather Vest"}});
+            require(state.actor.anchor.isEnabled()&&meshes.every(m=>!m.isVisible),"Equipment update flashed legacy");
+            bridge.releaseCargo();
+            require(state.actor.anchor.isEnabled()&&cargo.parent===legacy.arms[1]&&extra.parent===legacy.arms[1]&&Vector3.Distance(extra.position,extraOriginal)<1e-8,"Cart release lost body or stock");
+            require(Vector3.Distance(cargo.position,original)<1e-8&&Vector3.Distance(cargo.rotation,originalRotation)<1e-8&&!cargo.isDisposed(),"Cart release failed exact transform restoration");
+          }finally{bridge.releaseCargo();extra.dispose();}
+          bridge.update(identity,{...input,shoppingPhase:"selling-loot",phase:"considering"},0);scene.render();
+          require(state.actor.anchor.isEnabled()&&meshes.every(m=>!m.isVisible),"Buyback changed HQ body");
         }finally{bridge.releaseCargo();cargo.dispose();}
         bridge.update(identity,{...input,confirmedAction:"paid",confirmedSeconds:.45},0);scene.render();
         require(gear().length===(role==="tank"?2:1),"Equipped gear did not return after cargo release");
@@ -402,7 +415,7 @@ async function verifyShopBridge(base,library){
         require(state.actor.anchor.isEnabled()&&!state.actor.anchor.getChildMeshes().some(m=>m.name.includes(":garment:vest-")&&m.isEnabled()),"Walk or armor removal failed");
         bridge.dispose();
         require(meshes.some(m=>m.isVisible)&&label.isVisible,"Dispose did not restore legacy");
-        records.push({body:state.actor.body,legacyFallback:true,labelPreserved:true,rootPreserved:true});
+        records.push({body:state.actor.body,continuousHq:true,labelPreserved:true,rootPreserved:true});
       }finally{bridge.dispose();legacy.root.dispose(false,true);}
     }
   }finally{owner.dispose();}
