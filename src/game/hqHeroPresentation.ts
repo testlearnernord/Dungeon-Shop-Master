@@ -1,7 +1,7 @@
 import type {Scene} from "@babylonjs/core/scene";
 import type {Observer} from "@babylonjs/core/Misc/observable";
 import type {AdventurerRole} from "./adventurers.ts";
-import {hqHeroBodyForIdentity} from "./heroIdentity.ts";
+import {hqAppearanceForIdentity} from "./hqHeroAppearance.ts";
 import {HqHeroSceneAssets,type HqHeroActor} from "./hqHeroSceneAssets.ts";
 import {HqHeroAnimationController,type HqPoseSample} from "./hqHeroAnimationController.ts";
 import type {HqHeroAction,HqHeroSelection} from "./hqHeroActions.ts";
@@ -37,11 +37,13 @@ export class HqHeroPresentation {
   private shown=false;
   private afterSync:(()=>void)|null=null;
   readonly ready:Promise<HqPresentationState>;
+  readonly appearance:ReturnType<typeof hqAppearanceForIdentity>;
   get state():HqPresentationState{return this.current;}
   constructor(identity:HqPresentationIdentity,name:string,
     assets:HqHeroSceneAssets,weaponAssets:HqWeaponAssets,garmentAssets:HqHeroGarmentAssets,library:HqHeroPreviewLibrary,
     private readonly release:()=>void){
-    const body=hqHeroBodyForIdentity(identity.id,identity.name);
+    this.appearance=hqAppearanceForIdentity(identity.id,identity.name);
+    const body=this.appearance?.body;
     if(!body){
       this.current={status:"unresolved"};
       this.ready=Promise.resolve(this.current);
@@ -60,7 +62,7 @@ export class HqHeroPresentation {
         this.root=new HqHeroPoseRoot(actor);
         this.weapons=weaponAssets.create(actor);
         this.weapons.setEquipment(role,equipment);
-        this.garments=garmentAssets.create(actor);
+        this.garments=garmentAssets.create(actor,this.appearance?.reference?.accent??null);
         this.garments.setEquipment(role,equipment.armor);
         this.current={status:"ready",actor};
       }catch(error){
@@ -114,7 +116,7 @@ export class HqHeroPresentation {
   }
   diagnostics(){
     if(this.current.status!=="ready")throw Error("HQ presentation is not ready");
-    return {root:this.root!.snapshot(),weapons:this.weapons!.snapshot(),garments:this.garments!.snapshot()};
+    return {appearance:this.appearance,root:this.root!.snapshot(),weapons:this.weapons!.snapshot(),garments:this.garments!.snapshot()};
   }
   dispose():void{
     if(this.current.status==="disposed")return;
