@@ -1,33 +1,49 @@
 import type {HqHeroAction} from "./hqHeroActions.ts";
 import {npcShopPose,customerAttention,type NpcShopGestureInput} from "./npcShopGestures.ts";
 
-export type HqShopCue =
-  | {readonly status:"hq";readonly action:HqHeroAction;readonly progress:number;readonly occupied?:"Right"|"Both"}
-  | {readonly status:"legacy";readonly reason:"merchandise"|"buyback"};
+/** Audited full clip lengths, not a single legacy procedural leg cycle.
+ * Both retargeted bodies preserve the source timing. gaitTime already
+ * tracks measured movement speed, so nominal walking samples at 1x.
+ * See female-020 and female-007 in hq-heroes.audit.json. */
+export const HQ_SHOP_WALK_SECONDS=2.3333333;
+export const HQ_SHOP_CARRY_WALK_SECONDS=3.9583333;
+
+export type HqShopCue = {readonly status:"hq";readonly action:HqHeroAction;readonly progress:number;readonly occupied?:"Right"|"Both"};
 
 /** Map the existing committed shop presentation onto the HQ vocabulary.
- * A supported single small stock clone can use the borrowed prop socket.
- * Unsupported pickup height, larger/multiple goods and buyback remain legacy.
+ * Keep the same body through ordinary shop interactions. A committed cart
+ * uses a conservative carry/hold pose; exact shelf reach and multi-item fit
+ * are not certified. No new stock or commerce events are inferred.
  * No clocks, reservations, payment, stock or movement authority here. */
-export function hqShopCue(input:NpcShopGestureInput,gaitTime:number,supportedCargo=false):HqShopCue{
+export function hqShopCue(input:NpcShopGestureInput,gaitTime:number,hasCargo=false):HqShopCue{
   const {gesture}=npcShopPose(input);
   const t=Number.isFinite(input.time)?Math.max(0,input.time):0;
   const slot=Number.isFinite(input.slot)?Math.max(0,Math.min(100,input.slot)):0;
   const cycle=(seconds:number,period:number)=>((seconds%period)+period)%period/period;
   const cue=(action:HqHeroAction,progress:number):HqShopCue=>({status:"hq",action,progress:Math.max(0,Math.min(1,progress))});
-  if(gesture==="pickup")return {status:"legacy",reason:"merchandise"};
-  if(input.shoppingPhase==="selling-loot")return {status:"legacy",reason:"buyback"};
+  const gait=Number.isFinite(gaitTime)?gaitTime:0;
   if(input.carrying){
-    if(!supportedCargo||input.conversing)return {status:"legacy",reason:"merchandise"};
-    // The reviewed one-hand clip is gait, not an idle. The two-hand clip
-    // is stationary receive/hold, not a second locomotion animation.
+    // Cart contents are already committed. Do not replay an unsupported
+    // shelf reach or conversation gesture through an occupied hand.
     return input.moving
-      ?{status:"hq",action:"shop.carry.one_hand",progress:cycle(Number.isFinite(gaitTime)?gaitTime:0,2*Math.PI/8),occupied:"Right"}
-      :{status:"hq",action:"shop.carry.two_hand",progress:.4,occupied:"Both"};
+      ?{status:"hq",action:"shop.carry.one_hand",progress:cycle(gait,HQ_SHOP_CARRY_WALK_SECONDS),...(hasCargo?{occupied:"Right" as const}:{})}
+      :{status:"hq",action:"shop.carry.two_hand",progress:.4,...(hasCargo?{occupied:"Both" as const}:{})};
+  }
+  if(gesture==="pickup"){
+    // The actual stock transfer is already committed. No fake object or
+    // claim of height-specific reach; use the existing browse gesture.
+    return input.moving?cue("hero.walk",cycle(gait,HQ_SHOP_WALK_SECONDS)):
+      cue("shop.inspect",.5);
+  }
+  if(input.shoppingPhase==="selling-loot"){
+    // The buyback chest owns the transfer. Keep the hero, not a fictional
+    // additional item, visible while waiting at the chest.
+    return input.moving?cue("hero.walk",cycle(gait,HQ_SHOP_WALK_SECONDS)):
+      cue("shop.inspect",.5);
   }
   switch(gesture){
     case "walking":
-      return cue("hero.walk",cycle(Number.isFinite(gaitTime)?gaitTime:0,2*Math.PI/8));
+      return cue("hero.walk",cycle(Number.isFinite(gaitTime)?gaitTime:0,HQ_SHOP_WALK_SECONDS));
     case "inspect":return cue("shop.inspect",cycle(t+slot*.37,3));
     case "checkout":return cue("shop.checkout.wait",cycle(t+slot*.37,3));
     case "paid":return cue("shop.checkout.paid",1-input.confirmedSeconds/.95);
