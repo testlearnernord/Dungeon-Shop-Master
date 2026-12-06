@@ -107,6 +107,16 @@ function verifySemantic(catalog){
       matrixSnapshot(actor);
       controller.pose("hero.idle",.3,0,1);scene.render();
       require(!actor.groups.get(selected.clip).isStarted,"Outgoing group not stopped");
+      // Direct seek into the same transition must reconstruct both sample
+      // frames rather than inherit the last displayed outgoing clip.
+      const source={action:"hero.walk",progress:.15},target={action:"hero.idle",progress:.3};
+      controller.poseFrom(target,source,.5);scene.render();
+      const mixed=matrixSnapshot(actor);
+      controller.pose("combat.hurt",.7);scene.render();
+      controller.poseFrom(target,source,.5);scene.render();
+      require(difference(mixed,matrixSnapshot(actor))<1e-4,"Explicit transition direct seek differs");
+      controller.poseFrom(target,source,1);scene.render();
+      require(controller.outgoingClip===null,"Explicit transition leaked outgoing group");
       require(difference(fixed,matrixSnapshot(peer))<1e-5,"Controller changed peer pose");
       require(controller.pose("combat.attack.spear",.5).status==="missing","Missing spear cue was silently substituted");
       require([...actor.groups.values()].every(g=>!g.isStarted),"Missing cue left playback active");
