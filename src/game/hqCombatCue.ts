@@ -5,6 +5,8 @@ import {meleeAbilityProfile} from "./combatMelee.ts";
 import {combatBehaviorProfile} from "./combatBehavior.ts";
 import {GRAPPLE_TIMING} from "./combatGrapple.ts";
 import {sampleGroupReplayPresentation} from "./groupReplayPresentation.ts";
+import {ghoulRecordedPhaseAge} from "./ghoulMotion.ts";
+import type {HqPoseSample} from "./hqHeroAnimationController.ts";
 
 export type HqCombatCue={status:"hq";action:HqHeroAction;progress:number;variant?:number;visualYaw?:number;physical?:"held"|"flight"}|{status:"legacy";reason:string};
 type Pose=GroupReplayFrame["actors"][number];
@@ -130,4 +132,24 @@ export function hqCombatCue(spec:CombatantSpec,actor:Pose,time:number,phaseAge:n
         progress:.5+.25*clamp(age/GRAPPLE_TIMING.flight),physical:"flight"};
     default:return legacy("unsupported-phase");
   }
+}
+
+/** Short visual-only transition from the last committed phase. Never blend
+ * physical placement, roll orientation, hit reactions or death into an
+ * unrelated pose. No look-ahead or last-render state, including on seek. */
+export function hqCombatTransition(spec:CombatantSpec,actor:Pose,time:number,age:number,
+  frames:readonly GroupReplayFrame[],events:readonly GroupCombatCue[],target:HqCombatCue):
+  {source:HqPoseSample;weight:number}|null{
+  const duration=.12;
+  if(target.status!=="hq"||target.physical||target.visualYaw!==undefined||
+    !["move","windup","recover"].includes(actor.phase)||!Number.isFinite(age)||age<0||age>=duration||!frames.length)return null;
+  const before=time-age-1e-5;
+  if(before<frames[0].t)return null;
+  const previous=sample(frames,actor.id,before);
+  if(!previous||previous.phase===actor.phase||previous.phase==="dead")return null;
+  const source=hqCombatCue(spec,previous,before,ghoulRecordedPhaseAge(frames,actor.id,before),frames,events);
+  if(source.status!=="hq"||source.physical||source.visualYaw!==undefined||
+    (source.action===target.action&&(source.variant??0)===(target.variant??0)))return null;
+  const p=clamp(age/duration);
+  return {source,weight:p*p*(3-2*p)};
 }
