@@ -4,7 +4,7 @@ import type {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import type {HqPresentationIdentity,HqHeroPresentation,HqHeroPresentationScene} from "./hqHeroPresentation.ts";
 import type {NpcShopGestureInput} from "./npcShopGestures.ts";
 import {HqShopCarriedProp} from "./hqShopCarriedProp.ts";
-import {hqShopCue} from "./hqShopCue.ts";
+import {hqShopCue,type HqShopCue} from "./hqShopCue.ts";
 
 /** Opt-in shop bridge. Keeps the existing NPC root, label, route, collision
  * and commerce authority. Only the original body/gear meshes are hidden.
@@ -16,6 +16,8 @@ export class HqShopVisualAdapter{
   private equipmentKey="";
   private closed=false;
   private cargo:HqShopCarriedProp|null=null;
+  private previous:{cue:HqShopCue;time:number}|null=null;
+  private transition:{cue:HqShopCue;start:number}|null=null;
   constructor(owner:HqHeroPresentationScene,private readonly root:TransformNode,meshes:readonly AbstractMesh[],identity:HqPresentationIdentity){
     this.legacy=meshes.map(mesh=>({mesh,visible:mesh.isVisible}));
     this.request=owner.create(identity,"npc-hq-"+identity.id);
@@ -35,6 +37,7 @@ export class HqShopVisualAdapter{
     this.cargo?.restore();this.request.setOccupiedHands([]);
   }
   suspend():void{
+    this.previous=null;this.transition=null;
     this.releaseCargo();this.request.hide();this.visibility(false);
   }
   equipmentChanged(identity:HqPresentationIdentity):void{
@@ -64,7 +67,19 @@ export class HqShopVisualAdapter{
       // explicitly releases them before cart replacement or disposal.
       this.request.setAfterSync(null);
       if(!cue.occupied||stock.length===0)this.releaseCargo();
-      const result=this.request.pose(cue.action,cue.progress);
+      // Shop performanceTime is the existing presentation clock. Do not
+      // blend across cargo occupancy changes, where exact grip owns props.
+      const time=input.time,previous=this.previous;
+      if(!previous||!Number.isFinite(time)||time<previous.time||time-previous.time>.25||
+        previous.cue.occupied!==cue.occupied||input.carrying){
+        this.transition=null;
+      }else if(previous.cue.action!==cue.action){
+        this.transition={cue:previous.cue,start:time};
+      }
+      const p=this.transition?Math.max(0,Math.min(1,(time-this.transition.start)/.16)):1;
+      if(p>=1)this.transition=null;
+      this.previous={cue,time};
+      const result=this.request.pose(cue.action,cue.progress,0,p*p*(3-2*p),this.transition?.cue);
       if(result.status!=="selected"){this.suspend();return;}
       if(cue.occupied&&stock.length){
         this.cargo??=new HqShopCarriedProp(actor);
