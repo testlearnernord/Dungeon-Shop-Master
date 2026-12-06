@@ -46,3 +46,47 @@ test("manifest vocabulary and all 37 curated choices agree; gaps stay explicit",
   assert.throws(()=>new HqHeroActionCatalog(entries,[...inventory,inventory[0]]));
   assert.throws(()=>new HqHeroActionCatalog(entries,inventory.slice(1)));
 });
+
+import {hqAppearanceForIdentity,hqPortraitReference,HQ_APPEARANCE_ACCENTS} from "../../src/game/hqHeroAppearance.ts";
+import {auditHqHeadGeometry} from "../../src/game/hqHeroHeadAudit.ts";
+import {heroPortraitIndex} from "../../src/game/heroIdentity.ts";
+test("all expansion portraits have authored appearance references without changing canonical identity",()=>{
+  for(let i=25;i<89;i++){
+    const reference=hqPortraitReference(i);
+    assert(reference&&reference.index===i);
+    assert(HQ_APPEARANCE_ACCENTS[reference.accent]);
+    if(["skeletal","scaled","horned","orc-like"].includes(reference.form))
+      assert.equal(reference.faceStrategy,"specialized-head-required");
+    else if(reference.visibility==="partial")assert.equal(reference.faceStrategy,"visible-features-only");
+  }
+  assert.equal(hqPortraitReference(24),null);
+  assert.equal(hqPortraitReference(89),null);
+  assert.equal(hqPortraitReference(32)?.headwear,"hood");
+  assert.equal(hqPortraitReference(53)?.form,"skeletal");
+  assert.equal(hqPortraitReference(40)?.form,"scaled");
+  assert.equal(hqAppearanceForIdentity("x",null),null);
+  for(const name of ["Ada Stone","Gareth Stone","Unknown Hero"]){
+    for(let i=0;i<100;i++){
+      const id="adventurer-"+(i+1),a=hqAppearanceForIdentity(id,name);
+      assert(a);
+      assert.equal(a.portrait,heroPortraitIndex(id,name));
+      assert.equal(a.body,hqHeroBodyForIdentity(id,name));
+      assert.deepEqual(hqAppearanceForIdentity(id,name+" #2"),a);
+    }
+  }
+});
+test("head UV audit separates head/body coverage, flags shared texels and preserves input",()=>{
+  const pos=[0,.9,0,.1,.9,0,0,.95,.1,0,.4,0,.1,.4,0,0,.5,.1];
+  const uv=[.1,.1,.4,.1,.1,.4,.1,.1,.4,.1,.1,.4];
+  const joints=Array.from({length:6},(_,i)=>[i<3?39:0,0,0,0]).flat();
+  const weights=Array.from({length:6},()=>[1,0,0,0]).flat(),indices=[0,1,2,3,4,5];
+  const before=JSON.stringify([pos,uv,joints,weights,indices]);
+  const report=auditHqHeadGeometry("female",pos,uv,indices,joints,weights,[39,40]);
+  assert.equal(report.headVertices,3);assert.equal(report.headTriangles,1);assert.equal(report.bodyTriangles,1);
+  assert.deepEqual(report.headWeightRange,[1,1]);
+  assert(report.coverage.head>0&&report.coverage.headBodyOverlap===report.coverage.head);
+  const disjoint=[...uv.slice(0,6),.6,.6,.9,.6,.6,.9];
+  assert.equal(auditHqHeadGeometry("female",pos,disjoint,indices,joints,weights,[39]).coverage.headBodyOverlap,0);
+  assert.equal(JSON.stringify([pos,uv,joints,weights,indices]),before);
+  assert.throws(()=>auditHqHeadGeometry("female",pos,uv,[0,1,20],joints,weights,[39]));
+});
