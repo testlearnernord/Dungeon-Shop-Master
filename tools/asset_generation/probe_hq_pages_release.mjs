@@ -42,9 +42,11 @@ try{
   if(await lab.locator("[data-portrait]").count()!==64)throw Error("Appearance portrait inventory incomplete");
   // Check real pixels, not merely the asynchronous actor-ready flag. A centered
   // head/body must cover part of the central viewport without any orbit input.
-  const captureVisible=async(path)=>{
-    const png=await lab.locator("#appearance-3d").screenshot(path?{path}:{});
-    const coverage=await page.evaluate(async encoded=>{
+  const faceEvidence=mkdtempSync(join(tmpdir(),"dsm-hq-deployment-")),faceReports=[];
+  const captureVisible=async(path=join(faceEvidence,"appearance-frame.png"))=>{
+    const sample=async()=>{
+      const png=await lab.locator("#appearance-3d").screenshot({path});
+      return page.evaluate(async encoded=>{
       const image=new Image();image.src="data:image/png;base64,"+encoded;await image.decode();
       const c=document.createElement("canvas");c.width=160;c.height=100;
       const ctx=c.getContext("2d");ctx.drawImage(image,0,0,160,100);
@@ -56,15 +58,26 @@ try{
         all++;if(x>=40&&x<120&&y>=20&&y<80)central++;
       }
       return {central,all};
-    },png.toString("base64"));
-    if(coverage.central<150||coverage.central<coverage.all*.2)throw Error("Appearance subject absent or off-center: "+JSON.stringify(coverage));
+      },png.toString("base64"));
+    };
+    let coverage=await sample();
+    // Rendering may settle after material compilation. No orbit or other user
+    // interaction is allowed; the same strict visible-pixel threshold applies.
+    const until=Date.now()+8000;
+    while((coverage.central<150||coverage.central<coverage.all*.2)&&Date.now()<until){
+      await page.waitForTimeout(200);coverage=await sample();
+    }
+    if(coverage.central<150||coverage.central<coverage.all*.2){
+      const diagnostics=await lab.getAttribute("data-frame-report");
+      writeFileSync(join(faceEvidence,"report.json"),JSON.stringify({failure:"Appearance subject absent or off-center",coverage,diagnostics,faces:faceReports},null,2));
+      throw Error("Appearance subject absent or off-center: "+JSON.stringify({coverage,diagnostics}));
+    }
     return coverage;
   };
-  await captureVisible();
+  await captureVisible(join(faceEvidence,"initial-head.png"));
   await lab.locator("[data-portrait='26']").click();
   await page.waitForFunction(()=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")==="female"&&e?.getAttribute("data-portrait")==="26";},{},{timeout:90000});
   if(await lab.locator("[data-face-candidate='true']").count()!==8)throw Error("Face candidate inventory incomplete");
-  const faceEvidence=mkdtempSync(join(tmpdir(),"dsm-hq-deployment-")),faceReports=[];
   const bakeFace=async(body,portrait)=>{
     await lab.locator("#face-bake").click();
     await page.waitForFunction(()=>["ready","failed"].includes(document.querySelector("#hq-appearance-lab")?.getAttribute("data-face-state")),{},{timeout:90000});
