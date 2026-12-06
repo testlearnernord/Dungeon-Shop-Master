@@ -12,9 +12,9 @@ test("HQ shop projection follows committed gesture priority without claiming phy
   assert.equal(cue({}).status,"hq");
   assert.deepEqual(cue({moving:true},0),{status:"hq",action:"hero.walk",progress:0});
   assert.deepEqual(cue({confirmedAction:"paid",confirmedSeconds:.475}),{status:"hq",action:"shop.checkout.paid",progress:.5});
-  assert.deepEqual(cue({confirmedAction:"pickup",confirmedSeconds:.5}),{status:"legacy",reason:"merchandise"});
-  assert.deepEqual(cue({carrying:true,moving:true}),{status:"legacy",reason:"merchandise"});
-  assert.deepEqual(cue({shoppingPhase:"selling-loot",phase:"considering"}),{status:"legacy",reason:"buyback"});
+  assert.deepEqual(cue({confirmedAction:"pickup",confirmedSeconds:.5}),{status:"hq",action:"shop.inspect",progress:.5});
+  assert.deepEqual(cue({carrying:true,moving:true}),{status:"hq",action:"shop.carry.one_hand",progress:0});
+  assert.deepEqual(cue({shoppingPhase:"selling-loot",phase:"considering"}),{status:"hq",action:"shop.inspect",progress:.5});
   const expired=cue({confirmedAction:"paid",confirmedSeconds:0});
   assert.equal(expired.status==="hq"&&expired.action,"shop.checkout.wait");
   const conversation=cue({conversing:true,moving:true});
@@ -36,12 +36,12 @@ test("sampled lifts are small and never flatten run, death, roll or grapple",()=
   }
 });
 
-test("supported small committed stock uses walking carry and stationary hold only",()=>{
+test("Committed cart uses walking carry and stationary hold through ordinary interactions",()=>{
   assert.deepEqual(hqShopCue({...base,carrying:true,moving:true},0,true),{status:"hq",action:"shop.carry.one_hand",progress:0,occupied:"Right"});
   assert.deepEqual(hqShopCue({...base,carrying:true},0,true),{status:"hq",action:"shop.carry.two_hand",progress:.4,occupied:"Both"});
-  assert.deepEqual(hqShopCue({...base,carrying:true,confirmedAction:"pickup",confirmedSeconds:.5},0,true),{status:"legacy",reason:"merchandise"});
-  assert.deepEqual(hqShopCue({...base,carrying:true,conversing:true},0,true),{status:"legacy",reason:"merchandise"});
-  assert.deepEqual(hqShopCue({...base,carrying:true,shoppingPhase:"selling-loot"},0,true),{status:"legacy",reason:"buyback"});
+  assert.deepEqual(hqShopCue({...base,carrying:true,confirmedAction:"pickup",confirmedSeconds:.5},0,true),{status:"hq",action:"shop.carry.two_hand",progress:.4,occupied:"Both"});
+  assert.deepEqual(hqShopCue({...base,carrying:true,conversing:true},0,true),{status:"hq",action:"shop.carry.two_hand",progress:.4,occupied:"Both"});
+  assert.deepEqual(hqShopCue({...base,carrying:true,shoppingPhase:"selling-loot"},0,true),{status:"hq",action:"shop.carry.two_hand",progress:.4,occupied:"Both"});
 });
 
 test("HQ shop uses full authored walk and carry duration instead of the fast legacy leg cycle",()=>{
@@ -72,4 +72,9 @@ test("HQ shop uses full authored walk and carry duration instead of the fast leg
   }
   assert.deepEqual(hqShopCue({...base,carrying:true},100,true),
     {status:"hq",action:"shop.carry.two_hand",progress:.4,occupied:"Both"});
+});
+
+test("missing stock mesh and buyback never force a ready HQ body into legacy",()=>{
+  assert.deepEqual(hqShopCue({...base,carrying:true},0),{status:"hq",action:"shop.carry.two_hand",progress:.4});
+  assert.deepEqual(hqShopCue({...base,shoppingPhase:"selling-loot",moving:true},0),{status:"hq",action:"hero.walk",progress:0});
 });
