@@ -8,8 +8,8 @@ import {hqShopCue} from "./hqShopCue.ts";
 
 /** Opt-in shop bridge. Keeps the existing NPC root, label, route, collision
  * and commerce authority. Only the original body/gear meshes are hidden.
- * Unsupported merchandise, buyback and failures retain the complete legacy body
- * until their physical HQ attachment contracts are approved. Garments are draft-only. */
+ * Ordinary interactions retain the HQ body with conservative presentation.
+ * Legacy is reserved for unresolved/loading/failed assets or actual render errors. */
 export class HqShopVisualAdapter{
   private readonly request:HqHeroPresentation;
   private readonly legacy:ReadonlyArray<{mesh:AbstractMesh;visible:boolean}>;
@@ -38,13 +38,14 @@ export class HqShopVisualAdapter{
     this.releaseCargo();this.request.hide();this.visibility(false);
   }
   equipmentChanged(identity:HqPresentationIdentity):void{
-    if(this.equipmentKey!==JSON.stringify([identity.role,identity.equipment]))this.suspend();
+    // Reconcile gear on the next pose, without flashing the old body.
+    if(this.equipmentKey!==JSON.stringify([identity.role,identity.equipment]))this.equipmentKey="";
   }
-  update(identity:HqPresentationIdentity,input:NpcShopGestureInput,gaitTime:number,cargo?:Mesh):void{
+  update(identity:HqPresentationIdentity,input:NpcShopGestureInput,gaitTime:number,cargo:readonly Mesh[]=[]):void{
     if(this.closed)return;
-    const supported=!!cargo&&!cargo.isDisposed()&&["healing-herb","bread","mana-potion"].includes(cargo.metadata?.carriedItemId);
-    const cue=hqShopCue(input,gaitTime,supported);
-    if(this.request.state.status!=="ready"||cue.status==="legacy"){
+    const stock=cargo.filter(mesh=>!mesh.isDisposed()&&typeof mesh.metadata?.carriedItemId==="string");
+    const cue=hqShopCue(input,gaitTime,stock.length>0);
+    if(this.request.state.status!=="ready"){
       this.suspend();return;
     }
     try{
@@ -59,14 +60,15 @@ export class HqShopVisualAdapter{
         this.request.setEquipment(identity.role,identity.equipment);
         this.equipmentKey=key;
       }
-      // Restore before changing the pose or falling back; the stock owner
-      // still holds the exact same mesh and original legacy local transform.
-      this.releaseCargo();
+      // Keep the same borrowed meshes through pose changes. The stock owner
+      // explicitly releases them before cart replacement or disposal.
+      this.request.setAfterSync(null);
+      if(!cue.occupied||stock.length===0)this.releaseCargo();
       const result=this.request.pose(cue.action,cue.progress);
       if(result.status!=="selected"){this.suspend();return;}
-      if(cue.occupied&&cargo&&supported){
+      if(cue.occupied&&stock.length){
         this.cargo??=new HqShopCarriedProp(actor);
-        this.cargo.attach(cargo,cue.occupied);
+        this.cargo.attach(stock,cue.occupied);
         this.request.setOccupiedHands(cue.occupied==="Both"?["Left","Right"]:["Right"]);
         this.request.setAfterSync(()=>{
           try{this.cargo?.update();}
