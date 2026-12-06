@@ -5,16 +5,63 @@ import {meleeAbilityProfile} from "./combatMelee.ts";
 import {combatBehaviorProfile} from "./combatBehavior.ts";
 import {sampleGroupReplayPresentation} from "./groupReplayPresentation.ts";
 
-export type HqCombatCue={status:"hq";action:HqHeroAction;progress:number}|{status:"legacy";reason:string};
+export type HqCombatCue={status:"hq";action:HqHeroAction;progress:number;variant?:number;visualYaw?:number}|{status:"legacy";reason:string};
 type Pose=GroupReplayFrame["actors"][number];
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
 const cue=(action:HqHeroAction,progress:number):HqCombatCue=>({status:"hq",action,progress:clamp(progress)});
 const legacy=(reason:string):HqCombatCue=>({status:"legacy",reason});
 
+// Full source clip durations from hq-heroes.audit.json, shared by both bodies.
+// Nominal tank travel speed establishes a provisional stride scale. Recorded
+// displacement, rather than a legacy procedural leg frequency, drives gait.
+export const HQ_COMBAT_WALK_SECONDS=2.3333333;
+export const HQ_COMBAT_WALK_DISTANCE=2.5*HQ_COMBAT_WALK_SECONDS;
+const ROLL_SOURCE_SECONDS=2.7083333;
+const ROLL_CROP_START=1.33/ROLL_SOURCE_SECONDS;
+const cycle=(n:number)=>((n%1)+1)%1;
+const signedDistance=(from:Pose,to:Pose)=>{
+  const dx=to.x-from.x,dz=to.z-from.z;
+  return Math.hypot(dx,dz)*(dx*Math.sin(to.heading)+dz*Math.cos(to.heading)<-.002?-1:1);
+};
+const sample=(frames:readonly GroupReplayFrame[],id:string,t:number)=>
+  frames.length?sampleGroupReplayPresentation(frames,t).actors.find(a=>a.id===id):undefined;
+
+/** Accumulate only the recorded movement episode, including the fractional
+ * current display segment. A direction reversal reverses the gait rather
+ * than restarting the clip. Stationary intervals add no distance. */
+function gaitDistance(actor:Pose,time:number,age:number,frames:readonly GroupReplayFrame[]):number{
+  if(!frames.length)return 0;
+  const start=Math.max(frames[0].t,time-age);
+  let prev=sample(frames,actor.id,start);
+  if(!prev)return 0;
+  let lo=0,hi=frames.length;
+  while(lo<hi){
+    const mid=(lo+hi)>>1;
+    if(frames[mid].t<=start)lo=mid+1;else hi=mid;
+  }
+  let distance=0;
+  for(let i=lo;i<frames.length&&frames[i].t<time;i++){
+    const next=frames[i].actors.find(a=>a.id===actor.id);
+    if(!next)continue;
+    distance+=signedDistance(prev,next);prev=next;
+  }
+  return distance+signedDistance(prev,actor);
+}
+function idle(time:number,armed:boolean):HqCombatCue{
+  // female-008 is boxing guard; female-012 is the equipped guard candidate.
+  return {status:"hq",action:"combat.idle",progress:cycle(time/(armed?3.9583333:4.9583333)),variant:armed?1:0};
+}
+function strikeProgress(age:number,contactAt:number,endAt:number):number{
+  // The selected sword clip's reviewed extension is around its midpoint.
+  // Align that draft visual landmark with the actual motor contact window.
+  return age<=contactAt?.36+.14*clamp(age/contactAt):
+    .50+.16*clamp((age-contactAt)/(endAt-contactAt));
+}
+
 /** Render-only semantic projection. Uses recorded frames, not the last render
  * sample, so pause, repeated painting and reverse seek select the same pose.
- * Keep unsupported physical grapple/roll and spear/backstep in the legacy
- * presentation; do not make a weapon attack look like an unarmed kick. */
+ * Retain explicit fallback for unsupported spear/staff melee and physical
+ * grapple rather than substituting an unrelated attack or idle. */
 export function hqCombatCue(spec:CombatantSpec,actor:Pose,time:number,phaseAge:number,
   frames:readonly GroupReplayFrame[],events:readonly GroupCombatCue[]):HqCombatCue{
   if(spec.team!=="heroes"||spec.role==="monster")return legacy("not-hero");
@@ -26,12 +73,10 @@ export function hqCombatCue(spec:CombatantSpec,actor:Pose,time:number,phaseAge:n
     case "move":{
       // Compare only already recorded/interpolated positions. Heading is
       // authoritative, including a retreat while facing the threat.
-      const prior=frames.length?sampleGroupReplayPresentation(frames,Math.max(0,time-.1)).actors.find(a=>a.id===actor.id):undefined;
-      const dx=prior?actor.x-prior.x:0,dz=prior?actor.z-prior.z:0;
-      const distance=Math.hypot(dx,dz);
-      if(distance<.004)return cue("combat.idle",(time%3.5)/3.5);
-      if(dx*Math.sin(actor.heading)+dz*Math.cos(actor.heading)<-.002)return legacy("backstep");
-      return cue("hero.walk",(time*12/(2*Math.PI))%1);
+      const prior=sample(frames,actor.id,Math.max(0,time-Math.min(.1,age)));
+      const distance=prior?Math.hypot(actor.x-prior.x,actor.z-prior.z):0;
+      if(distance<.004)return idle(time,valid);
+      return cue("hero.walk",cycle(gaitDistance(actor,time,age,frames)/HQ_COMBAT_WALK_DISTANCE));
     }
     case "windup":case "strike":case "recover":{
       if(!equipment)return legacy("unknown-equipment");
@@ -43,7 +88,7 @@ export function hqCombatCue(spec:CombatantSpec,actor:Pose,time:number,phaseAge:n
       // It deliberately does not resolve a hit or alter a saved timestamp.
       const profile=meleeAbilityProfile(spec.meleeAbility??"ordinary",spec.reach);
       const progress=actor.phase==="windup"?.36*clamp(age/profile.windupSeconds):
-        actor.phase==="strike"?.36+.30*clamp(age/profile.strikeEndSeconds):
+        actor.phase==="strike"?strikeProgress(age,profile.strikeDelaySeconds,profile.strikeEndSeconds):
         .66+.34*clamp(age/.38);
       return cue(action,progress);
     }
@@ -57,10 +102,21 @@ export function hqCombatCue(spec:CombatantSpec,actor:Pose,time:number,phaseAge:n
       if(spec.role==="healer"&&(spec.magicHeals??0)>0)return cue("combat.heal.spell",age/.92);
       return legacy("unknown-heal-source");
     }
-    case "parry":return valid?cue("combat.defend.parry",age/.53):legacy("unapproved-unarmed-defense");
+    case "parry":return valid?cue("combat.defend.parry",age/.53):equipment?.weapon===null?
+      cue("combat.defend.block",age/.53):legacy("unapproved-unarmed-defense");
     case "hurt":return cue("combat.hurt",age/combatBehaviorProfile(spec).hurtSeconds);
     case "dead":return cue("combat.death",age/.9);
-    case "roll":return legacy("uncropped-roll");
+    case "roll":{
+      // female-004 includes run-up before its tuck. Use only the reviewed
+      // tumble-to-recovery interval, at the existing .53 s motor duration.
+      // The visual may face actual roll travel without rotating the motor.
+      const start=sample(frames,actor.id,Math.max(0,time-age));
+      const dx=start?actor.x-start.x:0,dz=start?actor.z-start.z:0;
+      const yaw=Math.hypot(dx,dz)>.004?Math.atan2(dx,dz)-actor.heading:0;
+      return {status:"hq",action:"combat.defend.roll",
+        progress:ROLL_CROP_START+(1-ROLL_CROP_START)*clamp(age/.53),
+        visualYaw:Math.atan2(Math.sin(yaw),Math.cos(yaw))};
+    }
     case "grabbed":case "thrown":return legacy("physical-grapple");
     default:return legacy("unsupported-phase");
   }

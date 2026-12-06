@@ -104,7 +104,24 @@ try{
       await game.locator("#lab-cinematics-toggle").click();
     const combatChecks=[];
     report.combatLab=combatChecks;
-    for(const [enemy,arena] of [["ghoul","crypt"],["cave-troll","cave-troll"]]){
+    // Preserve the original two full fights. Add an actual unarmed tank /
+    // spear DPS / T1 healer encounter to exercise class/gear-specific cues
+    // without synthesizing damage or replay frames.
+    const encounters=[
+      {enemy:"ghoul",arena:"crypt",name:"ghoul",heroes:2},
+      {enemy:"cave-troll",arena:"cave-troll",name:"cave-troll",heroes:2},
+      {enemy:"ghoul",arena:"crypt",name:"ghoul-mixed-equipment",heroes:3},
+    ];
+    for(const {enemy,arena,name,heroes} of encounters){
+      if(heroes===3){
+        await game.locator("#lab-hero-count").selectOption("3");
+        for(const [slot,role,weapon,armor] of [["0","tank","0","2"],["1","DPS","2","1"],["2","healer","1","0"]]){
+          await game.locator("#lab-hero-slot").selectOption(slot);
+          await game.locator("#lab-hero-role").selectOption(role);
+          await game.locator("#lab-hero-weapon").selectOption(weapon);
+          await game.locator("#lab-hero-armor-tier").selectOption(armor);
+        }
+      }
       await game.locator("#lab-enemy").selectOption(enemy);
       const count=game.locator("#lab-enemy-count");
       if(enemy==="cave-troll"){
@@ -117,20 +134,20 @@ try{
       await game.locator("#lab-arena").selectOption(arena);
       await game.locator("#lab-start").click();
       await game.locator("#lab-pause").click();
-      await game.waitForFunction(()=>{
+      await game.waitForFunction(expected=>{
         const actors=window.__hqCombatPreviewSnapshot?.()??[];
-        return actors.length===2&&actors.every(a=>a.visual?.status==="ready"&&a.visual.visible&&!a.visual.legacyVisible);
-      },{},{timeout:90000});
+        return actors.length===expected&&actors.every(a=>a.visual?.status==="ready"&&a.visual.visible&&!a.visual.legacyVisible);
+      },heroes,{timeout:90000});
       const before=await game.evaluate(()=>window.__hqCombatPreviewSnapshot());
       if(new Set(before.map(a=>a.visual.body)).size!==2)throw Error("Combat Lab did not cover both body rigs");
       await game.locator("#lab-step").click();
       const after=await game.evaluate(()=>window.__hqCombatPreviewSnapshot());
       if(after.some(a=>a.visual?.visible&&a.visual.legacyVisible))throw Error("Duplicate HQ/legacy combat body");
-      const encounter={enemy,before,after,status:await game.locator("#lab-status").textContent(),
+      const encounter={enemy,name,heroes,before,after,status:await game.locator("#lab-status").textContent(),
         samples:0,phases:{},visualCues:{},fallbackReasons:{},outcome:"fighting",last:null,
         maxAnchorError:0};
       combatChecks.push(encounter);
-      await game.screenshot({path:join(output,"hq-combat-"+enemy+".png")});
+      await game.screenshot({path:join(output,"hq-combat-"+name+".png")});
       // Advance the already running, paused production Lab in bounded
       // batches of 10Hz checkpoints. No synthetic damage, phases or poses.
       const captured=new Set();
@@ -148,6 +165,10 @@ try{
             if(visual.visible===visual.legacyVisible)
               throw Error("Expected exactly one visible combat body: "+hero.id+"/"+actor.phase);
             const phase=actor.phase;
+            if(["move","roll","parry"].includes(phase)&&!visual.visible)
+              throw Error("Ready hero lost HQ body during supported locomotion/defense: "+hero.id+"/"+phase+"/"+visual.cue);
+            if(phase==="roll"&&visual.cue!=="combat.defend.roll")
+              throw Error("Actual dodge did not sample the cropped HQ roll");
             encounter.phases[phase]=(encounter.phases[phase]??0)+1;
             const key=visual.cue;
             const counts=visual.visible?encounter.visualCues:encounter.fallbackReasons;
@@ -170,7 +191,7 @@ try{
           if(!["windup","strike","cast","heal","parry","roll","grabbed","thrown","hurt","dead"].includes(phase)||
              captured.has(phase))continue;
           captured.add(phase);
-          await game.screenshot({path:join(output,"hq-combat-"+enemy+"-"+phase+".png")});
+          await game.screenshot({path:join(output,"hq-combat-"+name+"-"+phase+".png")});
         }
       }
       encounter.status=await game.locator("#lab-status").textContent();
@@ -178,7 +199,7 @@ try{
         throw Error("Configured Lab encounter did not reach natural outcome within 90 simulated seconds: "+enemy);
       if(!encounter.samples||!encounter.last?.hits)
         throw Error("No actual committed combat contact in "+enemy);
-      await game.screenshot({path:join(output,"hq-combat-"+enemy+"-result.png")});
+      await game.screenshot({path:join(output,"hq-combat-"+name+"-result.png")});
     }
     await game.locator("#close-arena").click();
     const disposedCombat=await game.evaluate(()=>window.__hqCombatPreviewSnapshot());

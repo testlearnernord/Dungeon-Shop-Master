@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {hqCombatCue} from "../../src/game/hqCombatCue.ts";
+import {hqCombatCue,HQ_COMBAT_WALK_SECONDS,HQ_COMBAT_WALK_DISTANCE} from "../../src/game/hqCombatCue.ts";
+import {readFileSync} from "node:fs";
 import type {CombatantSpec,GroupReplayFrame,GroupCombatCue} from "../../src/game/groupCombat.ts";
 
 const spec:CombatantSpec={id:"hero",team:"heroes",role:"tank",style:"melee",x:0,z:0,hp:100,maxHp:100,damage:12,armor:3,speed:2,reach:1.75,equipment:{weapon:"Iron Sword",armor:null},healCharges:1};
@@ -13,7 +14,15 @@ test("combat cue projection follows committed phases and never substitutes an un
   assert.deepEqual(at("strike",0,{equipment:{weapon:null,armor:null}}),{status:"hq",action:"combat.attack.unarmed",progress:.36});
   assert.deepEqual(at("strike",.2,{role:"DPS",equipment:{weapon:"Spear",armor:null}}),{status:"legacy",reason:"unapproved-melee"});
   assert.deepEqual(at("strike",.2,{equipment:undefined}),{status:"legacy",reason:"unknown-equipment"});
-  for(const phase of ["roll","grabbed","thrown"] as const)assert.equal(at(phase,.1).status,"legacy");
+  for(const phase of ["grabbed","thrown"] as const)assert.equal(at(phase,.1).status,"legacy");
+  const roll=at("roll",.1);
+  assert(roll.status==="hq"&&roll.action==="combat.defend.roll");
+  assert(roll.progress>.49&&roll.progress<1);
+  assert.deepEqual(at("parry",.265,{equipment:{weapon:null,armor:null}}),
+    {status:"hq",action:"combat.defend.block",progress:.5});
+  assert.equal(at("parry",.2,{equipment:undefined}).status,"legacy");
+  assert.deepEqual(at("strike",.16),{status:"hq",action:"combat.attack.sword_shield",progress:.5});
+  assert.deepEqual(at("strike",.2,{meleeAbility:"heavy"}),{status:"hq",action:"combat.attack.sword_shield",progress:.5});
   assert.deepEqual(at("dead",5),{status:"hq",action:"combat.death",progress:1});
   assert.equal(at("parry",.2).status,"hq");
   assert.deepEqual(at("heal",.1),{status:"hq",action:"combat.heal.item",progress:.1/.92});
@@ -27,7 +36,56 @@ test("locomotion and reverse seek depend on recorded geometry, not renderer stat
   const next=frames[1].actors[0];
   const first=hqCombatCue(spec,next,.1,.1,frames,[]);
   assert.equal(first.status==="hq"&&first.action,"hero.walk");
-  assert.deepEqual(hqCombatCue(spec,{...next,heading:Math.PI},.1,.1,frames,[]),{status:"legacy",reason:"backstep"});
+  const reverse=hqCombatCue(spec,{...next,heading:Math.PI},.1,.1,frames,[]);
+  assert(first.status==="hq"&&reverse.status==="hq");
+  assert.equal(reverse.action,"hero.walk");
+  assert(Math.abs(first.progress+reverse.progress-1)<1e-8);
   assert.equal(hqCombatCue(spec,actor,0,0,frames,[]).status,"hq");
   assert.deepEqual(hqCombatCue(spec,next,.1,.1,frames,[]),first);
+});
+
+test("recorded gait distance uses authored full-clip cadence, preserves stops and reversals",()=>{
+  const audit=JSON.parse(readFileSync(new URL("../../assets/tripo/hq-heroes.audit.json",import.meta.url),"utf8"));
+  assert.equal(HQ_COMBAT_WALK_SECONDS,audit.bodies.find(b=>b.body==="female").clips.find(c=>c.id==="female-020").duration);
+  const frames:GroupReplayFrame[]=[
+    {t:0,actors:[actor],projectiles:[]},
+    {t:.5,actors:[{...actor,z:1.25}],projectiles:[]},
+    {t:1,actors:[{...actor,z:1.25}],projectiles:[]},
+    {t:1.5,actors:[{...actor,z:2.5}],projectiles:[]},
+    {t:2,actors:[{...actor,z:1.25}],projectiles:[]},
+  ];
+  const sample=(index:number)=>{
+    const f=frames[index];
+    return hqCombatCue(spec,f.actors[0],f.t,f.t,frames,[]);
+  };
+  const walk=sample(1),stop=sample(2),resumed=sample(3),back=sample(4);
+  assert(walk.status==="hq"&&resumed.status==="hq"&&back.status==="hq"&&stop.status==="hq");
+  assert.equal(walk.action,"hero.walk");
+  assert.equal(stop.action,"combat.idle");
+  assert.equal(stop.variant,1);
+  assert(Math.abs(walk.progress-1.25/HQ_COMBAT_WALK_DISTANCE)<1e-8);
+  assert(Math.abs(resumed.progress-2*walk.progress)<1e-8);
+  assert(Math.abs(back.progress-walk.progress)<1e-8);
+  assert.deepEqual(sample(1),walk);
+  const bare=hqCombatCue({...spec,equipment:{weapon:null,armor:null}},actor,0,0,frames,[]);
+  assert(bare.status==="hq"&&bare.variant===0);
+});
+
+test("roll uses only the authored tumble segment and a child yaw from committed travel",()=>{
+  const start={...actor,phase:"roll" as const};
+  const moved={...start,x:.4};
+  const frames:GroupReplayFrame[]=[
+    {t:1,actors:[start],projectiles:[]},
+    {t:1.1,actors:[moved],projectiles:[]},
+  ];
+  const initial=hqCombatCue(spec,start,1,0,frames,[]);
+  const later=hqCombatCue(spec,moved,1.1,.1,frames,[]);
+  const end=hqCombatCue(spec,moved,1.53,.53,frames,[]);
+  assert(initial.status==="hq"&&later.status==="hq"&&end.status==="hq");
+  assert(Math.abs(initial.progress-1.33/2.7083333)<1e-8);
+  assert(later.progress>initial.progress);
+  assert.equal(end.progress,1);
+  assert(Math.abs((later.visualYaw??0)-Math.PI/2)<1e-8);
+  assert.equal(initial.visualYaw,0);
+  assert.deepEqual(hqCombatCue(spec,moved,1.1,.1,frames,[]),later);
 });

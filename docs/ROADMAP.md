@@ -1,6 +1,6 @@
 # Active roadmap — V.005 ALPHA
 
-Strict campaign schema: v55. Reconciled on 2026-12-05 against main 0afc2ec after the successful #519 Pages activation. This is the current work index, not a feature announcement or chronological PR log. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) links prior evidence.
+Strict campaign schema: v55. Verified baseline on 2026-12-06 at main 5a04bb55 after #521 shop timing and body continuity. This candidate extends combat presentation; its CI and visual acceptance are not yet verified. This is the current work index, not a feature announcement or chronological PR log. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) links prior evidence.
 
 ## Active epic — HQ Hero Visuals 2.0 (#487)
 
@@ -9,12 +9,12 @@ Owner-approved visual modernization, not a gameplay rewrite. **Provisionally liv
 - #488 closed: 135 source clips, 270 body/clip candidates; structural, retarget and playback gates passed.
 - #489 open: all source dispositions recorded; 37 selected clips, 93 rejected, 5 require repair. Missing semantic coverage and final visual approval remain. Replacement two-handed spear thrust requested after #516/#517 experiments failed grip-fit acceptance.
 - #490 open: shared presentation, identity, scene caches, gear and skinned clothing implemented; final fit, sockets and portrait-derived appearance remain.
-- #491 open: normal HQ shop active for supported cues and small cargo; pickup, unsupported cargo, buyback, complete commerce/reload/dawn and visual acceptance remain.
-- #492 open: normal HQ combat/Lab/boss active for supported phases; full natural Lab outcomes verified (#518). Unsupported attack/defense/grapple phases, live campaign combat, recorded replay and fit/timing acceptance remain.
+- #491 open: #521 normal HQ commerce continuity and audited gait correction deployed; exact shelf reach, multi/bulky cargo fit, complete commerce/reload/dawn and human acceptance remain.
+- #492 open: normal HQ combat/Lab/boss active for supported phases; full natural Lab outcomes verified (#518). Candidate: distance-driven forward/reverse gait, cropped roll, armed guard and unarmed forearm defense, provisional contact timing, expanded Lab regression. Spear/staff melee, grapple/throw, real campaign fights, historical replay and fit/timing acceptance remain.
 - #493 open: bounded selected LIVE detail and resource handoff verified (#514/#515); neutral overview, companions, table, historical/reference and remains surfaces retain legacy where not migrated.
 - #494 open: provisional normal Pages activation complete; final cross-surface coverage, hardware performance, human acceptance and legacy retirement remain. Do not equate release with completion. Keep original GLBs, save schema, gameplay authority and lightweight overview intact.
 
-Next: owner play and concrete visual defects; prioritize missing visible cues and gear fit, finish shop and applicable dungeon/replay surfaces, then complete #294/#494 acceptance and safe cleanup. No current implementation PR at the release baseline. Do not reopen completed standalone changes solely for centralized manual acceptance.
+Next: verify the combat continuity candidate and remaining equipped spear/grapple gaps before shared garment/appearance quality, shop polish and applicable dungeon/replay surfaces; finish #294/#494 acceptance and safe cleanup. The single existing Pages release and v55 schema remain unchanged. Do not reopen completed standalone changes solely for centralized manual acceptance.
 
 ## Ongoing gameplay quality — Living Dungeon (#428)
 
