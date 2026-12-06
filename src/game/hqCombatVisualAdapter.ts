@@ -3,7 +3,7 @@ import {HqHeroSockets} from "./hqHeroSockets.ts";
 import type {HeroVisual} from "./heroVisual.ts";
 import type {HqHeroPresentation,HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
 import type {GroupReplayFrame,CombatantSpec,GroupCombatCue} from "./groupCombat.ts";
-import {hqCombatCue} from "./hqCombatCue.ts";
+import {hqCombatCue,hqCombatTransition} from "./hqCombatCue.ts";
 
 /** One presentation bridge per existing actor. The procedural root retains
  * camera/HUD/grapple ownership; only its body meshes are hidden. The HQ
@@ -16,6 +16,7 @@ export class HqCombatVisualAdapter{
   private physical:"held"|"flight"|null=null;
   private sockets:HqHeroSockets|null=null;
   private gripError:number|null=null;
+  private blendWeight=1;
   constructor(owner:HqHeroPresentationScene,model:HeroVisual,identity:HqPresentationIdentity){
     this.legacy=model.root.getChildMeshes().map(mesh=>({mesh,visible:mesh.isVisible}));
     this.request=owner.create(identity,"combat-hq-"+identity.id);
@@ -25,7 +26,7 @@ export class HqCombatVisualAdapter{
     for(const entry of this.legacy)if(!entry.mesh.isDisposed())entry.mesh.isVisible=hq?false:entry.visible;
   }
   hide(reason="absent"):void{
-    this.request.hide();this.visibility(false);this.current=reason;this.physical=null;this.gripError=null;
+    this.request.hide();this.visibility(false);this.current=reason;this.physical=null;this.gripError=null;this.blendWeight=1;
   }
   update(spec:CombatantSpec,actor:GroupReplayFrame["actors"][number],time:number,age:number,
     frames:readonly GroupReplayFrame[],cues:readonly GroupCombatCue[]):void{
@@ -47,7 +48,9 @@ export class HqCombatVisualAdapter{
       // authoritative anchor and its heading remain untouched.
       body.visualRoot.rotationQuaternion=null;
       body.visualRoot.rotation.set(0,selection.visualYaw??0,0);
-      const result=this.request.pose(selection.action,selection.progress,selection.variant??0);
+      const transition=hqCombatTransition(spec,actor,time,age,frames,cues,selection);
+      this.blendWeight=transition?.weight??1;
+      const result=this.request.pose(selection.action,selection.progress,selection.variant??0,this.blendWeight,transition?.source);
       if(result.status!=="selected"){this.hide("missing-clip");return;}
       this.current=this.physical==="held"?"grapple-held-provisional":selection.action;this.visibility(true);
     }catch(error){console.warn("HQ combat visual fallback",error);this.dispose();}
@@ -81,7 +84,7 @@ export class HqCombatVisualAdapter{
       visible:state.status==="ready"&&state.actor.anchor.isEnabled(),
       position:state.status==="ready"?state.actor.anchor.position.asArray():null,
       heading:state.status==="ready"?state.actor.anchor.rotation.y:null,
-      physical:this.physical,gripError:this.gripError,
+      physical:this.physical,gripError:this.gripError,blendWeight:this.blendWeight,
       placement:state.status==="ready"?state.actor.placementRoot.position.asArray():null,
       legacyVisible:this.legacy.some(e=>!e.mesh.isDisposed()&&e.mesh.isVisible&&e.mesh.isEnabled())};
   }
