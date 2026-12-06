@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {hqCombatCue,HQ_COMBAT_WALK_SECONDS,HQ_COMBAT_WALK_DISTANCE} from "../../src/game/hqCombatCue.ts";
+import {hqCombatCue,hqCombatTransition,HQ_COMBAT_WALK_SECONDS,HQ_COMBAT_WALK_DISTANCE} from "../../src/game/hqCombatCue.ts";
 import {readFileSync} from "node:fs";
 import type {CombatantSpec,GroupReplayFrame,GroupCombatCue} from "../../src/game/groupCombat.ts";
 
@@ -93,4 +93,29 @@ test("roll uses only the authored tumble segment and a child yaw from committed 
   assert(Math.abs((later.visualYaw??0)-Math.PI/2)<1e-8);
   assert.equal(initial.visualYaw,0);
   assert.deepEqual(hqCombatCue(spec,moved,1.1,.1,frames,[]),later);
+});
+
+test("combat blend is reconstructed from recorded phase boundary, not render order",()=>{
+  const windup={...actor,phase:"windup" as const,z:.25};
+  const frames:GroupReplayFrame[]=[
+    {t:0,actors:[actor],projectiles:[]},
+    {t:.1,actors:[{...actor,z:.25}],projectiles:[]},
+    {t:.2,actors:[windup],projectiles:[]},
+    {t:.3,actors:[windup],projectiles:[]},
+  ];
+  const sample=(age:number)=>{
+    const t=.2+age;
+    const target=hqCombatCue(spec,windup,t,age,frames,[]);
+    return hqCombatTransition(spec,windup,t,age,frames,[],target);
+  };
+  const initial=sample(0),middle=sample(.06);
+  assert(initial&&middle);
+  assert.equal(initial.source.action,"combat.idle");
+  assert.equal(initial.weight,0);
+  assert.equal(middle.weight,.5);
+  assert.deepEqual(middle.source,initial.source);
+  assert.equal(sample(.12),null);
+  assert.deepEqual(sample(.06),middle);
+  const grabbed={...windup,phase:"grabbed" as const};
+  assert.equal(hqCombatTransition(spec,grabbed,.2,0,frames,[],hqCombatCue(spec,grabbed,.2,0,frames,[])),null);
 });

@@ -102,3 +102,7 @@ The arena's HQ adapter retains the committed x/z and heading at its anchor. Reco
 ## Physical combat placement candidate
 
 The shared actor has an identity placement child between the committed anchor and calibrated visual root. Normal shop/dungeon/combat poses use identity placement. During actual Troll hold and flight the combat adapter alone applies the existing physical presentation there; compensation works in placement-local coordinates, garments inherit the rig and world-space weapon sockets update normally. Held torso alignment uses Spine2; male-027 is a provisional frozen held sample and cropped flight pose, not approval of a grab animation. The manifest still declares the missing grab action. No change to authority or equipment. See release ledger for remaining gates.
+
+## Explicit sampled pose transitions candidate
+
+The common controller supports an explicit outgoing sample so combat can reconstruct an identical two-clip transition from committed phase boundaries without previous-render dependence. Ground offsets follow the actual outgoing group. Shop ordinary non-cargo action changes use the existing visual clock and reset at suspension or discontinuities. Critical combat poses, cargo changes and missing semantic clips remain immediate. No source key or gameplay modifications; visual acceptance pending.

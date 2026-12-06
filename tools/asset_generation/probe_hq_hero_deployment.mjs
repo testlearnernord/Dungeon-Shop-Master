@@ -170,6 +170,9 @@ try{
             if(phase==="roll"&&visual.cue!=="combat.defend.roll")
               throw Error("Actual dodge did not sample the cropped HQ roll");
             if(visual.visible){
+              if(!Number.isFinite(visual.blendWeight)||visual.blendWeight<0||visual.blendWeight>1||
+                (["grabbed","thrown","roll","strike","hurt","dead"].includes(phase)&&visual.blendWeight!==1))
+                throw Error("Invalid HQ combat transition weight: "+hero.id+"/"+phase);
               const physical=phase==="grabbed"?"held":phase==="thrown"?"flight":null;
               if(visual.physical!==physical||!visual.placement?.every(Number.isFinite))
                 throw Error("Invalid HQ physical phase/placement: "+hero.id+"/"+phase);
