@@ -1,3 +1,4 @@
+import type {HqHeroBody} from "./hqHeroSceneAssets.ts";
 import {heroPortraitIndex,hqHeroBodyForIdentity} from "./heroIdentity.ts";
 import {LEGACY_PORTRAIT_COUNT,EXPANSION_PORTRAIT_COUNT} from "./portraitAtlas.ts";
 
@@ -112,6 +113,12 @@ export function hqAppearanceForIdentity(id:string,name:string|null|undefined){
   const portrait=heroPortraitIndex(id,name);
   const reference=hqPortraitReference(portrait);
   return {key:"appearance-v1:"+portrait+":"+body,body,portrait,reference,accent:reference?.accent??"neutral" as HqAccent};
+}
+/** Explicit developer selection; never used by campaign identity assignment. */
+export function hqAppearanceForPreview(portrait:number,body:HqHeroBody):NonNullable<ReturnType<typeof hqAppearanceForIdentity>>{
+  const reference=hqPortraitReference(portrait);
+  if(!reference||(body!=="female"&&body!=="male"))throw RangeError("Invalid HQ appearance preview");
+  return {key:"appearance-v1:"+portrait+":"+body,body,portrait,reference,accent:reference.accent};
 }
 /** Muted cloth accents, not armor upgrades or a change to class/equipment. */
 export const HQ_APPEARANCE_ACCENTS:Readonly<Record<HqAccent,string>>={

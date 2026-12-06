@@ -34,6 +34,21 @@ try{
   if(result.visitors.some(n=>n.visual?.visible&&n.visual.legacyVisible))
     throw Error("Duplicate HQ/legacy visitor");
   if(errors.length)throw Error(errors.join("; "));
+  await page.goto("http://127.0.0.1:"+address.port+verified.base+"?appearance-lab",{waitUntil:"load",timeout:120000});
+  const lab=page.locator("#hq-appearance-lab");
+  await page.waitForFunction(()=>document.querySelector("#hq-appearance-lab")?.getAttribute("data-status")==="ready",{}, {timeout:90000});
+  if(await lab.locator("[data-portrait]").count()!==64)throw Error("Appearance portrait inventory incomplete");
+  await lab.locator("[data-portrait='26']").click();
+  await page.waitForFunction(()=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")==="female"&&e?.getAttribute("data-portrait")==="26";},{},{timeout:90000});
+  await lab.locator("#appearance-body").selectOption("male");
+  await page.waitForFunction(()=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")==="male";},{},{timeout:90000});
+  await lab.locator("#appearance-armor").selectOption("Ghoul Leather Vest");
+  await lab.locator("#appearance-action").selectOption("hero.walk");
+  await lab.locator("[data-view='head']").click();
+  if(!(await lab.locator("#appearance-audit").textContent())?.includes("headBodyOverlap"))throw Error("Missing actual head audit");
+  if(await page.evaluate(()=>typeof window.__hqShopPreviewSnapshot!=="undefined"||typeof window.__shopTestAdvanceWorldTicks!=="undefined"))throw Error("Campaign started inside Appearance Lab");
+  if(errors.length)throw Error(errors.join("; "));
+  console.log("Verified appearance lab: 64 portraits, both rigs, actual UV audit, pose/armor and no campaign startup.");
   console.log("Verified single ordinary HQ Pages build: "+JSON.stringify({
     hq:verified.hq,visibleVisitors:result.visitors.filter(n=>n.visual?.visible).length,
     noTestClock:result.noTestClock,noTestDungeon:result.noTestDungeon,

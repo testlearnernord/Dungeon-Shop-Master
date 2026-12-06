@@ -1,0 +1,180 @@
+import {Engine} from "@babylonjs/core/Engines/engine";
+import {Scene} from "@babylonjs/core/scene";
+import {ArcRotateCamera} from "@babylonjs/core/Cameras/arcRotateCamera";
+import {Vector3} from "@babylonjs/core/Maths/math.vector";
+import {Color4} from "@babylonjs/core/Maths/math.color";
+import {HemisphericLight} from "@babylonjs/core/Lights/hemisphericLight";
+import {PBRMaterial} from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import type {AdventurerRole} from "./adventurers.ts";
+import {portraitGender} from "./heroIdentity.ts";
+import {LEGACY_PORTRAIT_COUNT,PORTRAIT_COUNT,portraitAssetPath,portraitCssFrame} from "./portraitAtlas.ts";
+import {hqAppearanceForPreview} from "./hqHeroAppearance.ts";
+import {HQ_HERO_ACTIONS,type HqHeroAction} from "./hqHeroActions.ts";
+import {auditHqHeadGeometry} from "./hqHeroHeadAudit.ts";
+import type {HqHeroActor,HqHeroBody} from "./hqHeroSceneAssets.ts";
+import {HqHeroPresentationScene,type HqHeroPresentation} from "./hqHeroPresentation.ts";
+import {loadHqHeroPreviewLibrary,HQ_HERO_PREVIEW_PATH} from "./hqHeroPreviewLibrary.ts";
+import {HQ_WEARABLE_MANIFEST,parseHqWeaponManifest} from "./hqHeroWearableWeapons.ts";
+
+/** Explicit URL-only developer inspection. No GameStore, campaign, gameplay
+ * clock or save services are initialized; never edits source geometry/materials. */
+export async function startHqHeroAppearanceLab(base:string):Promise<void>{
+  const root=document.createElement("main");
+  root.id="hq-appearance-lab";
+  root.innerHTML=`
+    <style>
+    #hq-appearance-lab{position:fixed;inset:0;overflow:auto;background:#15191e;color:#e4e6e9;font:14px system-ui;display:grid;grid-template-columns: minmax(240px,300px) minmax(320px,1fr) minmax(250px,320px);gap:14px;padding:14px;box-sizing:border-box}
+    #hq-appearance-lab *{box-sizing:border-box}
+    #hq-appearance-lab h1{font-size:21px;margin:0 0 8px}#hq-appearance-lab h2{font-size:14px;margin:14px 0 5px}
+    #hq-appearance-lab label{display:block;margin:9px 0}
+    #hq-appearance-lab select,#hq-appearance-lab button{font:inherit;background:#262d36;color:#f5eee0;border:1px solid #59616a;padding:6px;border-radius:4px}
+    #hq-appearance-lab select,#hq-appearance-lab input[type=range]{width:100%}
+    #hq-appearance-lab .portrait{width:128px;height:128px;border:1px solid #887554;margin:12px auto}
+    #hq-appearance-lab .portrait-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
+    #hq-appearance-lab .portrait-grid button{aspect-ratio:1;padding:0;min-width:0;background-repeat:no-repeat}
+    #hq-appearance-lab .portrait-grid button[aria-pressed=true]{outline:2px solid #e8c378}
+    #hq-appearance-lab .view{min-height:440px;display:flex;flex-direction:column;gap:8px}
+    #hq-appearance-lab #appearance-3d{display:block;position:static;width:100%;height:auto;min-height:380px;flex:1;touch-action:none;outline:none}
+    #hq-appearance-lab .diag{width:100%;height:auto;background:#202630;image-rendering:pixelated}
+    #hq-appearance-lab pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;max-height:230px;overflow:auto}
+    #hq-appearance-lab a{color:#e8c378}#hq-appearance-lab p{margin:8px 0;color:#b9c1cb}
+    @media(max-width:850px){#hq-appearance-lab{grid-template-columns:1fr;position:fixed}#hq-appearance-lab .view{min-height:460px}}
+    </style>
+    <section><a href="${base}">Return to game</a><h1>Hero Appearance Lab</h1><p>Developer preview · source models · no campaign</p>
+      <div class="portrait-grid" aria-label="Portraits"></div><div class="portrait" id="appearance-reference"></div>
+      <label>Rig<select id="appearance-body"><option value="female">Female</option><option value="male">Male</option></select></label>
+      <label>Class<select id="appearance-role"><option value="tank">Tank</option><option value="DPS">DPS</option><option value="healer">Healer</option></select></label>
+      <label>Armor<select id="appearance-armor"><option value="">Base clothing</option><option>Leather Vest</option><option>Ghoul Leather Vest</option></select></label>
+      <h2>Authored reference</h2><pre id="appearance-metadata"></pre>
+    </section>
+    <section class="view"><div><button data-view="front">Front</button> <button data-view="side">Side</button> <button data-view="back">Back</button> <button data-view="body">Full body</button> <button data-view="head">Head</button></div>
+      <canvas id="appearance-3d"></canvas><p>Drag to orbit · scroll to zoom · click source mesh to inspect a point</p>
+      <label>Pose<select id="appearance-action"></select></label><label>Pose progress<input id="appearance-progress" type="range" min="0" max="1" step=".01" value=".25"></label>
+      <div role="status" id="appearance-status">Loading HQ library…</div>
+    </section>
+    <section><h2>Source head UV coverage</h2><canvas class="diag" id="appearance-uv"></canvas>
+      <p>Green: head · blue: body · amber: mixed · red: overlap. Coarse diagnostic; not a face mask.</p>
+      <pre id="appearance-audit"></pre><h2>Mesh point / UV landmark</h2><pre id="appearance-point">Click visible source mesh.</pre>
+      <h2>Source albedo</h2><button id="appearance-texture">Inspect source texture</button><canvas class="diag" id="appearance-albedo" hidden></canvas>
+      <p>Raw GPU readback, orientation not calibrated. No portrait bake or face reconstruction is applied.</p></section>`;
+  document.body.replaceChildren(root);document.title="Hero Appearance Lab · Dungeon Shop Master";
+  const get=<T extends HTMLElement>(id:string)=>root.querySelector<T>("#"+id)!;
+  const canvas=get<HTMLCanvasElement>("appearance-3d"),status=get("appearance-status");
+  const bodySelect=get<HTMLSelectElement>("appearance-body"),role=get<HTMLSelectElement>("appearance-role"),armor=get<HTMLSelectElement>("appearance-armor");
+  const action=get<HTMLSelectElement>("appearance-action"),progress=get<HTMLInputElement>("appearance-progress");
+  const texture=get<HTMLButtonElement>("appearance-texture"),albedo=get<HTMLCanvasElement>("appearance-albedo");
+  const grid=root.querySelector<HTMLDivElement>(".portrait-grid")!;
+  let portrait=LEGACY_PORTRAIT_COUNT,request:HqHeroPresentation|null=null,actor:HqHeroActor|null=null,sequence=0,closed=false,head=true;
+  const setStatus=(state:string,message:string)=>{root.dataset.status=state;status.textContent=message;};
+  const crop=(element:HTMLElement,index:number)=>{
+    const frame=portraitCssFrame(index);
+    element.style.backgroundImage="url("+base+portraitAssetPath(index)+")";
+    element.style.backgroundSize=frame.backgroundSize;element.style.backgroundPosition=frame.backgroundPosition;
+  };
+  const showReference=()=>{
+    crop(get("appearance-reference"),portrait);
+    const appearance=hqAppearanceForPreview(portrait,bodySelect.value as HqHeroBody);
+    get("appearance-metadata").textContent=JSON.stringify(appearance.reference,null,2);
+    for(const button of grid.querySelectorAll("button"))button.setAttribute("aria-pressed",String(Number(button.dataset.portrait)===portrait));
+    root.dataset.portrait=String(portrait);root.dataset.body=bodySelect.value;
+  };
+  const engine=new Engine(canvas,true,{antialias:true});
+  const scene=new Scene(engine);scene.clearColor=new Color4(.09,.11,.14,1);
+  const camera=new ArcRotateCamera("appearance-camera",Math.PI/2,Math.PI/2,.7,new Vector3(0,1.55,0),scene);
+  camera.lowerRadiusLimit=.18;camera.upperRadiusLimit=5;camera.wheelPrecision=70;camera.attachControl(canvas,true);
+  new HemisphericLight("appearance-light",new Vector3(.3,1,.6),scene).intensity=1.15;
+  new HemisphericLight("appearance-fill",new Vector3(-.6,.2,-1),scene).intensity=.45;
+  let owner:HqHeroPresentationScene|undefined;
+  const resize=()=>engine.resize();const observer=new ResizeObserver(resize);observer.observe(canvas);
+  const dispose=()=>{if(closed)return;closed=true;sequence++;observer.disconnect();engine.stopRenderLoop();owner?.dispose();scene.dispose();engine.dispose();};
+  window.addEventListener("pagehide",dispose,{once:true});
+  engine.runRenderLoop(()=>scene.render());
+  const frame=()=>{
+    if(!actor)return;
+    const node=actor.skeleton.bones.find(b=>b.name==="mixamorig:Head")?.getTransformNode();
+    const tip=actor.skeleton.bones.find(b=>b.name==="mixamorig:HeadTop_End")?.getTransformNode();
+    if(head&&node&&tip){
+      node.computeWorldMatrix(true);tip.computeWorldMatrix(true);
+      camera.setTarget(Vector3.Lerp(node.getAbsolutePosition(),tip.getAbsolutePosition(),.45));camera.radius=.57;
+    }else{camera.setTarget(new Vector3(0,.95,0));camera.radius=2.8;}
+    camera.beta=Math.PI/2;
+  };
+  const pose=()=>{
+    if(!request||request.state.status!=="ready")return;
+    const result=request.pose(action.value as HqHeroAction,Number(progress.value));
+    if(result.status!=="selected"){setStatus("failed","Selected pose is not available.");return;}
+    setStatus("ready",result.clip+" · source geometry / portrait accent only");
+  };
+  const inspect=(current:HqHeroActor)=>{
+    const mesh=current.mesh;
+    const data=(key:string)=>{const v=mesh.getVerticesData(key);if(!v)throw Error("Missing source buffer "+key);return v;};
+    const indices=mesh.getIndices();if(!indices)throw Error("Missing source indices");
+    const joints=current.skeleton.bones.filter(b=>["mixamorig:Head","mixamorig:HeadTop_End"].includes(b.name)).map(b=>b.getIndex());
+    const {mask,...geometry}=auditHqHeadGeometry(current.body,data("position"),data("uv"),indices,data("matricesIndices"),data("matricesWeights"),joints);
+    const uv=get<HTMLCanvasElement>("appearance-uv"),size=geometry.coverage.grid;
+    uv.width=size;uv.height=size;
+    const ctx=uv.getContext("2d")!,pixels=ctx.createImageData(size,size);
+    for(let i=0;i<mask.length;i++){
+      const n=mask[i],c=(n&3)===3?[245,64,80]:n&4?[242,181,70]:n&1?[85,218,162]:n&2?[67,101,161]:[23,26,32];
+      pixels.data.set([...c,255],i*4);
+    }
+    ctx.putImageData(pixels,0,0);
+    get("appearance-audit").textContent=JSON.stringify({geometry,headJointIndices:joints,morphTargets:mesh.morphTargetManager?.numTargets??0,textures:mesh.material?.getActiveTextures().map(t=>({name:t.name,size:t.getSize(),coordinatesIndex:t.coordinatesIndex}))},null,2);
+  };
+  const rebuild=async()=>{
+    showReference();if(!owner||closed)return;
+    const id=++sequence;request?.dispose();request=null;actor=null;albedo.hidden=true;albedo.width=1;albedo.height=1;
+    get("appearance-point").textContent="Click visible source mesh.";
+    setStatus("loading","Loading selected presentation…");
+    try{
+      const next=owner.createPreview(portrait,bodySelect.value as HqHeroBody,role.value as AdventurerRole,{weapon:null,armor:armor.value||null},"appearance-"+id);
+      request=next;const state=await next.ready;
+      if(closed||id!==sequence)return;
+      if(state.status!=="ready")throw Error(state.status==="failed"?String(state.error):state.status);
+      actor=state.actor;actor.mesh.isPickable=true;pose();scene.render();frame();inspect(actor);
+    }catch(error){if(!closed&&id===sequence){request?.dispose();request=null;actor=null;setStatus("failed",String(error));}}
+  };
+  for(let i=LEGACY_PORTRAIT_COUNT;i<PORTRAIT_COUNT;i++){
+    const button=document.createElement("button");button.type="button";button.dataset.portrait=String(i);
+    button.title="H"+String(i+1).padStart(3,"0");button.setAttribute("aria-label",button.title);crop(button,i);
+    button.addEventListener("click",()=>{portrait=i;const category=portraitGender(i);if(category!=="unspecified")bodySelect.value=category;void rebuild();});grid.append(button);
+  }
+  bodySelect.value=portraitGender(portrait)==="female"?"female":"male";showReference();
+  bodySelect.onchange=()=>void rebuild();
+  const equip=()=>{if(request?.state.status==="ready")request.setEquipment(role.value as AdventurerRole,{weapon:null,armor:armor.value||null});};
+  role.onchange=equip;armor.onchange=equip;action.onchange=pose;progress.oninput=pose;
+  for(const button of root.querySelectorAll<HTMLButtonElement>("[data-view]"))button.onclick=()=>{
+    switch(button.dataset.view){case "front":camera.alpha=Math.PI/2;break;case "side":camera.alpha=0;break;case "back":camera.alpha=-Math.PI/2;break;case "body":head=false;frame();break;case "head":head=true;frame();break;}
+    camera.beta=Math.PI/2;
+  };
+  canvas.addEventListener("click",()=>{
+    if(!actor)return;
+    const hit=scene.pick(scene.pointerX,scene.pointerY,m=>m===actor?.mesh);
+    if(!hit?.hit||!hit.pickedPoint)return;
+    get("appearance-point").textContent=JSON.stringify({world:hit.pickedPoint.asArray(),uv:hit.getTextureCoordinates()?.asArray(),triangle:hit.faceId},null,2);
+  });
+  texture.onclick=async()=>{
+    const current=actor,id=sequence;
+    if(!current||!(current.mesh.material instanceof PBRMaterial)||!current.mesh.material.albedoTexture)return;
+    texture.disabled=true;
+    try{
+      const source=current.mesh.material.albedoTexture,size=source.getSize(),pixels=await source.readPixels();
+      if(id!==sequence||closed)return;
+      if(!(pixels instanceof Uint8Array)||pixels.length!==size.width*size.height*4)throw Error("Unsupported albedo readback format");
+      const raw=document.createElement("canvas");raw.width=size.width;raw.height=size.height;
+      raw.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(pixels),size.width,size.height),0,0);
+      albedo.width=512;albedo.height=Math.max(1,Math.round(512*size.height/size.width));
+      albedo.getContext("2d")!.drawImage(raw,0,0,albedo.width,albedo.height);albedo.hidden=false;raw.width=1;raw.height=1;
+    }catch(error){if(!closed&&id===sequence)get("appearance-point").textContent=String(error);}
+    finally{texture.disabled=false;}
+  };
+  try{
+    const prefix=base+HQ_HERO_PREVIEW_PATH;
+    const [library,response]=await Promise.all([loadHqHeroPreviewLibrary(base),fetch(prefix+HQ_WEARABLE_MANIFEST)]);
+    if(closed)return;if(!response.ok)throw Error("HQ gear manifest request failed");
+    const urls=parseHqWeaponManifest(await response.json(),prefix);if(closed)return;
+    owner=new HqHeroPresentationScene(scene,library,urls);
+    for(const cue of HQ_HERO_ACTIONS)if(library.catalog.select(cue).status==="selected")action.add(new Option(cue,cue));
+    action.value="hero.idle";await rebuild();
+  }catch(error){if(!closed)setStatus("failed",String(error));}
+}

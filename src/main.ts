@@ -843,4 +843,7 @@ engine.runRenderLoop(() => {
 window.addEventListener("resize", () => engine.resize());
 }
 
-void startGame();
+// Developer-only-by-explicit-URL presentation route, before campaign startup.
+if(import.meta.env.VITE_HQ_SHOP_PREVIEW==="1"&&new URLSearchParams(location.search).has("appearance-lab")){
+  void import("./game/hqHeroAppearanceLab.ts").then(module=>module.startHqHeroAppearanceLab(import.meta.env.BASE_URL));
+}else void startGame();

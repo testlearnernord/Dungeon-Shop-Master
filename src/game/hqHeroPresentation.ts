@@ -1,7 +1,8 @@
 import type {Scene} from "@babylonjs/core/scene";
 import type {Observer} from "@babylonjs/core/Misc/observable";
 import type {AdventurerRole} from "./adventurers.ts";
-import {hqAppearanceForIdentity} from "./hqHeroAppearance.ts";
+import type {HqHeroBody} from "./hqHeroSceneAssets.ts";
+import {hqAppearanceForIdentity,hqAppearanceForPreview} from "./hqHeroAppearance.ts";
 import {HqHeroSceneAssets,type HqHeroActor} from "./hqHeroSceneAssets.ts";
 import {HqHeroAnimationController,type HqPoseSample} from "./hqHeroAnimationController.ts";
 import type {HqHeroAction,HqHeroSelection} from "./hqHeroActions.ts";
@@ -41,8 +42,8 @@ export class HqHeroPresentation {
   get state():HqPresentationState{return this.current;}
   constructor(identity:HqPresentationIdentity,name:string,
     assets:HqHeroSceneAssets,weaponAssets:HqWeaponAssets,garmentAssets:HqHeroGarmentAssets,library:HqHeroPreviewLibrary,
-    private readonly release:()=>void){
-    const appearance=hqAppearanceForIdentity(identity.id,identity.name);
+    private readonly release:()=>void,preview?:NonNullable<ReturnType<typeof hqAppearanceForIdentity>>){
+    const appearance=preview??hqAppearanceForIdentity(identity.id,identity.name);
     this.appearance=appearance;
     const body=appearance?.body;
     if(!body){
@@ -149,8 +150,15 @@ export class HqHeroPresentationScene{
     scene.onDisposeObservable.addOnce(()=>this.dispose());
   }
   create(identity:HqPresentationIdentity,name:string):HqHeroPresentation{
+    return this.createRequest(identity,name);
+  }
+  /** Explicit review only. Never resolve a campaign hero through this path. */
+  createPreview(portrait:number,body:HqHeroBody,role:AdventurerRole,equipment:HqPresentationIdentity["equipment"],name:string):HqHeroPresentation{
+    return this.createRequest({id:name,name:null,role,equipment},name,hqAppearanceForPreview(portrait,body));
+  }
+  private createRequest(identity:HqPresentationIdentity,name:string,preview?:NonNullable<ReturnType<typeof hqAppearanceForIdentity>>):HqHeroPresentation{
     if(this.closed||!name||this.requests.has(name))throw Error("Duplicate or closed HQ presentation: "+name);
-    const request=new HqHeroPresentation(identity,name,this.assets,this.weapons,this.garments,this.library,()=>this.requests.delete(name));
+    const request=new HqHeroPresentation(identity,name,this.assets,this.weapons,this.garments,this.library,()=>this.requests.delete(name),preview);
     this.requests.set(name,request);return request;
   }
   dispose():void{
