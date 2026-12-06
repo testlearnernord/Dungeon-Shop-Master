@@ -47,7 +47,7 @@ test("manifest vocabulary and all 37 curated choices agree; gaps stay explicit",
   assert.throws(()=>new HqHeroActionCatalog(entries,inventory.slice(1)));
 });
 
-import {hqAppearanceForIdentity,hqPortraitReference,HQ_APPEARANCE_ACCENTS} from "../../src/game/hqHeroAppearance.ts";
+import {hqAppearanceForIdentity,hqAppearanceForPreview,hqPortraitReference,HQ_APPEARANCE_ACCENTS} from "../../src/game/hqHeroAppearance.ts";
 import {auditHqHeadGeometry} from "../../src/game/hqHeroHeadAudit.ts";
 test("all expansion portraits have authored appearance references without changing canonical identity",()=>{
   for(let i=25;i<89;i++){
@@ -88,4 +88,18 @@ test("head UV audit separates head/body coverage, flags shared texels and preser
   assert.equal(auditHqHeadGeometry("female",pos,disjoint,indices,joints,weights,[39]).coverage.headBodyOverlap,0);
   assert.equal(JSON.stringify([pos,uv,joints,weights,indices]),before);
   assert.throws(()=>auditHqHeadGeometry("female",pos,uv,[0,1,20],joints,weights,[39]));
+});
+
+test("developer appearance selection covers all references on both rigs without changing saved identity",()=>{
+  const canonical=hqAppearanceForIdentity("adventurer-1","Ada Stone");
+  for(let portrait=25;portrait<89;portrait++)for(const body of ["female","male"] as const){
+    const preview=hqAppearanceForPreview(portrait,body);
+    assert.equal(preview.portrait,portrait);
+    assert.equal(preview.body,body);
+    assert.equal(preview.key,"appearance-v1:"+portrait+":"+body);
+    assert.deepEqual(preview.reference,hqPortraitReference(portrait));
+  }
+  assert.throws(()=>hqAppearanceForPreview(24,"female"));
+  assert.throws(()=>hqAppearanceForPreview(89,"male"));
+  assert.deepEqual(hqAppearanceForIdentity("adventurer-1","Ada Stone"),canonical);
 });

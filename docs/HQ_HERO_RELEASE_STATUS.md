@@ -6,6 +6,8 @@
 
 **Latest verified main before this candidate (2026-12-06):** `5a04bb556f8a4a0a2b447e04ab5301375408d5c7` (#521). [Required CI 47645964612](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/47645964612), [manual HQ gate 47654934146](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/47654934146) and [Pages deployment 47664322532](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/47664322532) succeeded. The subsequent combat candidate #522 merged as `4bd46761a362bee5afb4b6b8b5248c10892d3140` after required CI 47671069634 and manual HQ gate 47671284579 succeeded (the initial isolated Babylon playback failure passed on unchanged-head retry). Pages deployment 47672630828 succeeded. #523 subsequently merged as `fccaacf99c8084f66a3d1690654eb7349a9d2865`; required CI 47673012887, manual HQ gate 47673185730 and Pages deployment 47674130444 all succeeded.
 
+**Appearance foundation:** #525 merged as `63f23628a57560244be6fda21149945ae9c8144c` after required CI 47680919350 and manual HQ gate 47682121387 passed. Both decoded rigs have zero coarse head/body UV overlap and no existing morphs; see [appearance contract](HQ_HERO_APPEARANCE.md). Pages deployment of this merge is not yet verified here. Developer Appearance Lab is a separate candidate, not an accepted face bake.
+
 ## Work-package ledger
 
 | Issue | Status | Delivered | Remaining / next action |
