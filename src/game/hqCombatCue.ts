@@ -3,9 +3,10 @@ import type {HqHeroAction} from "./hqHeroActions.ts";
 import {gearFromName} from "./gearCatalog.ts";
 import {meleeAbilityProfile} from "./combatMelee.ts";
 import {combatBehaviorProfile} from "./combatBehavior.ts";
+import {GRAPPLE_TIMING} from "./combatGrapple.ts";
 import {sampleGroupReplayPresentation} from "./groupReplayPresentation.ts";
 
-export type HqCombatCue={status:"hq";action:HqHeroAction;progress:number;variant?:number;visualYaw?:number}|{status:"legacy";reason:string};
+export type HqCombatCue={status:"hq";action:HqHeroAction;progress:number;variant?:number;visualYaw?:number;physical?:"held"|"flight"}|{status:"legacy";reason:string};
 type Pose=GroupReplayFrame["actors"][number];
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
 const cue=(action:HqHeroAction,progress:number):HqCombatCue=>({status:"hq",action,progress:clamp(progress)});
@@ -60,8 +61,9 @@ function strikeProgress(age:number,contactAt:number,endAt:number):number{
 
 /** Render-only semantic projection. Uses recorded frames, not the last render
  * sample, so pause, repeated painting and reverse seek select the same pose.
- * Retain explicit fallback for unsupported spear/staff melee and physical
- * grapple rather than substituting an unrelated attack or idle. */
+ * Retain explicit fallback for unsupported spear/staff melee. Physical
+ * grapple uses the retained fall clip as a provisional held/flight pose,
+ * never as an approved authored grab animation. */
 export function hqCombatCue(spec:CombatantSpec,actor:Pose,time:number,phaseAge:number,
   frames:readonly GroupReplayFrame[],events:readonly GroupCombatCue[]):HqCombatCue{
   if(spec.team!=="heroes"||spec.role==="monster")return legacy("not-hero");
@@ -117,7 +119,15 @@ export function hqCombatCue(spec:CombatantSpec,actor:Pose,time:number,phaseAge:n
         progress:ROLL_CROP_START+(1-ROLL_CROP_START)*clamp(age/.53),
         visualYaw:Math.atan2(Math.sin(yaw),Math.cos(yaw))};
     }
-    case "grabbed":case "thrown":return legacy("physical-grapple");
+    case "grabbed":
+      // No curated grab clip: freeze the fall candidate's first reviewed
+      // airborne pose while the real Troll socket drives body placement.
+      return {status:"hq",action:"combat.grapple.thrown",progress:.5,physical:"held"};
+    case "thrown":
+      // Reviewed male-027 segment: 1.5–2.25 s of a 3 s clip.
+      // The motor still owns flight, landing and subsequent hurt/death.
+      return {status:"hq",action:"combat.grapple.thrown",
+        progress:.5+.25*clamp(age/GRAPPLE_TIMING.flight),physical:"flight"};
     default:return legacy("unsupported-phase");
   }
 }
