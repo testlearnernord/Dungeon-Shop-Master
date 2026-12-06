@@ -78,21 +78,29 @@ try{
     await lab.locator("#face-original").click();
     if(await lab.getAttribute("data-face-state")!=="original")throw Error("Source albedo restoration failed");
   };
-  await bakeFace("female",26);
-  await lab.locator("[data-view=body]").click();await captureVisible();
-  await lab.locator("[data-view=head]").click();await captureVisible();
-  await lab.locator("#appearance-body").selectOption("male");
-  await page.waitForFunction(()=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")==="male";},{},{timeout:90000});
-  await lab.locator("[data-portrait='29']").click();
-  await page.waitForFunction(()=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-portrait")==="29";},{},{timeout:90000});
-  await bakeFace("male",29);
-  await lab.locator("[data-view=side]").click();await captureVisible();
-  await lab.locator("[data-view=front]").click();await captureVisible();
+  // Review every candidate using the currently canonical Lab body assignment.
+  // Portrait 33 is deliberately exercised on the default female rig: do not
+  // change saved portrait/name identity to hide a projection defect.
+  for(const [portrait,body] of [[26,"female"],[33,"female"],[37,"female"],[45,"female"],[54,"female"],[29,"male"],[34,"male"],[43,"male"]]){
+    await lab.locator("[data-portrait='"+portrait+"']").click();
+    await page.waitForFunction(({portrait,body})=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")===body&&e?.getAttribute("data-portrait")===String(portrait);},{portrait,body},{timeout:90000});
+    await bakeFace(body,portrait);
+    if(portrait===26){
+      await lab.locator("[data-view=body]").click();await captureVisible();
+      await lab.locator("[data-view=head]").click();await captureVisible();
+    }
+    if(portrait===29){
+      await lab.locator("[data-view=side]").click();await captureVisible();
+      await lab.locator("[data-view=front]").click();await captureVisible();
+    }
+  }
   await lab.locator("[data-portrait='32']").click();
   await page.waitForFunction(()=>document.querySelector("#hq-appearance-lab")?.getAttribute("data-status")==="ready",{},{timeout:90000});
   if(!await lab.locator("#face-bake").isDisabled())throw Error("Occluded portrait offered a face bake");
   writeFileSync(join(faceEvidence,"report.json"),JSON.stringify({scope:"Experimental face bake, not artistic approval",faces:faceReports},null,2));
   console.log("Verified protected HQ face previews: "+JSON.stringify(faceReports));
+  const missing=faceReports.filter(r=>r.featurePixels.some(n=>!Number.isFinite(n)||n<=0));
+  if(missing.length)throw Error("Missing geometric eye/mouth coverage: "+JSON.stringify(missing));
   await lab.locator("#appearance-armor").selectOption("Ghoul Leather Vest");
   await lab.locator("#appearance-action").selectOption("hero.walk");
   await lab.locator("[data-view='head']").click();
