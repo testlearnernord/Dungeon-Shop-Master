@@ -3,6 +3,7 @@ import type { HqHeroActor } from "./hqHeroSceneAssets.ts";
 import { HqHeroActionCatalog, type HqHeroAction, type HqHeroSelection } from "./hqHeroActions.ts";
 
 interface Track { readonly group:AnimationGroup; readonly clip:string; }
+export interface HqPoseSample {readonly action:HqHeroAction;readonly progress:number;readonly variant?:number}
 
 /** Presentation-only normalized sampling. The caller supplies committed pose
  * progress (or its display interpolation), including reverse replay seeks.
@@ -12,6 +13,8 @@ export class HqHeroAnimationController {
   private outgoing:Track|null=null;
   private closed=false;
   constructor(private readonly actor:HqHeroActor,private readonly catalog:HqHeroActionCatalog) {}
+
+  get outgoingClip():string|null{return this.outgoing?.clip??null;}
 
   private stop(track:Track|null):void {
     if(track?.group.isStarted)track.group.stop();
@@ -47,6 +50,24 @@ export class HqHeroAnimationController {
     }
     group.goToFrame(group.from+(group.to-group.from)*fraction,true);
     return selection;
+  }
+
+  /** Explicit two-pose transition. Reconstruct the outgoing sample even on
+   * direct seek, rather than relying on whichever clip last rendered. */
+  poseFrom(target:HqPoseSample,source:HqPoseSample,blend:number):HqHeroSelection{
+    if(!Number.isFinite(blend)||!Number.isFinite(source.progress))throw RangeError("Invalid HQ transition");
+    const from=this.catalog.select(source.action,source.variant??0);
+    const to=this.catalog.select(target.action,target.variant??0);
+    if(blend>=1||from.status!=="selected"||to.status!=="selected"||from.clip===to.clip)
+      return this.pose(target.action,target.progress,target.variant??0);
+    if(this.active?.clip!==to.clip||this.outgoing?.clip!==from.clip){
+      this.pose(source.action,source.progress,source.variant??0);
+    }else{
+      const group=this.outgoing.group;
+      const progress=Math.max(0,Math.min(1,source.progress));
+      group.goToFrame(group.from+(group.to-group.from)*progress,true);
+    }
+    return this.pose(target.action,target.progress,target.variant??0,blend);
   }
 
   clear():void {
