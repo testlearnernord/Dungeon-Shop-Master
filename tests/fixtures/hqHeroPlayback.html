@@ -6,6 +6,8 @@
 <script type="module">
 import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, Color4, MeshBuilder } from "@babylonjs/core";
 import { HqHeroSceneAssets } from "../../src/game/hqHeroSceneAssets.ts";
+import { auditHqHeadGeometry } from "../../src/game/hqHeroHeadAudit.ts";
+import { hqAppearanceForIdentity } from "../../src/game/hqHeroAppearance.ts";
 import { HqHeroActionCatalog } from "../../src/game/hqHeroActions.ts";
 import { HqHeroAnimationController } from "../../src/game/hqHeroAnimationController.ts";
 import { HqHeroSockets,hqHeroRestCalibration,hqTwoHandSpearFrame } from "../../src/game/hqHeroSockets.ts";
@@ -85,6 +87,25 @@ async function initialize(config) {
   const semantic=catalog?verifySemantic(catalog):null;
   const physical=catalog?verifyPhysical(catalog):null;
   return {actors:actors.map(a=>({name:a.name,bones:a.skeleton.bones.length,clips:a.groups.size})),distinctSkeletons:skeletons.size,distinctAnimationTargets:ownership.size,semantic,physical};
+}
+function headAudit(){
+  return [actors[0],actors[2]].map(actor=>{
+    const mesh=actor.mesh;
+    const data=key=>{const values=mesh.getVerticesData(key);require(values,"Missing head audit attribute "+key);return values;};
+    const joints=actor.skeleton.bones.filter(b=>["mixamorig:Head","mixamorig:HeadTop_End"].includes(b.name)).map(b=>b.getIndex());
+    require(joints.length===2&&joints.every(i=>Number.isInteger(i)&&i>=0),"Missing head joint indices");
+    const {mask,...geometry}=auditHqHeadGeometry(actor.body,data("position"),data("uv"),mesh.getIndices(),data("matricesIndices"),data("matricesWeights"),joints);
+    const canvas=document.createElement("canvas"),grid=geometry.coverage.grid;
+    canvas.width=grid;canvas.height=grid;
+    const ctx=canvas.getContext("2d"),pixels=ctx.createImageData(grid,grid);
+    for(let i=0;i<mask.length;i++){
+      const n=mask[i],c=(n&3)===3?[245,64,80]:n&4?[242,181,70]:n&1?[85,218,162]:n&2?[67,101,161]:[23,26,32];
+      pixels.data.set([...c,255],i*4);
+    }
+    ctx.putImageData(pixels,0,0);
+    const material=mesh.material;
+    return {body:actor.body,geometry,headJointIndices:joints,material:material?.getClassName(),textures:material?.getActiveTextures().map(t=>({name:t.name,size:t.getSize(),coordinatesIndex:t.coordinatesIndex})),morphTargets:mesh.morphTargetManager?.numTargets??0,uvPng:canvas.toDataURL("image/png")};
+  });
 }
 function verifySemantic(catalog){
   const results=[];
@@ -296,7 +317,10 @@ async function verifyPresentation(base,library){
       const request=requests[i],actor=states[i].actor;
       const peer=owner.create(identity("garment-peer-"+i,i?"Gareth Stone":"Ada Stone","healer",null),"shared-garment-peer-"+i);
       require((await peer.ready).status==="ready","Garment peer load failed");
+      const appearance=request.diagnostics().appearance;
+      require(JSON.stringify(appearance)===JSON.stringify(hqAppearanceForIdentity("adventurer-"+(901+i),i?"Gareth Stone":"Ada Stone")),"Shared appearance did not match canonical portrait");
       const garments=request.diagnostics().garments,other=peer.diagnostics().garments;
+      const tunic=garments.find(g=>g.region==="tunic").material;
       require(garments.length===5&&garments.every(g=>g.vertices>0&&g.vertices<actor.mesh.getTotalVertices()&&g.indices>0),"Empty or uncompact garment");
       require(garments.every(g=>g.geometry===other.find(p=>p.region===g.region).geometry&&g.skeleton!==other.find(p=>p.region===g.region).skeleton),"Garment geometry or skeleton ownership incorrect");
       const enabled=()=>request.diagnostics().garments.filter(g=>g.enabled).map(g=>g.region).sort().join("|");
@@ -304,6 +328,7 @@ async function verifyPresentation(base,library){
       for(const [armor,expected] of [["Leather Vest","boots|trousers|tunic|vest-t1"],["Ghoul Leather Vest","boots|trousers|tunic|vest-t2"],[null,"boots|trousers|tunic"]]){
         request.setEquipment(i?"DPS":"tank",{weapon:i?"Forged Spear":"Iron Sword",armor});
         require(enabled()===expected,"Garment tier mismatch");
+        require(request.diagnostics().garments.find(g=>g.region==="tunic").material===tunic,"Armor upgrade changed portrait accent");
       }
       peer.dispose();
       actor.anchor.position.set(i?1.1:-1.1,0,2);
@@ -338,7 +363,7 @@ async function verifyPresentation(base,library){
       require(Math.abs(request.diagnostics().root.groundLift-idleLift*.5)<1e-8,"Ground lift transition not blended");
       request.pose("hero.run",.25,0,1);scene.render();
       require(request.diagnostics().root.groundLift===0,"Run must preserve authored height");
-      records.push({body:actor.body,maxHorizontalError:maxError,verticalRange:maxY-minY,groundLiftBlend:true});
+      records.push({body:actor.body,appearance,tunic,maxHorizontalError:maxError,verticalRange:maxY-minY,groundLiftBlend:true});
     }
     requests[0].dispose();
     require(requests[0].state.status==="disposed"&&requests[1].state.status==="ready","Peer lifecycle not independent");
@@ -539,5 +564,5 @@ async function initializeDeployed(base){
   result.groundLifts=Object.fromEntries(["female","male"].map(body=>[body,Object.fromEntries(ids.map(id=>[id,hqHeroGroundLift(body,id)]))]));
   return result;
 }
-window.hqProbe={initialize,initializeDeployed,play,dispose,showGarmentReview,closeGarmentReview};
+window.hqProbe={initialize,initializeDeployed,play,dispose,showGarmentReview,closeGarmentReview,headAudit};
 </script></body></html>
