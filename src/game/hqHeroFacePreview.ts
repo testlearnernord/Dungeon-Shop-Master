@@ -2,11 +2,12 @@ import {PBRMaterial} from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import {RawTexture} from "@babylonjs/core/Materials/Textures/rawTexture";
 import {Texture} from "@babylonjs/core/Materials/Textures/texture";
 import type {HqHeroActor} from "./hqHeroSceneAssets.ts";
-import {bakeHqFacePixels,type HqFaceReference,type HqFaceFit} from "./hqHeroFaceBake.ts";
+import {bakeHqFacePixels,type HqFaceReference,type HqFaceFit,type HqFaceProjectionReport} from "./hqHeroFaceBake.ts";
 
 export interface HqFacePreview{
   readonly report:{readonly changedPixels:number;readonly candidatePixels:number;readonly protectedPixels:number;
-    readonly skippedBorderPixels:number;readonly headTriangles:number;readonly width:number;readonly height:number};
+    readonly skippedBorderPixels:number;readonly headTriangles:number;readonly width:number;readonly height:number;
+    readonly projection:HqFaceProjectionReport;readonly featurePixels:readonly number[]};
   dispose():void;
 }
 /** Developer-only copy-on-write albedo. Original shared rig material,
