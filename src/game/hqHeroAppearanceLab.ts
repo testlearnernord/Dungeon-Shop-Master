@@ -112,7 +112,28 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     let hash=2166136261;
     if(p)for(let i=0;i<p.length;i++)hash=Math.imul(hash^Math.round(p[i]*1e6),16777619);
     root.dataset.identityShape=p?String(hash>>>0):"";
-    root.dataset.identityMeshes=String(actor?.anchor.getChildMeshes().filter(m=>m.name.startsWith(actor?.name+":identity:")&&m.isEnabled()).length??0);
+    const modules=actor?.anchor.getChildMeshes().filter(m=>m.name.startsWith(actor?.name+":identity:")&&m.isEnabled())??[];
+    root.dataset.identityMeshes=String(modules.length);
+    root.dataset.identityFit="[]";
+    if(!actor||!p||!modules.length)return;
+    const worldBounds=(mesh:typeof actor.mesh,headOnly=false)=>{
+      const data=mesh.getPositionData(true,false);
+      if(!data)throw Error("Missing posed identity module geometry");
+      const matrix=mesh.computeWorldMatrix(true);
+      const lo=new Vector3(Infinity,Infinity,Infinity),hi=new Vector3(-Infinity,-Infinity,-Infinity),v=new Vector3(),w=new Vector3();
+      for(let i=0;i<data.length;i+=3){
+        if(headOnly&&p[i+1]<HQ_HEAD_NECK_Y[actor!.body])continue;
+        v.set(data[i],data[i+1],data[i+2]);Vector3.TransformCoordinatesToRef(v,matrix,w);
+        lo.minimizeInPlace(w);hi.maximizeInPlace(w);
+      }
+      return {center:lo.add(hi).scale(.5),extent:hi.subtract(lo).length()};
+    };
+    const headBounds=worldBounds(actor.mesh,true);
+    root.dataset.identityFit=JSON.stringify(modules.map(m=>{
+      const b=worldBounds(m);
+      return {part:m.name.split(":").at(-1),centerDistance:Vector3.Distance(b.center,headBounds.center)/headBounds.extent,
+        sizeRatio:b.extent/headBounds.extent};
+    }));
   };
   const crop=(element:HTMLElement,index:number)=>{
     const frame=portraitCssFrame(index);
@@ -172,6 +193,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     const result=request.pose(action.value as HqHeroAction,Number(progress.value));
     if(result.status!=="selected"){setStatus("failed","Selected pose is not available.");return;}
     status.textContent=result.clip+" · source geometry / experimental appearance";
+    if(root.dataset.faceState==="ready"){scene.render();snapshotIdentity();}
   };
   const inspect=(current:HqHeroActor)=>{
     const mesh=current.mesh;
