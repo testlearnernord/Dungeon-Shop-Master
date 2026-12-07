@@ -104,7 +104,7 @@ test("developer appearance selection covers all references on both rigs without 
   assert.deepEqual(hqAppearanceForIdentity("adventurer-1","Ada Stone"),canonical);
 });
 
-import {HQ_FACE_REFERENCES,hqFaceReference,HQ_FACE_DEFAULT_FIT,bakeHqFacePixels,sampleHqFace} from "../../src/game/hqHeroFaceBake.ts";
+import {HQ_FACE_REFERENCES,hqFaceReference,HQ_FACE_DEFAULT_FIT,bakeHqFacePixels,sampleHqFace,calibrateHqFaceProjection} from "../../src/game/hqHeroFaceBake.ts";
 test("eight authored face candidates cover visible humanlike portraits only",()=>{
   assert.equal(HQ_FACE_REFERENCES.length,8);
   assert.equal(new Set(HQ_FACE_REFERENCES.map(r=>r.portrait)).size,8);
@@ -132,6 +132,7 @@ test("face UV bake preserves source, back, body, mixed, overlapping and alpha by
   const result=bakeHqFacePixels(input);
   assert(result.changedPixels>0);
   assert(result.protectedPixels>0);
+  assert(result.featurePixels.every(n=>n>0));
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
     const i=(y*width+x)*4;
     assert.equal(result.pixels[i+3],230);
@@ -148,4 +149,43 @@ test("face UV bake preserves source, back, body, mixed, overlapping and alpha by
   }
   assert(overlap.changedPixels<result.changedPixels);
   assert.throws(()=>bakeHqFacePixels({...input,fit:{...HQ_FACE_DEFAULT_FIT,width:0}}));
+});
+
+test("head projection supports distinct source centers and bounded yaw correction",()=>{
+  const geometry=[-.05,.85,.05,.05,.85,.05,-.05,.98,.05,.05,.98,.05,-.05,.85,-.05,.05,.85,-.05,-.05,.98,-.05,.05,.98,-.05];
+  const head=new Uint8Array(8).fill(1);
+  const baseline=calibrateHqFaceProjection(geometry,head,HQ_FACE_DEFAULT_FIT);
+  const shifted=geometry.map((n,i)=>n+(i%3===0?.045:i%3===2?-.022:0));
+  const translated=calibrateHqFaceProjection(shifted,head,HQ_FACE_DEFAULT_FIT);
+  const a=baseline.project(0,.915,.05),b=translated.project(.045,.915,.028);
+  assert(Math.abs(a.x-b.x)<1e-8&&Math.abs(a.y-b.y)<1e-8&&Math.abs(a.depth-b.depth)<1e-8);
+  assert.equal(baseline.report.yawDegrees,0);
+  assert.equal(calibrateHqFaceProjection(geometry,head,{...HQ_FACE_DEFAULT_FIT,yaw:25}).report.yawDegrees,25);
+  assert(baseline.project(0,.915,.05).depth>baseline.project(0,.915,-.05).depth);
+});
+
+test("asymmetric lower-head extensions cannot displace the upper skull face frame",()=>{
+  // The observed female source head has an approximately symmetric upper
+  // skull, but its full lateral AABB extends much farther to positive X.
+  const geometry:number[]=[];
+  for(const y of [.85,.89,.95,.96,.97,.98]){
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8;
+      geometry.push(.044*Math.cos(a),y,.038*Math.sin(a));
+    }
+  }
+  const input=(p:number[])=>calibrateHqFaceProjection(p,new Uint8Array(p.length/3).fill(1),HQ_FACE_DEFAULT_FIT);
+  const baseline=input(geometry);
+  const extended=input([...geometry,.104,.85,-.015,.103,.89,-.018]);
+  assert(Math.abs(extended.report.center[1]-baseline.report.center[1])<1e-8);
+  assert(Math.abs(extended.report.lateralSpan-baseline.report.lateralSpan)<1e-8);
+  assert(extended.report.fullLateralMidpoint>.025);
+  assert(extended.report.fullLateralSpan>extended.report.lateralSpan*1.5);
+  for(const x of [-.014,0,.014]){
+    const a=baseline.project(x,.92,.035),b=extended.project(x,.92,.035);
+    assert(Math.abs(a.x-b.x)<1e-8);
+    assert(Math.abs(a.y-b.y)<1e-8);
+  }
+  assert(extended.project(-.014,.92,.035).x<0);
+  assert(extended.project(.014,.92,.035).x>0);
 });

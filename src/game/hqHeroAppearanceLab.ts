@@ -12,7 +12,7 @@ import {hqAppearanceForPreview} from "./hqHeroAppearance.ts";
 import {hqFaceReference,type HqFaceFit} from "./hqHeroFaceBake.ts";
 import {createHqFacePreview,type HqFacePreview} from "./hqHeroFacePreview.ts";
 import {HQ_HERO_ACTIONS,type HqHeroAction} from "./hqHeroActions.ts";
-import {auditHqHeadGeometry} from "./hqHeroHeadAudit.ts";
+import {auditHqHeadGeometry,HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
 import type {HqHeroActor,HqHeroBody} from "./hqHeroSceneAssets.ts";
 import {HqHeroPresentationScene,type HqHeroPresentation} from "./hqHeroPresentation.ts";
 import {loadHqHeroPreviewLibrary,HQ_HERO_PREVIEW_PATH} from "./hqHeroPreviewLibrary.ts";
@@ -35,8 +35,8 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     #hq-appearance-lab .portrait-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
     #hq-appearance-lab .portrait-grid button{aspect-ratio:1;padding:0;min-width:0;background-repeat:no-repeat}
     #hq-appearance-lab .portrait-grid button[aria-pressed=true]{outline:2px solid #e8c378}#hq-appearance-lab .portrait-grid button[data-face-candidate=true]{border-bottom:3px solid #76c6a4}#hq-appearance-lab .face-fit{display:grid;grid-template-columns:1fr 1fr;gap:4px}#hq-appearance-lab .face-fit input{width:100%;background:#262d36;color:#fff;border:1px solid #59616a;padding:3px}
-    #hq-appearance-lab .view{min-height:440px;display:flex;flex-direction:column;gap:8px}
-    #hq-appearance-lab #appearance-3d{display:block;position:static;width:100%;height:auto;min-height:380px;flex:1;touch-action:none;outline:none}
+    #hq-appearance-lab .view{min-height:440px;min-width:0;display:flex;flex-direction:column;gap:8px}
+    #hq-appearance-lab #appearance-3d{display:block;position:static;width:100%;height:clamp(380px,65vh,920px);flex:none;touch-action:none;outline:none}#hq-appearance-lab #appearance-status{min-height:1.6em;color:#e8c378}
     #hq-appearance-lab .diag{width:100%;height:auto;background:#202630;image-rendering:pixelated}
     #hq-appearance-lab pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;max-height:230px;overflow:auto}
     #hq-appearance-lab a{color:#e8c378}#hq-appearance-lab p{margin:8px 0;color:#b9c1cb}
@@ -55,15 +55,15 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
         <label>Vertical offset<input id="face-y" type="number" min="-.25" max=".25" step=".025" value="0"></label>
         <label>Width<input id="face-width" type="number" min=".6" max="1.5" step=".05" value="1"></label>
         <label>Height<input id="face-height" type="number" min=".6" max="1.5" step=".05" value="1"></label>
+        <label>Yaw correction (°)<input id="face-yaw" type="number" min="-60" max="60" step="5" value="0"></label>
       </div>
       <label>Source front<select id="face-front"><option value="1">+Z (audited toe direction)</option><option value="-1">-Z (review override)</option></select></label>
       <button id="face-bake" disabled>Bake candidate</button> <button id="face-original" disabled>Restore original</button>
       <pre id="face-info" aria-live="polite">Select a candidate.</pre>
     </section>
     <section class="view"><div><button data-view="front">Front</button> <button data-view="side">Side</button> <button data-view="back">Back</button> <button data-view="body">Full body</button> <button data-view="head">Head</button></div>
-      <canvas id="appearance-3d"></canvas><p>Drag to orbit · scroll to zoom · click source mesh to inspect a point</p>
+      <div role="status" id="appearance-status">Loading HQ library…</div><canvas id="appearance-3d"></canvas><p>Drag to orbit · scroll to zoom · click source mesh to inspect a point</p>
       <label>Pose<select id="appearance-action"></select></label><label>Pose progress<input id="appearance-progress" type="range" min="0" max="1" step=".01" value=".25"></label>
-      <div role="status" id="appearance-status">Loading HQ library…</div>
     </section>
     <section><h2>Source head UV coverage</h2><canvas class="diag" id="appearance-uv"></canvas>
       <p>Green: head · blue: body · amber: mixed · red: overlap. Coarse diagnostic; not a face mask.</p>
@@ -95,8 +95,9 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     shiftX:Number(get<HTMLInputElement>("face-x").value),shiftY:Number(get<HTMLInputElement>("face-y").value),
     width:Number(get<HTMLInputElement>("face-width").value),height:Number(get<HTMLInputElement>("face-height").value),
     front:Number(get<HTMLSelectElement>("face-front").value)===1?1:-1,
+    yaw:Number(get<HTMLInputElement>("face-yaw").value),
   });
-  let portrait=LEGACY_PORTRAIT_COUNT,request:HqHeroPresentation|null=null,actor:HqHeroActor|null=null,sequence=0,closed=false,head=true;
+  let portrait=LEGACY_PORTRAIT_COUNT,request:HqHeroPresentation|null=null,actor:HqHeroActor|null=null,sequence=0,closed=false,head=true,viewAlpha=Math.PI/2;
   const setStatus=(state:string,message:string)=>{root.dataset.status=state;status.textContent=message;};
   const crop=(element:HTMLElement,index:number)=>{
     const frame=portraitCssFrame(index);
@@ -113,6 +114,8 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   const engine=new Engine(canvas,true,{antialias:true});
   const scene=new Scene(engine);scene.clearColor=new Color4(.09,.11,.14,1);
   const camera=new ArcRotateCamera("appearance-camera",Math.PI/2,Math.PI/2,.7,new Vector3(0,1.55,0),scene);
+  // Head portraits orbit well inside Babylon's default one-unit near clip.
+  camera.minZ=.01;camera.maxZ=40;scene.activeCamera=camera;
   camera.lowerRadiusLimit=.18;camera.upperRadiusLimit=5;camera.wheelPrecision=70;camera.attachControl(canvas,true);
   new HemisphericLight("appearance-light",new Vector3(.3,1,.6),scene).intensity=1.15;
   new HemisphericLight("appearance-fill",new Vector3(-.6,.2,-1),scene).intensity=.45;
@@ -121,21 +124,38 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   const dispose=()=>{if(closed)return;closed=true;sequence++;clearFace();observer.disconnect();engine.stopRenderLoop();owner?.dispose();scene.dispose();engine.dispose();};
   window.addEventListener("pagehide",dispose,{once:true});
   engine.runRenderLoop(()=>scene.render());
+  // Fit the actual deformed surface, not guessed bone names or unscaled rig coordinates.
+  // Rest indices select the head; posed positions and mesh world transform determine its camera frame.
   const frame=()=>{
     if(!actor)return;
-    const node=actor.skeleton.bones.find(b=>b.name==="mixamorig:Head")?.getTransformNode();
-    const tip=actor.skeleton.bones.find(b=>b.name==="mixamorig:HeadTop_End")?.getTransformNode();
-    if(head&&node&&tip){
-      node.computeWorldMatrix(true);tip.computeWorldMatrix(true);
-      camera.setTarget(Vector3.Lerp(node.getAbsolutePosition(),tip.getAbsolutePosition(),.45));camera.radius=.57;
-    }else{camera.setTarget(new Vector3(0,.95,0));camera.radius=2.8;}
-    camera.beta=Math.PI/2;
+    const mesh=actor.mesh,rest=mesh.getVerticesData("position"),posed=mesh.getPositionData(true,false);
+    if(!rest||!posed||rest.length!==posed.length)throw Error("Missing posed appearance bounds");
+    const matrix=mesh.computeWorldMatrix(true),low=new Vector3(Infinity,Infinity,Infinity),high=new Vector3(-Infinity,-Infinity,-Infinity);
+    const local=new Vector3(),world=new Vector3();
+    for(let i=0;i<posed.length;i+=3){
+      if(head&&rest[i+1]<HQ_HEAD_NECK_Y[actor.body])continue;
+      local.set(posed[i],posed[i+1],posed[i+2]);Vector3.TransformCoordinatesToRef(local,matrix,world);
+      low.minimizeInPlace(world);high.maximizeInPlace(world);
+    }
+    const span=high.subtract(low),extent=span.length()*.5;
+    if(!Number.isFinite(extent)||extent<1e-4)throw Error("Invalid posed appearance bounds");
+    const aspect=Math.max(.1,canvas.clientWidth/Math.max(1,canvas.clientHeight));
+    const half=Math.min(camera.fov*.5,Math.atan(Math.tan(camera.fov*.5)*aspect));
+    camera.setTarget(low.add(high).scale(.5));
+    // setTarget can recompute orbit angles and radius; set all three afterwards.
+    camera.alpha=viewAlpha;camera.beta=Math.PI/2;
+    const radius=Math.max(.2,extent/Math.sin(half)*(head?1.13:1.06));
+    camera.upperRadiusLimit=Math.max(5,radius*2);camera.radius=radius;
+    camera.inertialAlphaOffset=0;camera.inertialBetaOffset=0;camera.inertialRadiusOffset=0;
+    camera.getViewMatrix(true);
+    root.dataset.frame=head?"head":"body";
+    root.dataset.frameReport=JSON.stringify({target:camera.target.asArray(),radius:camera.radius,near:camera.minZ,far:camera.maxZ,low:low.asArray(),high:high.asArray(),aspect,body:actor.body,meshEnabled:mesh.isEnabled(),meshVisible:mesh.isVisible});
   };
   const pose=()=>{
     if(!request||request.state.status!=="ready")return;
     const result=request.pose(action.value as HqHeroAction,Number(progress.value));
     if(result.status!=="selected"){setStatus("failed","Selected pose is not available.");return;}
-    setStatus("ready",result.clip+" · source geometry / experimental appearance");
+    status.textContent=result.clip+" · source geometry / experimental appearance";
   };
   const inspect=(current:HqHeroActor)=>{
     const mesh=current.mesh;
@@ -163,7 +183,16 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       request=next;const state=await next.ready;
       if(closed||id!==sequence)return;
       if(state.status!=="ready")throw Error(state.status==="failed"?String(state.error):state.status);
-      actor=state.actor;actor.mesh.isPickable=true;pose();scene.render();frame();inspect(actor);updateFaceButtons();
+      actor=state.actor;actor.mesh.isPickable=true;pose();
+      if(root.dataset.status==="failed")throw Error(status.textContent??"Pose unavailable");
+      // The actor and its skinned garment layers belong only to this inspection
+      // scene. Static import bounds must not cull a posed close-up.
+      for(const mesh of actor.anchor.getChildMeshes())mesh.alwaysSelectAsActiveMesh=true;
+      engine.resize();scene.render();frame();
+      await scene.whenReadyAsync();
+      if(closed||id!==sequence)return;
+      engine.resize();scene.render();frame();scene.render();
+      inspect(actor);updateFaceButtons();setStatus("ready",status.textContent??"Appearance ready");
     }catch(error){if(!closed&&id===sequence){request?.dispose();request=null;actor=null;updateFaceButtons();setStatus("failed",String(error));}}
   };
   for(let i=LEGACY_PORTRAIT_COUNT;i<PORTRAIT_COUNT;i++){
@@ -176,8 +205,8 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   const equip=()=>{if(request?.state.status==="ready")request.setEquipment(role.value as AdventurerRole,{weapon:null,armor:armor.value||null});};
   role.onchange=equip;armor.onchange=equip;action.onchange=pose;progress.oninput=pose;
   for(const button of root.querySelectorAll<HTMLButtonElement>("[data-view]"))button.onclick=()=>{
-    switch(button.dataset.view){case "front":camera.alpha=Math.PI/2;break;case "side":camera.alpha=0;break;case "back":camera.alpha=-Math.PI/2;break;case "body":head=false;frame();break;case "head":head=true;frame();break;}
-    camera.beta=Math.PI/2;
+    switch(button.dataset.view){case "front":viewAlpha=Math.PI/2;break;case "side":viewAlpha=0;break;case "back":viewAlpha=-Math.PI/2;break;case "body":head=false;break;case "head":head=true;break;}
+    frame();scene.render();
   };
   canvas.addEventListener("click",()=>{
     if(!actor)return;
@@ -190,14 +219,14 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     const current=actor,ref=hqFaceReference(portrait);
     if(!current||!ref)return;
     clearFace();const serial=faceSerial;
-    root.dataset.faceState="baking";faceInfo.textContent="Baking full-resolution protected face UVs…";updateFaceButtons();
+    root.dataset.faceState="baking";faceInfo.textContent="Baking full-resolution protected face UVs…";status.textContent="Baking face candidate…";updateFaceButtons();
     try{
       const patch=await createHqFacePreview(current,ref,fitValue(),()=>!closed&&current===actor&&serial===faceSerial);
       if(!patch)return;
       if(closed||current!==actor||serial!==faceSerial){patch.dispose();return;}
-      facePatch=patch;root.dataset.faceState="ready";
+      facePatch=patch;root.dataset.faceState="ready";head=true;viewAlpha=Math.PI/2;frame();scene.render();status.textContent="Face candidate ready · experimental preview";
       faceInfo.textContent=ref.label+" · provisional bake\n"+JSON.stringify(patch.report,null,2);
-    }catch(error){if(!closed&&serial===faceSerial){root.dataset.faceState="failed";faceInfo.textContent=String(error);}}
+    }catch(error){if(!closed&&serial===faceSerial){root.dataset.faceState="failed";faceInfo.textContent=String(error);status.textContent="Face preview failed · see face report";}}
     finally{if(!closed&&serial===faceSerial)updateFaceButtons();}
   };
   texture.onclick=async()=>{
