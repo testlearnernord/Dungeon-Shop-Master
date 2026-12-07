@@ -1,6 +1,16 @@
 name: Full browser regression
 
 on:
+  # Narrow automatic exception for the anatomical appearance development
+  # track. Other regression scopes remain explicit manual dispatch only.
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/game/hqHeroAnatomical*.ts'
+      - 'src/game/hqHeroAppearanceLab.ts'
+      - 'public/assets/hq-head-pilot/**'
+      - 'tests/unit/hqHeroPresentation.test.ts'
+      - 'tools/asset_generation/probe_hq_pages_release.mjs'
   workflow_dispatch:
     inputs:
       suite:
@@ -20,7 +30,7 @@ on:
           - full
 
 concurrency:
-  group: manual-regression-${{ github.ref }}-${{ inputs.suite }}
+  group: manual-regression-${{ github.ref }}-${{ (inputs.suite || 'hq-hero-library') }}
   cancel-in-progress: true
 
 permissions:
@@ -28,7 +38,7 @@ permissions:
 
 jobs:
   browser:
-    name: Regression (${{ inputs.suite }}, manual)
+    name: Regression (${{ (inputs.suite || 'hq-hero-library') }}, ${{ github.event_name == 'pull_request' && 'automatic' || 'manual' }})
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -37,63 +47,63 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - if: inputs.suite == 'dungeon'
+      - if: (inputs.suite || 'hq-hero-library') == 'dungeon'
         run: npm run test:unit:dungeon
-      - if: inputs.suite == 'unit' || inputs.suite == 'full'
+      - if: (inputs.suite || 'hq-hero-library') == 'unit' || (inputs.suite || 'hq-hero-library') == 'full'
         run: npm run test:unit
-      - if: inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion' || inputs.suite == 'hq-hero-curation'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero' || (inputs.suite || 'hq-hero-library') == 'hq-hero-motion' || (inputs.suite || 'hq-hero-library') == 'hq-hero-curation'
         run: node --experimental-strip-types --test tests/unit/hqHeroSourceAudit.test.ts
-      - if: inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion' || inputs.suite == 'hq-hero-curation'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero' || (inputs.suite || 'hq-hero-library') == 'hq-hero-motion' || (inputs.suite || 'hq-hero-library') == 'hq-hero-curation'
         run: npx playwright install --with-deps chromium
-      - if: inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion' || inputs.suite == 'hq-hero-curation'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero' || (inputs.suite || 'hq-hero-library') == 'hq-hero-motion' || (inputs.suite || 'hq-hero-library') == 'hq-hero-curation'
         timeout-minutes: 10
         env:
           TMPDIR: ${{ runner.temp }}
         run: node tools/asset_generation/probe_hq_hero_babylon.mjs
-      - if: inputs.suite == 'hq-hero-library'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-library'
         run: node --experimental-strip-types --test tests/unit/hqHeroLibrary.test.ts tests/unit/hqHeroPresentation.test.ts tests/unit/hqHeroSockets.test.ts tests/unit/hqHeroPreviewLibrary.test.ts tests/unit/hqHeroWearableWeapons.test.ts tests/unit/hqHeroShopCue.test.ts tests/unit/hqHeroGarmentGeometry.test.ts tests/unit/hqHeroCombatCue.test.ts tests/unit/liveSpectator.test.ts
-      - if: inputs.suite == 'hq-hero-library'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-library'
         run: npx playwright install --with-deps chromium
-      - if: inputs.suite == 'hq-hero-library'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-library'
         timeout-minutes: 10
         env:
           TMPDIR: ${{ runner.temp }}
         run: node tools/asset_generation/probe_hq_hero_babylon.mjs --compact
-      - if: inputs.suite == 'hq-hero-library'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-library'
         timeout-minutes: 10
         env:
           TMPDIR: ${{ runner.temp }}
         run: npm run verify:hq-preview
-      - if: inputs.suite == 'hq-hero-library'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-library'
         run: npm run build
-      - if: inputs.suite == 'hq-hero-library'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-library'
         run: node --experimental-strip-types --test tests/unit/pagesDistGuard.test.ts
-      - if: inputs.suite == 'hq-hero-library'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-library'
         run: node tools/asset_generation/probe_hq_pages_release.mjs
-      - if: inputs.suite == 'hq-hero'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero'
         timeout-minutes: 10
         env:
           TMPDIR: ${{ runner.temp }}
         run: node tools/asset_generation/probe_hq_hero_curation.mjs
-      - if: inputs.suite == 'hq-hero-motion'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-motion'
         timeout-minutes: 20
         env:
           TMPDIR: ${{ runner.temp }}
         run: node tools/asset_generation/probe_hq_hero_motion.mjs
-      - if: inputs.suite == 'hq-hero-motion'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-motion'
         timeout-minutes: 20
         env:
           TMPDIR: ${{ runner.temp }}
         run: node tools/asset_generation/probe_hq_hero_curation.mjs --capture-all
-      - if: inputs.suite == 'hq-hero-curation'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-curation'
         run: node --test tests/unit/hqHeroSpearCorrectionProfile.test.mjs
       - name: Install FFmpeg for HQ motion encoding
-        if: inputs.suite == 'hq-hero-curation'
+        if: (inputs.suite || 'hq-hero-library') == 'hq-hero-curation'
         timeout-minutes: 5
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
-      - if: inputs.suite == 'hq-hero-curation'
+      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-curation'
         timeout-minutes: 20
         env:
           TMPDIR: ${{ runner.temp }}
@@ -101,7 +111,7 @@ jobs:
           ffmpeg -version
           node tools/asset_generation/probe_hq_hero_curation.mjs --motion-shortlist
       - name: Upload HQ hero playback evidence
-        if: always() && (inputs.suite == 'hq-hero' || inputs.suite == 'hq-hero-motion' || inputs.suite == 'hq-hero-curation' || inputs.suite == 'hq-hero-library')
+        if: always() && ((inputs.suite || 'hq-hero-library') == 'hq-hero' || (inputs.suite || 'hq-hero-library') == 'hq-hero-motion' || (inputs.suite || 'hq-hero-library') == 'hq-hero-curation' || (inputs.suite || 'hq-hero-library') == 'hq-hero-library')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: hq-hero-playback-${{ github.run_id }}
@@ -122,16 +132,16 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       # Advisory static reachability audit only during an explicit full regression.
-      - if: inputs.suite == 'full'
+      - if: (inputs.suite || 'hq-hero-library') == 'full'
         run: npm run audit:modules -- --json
-      - if: inputs.suite == 'browser' || inputs.suite == 'full' || inputs.suite == 'soundtrack'
+      - if: (inputs.suite || 'hq-hero-library') == 'browser' || (inputs.suite || 'hq-hero-library') == 'full' || (inputs.suite || 'hq-hero-library') == 'soundtrack'
         run: npx playwright install chromium
-      - if: inputs.suite == 'soundtrack'
+      - if: (inputs.suite || 'hq-hero-library') == 'soundtrack'
         run: xvfb-run -a npx playwright test tests/soundtrack.spec.ts --grep "table approach and departure"
-      - if: inputs.suite == 'browser' || inputs.suite == 'full'
+      - if: (inputs.suite || 'hq-hero-library') == 'browser' || (inputs.suite || 'hq-hero-library') == 'full'
         run: xvfb-run -a npm test
       - name: Upload browser failure diagnostics
-        if: failure() && inputs.suite != 'hq-hero' && inputs.suite != 'hq-hero-motion' && inputs.suite != 'hq-hero-curation' && inputs.suite != 'hq-hero-library'
+        if: failure() && (inputs.suite || 'hq-hero-library') != 'hq-hero' && (inputs.suite || 'hq-hero-library') != 'hq-hero-motion' && (inputs.suite || 'hq-hero-library') != 'hq-hero-curation' && (inputs.suite || 'hq-hero-library') != 'hq-hero-library'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-full-failure-${{ github.run_id }}
