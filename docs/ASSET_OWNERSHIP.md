@@ -64,3 +64,7 @@ Both generated combat models are produced by `npm run dev` / `npm run build` pre
 ## Personality trait sprites
 
 Owner-provided art from main f303af5: nine 256px PNGs were moved byte-for-byte from root `assets/` to `public/assets/traits/`. No regenerated alternatives or duplicated runtime/source copies. The canonical paths are returned by `traitAssetPath`; the public Vite base path is supplied by presentation consumers. Verify all nine PNGs and their deployed copies before release.
+
+## HQ anatomical head pilot (developer Lab only)
+
+`public/assets/hq-head-pilot/portrait-26.json` and `portrait-29.json` are small derived mesh datasets from MakeHuman core graphics assets, CC0-1.0. Upstream: https://github.com/makehumancommunity/makehuman ; license: https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.ASSETS.md ; original base mesh `makehuman/data/3dobjs/base.obj` Git blob `d26635e9326e3cca30778fd7b9c00062b03cce09`. Each JSON embeds the exact seven target paths and Git blob identifiers; included `LICENSE.CC0.md` is the upstream asset license. No AGPL application code is copied. The source graphics files were decoded from text through GitHub, clipped to the original neck plane, triangulated and compacted; head shape and facial delta data are retained separately. The JSONs ship through normal Vite public asset copy and are loaded only by the explicit Lab pilot. No raw MakeHuman whole-body meshes, source GLBs or extra animation libraries ship. See the [appearance contract](HQ_HERO_APPEARANCE.md) for limitations.
