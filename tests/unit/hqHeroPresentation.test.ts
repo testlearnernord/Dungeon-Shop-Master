@@ -306,7 +306,7 @@ test("anatomical replacement removes pure head triangles but retains mixed and b
 });
 
 import {parseHqOralAsset,fitHqOralParts,hqEyeGazePositions,hqInteriorOralMask,hqGazeTarget,hqEyeTargetAngles} from "../../src/game/hqHeroAnatomicalHead.ts";
-import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops,fairHqAnatomicalNeck,sampleHqNeckSection,hqNeckProfile} from "../../src/game/hqHeroAnatomicalNeck.ts";
+import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops,fairHqAnatomicalNeck,finishHqAnatomicalNeck,sampleHqNeckSection,hqNeckProfile} from "../../src/game/hqHeroAnatomicalNeck.ts";
 test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam and fixed morph boundary",()=>{
   for(const [portrait,body] of [[26,"female"],[29,"male"]] as const){
     const read=(name:string)=>JSON.parse(readAnatomicalAsset(new URL("../../public/assets/hq-head-pilot/"+name+"-"+portrait+".json",import.meta.url),"utf8"));
@@ -349,8 +349,22 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
       for(const morph of [fit.blink,fit.smile,fit.open])assert.deepEqual(morph.slice(pair.head*3,pair.head*3+3),p);
       assert(Math.abs(bodyCut.weights.slice(pair.body*4,pair.body*4+4).reduce((s,n)=>s+n,0)-1)<1e-8);
     }
+    // A second pass starts from the same clipped source and retains the
+    // exact accepted baseline; both surfaces still share expression seams.
+    const bodyAgain=clipHqAnatomicalNeck(body,positions,normals,joints,weights,indices);
+    const finished=finishHqAnatomicalNeck(stitched,bodyAgain);
+    assert.deepEqual(finished.fairing,fit.fairing);
+    assert(finished.finishing.profileAfter<=finished.finishing.profileBefore+1e-8);
+    assert(finished.finishing.outerAfter<=finished.finishing.outerBefore+1e-8);
+    assert(finished.finishing.maxDisplacement<=.0041);
+    assert(finished.finishing.minAreaRatio>=.15&&finished.finishing.minNormalDot>=.15);
+    for(const pair of finished.seamPairs){
+      const p=bodyAgain.positions.slice(pair.body*3,pair.body*3+3);
+      for(const m of [finished.positions,finished.blink,finished.smile,finished.open])assert.deepEqual(m.slice(pair.head*3,pair.head*3+3),p);
+    }
+    for(let i=0;i<fit.positions.length;i+=3)if(fit.positions[i+1]>=bodyCut.cut+.043)assert.deepEqual(finished.positions.slice(i,i+3),fit.positions.slice(i,i+3));
     assert.deepEqual(positions,original);
-    const oralFit=fitHqOralParts(asset,oral,fit);
+    const oralFit=fitHqOralParts(asset,oral,finished);
     assert.equal(oralFit.parts.length,3);
     assert(oralFit.jawTravel>.001);
     const upper=oralFit.parts.find(p=>p.name==="upper")!,lower=oralFit.parts.find(p=>p.name==="lower")!;

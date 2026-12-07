@@ -240,16 +240,19 @@ export interface HqNeckFairingReport{
   readonly maxDisplacement:number;readonly minAreaRatio:number;readonly minNormalDot:number;
   readonly strength:number;readonly profileBefore:number;readonly profileAfter:number;
   readonly method:string;readonly trials:readonly {method:string;strength:number;area:number;normal:number;profile:number|null}[];
+  readonly outerBefore:number;readonly outerAfter:number;
+  readonly upperRearBefore:number;readonly upperRearAfter:number;
+  readonly lowerSideBefore:number;readonly lowerSideAfter:number;
 }
 /** Lab-only bilateral radial fairing of the already closed neck. Keep Y,
  * joints, facial/eye/dental geometry and outer shoulder positions intact.
  * Derive a continuous target from actual lower-body and upper-head slices;
  * taper at both ends, and reject triangle collapse or reversal. The welded
  * seam is explicitly copied to both surfaces after the same deformation. */
-export function fairHqAnatomicalNeck(fit:StitchedHead,body:HqNeckBody){
+export function fairHqAnatomicalNeck(fit:StitchedHead,body:HqNeckBody,finish?:{body:number[];head:number[]}){
   const bp=body.positions.slice(),hp=fit.positions.slice(),cut=body.cut;
   const center:[number,number]=[fit.frame.neckCenter[0],fit.frame.neckCenter[2]];
-  const lower=cut-.028,upper=cut+.027,span=upper-lower;
+  const lower=cut-(finish? .042:.028),upper=cut+(finish? .043:.027),span=upper-lower;
   const lowerOuter=sampleHqNeckSection(bp,body.indices,lower-.009,center),
     lo=sampleHqNeckSection(bp,body.indices,lower,center),
     hi=sampleHqNeckSection(hp,fit.indices,upper,center),
@@ -267,9 +270,11 @@ export function fairHqAnatomicalNeck(fit:StitchedHead,body:HqNeckBody){
   // skinny triangles or pull different radial layers in opposite directions.
   // Instead sample one continuous radial displacement field on the actual
   // surface and apply the same local scale to neighbouring vertices.
-  const levels=[lower,cut-.020,cut-.012,cut-.004,cut+.0001,cut+.004,cut+.012,cut+.020,upper];
+  const coreLevels=[-.020,-.012,-.004,.0001,.004,.012,.020];
+  const outerLevels=[-.036,-.028,-.020,-.012,-.004,.0001,.004,.012,.020,.027,.035];
+  const levels=[lower,...(finish?outerLevels:coreLevels).map(d=>cut+d),upper];
   const sections=levels.map(y=>y<cut?sampleHqNeckSection(bp,body.indices,y,center):sampleHqNeckSection(hp,fit.indices,y,center));
-  const fields=(method:"local"|"broad"|"seam")=>{
+  const fields=(method:"local"|"broad"|"seam"|"upper"|"base")=>{
     const deltas=sections.map((s,k)=>s.map((radius,i)=>{
       if(k===0||k===sections.length-1||!Number.isFinite(radius)||radius<.003||radius>.16)return 0;
       const a=sections[k-1][i],b=sections[k+1][i],angle=i*2*Math.PI/s.length;
@@ -279,6 +284,8 @@ export function fairHqAnatomicalNeck(fit:StitchedHead,body:HqNeckBody){
         if(![a,b].every(Number.isFinite))return 0;
         wanted=lerp(a,b,(levels[k]-levels[k-1])/(levels[k+1]-levels[k-1]));
         if(method==="seam")wanted=radius+(wanted-radius)*Math.exp(-(((levels[k]-cut)/.012)**2));
+        if(method==="upper")wanted=radius+(wanted-radius)*Math.exp(-(((levels[k]-cut-.018)/.021)**2))*(.35+.65*Math.max(0,-Math.sin(angle)));
+        if(method==="base")wanted=radius+(wanted-radius)*Math.exp(-(((levels[k]-cut+.020)/.022)**2))*(.35+.65*Math.abs(Math.cos(angle)));
       }
       return Number.isFinite(wanted)?Math.max(-.010,Math.min(.010,wanted-radius)):0;
     }));
@@ -303,8 +310,13 @@ export function fairHqAnatomicalNeck(fit:StitchedHead,body:HqNeckBody){
       const facial=1-smooth01(morphDistance/.00005);
       const radialFade=1-smooth01((radius-maxRadius*.72)/(maxRadius*.28));
       const layerFade=1-smooth01((Math.abs(radius-reference)-.008)/.026);
-      const scale=correction/reference*facial*radialFade*layerFade;
-      const delta=Math.max(-.012,Math.min(.012,radius*scale));
+      // Beyond the original upper collar, protect the anterior jaw even
+      // where authored morph deltas happen to be zero. Rear neck may still
+      // relax; the skull, ears, lips and outer shoulder remain out of scope.
+      const jawProtection=finish&&head?1-smooth01((y-cut-.020)/.013)*smooth01((dz/radius+.08)/.60):1;
+      const scale=correction/reference*facial*radialFade*layerFade*jawProtection;
+      const cap=finish? .004:.012;
+      const delta=Math.max(-cap,Math.min(cap,radius*scale));
       out[i*3]=dx/radius*delta;out[i*3+2]=dz/radius*delta;
     }
     return out;
@@ -322,38 +334,62 @@ export function fairHqAnatomicalNeck(fit:StitchedHead,body:HqNeckBody){
     }
     return {minAreaRatio,minNormalDot};
   };
-  const roughness=(b:number[],h:number[])=>{
-    // Measure radial slope changes across the whole collar, including
-    // the authored collar-to-head transition above the mathematical weld.
-    const levels=[-.020,-.012,-.004,.0001,.004,.012,.020];
+  const roughness=(b:number[],h:number[],levels=coreLevels,region:"all"|"upperRear"|"lowerSide"="all")=>{
+    // The outer profile extends above and below the former correction
+    // band. Regional scores expose rather than average away residual kinks.
     const sections=levels.map(d=>d<0?sampleHqNeckSection(b,body.indices,cut+d,center):sampleHqNeckSection(h,fit.indices,cut+d,center));
     let total=0,n=0;
     for(let k=1;k+1<levels.length;k++)for(let i=0;i<sections[k].length;i++){
+      const angle=i*2*Math.PI/sections[k].length;
+      if(region==="upperRear"&&(levels[k]<.004||Math.sin(angle)>-.25))continue;
+      if(region==="lowerSide"&&(levels[k]>-.004||Math.abs(Math.cos(angle))<.55))continue;
       const a=sections[k-1][i],c=sections[k][i],d=sections[k+1][i];
       if(![a,c,d].every(Number.isFinite))continue;
       total+=Math.abs((c-a)/(levels[k]-levels[k-1])-(d-c)/(levels[k+1]-levels[k]));n++;
     }
     return n?total/n:0;
   };
-  const profileBefore=roughness(bp,hp);
-  let strength=0,bodyPositions=bp,positions=hp,minAreaRatio=1,minNormalDot=1,profileAfter=profileBefore;
+  const profileBefore=roughness(bp,hp),outerBefore=roughness(bp,hp,outerLevels),
+    upperRearBefore=roughness(bp,hp,outerLevels,"upperRear"),lowerSideBefore=roughness(bp,hp,outerLevels,"lowerSide");
+  let strength=0,bodyPositions=bp,positions=hp,minAreaRatio=1,minNormalDot=1,profileAfter=profileBefore,
+    outerAfter=outerBefore,upperRearAfter=upperRearBefore,lowerSideAfter=lowerSideBefore;
+  let bestScore=finish?outerBefore+.4*profileBefore+.15*(upperRearBefore+lowerSideBefore):profileBefore;
   // Search alternative smooth displacement fields and progressively
   // smaller steps. Retain the same geometric safety and improvement gates.
   let method="none";
   const trials:{method:string;strength:number;area:number;normal:number;profile:number|null}[]=[];
-  for(const candidate of ["local","seam","broad"] as const){
+  const candidates:("local"|"seam"|"broad"|"upper"|"base")[]=finish?["local","seam","upper","base","broad"]:["local","seam","broad"];
+  for(const candidate of candidates){
     const field=fields(candidate),bo=makeOffsets(bp,body.indices,false,field),ho=makeOffsets(hp,fit.indices,true,field);
     for(const pair of fit.seamPairs)for(let k=0;k<3;k++)ho[pair.head*3+k]=bo[pair.body*3+k];
-    for(const factor of [1,.5,.25,.125,.0625,.03125,.015625]){
+    for(const factor of (finish?[.75,.5,.25,.125,.0625,.03125]:[1,.5,.25,.125,.0625,.03125,.015625])){
       const b=apply(bp,bo,factor),h=apply(hp,ho,factor),bq=quality(bp,b,body.indices,bo),hq=quality(hp,h,fit.indices,ho);
-      const area=Math.min(bq.minAreaRatio,hq.minAreaRatio),dot=Math.min(bq.minNormalDot,hq.minNormalDot);
+      let area=Math.min(bq.minAreaRatio,hq.minAreaRatio),dot=Math.min(bq.minNormalDot,hq.minNormalDot);
+      if(finish){
+        // Check the cumulative deformation against the original stitched
+        // geometry, not only against the previous iteration.
+        const total=(p:number[],q:number[])=>Float64Array.from(q,(n,i)=>n-p[i]);
+        const originalB=quality(finish.body,b,body.indices,total(finish.body,b));
+        const originalH=quality(finish.head,h,fit.indices,total(finish.head,h));
+        area=Math.min(area,originalB.minAreaRatio,originalH.minAreaRatio);
+        dot=Math.min(dot,originalB.minNormalDot,originalH.minNormalDot);
+      }
       if(area<.15||dot<.15){trials.push({method:candidate,strength:factor,area,normal:dot,profile:null});continue;}
       const profile=roughness(b,h);
       trials.push({method:candidate,strength:factor,area,normal:dot,profile});
-      if(profile>=profileAfter-1e-8)continue;
+      if(!finish){
+        if(profile>=profileAfter-1e-8)continue;
+        strength=factor;method=candidate;bodyPositions=b;positions=h;minAreaRatio=area;minNormalDot=dot;profileAfter=profile;
+        outerAfter=roughness(b,h,outerLevels);upperRearAfter=roughness(b,h,outerLevels,"upperRear");lowerSideAfter=roughness(b,h,outerLevels,"lowerSide");
+        break;
+      }
+      const outer=roughness(b,h,outerLevels),upperRear=roughness(b,h,outerLevels,"upperRear"),lowerSide=roughness(b,h,outerLevels,"lowerSide");
+      const score=outer+.4*profile+.15*(upperRear+lowerSide);
+      // Do not trade away the accepted Pass 3 collar continuity for a
+      // nicer outer score. Evaluate all safe steps for the finishing pass.
+      if(profile>profileBefore+1e-8||outer>=outerBefore-1e-8||score>=bestScore-1e-8)continue;
       strength=factor;method=candidate;bodyPositions=b;positions=h;minAreaRatio=area;minNormalDot=dot;profileAfter=profile;
-      // The first improving step for this field is its largest safe one.
-      break;
+      outerAfter=outer;upperRearAfter=upperRear;lowerSideAfter=lowerSide;bestScore=score;
     }
   }
   let bodyVertices=0,headVertices=0,maxDisplacement=0;
@@ -401,6 +437,15 @@ export function fairHqAnatomicalNeck(fit:StitchedHead,body:HqNeckBody){
   let maxBridgeEdge=0;
   for(let i=fit.indices.length-fit.bridgeTriangles*3;i<fit.indices.length;i+=3)for(let k=0;k<3;k++)
     maxBridgeEdge=Math.max(maxBridgeEdge,distance(point(positions,fit.indices[i+k]),point(positions,fit.indices[i+(k+1)%3])));
-  const fairing:HqNeckFairingReport={validDirections,bodyVertices,headVertices,maxDisplacement,minAreaRatio,minNormalDot,strength,profileBefore,profileAfter,method,trials};
+  const fairing:HqNeckFairingReport={validDirections,bodyVertices,headVertices,maxDisplacement,minAreaRatio,minNormalDot,strength,profileBefore,profileAfter,method,trials,outerBefore,outerAfter,upperRearBefore,upperRearAfter,lowerSideBefore,lowerSideAfter};
   return {...fit,positions,blink,smile,open,maxBridgeEdge,fairing};
+}
+
+/** Pass 4 starts from the same deterministic Pass 3 candidate and only
+ * accepts a bounded, independently measured additional improvement. */
+export function finishHqAnatomicalNeck(stitched:StitchedHead,body:HqNeckBody){
+  const original={body:body.positions.slice(),head:stitched.positions.slice()};
+  const baseline=fairHqAnatomicalNeck(stitched,body);
+  const final=fairHqAnatomicalNeck(baseline,body,original);
+  return {...final,fairing:baseline.fairing,finishing:final.fairing};
 }

@@ -10,7 +10,7 @@ import {MorphTargetManager} from "@babylonjs/core/Morph/morphTargetManager";
 import type {HqHeroActor} from "./hqHeroSceneAssets.ts";
 import {HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
 import {fitHqAnatomicalHead,buildHqAnatomicalEye,hqAnatomicalExpression,fitHqOralParts,hqEyeGazePositions,hqEyeTargetAngles,hqGazeTarget,type HqGazePreset,type HqAnatomicalAsset,type HqOralAsset} from "./hqHeroAnatomicalHead.ts";
-import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,fairHqAnatomicalNeck,type HqNeckFairingReport} from "./hqHeroAnatomicalNeck.ts";
+import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,finishHqAnatomicalNeck,type HqNeckFairingReport} from "./hqHeroAnatomicalNeck.ts";
 
 export interface HqAnatomicalPreview{
   readonly report:{readonly portrait:number;readonly headVertices:number;readonly headTriangles:number;readonly removedTriangles:number;
@@ -19,7 +19,7 @@ export interface HqAnatomicalPreview{
     readonly seamVertices:number;readonly bridgeTriangles:number;readonly neckCut:number;readonly splitTriangles:number;
     readonly oralMeshes:number;readonly jawTravel:number;readonly outwardScalpNormal:number;
     readonly oralMaskVertices:number;readonly maxBridgeEdge:number;readonly maxCollarShift:number;
-    readonly bindHead:number[];readonly bindNeck:number[];readonly fairing:HqNeckFairingReport};
+    readonly bindHead:number[];readonly bindNeck:number[];readonly fairing:HqNeckFairingReport;readonly finishing:HqNeckFairingReport};
   setExpression(time:number,smile:number,open:number,auto:boolean,manualBlink:number,gazePreset?:HqGazePreset,inspect?:boolean):void;
   snapshot():{readonly modules:number;readonly skinShared:boolean;readonly influences:number[];readonly headDistance:number;readonly eyeDistances:number[];readonly bodyTriangles:number;readonly morphDisplacement:number;readonly posedSeamGap:number;readonly jawDisplacement:number;readonly gaze:number;readonly pupils:number[][];readonly posedPupils:number[][];readonly gazeError:number[]};
   dispose():void;
@@ -44,7 +44,7 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
   const bindHead=headBone.getAbsoluteInverseBindMatrix().clone().invert().getTranslation().asArray();
   const bindNeck=neckBone.getAbsoluteInverseBindMatrix().clone().invert().getTranslation().asArray();
   const headIndex=headBone.getIndex(),body=clipHqAnatomicalNeck(actor.body,sourcePositions,sourceNormals,sourceJoints,sourceWeights,oldIndices);
-  const fit=fairHqAnatomicalNeck(stitchHqAnatomicalNeck(fitHqAnatomicalHead(asset,sourcePositions,oral,body),body),body),mouth=fitHqOralParts(asset,oral,fit);
+  const fit=finishHqAnatomicalNeck(stitchHqAnatomicalNeck(fitHqAnatomicalHead(asset,sourcePositions,oral,body),body),body),mouth=fitHqOralParts(asset,oral,fit);
   const seamMap=new Map(fit.seamPairs.map(p=>[p.head,p.body]));
   const modules:Mesh[]=[],materials:PBRMaterial[]=[],geometries:Geometry[]=[];
   let privateBody:Geometry|null=null,manager:MorphTargetManager|null=null,closed=false,gaze=0;
@@ -194,7 +194,7 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     return {report:{portrait:asset.portrait,headVertices:fit.positions.length/3,headTriangles:fit.indices.length/3,
       removedTriangles:body.removedTriangles,originalTriangles:oldIndices.length/3,bodyTriangles:body.indices.length/3,eyeMeshes:eyes.length,morphTargets:targets.length,frame:fit.frame,source:asset.source,
       seamVertices:fit.seamPairs.length,bridgeTriangles:fit.bridgeTriangles,neckCut:body.cut,splitTriangles:body.splitTriangles,oralMeshes:mouth.parts.length,jawTravel:mouth.jawTravel,outwardScalpNormal,oralMaskVertices:fit.oralMaskVertices,
-      maxBridgeEdge:fit.maxBridgeEdge,maxCollarShift:fit.maxCollarShift,bindHead,bindNeck,fairing:fit.fairing},
+      maxBridgeEdge:fit.maxBridgeEdge,maxCollarShift:fit.maxCollarShift,bindHead,bindNeck,fairing:fit.fairing,finishing:fit.finishing},
       setExpression,snapshot:()=>{
         const h=worldCenter(head);
         // Original unrendered head vertices remain available for independent

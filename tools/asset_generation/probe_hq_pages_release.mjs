@@ -178,6 +178,12 @@ try{
       !(fairing.strength>0&&fairing.bodyVertices>0&&fairing.headVertices>0&&fairing.maxDisplacement>1e-5)||
       !(fairing.profileAfter<fairing.profileBefore-1e-8))
       throw Error("Invalid bilateral neck profile refinement "+JSON.stringify(fairing));
+    const finishing=report.finishing;
+    if(!finishing||![finishing.profileBefore,finishing.profileAfter,finishing.outerBefore,finishing.outerAfter,finishing.upperRearBefore,finishing.upperRearAfter,finishing.lowerSideBefore,finishing.lowerSideAfter,finishing.maxDisplacement,finishing.minAreaRatio,finishing.minNormalDot].every(Number.isFinite)||
+      finishing.profileAfter>finishing.profileBefore+1e-8||finishing.outerAfter>=finishing.outerBefore-1e-8||
+      finishing.maxDisplacement>.0041||finishing.minAreaRatio<.15||finishing.minNormalDot<.15||
+      !(finishing.strength>0&&finishing.maxDisplacement>1e-5&&finishing.headVertices>0&&finishing.bodyVertices>0))
+      throw Error("No safe additional Pass 4 neck improvement "+JSON.stringify(finishing));
     await lab.locator("#anatomical-auto-blink").uncheck();
     const neutral=await check();
     await captureVisible(join(faceEvidence,body+"-anatomical-neutral.png"));
@@ -194,6 +200,8 @@ try{
     await setRange("anatomical-open",0);await setRange("anatomical-smile",0);
     await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,body+"-anatomical-side.png"));
     await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,body+"-anatomical-back.png"));
+    await lab.locator("[data-view=oblique]").click();await captureVisible(join(faceEvidence,body+"-anatomical-oblique.png"));
+    await lab.locator("[data-view=top]").click();await captureVisible(join(faceEvidence,body+"-anatomical-top.png"));
     await lab.locator("[data-view=front]").click();
     const gaze=lab.locator("#anatomical-gaze");
     await gaze.selectOption("left");const left=await check();await captureVisible(join(faceEvidence,body+"-gaze-left.png"));
@@ -212,6 +220,7 @@ try{
     await lab.locator("#appearance-action").selectOption("shop.inspect");const inspect=await check();
     await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,body+"-neck-inspect-side.png"));
     await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,body+"-neck-inspect-back.png"));
+    await lab.locator("[data-view=oblique]").click();await captureVisible(join(faceEvidence,body+"-neck-inspect-oblique.png"));
     await lab.locator("[data-view=front]").click();
     await gaze.selectOption("right");const inspectRight=await check();
     if(inspectRight.posedPupils.some((p,i)=>Math.hypot(...p.map((n,k)=>n-inspect.posedPupils[i][k]))<.0005))throw Error("Posed inspect gaze did not move");
