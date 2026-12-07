@@ -144,10 +144,56 @@ try{
   const imported=await lab.locator("#face-info").textContent();
   if(await lab.getAttribute("data-face-state")!=="ready"||!JSON.parse(imported.slice(imported.indexOf("{"))).neutralMapUsed)throw Error("Neutral face art preview failed: "+imported);
   await lab.locator("#face-original").click();
+  // Anatomical pilots replace, rather than paint, the old head. Exercise
+  // both actual rigs, shared skin, true eye meshes, expression deformation
+  // and reversible replacement independently of the old eight-candidate gate.
+  const anatomicalReports=[];
+  for(const [portrait,body] of [[26,"female"],[29,"male"]]){
+    await lab.locator("[data-portrait='"+portrait+"']").click();
+    await page.waitForFunction(({portrait,body})=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")===body&&e?.getAttribute("data-portrait")===String(portrait);},{portrait,body},{timeout:90000});
+    const original=Number(await lab.getAttribute("data-source-triangles"));
+    await lab.locator("#anatomical-preview").click();
+    await page.waitForFunction(()=>["ready","failed"].includes(document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-state")),{},{timeout:90000});
+    const raw=await lab.locator("#anatomical-report").textContent();
+    if(await lab.getAttribute("data-anatomical-state")!=="ready")throw Error("Anatomical pilot failed: "+raw);
+    const report=JSON.parse(raw);
+    const snapshot=async()=>JSON.parse(await lab.getAttribute("data-anatomical-snapshot"));
+    const check=async()=>{
+      const s=await snapshot();
+      if(!s||s.modules!==3||!s.skinShared||!Number.isFinite(s.headDistance)||s.headDistance>.65||
+        s.eyeDistances.length!==2||s.eyeDistances.some(n=>!Number.isFinite(n)||n>.65)||
+        s.bodyTriangles!==original-report.removedTriangles)throw Error("Invalid anatomical attachment "+JSON.stringify(s));
+      return s;
+    };
+    if(report.headVertices<3000||report.headTriangles<6000||report.eyeMeshes!==2||report.morphTargets!==3||
+      report.originalTriangles!==original||report.removedTriangles<=0)throw Error("Invalid anatomical inventory "+raw);
+    await lab.locator("#anatomical-auto-blink").uncheck();
+    const neutral=await check();
+    await captureVisible(join(faceEvidence,body+"-anatomical-neutral.png"));
+    const setRange=async(id,value)=>lab.locator("#"+id).evaluate((el,n)=>{el.value=String(n);el.dispatchEvent(new Event("input",{bubbles:true}));},value);
+    await setRange("anatomical-blink",1);
+    const closedEyes=await check();
+    if(closedEyes.influences[0]<.95||closedEyes.morphDisplacement<.0005)throw Error("Blink did not deform actual head: "+JSON.stringify(closedEyes));
+    await captureVisible(join(faceEvidence,body+"-anatomical-blink.png"));
+    await setRange("anatomical-blink",0);await setRange("anatomical-smile",.65);await setRange("anatomical-open",.4);
+    const expression=await check();
+    if(expression.influences[1]<.6||expression.influences[2]<.35||expression.morphDisplacement<.0005)throw Error("Mouth expression did not deform actual head: "+JSON.stringify(expression));
+    await captureVisible(join(faceEvidence,body+"-anatomical-expression.png"));
+    await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,body+"-anatomical-side.png"));
+    await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,body+"-anatomical-back.png"));
+    await lab.locator("[data-view=front]").click();
+    await lab.locator("#appearance-action").selectOption("hero.walk");await check();
+    await lab.locator("#appearance-action").selectOption("hero.idle");await check();
+    await lab.locator("#anatomical-original").click();
+    if(await lab.getAttribute("data-anatomical-state")!=="original"||Number(await lab.getAttribute("data-source-triangles"))!==original||
+      await lab.getAttribute("data-anatomical-snapshot")!=="null")throw Error("Original head restoration failed");
+    anatomicalReports.push({body,portrait,...report,neutral,closedEyes,expression});
+  }
+  console.log("Verified anatomical pilot previews: "+JSON.stringify(anatomicalReports));
   await lab.locator("[data-portrait='32']").click();
   await page.waitForFunction(()=>document.querySelector("#hq-appearance-lab")?.getAttribute("data-status")==="ready",{},{timeout:90000});
-  if(!await lab.locator("#face-bake").isDisabled())throw Error("Occluded portrait offered a face bake");
-  writeFileSync(join(faceEvidence,"report.json"),JSON.stringify({scope:"Experimental identity modules and neutral map input, not artistic approval",faces:faceReports,neutralImport:true},null,2));
+  if(!await lab.locator("#face-bake").isDisabled()||!await lab.locator("#anatomical-preview").isDisabled())throw Error("Occluded portrait offered an unsupported head preview");
+  writeFileSync(join(faceEvidence,"report.json"),JSON.stringify({scope:"Experimental identity modules and neutral map input, not artistic approval",faces:faceReports,neutralImport:true,anatomicalReports},null,2));
   console.log("Verified protected HQ face previews: "+JSON.stringify(faceReports));
   const missing=faceReports.filter(r=>r.featurePixels.some(n=>!Number.isFinite(n)||n<=0));
   if(missing.length)throw Error("Missing geometric eye/mouth coverage: "+JSON.stringify(missing));
