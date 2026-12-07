@@ -171,6 +171,13 @@ try{
       report.oralMaskVertices!==(portrait===26?49:81)||report.frame.collarAnchorError>1e-7||
       !Number.isFinite(report.maxBridgeEdge)||report.maxBridgeEdge>.055||
       ![...report.bindHead,...report.bindNeck].every(Number.isFinite))throw Error("Invalid anatomical inventory or outward normals "+raw);
+    const fairing=report.fairing;
+    if(!fairing||fairing.validDirections<24||
+      ![fairing.maxDisplacement,fairing.minAreaRatio,fairing.minNormalDot,fairing.profileBefore,fairing.profileAfter].every(Number.isFinite)||
+      fairing.maxDisplacement>.0121||fairing.minAreaRatio<.15||fairing.minNormalDot<.15||
+      !(fairing.strength>0&&fairing.bodyVertices>0&&fairing.headVertices>0&&fairing.maxDisplacement>1e-5)||
+      !(fairing.profileAfter<fairing.profileBefore-1e-8))
+      throw Error("Invalid bilateral neck profile refinement "+JSON.stringify(fairing));
     await lab.locator("#anatomical-auto-blink").uncheck();
     const neutral=await check();
     await captureVisible(join(faceEvidence,body+"-anatomical-neutral.png"));
@@ -201,7 +208,11 @@ try{
     }
     await gaze.selectOption("center");
     await lab.locator("#appearance-action").selectOption("hero.walk");await check();
+    await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,body+"-neck-walk-side.png"));
     await lab.locator("#appearance-action").selectOption("shop.inspect");const inspect=await check();
+    await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,body+"-neck-inspect-side.png"));
+    await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,body+"-neck-inspect-back.png"));
+    await lab.locator("[data-view=front]").click();
     await gaze.selectOption("right");const inspectRight=await check();
     if(inspectRight.posedPupils.some((p,i)=>Math.hypot(...p.map((n,k)=>n-inspect.posedPupils[i][k]))<.0005))throw Error("Posed inspect gaze did not move");
     await captureVisible(join(faceEvidence,body+"-inspect-gaze.png"));

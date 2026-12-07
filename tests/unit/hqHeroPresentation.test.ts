@@ -306,7 +306,7 @@ test("anatomical replacement removes pure head triangles but retains mixed and b
 });
 
 import {parseHqOralAsset,fitHqOralParts,hqEyeGazePositions,hqInteriorOralMask,hqGazeTarget,hqEyeTargetAngles} from "../../src/game/hqHeroAnatomicalHead.ts";
-import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops} from "../../src/game/hqHeroAnatomicalNeck.ts";
+import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops,fairHqAnatomicalNeck,sampleHqNeckSection,hqNeckProfile} from "../../src/game/hqHeroAnatomicalNeck.ts";
 test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam and fixed morph boundary",()=>{
   for(const [portrait,body] of [[26,"female"],[29,"male"]] as const){
     const read=(name:string)=>JSON.parse(readAnatomicalAsset(new URL("../../public/assets/hq-head-pilot/"+name+"-"+portrait+".json",import.meta.url),"utf8"));
@@ -323,7 +323,19 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
     const original=positions.slice(),bodyCut=clipHqAnatomicalNeck(body,positions,normals,joints,weights,indices);
     assert(bodyCut.ring.length>=sides&&bodyCut.removedTriangles>0);
     assert(bodyCut.indices.every(i=>bodyCut.positions[i*3+1]<=bodyCut.cut+1e-8));
-    const fit=stitchHqAnatomicalNeck(fitHqAnatomicalHead(asset,positions,oral,bodyCut),bodyCut);
+    const stitched=stitchHqAnatomicalNeck(fitHqAnatomicalHead(asset,positions,oral,bodyCut),bodyCut);
+    const beforeBody=bodyCut.positions.slice(),fit=fairHqAnatomicalNeck(stitched,bodyCut);
+    assert(fit.fairing.validDirections>=24);
+    assert(fit.fairing.minAreaRatio>=.15&&fit.fairing.minNormalDot>=.15);
+    assert(fit.fairing.profileAfter<=fit.fairing.profileBefore+1e-8);
+    assert(fit.fairing.maxDisplacement<=.0121);
+    for(let i=0;i<beforeBody.length;i+=3){
+      assert.equal(bodyCut.positions[i+1],beforeBody[i+1]);
+      if(beforeBody[i+1]<bodyCut.cut-.028)assert.deepEqual(bodyCut.positions.slice(i,i+3),beforeBody.slice(i,i+3));
+    }
+    for(let i=0;i<stitched.positions.length;i+=3){
+      if(stitched.positions[i+1]>=bodyCut.cut+.027)assert.deepEqual(fit.positions.slice(i,i+3),stitched.positions.slice(i,i+3));
+    }
     assert(fit.frame.collarAnchorError<1e-8);
     assert(Number.isFinite(fit.maxBridgeEdge)&&fit.maxBridgeEdge<.04);
     assert.equal(fit.oralMaskVertices,portrait===26?49:81);
@@ -360,4 +372,17 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
     }
   }
   assert.throws(()=>hqBoundaryLoops([[0,1],[1,2]]),/Non-manifold/);
+});
+
+test("neck cross-section samples actual surfaces and the monotone profile cannot introduce a radial bulge",()=>{
+  const p:number[]=[],ind:number[]=[],sides=48;
+  for(const [y,r] of [[0,.05],[.02,.04],[.04,.03]])for(let i=0;i<sides;i++){
+    const a=i*2*Math.PI/sides;p.push(r*Math.cos(a),y,r*Math.sin(a));
+    if(y){const k=p.length/3-1,u=k-sides,v=i===sides-1?u-sides+1:u+1,w=v+sides;ind.push(u,v,k,v,w,k);}
+  }
+  const section=sampleHqNeckSection(p,ind,.01,[0,0]);
+  assert(section.every(n=>Math.abs(n-.045)<1e-6));
+  const radii=Array.from({length:21},(_,i)=>hqNeckProfile(.05,.03,-10,5,i/20,.04));
+  assert.equal(radii[0],.05);assert.equal(radii[20],.03);
+  assert(radii.every((n,i)=>n>=.03-1e-9&&n<=.05+1e-9&&(!i||n<=radii[i-1]+1e-9)));
 });

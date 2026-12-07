@@ -114,3 +114,6 @@ The shared animation controller can reconstruct two explicitly sampled clips and
 
 
 **Anatomical Pass 2 candidate (2026-12-07):** #532 merged cb870eccddba719d5cc35016af780550431a75d9 after CI 47899391120 / HQ gate 47900797328. Owner confirmed improved oral anatomy and rear seam closure but rejected head alignment, dark mouth streaks and static-looking eyes. Branch `hq-anatomical-pass-2` addresses these three findings together using contour-anchored fitting, depth/topology-gated interior pigment and real pupil geometry movement. Both actual rig gates and owner review pending; no expansion or gameplay activation.
+
+
+**Anatomical Pass 3 candidate:** #533 merged ccdf4577e3ddda8910a5d15bc90cbb09a63ac435 after CI 47918219461 and HQ gate 47921986446; Pages 47926316677 succeeded. Owner confirmed gaze/blink and improved oral pigment, but rejected remaining neck silhouette kink and mild H027 mouth redness. Branch `hq-anatomical-pass-3` refines both sides of the stitched neck with actual sampled cross sections, bounded geometry/normal correction and smoother lower-head skin influences; H027 tint softened. Technical and visual gates pending. No productive rollout.

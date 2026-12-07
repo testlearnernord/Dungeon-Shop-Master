@@ -105,7 +105,10 @@ export function fitHqAnatomicalHead(asset:HqAnatomicalAsset,source:ArrayLike<num
     // cavity pigment. No broad mouth-region skin darkening.
     const cavity=oralMask[i/3];
     const cheek=Math.exp(-(((Math.abs(v[0])-.39)/.17)**2)-(((v[1]-eyeY+h*.095)/(h*.12))**2))*smooth(eyeZ-.15,eyeZ+.15,v[2]);
-    colors.push((1-lip*.06-cheek*.025)*(1-cavity*.86),(1-lip*.27-cheek*.085)*(1-cavity*.95),(1-lip*.23-cheek*.065)*(1-cavity*.93),1);
+    // H027 owner review: soften external lip/cheek redness only.
+    // The independently validated oral cavity mask and H030 stay unchanged.
+    const tint=asset.portrait===26?.58:1;
+    colors.push((1-tint*(lip*.06+cheek*.025))*(1-cavity*.86),(1-tint*(lip*.27+cheek*.085))*(1-cavity*.95),(1-tint*(lip*.23+cheek*.065))*(1-cavity*.93),1);
   }
   const morph=(delta:number[])=>fitted.map((v,i)=>v+delta[i]*[sx,sy,sz][i%3]*neckBlend[Math.floor(i/3)]);
   return {positions:fitted,indices:asset.indices.slice(),colors,neckBlend,eyes,blink:morph(asset.blink),smile:morph(asset.smile),open:morph(asset.open),
