@@ -163,3 +163,29 @@ test("head projection supports distinct source centers and bounded yaw correctio
   assert.equal(calibrateHqFaceProjection(geometry,head,{...HQ_FACE_DEFAULT_FIT,yaw:25}).report.yawDegrees,25);
   assert(baseline.project(0,.915,.05).depth>baseline.project(0,.915,-.05).depth);
 });
+
+test("asymmetric lower-head extensions cannot displace the upper skull face frame",()=>{
+  // The observed female source head has an approximately symmetric upper
+  // skull, but its full lateral AABB extends much farther to positive X.
+  const geometry:number[]=[];
+  for(const y of [.85,.89,.95,.96,.97,.98]){
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8;
+      geometry.push(.044*Math.cos(a),y,.038*Math.sin(a));
+    }
+  }
+  const input=(p:number[])=>calibrateHqFaceProjection(p,new Uint8Array(p.length/3).fill(1),HQ_FACE_DEFAULT_FIT);
+  const baseline=input(geometry);
+  const extended=input([...geometry,.104,.85,-.015,.103,.89,-.018]);
+  assert(Math.abs(extended.report.center[1]-baseline.report.center[1])<1e-8);
+  assert(Math.abs(extended.report.lateralSpan-baseline.report.lateralSpan)<1e-8);
+  assert(extended.report.fullLateralMidpoint>.025);
+  assert(extended.report.fullLateralSpan>extended.report.lateralSpan*1.5);
+  for(const x of [-.014,0,.014]){
+    const a=baseline.project(x,.92,.035),b=extended.project(x,.92,.035);
+    assert(Math.abs(a.x-b.x)<1e-8);
+    assert(Math.abs(a.y-b.y)<1e-8);
+  }
+  assert(extended.project(-.014,.92,.035).x<0);
+  assert(extended.project(.014,.92,.035).x>0);
+});
