@@ -16,7 +16,7 @@ export interface HqAnatomicalPreview{
     readonly originalTriangles:number;readonly bodyTriangles:number;readonly eyeMeshes:number;readonly morphTargets:number;
     readonly frame:ReturnType<typeof fitHqAnatomicalHead>["frame"];readonly source:HqAnatomicalAsset["source"]};
   setExpression(time:number,smile:number,open:number,auto:boolean,manualBlink:number):void;
-  snapshot():{readonly modules:number;readonly skinShared:boolean;readonly influences:number[];readonly headDistance:number;readonly eyeDistances:number[];readonly bodyTriangles:number};
+  snapshot():{readonly modules:number;readonly skinShared:boolean;readonly influences:number[];readonly headDistance:number;readonly eyeDistances:number[];readonly bodyTriangles:number;readonly morphDisplacement:number};
   dispose():void;
 }
 /** Reversible Lab-only replacement. A private copy excludes the old head
@@ -119,10 +119,14 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
         const matrix=source.computeWorldMatrix(true),low=new Vector3(Infinity,Infinity,Infinity),high=new Vector3(-Infinity,-Infinity,-Infinity),v=new Vector3(),w=new Vector3();
         for(let i=0;i<p.length;i+=3){if(sourcePositions[i+1]<HQ_HEAD_NECK_Y[actor.body])continue;v.set(p[i],p[i+1],p[i+2]);Vector3.TransformCoordinatesToRef(v,matrix,w);low.minimizeInPlace(w);high.maximizeInPlace(w);}
         const oldCenter=low.add(high).scale(.5),extent=high.subtract(low).length();
+        const deformed=head.getPositionData(false,true);
+        let morphDisplacement=0;
+        if(deformed)for(let i=0;i<deformed.length;i+=3)morphDisplacement=Math.max(morphDisplacement,
+          Math.hypot(deformed[i]-fit.positions[i],deformed[i+1]-fit.positions[i+1],deformed[i+2]-fit.positions[i+2]));
         return {modules:modules.filter(m=>m.isEnabled()).length,skinShared:source.material===head.material,
           influences:[0,1,2].map(i=>manager?.getTarget(i).influence??0),
           headDistance:Vector3.Distance(h.center,oldCenter)/extent,
-          eyeDistances:eyes.map(e=>Vector3.Distance(worldCenter(e).center,h.center)/h.extent),bodyTriangles:source.getTotalIndices()/3};
+          eyeDistances:eyes.map(e=>Vector3.Distance(worldCenter(e).center,h.center)/h.extent),bodyTriangles:source.getTotalIndices()/3,morphDisplacement};
       },dispose};
   }catch(error){dispose();throw error;}
 }
