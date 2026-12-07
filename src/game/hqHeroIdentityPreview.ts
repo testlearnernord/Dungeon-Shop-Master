@@ -52,10 +52,10 @@ export function createHqIdentityPreview(actor:HqHeroActor,profile:HqIdentityProf
     // vertex data onto a geometry still shared with the actor/template.
     new Geometry(mesh.name+":geometry",scene,vertex,false,mesh);
     mesh.skeleton=actor.skeleton;mesh.numBoneInfluencers=4;mesh.isPickable=false;
-    mesh.checkCollisions=false;mesh.alwaysSelectAsActiveMesh=true;
+    mesh.checkCollisions=false;mesh.alwaysSelectAsActiveMesh=true;mesh.useVertexColors=true;mesh.hasVertexAlpha=false;
     const mat=new StandardMaterial(mesh.name+":material",scene);materials.push(mat);
     mat.diffuseColor=Color3.White();mat.specularColor=new Color3(.07,.06,.05);
-    mat.backFaceCulling=false;mesh.material=mat;mesh.setEnabled(true);
+    mat.backFaceCulling=false;mat.twoSidedLighting=true;mesh.material=mat;mesh.setEnabled(true);
   };
   try{
     // Do not recalculate split-vertex normals: the small smooth shape offsets
