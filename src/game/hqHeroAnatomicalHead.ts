@@ -53,43 +53,65 @@ export function hqAnatomicalBodyIndices(body:HqHeroBody,positions:ArrayLike<numb
 /** Authored head data remains in its source coordinates. Fit from upper skull
  * extents, preserve the actual face topology and align the lower collar with
  * the existing neck. No dependency on an additional skeleton or animation set. */
-export function fitHqAnatomicalHead(asset:HqAnatomicalAsset,source:ArrayLike<number>,oral?:HqOralAsset){
+export interface HqNeckFitAnchor {readonly positions:ArrayLike<number>;readonly ring:readonly number[];readonly cut:number;}
+/** The imported collar is an open topological boundary, not the lowest
+ * vertex band (the identity target can move its vertices vertically). */
+function authoredCollar(asset:HqAnatomicalAsset){
+  const counts=new Map<string,{a:number;b:number;count:number}>();
+  for(let i=0;i<asset.indices.length;i+=3)for(let k=0;k<3;k++){
+    const a=asset.indices[i+k],b=asset.indices[i+(k+1)%3],key=Math.min(a,b)+":"+Math.max(a,b);
+    const old=counts.get(key);if(old)old.count++;else counts.set(key,{a,b,count:1});
+  }
+  const ids=new Set<number>();
+  for(const e of counts.values())if(e.count===1){ids.add(e.a);ids.add(e.b);}
+  if(ids.size<8)throw Error("Missing authored collar");
+  return bounds(asset.positions,i=>ids.has(i/3));
+}
+export function fitHqAnatomicalHead(asset:HqAnatomicalAsset,source:ArrayLike<number>,oral?:HqOralAsset,anchor?:HqNeckFitAnchor){
   const f=hqIdentityHeadFrame(asset.body,source),p=asset.positions;
   const full=bounds(p),h=full.max[1]-full.min[1],top=full.max[1],low=full.min[1];
   const skull=bounds(p,i=>p[i+1]>=low+h*.67&&p[i+1]<=low+h*.91);
   const oldHeight=f.top-f.bottom;
-  const sx=f.width/(skull.max[0]-skull.min[0]),sy=(oldHeight+.012)/h,sz=f.depth/(skull.max[2]-skull.min[2]);
+  const lower=authoredCollar(asset);
+  const neck=anchor?bounds(anchor.ring.flatMap(i=>[anchor.positions[i*3],anchor.positions[i*3+1],anchor.positions[i*3+2]])):
+    bounds(source,i=>source[i+1]>=f.bottom-.018&&source[i+1]<=f.bottom+.002&&Math.abs(source[i]-f.x)<f.width*.7);
+  const nx=(neck.min[0]+neck.max[0])/2,nz=(neck.min[2]+neck.max[2])/2;
+  const lx=(lower.min[0]+lower.max[0])/2,lz=(lower.min[2]+lower.max[2])/2,ly=(lower.min[1]+lower.max[1])/2;
+  const rx=Math.max(.001,(neck.max[0]-neck.min[0])*.5),rz=Math.max(.001,(neck.max[2]-neck.min[2])*.5);
+  // Preserve the authored skull-to-collar relationship. The real clipped
+  // neck fixes X/Z; the old upper scalp fixes height, not depth alignment.
+  const collarY=anchor?anchor.cut+.009:f.bottom-.012;
+  const sx=f.width/(skull.max[0]-skull.min[0]),sy=anchor?(f.top-collarY)/(top-ly):(oldHeight+.012)/h;
+  const sz=f.depth/(skull.max[2]-skull.min[2]);
   if(![sx,sy,sz].every(n=>finite(n)&&n>0&&n<1))throw Error("Invalid anatomical scale");
   const cx=(skull.min[0]+skull.max[0])/2,cz=(skull.min[2]+skull.max[2])/2;
-  const bottom=f.bottom-.012;
-  const map=(v:V3):V3=>[f.x+(v[0]-cx)*sx,f.top+(v[1]-top)*sy,f.z+(v[2]-cz)*sz];
-  const lower=bounds(p,i=>p[i+1]<low+h*.08);
-  const neck=bounds(source,i=>source[i+1]>=f.bottom-.018&&source[i+1]<=f.bottom+.002&&Math.abs(source[i]-f.x)<f.width*.7);
-  const nx=(neck.min[0]+neck.max[0])/2,nz=(neck.min[2]+neck.max[2])/2;
-  const rx=Math.max(f.width*.17,(neck.max[0]-neck.min[0])*.5),rz=Math.max(f.depth*.17,(neck.max[2]-neck.min[2])*.5);
-  const lx=(lower.min[0]+lower.max[0])/2,lz=(lower.min[2]+lower.max[2])/2;
+  const shiftX=anchor?nx+(cx-lx)*sx-f.x:0,shiftZ=anchor?nz+(cz-lz)*sz-f.z:0;
+  const map=(v:V3):V3=>[f.x+shiftX+(v[0]-cx)*sx,f.top+(v[1]-top)*sy,f.z+shiftZ+(v[2]-cz)*sz];
+  const bottom=map([lx,low,lz])[1];
   const lrX=Math.max(.01,(lower.max[0]-lower.min[0])*.5),lrZ=Math.max(.01,(lower.max[2]-lower.min[2])*.5);
   const fitted:number[]=[],colors:number[]=[],neckBlend:number[]=[];
   const eyes=asset.eyes.map(e=>({center:map(e.center),radii:[e.radius*sx,e.radius*sy,e.radius*sz] as V3}));
   const eyeY=(asset.eyes[0].center[1]+asset.eyes[1].center[1])/2;
   const eyeZ=(asset.eyes[0].center[2]+asset.eyes[1].center[2])/2;
-  const cavityBounds=oral?{upper:bounds(oral.parts.upper.positions),lower:bounds(oral.parts.lower.positions)}:null;
+  const oralMask=oral?hqInteriorOralMask(asset,oral):new Uint8Array(p.length/3);
   for(let i=0;i<p.length;i+=3){
-    const v:V3=[p[i],p[i+1],p[i+2]],q=map(v),t=smooth(0,.15,(v[1]-low)/h);
+    const v:V3=[p[i],p[i+1],p[i+2]],q=map(v),t=smooth(0,.22,(v[1]-low)/h);
     fitted.push((nx+(v[0]-lx)*rx/lrX)*(1-t)+q[0]*t,q[1],(nz+(v[2]-lz)*rz/lrZ)*(1-t)+q[2]*t);
     neckBlend.push(t);
     // Modest local lip pigment follows real mouth geometry. Eyes, nose and
     // expression are geometry, not painted substitutes for missing anatomy.
     const lip=Math.exp(-(((v[1]-(eyeY-h*.23))/(h*.035))**2)-((v[0]/.31)**4))*smooth(eyeZ,eyeZ+.24,v[2]);
-    // The existing anatomical mesh includes the internal oral surface.
-    // Pigment it behind the real teeth landmarks, not a circle on the lips.
-    const cavity=cavityBounds?oralCavity(cavityBounds,v):0;
+    // Only conservative topology/depth-tested interior vertices receive
+    // cavity pigment. No broad mouth-region skin darkening.
+    const cavity=oralMask[i/3];
     const cheek=Math.exp(-(((Math.abs(v[0])-.39)/.17)**2)-(((v[1]-eyeY+h*.095)/(h*.12))**2))*smooth(eyeZ-.15,eyeZ+.15,v[2]);
     colors.push((1-lip*.06-cheek*.025)*(1-cavity*.86),(1-lip*.27-cheek*.085)*(1-cavity*.95),(1-lip*.23-cheek*.065)*(1-cavity*.93),1);
   }
   const morph=(delta:number[])=>fitted.map((v,i)=>v+delta[i]*[sx,sy,sz][i%3]*neckBlend[Math.floor(i/3)]);
   return {positions:fitted,indices:asset.indices.slice(),colors,neckBlend,eyes,blink:morph(asset.blink),smile:morph(asset.smile),open:morph(asset.open),
-    frame:{bottom,top:f.top,scale:[sx,sy,sz],neckCenter:[nx,bottom,nz],neckRadius:[rx,rz]},mapSource:map};
+    frame:{bottom,top:f.top,scale:[sx,sy,sz],neckCenter:[nx,collarY,nz],neckRadius:[rx,rz],skullShift:[shiftX,shiftZ],
+      collarAnchorError:Math.hypot(map([lx,ly,lz])[0]-nx,map([lx,ly,lz])[1]-collarY,map([lx,ly,lz])[2]-nz)},
+    oralMaskVertices:oralMask.reduce((sum,n)=>sum+n,0),mapSource:map};
 }
 /** Separate eyeball surface with iris/pupil at the audited forward pole.
  * Vertex pigment is continuous on a tessellated 3D sphere, not face paint. */
@@ -131,13 +153,40 @@ export function parseHqOralAsset(value:unknown,head:HqAnatomicalAsset):HqOralAss
   }
   return a as HqOralAsset;
 }
-function oralCavity(oral:{upper:ReturnType<typeof bounds>;lower:ReturnType<typeof bounds>},v:V3){
-  const u=oral.upper,l=oral.lower;
-  const mid=(u.min[1]+l.max[1])*.5;
-  const half=Math.max(.10,(u.max[1]-l.min[1])*.5);
-  const front=Math.max(u.max[2],l.max[2]);
-  return (1-smooth(.22,.38,Math.abs(v[0])))*(1-smooth(half*.78,half*1.35,Math.abs(v[1]-mid)))*
-    smooth(front-.75,front-.45,v[2])*(1-smooth(front-.04,front+.075,v[2]));
+/** A dark vertex must lie behind actual indexed skin in frontal and both
+ * oblique views, behind dental landmarks, and have no incident triangle
+ * containing an unqualified vertex. Eroding the boundary avoids interpolating
+ * cavity pigment onto exterior mouth corners. Conservative neutral-pose mask. */
+export function hqInteriorOralMask(head:HqAnatomicalAsset,oral:HqOralAsset){
+  const p=head.positions,ind=head.indices,count=p.length/3,upper=bounds(oral.parts.upper.positions),lower=bounds(oral.parts.lower.positions);
+  const front=Math.max(upper.max[2],lower.max[2]);
+  const views=[0,-.7,.7].map(angle=>{
+    const c=Math.cos(angle),s=Math.sin(angle);
+    return Array.from({length:count},(_,i):V3=>[p[i*3]*c-p[i*3+2]*s,p[i*3+1],p[i*3]*s+p[i*3+2]*c]);
+  });
+  const hidden=(i:number,v:V3[])=>{
+    const [x,y,z]=v[i];
+    for(let j=0;j<ind.length;j+=3){
+      const a=v[ind[j]],b=v[ind[j+1]],c=v[ind[j+2]];
+      if(x<Math.min(a[0],b[0],c[0])||x>Math.max(a[0],b[0],c[0])||y<Math.min(a[1],b[1],c[1])||y>Math.max(a[1],b[1],c[1]))continue;
+      const d=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
+      if(Math.abs(d)<1e-10)continue;
+      const w=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/d,q=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/d;
+      if(w>=-1e-7&&q>=-1e-7&&w+q<=1+1e-7&&w*a[2]+q*b[2]+(1-w-q)*c[2]>z+.06)return true;
+    }
+    return false;
+  };
+  const mask=new Uint8Array(count);
+  for(let i=0;i<count;i++){
+    const [x,y,z]=views[0][i];
+    if(Math.abs(x)<.32&&y>lower.min[1]-.08&&y<upper.max[1]+.08&&z>.5&&z<front-.035&&views.every(v=>hidden(i,v)))mask[i]=1;
+  }
+  const safe=mask.slice();
+  for(let i=0;i<ind.length;i+=3){
+    const a=ind[i],b=ind[i+1],c=ind[i+2];
+    if(!mask[a]||!mask[b]||!mask[c])safe[a]=safe[b]=safe[c]=0;
+  }
+  return safe;
 }
 /** Fit the actual upstream oral helper geometry. Lower teeth and tongue
  * follow a bounded jaw displacement measured from the authored open morph.
@@ -167,12 +216,31 @@ export function fitHqOralParts(head:HqAnatomicalAsset,oral:HqOralAsset,fit:Retur
 }
 /** Rotate the iris-bearing vertices about the actual eye center, in normalized
  * ellipsoid coordinates so the eyelid/eyeball fit does not change with gaze. */
-export function hqEyeGazePositions(positions:readonly number[],center:V3,radii:V3,yaw:number){
-  const c=Math.cos(yaw),s=Math.sin(yaw);
-  return positions.map((v,i)=>{
-    const k=i%3,start=i-k;
-    if(k===1)return v;
-    const x=(positions[start]-center[0])/radii[0],z=(positions[start+2]-center[2])/radii[2];
-    return k===0?center[0]+(x*c+z*s)*radii[0]:center[2]+(z*c-x*s)*radii[2];
-  });
+export function hqEyeGazePositions(positions:readonly number[],center:V3,radii:V3,yaw:number,pitch=0){
+  const c=Math.cos(yaw),s=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),out:number[]=[];
+  for(let i=0;i<positions.length;i+=3){
+    const x=(positions[i]-center[0])/radii[0],y=(positions[i+1]-center[1])/radii[1],z=(positions[i+2]-center[2])/radii[2];
+    const yy=y*cp+z*sp,zz=z*cp-y*sp;
+    out.push(center[0]+(x*c+zz*s)*radii[0],center[1]+yy*radii[1],center[2]+(zz*c-x*s)*radii[2]);
+  }
+  return out;
+}
+/** Both eyes converge on one head-local point. Transform real gameplay
+ * targets into this rest/head space before calling this presentation rule. */
+export function hqEyeTargetAngles(center:V3,target:V3,radii:V3){
+  const x=(target[0]-center[0])/radii[0],y=(target[1]-center[1])/radii[1],z=Math.max(1e-5,(target[2]-center[2])/radii[2]);
+  const bounded=(a:number,max:number)=>Math.max(-max,Math.min(max,a));
+  return {yaw:bounded(Math.atan2(x,z),.38),pitch:bounded(Math.atan2(y,Math.hypot(x,z)),.28)};
+}
+export type HqGazePreset="center"|"left"|"right"|"up"|"down"|"auto";
+export function hqGazeTarget(eyes:readonly {center:V3}[],time:number,preset:HqGazePreset,inspect:boolean):V3{
+  const c=eyes[0].center.map((v,i)=>(v+eyes[1].center[i])*.5);
+  const offsets:Record<Exclude<HqGazePreset,"auto">,readonly [number,number]>={center:[0,0],left:[-.17,0],right:[.17,0],up:[0,.13],down:[0,-.13]};
+  // Dwell at discrete targets; quick smooth transitions instead of a sine.
+  const sequence:readonly (readonly [number,number])[]=inspect?[[.12,-.07],[-.13,-.09],[.04,-.11],[.16,-.03],[-.07,.01]]:
+    [[0,0],[.09,.025],[.09,.025],[-.08,-.035],[0,0]];
+  const interval=inspect?1.35:2.1,phase=Math.max(0,time)/interval,i=Math.floor(phase)%sequence.length;
+  const from=sequence[(i+sequence.length-1)%sequence.length],to=sequence[i],t=smooth(0,.12/interval,phase%1);
+  const offset=preset==="auto"?[from[0]+(to[0]-from[0])*t,from[1]+(to[1]-from[1])*t]:offsets[preset];
+  return [c[0]+offset[0],c[1]+offset[1],c[2]+.5];
 }

@@ -167,7 +167,10 @@ try{
     };
     if(report.headVertices<3000||report.headTriangles<6000||report.eyeMeshes!==2||report.morphTargets!==3||
       report.originalTriangles!==original||report.removedTriangles<=0||report.seamVertices<8||report.bridgeTriangles<=report.seamVertices||
-      report.oralMeshes!==3||report.jawTravel<=.001||report.outwardScalpNormal<.35)throw Error("Invalid anatomical inventory or outward normals "+raw);
+      report.oralMeshes!==3||report.jawTravel<=.001||report.outwardScalpNormal<.35||
+      report.oralMaskVertices!==(portrait===26?49:81)||report.frame.collarAnchorError>1e-7||
+      !Number.isFinite(report.maxBridgeEdge)||report.maxBridgeEdge>.055||
+      ![...report.bindHead,...report.bindNeck].every(Number.isFinite))throw Error("Invalid anatomical inventory or outward normals "+raw);
     await lab.locator("#anatomical-auto-blink").uncheck();
     const neutral=await check();
     await captureVisible(join(faceEvidence,body+"-anatomical-neutral.png"));
@@ -185,12 +188,28 @@ try{
     await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,body+"-anatomical-side.png"));
     await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,body+"-anatomical-back.png"));
     await lab.locator("[data-view=front]").click();
+    const gaze=lab.locator("#anatomical-gaze");
+    await gaze.selectOption("left");const left=await check();await captureVisible(join(faceEvidence,body+"-gaze-left.png"));
+    await gaze.selectOption("right");const right=await check();await captureVisible(join(faceEvidence,body+"-gaze-right.png"));
+    await gaze.selectOption("up");const up=await check();
+    await gaze.selectOption("down");const down=await check();
+    for(let i=0;i<2;i++){
+      if(right.pupils[i][0]-left.pupils[i][0]<.001||up.pupils[i][1]-down.pupils[i][1]<.001||
+        Math.hypot(...right.posedPupils[i].map((n,k)=>n-left.posedPupils[i][k]))<.001||
+        [...left.gazeError,...right.gazeError,...up.gazeError,...down.gazeError].some(n=>!Number.isFinite(n)||n>.001))
+        throw Error("Actual pupil movement or target tracking failed: "+JSON.stringify({left,right,up,down}));
+    }
+    await gaze.selectOption("center");
     await lab.locator("#appearance-action").selectOption("hero.walk");await check();
+    await lab.locator("#appearance-action").selectOption("shop.inspect");const inspect=await check();
+    await gaze.selectOption("right");const inspectRight=await check();
+    if(inspectRight.posedPupils.some((p,i)=>Math.hypot(...p.map((n,k)=>n-inspect.posedPupils[i][k]))<.0005))throw Error("Posed inspect gaze did not move");
+    await captureVisible(join(faceEvidence,body+"-inspect-gaze.png"));
     await lab.locator("#appearance-action").selectOption("hero.idle");await check();
     await lab.locator("#anatomical-original").click();
     if(await lab.getAttribute("data-anatomical-state")!=="original"||Number(await lab.getAttribute("data-source-triangles"))!==original||
       await lab.getAttribute("data-anatomical-snapshot")!=="null")throw Error("Original head restoration failed");
-    anatomicalReports.push({body,portrait,...report,neutral,closedEyes,expression});
+    anatomicalReports.push({body,portrait,...report,neutral,closedEyes,expression,left,right,up,down,inspect,inspectRight});
   }
   console.log("Verified anatomical pilot previews: "+JSON.stringify(anatomicalReports));
   await lab.locator("[data-portrait='32']").click();
