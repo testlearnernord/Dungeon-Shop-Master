@@ -175,7 +175,8 @@ try{
     if(!fairing||fairing.validDirections<24||
       ![fairing.maxDisplacement,fairing.minAreaRatio,fairing.minNormalDot,fairing.profileBefore,fairing.profileAfter].every(Number.isFinite)||
       fairing.maxDisplacement>.0121||fairing.minAreaRatio<.15||fairing.minNormalDot<.15||
-      fairing.profileAfter>fairing.profileBefore+1e-8)
+      !(fairing.strength>0&&fairing.bodyVertices>0&&fairing.headVertices>0&&fairing.maxDisplacement>1e-5)||
+      !(fairing.profileAfter<fairing.profileBefore-1e-8))
       throw Error("Invalid bilateral neck profile refinement "+JSON.stringify(fairing));
     await lab.locator("#anatomical-auto-blink").uncheck();
     const neutral=await check();

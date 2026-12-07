@@ -298,13 +298,15 @@ export function fairHqAnatomicalNeck(fit:StitchedHead,body:HqNeckBody){
     return {minAreaRatio,minNormalDot};
   };
   const roughness=(b:number[],h:number[])=>{
-    // Measure the actual radial slope discontinuity across the weld.
-    const a=sampleHqNeckSection(b,body.indices,cut-.004,center),
-      c=sampleHqNeckSection(h,fit.indices,cut+.0001,center),
-      d=sampleHqNeckSection(h,fit.indices,cut+.004,center);
+    // Measure radial slope changes across the whole collar, including
+    // the authored collar-to-head transition above the mathematical weld.
+    const levels=[-.020,-.012,-.004,.0001,.004,.012,.020];
+    const sections=levels.map(d=>d<0?sampleHqNeckSection(b,body.indices,cut+d,center):sampleHqNeckSection(h,fit.indices,cut+d,center));
     let total=0,n=0;
-    for(let i=0;i<a.length;i++)if([a[i],c[i],d[i]].every(Number.isFinite)){
-      total+=Math.abs((c[i]-a[i])/.0041-(d[i]-c[i])/.0039);n++;
+    for(let k=1;k+1<levels.length;k++)for(let i=0;i<sections[k].length;i++){
+      const a=sections[k-1][i],c=sections[k][i],d=sections[k+1][i];
+      if(![a,c,d].every(Number.isFinite))continue;
+      total+=Math.abs((c-a)/(levels[k]-levels[k-1])-(d-c)/(levels[k+1]-levels[k]));n++;
     }
     return n?total/n:0;
   };
