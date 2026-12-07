@@ -96,7 +96,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     const ref=hqFaceReference(portrait);
     faceInfo.textContent=ref?ref.label+" · original source albedo":"No face candidate for this reference yet.";
     albedo.hidden=true;albedo.width=1;albedo.height=1;
-    updateFaceButtons();
+    updateFaceButtons();snapshotIdentity();
   };
   const fitValue=():HqFaceFit=>({
     shiftX:Number(get<HTMLInputElement>("face-x").value),shiftY:Number(get<HTMLInputElement>("face-y").value),
@@ -106,6 +106,14 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   });
   let portrait=LEGACY_PORTRAIT_COUNT,request:HqHeroPresentation|null=null,actor:HqHeroActor|null=null,sequence=0,closed=false,head=true,viewAlpha=Math.PI/2;
   const setStatus=(state:string,message:string)=>{root.dataset.status=state;status.textContent=message;};
+  // Diagnostics reflect actual current mesh data, not just the requested profile.
+  const snapshotIdentity=()=>{
+    const p=actor?.mesh.getVerticesData("position");
+    let hash=2166136261;
+    if(p)for(let i=0;i<p.length;i++)hash=Math.imul(hash^Math.round(p[i]*1e6),16777619);
+    root.dataset.identityShape=p?String(hash>>>0):"";
+    root.dataset.identityMeshes=String(actor?.anchor.getChildMeshes().filter(m=>m.name.startsWith(actor?.name+":identity:")&&m.isEnabled()).length??0);
+  };
   const crop=(element:HTMLElement,index:number)=>{
     const frame=portraitCssFrame(index);
     element.style.backgroundImage="url("+base+portraitAssetPath(index)+")";
@@ -200,7 +208,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       await scene.whenReadyAsync();
       if(closed||id!==sequence)return;
       engine.resize();scene.render();frame();scene.render();
-      inspect(actor);updateFaceButtons();setStatus("ready",status.textContent??"Appearance ready");
+      inspect(actor);updateFaceButtons();snapshotIdentity();setStatus("ready",status.textContent??"Appearance ready");
     }catch(error){if(!closed&&id===sequence){request?.dispose();request=null;actor=null;updateFaceButtons();setStatus("failed",String(error));}}
   };
   for(let i=LEGACY_PORTRAIT_COUNT;i<PORTRAIT_COUNT;i++){
@@ -255,7 +263,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       if(closed||current!==actor||serial!==faceSerial){patch.dispose();return;}
       facePatch=patch;head=true;viewAlpha=Math.PI/2;frame();scene.render();
       await scene.whenReadyAsync();if(closed||current!==actor||serial!==faceSerial)return;
-      scene.render();root.dataset.faceState="ready";status.textContent="Identity candidate ready · experimental preview";
+      scene.render();snapshotIdentity();root.dataset.faceState="ready";status.textContent="Identity candidate ready · experimental preview";
       faceInfo.textContent=ref.label+" · provisional identity\n"+JSON.stringify(patch.report,null,2);
     }catch(error){if(!closed&&serial===faceSerial){facePatch?.dispose();facePatch=null;root.dataset.faceState="failed";faceInfo.textContent=String(error);status.textContent="Identity preview failed · see report";}}
     finally{if(!closed&&serial===faceSerial)updateFaceButtons();}
