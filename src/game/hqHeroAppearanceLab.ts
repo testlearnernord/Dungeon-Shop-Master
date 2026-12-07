@@ -144,6 +144,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     let hash=2166136261;
     if(p)for(let i=0;i<p.length;i++)hash=Math.imul(hash^Math.round(p[i]*1e6),16777619);
     root.dataset.identityShape=p?String(hash>>>0):"";
+    root.dataset.sourceTriangles=String((actor?.mesh.getTotalIndices()??0)/3);
     const modules=actor?.anchor.getChildMeshes().filter(m=>m.name.startsWith(actor?.name+":identity:")&&m.isEnabled())??[];
     root.dataset.identityMeshes=String(modules.length);
     root.dataset.identityFit="[]";
@@ -304,7 +305,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       smile.value="0";mouth.value="0";blink.value="0";head=true;viewAlpha=Math.PI/2;
       expression();frame();scene.render();await scene.whenReadyAsync();
       if(closed||serial!==faceSerial||current!==actor||!anatomy)return;
-      scene.render();snapshotAnatomy();
+      scene.render();snapshotAnatomy();snapshotIdentity();
       root.dataset.anatomicalState="ready";anatomyReport.textContent=JSON.stringify(anatomy.report,null,2);
       status.textContent="Anatomical head ready · neutral anatomy review";
     }catch(error){
