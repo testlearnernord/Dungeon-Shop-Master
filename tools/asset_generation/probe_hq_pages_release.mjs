@@ -96,11 +96,19 @@ try{
     if(!report.sourceSkin||report.skinPixels<=0||report.skinBodyPixels<=0)throw Error("No coherent head/body skin coverage: "+info);
     if(await lab.getAttribute("data-identity-shape")===originalShape||
        await lab.getAttribute("data-identity-meshes")!==String(expectedBeard?2:1))throw Error("Identity geometry not active");
-    faceReports.push({body,portrait,...report,coverage});
+    const checkFit=async()=>{
+      const fit=JSON.parse(await lab.getAttribute("data-identity-fit")??"[]");
+      if(fit.length!==(expectedBeard?2:1)||fit.some(p=>!Number.isFinite(p.centerDistance)||!Number.isFinite(p.sizeRatio)||p.centerDistance>.75||p.sizeRatio<.12||p.sizeRatio>1.8))throw Error("Detached or invalid skinned identity geometry: "+JSON.stringify(fit));
+      return fit;
+    };
+    const fit=await checkFit();
+    faceReports.push({body,portrait,...report,coverage,fit});
     if([26,29,37,45].includes(portrait)){
       await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,body+"-identity-"+portrait+"-side.png"));
       await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,body+"-identity-"+portrait+"-back.png"));
       await lab.locator("[data-view=front]").click();
+      await lab.locator("#appearance-action").selectOption("hero.walk");await checkFit();
+      await lab.locator("#appearance-action").selectOption("hero.idle");await checkFit();
     }
     await lab.locator("#face-original").click();
     if(await lab.getAttribute("data-face-state")!=="original"||await lab.getAttribute("data-identity-shape")!==originalShape||
