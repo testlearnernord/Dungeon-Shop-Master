@@ -1,4 +1,4 @@
-/** Reproduce the two vendored CC0 head datasets from a local MakeHuman tree.
+/** Reproduce the two vendored CC0 head and oral datasets from a local MakeHuman tree.
  * Usage: node tools/asset_generation/build_hq_anatomical_pilots.mjs /path/to/makehuman [--write]
  * Default verifies byte-for-byte; never downloads or changes the build. */
 import {readFileSync,writeFileSync} from "node:fs";
@@ -66,5 +66,19 @@ for(const portrait of [26,29]){
   const result=JSON.stringify({...asset,positions,indices,blink,smile,open,eyes});
   if(process.argv.includes("--write"))writeFileSync(path,result);
   else if(result!==original)throw Error("Derived head differs from vendored bytes: "+portrait);
-  console.log("Verified anatomical pilot "+portrait+": "+positions.length/3+" vertices, "+indices.length/3+" triangles");
+  const parts={};
+  for(const [part,g] of Object.entries({upper:"helper-upper-teeth",lower:"helper-lower-teeth",tongue:"helper-tongue"})){
+    const ids=new Map(),positions=[],indices=[];
+    const add=i=>{if(!ids.has(i)){ids.set(i,positions.length/3);positions.push(...shape[i].map(round));}return ids.get(i);};
+    for(const f of groups[g]){
+      const poly=f.map(add);
+      for(let i=1;i+1<poly.length;i++)indices.push(poly[0],poly[i],poly[i+1]);
+    }
+    parts[part]={positions,indices};
+  }
+  const oralPath=resolve(root,"public/assets/hq-head-pilot/oral-"+portrait+".json");
+  const oral=JSON.stringify({version:1,portrait,source:asset.source,parts});
+  if(process.argv.includes("--write"))writeFileSync(oralPath,oral);
+  else if(oral!==readFileSync(oralPath,"utf8"))throw Error("Derived oral anatomy differs from vendored bytes: "+portrait);
+  console.log("Verified anatomical pilot "+portrait+": "+positions.length/3+" vertices, "+indices.length/3+" triangles and three oral meshes");
 }
