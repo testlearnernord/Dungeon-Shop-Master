@@ -304,3 +304,50 @@ test("anatomical replacement removes pure head triangles but retains mixed and b
   assert(hqAnatomicalExpression(4.1,.5,.3,true).blink>.99);
   assert.equal(hqAnatomicalExpression(4.1,.5,.3,false).blink,0);
 });
+
+import {parseHqOralAsset,fitHqOralParts,hqEyeGazePositions} from "../../src/game/hqHeroAnatomicalHead.ts";
+import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops} from "../../src/game/hqHeroAnatomicalNeck.ts";
+test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam and fixed morph boundary",()=>{
+  for(const [portrait,body] of [[26,"female"],[29,"male"]] as const){
+    const read=(name:string)=>JSON.parse(readAnatomicalAsset(new URL("../../public/assets/hq-head-pilot/"+name+"-"+portrait+".json",import.meta.url),"utf8"));
+    const asset=parseHqAnatomicalAsset(read("portrait"),portrait,body),oral=parseHqOralAsset(read("oral"),asset);
+    const cut=body==="female"?.83565:.80347;
+    const positions:number[]=[],normals:number[]=[],joints:number[]=[],weights:number[]=[],indices:number[]=[],sides=24;
+    const levels=[-.06,-.018,.002,.025,.05,.085,.11,.13];
+    for(let k=0;k<levels.length;k++)for(let i=0;i<sides;i++){
+      const a=i*Math.PI*2/sides,r=k<3?.028:.045;
+      positions.push(r*Math.cos(a),cut+levels[k],r*Math.sin(a));
+      normals.push(Math.cos(a),0,Math.sin(a));joints.push(3,5,0,0);weights.push(.25,.75,0,0);
+      if(k){const u=(k-1)*sides+i,v=(k-1)*sides+(i+1)%sides;indices.push(u,v,u+sides,v,v+sides,u+sides);}
+    }
+    const original=positions.slice(),bodyCut=clipHqAnatomicalNeck(body,positions,normals,joints,weights,indices);
+    assert(bodyCut.ring.length>=sides&&bodyCut.removedTriangles>0);
+    assert(bodyCut.indices.every(i=>bodyCut.positions[i*3+1]<=bodyCut.cut+1e-8));
+    const fit=stitchHqAnatomicalNeck(fitHqAnatomicalHead(asset,positions,oral),bodyCut);
+    assert.equal(fit.seamPairs.length,bodyCut.ring.length);
+    assert.equal(fit.bridgeTriangles,fit.headRingVertices+bodyCut.ring.length);
+    for(const pair of fit.seamPairs){
+      const p=fit.positions.slice(pair.head*3,pair.head*3+3),b=bodyCut.positions.slice(pair.body*3,pair.body*3+3);
+      assert.deepEqual(p,b);
+      for(const morph of [fit.blink,fit.smile,fit.open])assert.deepEqual(morph.slice(pair.head*3,pair.head*3+3),p);
+      assert(Math.abs(bodyCut.weights.slice(pair.body*4,pair.body*4+4).reduce((s,n)=>s+n,0)-1)<1e-8);
+    }
+    assert.deepEqual(positions,original);
+    const oralFit=fitHqOralParts(asset,oral,fit);
+    assert.equal(oralFit.parts.length,3);
+    assert(oralFit.jawTravel>.001);
+    const upper=oralFit.parts.find(p=>p.name==="upper")!,lower=oralFit.parts.find(p=>p.name==="lower")!;
+    assert.deepEqual(upper.positions,upper.open);
+    assert(lower.open.some((v,i)=>Math.abs(v-lower.positions[i])>.001));
+    for(const eye of fit.eyes){
+      const data=buildHqAnatomicalEye(eye.center,eye.radii,asset.iris);
+      const gaze=hqEyeGazePositions(data.positions,eye.center,eye.radii,.16);
+      assert(gaze.some((v,i)=>Math.abs(v-data.positions[i])>.0001));
+      for(let i=0;i<gaze.length;i+=3){
+        const radial=(k:number)=>((gaze[i+k]-eye.center[k])/eye.radii[k])**2;
+        assert(Math.abs(radial(0)+radial(1)+radial(2)-1)<1e-6);
+      }
+    }
+  }
+  assert.throws(()=>hqBoundaryLoops([[0,1],[1,2]]),/Non-manifold/);
+});
