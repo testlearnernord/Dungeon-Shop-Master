@@ -12,6 +12,8 @@ import {hqAppearanceForPreview} from "./hqHeroAppearance.ts";
 import {hqFaceReference,type HqFaceFit} from "./hqHeroFaceBake.ts";
 import {createHqFacePreview,type HqFacePreview} from "./hqHeroFacePreview.ts";
 import {hqIdentityProfile,type HqNeutralFaceMap} from "./hqHeroIdentityProfile.ts";
+import {isHqAnatomicalPilot,parseHqAnatomicalAsset} from "./hqHeroAnatomicalHead.ts";
+import {createHqAnatomicalPreview,type HqAnatomicalPreview} from "./hqHeroAnatomicalPreview.ts";
 import {HQ_HERO_ACTIONS,type HqHeroAction} from "./hqHeroActions.ts";
 import {auditHqHeadGeometry,HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
 import type {HqHeroActor,HqHeroBody} from "./hqHeroSceneAssets.ts";
@@ -48,6 +50,11 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       <label>Rig<select id="appearance-body"><option value="female">Female</option><option value="male">Male</option></select></label>
       <label>Class<select id="appearance-role"><option value="tank">Tank</option><option value="DPS">DPS</option><option value="healer">Healer</option></select></label>
       <label>Armor<select id="appearance-armor"><option value="">Base clothing</option><option>Leather Vest</option><option>Ghoul Leather Vest</option></select></label>
+      <h2>Anatomical head pilot</h2>
+      <p>H027 / H030 only. Actual head topology, eyes and facial movement. Neutral skin; hair and beard art not yet fitted.</p>
+      <button id="anatomical-preview" disabled>Preview anatomical head</button>
+      <button id="anatomical-original" disabled>Restore original</button>
+      <pre id="anatomical-report" aria-live="polite">Select a supported portrait and rig.</pre>
       <h2>Authored reference</h2><pre id="appearance-metadata"></pre>
       <h2>Identity preview · 8 references</h2>
       <p>Green underline: identity candidate. Hair, skin and shape are provisional. No campaign changes.</p>
@@ -68,6 +75,12 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     </section>
     <section class="view"><div><button data-view="front">Front</button> <button data-view="side">Side</button> <button data-view="back">Back</button> <button data-view="body">Full body</button> <button data-view="head">Head</button></div>
       <div role="status" id="appearance-status">Loading HQ library…</div><canvas id="appearance-3d"></canvas><p>Drag to orbit · scroll to zoom · click source mesh to inspect a point</p>
+      <div id="anatomical-controls" hidden>
+      <label><input id="anatomical-auto-blink" type="checkbox" checked> Automatic blinking</label>
+      <label>Blink<input id="anatomical-blink" type="range" min="0" max="1" step=".05" value="0"></label>
+      <label>Smile<input id="anatomical-smile" type="range" min="0" max="1" step=".05" value="0"></label>
+      <label>Mouth opening<input id="anatomical-open" type="range" min="0" max="1" step=".05" value="0"></label>
+      </div>
       <label>Pose<select id="appearance-action"></select></label><label>Pose progress<input id="appearance-progress" type="range" min="0" max="1" step=".01" value=".25"></label>
     </section>
     <section><h2>Source head UV coverage</h2><canvas class="diag" id="appearance-uv"></canvas>
@@ -85,14 +98,33 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   const bake=get<HTMLButtonElement>("face-bake"),restore=get<HTMLButtonElement>("face-original"),faceInfo=get("face-info");
   const skinCheck=get<HTMLInputElement>("identity-skin"),modulesCheck=get<HTMLInputElement>("identity-modules"),mapInput=get<HTMLInputElement>("identity-map"),mapStatus=get("identity-map-status");
   let neutralMap:HqNeutralFaceMap|undefined,mapSerial=0;
+  const anatomyButton=get<HTMLButtonElement>("anatomical-preview"),anatomyOriginal=get<HTMLButtonElement>("anatomical-original"),
+    anatomyReport=get("anatomical-report"),anatomyControls=get("anatomical-controls");
+  const autoBlink=get<HTMLInputElement>("anatomical-auto-blink"),blink=get<HTMLInputElement>("anatomical-blink"),
+    smile=get<HTMLInputElement>("anatomical-smile"),mouth=get<HTMLInputElement>("anatomical-open");
+  let anatomy:HqAnatomicalPreview|null=null,anatomyStarted=0;
   let facePatch:HqFacePreview|null=null,faceSerial=0;
+  const refreshAnatomy=()=>{
+    const available=!!actor&&isHqAnatomicalPilot(portrait,actor.body);
+    anatomyButton.disabled=!available||root.dataset.anatomicalState==="loading"||root.dataset.faceState==="baking";
+    anatomyOriginal.disabled=!anatomy&&root.dataset.anatomicalState!=="loading";
+    anatomyControls.hidden=!anatomy;
+  };
+  const expression=()=>{
+    anatomy?.setExpression((performance.now()-anatomyStarted)/1000,Number(smile.value),Number(mouth.value),autoBlink.checked,Number(blink.value));
+  };
+  const snapshotAnatomy=()=>{root.dataset.anatomicalSnapshot=JSON.stringify(anatomy?.snapshot()??null);};
+  const clearAnatomy=()=>{
+    anatomy?.dispose();anatomy=null;root.dataset.anatomicalState="original";root.dataset.anatomicalSnapshot="null";
+    anatomyReport.textContent="Anatomical pilot inactive.";refreshAnatomy();
+  };
   const updateFaceButtons=()=>{
     const ref=hqFaceReference(portrait);
     bake.disabled=!ref||!actor||root.dataset.faceState==="baking";
-    restore.disabled=!facePatch&&root.dataset.faceState!=="baking";
+    restore.disabled=!facePatch&&root.dataset.faceState!=="baking";refreshAnatomy();
   };
   const clearFace=()=>{
-    faceSerial++;facePatch?.dispose();facePatch=null;root.dataset.faceState="original";
+    faceSerial++;clearAnatomy();facePatch?.dispose();facePatch=null;root.dataset.faceState="original";
     const ref=hqFaceReference(portrait);
     faceInfo.textContent=ref?ref.label+" · original source albedo":"No face candidate for this reference yet.";
     albedo.hidden=true;albedo.width=1;albedo.height=1;
@@ -112,6 +144,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     let hash=2166136261;
     if(p)for(let i=0;i<p.length;i++)hash=Math.imul(hash^Math.round(p[i]*1e6),16777619);
     root.dataset.identityShape=p?String(hash>>>0):"";
+    root.dataset.sourceTriangles=String((actor?.mesh.getTotalIndices()??0)/3);
     const modules=actor?.anchor.getChildMeshes().filter(m=>m.name.startsWith(actor?.name+":identity:")&&m.isEnabled())??[];
     root.dataset.identityMeshes=String(modules.length);
     root.dataset.identityFit="[]";
@@ -160,7 +193,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   const resize=()=>engine.resize();const observer=new ResizeObserver(resize);observer.observe(canvas);
   const dispose=()=>{if(closed)return;closed=true;sequence++;clearFace();observer.disconnect();engine.stopRenderLoop();owner?.dispose();scene.dispose();engine.dispose();};
   window.addEventListener("pagehide",dispose,{once:true});
-  engine.runRenderLoop(()=>scene.render());
+  engine.runRenderLoop(()=>{expression();scene.render();});
   // Fit the actual deformed surface, not guessed bone names or unscaled rig coordinates.
   // Rest indices select the head; posed positions and mesh world transform determine its camera frame.
   const frame=()=>{
@@ -194,6 +227,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     if(result.status!=="selected"){setStatus("failed","Selected pose is not available.");return;}
     status.textContent=result.clip+" · source geometry / experimental appearance";
     if(root.dataset.faceState==="ready"){scene.render();snapshotIdentity();}
+    if(anatomy){scene.render();snapshotAnatomy();}
   };
   const inspect=(current:HqHeroActor)=>{
     const mesh=current.mesh;
@@ -253,6 +287,31 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     get("appearance-point").textContent=JSON.stringify({world:hit.pickedPoint.asArray(),uv:hit.getTextureCoordinates()?.asArray(),triangle:hit.faceId},null,2);
   });
   restore.onclick=()=>{clearFace();status.textContent="Original source appearance restored";scene.render();};
+  anatomyOriginal.onclick=restore.onclick;
+  for(const control of [autoBlink,blink,smile,mouth])control.oninput=()=>{
+    if(!anatomy)return;expression();scene.render();snapshotAnatomy();
+  };
+  anatomyButton.onclick=async()=>{
+    const current=actor,index=portrait;
+    if(!current||!isHqAnatomicalPilot(index,current.body))return;
+    clearFace();const serial=faceSerial;
+    root.dataset.anatomicalState="loading";status.textContent="Loading anatomical pilot…";refreshAnatomy();
+    try{
+      const response=await fetch(base+"assets/hq-head-pilot/portrait-"+index+".json");
+      if(!response.ok)throw Error("Anatomical asset request failed");
+      const asset=parseHqAnatomicalAsset(await response.json(),index,current.body);
+      if(closed||serial!==faceSerial||current!==actor)return;
+      anatomy=createHqAnatomicalPreview(current,asset);anatomyStarted=performance.now();
+      smile.value="0";mouth.value="0";blink.value="0";head=true;viewAlpha=Math.PI/2;
+      expression();frame();scene.render();await scene.whenReadyAsync();
+      if(closed||serial!==faceSerial||current!==actor||!anatomy)return;
+      scene.render();snapshotAnatomy();snapshotIdentity();
+      root.dataset.anatomicalState="ready";anatomyReport.textContent=JSON.stringify(anatomy.report,null,2);
+      status.textContent="Anatomical head ready · neutral anatomy review";
+    }catch(error){
+      if(!closed&&serial===faceSerial){clearAnatomy();root.dataset.anatomicalState="failed";anatomyReport.textContent=String(error);status.textContent="Anatomical pilot failed";}
+    }finally{if(!closed&&serial===faceSerial)refreshAnatomy();}
+  };
   mapInput.onchange=async()=>{
     const serial=++mapSerial,file=mapInput.files?.[0];neutralMap=undefined;
     if(!file){mapStatus.textContent="No custom art. Using provisional procedural detail.";return;}

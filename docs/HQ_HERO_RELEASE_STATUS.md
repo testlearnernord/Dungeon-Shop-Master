@@ -107,3 +107,5 @@ The shared animation controller can reconstruct two explicitly sampled clips and
 ## Appearance foundation candidate — #490
 
 #524 merged as `54c21a98a0f9f3062ea1e2a273c9c7f8789e4773` after required CI 47674386005 and manual HQ gate 47675129000 passed; Pages deployment 47676178939 succeeded. The new appearance candidate adds visually reviewed reference metadata for all 64 expansion portraits, stable shared resolution, bounded class/portrait tunic accents, and a read-only actual mesh UV/skin audit for both rigs in the existing browser gate. See [appearance plan and limits](HQ_HERO_APPEARANCE.md). No face bake, hair/headwear, morph, new lab, race gameplay or save changes yet. Both gates and art acceptance pending.
+
+**Anatomical pilot candidate:** #530 merged `9d587d5ee53d315454ba94b08cd5318792aff4f5` (CI 47818559849 / HQ gate 47823066565). Owner rejected the combined procedural preview. A separate two-portrait CC0 anatomical mesh and expression pilot is in review; genuine head topology and eyes, shared neutral skin and three expression deltas. Authored complexion/hair/beard art and visual likeness remain unaccepted; no game cutover.

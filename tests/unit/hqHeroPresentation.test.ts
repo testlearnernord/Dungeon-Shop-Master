@@ -261,3 +261,46 @@ test("skin harmonization changes eligible neck/arm pigment without altering prot
     if(x<width/2&&y>=height/2)assert.deepEqual(result.pixels.slice(i,i+4),pixels.slice(i,i+4));
   }
 });
+
+import {readFileSync as readAnatomicalAsset} from "node:fs";
+import {parseHqAnatomicalAsset,fitHqAnatomicalHead,hqAnatomicalBodyIndices,buildHqAnatomicalEye,hqAnatomicalExpression,isHqAnatomicalPilot} from "../../src/game/hqHeroAnatomicalHead.ts";
+test("vendored anatomical assets contain real indexed topology, authored facial deltas and distinct identities",()=>{
+  const results=[];
+  for(const [portrait,body] of [[26,"female"],[29,"male"]] as const){
+    const asset=parseHqAnatomicalAsset(JSON.parse(readAnatomicalAsset(new URL("../../public/assets/hq-head-pilot/portrait-"+portrait+".json",import.meta.url),"utf8")),portrait,body);
+    assert(asset.positions.length/3>4000);
+    assert(asset.indices.length/3>8000);
+    assert(asset.blink.some(n=>Math.abs(n)>.001)&&asset.smile.some(n=>Math.abs(n)>.001)&&asset.open.some(n=>Math.abs(n)>.001));
+    const cut=body==="female"?.83565:.80347;
+    const source:number[]=[];
+    for(const y of [cut-.015,cut-.008,cut,cut+.02,cut+.05,cut+.085,cut+.11,cut+.13]){
+      const r=y<cut+.02?.028:.045;
+      for(let j=0;j<24;j++){const a=j*Math.PI/12;source.push(r*Math.cos(a),y,r*Math.sin(a));}
+    }
+    const fit=fitHqAnatomicalHead(asset,source);
+    assert(fit.positions.every(Number.isFinite));
+    assert(fit.blink.some((v,i)=>Math.abs(v-fit.positions[i])>.0005));
+    assert(fit.smile.some((v,i)=>Math.abs(v-fit.positions[i])>.0005));
+    assert(fit.open.some((v,i)=>Math.abs(v-fit.positions[i])>.0005));
+    assert.equal(fit.neckBlend.length,fit.positions.length/3);
+    assert(fit.eyes.every(e=>e.radii.every(r=>r>0&&r<.03)));
+    for(const e of fit.eyes){
+      const eye=buildHqAnatomicalEye(e.center,e.radii,asset.iris);
+      assert.equal(eye.colors.length,eye.positions.length/3*4);
+      assert(eye.indices.every(i=>i>=0&&i<eye.positions.length/3));
+    }
+    results.push(fit.positions);
+  }
+  assert.notDeepEqual(results[0],results[1]);
+  assert(!isHqAnatomicalPilot(26,"male"));
+  assert(!isHqAnatomicalPilot(32,"male"));
+});
+test("anatomical replacement removes pure head triangles but retains mixed and body triangles",()=>{
+  const p=[0,.5,0,.1,.5,0,0,.7,0,0,.9,0,.1,.9,0,0,.98,0];
+  const indices=[0,1,2,2,3,4,3,4,5];
+  const result=hqAnatomicalBodyIndices("female",p,indices);
+  assert.deepEqual(result,{indices:[0,1,2,2,3,4],removed:1});
+  assert.deepEqual(indices,[0,1,2,2,3,4,3,4,5]);
+  assert(hqAnatomicalExpression(4.1,.5,.3,true).blink>.99);
+  assert.equal(hqAnatomicalExpression(4.1,.5,.3,false).blink,0);
+});
