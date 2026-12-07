@@ -1,5 +1,7 @@
 import type {HqHeroBody} from "./hqHeroSceneAssets.ts";
 import {HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
+import {hqSkinPigment,hqSkinTint,sampleHqNeutralFace,type HqNeutralFaceMap} from "./hqHeroIdentityProfile.ts";
+import {hqGarmentContains,HQ_GARMENT_REGIONS} from "./hqHeroGarmentGeometry.ts";
 
 type RGB=readonly [number,number,number];
 export interface HqFaceReference{
@@ -75,11 +77,13 @@ export interface HqFaceBakeInput{
   readonly body:HqHeroBody;readonly positions:ArrayLike<number>;readonly uv:ArrayLike<number>;readonly indices:ArrayLike<number>;
   readonly pixels:Uint8Array;readonly width:number;readonly height:number;
   readonly reference:HqFaceReference;readonly fit:HqFaceFit;
+  readonly harmonizeSkin?:boolean;readonly neutralMap?:HqNeutralFaceMap;
 }
 export interface HqFaceBakeResult{
   readonly pixels:Uint8Array;readonly changedPixels:number;readonly candidatePixels:number;
   readonly protectedPixels:number;readonly skippedBorderPixels:number;readonly headTriangles:number;
   readonly projection:HqFaceProjectionReport;readonly featurePixels:readonly number[];
+  readonly skinPixels:number;readonly skinBodyPixels:number;readonly sourceSkin:RGB|null;readonly neutralMapUsed:boolean;
 }
 function validateFit(fit:HqFaceFit){
   if(![fit.shiftX,fit.shiftY,fit.width,fit.height,fit.yaw??0].every(Number.isFinite)||Math.abs(fit.yaw??0)>60||
@@ -217,6 +221,51 @@ export function bakeHqFacePixels(input:HqFaceBakeInput):HqFaceBakeResult{
       mask[offset]=project(i,j,k,a,b,c).alpha>0.005?1:2;
     });
   }
+  // A separate, opt-in skin pass must not relax the face detail protection.
+  // Source garment triangles and ambiguous overlaps take priority. Head/neck
+  // and exposed arms/hands are eligible only with plausible source pigment.
+  let skinPixels=0,skinBodyPixels=0,sourceSkin:RGB|null=null;
+  if(input.harmonizeSkin){
+    const skinMask=new Uint8Array(width*height);
+    const eligible=(i:number)=>{
+      const x=positions[i*3],y=positions[i*3+1];
+      if(y>=cut)return true;
+      if(HQ_GARMENT_REGIONS.some(r=>hqGarmentContains(body,r,x,y)))return false;
+      const side=Math.abs(x-.0019);
+      return (y>=cut-.035&&side<.115)||(y>=.30&&side> (body==="female"?.145:.157));
+    };
+    for(let t=0;t<indices.length;t+=3){
+      const i=indices[t],j=indices[t+1],k=indices[t+2];
+      const flag=eligible(i)&&eligible(j)&&eligible(k)?(head[i]&&head[j]&&head[k]?1:3):2;
+      raster(i,j,k,offset=>{
+        const old=skinMask[offset];
+        skinMask[offset]=old===2||flag===2||(old!==0&&old!==flag)?2:flag;
+      });
+    }
+    const sums=[0,0,0];let samples=0;
+    for(let offset=0;offset<mask.length;offset+=3){
+      if(mask[offset]!==1||skinMask[offset]!==1)continue;
+      const p=offset*4,r=pixels[p],g=pixels[p+1],b=pixels[p+2];
+      if(!hqSkinPigment(r,g,b))continue;
+      sums[0]+=r;sums[1]+=g;sums[2]+=b;samples++;
+    }
+    if(samples>0){
+      const source:RGB=[sums[0]/samples,sums[1]/samples,sums[2]/samples];
+      sourceSkin=source;
+      for(let offset=0;offset<skinMask.length;offset++){
+        const flag=skinMask[offset];
+        if(flag!==1&&flag!==3)continue;
+        const p=offset*4,r=pixels[p],g=pixels[p+1],b=pixels[p+2];
+        if(!hqSkinPigment(r,g,b))continue;
+        const rgb=hqSkinTint([r,g,b],source,reference.skin);
+        let changed=false;
+        for(let k=0;k<3;k++){
+          const value=Math.round(rgb[k]);changed||=value!==result[p+k];result[p+k]=value;
+        }
+        if(changed){skinPixels++;if(flag===3)skinBodyPixels++;}
+      }
+    }
+  }
   let candidatePixels=0,protectedPixels=0,changedPixels=0,skippedBorderPixels=0;
   const featurePixels=[0,0,0]; // negative-X eye, positive-X eye, mouth; geometric coverage only
   for(const flag of mask){if(flag===1)candidatePixels++;else if(flag===2)protectedPixels++;}
@@ -232,10 +281,16 @@ export function bakeHqFacePixels(input:HqFaceBakeInput):HqFaceBakeResult{
       if(mask[offset]!==1)return;
       if(touchesProtected(offset)){skippedBorderPixels++;return;}
       const p=project(i,j,k,a,b,c),color=sampleHqFace(reference,p.x,p.y),idx=offset*4;
+      const art=input.neutralMap?sampleHqNeutralFace(input.neutralMap,p.x,p.y):null;
       let changed=false;
       for(let channel=0;channel<3;channel++){
-        const next=Math.round(pixels[idx+channel]*(1-p.alpha)+color[channel]*p.alpha);
-        result[idx+channel]=next;changed||=next!==pixels[idx+channel];
+        const base=result[idx+channel];
+        // With coherent skin, paint detail relative to the reference pigment,
+        // retaining the original local color variation instead of a flat mask.
+        const detail=sourceSkin?Math.max(0,Math.min(255,base+color[channel]-reference.skin[channel])):color[channel];
+        const target=art?detail*(1-art[3])+art[channel]*art[3]:detail;
+        const next=Math.round(base*(1-p.alpha)+target*p.alpha);
+        result[idx+channel]=next;changed||=next!==base;
       }
       if(changed){
         changedPixels++;
@@ -248,5 +303,5 @@ export function bakeHqFacePixels(input:HqFaceBakeInput):HqFaceBakeResult{
     });
   }
   if(!changedPixels)throw Error("No eligible face texels; inspect projection fit and UV protection");
-  return {pixels:result,changedPixels,candidatePixels,protectedPixels,skippedBorderPixels,headTriangles:pure.length,projection:calibration.report,featurePixels};
+  return {pixels:result,changedPixels,candidatePixels,protectedPixels,skippedBorderPixels,headTriangles:pure.length,projection:calibration.report,featurePixels,skinPixels,skinBodyPixels,sourceSkin,neutralMapUsed:!!input.neutralMap};
 }
