@@ -89,6 +89,7 @@ function validateFit(fit:HqFaceFit){
 export interface HqFaceProjectionReport{
   readonly yawDegrees:number;readonly inferredYawDegrees:number;readonly center:readonly number[];
   readonly lateralSpan:number;readonly verticalSpan:number;readonly depthSpan:number;
+  readonly fullLateralSpan:number;readonly fullLateralMidpoint:number;readonly skullLateralBounds:readonly number[];
 }
 const FACE_DEPTH_GRID=160;
 /** Calibrate a neutral frontal plane from the decoded head vertices. A nose-band
@@ -118,10 +119,16 @@ export function calibrateHqFaceProjection(positions:ArrayLike<number>,head:Uint8
   const local=(x:number,y:number,z:number)=>[(x-cx)*c-(z-cz)*fit.front*s,y,(x-cx)*s+(z-cz)*fit.front*c];
   const rotated=vertices.map(p=>local(p[0],p[1],p[2]));
   const [left,right]=bounds(rotated,0),[back,front]=bounds(rotated,2);
-  const width=right-left,depth=front-back;
+  // The upper skull supplies a bilateral reference; a lateral protrusion in
+  // the lower head must not move the facial midline or stretch one eye off
+  // the usable face. Run 47797957785 measured a female skull center near
+  // zero but a full-head lateral midpoint of +0.028812 source units.
+  const [skullLeft,skullRight]=bounds(skull.map(p=>local(p[0],p[1],p[2])),0);
+  const center=(skullLeft+skullRight)*.5;
+  const width=skullRight-skullLeft,depth=front-back;
   if([width,height,depth].some(v=>!Number.isFinite(v)||v<1e-6))throw Error("Missing three-dimensional head projection");
-  const center=(left+right)*.5;
-  const report:HqFaceProjectionReport={yawDegrees:yaw,inferredYawDegrees:inferredYaw,center:[cx,center,cz],lateralSpan:width,verticalSpan:height,depthSpan:depth};
+  const report:HqFaceProjectionReport={yawDegrees:yaw,inferredYawDegrees:inferredYaw,center:[cx,center,cz],lateralSpan:width,verticalSpan:height,depthSpan:depth,
+    fullLateralSpan:right-left,fullLateralMidpoint:(left+right)*.5,skullLateralBounds:[skullLeft,skullRight]};
   return {report,project:(x:number,y:number,z:number)=>{
     const p=local(x,y,z);
     return {x:(p[0]-center)/(width*.5),y:(top-p[1])/height,depth:(p[2]-back)/depth};
@@ -173,6 +180,8 @@ export function bakeHqFacePixels(input:HqFaceBakeInput):HqFaceBakeResult{
   const plane=(x:number,y:number,z:number)=>{
     const p=calibration.project(x,y,z);
     const nx=(p.x-fit.shiftX)/fit.width,ny=(p.y-.5-fit.shiftY)/fit.height+.5;
+    // Do not borrow the depth of a neighboring ray for an outlying surface.
+    if(Math.abs(p.x)>1||p.y<0||p.y>1)return {x:nx,y:ny,alpha:0};
     const gx=Math.max(0,Math.min(grid-1,Math.floor((p.x+1)*grid/2))),gy=Math.max(0,Math.min(grid-1,Math.floor(p.y*grid)));
     const visible=frontDepth[gy*grid+gx];
     const edge=Math.hypot(nx/.92,(ny-.52)/.46);
