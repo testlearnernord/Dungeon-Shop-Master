@@ -187,3 +187,184 @@ export function stitchHqAnatomicalNeck(fit:ReturnType<typeof fitHqAnatomicalHead
   return {...fit,positions,indices,colors,neckBlend,blink:morphs[0],smile:morphs[1],open:morphs[2],seamPairs,
     bridgeTriangles:(indices.length-firstBridge)/3,headRingVertices:head.length,maxBridgeEdge,maxCollarShift};
 }
+
+
+type StitchedHead=ReturnType<typeof stitchHqAnatomicalNeck>;
+const smooth01=(x:number)=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);};
+const cross3=(a:V3,b:V3):V3=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const sub3=(a:V3,b:V3):V3=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const dot3=(a:V3,b:V3)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const triangleNormal=(p:ArrayLike<number>,a:number,b:number,c:number)=>cross3(sub3(point(p,b),point(p,a)),sub3(point(p,c),point(p,a)));
+/** Intersect the actual retained triangles with a horizontal plane, then
+ * sample the nearest positive ray intersection. No bounds-box ellipse or
+ * arbitrary neck radius. Separate disconnected arm surfaces cannot win
+ * over the nearer continuous neck cross section. */
+export function sampleHqNeckSection(p:ArrayLike<number>,indices:ArrayLike<number>,y:number,center:readonly [number,number],count=48){
+  const segments:[number,number,number,number][]=[];
+  for(let i=0;i<indices.length;i+=3){
+    const tri=[point(p,indices[i]),point(p,indices[i+1]),point(p,indices[i+2])],hits:number[][]=[];
+    for(let k=0;k<3;k++){
+      const a=tri[k],b=tri[(k+1)%3];
+      if((a[1]<y)===(b[1]<y))continue;
+      const t=(y-a[1])/(b[1]-a[1]);
+      hits.push([lerp(a[0],b[0],t)-center[0],lerp(a[2],b[2],t)-center[1]]);
+    }
+    if(hits.length===2)segments.push([hits[0][0],hits[0][1],hits[1][0],hits[1][1]]);
+  }
+  return Array.from({length:count},(_,i)=>{
+    const angle=i*2*Math.PI/count,dx=Math.cos(angle),dz=Math.sin(angle);
+    let radius=Infinity;
+    for(const [x,z,bx,bz] of segments){
+      const vx=bx-x,vz=bz-z,den=dx*vz-dz*vx;
+      if(Math.abs(den)<1e-12)continue;
+      const t=(x*vz-z*vx)/den,u=(x*dz-z*dx)/den;
+      if(t>1e-5&&u>=-1e-7&&u<=1+1e-7)radius=Math.min(radius,t);
+    }
+    return radius;
+  });
+}
+/** Monotone cubic transition: preserve endpoint contour and bounded
+ * longitudinal slopes instead of introducing a new collar bulge. */
+export function hqNeckProfile(a:number,b:number,da:number,db:number,t:number,span:number){
+  const secant=(b-a)/span;
+  const slope=(d:number)=>secant===0||d*secant<=0?0:Math.sign(secant)*Math.min(Math.abs(d),1.5*Math.abs(secant));
+  const m0=slope(da)*span,m1=slope(db)*span,t2=t*t,t3=t2*t;
+  return (2*t3-3*t2+1)*a+(t3-2*t2+t)*m0+(-2*t3+3*t2)*b+(t3-t2)*m1;
+}
+function sectionRadius(section:readonly number[],angle:number){
+  const f=((angle/(2*Math.PI)%1+1)%1)*section.length,i=Math.floor(f),a=section[i],b=section[(i+1)%section.length];
+  return Number.isFinite(a)&&Number.isFinite(b)?lerp(a,b,f-i):NaN;
+}
+export interface HqNeckFairingReport{
+  readonly validDirections:number;readonly bodyVertices:number;readonly headVertices:number;
+  readonly maxDisplacement:number;readonly minAreaRatio:number;readonly minNormalDot:number;
+  readonly strength:number;readonly profileBefore:number;readonly profileAfter:number;
+}
+/** Lab-only bilateral radial fairing of the already closed neck. Keep Y,
+ * joints, facial/eye/dental geometry and outer shoulder positions intact.
+ * Derive a continuous target from actual lower-body and upper-head slices;
+ * taper at both ends, and reject triangle collapse or reversal. The welded
+ * seam is explicitly copied to both surfaces after the same deformation. */
+export function fairHqAnatomicalNeck(fit:StitchedHead,body:HqNeckBody){
+  const bp=body.positions.slice(),hp=fit.positions.slice(),cut=body.cut;
+  const center:[number,number]=[fit.frame.neckCenter[0],fit.frame.neckCenter[2]];
+  const lower=cut-.028,upper=cut+.027,span=upper-lower;
+  const lowerOuter=sampleHqNeckSection(bp,body.indices,lower-.009,center),
+    lo=sampleHqNeckSection(bp,body.indices,lower,center),
+    hi=sampleHqNeckSection(hp,fit.indices,upper,center),
+    upperOuter=sampleHqNeckSection(hp,fit.indices,upper+.009,center);
+  const valid=lo.map((a,i)=>[a,hi[i],lowerOuter[i],upperOuter[i]].every(n=>Number.isFinite(n)&&n>.003&&n<.16));
+  const validDirections=valid.filter(Boolean).length;
+  const target=(angle:number,y:number)=>{
+    const f=((angle/(2*Math.PI)%1+1)%1)*lo.length,i=Math.floor(f);
+    if(!valid[i]||!valid[(i+1)%lo.length])return NaN;
+    const a=sectionRadius(lo,angle),b=sectionRadius(hi,angle);
+    const da=(a-sectionRadius(lowerOuter,angle))/.009,db=(sectionRadius(upperOuter,angle)-b)/.009;
+    return hqNeckProfile(a,b,da,db,(y-lower)/span,span);
+  };
+  const makeOffsets=(p:number[],indices:number[],head:boolean)=>{
+    const out=new Float64Array(p.length),active=new Set(indices);
+    const maxRadius=Math.max(...fit.frame.neckRadius)*1.8;
+    for(const i of active){
+      const [x,y,z]=point(p,i);if(y<=lower||y>=upper)continue;
+      // Do not move expressive face vertices (including chin/lip motion).
+      if(head&&[fit.blink,fit.smile,fit.open].some(m=>distance(point(m,i),point(p,i))>.00005))continue;
+      const dx=x-center[0],dz=z-center[1],radius=Math.hypot(dx,dz);
+      if(radius<1e-5||radius>maxRadius)continue;
+      const desired=target(Math.atan2(dz,dx),y);
+      if(!Number.isFinite(desired))continue;
+      // A detached surface or outer shoulder is not part of this neck.
+      const difference=desired-radius;
+      const locality=1-smooth01((Math.abs(difference)-.012)/.023);
+      const taper=smooth01((y-lower)/.012)*smooth01((upper-y)/.012);
+      const delta=Math.max(-.012,Math.min(.012,difference))*.86*taper*locality;
+      out[i*3]=dx/radius*delta;out[i*3+2]=dz/radius*delta;
+    }
+    return out;
+  };
+  const bo=makeOffsets(bp,body.indices,false),ho=makeOffsets(hp,fit.indices,true);
+  for(const pair of fit.seamPairs)for(let k=0;k<3;k++)ho[pair.head*3+k]=bo[pair.body*3+k];
+  const apply=(p:number[],o:Float64Array,strength:number)=>p.map((n,i)=>n+o[i]*strength);
+  const quality=(before:number[],after:number[],indices:number[],offset:Float64Array)=>{
+    let minAreaRatio=1,minNormalDot=1;
+    for(let i=0;i<indices.length;i+=3){
+      const a=indices[i],b=indices[i+1],c=indices[i+2];
+      if(![a,b,c].some(v=>offset[v*3]||offset[v*3+2]))continue;
+      const n=triangleNormal(before,a,b,c),m=triangleNormal(after,a,b,c),l=Math.hypot(...n),q=Math.hypot(...m);
+      if(l<1e-11)continue;
+      minAreaRatio=Math.min(minAreaRatio,q/l);
+      minNormalDot=Math.min(minNormalDot,dot3(n,m)/Math.max(1e-20,l*q));
+    }
+    return {minAreaRatio,minNormalDot};
+  };
+  const roughness=(b:number[],h:number[])=>{
+    // Measure the actual radial slope discontinuity across the weld.
+    const a=sampleHqNeckSection(b,body.indices,cut-.004,center),
+      c=sampleHqNeckSection(h,fit.indices,cut+.0001,center),
+      d=sampleHqNeckSection(h,fit.indices,cut+.004,center);
+    let total=0,n=0;
+    for(let i=0;i<a.length;i++)if([a[i],c[i],d[i]].every(Number.isFinite)){
+      total+=Math.abs((c[i]-a[i])/.0041-(d[i]-c[i])/.0039);n++;
+    }
+    return n?total/n:0;
+  };
+  const profileBefore=roughness(bp,hp);
+  let strength=0,bodyPositions=bp,positions=hp,minAreaRatio=1,minNormalDot=1,profileAfter=profileBefore;
+  // Choose the strongest safe deformation, not a pass that worsens the
+  // measured seam slope. Preserve the previous candidate if none qualifies.
+  for(const factor of [1,.75,.5,.25,.125]){
+    const b=apply(bp,bo,factor),h=apply(hp,ho,factor),bq=quality(bp,b,body.indices,bo),hq=quality(hp,h,fit.indices,ho);
+    const area=Math.min(bq.minAreaRatio,hq.minAreaRatio),dot=Math.min(bq.minNormalDot,hq.minNormalDot);
+    if(area<.15||dot<.15)continue;
+    const profile=roughness(b,h);
+    if(profile>profileBefore+1e-8)continue;
+    strength=factor;bodyPositions=b;positions=h;minAreaRatio=area;minNormalDot=dot;profileAfter=profile;break;
+  }
+  let bodyVertices=0,headVertices=0,maxDisplacement=0;
+  const countChanges=(before:number[],after:number[])=>{
+    let n=0;
+    for(let i=0;i<before.length/3;i++){const d=distance(point(before,i),point(after,i));if(d>1e-8)n++;maxDisplacement=Math.max(maxDisplacement,d);}
+    return n;
+  };
+  bodyVertices=countChanges(bp,bodyPositions);headVertices=countChanges(hp,positions);
+  const morph=(p:number[])=>p.map((n,i)=>n+positions[i]-hp[i]);
+  const blink=morph(fit.blink),smile=morph(fit.smile),open=morph(fit.open);
+  // One shared seam point, not two almost-equal evaluations.
+  for(const pair of fit.seamPairs)for(let k=0;k<3;k++){
+    const v=bodyPositions[pair.body*3+k];
+    positions[pair.head*3+k]=v;blink[pair.head*3+k]=v;smile[pair.head*3+k]=v;open[pair.head*3+k]=v;
+  }
+  // Update local body normals from retained triangles. Match the source
+  // orientation; merge both incident surfaces at the shared boundary.
+  const accum=new Float64Array(bp.length),headAccum=new Float64Array(hp.length),affected=new Set<number>();
+  const accumulate=(p:number[],ind:number[],out:Float64Array,originalNormals?:number[])=>{
+    for(let i=0;i<ind.length;i+=3){
+      const a=ind[i],b=ind[i+1],c=ind[i+2];let n=triangleNormal(p,a,b,c);
+      if(originalNormals){
+        const reference:V3=[0,0,0];
+        for(const v of [a,b,c])for(let k=0;k<3;k++)reference[k]+=originalNormals[v*3+k];
+        if(dot3(n,reference)<0)n=n.map(v=>-v) as V3;
+        if([a,b,c].some(v=>distance(point(bp,v),point(p,v))>1e-8))for(const v of [a,b,c])affected.add(v);
+      }
+      for(const v of [a,b,c])for(let k=0;k<3;k++)out[v*3+k]+=n[k];
+    }
+  };
+  accumulate(bodyPositions,body.indices,accum,body.normals);accumulate(positions,fit.indices,headAccum);
+  const normals=body.normals.slice();
+  for(const i of affected){
+    const n=point(accum,i);if(Math.hypot(...n)>1e-12)normals.splice(i*3,3,...unit(n));
+  }
+  for(const pair of fit.seamPairs){
+    const a=unit(point(accum,pair.body)),b=unit(point(headAccum,pair.head));
+    const n:V3=[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+    if(Math.hypot(...n)>1e-8)normals.splice(pair.body*3,3,...unit(n));
+  }
+  // The head attachment uses the corrected ring weights/positions/normals;
+  // the source mesh and its unused original head vertices stay untouched.
+  body.positions=bodyPositions;body.normals=normals;
+  let maxBridgeEdge=0;
+  for(let i=fit.indices.length-fit.bridgeTriangles*3;i<fit.indices.length;i+=3)for(let k=0;k<3;k++)
+    maxBridgeEdge=Math.max(maxBridgeEdge,distance(point(positions,fit.indices[i+k]),point(positions,fit.indices[i+(k+1)%3])));
+  const fairing:HqNeckFairingReport={validDirections,bodyVertices,headVertices,maxDisplacement,minAreaRatio,minNormalDot,strength,profileBefore,profileAfter};
+  return {...fit,positions,blink,smile,open,maxBridgeEdge,fairing};
+}
