@@ -74,7 +74,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       <button id="face-bake" disabled>Bake identity</button> <button id="face-original" disabled>Restore original</button>
       <pre id="face-info" aria-live="polite">Select a candidate.</pre>
     </section>
-    <section class="view"><div><button data-view="front">Front</button> <button data-view="side">Side</button> <button data-view="back">Back</button> <button data-view="body">Full body</button> <button data-view="head">Head</button></div>
+    <section class="view"><div><button data-view="front">Front</button> <button data-view="side">Side</button> <button data-view="back">Back</button> <button data-view="oblique">Rear 3/4</button> <button data-view="top">Top</button> <button data-view="body">Full body</button> <button data-view="head">Head</button></div>
       <div role="status" id="appearance-status">Loading HQ library…</div><canvas id="appearance-3d"></canvas><p>Drag to orbit · scroll to zoom · click source mesh to inspect a point</p>
       <div id="anatomical-controls" hidden>
       <label><input id="anatomical-auto-blink" type="checkbox" checked> Automatic blinking and gaze</label>
@@ -139,7 +139,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     front:Number(get<HTMLSelectElement>("face-front").value)===1?1:-1,
     yaw:Number(get<HTMLInputElement>("face-yaw").value),
   });
-  let portrait=LEGACY_PORTRAIT_COUNT,request:HqHeroPresentation|null=null,actor:HqHeroActor|null=null,sequence=0,closed=false,head=true,viewAlpha=Math.PI/2;
+  let portrait=LEGACY_PORTRAIT_COUNT,request:HqHeroPresentation|null=null,actor:HqHeroActor|null=null,sequence=0,closed=false,head=true,viewAlpha=Math.PI/2,viewBeta=Math.PI/2;
   const setStatus=(state:string,message:string)=>{root.dataset.status=state;status.textContent=message;};
   // Diagnostics reflect actual current mesh data, not just the requested profile.
   const snapshotIdentity=()=>{
@@ -218,7 +218,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     const half=Math.min(camera.fov*.5,Math.atan(Math.tan(camera.fov*.5)*aspect));
     camera.setTarget(low.add(high).scale(.5));
     // setTarget can recompute orbit angles and radius; set all three afterwards.
-    camera.alpha=viewAlpha;camera.beta=Math.PI/2;
+    camera.alpha=viewAlpha;camera.beta=viewBeta;
     const radius=Math.max(.2,extent/Math.sin(half)*(head?1.13:1.06));
     camera.upperRadiusLimit=Math.max(5,radius*2);camera.radius=radius;
     camera.inertialAlphaOffset=0;camera.inertialBetaOffset=0;camera.inertialRadiusOffset=0;
@@ -282,7 +282,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   const equip=()=>{if(request?.state.status==="ready")request.setEquipment(role.value as AdventurerRole,{weapon:null,armor:armor.value||null});};
   role.onchange=equip;armor.onchange=equip;action.onchange=pose;progress.oninput=pose;
   for(const button of root.querySelectorAll<HTMLButtonElement>("[data-view]"))button.onclick=()=>{
-    switch(button.dataset.view){case "front":viewAlpha=Math.PI/2;break;case "side":viewAlpha=0;break;case "back":viewAlpha=-Math.PI/2;break;case "body":head=false;break;case "head":head=true;break;}
+    switch(button.dataset.view){case "front":viewAlpha=Math.PI/2;viewBeta=Math.PI/2;break;case "side":viewAlpha=0;viewBeta=Math.PI/2;break;case "back":viewAlpha=-Math.PI/2;viewBeta=Math.PI/2;break;case "oblique":viewAlpha=-Math.PI/4;viewBeta=Math.PI*.34;head=true;break;case "top":viewAlpha=-Math.PI/2;viewBeta=Math.PI*.12;head=true;break;case "body":head=false;break;case "head":head=true;break;}
     frame();scene.render();
   };
   canvas.addEventListener("click",()=>{
@@ -308,7 +308,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       if(closed||serial!==faceSerial||current!==actor)return;
       anatomy=createHqAnatomicalPreview(current,asset,oral);anatomyStarted=performance.now();
       appearanceLight.intensity=.72;appearanceFill.intensity=.35;anatomyKey.setEnabled(true);
-      smile.value="0";mouth.value="0";blink.value="0";gaze.value="auto";head=true;viewAlpha=Math.PI/2;
+      smile.value="0";mouth.value="0";blink.value="0";gaze.value="auto";head=true;viewAlpha=Math.PI/2;viewBeta=Math.PI/2;
       expression();frame();scene.render();await scene.whenReadyAsync();
       if(closed||serial!==faceSerial||current!==actor||!anatomy)return;
       scene.render();snapshotAnatomy();snapshotIdentity();
@@ -348,7 +348,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
         {harmonizeSkin:skinCheck.checked,profile:modulesCheck.checked?hqIdentityProfile(portrait)??undefined:undefined,neutralMap});
       if(!patch)return;
       if(closed||current!==actor||serial!==faceSerial){patch.dispose();return;}
-      facePatch=patch;head=true;viewAlpha=Math.PI/2;frame();scene.render();
+      facePatch=patch;head=true;viewAlpha=Math.PI/2;viewBeta=Math.PI/2;frame();scene.render();
       await scene.whenReadyAsync();if(closed||current!==actor||serial!==faceSerial)return;
       scene.render();snapshotIdentity();root.dataset.faceState="ready";status.textContent="Identity candidate ready · experimental preview";
       faceInfo.textContent=ref.label+" · provisional identity\n"+JSON.stringify(patch.report,null,2);
