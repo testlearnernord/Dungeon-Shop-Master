@@ -116,7 +116,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     root.dataset.identityMeshes=String(modules.length);
     root.dataset.identityFit="[]";
     if(!actor||!p||!modules.length)return;
-    const worldBounds=(mesh:typeof actor.mesh,headOnly=false)=>{
+    const worldBounds=(mesh:HqHeroActor["mesh"],headOnly=false)=>{
       const data=mesh.getPositionData(true,false);
       if(!data)throw Error("Missing posed identity module geometry");
       const matrix=mesh.computeWorldMatrix(true);
