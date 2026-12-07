@@ -160,13 +160,14 @@ try{
     const snapshot=async()=>JSON.parse(await lab.getAttribute("data-anatomical-snapshot"));
     const check=async()=>{
       const s=await snapshot();
-      if(!s||s.modules!==3||!s.skinShared||!Number.isFinite(s.headDistance)||s.headDistance>.65||
+      if(!s||s.modules!==6||!s.skinShared||!Number.isFinite(s.headDistance)||s.headDistance>.65||
         s.eyeDistances.length!==2||s.eyeDistances.some(n=>!Number.isFinite(n)||n>.65)||
-        s.bodyTriangles!==original-report.removedTriangles)throw Error("Invalid anatomical attachment "+JSON.stringify(s));
+        s.bodyTriangles!==original-report.removedTriangles||!Number.isFinite(s.posedSeamGap)||s.posedSeamGap>.00002)throw Error("Invalid anatomical attachment or animated seam "+JSON.stringify(s));
       return s;
     };
     if(report.headVertices<3000||report.headTriangles<6000||report.eyeMeshes!==2||report.morphTargets!==3||
-      report.originalTriangles!==original||report.removedTriangles<=0)throw Error("Invalid anatomical inventory "+raw);
+      report.originalTriangles!==original||report.removedTriangles<=0||report.seamVertices<8||report.bridgeTriangles<=report.seamVertices||
+      report.oralMeshes!==3||report.jawTravel<=.001||report.outwardScalpNormal<.35)throw Error("Invalid anatomical inventory or outward normals "+raw);
     await lab.locator("#anatomical-auto-blink").uncheck();
     const neutral=await check();
     await captureVisible(join(faceEvidence,body+"-anatomical-neutral.png"));
@@ -177,8 +178,10 @@ try{
     await captureVisible(join(faceEvidence,body+"-anatomical-blink.png"));
     await setRange("anatomical-blink",0);await setRange("anatomical-smile",.65);await setRange("anatomical-open",.4);
     const expression=await check();
-    if(expression.influences[1]<.6||expression.influences[2]<.35||expression.morphDisplacement<.0005)throw Error("Mouth expression did not deform actual head: "+JSON.stringify(expression));
+    if(expression.influences[1]<.6||expression.influences[2]<.35||expression.morphDisplacement<.0005||expression.jawDisplacement<.0005)throw Error("Mouth expression did not deform actual head and lower teeth: "+JSON.stringify(expression));
     await captureVisible(join(faceEvidence,body+"-anatomical-expression.png"));
+    await setRange("anatomical-open",1);await check();await captureVisible(join(faceEvidence,body+"-anatomical-open-full.png"));
+    await setRange("anatomical-open",0);await setRange("anatomical-smile",0);
     await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,body+"-anatomical-side.png"));
     await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,body+"-anatomical-back.png"));
     await lab.locator("[data-view=front]").click();

@@ -53,7 +53,7 @@ export function hqAnatomicalBodyIndices(body:HqHeroBody,positions:ArrayLike<numb
 /** Authored head data remains in its source coordinates. Fit from upper skull
  * extents, preserve the actual face topology and align the lower collar with
  * the existing neck. No dependency on an additional skeleton or animation set. */
-export function fitHqAnatomicalHead(asset:HqAnatomicalAsset,source:ArrayLike<number>){
+export function fitHqAnatomicalHead(asset:HqAnatomicalAsset,source:ArrayLike<number>,oral?:HqOralAsset){
   const f=hqIdentityHeadFrame(asset.body,source),p=asset.positions;
   const full=bounds(p),h=full.max[1]-full.min[1],top=full.max[1],low=full.min[1];
   const skull=bounds(p,i=>p[i+1]>=low+h*.67&&p[i+1]<=low+h*.91);
@@ -73,6 +73,7 @@ export function fitHqAnatomicalHead(asset:HqAnatomicalAsset,source:ArrayLike<num
   const eyes=asset.eyes.map(e=>({center:map(e.center),radii:[e.radius*sx,e.radius*sy,e.radius*sz] as V3}));
   const eyeY=(asset.eyes[0].center[1]+asset.eyes[1].center[1])/2;
   const eyeZ=(asset.eyes[0].center[2]+asset.eyes[1].center[2])/2;
+  const cavityBounds=oral?{upper:bounds(oral.parts.upper.positions),lower:bounds(oral.parts.lower.positions)}:null;
   for(let i=0;i<p.length;i+=3){
     const v:V3=[p[i],p[i+1],p[i+2]],q=map(v),t=smooth(0,.15,(v[1]-low)/h);
     fitted.push((nx+(v[0]-lx)*rx/lrX)*(1-t)+q[0]*t,q[1],(nz+(v[2]-lz)*rz/lrZ)*(1-t)+q[2]*t);
@@ -80,11 +81,15 @@ export function fitHqAnatomicalHead(asset:HqAnatomicalAsset,source:ArrayLike<num
     // Modest local lip pigment follows real mouth geometry. Eyes, nose and
     // expression are geometry, not painted substitutes for missing anatomy.
     const lip=Math.exp(-(((v[1]-(eyeY-h*.23))/(h*.035))**2)-((v[0]/.31)**4))*smooth(eyeZ,eyeZ+.24,v[2]);
-    colors.push(1-lip*.08,1-lip*.31,1-lip*.27,1);
+    // The existing anatomical mesh includes the internal oral surface.
+    // Pigment it behind the real teeth landmarks, not a circle on the lips.
+    const cavity=cavityBounds?oralCavity(cavityBounds,v):0;
+    const cheek=Math.exp(-(((Math.abs(v[0])-.39)/.17)**2)-(((v[1]-eyeY+h*.095)/(h*.12))**2))*smooth(eyeZ-.15,eyeZ+.15,v[2]);
+    colors.push((1-lip*.06-cheek*.025)*(1-cavity*.86),(1-lip*.27-cheek*.085)*(1-cavity*.95),(1-lip*.23-cheek*.065)*(1-cavity*.93),1);
   }
   const morph=(delta:number[])=>fitted.map((v,i)=>v+delta[i]*[sx,sy,sz][i%3]*neckBlend[Math.floor(i/3)]);
   return {positions:fitted,indices:asset.indices.slice(),colors,neckBlend,eyes,blink:morph(asset.blink),smile:morph(asset.smile),open:morph(asset.open),
-    frame:{bottom,top:f.top,scale:[sx,sy,sz],neckCenter:[nx,bottom,nz],neckRadius:[rx,rz]}};
+    frame:{bottom,top:f.top,scale:[sx,sy,sz],neckCenter:[nx,bottom,nz],neckRadius:[rx,rz]},mapSource:map};
 }
 /** Separate eyeball surface with iris/pupil at the audited forward pole.
  * Vertex pigment is continuous on a tessellated 3D sphere, not face paint. */
@@ -108,4 +113,66 @@ export function hqAnatomicalExpression(time:number,smile:number,open:number,auto
   const phase=((time%4.7)+4.7)%4.7;
   const blink=auto?Math.max(0,1-Math.abs(phase-4.1)/.115):0;
   return {blink,smile:clamp(smile),open:clamp(open)};
+}
+
+export type HqOralPart="upper"|"lower"|"tongue";
+interface OralMesh{readonly positions:number[];readonly indices:number[];}
+export interface HqOralAsset{readonly version:1;readonly portrait:HqAnatomicalPortrait;readonly source:HqAnatomicalAsset["source"];readonly parts:Readonly<Record<HqOralPart,OralMesh>>;}
+export const HQ_ORAL_PARTS=["upper","lower","tongue"] as const;
+export function parseHqOralAsset(value:unknown,head:HqAnatomicalAsset):HqOralAsset{
+  const a=value as Partial<HqOralAsset>|null;
+  if(!a||a.version!==1||a.portrait!==head.portrait||a.source?.meshBlob!==head.source.meshBlob||
+     a.source?.license!=="CC0-1.0"||!a.parts)throw Error("Invalid oral asset provenance");
+  for(const name of HQ_ORAL_PARTS){
+    const p=a.parts[name];
+    if(!p||!Array.isArray(p.positions)||p.positions.length<100||p.positions.length>3000||p.positions.length%3||
+      !p.positions.every(finite)||!Array.isArray(p.indices)||p.indices.length<100||p.indices.length>10000||p.indices.length%3||
+      !p.indices.every(i=>Number.isInteger(i)&&i>=0&&i<p.positions.length/3))throw Error("Invalid oral mesh "+name);
+  }
+  return a as HqOralAsset;
+}
+function oralCavity(oral:{upper:ReturnType<typeof bounds>;lower:ReturnType<typeof bounds>},v:V3){
+  const u=oral.upper,l=oral.lower;
+  const mid=(u.min[1]+l.max[1])*.5;
+  const half=Math.max(.10,(u.max[1]-l.min[1])*.5);
+  const front=Math.max(u.max[2],l.max[2]);
+  return (1-smooth(.22,.38,Math.abs(v[0])))*(1-smooth(half*.78,half*1.35,Math.abs(v[1]-mid)))*
+    smooth(front-.75,front-.45,v[2])*(1-smooth(front-.04,front+.075,v[2]));
+}
+/** Fit the actual upstream oral helper geometry. Lower teeth and tongue
+ * follow a bounded jaw displacement measured from the authored open morph.
+ * This is a first expression-compatible dental fit, not a complete jaw rig. */
+export function fitHqOralParts(head:HqAnatomicalAsset,oral:HqOralAsset,fit:ReturnType<typeof fitHqAnatomicalHead>){
+  const upper=bounds(oral.parts.upper.positions),lower=bounds(oral.parts.lower.positions);
+  const candidates:number[]=[];
+  for(let i=0;i<head.positions.length;i+=3){
+    const [x,y,z]=head.positions.slice(i,i+3);
+    if(Math.abs(x)<.14&&y>=lower.min[1]-.08&&y<=upper.min[1]+.10&&z>=upper.max[2]-.10&&head.open[i+1]<-.1)candidates.push(i);
+  }
+  candidates.sort((a,b)=>head.open[a+1]-head.open[b+1]);
+  if(!candidates.length)throw Error("Missing authored lower lip movement");
+  const sample=candidates.slice(0,12),dy=sample.reduce((s,i)=>s+head.open[i+1],0)/sample.length,
+    dz=sample.reduce((s,i)=>s+head.open[i+2],0)/sample.length;
+  const parts=HQ_ORAL_PARTS.map(name=>{
+    const mesh=oral.parts[name],positions:number[]=[],open:number[]=[],colors:number[]=[];
+    for(let i=0;i<mesh.positions.length;i+=3){
+      const p:V3=[mesh.positions[i],mesh.positions[i+1],mesh.positions[i+2]],q=fit.mapSource(p);
+      const factor=name==="upper"?0:name==="lower"?.85:.58;
+      const moved=fit.mapSource([p[0],p[1]+dy*factor,p[2]+dz*factor]);
+      positions.push(...q);open.push(...moved);colors.push(1,1,1,1);
+    }
+    return {name,positions,indices:mesh.indices.slice(),colors,open};
+  });
+  return {parts,jawTravel:Math.hypot(dy*fit.frame.scale[1],dz*fit.frame.scale[2])};
+}
+/** Rotate the iris-bearing vertices about the actual eye center, in normalized
+ * ellipsoid coordinates so the eyelid/eyeball fit does not change with gaze. */
+export function hqEyeGazePositions(positions:readonly number[],center:V3,radii:V3,yaw:number){
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  return positions.map((v,i)=>{
+    const k=i%3,start=i-k;
+    if(k===1)return v;
+    const x=(positions[start]-center[0])/radii[0],z=(positions[start+2]-center[2])/radii[2];
+    return k===0?center[0]+(x*c+z*s)*radii[0]:center[2]+(z*c-x*s)*radii[2];
+  });
 }
