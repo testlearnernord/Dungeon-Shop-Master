@@ -79,6 +79,8 @@ try{
   await page.waitForFunction(()=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")==="female"&&e?.getAttribute("data-portrait")==="26";},{},{timeout:90000});
   if(await lab.locator("[data-face-candidate='true']").count()!==8)throw Error("Face candidate inventory incomplete");
   const bakeFace=async(body,portrait)=>{
+    const originalShape=await lab.getAttribute("data-identity-shape");
+    if(!originalShape||await lab.getAttribute("data-identity-meshes")!=="0")throw Error("Unrestored identity before bake");
     await lab.locator("#face-bake").click();
     await page.waitForFunction(()=>["ready","failed"].includes(document.querySelector("#hq-appearance-lab")?.getAttribute("data-face-state")),{},{timeout:90000});
     const info=await lab.locator("#face-info").textContent();
@@ -87,9 +89,30 @@ try{
     if(report.changedPixels<=0||report.protectedPixels<=0||report.changedPixels>report.candidatePixels)throw Error("Invalid face report "+info);
     const coverage=await captureVisible(join(faceEvidence,body+"-face-"+portrait+".png"));
     if(!report.projection||!Array.isArray(report.featurePixels)||report.featurePixels.length!==3)throw Error("Missing projection evidence");
-    faceReports.push({body,portrait,...report,coverage});
+    const identity=report.identity,expectedBeard=portrait===29;
+    if(!identity||identity.hairVertices<100||identity.shapeVertices<=0||
+      !Number.isFinite(identity.shapeMaxDisplacement)||identity.shapeMaxDisplacement<=0||identity.shapeMaxDisplacement>.02||
+      (expectedBeard?identity.beardVertices<100:identity.beardVertices!==0))throw Error("Invalid identity module report "+info);
+    if(!report.sourceSkin||report.skinPixels<=0||report.skinBodyPixels<=0)throw Error("No coherent head/body skin coverage: "+info);
+    if(await lab.getAttribute("data-identity-shape")===originalShape||
+       await lab.getAttribute("data-identity-meshes")!==String(expectedBeard?2:1))throw Error("Identity geometry not active");
+    const checkFit=async()=>{
+      const fit=JSON.parse(await lab.getAttribute("data-identity-fit")??"[]");
+      if(fit.length!==(expectedBeard?2:1)||fit.some(p=>!Number.isFinite(p.centerDistance)||!Number.isFinite(p.sizeRatio)||p.centerDistance>.75||p.sizeRatio<.12||p.sizeRatio>1.8))throw Error("Detached or invalid skinned identity geometry: "+JSON.stringify(fit));
+      return fit;
+    };
+    const fit=await checkFit();
+    faceReports.push({body,portrait,...report,coverage,fit});
+    if([26,29,37,45].includes(portrait)){
+      await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,body+"-identity-"+portrait+"-side.png"));
+      await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,body+"-identity-"+portrait+"-back.png"));
+      await lab.locator("[data-view=front]").click();
+      await lab.locator("#appearance-action").selectOption("hero.walk");await checkFit();
+      await lab.locator("#appearance-action").selectOption("hero.idle");await checkFit();
+    }
     await lab.locator("#face-original").click();
-    if(await lab.getAttribute("data-face-state")!=="original")throw Error("Source albedo restoration failed");
+    if(await lab.getAttribute("data-face-state")!=="original"||await lab.getAttribute("data-identity-shape")!==originalShape||
+      await lab.getAttribute("data-identity-meshes")!=="0")throw Error("Original appearance restoration failed");
   };
   // Review every candidate using the currently canonical Lab body assignment.
   // Portrait 33 is deliberately exercised on the default female rig: do not
@@ -107,10 +130,24 @@ try{
       await lab.locator("[data-view=front]").click();await captureVisible();
     }
   }
+  // A local transparent map exercises the neutral-art path without shipping
+  // fabricated authored assets or bypassing the default face coverage checks.
+  const neutralPng=await page.evaluate(()=>{
+    const c=document.createElement("canvas");c.width=32;c.height=32;
+    const ctx=c.getContext("2d");ctx.fillStyle="rgba(170,110,80,0.12)";ctx.fillRect(8,8,16,16);
+    return c.toDataURL("image/png").split(",")[1];
+  });
+  await lab.locator("#identity-map").setInputFiles({name:"neutral-review.png",mimeType:"image/png",buffer:Buffer.from(neutralPng,"base64")});
+  await page.waitForFunction(()=>document.querySelector("#identity-map-status")?.textContent?.startsWith("Neutral art ready"),{},{timeout:20000});
+  await lab.locator("#face-bake").click();
+  await page.waitForFunction(()=>["ready","failed"].includes(document.querySelector("#hq-appearance-lab")?.getAttribute("data-face-state")),{},{timeout:90000});
+  const imported=await lab.locator("#face-info").textContent();
+  if(await lab.getAttribute("data-face-state")!=="ready"||!JSON.parse(imported.slice(imported.indexOf("{"))).neutralMapUsed)throw Error("Neutral face art preview failed: "+imported);
+  await lab.locator("#face-original").click();
   await lab.locator("[data-portrait='32']").click();
   await page.waitForFunction(()=>document.querySelector("#hq-appearance-lab")?.getAttribute("data-status")==="ready",{},{timeout:90000});
   if(!await lab.locator("#face-bake").isDisabled())throw Error("Occluded portrait offered a face bake");
-  writeFileSync(join(faceEvidence,"report.json"),JSON.stringify({scope:"Experimental face bake, not artistic approval",faces:faceReports},null,2));
+  writeFileSync(join(faceEvidence,"report.json"),JSON.stringify({scope:"Experimental identity modules and neutral map input, not artistic approval",faces:faceReports,neutralImport:true},null,2));
   console.log("Verified protected HQ face previews: "+JSON.stringify(faceReports));
   const missing=faceReports.filter(r=>r.featurePixels.some(n=>!Number.isFinite(n)||n<=0));
   if(missing.length)throw Error("Missing geometric eye/mouth coverage: "+JSON.stringify(missing));

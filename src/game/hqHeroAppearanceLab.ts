@@ -11,6 +11,7 @@ import {LEGACY_PORTRAIT_COUNT,PORTRAIT_COUNT,portraitAssetPath,portraitCssFrame}
 import {hqAppearanceForPreview} from "./hqHeroAppearance.ts";
 import {hqFaceReference,type HqFaceFit} from "./hqHeroFaceBake.ts";
 import {createHqFacePreview,type HqFacePreview} from "./hqHeroFacePreview.ts";
+import {hqIdentityProfile,type HqNeutralFaceMap} from "./hqHeroIdentityProfile.ts";
 import {HQ_HERO_ACTIONS,type HqHeroAction} from "./hqHeroActions.ts";
 import {auditHqHeadGeometry,HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
 import type {HqHeroActor,HqHeroBody} from "./hqHeroSceneAssets.ts";
@@ -48,8 +49,12 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       <label>Class<select id="appearance-role"><option value="tank">Tank</option><option value="DPS">DPS</option><option value="healer">Healer</option></select></label>
       <label>Armor<select id="appearance-armor"><option value="">Base clothing</option><option>Leather Vest</option><option>Ghoul Leather Vest</option></select></label>
       <h2>Authored reference</h2><pre id="appearance-metadata"></pre>
-      <h2>Experimental face bake · 8 references</h2>
-      <p>Green underline: face candidate. Neutral interpretation only; fit and color are provisional.</p>
+      <h2>Identity preview · 8 references</h2>
+      <p>Green underline: identity candidate. Hair, skin and shape are provisional. No campaign changes.</p>
+      <label><input id="identity-skin" type="checkbox" checked> Harmonize exposed skin</label>
+      <label><input id="identity-modules" type="checkbox" checked> Hair, beard and head shape</label>
+      <label>Optional neutral frontal face art<input id="identity-map" type="file" accept="image/png,image/webp,image/jpeg"></label>
+      <p id="identity-map-status">No custom art. Using provisional procedural detail.</p>
       <div class="face-fit">
         <label>Horizontal offset<input id="face-x" type="number" min="-.35" max=".35" step=".025" value="0"></label>
         <label>Vertical offset<input id="face-y" type="number" min="-.25" max=".25" step=".025" value="0"></label>
@@ -58,7 +63,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
         <label>Yaw correction (°)<input id="face-yaw" type="number" min="-60" max="60" step="5" value="0"></label>
       </div>
       <label>Source front<select id="face-front"><option value="1">+Z (audited toe direction)</option><option value="-1">-Z (review override)</option></select></label>
-      <button id="face-bake" disabled>Bake candidate</button> <button id="face-original" disabled>Restore original</button>
+      <button id="face-bake" disabled>Bake identity</button> <button id="face-original" disabled>Restore original</button>
       <pre id="face-info" aria-live="polite">Select a candidate.</pre>
     </section>
     <section class="view"><div><button data-view="front">Front</button> <button data-view="side">Side</button> <button data-view="back">Back</button> <button data-view="body">Full body</button> <button data-view="head">Head</button></div>
@@ -78,6 +83,8 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   const texture=get<HTMLButtonElement>("appearance-texture"),albedo=get<HTMLCanvasElement>("appearance-albedo");
   const grid=root.querySelector<HTMLDivElement>(".portrait-grid")!;
   const bake=get<HTMLButtonElement>("face-bake"),restore=get<HTMLButtonElement>("face-original"),faceInfo=get("face-info");
+  const skinCheck=get<HTMLInputElement>("identity-skin"),modulesCheck=get<HTMLInputElement>("identity-modules"),mapInput=get<HTMLInputElement>("identity-map"),mapStatus=get("identity-map-status");
+  let neutralMap:HqNeutralFaceMap|undefined,mapSerial=0;
   let facePatch:HqFacePreview|null=null,faceSerial=0;
   const updateFaceButtons=()=>{
     const ref=hqFaceReference(portrait);
@@ -89,7 +96,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     const ref=hqFaceReference(portrait);
     faceInfo.textContent=ref?ref.label+" · original source albedo":"No face candidate for this reference yet.";
     albedo.hidden=true;albedo.width=1;albedo.height=1;
-    updateFaceButtons();
+    updateFaceButtons();snapshotIdentity();
   };
   const fitValue=():HqFaceFit=>({
     shiftX:Number(get<HTMLInputElement>("face-x").value),shiftY:Number(get<HTMLInputElement>("face-y").value),
@@ -99,6 +106,35 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   });
   let portrait=LEGACY_PORTRAIT_COUNT,request:HqHeroPresentation|null=null,actor:HqHeroActor|null=null,sequence=0,closed=false,head=true,viewAlpha=Math.PI/2;
   const setStatus=(state:string,message:string)=>{root.dataset.status=state;status.textContent=message;};
+  // Diagnostics reflect actual current mesh data, not just the requested profile.
+  const snapshotIdentity=()=>{
+    const p=actor?.mesh.getVerticesData("position");
+    let hash=2166136261;
+    if(p)for(let i=0;i<p.length;i++)hash=Math.imul(hash^Math.round(p[i]*1e6),16777619);
+    root.dataset.identityShape=p?String(hash>>>0):"";
+    const modules=actor?.anchor.getChildMeshes().filter(m=>m.name.startsWith(actor?.name+":identity:")&&m.isEnabled())??[];
+    root.dataset.identityMeshes=String(modules.length);
+    root.dataset.identityFit="[]";
+    if(!actor||!p||!modules.length)return;
+    const worldBounds=(mesh:HqHeroActor["mesh"],headOnly=false)=>{
+      const data=mesh.getPositionData(true,false);
+      if(!data)throw Error("Missing posed identity module geometry");
+      const matrix=mesh.computeWorldMatrix(true);
+      const lo=new Vector3(Infinity,Infinity,Infinity),hi=new Vector3(-Infinity,-Infinity,-Infinity),v=new Vector3(),w=new Vector3();
+      for(let i=0;i<data.length;i+=3){
+        if(headOnly&&p[i+1]<HQ_HEAD_NECK_Y[actor!.body])continue;
+        v.set(data[i],data[i+1],data[i+2]);Vector3.TransformCoordinatesToRef(v,matrix,w);
+        lo.minimizeInPlace(w);hi.maximizeInPlace(w);
+      }
+      return {center:lo.add(hi).scale(.5),extent:hi.subtract(lo).length()};
+    };
+    const headBounds=worldBounds(actor.mesh,true);
+    root.dataset.identityFit=JSON.stringify(modules.map(m=>{
+      const b=worldBounds(m);
+      return {part:m.name.split(":").at(-1),centerDistance:Vector3.Distance(b.center,headBounds.center)/headBounds.extent,
+        sizeRatio:b.extent/headBounds.extent};
+    }));
+  };
   const crop=(element:HTMLElement,index:number)=>{
     const frame=portraitCssFrame(index);
     element.style.backgroundImage="url("+base+portraitAssetPath(index)+")";
@@ -107,7 +143,8 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   const showReference=()=>{
     crop(get("appearance-reference"),portrait);
     const appearance=hqAppearanceForPreview(portrait,bodySelect.value as HqHeroBody);
-    get("appearance-metadata").textContent=JSON.stringify(appearance.reference,null,2);
+    const profile=hqIdentityProfile(portrait);
+    get("appearance-metadata").textContent=JSON.stringify({...appearance.reference,identityProfile:profile},null,2);
     for(const button of grid.querySelectorAll("button"))button.setAttribute("aria-pressed",String(Number(button.dataset.portrait)===portrait));
     root.dataset.portrait=String(portrait);root.dataset.body=bodySelect.value;
   };
@@ -156,6 +193,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     const result=request.pose(action.value as HqHeroAction,Number(progress.value));
     if(result.status!=="selected"){setStatus("failed","Selected pose is not available.");return;}
     status.textContent=result.clip+" · source geometry / experimental appearance";
+    if(root.dataset.faceState==="ready"){scene.render();snapshotIdentity();}
   };
   const inspect=(current:HqHeroActor)=>{
     const mesh=current.mesh;
@@ -174,7 +212,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     get("appearance-audit").textContent=JSON.stringify({geometry,headJointIndices:joints,morphTargets:mesh.morphTargetManager?.numTargets??0,textures:mesh.material?.getActiveTextures().map(t=>({name:t.name,size:t.getSize(),coordinatesIndex:t.coordinatesIndex}))},null,2);
   };
   const rebuild=async()=>{
-    showReference();clearFace();if(!owner||closed)return;
+    showReference();clearFace();mapSerial++;neutralMap=undefined;mapInput.value="";mapStatus.textContent="No custom art. Using provisional procedural detail.";if(!owner||closed)return;
     const id=++sequence;request?.dispose();request=null;actor=null;updateFaceButtons();
     get("appearance-point").textContent="Click visible source mesh.";
     setStatus("loading","Loading selected presentation…");
@@ -192,7 +230,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       await scene.whenReadyAsync();
       if(closed||id!==sequence)return;
       engine.resize();scene.render();frame();scene.render();
-      inspect(actor);updateFaceButtons();setStatus("ready",status.textContent??"Appearance ready");
+      inspect(actor);updateFaceButtons();snapshotIdentity();setStatus("ready",status.textContent??"Appearance ready");
     }catch(error){if(!closed&&id===sequence){request?.dispose();request=null;actor=null;updateFaceButtons();setStatus("failed",String(error));}}
   };
   for(let i=LEGACY_PORTRAIT_COUNT;i<PORTRAIT_COUNT;i++){
@@ -214,19 +252,42 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     if(!hit?.hit||!hit.pickedPoint)return;
     get("appearance-point").textContent=JSON.stringify({world:hit.pickedPoint.asArray(),uv:hit.getTextureCoordinates()?.asArray(),triangle:hit.faceId},null,2);
   });
-  restore.onclick=clearFace;
+  restore.onclick=()=>{clearFace();status.textContent="Original source appearance restored";scene.render();};
+  mapInput.onchange=async()=>{
+    const serial=++mapSerial,file=mapInput.files?.[0];neutralMap=undefined;
+    if(!file){mapStatus.textContent="No custom art. Using provisional procedural detail.";return;}
+    if(file.size>12*1024*1024){mapStatus.textContent="Neutral map exceeds 12 MB";return;}
+    mapStatus.textContent="Decoding neutral face art…";
+    try{
+      const image=await createImageBitmap(file);
+      try{
+        if(serial!==mapSerial||closed)return;
+        if(image.width<2||image.height<2)throw Error("Image is too small");
+        const scale=Math.min(1,1024/Math.max(image.width,image.height));
+        const surface=document.createElement("canvas");
+        surface.width=Math.max(2,Math.round(image.width*scale));surface.height=Math.max(2,Math.round(image.height*scale));
+        const ctx=surface.getContext("2d");if(!ctx)throw Error("Missing image canvas");
+        ctx.drawImage(image,0,0,surface.width,surface.height);
+        neutralMap={pixels:ctx.getImageData(0,0,surface.width,surface.height).data,width:surface.width,height:surface.height};
+        mapStatus.textContent="Neutral art ready · "+surface.width+" × "+surface.height+" · local preview only";
+      }finally{image.close();}
+    }catch(error){if(serial===mapSerial&&!closed)mapStatus.textContent=String(error);}
+  };
   bake.onclick=async()=>{
     const current=actor,ref=hqFaceReference(portrait);
     if(!current||!ref)return;
     clearFace();const serial=faceSerial;
-    root.dataset.faceState="baking";faceInfo.textContent="Baking full-resolution protected face UVs…";status.textContent="Baking face candidate…";updateFaceButtons();
+    root.dataset.faceState="baking";faceInfo.textContent="Baking protected skin, face and identity modules…";status.textContent="Baking identity candidate…";updateFaceButtons();
     try{
-      const patch=await createHqFacePreview(current,ref,fitValue(),()=>!closed&&current===actor&&serial===faceSerial);
+      const patch=await createHqFacePreview(current,ref,fitValue(),()=>!closed&&current===actor&&serial===faceSerial,
+        {harmonizeSkin:skinCheck.checked,profile:modulesCheck.checked?hqIdentityProfile(portrait)??undefined:undefined,neutralMap});
       if(!patch)return;
       if(closed||current!==actor||serial!==faceSerial){patch.dispose();return;}
-      facePatch=patch;root.dataset.faceState="ready";head=true;viewAlpha=Math.PI/2;frame();scene.render();status.textContent="Face candidate ready · experimental preview";
-      faceInfo.textContent=ref.label+" · provisional bake\n"+JSON.stringify(patch.report,null,2);
-    }catch(error){if(!closed&&serial===faceSerial){root.dataset.faceState="failed";faceInfo.textContent=String(error);status.textContent="Face preview failed · see face report";}}
+      facePatch=patch;head=true;viewAlpha=Math.PI/2;frame();scene.render();
+      await scene.whenReadyAsync();if(closed||current!==actor||serial!==faceSerial)return;
+      scene.render();snapshotIdentity();root.dataset.faceState="ready";status.textContent="Identity candidate ready · experimental preview";
+      faceInfo.textContent=ref.label+" · provisional identity\n"+JSON.stringify(patch.report,null,2);
+    }catch(error){if(!closed&&serial===faceSerial){facePatch?.dispose();facePatch=null;root.dataset.faceState="failed";faceInfo.textContent=String(error);status.textContent="Identity preview failed · see report";}}
     finally{if(!closed&&serial===faceSerial)updateFaceButtons();}
   };
   texture.onclick=async()=>{

@@ -189,3 +189,75 @@ test("asymmetric lower-head extensions cannot displace the upper skull face fram
   assert(extended.project(-.014,.92,.035).x<0);
   assert(extended.project(.014,.92,.035).x>0);
 });
+
+import {HQ_IDENTITY_PROFILES,hqIdentityProfile,hqIdentityHeadFrame,shapeHqIdentityHead,buildHqIdentityHair,hqSkinPigment,hqSkinTint,sampleHqNeutralFace} from "../../src/game/hqHeroIdentityProfile.ts";
+test("identity profiles are deterministic, distinct and scoped to the eight supported face candidates",()=>{
+  assert.equal(HQ_IDENTITY_PROFILES.length,8);
+  assert.equal(new Set(HQ_IDENTITY_PROFILES.map(p=>p.hair)).size,8);
+  for(const reference of HQ_FACE_REFERENCES){
+    const p=hqIdentityProfile(reference.portrait);assert(p);
+    assert.equal(hqPortraitReference(reference.portrait)?.visibleBeard,p.beard!=="none");
+    assert(p.shape.every(n=>Math.abs(n)<=.10));
+  }
+  assert.equal(hqIdentityProfile(32),null);
+  assert.equal(hqIdentityProfile(40),null);
+});
+test("coherent skin tint preserves relative pigment differences and rejects cold or neutral colors",()=>{
+  assert(hqSkinPigment(220,175,140));
+  assert(!hqSkinPigment(70,100,150));
+  assert(!hqSkinPigment(180,180,180));
+  assert.deepEqual(hqSkinTint([220,175,140],[220,175,140],[120,76,51]),[120,76,51]);
+  const lighter=hqSkinTint([235,190,155],[220,175,140],[120,76,51]);
+  assert(lighter.every((n,i)=>n>[120,76,51][i]));
+});
+test("neutral art sampler keeps alpha and bilinearly interpolates only normalized image coordinates",()=>{
+  const map={width:2,height:2,pixels:Uint8Array.from([0,0,0,0,200,0,0,255,0,200,0,255,200,200,0,255])};
+  assert.deepEqual(sampleHqNeutralFace(map,-1,0),[0,0,0,0]);
+  assert.deepEqual(sampleHqNeutralFace(map,0,.5),[100,100,0,.75]);
+  assert.deepEqual(sampleHqNeutralFace(map,2,.5),[0,0,0,0]);
+});
+test("private shape and fitted hair modules retain body geometry and distinct silhouettes",()=>{
+  const positions:number[]=[],indices:number[]=[],sides=24,rows=16;
+  for(let j=0;j<=rows;j++)for(let i=0;i<=sides;i++){
+    const a=i/sides*Math.PI*2,p=.015+(Math.PI-.03)*j/rows;
+    positions.push(.046*Math.sin(p)*Math.sin(a),.91+.069*Math.cos(p),.044*Math.sin(p)*Math.cos(a));
+    if(i&&j){const k=(j-1)*(sides+1)+i-1;indices.push(k,k+1,k+sides+1,k+1,k+sides+2,k+sides+1);}
+  }
+  positions.push(.20,.65,.02,0,.5,0);
+  const original=positions.slice(),profile=HQ_IDENTITY_PROFILES[0];
+  const frame=hqIdentityHeadFrame("female",positions);
+  assert(frame.width>.05&&frame.top>.97);
+  const shape=shapeHqIdentityHead("female",positions,profile);
+  assert(shape.changedVertices>0&&shape.maxDisplacement<.015);
+  assert.deepEqual(Array.from(shape.positions.slice(-6)),Array.from(Float32Array.from(positions.slice(-6))));
+  const a=buildHqIdentityHair("female",shape.positions,indices,profile);
+  const b=buildHqIdentityHair("female",shape.positions,indices,HQ_IDENTITY_PROFILES[1]);
+  assert(a.hair.positions.length>100&&a.beard.indices.length===0&&b.beard.indices.length>100);
+  assert.notDeepEqual(a.hair.positions,b.hair.positions);
+  for(const mesh of [a.hair,b.hair,b.beard]){
+    assert(mesh.positions.every(Number.isFinite));
+    assert.equal(mesh.colors.length,mesh.positions.length/3*4);
+    assert(mesh.indices.every(n=>n>=0&&n<mesh.positions.length/3));
+  }
+  assert.deepEqual(positions,original);
+});
+test("skin harmonization changes eligible neck/arm pigment without altering protected cloth or alpha",()=>{
+  const width=80,height=80,pixels=new Uint8Array(width*height*4);
+  for(let i=0;i<pixels.length;i+=4)pixels.set([220,175,140,231],i);
+  const positions=[
+    -.05,.85,.05,.05,.85,.05,-.05,.98,.05,.05,.98,.05,
+    -.05,.85,-.05,.05,.85,-.05,-.05,.98,-.05,
+    .22,.55,0,.30,.55,0,.22,.70,0,
+    -.04,.65,0,.04,.65,0,0,.73,0
+  ];
+  const uv=[.04,.04,.48,.04,.04,.48,.48,.48,.55,.04,.95,.04,.55,.44,.55,.55,.95,.55,.55,.95,.04,.55,.48,.55,.04,.95];
+  const result=bakeHqFacePixels({body:"female",positions,uv,indices:[0,1,2,1,3,2,4,5,6,7,8,9,10,11,12],
+    pixels,width,height,reference:HQ_FACE_REFERENCES[4],fit:HQ_FACE_DEFAULT_FIT,harmonizeSkin:true});
+  assert(result.skinPixels>0&&result.skinBodyPixels>0);
+  assert(result.sourceSkin);
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const i=(y*width+x)*4;
+    assert.equal(result.pixels[i+3],231);
+    if(x<width/2&&y>=height/2)assert.deepEqual(result.pixels.slice(i,i+4),pixels.slice(i,i+4));
+  }
+});
