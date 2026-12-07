@@ -305,7 +305,7 @@ test("anatomical replacement removes pure head triangles but retains mixed and b
   assert.equal(hqAnatomicalExpression(4.1,.5,.3,false).blink,0);
 });
 
-import {parseHqOralAsset,fitHqOralParts,hqEyeGazePositions} from "../../src/game/hqHeroAnatomicalHead.ts";
+import {parseHqOralAsset,fitHqOralParts,hqEyeGazePositions,hqInteriorOralMask,hqGazeTarget,hqEyeTargetAngles} from "../../src/game/hqHeroAnatomicalHead.ts";
 import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops} from "../../src/game/hqHeroAnatomicalNeck.ts";
 test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam and fixed morph boundary",()=>{
   for(const [portrait,body] of [[26,"female"],[29,"male"]] as const){
@@ -323,7 +323,12 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
     const original=positions.slice(),bodyCut=clipHqAnatomicalNeck(body,positions,normals,joints,weights,indices);
     assert(bodyCut.ring.length>=sides&&bodyCut.removedTriangles>0);
     assert(bodyCut.indices.every(i=>bodyCut.positions[i*3+1]<=bodyCut.cut+1e-8));
-    const fit=stitchHqAnatomicalNeck(fitHqAnatomicalHead(asset,positions,oral),bodyCut);
+    const fit=stitchHqAnatomicalNeck(fitHqAnatomicalHead(asset,positions,oral,bodyCut),bodyCut);
+    assert(fit.frame.collarAnchorError<1e-8);
+    assert(Number.isFinite(fit.maxBridgeEdge)&&fit.maxBridgeEdge<.04);
+    assert.equal(fit.oralMaskVertices,portrait===26?49:81);
+    const mask=hqInteriorOralMask(asset,oral);
+    for(let i=0;i<mask.length;i++)if(!mask[i])assert(fit.colors[i*4]>.85&&fit.colors[i*4+1]>.6&&fit.colors[i*4+2]>.65);
     assert.equal(fit.seamPairs.length,bodyCut.ring.length);
     assert.equal(fit.bridgeTriangles,fit.headRingVertices+bodyCut.ring.length);
     for(const pair of fit.seamPairs){
@@ -341,7 +346,12 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
     assert(lower.open.some((v,i)=>Math.abs(v-lower.positions[i])>.001));
     for(const eye of fit.eyes){
       const data=buildHqAnatomicalEye(eye.center,eye.radii,asset.iris);
-      const gaze=hqEyeGazePositions(data.positions,eye.center,eye.radii,.16);
+      const right=hqEyeTargetAngles(eye.center,hqGazeTarget(fit.eyes,0,"right",false),eye.radii);
+      const left=hqEyeTargetAngles(eye.center,hqGazeTarget(fit.eyes,0,"left",false),eye.radii);
+      const up=hqEyeTargetAngles(eye.center,hqGazeTarget(fit.eyes,0,"up",false),eye.radii);
+      assert(right.yaw>0&&left.yaw<0&&up.pitch>0);
+      const gaze=hqEyeGazePositions(data.positions,eye.center,eye.radii,right.yaw,up.pitch);
+      assert(gaze[0]>data.positions[0]&&gaze[1]>data.positions[1]);
       assert(gaze.some((v,i)=>Math.abs(v-data.positions[i])>.0001));
       for(let i=0;i<gaze.length;i+=3){
         const radial=(k:number)=>((gaze[i+k]-eye.center[k])/eye.radii[k])**2;

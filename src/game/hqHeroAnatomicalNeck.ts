@@ -144,7 +144,7 @@ export function stitchHqAnatomicalNeck(fit:ReturnType<typeof fitHqAnatomicalHead
     if(k===undefined){
       let best=Infinity;
       for(let t=0;t<head.length;t++){const d=distance(point(old,i),point(old,head[t]));if(d<best){best=d;k=t;}}
-      amount=Math.max(0,1-best/.024);amount=amount*amount*(3-2*amount);
+      amount=Math.max(0,1-best/.035);amount=amount*amount*(3-2*amount);
     }
     if(!amount||k===undefined)continue;
     for(let c=0;c<3;c++){
@@ -180,6 +180,10 @@ export function stitchHqAnatomicalNeck(fit:ReturnType<typeof fitHqAnatomicalHead
     score+=(x[1]*y[2]-x[2]*y[1])*((u[0]+v[0]+w[0])/3-cx)+(x[0]*y[1]-x[1]*y[0])*((u[2]+v[2]+w[2])/3-cz);
   }
   if(score<0)for(let i=firstBridge;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];
+  let maxBridgeEdge=0,maxCollarShift=0;
+  for(const s of shifts)maxCollarShift=Math.max(maxCollarShift,Math.hypot(...s));
+  for(let i=firstBridge;i<indices.length;i+=3)for(let k=0;k<3;k++)
+    maxBridgeEdge=Math.max(maxBridgeEdge,distance(point(positions,indices[i+k]),point(positions,indices[i+(k+1)%3])));
   return {...fit,positions,indices,colors,neckBlend,blink:morphs[0],smile:morphs[1],open:morphs[2],seamPairs,
-    bridgeTriangles:(indices.length-firstBridge)/3,headRingVertices:head.length};
+    bridgeTriangles:(indices.length-firstBridge)/3,headRingVertices:head.length,maxBridgeEdge,maxCollarShift};
 }
