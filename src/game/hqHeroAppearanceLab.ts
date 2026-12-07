@@ -4,6 +4,7 @@ import {ArcRotateCamera} from "@babylonjs/core/Cameras/arcRotateCamera";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {Color4} from "@babylonjs/core/Maths/math.color";
 import {HemisphericLight} from "@babylonjs/core/Lights/hemisphericLight";
+import {DirectionalLight} from "@babylonjs/core/Lights/directionalLight";
 import {PBRMaterial} from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type {AdventurerRole} from "./adventurers.ts";
 import {portraitGender} from "./heroIdentity.ts";
@@ -12,7 +13,7 @@ import {hqAppearanceForPreview} from "./hqHeroAppearance.ts";
 import {hqFaceReference,type HqFaceFit} from "./hqHeroFaceBake.ts";
 import {createHqFacePreview,type HqFacePreview} from "./hqHeroFacePreview.ts";
 import {hqIdentityProfile,type HqNeutralFaceMap} from "./hqHeroIdentityProfile.ts";
-import {isHqAnatomicalPilot,parseHqAnatomicalAsset} from "./hqHeroAnatomicalHead.ts";
+import {isHqAnatomicalPilot,parseHqAnatomicalAsset,parseHqOralAsset} from "./hqHeroAnatomicalHead.ts";
 import {createHqAnatomicalPreview,type HqAnatomicalPreview} from "./hqHeroAnatomicalPreview.ts";
 import {HQ_HERO_ACTIONS,type HqHeroAction} from "./hqHeroActions.ts";
 import {auditHqHeadGeometry,HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
@@ -51,7 +52,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       <label>Class<select id="appearance-role"><option value="tank">Tank</option><option value="DPS">DPS</option><option value="healer">Healer</option></select></label>
       <label>Armor<select id="appearance-armor"><option value="">Base clothing</option><option>Leather Vest</option><option>Ghoul Leather Vest</option></select></label>
       <h2>Anatomical head pilot</h2>
-      <p>H027 / H030 only. Actual head topology, eyes and facial movement. Neutral skin; hair and beard art not yet fitted.</p>
+      <p>H027 / H030 only. Anatomical head, stitched neck, teeth and tongue, live expressions. Hair, brows and beard art not yet fitted.</p>
       <button id="anatomical-preview" disabled>Preview anatomical head</button>
       <button id="anatomical-original" disabled>Restore original</button>
       <pre id="anatomical-report" aria-live="polite">Select a supported portrait and rig.</pre>
@@ -76,7 +77,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     <section class="view"><div><button data-view="front">Front</button> <button data-view="side">Side</button> <button data-view="back">Back</button> <button data-view="body">Full body</button> <button data-view="head">Head</button></div>
       <div role="status" id="appearance-status">Loading HQ library…</div><canvas id="appearance-3d"></canvas><p>Drag to orbit · scroll to zoom · click source mesh to inspect a point</p>
       <div id="anatomical-controls" hidden>
-      <label><input id="anatomical-auto-blink" type="checkbox" checked> Automatic blinking</label>
+      <label><input id="anatomical-auto-blink" type="checkbox" checked> Automatic blinking and gaze</label>
       <label>Blink<input id="anatomical-blink" type="range" min="0" max="1" step=".05" value="0"></label>
       <label>Smile<input id="anatomical-smile" type="range" min="0" max="1" step=".05" value="0"></label>
       <label>Mouth opening<input id="anatomical-open" type="range" min="0" max="1" step=".05" value="0"></label>
@@ -116,6 +117,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   const snapshotAnatomy=()=>{root.dataset.anatomicalSnapshot=JSON.stringify(anatomy?.snapshot()??null);};
   const clearAnatomy=()=>{
     anatomy?.dispose();anatomy=null;root.dataset.anatomicalState="original";root.dataset.anatomicalSnapshot="null";
+    if(anatomyKey){anatomyKey.setEnabled(false);appearanceLight.intensity=1.15;appearanceFill.intensity=.45;}
     anatomyReport.textContent="Anatomical pilot inactive.";refreshAnatomy();
   };
   const updateFaceButtons=()=>{
@@ -187,8 +189,9 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   // Head portraits orbit well inside Babylon's default one-unit near clip.
   camera.minZ=.01;camera.maxZ=40;scene.activeCamera=camera;
   camera.lowerRadiusLimit=.18;camera.upperRadiusLimit=5;camera.wheelPrecision=70;camera.attachControl(canvas,true);
-  new HemisphericLight("appearance-light",new Vector3(.3,1,.6),scene).intensity=1.15;
-  new HemisphericLight("appearance-fill",new Vector3(-.6,.2,-1),scene).intensity=.45;
+  const appearanceLight=new HemisphericLight("appearance-light",new Vector3(.3,1,.6),scene);appearanceLight.intensity=1.15;
+  const appearanceFill=new HemisphericLight("appearance-fill",new Vector3(-.6,.2,-1),scene);appearanceFill.intensity=.45;
+  const anatomyKey=new DirectionalLight("anatomical-key",new Vector3(-.4,-.65,-1),scene);anatomyKey.intensity=1.2;anatomyKey.setEnabled(false);
   let owner:HqHeroPresentationScene|undefined;
   const resize=()=>engine.resize();const observer=new ResizeObserver(resize);observer.observe(canvas);
   const dispose=()=>{if(closed)return;closed=true;sequence++;clearFace();observer.disconnect();engine.stopRenderLoop();owner?.dispose();scene.dispose();engine.dispose();};
@@ -198,12 +201,13 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   // Rest indices select the head; posed positions and mesh world transform determine its camera frame.
   const frame=()=>{
     if(!actor)return;
-    const mesh=actor.mesh,rest=mesh.getVerticesData("position"),posed=mesh.getPositionData(true,false);
+    const anatomicalMesh=head&&anatomy?actor.anchor.getChildMeshes().find(m=>m.name===actor!.name+":anatomical:head"):undefined;
+    const mesh=anatomicalMesh??actor.mesh,rest=mesh.getVerticesData("position"),posed=mesh.getPositionData(true,!!anatomicalMesh);
     if(!rest||!posed||rest.length!==posed.length)throw Error("Missing posed appearance bounds");
     const matrix=mesh.computeWorldMatrix(true),low=new Vector3(Infinity,Infinity,Infinity),high=new Vector3(-Infinity,-Infinity,-Infinity);
     const local=new Vector3(),world=new Vector3();
     for(let i=0;i<posed.length;i+=3){
-      if(head&&rest[i+1]<HQ_HEAD_NECK_Y[actor.body])continue;
+      if(head&&!anatomicalMesh&&rest[i+1]<HQ_HEAD_NECK_Y[actor.body])continue;
       local.set(posed[i],posed[i+1],posed[i+2]);Vector3.TransformCoordinatesToRef(local,matrix,world);
       low.minimizeInPlace(world);high.maximizeInPlace(world);
     }
@@ -297,17 +301,18 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     clearFace();const serial=faceSerial;
     root.dataset.anatomicalState="loading";status.textContent="Loading anatomical pilot…";refreshAnatomy();
     try{
-      const response=await fetch(base+"assets/hq-head-pilot/portrait-"+index+".json");
-      if(!response.ok)throw Error("Anatomical asset request failed");
-      const asset=parseHqAnatomicalAsset(await response.json(),index,current.body);
+      const [response,oralResponse]=await Promise.all([fetch(base+"assets/hq-head-pilot/portrait-"+index+".json"),fetch(base+"assets/hq-head-pilot/oral-"+index+".json")]);
+      if(!response.ok||!oralResponse.ok)throw Error("Anatomical asset request failed");
+      const asset=parseHqAnatomicalAsset(await response.json(),index,current.body),oral=parseHqOralAsset(await oralResponse.json(),asset);
       if(closed||serial!==faceSerial||current!==actor)return;
-      anatomy=createHqAnatomicalPreview(current,asset);anatomyStarted=performance.now();
+      anatomy=createHqAnatomicalPreview(current,asset,oral);anatomyStarted=performance.now();
+      appearanceLight.intensity=.72;appearanceFill.intensity=.35;anatomyKey.setEnabled(true);
       smile.value="0";mouth.value="0";blink.value="0";head=true;viewAlpha=Math.PI/2;
       expression();frame();scene.render();await scene.whenReadyAsync();
       if(closed||serial!==faceSerial||current!==actor||!anatomy)return;
       scene.render();snapshotAnatomy();snapshotIdentity();
       root.dataset.anatomicalState="ready";anatomyReport.textContent=JSON.stringify(anatomy.report,null,2);
-      status.textContent="Anatomical head ready · neutral anatomy review";
+      status.textContent="Anatomical surface ready · seam and expression review";
     }catch(error){
       if(!closed&&serial===faceSerial){clearAnatomy();root.dataset.anatomicalState="failed";anatomyReport.textContent=String(error);status.textContent="Anatomical pilot failed";}
     }finally{if(!closed&&serial===faceSerial)refreshAnatomy();}
