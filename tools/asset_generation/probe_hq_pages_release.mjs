@@ -184,6 +184,16 @@ try{
       finishing.maxDisplacement>.0041||finishing.minAreaRatio<.15||finishing.minNormalDot<.15||
       !(finishing.strength>0&&finishing.maxDisplacement>1e-5&&finishing.headVertices>0&&finishing.bodyVertices>0))
       throw Error("No safe additional Pass 4 neck improvement "+JSON.stringify(finishing));
+    const contour=report.contour;
+    if(!contour||![contour.before.front,contour.before.rear,contour.before.side,contour.before.frontSpike,contour.after.front,contour.after.rear,contour.after.side,contour.after.frontSpike,contour.maxDisplacement,contour.minAreaRatio,contour.minNormalDot].every(Number.isFinite)||
+      contour.before.frontSamples<12||contour.before.rearSamples<12||contour.before.sideSamples<12||
+      contour.before.frontSamples!==contour.after.frontSamples||contour.before.rearSamples!==contour.after.rearSamples||contour.before.sideSamples!==contour.after.sideSamples||
+      contour.after.front>=contour.before.front-1e-6||contour.after.rear>=contour.before.rear-1e-6||
+      (body==="male"&&contour.after.side>=contour.before.side-1e-6)||
+      contour.after.frontSpike>contour.before.frontSpike+.0001||
+      contour.maxDisplacement>.0061||contour.minAreaRatio<.15||contour.minNormalDot<.15||
+      !(contour.strength>0&&contour.headVertices>0&&contour.bodyVertices>0))
+      throw Error("No safe directional neck contour polish "+JSON.stringify(contour));
     await lab.locator("#anatomical-auto-blink").uncheck();
     const neutral=await check();
     await captureVisible(join(faceEvidence,body+"-anatomical-neutral.png"));
