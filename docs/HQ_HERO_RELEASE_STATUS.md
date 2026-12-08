@@ -129,3 +129,6 @@ The shared animation controller can reconstruct two explicitly sampled clips and
 
 
 **Anatomical groom pilot:** #537 technically passed and deployed; owner accepted male neck and provisionally accepted female with slight residual thinness in profile. Freeze neck geometry. Two pilot-specific original sculpted lock/short-curl meshes and surface-anchored eyebrow strokes are the next Lab-only candidate. Automatic HQ regression and owner art review pending. Beard/lashes/complexion and garment/portrait quality remain pending; no productive rollout.
+
+
+**Facial detail candidate:** #538 merged and deployed (Pages 48058194832); owner accepted current hair/brow quality provisionally. Preserve hair/brow and neck baseline. Both pilots now have upper-rim anchored lashes; H030 has short beard/moustache/cheek/sideburn geometry with expression-bound roots. Technical and visual gates pending. Complexion, garment and final portrait art deferred; no production cutover.
