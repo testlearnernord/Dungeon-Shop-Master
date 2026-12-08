@@ -306,7 +306,7 @@ test("anatomical replacement removes pure head triangles but retains mixed and b
 });
 
 import {parseHqOralAsset,fitHqOralParts,hqEyeGazePositions,hqInteriorOralMask,hqGazeTarget,hqEyeTargetAngles} from "../../src/game/hqHeroAnatomicalHead.ts";
-import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops,fairHqAnatomicalNeck,finishHqAnatomicalNeck,polishHqAnatomicalNeck,hqNeckContourInset,sampleHqNeckFront,sampleHqNeckSection,hqNeckProfile} from "../../src/game/hqHeroAnatomicalNeck.ts";
+import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops,fairHqAnatomicalNeck,finishHqAnatomicalNeck,polishHqAnatomicalNeck,finishHqSagittalNeck,hqSagittalChordDeficit,hqNeckContourInset,sampleHqNeckFront,sampleHqNeckSection,hqNeckProfile} from "../../src/game/hqHeroAnatomicalNeck.ts";
 test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam and fixed morph boundary",()=>{
   for(const [portrait,body] of [[26,"female"],[29,"male"]] as const){
     const read=(name:string)=>JSON.parse(readAnatomicalAsset(new URL("../../public/assets/hq-head-pilot/"+name+"-"+portrait+".json",import.meta.url),"utf8"));
@@ -379,8 +379,24 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
       assert.equal(polished.positions[i+1],finished.positions[i+1]);
       if(finished.positions[i+1]>=bodyCut.cut+.047)assert.deepEqual(polished.positions.slice(i,i+3),finished.positions.slice(i,i+3));
     }
+    const bodySagittal=clipHqAnatomicalNeck(body,positions,normals,joints,weights,indices);
+    const sagittal=finishHqSagittalNeck(stitched,bodySagittal,body);
+    assert.deepEqual(sagittal.contour,polished.contour);
+    assert(sagittal.sagittal.maxDisplacement<=.0041);
+    assert.equal(sagittal.sagittal.maxLateralShift,0);
+    assert(sagittal.sagittal.minAreaRatio>=.15&&sagittal.sagittal.minNormalDot>=.15);
+    assert(sagittal.sagittal.after.rearBend<=sagittal.sagittal.before.rearBend);
+    for(let i=0;i<polished.positions.length;i+=3){
+      assert.equal(sagittal.positions[i],polished.positions[i]);
+      assert.equal(sagittal.positions[i+1],polished.positions[i+1]);
+      if(polished.positions[i+1]>=bodyCut.cut+.060)assert.deepEqual(sagittal.positions.slice(i,i+3),polished.positions.slice(i,i+3));
+    }
+    for(const pair of sagittal.seamPairs){
+      const p=bodySagittal.positions.slice(pair.body*3,pair.body*3+3);
+      for(const m of [sagittal.positions,sagittal.blink,sagittal.smile,sagittal.open])assert.deepEqual(m.slice(pair.head*3,pair.head*3+3),p);
+    }
     assert.deepEqual(positions,original);
-    const oralFit=fitHqOralParts(asset,oral,polished);
+    const oralFit=fitHqOralParts(asset,oral,sagittal);
     assert.equal(oralFit.parts.length,3);
     assert(oralFit.jawTravel>.001);
     const upper=oralFit.parts.find(p=>p.name==="upper")!,lower=oralFit.parts.find(p=>p.name==="lower")!;
@@ -433,4 +449,7 @@ test("parallel anterior section picks the forward surface, not the nearest radia
   const p=[-1,0,1,1,0,1,-1,1,1,1,1,1,-1,0,2,1,0,2,-1,1,2,1,1,2];
   const ind=[0,1,2,1,3,2,4,5,6,5,7,6];
   assert.deepEqual(sampleHqNeckFront(p,ind,.5,[-.5,0,.5]),[2,2,2]);
+  assert.deepEqual(sampleHqNeckFront(p,ind,.5,[-.5,0,.5],-1),[-1,-1,-1]);
+  assert.equal(hqSagittalChordDeficit(.03,.02,.03,.5),.03-.02);
+  assert(hqSagittalChordDeficit(.02,.04,.02,.5)<0);
 });
