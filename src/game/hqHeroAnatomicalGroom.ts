@@ -24,11 +24,11 @@ const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
 const noise=(i:number)=>{const n=Math.sin(i*78.233+12.9898)*43758.5453;return n-Math.floor(n);};
 const color=(out:Surface,rgb:V3,shade:number)=>out.colors.push(...rgb.map(v=>Math.pow(clamp(v/255*shade,0,1),2.2)),1);
 const empty=():Surface=>({positions:[],indices:[],colors:[]});
-function grid(out:Surface,rows:number,cols:number,vertex:(r:number,c:number)=>void){
+function grid(out:Surface,rows:number,cols:number,vertex:(r:number,c:number)=>void,reverse=false){
   const base=out.positions.length/3;
   for(let r=0;r<=rows;r++)for(let c=0;c<=cols;c++){
     vertex(r,c);
-    if(r&&c){const a=base+(r-1)*(cols+1)+c-1,b=a+1,d=a+cols+1;out.indices.push(a,b,d,b,d+1,d);}
+    if(r&&c){const a=base+(r-1)*(cols+1)+c-1,b=a+1,d=a+cols+1;if(reverse)out.indices.push(a,d,b,b,d,d+1);else out.indices.push(a,b,d,b,d+1,d);}
   }
 }
 /** Original, deliberately portrait-specific art curves. Not the old generic
@@ -91,8 +91,8 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
   // overlapping locks; this layer only prevents glimpses of bare scalp.
   grid(hair,22,64,(j,i)=>{
     const theta=i/64*Math.PI*2,phi=mix(.003,hairline(theta),j/22),s=surface(theta,phi);
-    put(add(s.p,mul(s.n,.024)),female?.65:.72);
-  });
+    put(add(s.p,mul(s.n,.032)),female?.65:.72);
+  },true);
   let hairLocks=0;
   if(female){
     // Three staggered layers of asymmetric auburn locks. Each lock is
@@ -120,7 +120,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
           q[1]-=.09*Math.pow(t,5)*(side+rear);
           const grain=.92+.10*Math.cos(u*7.5+id*.9)+.055*Math.cos(t*10+u*5)+.055*noise(id+5);
           put(q,grain*(.77+.23*Math.sin(Math.PI*(.12+.83*t))));
-        });
+        },true);
         hairLocks++;
       }
     }
