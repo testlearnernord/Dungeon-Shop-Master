@@ -306,7 +306,7 @@ test("anatomical replacement removes pure head triangles but retains mixed and b
 });
 
 import {parseHqOralAsset,fitHqOralParts,hqEyeGazePositions,hqInteriorOralMask,hqGazeTarget,hqEyeTargetAngles} from "../../src/game/hqHeroAnatomicalHead.ts";
-import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops,fairHqAnatomicalNeck,finishHqAnatomicalNeck,sampleHqNeckSection,hqNeckProfile} from "../../src/game/hqHeroAnatomicalNeck.ts";
+import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops,fairHqAnatomicalNeck,finishHqAnatomicalNeck,polishHqAnatomicalNeck,hqNeckContourInset,sampleHqNeckFront,sampleHqNeckSection,hqNeckProfile} from "../../src/game/hqHeroAnatomicalNeck.ts";
 test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam and fixed morph boundary",()=>{
   for(const [portrait,body] of [[26,"female"],[29,"male"]] as const){
     const read=(name:string)=>JSON.parse(readAnatomicalAsset(new URL("../../public/assets/hq-head-pilot/"+name+"-"+portrait+".json",import.meta.url),"utf8"));
@@ -363,8 +363,24 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
       for(const m of [finished.positions,finished.blink,finished.smile,finished.open])assert.deepEqual(m.slice(pair.head*3,pair.head*3+3),p);
     }
     for(let i=0;i<fit.positions.length;i+=3)if(fit.positions[i+1]>=bodyCut.cut+.043)assert.deepEqual(finished.positions.slice(i,i+3),fit.positions.slice(i,i+3));
+    const bodyPolish=clipHqAnatomicalNeck(body,positions,normals,joints,weights,indices);
+    const polished=polishHqAnatomicalNeck(stitched,bodyPolish,body);
+    assert.deepEqual(polished.fairing,finished.fairing);
+    assert.deepEqual(polished.finishing,finished.finishing);
+    assert(polished.contour.maxDisplacement<=.0061);
+    assert(polished.contour.minAreaRatio>=.15&&polished.contour.minNormalDot>=.15);
+    assert(polished.contour.after.front<=polished.contour.before.front);
+    assert(polished.contour.after.rear<=polished.contour.before.rear);
+    for(const pair of polished.seamPairs){
+      const p=bodyPolish.positions.slice(pair.body*3,pair.body*3+3);
+      for(const m of [polished.positions,polished.blink,polished.smile,polished.open])assert.deepEqual(m.slice(pair.head*3,pair.head*3+3),p);
+    }
+    for(let i=0;i<finished.positions.length;i+=3){
+      assert.equal(polished.positions[i+1],finished.positions[i+1]);
+      if(finished.positions[i+1]>=bodyCut.cut+.047)assert.deepEqual(polished.positions.slice(i,i+3),finished.positions.slice(i,i+3));
+    }
     assert.deepEqual(positions,original);
-    const oralFit=fitHqOralParts(asset,oral,finished);
+    const oralFit=fitHqOralParts(asset,oral,polished);
     assert.equal(oralFit.parts.length,3);
     assert(oralFit.jawTravel>.001);
     const upper=oralFit.parts.find(p=>p.name==="upper")!,lower=oralFit.parts.find(p=>p.name==="lower")!;
@@ -399,4 +415,22 @@ test("neck cross-section samples actual surfaces and the monotone profile cannot
   const radii=Array.from({length:21},(_,i)=>hqNeckProfile(.05,.03,-10,5,i/20,.04));
   assert.equal(radii[0],.05);assert.equal(radii[20],.03);
   assert(radii.every((n,i)=>n>=.03-1e-9&&n<=.05+1e-9&&(!i||n<=radii[i-1]+1e-9)));
+});
+
+test("final silhouette insets distinguish throat, nape and male side without touching skull or outer torso",()=>{
+  assert(hqNeckContourInset("female",.012,Math.PI/2)>hqNeckContourInset("male",.012,Math.PI/2));
+  assert(hqNeckContourInset("female",.018,-Math.PI/2)>.004);
+  assert(hqNeckContourInset("male",-.020,0)>.003);
+  assert(hqNeckContourInset("female",-.020,0)<1e-10);
+  for(const body of ["female","male"] as const)for(let i=0;i<32;i++){
+    const angle=i*Math.PI/16;
+    assert.equal(hqNeckContourInset(body,.05,angle),0);
+    assert.equal(hqNeckContourInset(body,-.05,angle),0);
+  }
+});
+
+test("parallel anterior section picks the forward surface, not the nearest radial intersection",()=>{
+  const p=[-1,0,1,1,0,1,-1,1,1,1,1,1,-1,0,2,1,0,2,-1,1,2,1,1,2];
+  const ind=[0,1,2,1,3,2,4,5,6,5,7,6];
+  assert.deepEqual(sampleHqNeckFront(p,ind,.5,[-.5,0,.5]),[2,2,2]);
 });
