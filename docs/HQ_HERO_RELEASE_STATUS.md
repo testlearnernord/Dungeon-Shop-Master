@@ -123,3 +123,6 @@ The shared animation controller can reconstruct two explicitly sampled clips and
 
 
 **Final neck contour candidate:** #535 merged 5785be98fffce3a6cbf81b2dde5aef3b81f8cd44 after CI 47945978490 and automatic HQ gate 47945978453. Owner confirmed strong overall progress but identified the female throat spike, excessive rear nape curvature on both, and male bulk. The next candidate preserves the verified Pass 4 geometry and targets those directional silhouette defects with explicit measured inset and cumulative safety. Gates and owner visual review pending. Automatic focused PR regression remains in place. No production activation.
+
+
+**Sagittal finishing candidate:** #536 merged d6ef2eae1323939d6dcf18a7647f2c8499b5290c (CI 47953515775, automatic HQ gate 47953515698, Pages 47955760288). Owner confirmed H027 front/back and H030 bulk acceptable, but H027 side depth too thin and both posterior curves too extreme. Preserve #536; correct posterior sagittal curvature and add female depth without widening X or altering the front silhouette. Technical and visual gates pending; no production activation.

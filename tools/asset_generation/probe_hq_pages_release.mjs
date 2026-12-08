@@ -195,6 +195,15 @@ try{
       contour.maxDisplacement>.0061||contour.minAreaRatio<.15||contour.minNormalDot<.15||
       !(contour.strength>0&&contour.headVertices>0&&contour.bodyVertices>0))
       throw Error("No safe directional neck contour polish "+JSON.stringify(contour));
+    const sagittal=report.sagittal;
+    if(!sagittal||![sagittal.before.depth,sagittal.after.depth,sagittal.before.rearBend,sagittal.after.rearBend,sagittal.before.rearNotch,sagittal.after.rearNotch,sagittal.maxDisplacement,sagittal.maxFrontShift,sagittal.maxLateralShift,sagittal.minAreaRatio,sagittal.minNormalDot].every(Number.isFinite)||
+      sagittal.before.depthSamples<15||sagittal.before.bendSamples<20||
+      sagittal.before.depthSamples!==sagittal.after.depthSamples||sagittal.before.bendSamples!==sagittal.after.bendSamples||
+      sagittal.after.rearBend>=sagittal.before.rearBend-1e-7||sagittal.after.rearNotch>sagittal.before.rearNotch+1e-7||
+      (body==="female"?sagittal.after.depth<=sagittal.before.depth+.00015:Math.abs(sagittal.after.depth-sagittal.before.depth)>.002)||
+      sagittal.maxFrontShift>.00015||sagittal.maxLateralShift>1e-9||sagittal.maxDisplacement>.0041||
+      sagittal.minAreaRatio<.15||sagittal.minNormalDot<.15||!(sagittal.strength>0&&sagittal.headVertices>0&&sagittal.maxDisplacement>1e-5))
+      throw Error("No safe sagittal neck finishing improvement "+JSON.stringify(sagittal));
     await lab.locator("#anatomical-auto-blink").uncheck();
     const neutral=await check();
     await captureVisible(join(faceEvidence,body+"-anatomical-neutral.png"));

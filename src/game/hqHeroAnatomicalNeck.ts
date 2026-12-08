@@ -475,7 +475,7 @@ export function hqNeckContourInset(body:HqHeroBody,y:number,angle:number){
 /** Sample the actual forward silhouette at parallel sagittal planes.
  * Unlike a nearest radial hit this stays on the anterior envelope even
  * when the old collar center falls outside an upper cross section. */
-export function sampleHqNeckFront(p:ArrayLike<number>,indices:ArrayLike<number>,y:number,xs:readonly number[]){
+export function sampleHqNeckFront(p:ArrayLike<number>,indices:ArrayLike<number>,y:number,xs:readonly number[],direction:1|-1=1){
   const result=xs.map(()=>-Infinity);
   for(let i=0;i<indices.length;i+=3){
     const tri=[point(p,indices[i]),point(p,indices[i+1]),point(p,indices[i+2])],hits:number[][]=[];
@@ -487,7 +487,7 @@ export function sampleHqNeckFront(p:ArrayLike<number>,indices:ArrayLike<number>,
     const [a,b]=hits;
     for(let j=0;j<xs.length;j++){
       const x=xs[j];if(x<Math.min(a[0],b[0])-1e-10||x>Math.max(a[0],b[0])+1e-10)continue;
-      const z=Math.abs(b[0]-a[0])<1e-10?Math.max(a[1],b[1]):lerp(a[1],b[1],(x-a[0])/(b[0]-a[0]));
+      const z=Math.abs(b[0]-a[0])<1e-10?Math.max(direction*a[1],direction*b[1]):direction*lerp(a[1],b[1],(x-a[0])/(b[0]-a[0]));
       result[j]=Math.max(result[j],z);
     }
   }
@@ -648,4 +648,146 @@ export function polishHqAnatomicalNeck(stitched:StitchedHead,body:HqNeckBody,kin
     maxBridgeEdge=Math.max(maxBridgeEdge,distance(point(positions,fit.indices[i+k]),point(positions,fit.indices[i+(k+1)%3])));
   const contour:HqNeckContourReport={before,after,strength,bodyVertices,headVertices,maxDisplacement,minAreaRatio,minNormalDot,stages,trials};
   return {...fit,positions,blink,smile,open,maxBridgeEdge,contour};
+}
+
+type HqSagittalMetrics={depth:number;rearBend:number;rearNotch:number;frontRidge:number;depthSamples:number;bendSamples:number};
+export interface HqSagittalReport{
+  readonly before:HqSagittalMetrics;readonly after:HqSagittalMetrics;
+  readonly method:string;readonly strength:number;readonly maxDisplacement:number;
+  readonly maxFrontShift:number;readonly maxLateralShift:number;
+  readonly minAreaRatio:number;readonly minNormalDot:number;readonly bodyVertices:number;readonly headVertices:number;
+  readonly trials:readonly {method:string;strength:number;area:number;normal:number;metrics:HqSagittalMetrics|null;frontShift:number|null}[];
+}
+const sagittalLevels=[-.024,-.018,-.012,-.006,.0001,.006,.012,.018,.024,.030,.036,.042,.048,.054,.060];
+type SagittalSections={front:number[][];rear:number[][]};
+function sagittalSections(fit:StitchedHead,body:HqNeckBody,b:number[],h:number[]):SagittalSections{
+  const xs=frontXs(fit);
+  const sample=(direction:1|-1)=>sagittalLevels.map(d=>sampleHqNeckFront(d<0?b:h,d<0?body.indices:fit.indices,body.cut+d,xs,direction));
+  return {front:sample(1),rear:sample(-1)};
+}
+/** Outward posterior extent is -Z. Positive chord deficit describes
+ * an inward notch, not an outward bulge. Use a spacing-aware chord. */
+export function hqSagittalChordDeficit(a:number,r:number,b:number,t:number){
+  return lerp(a,b,t)-r;
+}
+function sagittalMetrics(s:SagittalSections):HqSagittalMetrics{
+  let depth=0,rearBend=0,rearNotch=0,frontRidge=0,depthSamples=0,bendSamples=0;
+  for(let k=1;k+1<sagittalLevels.length;k++){
+    const y=sagittalLevels[k],t=(y-sagittalLevels[k-1])/(sagittalLevels[k+1]-sagittalLevels[k-1]);
+    for(let i=0;i<s.front[k].length;i++){
+      const f=s.front[k][i],r=s.rear[k][i];
+      if(y>=.0001&&y<=.030&&Number.isFinite(f)&&Number.isFinite(r)&&f+r>.005){depth+=f+r;depthSamples++;}
+      if(y<-.006||y>.048)continue;
+      const a=s.rear[k-1][i],b=s.rear[k+1][i];
+      if(![a,r,b].every(Number.isFinite))continue;
+      const deficit=hqSagittalChordDeficit(a,r,b,t);
+      rearBend+=Math.abs(deficit);rearNotch+=Math.max(0,deficit);bendSamples++;
+      const fa=s.front[k-1][i],fb=s.front[k+1][i];
+      if([fa,f,fb].every(Number.isFinite))frontRidge=Math.max(frontRidge,-hqSagittalChordDeficit(fa,f,fb,t));
+    }
+  }
+  return {depth:depth/Math.max(1,depthSamples),rearBend:rearBend/Math.max(1,bendSamples),rearNotch:rearNotch/Math.max(1,bendSamples),frontRidge,depthSamples,bendSamples};
+}
+/** Preserve #536 and correct depth in the sagittal plane, not X width.
+ * Fair the actual rear envelope, preferentially filling the concave nape
+ * instead of further thinning it. Male front/side bulk correction stays. */
+export function finishHqSagittalNeck(stitched:StitchedHead,body:HqNeckBody,kind:HqHeroBody){
+  const originalB=body.positions.slice(),originalH=stitched.positions.slice();
+  const fit=polishHqAnatomicalNeck(stitched,body,kind),bp=body.positions.slice(),hp=fit.positions.slice(),cut=body.cut;
+  const center=fit.frame.neckCenter,xs=frontXs(fit),sections=sagittalSections(fit,body,bp,hp),before=sagittalMetrics(sections);
+  type Method="local"|"wide"|"notch"|"depth";
+  const makeField=(method:Method)=>sections.rear.map((row,k)=>row.map((r,i)=>{
+    const y=sagittalLevels[k];
+    if(k===0||k===sagittalLevels.length-1||!Number.isFinite(r))return 0;
+    const a=sections.rear[k-1][i],b=sections.rear[k+1][i];
+    if(!Number.isFinite(a)||!Number.isFinite(b))return 0;
+    const t=(y-sagittalLevels[k-1])/(sagittalLevels[k+1]-sagittalLevels[k-1]);
+    let delta=hqSagittalChordDeficit(a,r,b,t);
+    if(method==="wide"||method==="depth"){
+      const lo=Math.max(0,k-2),hi=Math.min(sagittalLevels.length-1,k+2),l=sections.rear[lo][i],h=sections.rear[hi][i];
+      if(Number.isFinite(l)&&Number.isFinite(h))delta=hqSagittalChordDeficit(l,r,h,(y-sagittalLevels[lo])/(sagittalLevels[hi]-sagittalLevels[lo]));
+    }
+    if(method==="notch"||method==="depth")delta=Math.max(0,delta);
+    const fill=kind==="female"?(method==="depth"?.0035:.0018)*neckWindow(y,-.018,.0001,.028,.052):0;
+    return Math.max(-.004,Math.min(.004,delta*.9+fill))*neckWindow(y,-.024,-.006,.042,.060);
+  })).map(row=>row.map((v,i)=>(row[Math.max(0,i-1)]+2*v+row[Math.min(row.length-1,i+1)])/4));
+  const offsets=(p:number[],indices:number[],head:boolean,field:number[][])=>{
+    const out=new Float64Array(p.length),active=new Set(indices),limit=Math.max(...fit.frame.neckRadius)*1.8;
+    for(const i of active){
+      const [x,y,z]=point(p,i),d=y-cut;if(d<=sagittalLevels[0]||d>=sagittalLevels[sagittalLevels.length-1])continue;
+      const dx=x-center[0],dz=z-center[2],radius=Math.hypot(dx,dz);
+      if(radius<1e-5||radius>=limit||dz>=0)continue;
+      const expressive=head?Math.max(...[fit.blink,fit.smile,fit.open].map(m=>distance(point(m,i),point(fit.positions,i)))):0;
+      const face=1-smooth01(expressive/.00005);
+      const edge=1-smooth01((radius-limit*.72)/(limit*.28));
+      let k=0;while(k+1<sagittalLevels.length-1&&sagittalLevels[k+1]<d)k++;
+      const t=(d-sagittalLevels[k])/(sagittalLevels[k+1]-sagittalLevels[k]);
+      const column=Math.max(0,Math.min(xs.length-1,(x-xs[0])/(xs[1]-xs[0])));
+      const c=Math.min(xs.length-2,Math.floor(column)),v=column-c;
+      const sample=(rows:number[][])=>lerp(lerp(rows[k][c],rows[k][c+1],v),lerp(rows[k+1][c],rows[k+1][c+1],v),t);
+      const rear=sample(sections.rear),amount=sample(field);
+      if(!Number.isFinite(rear)||!Number.isFinite(amount))continue;
+      const layer=1-smooth01((Math.abs(-z-rear)-.004)/.020);
+      const posterior=Math.max(0,-dz/radius)**2;
+      out[i*3+2]=-Math.max(-.004,Math.min(.004,amount*posterior*layer*face*edge));
+    }
+    return out;
+  };
+  const quality=(base:number[],p:number[],ind:number[])=>{
+    let area=1,normal=1;
+    for(let i=0;i<ind.length;i+=3){
+      const a=ind[i],b=ind[i+1],c=ind[i+2];
+      if(![a,b,c].some(v=>p[v*3]!==base[v*3]||p[v*3+2]!==base[v*3+2]))continue;
+      const n=triangleNormal(base,a,b,c),m=triangleNormal(p,a,b,c),l=Math.hypot(...n),q=Math.hypot(...m);
+      if(l<1e-11)continue;
+      area=Math.min(area,q/l);normal=Math.min(normal,dot3(n,m)/Math.max(1e-20,l*q));
+    }
+    return {area,normal};
+  };
+  const trials:HqSagittalReport["trials"][number][]=[];
+  let positions=hp,bodyPositions=bp,after=before,strength=0,method="none",minAreaRatio=1,minNormalDot=1,maxFrontShift=0,best=Infinity;
+  for(const candidate of (kind==="female"?["local","wide","notch","depth"]:["local","wide","notch"]) as Method[]){
+    const field=makeField(candidate),bo=offsets(bp,body.indices,false,field),ho=offsets(hp,fit.indices,true,field);
+    for(const pair of fit.seamPairs)for(let k=0;k<3;k++)ho[pair.head*3+k]=bo[pair.body*3+k];
+    for(const factor of [1,.75,.5,.375,.25,.125,.0625]){
+      const b=bp.map((n,i)=>n+bo[i]*factor),h=hp.map((n,i)=>n+ho[i]*factor);
+      const checks=[quality(bp,b,body.indices),quality(hp,h,fit.indices),quality(originalB,b,body.indices),quality(originalH,h,fit.indices)];
+      const area=Math.min(...checks.map(q=>q.area)),normal=Math.min(...checks.map(q=>q.normal));
+      if(area<.15||normal<.15){trials.push({method:candidate,strength:factor,area,normal,metrics:null,frontShift:null});continue;}
+      const s=sagittalSections(fit,body,b,h),m=sagittalMetrics(s);
+      let frontShift=0,matched=true;
+      for(let k=0;k<s.front.length;k++)for(let i=0;i<s.front[k].length;i++){
+        const a=sections.front[k][i],v=s.front[k][i];
+        if(Number.isFinite(a)!==Number.isFinite(v)){matched=false;continue;}
+        if(Number.isFinite(a))frontShift=Math.max(frontShift,Math.abs(a-v));
+      }
+      trials.push({method:candidate,strength:factor,area,normal,metrics:m,frontShift});
+      if(!matched||m.depthSamples!==before.depthSamples||m.bendSamples!==before.bendSamples||frontShift>.00015||m.frontRidge>before.frontRidge+.0001)continue;
+      if(m.rearBend>=before.rearBend-1e-7||m.rearNotch>before.rearNotch+1e-7)continue;
+      if(kind==="female"?m.depth<=before.depth+.00015:Math.abs(m.depth-before.depth)>.002)continue;
+      const score=m.rearBend+m.rearNotch*.5-(kind==="female"?.15*(m.depth-before.depth):0);
+      if(score>=best)continue;
+      best=score;strength=factor;method=candidate;positions=h;bodyPositions=b;after=m;minAreaRatio=area;minNormalDot=normal;maxFrontShift=frontShift;
+    }
+  }
+  let bodyVertices=0,headVertices=0,maxDisplacement=0,maxLateralShift=0;
+  const count=(a:number[],b:number[])=>{
+    let n=0;for(let i=0;i<a.length/3;i++){
+      const d=distance(point(a,i),point(b,i));if(d>1e-8)n++;
+      maxDisplacement=Math.max(maxDisplacement,d);maxLateralShift=Math.max(maxLateralShift,Math.abs(a[i*3]-b[i*3]));
+    }return n;
+  };
+  bodyVertices=count(bp,bodyPositions);headVertices=count(hp,positions);
+  const morph=(p:number[])=>p.map((n,i)=>n+(positions[i]-hp[i]));
+  const blink=morph(fit.blink),smile=morph(fit.smile),open=morph(fit.open);
+  for(const pair of fit.seamPairs)for(let k=0;k<3;k++){
+    const v=bodyPositions[pair.body*3+k];
+    positions[pair.head*3+k]=v;blink[pair.head*3+k]=v;smile[pair.head*3+k]=v;open[pair.head*3+k]=v;
+  }
+  if(strength)updateHqNeckNormals(body,fit,bp,hp,bodyPositions,positions);
+  let maxBridgeEdge=0;
+  for(let i=fit.indices.length-fit.bridgeTriangles*3;i<fit.indices.length;i+=3)for(let k=0;k<3;k++)
+    maxBridgeEdge=Math.max(maxBridgeEdge,distance(point(positions,fit.indices[i+k]),point(positions,fit.indices[i+(k+1)%3])));
+  const sagittal:HqSagittalReport={before,after,method,strength,maxDisplacement,maxFrontShift,maxLateralShift,minAreaRatio,minNormalDot,bodyVertices,headVertices,trials};
+  return {...fit,positions,blink,smile,open,maxBridgeEdge,sagittal};
 }
