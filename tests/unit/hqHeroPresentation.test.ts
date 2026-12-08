@@ -306,7 +306,7 @@ test("anatomical replacement removes pure head triangles but retains mixed and b
 });
 
 import {parseHqOralAsset,fitHqOralParts,hqEyeGazePositions,hqInteriorOralMask,hqGazeTarget,hqEyeTargetAngles} from "../../src/game/hqHeroAnatomicalHead.ts";
-import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops,fairHqAnatomicalNeck,finishHqAnatomicalNeck,polishHqAnatomicalNeck,hqNeckContourInset,sampleHqNeckSection,hqNeckProfile} from "../../src/game/hqHeroAnatomicalNeck.ts";
+import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops,fairHqAnatomicalNeck,finishHqAnatomicalNeck,polishHqAnatomicalNeck,hqNeckContourInset,sampleHqNeckFront,sampleHqNeckSection,hqNeckProfile} from "../../src/game/hqHeroAnatomicalNeck.ts";
 test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam and fixed morph boundary",()=>{
   for(const [portrait,body] of [[26,"female"],[29,"male"]] as const){
     const read=(name:string)=>JSON.parse(readAnatomicalAsset(new URL("../../public/assets/hq-head-pilot/"+name+"-"+portrait+".json",import.meta.url),"utf8"));
@@ -427,4 +427,10 @@ test("final silhouette insets distinguish throat, nape and male side without tou
     assert.equal(hqNeckContourInset(body,.05,angle),0);
     assert.equal(hqNeckContourInset(body,-.05,angle),0);
   }
+});
+
+test("parallel anterior section picks the forward surface, not the nearest radial intersection",()=>{
+  const p=[-1,0,1,1,0,1,-1,1,1,1,1,1,-1,0,2,1,0,2,-1,1,2,1,1,2];
+  const ind=[0,1,2,1,3,2,4,5,6,5,7,6];
+  assert.deepEqual(sampleHqNeckFront(p,ind,.5,[-.5,0,.5]),[2,2,2]);
 });

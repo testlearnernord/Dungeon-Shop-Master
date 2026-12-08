@@ -454,12 +454,13 @@ function updateHqNeckNormals(body:HqNeckBody,fit:StitchedHead,bp:number[],hp:num
   body.positions=bodyPositions;body.normals=normals;
 }
 
-type HqContourMeasurements={front:number;rear:number;side:number;frontSpike:number;frontSamples:number;rearSamples:number;sideSamples:number};
+type HqContourMeasurements={front:number;rear:number;side:number;frontSpike:number;frontRidge:number;frontProfileSamples:number;frontSamples:number;rearSamples:number;sideSamples:number};
 export interface HqNeckContourReport{
   readonly before:HqContourMeasurements;readonly after:HqContourMeasurements;
   readonly strength:number;readonly bodyVertices:number;readonly headVertices:number;
   readonly maxDisplacement:number;readonly minAreaRatio:number;readonly minNormalDot:number;
-  readonly trials:readonly {strength:number;area:number;normal:number;measurements:HqContourMeasurements|null}[];
+  readonly stages:readonly {region:string;method:string;strength:number}[];
+  readonly trials:readonly {region:string;method:string;strength:number;area:number;normal:number;measurements:HqContourMeasurements|null}[];
 }
 const neckWindow=(y:number,a:number,b:number,c:number,d:number)=>smooth01((y-a)/(b-a))*(1-smooth01((y-c)/(d-c)));
 /** Directional shape correction in the existing anatomical coordinate frame
@@ -471,28 +472,63 @@ export function hqNeckContourInset(body:HqHeroBody,y:number,angle:number){
     +.0044*rear*neckWindow(y,-.015,.002,.033,.047)
     +(body==="male"?.0038:0)*side*neckWindow(y,-.046,-.030,.006,.026);
 }
+/** Sample the actual forward silhouette at parallel sagittal planes.
+ * Unlike a nearest radial hit this stays on the anterior envelope even
+ * when the old collar center falls outside an upper cross section. */
+export function sampleHqNeckFront(p:ArrayLike<number>,indices:ArrayLike<number>,y:number,xs:readonly number[]){
+  const result=xs.map(()=>-Infinity);
+  for(let i=0;i<indices.length;i+=3){
+    const tri=[point(p,indices[i]),point(p,indices[i+1]),point(p,indices[i+2])],hits:number[][]=[];
+    for(let k=0;k<3;k++){
+      const a=tri[k],b=tri[(k+1)%3];if((a[1]<y)===(b[1]<y))continue;
+      const t=(y-a[1])/(b[1]-a[1]);hits.push([lerp(a[0],b[0],t),lerp(a[2],b[2],t)]);
+    }
+    if(hits.length!==2)continue;
+    const [a,b]=hits;
+    for(let j=0;j<xs.length;j++){
+      const x=xs[j];if(x<Math.min(a[0],b[0])-1e-10||x>Math.max(a[0],b[0])+1e-10)continue;
+      const z=Math.abs(b[0]-a[0])<1e-10?Math.max(a[1],b[1]):lerp(a[1],b[1],(x-a[0])/(b[0]-a[0]));
+      result[j]=Math.max(result[j],z);
+    }
+  }
+  return result;
+}
+const frontLevels=[-.024,-.018,-.012,-.006,.0001,.006,.012,.018,.024,.030,.036,.042];
+const frontXs=(fit:StitchedHead)=>[-.36,-.18,0,.18,.36].map(t=>fit.frame.neckCenter[0]+t*fit.frame.neckRadius[0]);
+function frontProfiles(fit:StitchedHead,body:HqNeckBody,b:number[],h:number[]){
+  const xs=frontXs(fit);
+  return frontLevels.map(d=>d<0?sampleHqNeckFront(b,body.indices,body.cut+d,xs):sampleHqNeckFront(h,fit.indices,body.cut+d,xs));
+}
+function frontPeaks(profiles:number[][]){
+  return profiles.map((row,k)=>row.map((z,i)=>{
+    if(!k||k===profiles.length-1||!Number.isFinite(z))return 0;
+    const a=profiles[k-1][i],b=profiles[k+1][i];
+    if(!Number.isFinite(a)||!Number.isFinite(b))return 0;
+    return Math.max(0,z-lerp(a,b,(frontLevels[k]-frontLevels[k-1])/(frontLevels[k+1]-frontLevels[k-1])));
+  }));
+}
 function measureHqNeckContour(fit:StitchedHead,body:HqNeckBody,b:number[],h:number[]){
   const center:[number,number]=[fit.frame.neckCenter[0],fit.frame.neckCenter[2]],cut=body.cut;
   const levels=[-.036,-.030,-.024,-.018,-.012,-.006,.0001,.006,.012,.018,.024,.030,.036,.042];
   const sections=levels.map(d=>d<0?sampleHqNeckSection(b,body.indices,cut+d,center):sampleHqNeckSection(h,fit.indices,cut+d,center));
-  let front=0,rear=0,side=0,frontSpike=0,frontSamples=0,rearSamples=0,sideSamples=0;
+  let front=0,rear=0,side=0,frontSamples=0,rearSamples=0,sideSamples=0;
   for(let k=0;k<levels.length;k++)for(let i=0;i<sections[k].length;i++){
     const r=sections[k][i],d=levels[k],angle=i*2*Math.PI/sections[k].length;
     if(!Number.isFinite(r)||r<=.003||r>=.16)continue;
-    if(Math.sin(angle)>.75&&d>=-.006&&d<=.030){
-      front+=r;frontSamples++;
-      if(k>0&&k+1<levels.length){
-        const a=sections[k-1][i],c=sections[k+1][i];
-        if(Number.isFinite(a)&&Number.isFinite(c)){
-          const chord=lerp(a,c,(d-levels[k-1])/(levels[k+1]-levels[k-1]));
-          frontSpike=Math.max(frontSpike,r-chord);
-        }
-      }
-    }
+    if(Math.sin(angle)>.75&&d>=-.006&&d<=.030){front+=r;frontSamples++;}
     if(Math.sin(angle)<-.75&&d>=.0001&&d<=.036){rear+=r;rearSamples++;}
     if(Math.abs(Math.cos(angle))>.8&&d>=-.030&&d<=.006){side+=r;sideSamples++;}
   }
-  return {front:front/Math.max(1,frontSamples),rear:rear/Math.max(1,rearSamples),side:side/Math.max(1,sideSamples),frontSpike,frontSamples,rearSamples,sideSamples};
+  const profiles=frontProfiles(fit,body,b,h),peaks=frontPeaks(profiles);
+  let frontSpike=0,frontRidge=0,frontProfileSamples=0;
+  for(let k=1;k+1<frontLevels.length;k++){
+    if(frontLevels[k]<-.012||frontLevels[k]>.030)continue;
+    for(let i=0;i<profiles[k].length;i++){
+      if(![profiles[k-1][i],profiles[k][i],profiles[k+1][i]].every(Number.isFinite))continue;
+      frontSpike=Math.max(frontSpike,peaks[k][i]);frontRidge+=peaks[k][i];frontProfileSamples++;
+    }
+  }
+  return {front:front/Math.max(1,frontSamples),rear:rear/Math.max(1,rearSamples),side:side/Math.max(1,sideSamples),frontSpike,frontRidge:frontRidge/Math.max(1,frontProfileSamples),frontProfileSamples,frontSamples,rearSamples,sideSamples};
 }
 /** Final owner-directed silhouette polish on top of the exact Pass 4
  * baseline. Smooth directional insets address the visible throat ridge,
@@ -503,18 +539,11 @@ export function polishHqAnatomicalNeck(stitched:StitchedHead,body:HqNeckBody,kin
   const fit=finishHqAnatomicalNeck(stitched,body),bp=body.positions.slice(),hp=fit.positions.slice(),cut=body.cut;
   const center:[number,number]=[fit.frame.neckCenter[0],fit.frame.neckCenter[2]];
   const levels=[-.046,-.036,-.030,-.024,-.018,-.012,-.006,.0001,.006,.012,.018,.024,.030,.036,.042,.047];
-  const sections=levels.map(d=>d<0?sampleHqNeckSection(bp,body.indices,cut+d,center):sampleHqNeckSection(hp,fit.indices,cut+d,center));
-  // Local positive curvature supplements the broad throat inset. Use
-  // measured neighbouring sections, never a painted line on the skin.
-  const peaks=sections.map((s,k)=>s.map((r,i)=>{
-    if(!k||k===sections.length-1||!Number.isFinite(r))return 0;
-    const a=sections[k-1][i],b=sections[k+1][i];
-    if(!Number.isFinite(a)||!Number.isFinite(b))return 0;
-    const t=(levels[k]-levels[k-1])/(levels[k+1]-levels[k-1]);
-    return Math.max(0,Math.min(.003,r-lerp(a,b,t)));
-  })).map(s=>s.map((v,i)=>(s[(i+s.length-1)%s.length]+2*v+s[(i+1)%s.length])/4));
-  const offsets=(p:number[],indices:number[],head:boolean)=>{
+  type Region="front"|"rear"|"side";
+  type Method="balanced"|"ridge"|"broad";
+  const offsets=(p:number[],indices:number[],head:boolean,region:Region,method:Method,sections:number[][],profiles:number[][],peaks:number[][])=>{
     const out=new Float64Array(p.length),active=new Set(indices),limit=Math.max(...fit.frame.neckRadius)*1.8;
+    const xs=frontXs(fit);
     for(const i of active){
       const [x,y,z]=point(p,i),d=y-cut;if(d<=levels[0]||d>=levels[levels.length-1])continue;
       const dx=x-center[0],dz=z-center[1],radius=Math.hypot(dx,dz);
@@ -523,22 +552,38 @@ export function polishHqAnatomicalNeck(stitched:StitchedHead,body:HqNeckBody,kin
       while(k+1<levels.length-1&&levels[k+1]<d)k++;
       const t=(d-levels[k])/(levels[k+1]-levels[k]);
       const reference=lerp(sectionRadius(sections[k],angle),sectionRadius(sections[k+1],angle),t);
-      if(!Number.isFinite(reference)||reference<.003)continue;
-      const peak=lerp(sectionRadius(peaks[k],angle),sectionRadius(peaks[k+1],angle),t);
-      const anterior=Math.max(0,Math.sin(angle))**4;
-      const ridge=peak*anterior*neckWindow(d,-.014,-.002,.027,.039)*(kind==="female"?.85:.45);
-      const expressive=head?Math.max(...[fit.blink,fit.smile,fit.open].map(m=>distance(point(m,i),point(p,i)))):0;
+      const expressive=head?Math.max(...[fit.blink,fit.smile,fit.open].map(m=>distance(point(m,i),point(fit.positions,i)))):0;
       const face=1-smooth01(expressive/.00005);
       const jaw=head?1-smooth01((d-.029)/.012)*smooth01((dz/radius+.08)/.60):1;
       const edge=1-smooth01((radius-limit*.72)/(limit*.28));
+      if(region==="front"){
+        if(d<=frontLevels[0]||d>=frontLevels[frontLevels.length-1]||dz<=0)continue;
+        let j=0;while(j+1<frontLevels.length-1&&frontLevels[j+1]<d)j++;
+        const u=(d-frontLevels[j])/(frontLevels[j+1]-frontLevels[j]);
+        const column=Math.max(0,Math.min(xs.length-1,(x-xs[0])/(xs[1]-xs[0])));
+        const c=Math.min(xs.length-2,Math.floor(column)),v=column-c;
+        const sample=(rows:number[][])=>lerp(lerp(rows[j][c],rows[j][c+1],v),lerp(rows[j+1][c],rows[j+1][c+1],v),u);
+        const surface=sample(profiles),peak=sample(peaks);
+        if(!Number.isFinite(surface)||!Number.isFinite(peak))continue;
+        const anterior=Math.max(0,dz/radius)**4;
+        const layer=1-smooth01((Math.abs(z-surface)-.004)/.019);
+        const broad=(kind==="female"?.0055:.0032)*neckWindow(d,-.020,-.006,.027,.039);
+        const ridge=Math.min(.006,peak*(kind==="female"?1.5:1))*neckWindow(d,-.018,-.006,.027,.039);
+        const wanted=method==="ridge"?ridge+.35*broad:method==="broad"?broad:.65*broad+ridge;
+        // A sagittal displacement follows the actual anterior surface;
+        // it does not artificially pull the lateral throat inward.
+        out[i*3+2]=-Math.min(.006,wanted*anterior*face*jaw*edge*layer);
+        continue;
+      }
+      if(!Number.isFinite(reference)||reference<.003)continue;
       const layer=1-smooth01((Math.abs(radius-reference)-.008)/.026);
-      const delta=-Math.min(.006,(hqNeckContourInset(kind,d,angle)+ridge)*radius/reference*face*jaw*edge*layer);
+      const amount=region==="rear"?.0044*Math.max(0,-Math.sin(angle))**4*neckWindow(d,-.015,.002,.033,.047)
+        :.0038*Math.abs(Math.cos(angle))**4*neckWindow(d,-.046,-.030,.006,.026);
+      const delta=-Math.min(.006,amount*radius/reference*face*jaw*edge*layer);
       out[i*3]=dx/radius*delta;out[i*3+2]=dz/radius*delta;
     }
     return out;
   };
-  const bo=offsets(bp,body.indices,false),ho=offsets(hp,fit.indices,true);
-  for(const pair of fit.seamPairs)for(let k=0;k<3;k++)ho[pair.head*3+k]=bo[pair.body*3+k];
   const before=measureHqNeckContour(fit,body,bp,hp);
   const quality=(base:number[],p:number[],ind:number[])=>{
     let area=1,normal=1;
@@ -552,19 +597,37 @@ export function polishHqAnatomicalNeck(stitched:StitchedHead,body:HqNeckBody,kin
     return {area,normal};
   };
   let strength=0,bodyPositions=bp,positions=hp,after=before,minAreaRatio=1,minNormalDot=1;
-  const trials:HqNeckContourReport["trials"][number][]=[];
-  for(const factor of [1,.75,.5,.375,.25,.125,.0625,.03125]){
-    const b=bp.map((n,i)=>n+bo[i]*factor),h=hp.map((n,i)=>n+ho[i]*factor);
-    const checks=[quality(bp,b,body.indices),quality(hp,h,fit.indices),quality(originalB,b,body.indices),quality(originalH,h,fit.indices)];
-    const area=Math.min(...checks.map(q=>q.area)),normal=Math.min(...checks.map(q=>q.normal));
-    if(area<.15||normal<.15){trials.push({strength:factor,area,normal,measurements:null});continue;}
-    const m=measureHqNeckContour(fit,body,b,h);trials.push({strength:factor,area,normal,measurements:m});
-    if(m.frontSamples!==before.frontSamples||m.rearSamples!==before.rearSamples||m.sideSamples!==before.sideSamples)continue;
-    if(m.front>=before.front-1e-6||m.rear>=before.rear-1e-6||(kind==="male"&&m.side>=before.side-1e-6))continue;
-    // The local positive anterior protrusion may not get worse. Allow
-    // only sub-vertex sampling tolerance, not a new throat ridge.
-    if(m.frontSpike>before.frontSpike+.0001)continue;
-    strength=factor;bodyPositions=b;positions=h;after=m;minAreaRatio=area;minNormalDot=normal;break;
+  const trials:HqNeckContourReport["trials"][number][]=[],stages:HqNeckContourReport["stages"][number][]=[];
+  const regions:Region[]=kind==="male"?["front","rear","side"]:["front","rear"];
+  const sameSamples=(a:HqContourMeasurements,b:HqContourMeasurements)=>a.frontSamples===b.frontSamples&&a.rearSamples===b.rearSamples&&a.sideSamples===b.sideSamples&&a.frontProfileSamples===b.frontProfileSamples;
+  for(const region of regions){
+    const baseB=bodyPositions,baseH=positions,baseline=after;
+    const sections=levels.map(d=>d<0?sampleHqNeckSection(baseB,body.indices,cut+d,center):sampleHqNeckSection(baseH,fit.indices,cut+d,center));
+    const profiles=frontProfiles(fit,body,baseB,baseH),peaks=frontPeaks(profiles);
+    let winner=0,winnerMethod="",best=Infinity;
+    const methods:Method[]=region==="front"?["balanced","ridge","broad"]:["balanced"];
+    for(const method of methods){
+      const bo=offsets(baseB,body.indices,false,region,method,sections,profiles,peaks),ho=offsets(baseH,fit.indices,true,region,method,sections,profiles,peaks);
+      for(const pair of fit.seamPairs)for(let k=0;k<3;k++)ho[pair.head*3+k]=bo[pair.body*3+k];
+      for(const factor of [1,.75,.5,.375,.25,.125,.0625,.03125]){
+        const b=baseB.map((n,i)=>n+bo[i]*factor),h=baseH.map((n,i)=>n+ho[i]*factor);
+        const bounded=(a:number[],p:number[])=>{for(let i=0;i<a.length/3;i++)if(distance(point(a,i),point(p,i))>.0061)return false;return true;};
+        if(!bounded(bp,b)||!bounded(hp,h))continue;
+        const checks=[quality(baseB,b,body.indices),quality(baseH,h,fit.indices),quality(originalB,b,body.indices),quality(originalH,h,fit.indices)];
+        const area=Math.min(...checks.map(q=>q.area)),normal=Math.min(...checks.map(q=>q.normal));
+        if(area<.15||normal<.15){trials.push({region,method,strength:factor,area,normal,measurements:null});continue;}
+        const m=measureHqNeckContour(fit,body,b,h);trials.push({region,method,strength:factor,area,normal,measurements:m});
+        if(!sameSamples(baseline,m))continue;
+        if(m.frontSpike>baseline.frontSpike+.0001||m.frontRidge>baseline.frontRidge+.00002)continue;
+        if(region==="front"&&(m.front>=baseline.front-1e-6||m.frontRidge>=baseline.frontRidge-1e-7))continue;
+        if(region==="rear"&&(m.rear>=baseline.rear-1e-6||m.front>baseline.front+.00005))continue;
+        if(region==="side"&&(m.side>=baseline.side-1e-6||m.front>baseline.front+.00005||m.rear>baseline.rear+.00005))continue;
+        const score=region==="front"?m.front+4*m.frontRidge+m.frontSpike:region==="rear"?m.rear:m.side;
+        if(score>=best)continue;
+        winner=factor;winnerMethod=method;best=score;bodyPositions=b;positions=h;after=m;minAreaRatio=area;minNormalDot=normal;
+      }
+    }
+    stages.push({region,method:winnerMethod,strength:winner});strength=Math.max(strength,winner);
   }
   let bodyVertices=0,headVertices=0,maxDisplacement=0;
   const count=(a:number[],b:number[])=>{
@@ -583,6 +646,6 @@ export function polishHqAnatomicalNeck(stitched:StitchedHead,body:HqNeckBody,kin
   let maxBridgeEdge=0;
   for(let i=fit.indices.length-fit.bridgeTriangles*3;i<fit.indices.length;i+=3)for(let k=0;k<3;k++)
     maxBridgeEdge=Math.max(maxBridgeEdge,distance(point(positions,fit.indices[i+k]),point(positions,fit.indices[i+(k+1)%3])));
-  const contour:HqNeckContourReport={before,after,strength,bodyVertices,headVertices,maxDisplacement,minAreaRatio,minNormalDot,trials};
+  const contour:HqNeckContourReport={before,after,strength,bodyVertices,headVertices,maxDisplacement,minAreaRatio,minNormalDot,stages,trials};
   return {...fit,positions,blink,smile,open,maxBridgeEdge,contour};
 }

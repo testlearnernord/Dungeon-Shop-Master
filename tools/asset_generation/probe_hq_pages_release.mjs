@@ -185,12 +185,13 @@ try{
       !(finishing.strength>0&&finishing.maxDisplacement>1e-5&&finishing.headVertices>0&&finishing.bodyVertices>0))
       throw Error("No safe additional Pass 4 neck improvement "+JSON.stringify(finishing));
     const contour=report.contour;
-    if(!contour||![contour.before.front,contour.before.rear,contour.before.side,contour.before.frontSpike,contour.after.front,contour.after.rear,contour.after.side,contour.after.frontSpike,contour.maxDisplacement,contour.minAreaRatio,contour.minNormalDot].every(Number.isFinite)||
-      contour.before.frontSamples<12||contour.before.rearSamples<12||contour.before.sideSamples<12||
+    if(!contour||![contour.before.front,contour.before.rear,contour.before.side,contour.before.frontSpike,contour.before.frontRidge,contour.after.front,contour.after.rear,contour.after.side,contour.after.frontSpike,contour.after.frontRidge,contour.maxDisplacement,contour.minAreaRatio,contour.minNormalDot].every(Number.isFinite)||
+      contour.before.frontSamples<12||contour.before.rearSamples<12||contour.before.sideSamples<12||contour.before.frontProfileSamples<20||contour.before.frontProfileSamples!==contour.after.frontProfileSamples||
       contour.before.frontSamples!==contour.after.frontSamples||contour.before.rearSamples!==contour.after.rearSamples||contour.before.sideSamples!==contour.after.sideSamples||
-      contour.after.front>=contour.before.front-1e-6||contour.after.rear>=contour.before.rear-1e-6||
-      (body==="male"&&contour.after.side>=contour.before.side-1e-6)||
-      contour.after.frontSpike>contour.before.frontSpike+.0001||
+      contour.after.front>=contour.before.front-.0004||contour.after.rear>=contour.before.rear-.0004||
+      (body==="male"&&contour.after.side>=contour.before.side-.0003)||
+      contour.after.frontSpike>contour.before.frontSpike+.0001||contour.after.frontRidge>=contour.before.frontRidge-1e-7||
+      contour.stages.some(s=>!(s.strength>0))||
       contour.maxDisplacement>.0061||contour.minAreaRatio<.15||contour.minNormalDot<.15||
       !(contour.strength>0&&contour.headVertices>0&&contour.bodyVertices>0))
       throw Error("No safe directional neck contour polish "+JSON.stringify(contour));
