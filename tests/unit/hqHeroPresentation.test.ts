@@ -1,4 +1,4 @@
-import {buildHqAnatomicalGroom} from "../../src/game/hqHeroAnatomicalGroom.ts";
+import {buildHqAnatomicalGroom,hqBeardProtected,hqShortBeardZone} from "../../src/game/hqHeroAnatomicalGroom.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -407,6 +407,13 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
     else{
       assert(groom.report.beardStrands>200&&groom.report.beardJawTravel>.0005);
       assert(Object.values(groom.report.beardRegions).every(n=>n>5));
+      assert.equal(groom.report.beardProtectedVertices,0);
+      assert(groom.report.beardMaxDiameter<=.0053);
+      assert(groom.report.beardShadowVertices>25&&groom.report.beardMaxShadow<=.26);
+      assert(groom.report.beardVertices<16256);
+      const eyeY=(asset.eyes[0].center[1]+asset.eyes[1].center[1])/2;
+      for(let i=0;i<asset.positions.length/3;i++)if(hqBeardProtected(asset.positions[i*3],asset.positions[i*3+1]-eyeY,asset.positions[i*3+2]))
+        assert.deepEqual(groom.beardShadow.slice(i*4,i*4+4),sagittal.colors.slice(i*4,i*4+4));
     }
     for(const m of [groom.hair,groom.brows,groom.lashes,groom.beard]){
       assert(m.positions.every(Number.isFinite)&&m.colors.every(Number.isFinite));
@@ -472,4 +479,12 @@ test("parallel anterior section picks the forward surface, not the nearest radia
   assert.deepEqual(sampleHqNeckFront(p,ind,.5,[-.5,0,.5],-1),[-1,-1,-1]);
   assert.equal(hqSagittalChordDeficit(.03,.02,.03,.5),.03-.02);
   assert(hqSagittalChordDeficit(.02,.04,.02,.5)<0);
+});
+
+test("H030 short beard explicitly excludes nose and lips while preserving the moustache",()=>{
+  for(const x of [0,.08,.15,.22,.28])for(const y of [-.49,-.44,-.39,-.30,-.20])assert.equal(hqShortBeardZone(x,y,1.63),null);
+  for(const x of [0,.08,.15,.22,.28])for(const y of [-.65,-.74,-.84])assert.equal(hqShortBeardZone(x,y,1.62),null);
+  assert.equal(hqShortBeardZone(.15,-.573,1.61)?.region,"mustache");
+  assert.equal(hqShortBeardZone(.15,-.573,1.69),null);
+  assert.equal(hqShortBeardZone(.1,-1.03,1.5)?.region,"chin");
 });

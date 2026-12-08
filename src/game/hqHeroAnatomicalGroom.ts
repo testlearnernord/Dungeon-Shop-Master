@@ -14,6 +14,8 @@ export interface HqGroomReport {
   readonly lashStrands:number;readonly lashVertices:number;readonly lashBlinkTravel:number;
   readonly beardStrands:number;readonly beardVertices:number;readonly beardJawTravel:number;
   readonly beardRegions:{chin:number;cheek:number;sideburn:number;mustache:number};
+  readonly beardProtectedVertices:number;readonly beardMaxDiameter:number;
+  readonly beardShadowVertices:number;readonly beardMaxShadow:number;
 }
 const add=(a:V3,b:V3):V3=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
 const mul=(a:V3,t:number):V3=>[a[0]*t,a[1]*t,a[2]*t];
@@ -27,6 +29,34 @@ const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
 const noise=(i:number)=>{const n=Math.sin(i*78.233+12.9898)*43758.5453;return n-Math.floor(n);};
 const color=(out:Surface,rgb:V3,shade:number)=>out.colors.push(...rgb.map(v=>Math.pow(clamp(v/255*shade,0,1),2.2)),1);
 const empty=():Surface=>({positions:[],indices:[],colors:[]});
+type BeardRegion="chin"|"cheek"|"sideburn"|"mustache";
+const smooth=(t:number)=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+const band=(v:number,lo:number,hi:number,w:number)=>smooth((v-lo)/w)*smooth((hi-v)/w);
+const noseFloor=(ax:number)=>-.548-.017*(1-smooth((ax-.10)/.12));
+/** H030-only exclusion, shared by roots, all swept tube vertices and
+ * the underlying pigment. Source Y is relative to the eye center. */
+export function hqBeardProtected(x:number,dy:number,z:number){
+  const ax=Math.abs(x);
+  if(ax<.30&&dy>=noseFloor(ax))return true;
+  if(ax<.30&&dy>-.925&&dy<-.608)return true;
+  // High forward-facing nasal protrusion, including the alar region.
+  return ax<.30&&dy>-.608&&z>=1.665;
+}
+export function hqShortBeardZone(x:number,dy:number,z:number):{region:BeardRegion;density:number}|null{
+  const ax=Math.abs(x);if(z<1.01||hqBeardProtected(x,dy,z))return null;
+  let region:BeardRegion="chin",density=0;
+  const take=(name:BeardRegion,d:number)=>{if(d>density){region=name;density=d;}};
+  const low=-1.145+.50*(ax/.62)**2,high=-.925+.51*(ax/.62)**1.5;
+  take(ax<.30?"chin":"cheek",band(ax,-.08,.61,.07)*band(dy,low,high,.05));
+  if(ax>.31)take("cheek",band(ax,.31,.63,.055)*band(dy,-.88,-.39-.10*(1-ax/.63),.055));
+  take("sideburn",band(ax,.535,.665,.035)*band(dy,-.54,-.14,.055));
+  if(ax<.32&&dy>-.925&&dy<-.60)density=0;
+  const mid=-.563-.028*(ax/.265)**1.6;
+  const upper=Math.min(noseFloor(ax),mid+.024),lower=Math.max(-.608,mid-.028);
+  if(ax>.035&&ax<.265&&dy>lower&&dy<upper&&z<1.665)
+    take("mustache",band(ax,.035,.265,.035)*band(dy,lower,upper,.012));
+  return density>0?{region,density}:null;
+}
 function grid(out:Surface,rows:number,cols:number,vertex:(r:number,c:number)=>void,reverse=false){
   const base=out.positions.length/3;
   for(let r=0;r<=rows;r++)for(let c=0;c<=cols;c++){
@@ -239,44 +269,70 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
     }
   }
   const beardRegions={chin:0,cheek:0,sideburn:0,mustache:0};
+  const beardShadow=fit.colors.slice();
+  let beardProtectedVertices=0,beardMaxDiameter=0,beardShadowVertices=0,beardMaxShadow=0;
   if(!female){
-    // H030 portrait: close short beard with separated lip opening,
-    // a small moustache, and tapering cheek/sideburn edges. These source
-    // coordinates are calibrated only for this pilot, not a generic mask
-    // applied blindly to other heroes. All roots ray-fit to the actual face.
-    const spacing=.019;
-    for(let row=0;row<59;row++)for(let col=0;col<67;col++){
-      const seed=row*67+col,x=(col-33)*spacing+(noise(seed+1)-.5)*spacing*.8;
-      const y=eyeY-1.14+row*spacing+(noise(seed+2)-.5)*spacing*.8,ax=Math.abs(x),dy=y-eyeY;
-      const lower=-1.145+.62*Math.pow(ax/.58,2);
-      let region:keyof typeof beardRegions|null=null,density=0;
-      const upper=-.91+.64*Math.pow(ax/.58,1.35);
-      if(ax<.55&&dy>lower&&dy<upper){
-        region=ax<.28?"chin":"cheek";
-        density=Math.min(1,(dy-lower)/.040,(upper-dy)/.045,(.55-ax)/.04);
-      }
-      // Leave both lips and oral corners clear; no beard on oral cavity.
-      if(ax<.285&&dy>-.91&&dy<-.525){region=null;density=0;}
-      if(ax>.34&&ax<.585&&dy>-.70&&dy<-.32-.12*(1-ax/.585)){
-        region="cheek";density=Math.max(density,Math.min(1,(ax-.34)/.06,(.585-ax)/.035,(-.32-.12*(1-ax/.585)-dy)/.045));
-      }
-      if(ax>.49&&ax<.625&&dy>-.48&&dy<-.105){
-        region="sideburn";density=Math.max(density,Math.min(1,(ax-.49)/.03,(.625-ax)/.035,(-.105-dy)/.04));
-      }
-      const mustacheCenter=-.484-.085*Math.pow(ax/.275,1.6);
-      if(ax>.018&&ax<.276&&Math.abs(dy-mustacheCenter)<.039){
-        region="mustache";density=Math.min(1,(.039-Math.abs(dy-mustacheCenter))/.014,(ax-.018)/.02,(.276-ax)/.03);
-      }
-      if(!region||noise(seed+3)>density*.97)continue;
-      const hit=ray([x,y,center[2]-2],[0,0,1],true);
-      if(!hit||hit.position[2]<1.00)continue;
+    // Replace wide crossed cards by short tapered four-sided curved tubes.
+    // Every vertex shares the actual root's expression displacement.
+    // Reject the whole strand if any swept point crosses the protected
+    // nose/lip zones. No changes to the previously approved lash strokes.
+    const spacing=.018,scale=fit.frame.scale;
+    const scaled=(q:V3):V3=>[q[0]*scale[0],q[1]*scale[1],q[2]*scale[2]];
+    for(let row=0;row<65;row++)for(let col=0;col<75;col++){
+      const seed=row*75+col,x=(col-37)*spacing+(noise(seed+1)-.5)*spacing*.8;
+      const dy=-1.16+row*spacing+(noise(seed+2)-.5)*spacing*.8,y=eyeY+dy;
+      if(!hqShortBeardZone(x,dy,1.3))continue;
+      const hit=ray([x,y,center[2]-2],[0,0,1],true);if(!hit)continue;
+      const zone=hqShortBeardZone(x,dy,hit.position[2]);
+      if(!zone||noise(seed+3)>zone.density*.75)continue;
+      const region=zone.region;
       let normal=unit(cross(sub(at(p,hit.ids[1]),at(p,hit.ids[0])),sub(at(p,hit.ids[2]),at(p,hit.ids[0]))));
       if(normal[2]<0)normal=mul(normal,-1);
-      const sign=x<0?-1:1,flow:V3=region==="mustache"?[sign*.85,-.54,.06]:[sign*(.13+.25*noise(seed+8)),-1,.10];
+      if(normal[2]<.12)continue;
+      const sign=x<0?-1:1,variation=noise(seed+8)-.5;
+      const flow:V3=region==="mustache"?[sign*(.95+variation*.12),-.20+variation*.12,0]:[sign*(.12+variation*.45),-1,0];
       const tangent=unit(sub(flow,mul(normal,dot(flow,normal))));
-      const len=(region==="mustache"?.036:.041)*(.70+.55*noise(seed+9));
-      stroke(beard,hit,normal,tangent,len,.016+.006*noise(seed+10),.011,beardColor,seed);
+      const sideways=unit(cross(normal,tangent));
+      const len=(region==="mustache"?.023:region==="chin"?.032:.026)*(.66+.60*noise(seed+9));
+      const diameter=(.0032+.0020*noise(seed+10))*(.70+.30*zone.density);
+      const bend=(noise(seed+12)-.5)*.009;
+      const offsets:V3[]=[];
+      for(let j=0;j<=3;j++)for(let k=0;k<4;k++){
+        const t=j/3,a=k*Math.PI/2,w=diameter*.5*(1-.94*t);
+        const q=add(add(mul(tangent,len*t),mul(sideways,bend*t*t)),mul(normal,.0015+.006*t*t));
+        offsets.push(add(q,add(mul(sideways,w*Math.cos(a)),mul(normal,w*Math.sin(a)))));
+      }
+      const points=offsets.map(q=>add(hit.position,q));
+      if(points.some(q=>hqBeardProtected(q[0],q[1]-eyeY,q[2])||(region==="mustache"&&(q[1]-eyeY<-.608||q[1]-eyeY>=noseFloor(Math.abs(q[0]))||Math.abs(q[0])>.285))))continue;
+      const anchors=[fit.positions,fit.blink,fit.smile,fit.open].map(a=>sampleAnchor(a,hit));
+      const arrays=[beard.positions,beard.blink,beard.smile,beard.open],base=beard.positions.length/3;
+      for(let j=0;j<offsets.length;j++){
+        const offset=scaled(offsets[j]);
+        for(let k=0;k<4;k++)arrays[k].push(...add(anchors[k],offset));
+        // Muted natural brown-black rather than opaque black splinters.
+        color(beard,beardColor,(.86+.30*noise(seed+15))*(.84+.16*Math.floor(j/4)/3));
+        if(hqBeardProtected(points[j][0],points[j][1]-eyeY,points[j][2]))beardProtectedVertices++;
+      }
+      for(let j=0;j<3;j++)for(let k=0;k<4;k++){
+        const a=base+j*4+k,b=base+j*4+(k+1)%4;
+        beard.indices.push(a,b,a+4,b,b+4,a+4);
+      }
+      beard.indices.push(base+12,base+14,base+13,base+12,base+15,base+14);
+      beardMaxDiameter=Math.max(beardMaxDiameter,diameter);
       beardRegions[region]++;beardStrands++;
+    }
+    // A soft low-contrast stubble undertone on the same anatomical head,
+    // not an additional floating decal. Restrict to actual front envelope,
+    // leave protected nose, lips and interior pigment unchanged.
+    for(let i=0;i<p.length/3;i++){
+      const q=at(p,i),zone=hqShortBeardZone(q[0],q[1]-eyeY,q[2]);
+      if(!zone)continue;
+      const hit=ray([q[0],q[1],center[2]-2],[0,0,1],true);
+      if(!hit||Math.abs(hit.position[2]-q[2])>.015)continue;
+      const amount=(zone.region==="mustache"?.18:.26)*zone.density;
+      if(amount<.005)continue;
+      for(let k=0;k<3;k++)beardShadow[i*4+k]*=1-amount;
+      beardShadowVertices++;beardMaxShadow=Math.max(beardMaxShadow,amount);
     }
   }
   const travel=(surface:Brows,target:number[])=>{
@@ -284,6 +340,6 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
     return max;
   };
   const report:HqGroomReport={style,hairVertices:hair.positions.length/3,hairTriangles:hair.indices.length/3,hairLocks,scalpSamples:(latitude+1)*azimuth,scalpHits,browVertices:brows.positions.length/3,browStrands,browAnchors,hairColor:rgb,browColor,lashStrands,lashVertices:lashes.positions.length/3,lashBlinkTravel:travel(lashes,lashes.blink),
-    beardStrands,beardVertices:beard.positions.length/3,beardJawTravel:travel(beard,beard.open),beardRegions};
-  return {hair,brows,lashes,beard,report};
+    beardStrands,beardVertices:beard.positions.length/3,beardJawTravel:travel(beard,beard.open),beardRegions,beardProtectedVertices,beardMaxDiameter,beardShadowVertices,beardMaxShadow};
+  return {hair,brows,lashes,beard,beardShadow,report};
 }
