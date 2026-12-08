@@ -126,3 +126,6 @@ The shared animation controller can reconstruct two explicitly sampled clips and
 
 
 **Sagittal finishing candidate:** #536 merged d6ef2eae1323939d6dcf18a7647f2c8499b5290c (CI 47953515775, automatic HQ gate 47953515698, Pages 47955760288). Owner confirmed H027 front/back and H030 bulk acceptable, but H027 side depth too thin and both posterior curves too extreme. Preserve #536; correct posterior sagittal curvature and add female depth without widening X or altering the front silhouette. Technical and visual gates pending; no production activation.
+
+
+**Anatomical groom pilot:** #537 technically passed and deployed; owner accepted male neck and provisionally accepted female with slight residual thinness in profile. Freeze neck geometry. Two pilot-specific original sculpted lock/short-curl meshes and surface-anchored eyebrow strokes are the next Lab-only candidate. Automatic HQ regression and owner art review pending. Beard/lashes/complexion and garment/portrait quality remain pending; no productive rollout.

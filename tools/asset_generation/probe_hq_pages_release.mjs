@@ -160,7 +160,7 @@ try{
     const snapshot=async()=>JSON.parse(await lab.getAttribute("data-anatomical-snapshot"));
     const check=async()=>{
       const s=await snapshot();
-      if(!s||s.modules!==6||!s.skinShared||!Number.isFinite(s.headDistance)||s.headDistance>.65||
+      if(!s||s.modules!==6+s.groomModules||!s.groomSkinBound||s.browMorphTargets!==3||!s.skinShared||!Number.isFinite(s.headDistance)||s.headDistance>.65||
         s.eyeDistances.length!==2||s.eyeDistances.some(n=>!Number.isFinite(n)||n>.65)||
         s.bodyTriangles!==original-report.removedTriangles||!Number.isFinite(s.posedSeamGap)||s.posedSeamGap>.00002)throw Error("Invalid anatomical attachment or animated seam "+JSON.stringify(s));
       return s;
@@ -204,6 +204,17 @@ try{
       sagittal.maxFrontShift>.00015||sagittal.maxLateralShift>1e-9||sagittal.maxDisplacement>.0041||
       sagittal.minAreaRatio<.15||sagittal.minNormalDot<.15||!(sagittal.strength>0&&sagittal.headVertices>0&&sagittal.maxDisplacement>1e-5))
       throw Error("No safe sagittal neck finishing improvement "+JSON.stringify(sagittal));
+    const groom=report.groom;
+    if(!groom||groom.style!==(portrait===26?"auburn-side-wave":"short-dark-curls")||
+      groom.hairLocks<(portrait===26?40:100)||groom.hairVertices<2000||groom.hairVertices>22000||
+      groom.hairTriangles>40000||groom.scalpHits<groom.scalpSamples*.8||
+      groom.browStrands<60||groom.browAnchors!==groom.browVertices||groom.browVertices>1500)
+      throw Error("Invalid anatomical groom inventory "+JSON.stringify(groom));
+    const groomToggle=lab.locator("#anatomical-groom");
+    if((await check()).groomModules!==2)throw Error("Groom modules missing");
+    await groomToggle.uncheck();if((await check()).groomModules!==0)throw Error("Groom toggle did not hide both modules");
+    await captureVisible(join(faceEvidence,body+"-anatomical-bare-comparison.png"));
+    await groomToggle.check();if((await check()).groomModules!==2)throw Error("Groom toggle failed restoration");
     await lab.locator("#anatomical-auto-blink").uncheck();
     const neutral=await check();
     await captureVisible(join(faceEvidence,body+"-anatomical-neutral.png"));

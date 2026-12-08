@@ -1,3 +1,4 @@
+import {buildHqAnatomicalGroom} from "../../src/game/hqHeroAnatomicalGroom.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -396,6 +397,18 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
       for(const m of [sagittal.positions,sagittal.blink,sagittal.smile,sagittal.open])assert.deepEqual(m.slice(pair.head*3,pair.head*3+3),p);
     }
     assert.deepEqual(positions,original);
+    const groom=buildHqAnatomicalGroom(asset,sagittal);
+    assert(groom.report.hairLocks>=(portrait===26?40:100));
+    assert(groom.report.hairVertices>=2000&&groom.report.hairVertices<=22000);
+    assert(groom.report.browStrands>=60&&groom.report.browAnchors===groom.report.browVertices);
+    for(const m of [groom.hair,groom.brows]){
+      assert(m.positions.every(Number.isFinite)&&m.colors.every(Number.isFinite));
+      assert(m.indices.every(i=>Number.isInteger(i)&&i>=0&&i<m.positions.length/3));
+      assert.equal(m.colors.length,m.positions.length/3*4);
+    }
+    for(const m of [groom.brows.blink,groom.brows.smile,groom.brows.open]){
+      assert.equal(m.length,groom.brows.positions.length);assert(m.every(Number.isFinite));
+    }
     const oralFit=fitHqOralParts(asset,oral,sagittal);
     assert.equal(oralFit.parts.length,3);
     assert(oralFit.jawTravel>.001);
