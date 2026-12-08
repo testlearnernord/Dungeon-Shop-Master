@@ -8,9 +8,10 @@ import {DirectionalLight} from "@babylonjs/core/Lights/directionalLight";
 import {PBRMaterial} from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type {AdventurerRole} from "./adventurers.ts";
 import {portraitGender} from "./heroIdentity.ts";
-import {LEGACY_PORTRAIT_COUNT,PORTRAIT_COUNT,portraitAssetPath,portraitCssFrame} from "./portraitAtlas.ts";
+import {portraitAssetPath,portraitCssFrame} from "./portraitAtlas.ts";
+import {BASE_GAME_HERO_PORTRAITS} from "./heroPortraitCatalog.ts";
 import {hqAppearanceForPreview} from "./hqHeroAppearance.ts";
-import {hqFaceReference,type HqFaceFit} from "./hqHeroFaceBake.ts";
+import {hqFaceReference,HQ_FACE_REFERENCES,type HqFaceFit} from "./hqHeroFaceBake.ts";
 import {createHqFacePreview,type HqFacePreview} from "./hqHeroFacePreview.ts";
 import {hqIdentityProfile,type HqNeutralFaceMap} from "./hqHeroIdentityProfile.ts";
 import {isHqAnatomicalPilot,parseHqAnatomicalAsset,parseHqOralAsset,type HqGazePreset} from "./hqHeroAnatomicalHead.ts";
@@ -47,7 +48,8 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     @media(max-width:850px){#hq-appearance-lab{grid-template-columns:1fr;position:fixed}#hq-appearance-lab .view{min-height:460px}}
     </style>
     <section><a href="${base}">Return to game</a><h1>Hero Appearance Lab</h1><p>Developer preview · source models · no campaign</p>
-      <div class="portrait-grid" aria-label="Portraits"></div><div class="portrait" id="appearance-reference"></div>
+      <p>Base game · ${BASE_GAME_HERO_PORTRAITS.length} human portraits</p>
+      <div class="portrait-grid" aria-label="Human portraits"></div><div class="portrait" id="appearance-reference"></div>
       <label>Rig<select id="appearance-body"><option value="female">Female</option><option value="male">Male</option></select></label>
       <label>Class<select id="appearance-role"><option value="tank">Tank</option><option value="DPS">DPS</option><option value="healer">Healer</option></select></label>
       <label>Armor<select id="appearance-armor"><option value="">Base clothing</option><option>Leather Vest</option><option>Ghoul Leather Vest</option></select></label>
@@ -57,7 +59,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       <button id="anatomical-original" disabled>Restore original</button>
       <pre id="anatomical-report" aria-live="polite">Select a supported portrait and rig.</pre>
       <h2>Authored reference</h2><pre id="appearance-metadata"></pre>
-      <h2>Identity preview · 8 references</h2>
+      <h2>Identity preview · ${HQ_FACE_REFERENCES.filter(r=>BASE_GAME_HERO_PORTRAITS.includes(r.portrait)).length} references</h2>
       <p>Green underline: identity candidate. Hair, skin and shape are provisional. No campaign changes.</p>
       <label><input id="identity-skin" type="checkbox" checked> Harmonize exposed skin</label>
       <label><input id="identity-modules" type="checkbox" checked> Hair, beard and head shape</label>
@@ -142,7 +144,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     front:Number(get<HTMLSelectElement>("face-front").value)===1?1:-1,
     yaw:Number(get<HTMLInputElement>("face-yaw").value),
   });
-  let portrait=LEGACY_PORTRAIT_COUNT,request:HqHeroPresentation|null=null,actor:HqHeroActor|null=null,sequence=0,closed=false,head=true,viewAlpha=Math.PI/2,viewBeta=Math.PI/2;
+  let portrait=BASE_GAME_HERO_PORTRAITS[0],request:HqHeroPresentation|null=null,actor:HqHeroActor|null=null,sequence=0,closed=false,head=true,viewAlpha=Math.PI/2,viewBeta=Math.PI/2;
   const setStatus=(state:string,message:string)=>{root.dataset.status=state;status.textContent=message;};
   // Diagnostics reflect actual current mesh data, not just the requested profile.
   const snapshotIdentity=()=>{
@@ -275,7 +277,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       inspect(actor);updateFaceButtons();snapshotIdentity();setStatus("ready",status.textContent??"Appearance ready");
     }catch(error){if(!closed&&id===sequence){request?.dispose();request=null;actor=null;updateFaceButtons();setStatus("failed",String(error));}}
   };
-  for(let i=LEGACY_PORTRAIT_COUNT;i<PORTRAIT_COUNT;i++){
+  for(const i of BASE_GAME_HERO_PORTRAITS){
     const button=document.createElement("button");button.type="button";button.dataset.portrait=String(i);
     button.dataset.faceCandidate=String(!!hqFaceReference(i));button.title="H"+String(i+1).padStart(3,"0");button.setAttribute("aria-label",button.title);crop(button,i);
     button.addEventListener("click",()=>{portrait=i;const category=portraitGender(i);if(category!=="unspecified")bodySelect.value=category;void rebuild();});grid.append(button);

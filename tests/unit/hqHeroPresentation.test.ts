@@ -1,8 +1,10 @@
+import {SeededRandom} from "../../src/game/random.ts";
 import {buildHqAnatomicalGroom,hqBeardProtected,hqShortBeardZone} from "../../src/game/hqHeroAnatomicalGroom.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { hqHeroBodyForIdentity, HERO_FIRST_NAMES, heroNameGender, heroPortraitIndex, portraitGender, legacyHeroPortraitIndex } from "../../src/game/heroIdentity.ts";
+import {BASE_GAME_HERO_PORTRAITS,BASE_GAME_LEGACY_PORTRAITS,DEFERRED_HERO_PORTRAITS,isBaseGameHeroPortrait,isBaseGameLegacyPortrait} from "../../src/game/heroPortraitCatalog.ts";
+import { hqHeroBodyForIdentity, HERO_FIRST_NAMES, heroNameGender, heroPortraitIndex, portraitGender, legacyHeroPortraitIndex,FEMALE_PORTRAITS,MALE_PORTRAITS,generateHeroName } from "../../src/game/heroIdentity.ts";
 import { HqHeroActionCatalog, HQ_HERO_ACTIONS } from "../../src/game/hqHeroActions.ts";
 
 const read=(path:string)=>JSON.parse(readFileSync(new URL("../../"+path,import.meta.url),"utf8"));
@@ -91,9 +93,10 @@ test("head UV audit separates head/body coverage, flags shared texels and preser
   assert.throws(()=>auditHqHeadGeometry("female",pos,uv,[0,1,20],joints,weights,[39]));
 });
 
-test("developer appearance selection covers all references on both rigs without changing saved identity",()=>{
+test("developer appearance selection covers only approved human references on both rigs",()=>{
   const canonical=hqAppearanceForIdentity("adventurer-1","Ada Stone");
   for(let portrait=25;portrait<89;portrait++)for(const body of ["female","male"] as const){
+    if(!isBaseGameHeroPortrait(portrait)){assert.throws(()=>hqAppearanceForPreview(portrait,body));continue;}
     const preview=hqAppearanceForPreview(portrait,body);
     assert.equal(preview.portrait,portrait);
     assert.equal(preview.body,body);
@@ -487,4 +490,52 @@ test("H030 short beard explicitly excludes nose and lips while preserving the mo
   assert.equal(hqShortBeardZone(.15,-.573,1.61)?.region,"mustache");
   assert.equal(hqShortBeardZone(.15,-.573,1.69),null);
   assert.equal(hqShortBeardZone(.1,-1.03,1.5)?.region,"chin");
+});
+
+test("base game human roster partitions the immutable atlas and preserves retained hash identities",()=>{
+  const expected=[26,27,29,31,33,37,41,42,43,45,49,50,52,54,55,57,58,59,62,65,67,68,70,71,73,74,76,77,80,81,82,86,87,88];
+  assert.deepEqual(BASE_GAME_HERO_PORTRAITS,expected);
+  assert.deepEqual(BASE_GAME_LEGACY_PORTRAITS,[0,1,2,7,8,10,17,18,21]);
+  assert.equal(DEFERRED_HERO_PORTRAITS.length,30);
+  assert.deepEqual([...BASE_GAME_HERO_PORTRAITS,...DEFERRED_HERO_PORTRAITS].sort((a,b)=>a-b),Array.from({length:64},(_,i)=>i+25));
+  assert.equal(expected.filter(i=>portraitGender(i)==="female").length,19);
+  assert.equal(expected.filter(i=>portraitGender(i)==="male").length,15);
+  for(const i of expected)assert.equal(hqPortraitReference(i)?.form,"humanlike");
+  for(const i of DEFERRED_HERO_PORTRAITS)assert(hqPortraitReference(i),"Archived metadata must remain");
+  const selected=new Set<number>();
+  for(let n=1;n<=150;n++)for(const first of HERO_FIRST_NAMES){
+    const id="adventurer-"+n,name=first+" Stone",gender=heroNameGender(name);
+    const oldPool=(gender==="female"?FEMALE_PORTRAITS:MALE_PORTRAITS).filter(i=>i>=25);
+    let hash=2166136261;
+    for(const c of id+"\u0000"+name.toLowerCase())hash=Math.imul(hash^c.charCodeAt(0),16777619)>>>0;
+    hash=(hash^hash>>>16)>>>0;
+    const previous=oldPool[hash%oldPool.length],next=heroPortraitIndex(id,name);
+    assert(isBaseGameHeroPortrait(next));selected.add(next);
+    if(isBaseGameHeroPortrait(previous))assert.equal(next,previous);
+    assert.equal(portraitGender(next),gender);
+    assert.equal(heroPortraitIndex(id,name+" #2"),next);
+    assert(isBaseGameLegacyPortrait(legacyHeroPortraitIndex(id,name)));
+  }
+  assert.deepEqual([...selected].sort((a,b)=>a-b),expected);
+  for(const id of ["lab-1","lab-2","custom-1","custom-2"]){
+    const name="Unnamed custom hero",portrait=heroPortraitIndex(id,name),fallback=legacyHeroPortraitIndex(id,name);
+    assert(isBaseGameHeroPortrait(portrait)&&isBaseGameLegacyPortrait(fallback));
+    assert.equal(portraitGender(portrait),hqHeroBodyForIdentity(id,name));
+    assert.equal(portraitGender(fallback),hqHeroBodyForIdentity(id,name));
+    assert.equal(hqHeroBodyForIdentity(id,name),hqHeroBodyForIdentity(id,"Another custom hero"));
+  }
+});
+test("new name allocation uses only available human portraits before repeating",()=>{
+  for(let seed=0;seed<8;seed++){
+    const random=new SeededRandom(seed),history:{id:string;name:string;status:string}[]=[];
+    for(let serial=1;serial<=42;serial++){
+      const id="adventurer-"+serial,name=generateHeroName(random,history,id);
+      const index=heroPortraitIndex(id,name);
+      assert(isBaseGameHeroPortrait(index));
+      history.push({id,name,status:"at-shop"});
+      assert.equal(new Set(history.map(h=>h.name)).size,serial);
+    }
+    assert.equal(new Set(history.slice(0,20).map(h=>heroPortraitIndex(h.id,h.name))).size,20);
+    assert(new Set(history.map(h=>heroPortraitIndex(h.id,h.name))).size<=34);
+  }
 });

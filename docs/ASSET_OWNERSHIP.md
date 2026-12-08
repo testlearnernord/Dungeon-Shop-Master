@@ -74,3 +74,5 @@ The additional `oral-26.json` and `oral-29.json` datasets use `helper-upper-teet
 The anatomical groom pilot uses original project-authored geometric curves and deterministic scalp/face fitting in `src/game/hqHeroAnatomicalGroom.ts`; no third-party hair textures, meshes, or program code are imported. Its two style/color selections follow the existing portrait metadata. The underlying head geometry retains the MakeHuman CC0 provenance above.
 
 The anatomical facial detail candidate extends the original project-authored groom with tapered lashes and short beard strokes generated from the existing CC0 source topology and pilot-specific masks; no additional third-party assets or textures are imported.
+
+Human-only base-game scope retains `public/assets/hero-portraits.webp` and `public/assets/hero-portraits-expansion.webp` unchanged; archived fantasy portrait slots remain in the original atlases with their original IDs. `heroPortraitCatalog.ts` controls eligibility; archived art is not a promise of future DLC or a destructive asset cleanup.
