@@ -211,18 +211,21 @@ try{
       groom.browStrands<60||groom.browAnchors!==groom.browVertices||groom.browVertices>1500)
       throw Error("Invalid anatomical groom inventory "+JSON.stringify(groom));
     if(groom.lashStrands<44||groom.lashVertices>1200||groom.lashBlinkTravel<=.001||
-      (portrait===26?groom.beardStrands!==0:groom.beardStrands<200||groom.beardVertices>18000||groom.beardJawTravel<=.0005||Object.values(groom.beardRegions).some(n=>n<=5)))
+      (portrait===26?groom.beardStrands!==0:groom.beardStrands<200||groom.beardVertices>=16256||groom.beardJawTravel<=.0005||Object.values(groom.beardRegions).some(n=>n<=5)||groom.beardProtectedVertices!==0||groom.beardMaxDiameter>.0053||groom.beardShadowVertices<25||groom.beardMaxShadow>.26))
       throw Error("Invalid facial detail inventory "+JSON.stringify(groom));
     const details=lab.locator("#anatomical-details"),expectedDetails=portrait===26?1:2;
-    if((await check()).detailModules!==expectedDetails)throw Error("Facial detail meshes missing");
-    await details.uncheck();if((await check()).detailModules!==0)throw Error("Facial detail toggle failed");
+    const initialDetails=await check();
+    if(initialDetails.detailModules!==expectedDetails||(portrait===29&&initialDetails.beardShadowDelta<.02))throw Error("Facial detail meshes or stubble pigment missing");
+    await details.uncheck();const bareDetails=await check();
+    if(bareDetails.detailModules!==0||bareDetails.beardShadowDelta>1e-6)throw Error("Facial detail toggle failed to restore base skin");
     await captureVisible(join(faceEvidence,body+"-without-facial-details.png"));
     const groomToggle=lab.locator("#anatomical-groom");
     if((await check()).groomModules!==2)throw Error("Groom modules missing");
     await groomToggle.uncheck();if((await check()).groomModules!==0)throw Error("Groom toggle did not hide both modules");
     await captureVisible(join(faceEvidence,body+"-anatomical-bare-comparison.png"));
     await groomToggle.check();if((await check()).groomModules!==2)throw Error("Groom toggle failed restoration");
-    await details.check();if((await check()).detailModules!==expectedDetails)throw Error("Facial details restoration failed");
+    await details.check();const restoredDetails=await check();
+    if(restoredDetails.detailModules!==expectedDetails||Math.abs(restoredDetails.beardShadowDelta-initialDetails.beardShadowDelta)>1e-6)throw Error("Facial details restoration failed");
     await lab.locator("#anatomical-auto-blink").uncheck();
     const neutral=await check();
     await captureVisible(join(faceEvidence,body+"-anatomical-neutral.png"));

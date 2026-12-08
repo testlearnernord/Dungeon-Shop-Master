@@ -132,3 +132,6 @@ The shared animation controller can reconstruct two explicitly sampled clips and
 
 
 **Facial detail candidate:** #538 merged and deployed (Pages 48058194832); owner accepted current hair/brow quality provisionally. Preserve hair/brow and neck baseline. Both pilots now have upper-rim anchored lashes; H030 has short beard/moustache/cheek/sideburn geometry with expression-bound roots. Technical and visual gates pending. Complexion, garment and final portrait art deferred; no production cutover.
+
+
+**Beard refinement candidate:** #539 passed and deployed; owner accepted female lashes, rejected H030 beard as pasted on and reported nasal hair. Replace broad cards with tapered short tubes and conservative nose/lip exclusions, add reversible soft stubble undertone. Hair, brows, lashes and neck unchanged. Technical and artistic gates pending; complexion and final portrait art remain open.

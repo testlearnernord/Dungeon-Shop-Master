@@ -24,7 +24,7 @@ export interface HqAnatomicalPreview{
   setGroomVisible(visible:boolean):void;
   setDetailsVisible(visible:boolean):void;
   setExpression(time:number,smile:number,open:number,auto:boolean,manualBlink:number,gazePreset?:HqGazePreset,inspect?:boolean):void;
-  snapshot():{readonly modules:number;readonly skinShared:boolean;readonly influences:number[];readonly headDistance:number;readonly eyeDistances:number[];readonly bodyTriangles:number;readonly morphDisplacement:number;readonly posedSeamGap:number;readonly jawDisplacement:number;readonly gaze:number;readonly pupils:number[][];readonly posedPupils:number[][];readonly gazeError:number[];readonly groomModules:number;readonly groomSkinBound:boolean;readonly browMorphTargets:number;readonly detailModules:number;readonly detailSkinBound:boolean;readonly lashMorphDisplacement:number;readonly beardMorphDisplacement:number};
+  snapshot():{readonly modules:number;readonly skinShared:boolean;readonly influences:number[];readonly headDistance:number;readonly eyeDistances:number[];readonly bodyTriangles:number;readonly morphDisplacement:number;readonly posedSeamGap:number;readonly jawDisplacement:number;readonly gaze:number;readonly pupils:number[][];readonly posedPupils:number[][];readonly gazeError:number[];readonly groomModules:number;readonly groomSkinBound:boolean;readonly browMorphTargets:number;readonly detailModules:number;readonly detailSkinBound:boolean;readonly lashMorphDisplacement:number;readonly beardMorphDisplacement:number;readonly beardShadowDelta:number};
   dispose():void;
 }
 /** Reversible Lab-only replacement. A private copy excludes the old head
@@ -128,7 +128,7 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     const dental=makeMaterial("teeth",Color3.FromInts(219,207,187).toLinearSpace(),.42);
     const tongueMaterial=makeMaterial("tongue",Color3.FromInts(137,66,64).toLinearSpace(),.67);
     // Build private modules before editing the source index buffer.
-    const head=meshFor("head",fit,skin,fit.neckBlend);
+    const head=meshFor("head",fit,skin,fit.neckBlend,true);
     const groom=buildHqAnatomicalGroom(asset,fit);
     const hairMaterial=makeMaterial("hair",Color3.White(),.68),browMaterial=makeMaterial("brows",Color3.White(),.83);
     const hairMesh=meshFor("hair",groom.hair,hairMaterial),browMesh=meshFor("brows",groom.brows,browMaterial);
@@ -155,7 +155,17 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     };
     const lashMesh=detailFor("lashes",groom.lashes);
     const beardMesh=groom.beard.positions.length?detailFor("beard",groom.beard):null;
-    const setDetailsVisible=(visible:boolean)=>{if(!closed)for(const mesh of detailMeshes)mesh.setEnabled(visible);};
+    const setDetailsVisible=(visible:boolean)=>{
+      if(closed)return;
+      for(const mesh of detailMeshes)mesh.setEnabled(visible);
+      if(beardMesh)head.updateVerticesData(VertexBuffer.ColorKind,visible?groom.beardShadow:fit.colors);
+    };
+    setDetailsVisible(true);
+    const beardShadowDelta=()=>{
+      const colors=head.getVerticesData(VertexBuffer.ColorKind);let max=0;
+      if(colors)for(let i=0;i<colors.length;i++)max=Math.max(max,Math.abs(colors[i]-fit.colors[i]));
+      return max;
+    };
     const detailTravel=(mesh:Mesh|null,rest:number[])=>{
       const p=mesh?.getPositionData(false,true);let max=0;
       if(p)for(let i=0;i<p.length;i+=3)max=Math.max(max,Math.hypot(p[i]-rest[i],p[i+1]-rest[i+1],p[i+2]-rest[i+2]));
@@ -261,7 +271,7 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
           browMorphTargets:browManager.numTargets,
           detailModules:detailMeshes.filter(m=>m.isEnabled()).length,
           detailSkinBound:detailMeshes.every(m=>m.skeleton===actor.skeleton&&m.numBoneInfluencers===4&&m.morphTargetManager?.numTargets===3),
-          lashMorphDisplacement:detailTravel(lashMesh,groom.lashes.positions),beardMorphDisplacement:detailTravel(beardMesh,groom.beard.positions),
+          lashMorphDisplacement:detailTravel(lashMesh,groom.lashes.positions),beardMorphDisplacement:detailTravel(beardMesh,groom.beard.positions),beardShadowDelta:beardShadowDelta(),
           influences:[0,1,2].map(i=>manager?.getTarget(i).influence??0),
           headDistance:Vector3.Distance(h.center,oldCenter)/extent,
           eyeDistances:eyes.map(e=>Vector3.Distance(worldCenter(e).center,h.center)/h.extent),bodyTriangles:source.getTotalIndices()/3,morphDisplacement,posedSeamGap,jawDisplacement,gaze,

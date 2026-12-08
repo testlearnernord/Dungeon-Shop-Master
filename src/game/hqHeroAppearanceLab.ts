@@ -52,7 +52,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       <label>Class<select id="appearance-role"><option value="tank">Tank</option><option value="DPS">DPS</option><option value="healer">Healer</option></select></label>
       <label>Armor<select id="appearance-armor"><option value="">Base clothing</option><option>Leather Vest</option><option>Ghoul Leather Vest</option></select></label>
       <h2>Anatomical head pilot</h2>
-      <p>H027 / H030 only. Anatomical head, stitched neck, teeth and tongue, live expressions. Sculpted hair, brows, animated lashes and H030 short beard. Complexion art still pending.</p>
+      <p>H027 / H030 only. Anatomical head, stitched neck, teeth and tongue, live expressions. Sculpted hair, brows, animated lashes and refined H030 short stubble. Complexion art still pending.</p>
       <button id="anatomical-preview" disabled>Preview anatomical head</button>
       <button id="anatomical-original" disabled>Restore original</button>
       <pre id="anatomical-report" aria-live="polite">Select a supported portrait and rig.</pre>
