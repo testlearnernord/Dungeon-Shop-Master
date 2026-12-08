@@ -160,7 +160,7 @@ try{
     const snapshot=async()=>JSON.parse(await lab.getAttribute("data-anatomical-snapshot"));
     const check=async()=>{
       const s=await snapshot();
-      if(!s||s.modules!==6+s.groomModules||!s.groomSkinBound||s.browMorphTargets!==3||!s.skinShared||!Number.isFinite(s.headDistance)||s.headDistance>.65||
+      if(!s||s.modules!==6+s.groomModules+s.detailModules||!s.detailSkinBound||!s.groomSkinBound||s.browMorphTargets!==3||!s.skinShared||!Number.isFinite(s.headDistance)||s.headDistance>.65||
         s.eyeDistances.length!==2||s.eyeDistances.some(n=>!Number.isFinite(n)||n>.65)||
         s.bodyTriangles!==original-report.removedTriangles||!Number.isFinite(s.posedSeamGap)||s.posedSeamGap>.00002)throw Error("Invalid anatomical attachment or animated seam "+JSON.stringify(s));
       return s;
@@ -210,22 +210,30 @@ try{
       groom.hairTriangles>40000||groom.scalpHits<groom.scalpSamples*.8||
       groom.browStrands<60||groom.browAnchors!==groom.browVertices||groom.browVertices>1500)
       throw Error("Invalid anatomical groom inventory "+JSON.stringify(groom));
+    if(groom.lashStrands<44||groom.lashVertices>1200||groom.lashBlinkTravel<=.001||
+      (portrait===26?groom.beardStrands!==0:groom.beardStrands<200||groom.beardVertices>18000||groom.beardJawTravel<=.0005||Object.values(groom.beardRegions).some(n=>n<=5)))
+      throw Error("Invalid facial detail inventory "+JSON.stringify(groom));
+    const details=lab.locator("#anatomical-details"),expectedDetails=portrait===26?1:2;
+    if((await check()).detailModules!==expectedDetails)throw Error("Facial detail meshes missing");
+    await details.uncheck();if((await check()).detailModules!==0)throw Error("Facial detail toggle failed");
+    await captureVisible(join(faceEvidence,body+"-without-facial-details.png"));
     const groomToggle=lab.locator("#anatomical-groom");
     if((await check()).groomModules!==2)throw Error("Groom modules missing");
     await groomToggle.uncheck();if((await check()).groomModules!==0)throw Error("Groom toggle did not hide both modules");
     await captureVisible(join(faceEvidence,body+"-anatomical-bare-comparison.png"));
     await groomToggle.check();if((await check()).groomModules!==2)throw Error("Groom toggle failed restoration");
+    await details.check();if((await check()).detailModules!==expectedDetails)throw Error("Facial details restoration failed");
     await lab.locator("#anatomical-auto-blink").uncheck();
     const neutral=await check();
     await captureVisible(join(faceEvidence,body+"-anatomical-neutral.png"));
     const setRange=async(id,value)=>lab.locator("#"+id).evaluate((el,n)=>{el.value=String(n);el.dispatchEvent(new Event("input",{bubbles:true}));},value);
     await setRange("anatomical-blink",1);
     const closedEyes=await check();
-    if(closedEyes.influences[0]<.95||closedEyes.morphDisplacement<.0005)throw Error("Blink did not deform actual head: "+JSON.stringify(closedEyes));
+    if(closedEyes.influences[0]<.95||closedEyes.morphDisplacement<.0005||closedEyes.lashMorphDisplacement<.001)throw Error("Blink did not deform actual head: "+JSON.stringify(closedEyes));
     await captureVisible(join(faceEvidence,body+"-anatomical-blink.png"));
     await setRange("anatomical-blink",0);await setRange("anatomical-smile",.65);await setRange("anatomical-open",.4);
     const expression=await check();
-    if(expression.influences[1]<.6||expression.influences[2]<.35||expression.morphDisplacement<.0005||expression.jawDisplacement<.0005)throw Error("Mouth expression did not deform actual head and lower teeth: "+JSON.stringify(expression));
+    if(expression.influences[1]<.6||expression.influences[2]<.35||expression.morphDisplacement<.0005||expression.jawDisplacement<.0005||(portrait===29&&expression.beardMorphDisplacement<.0002))throw Error("Mouth expression did not deform actual head and lower teeth: "+JSON.stringify(expression));
     await captureVisible(join(faceEvidence,body+"-anatomical-expression.png"));
     await setRange("anatomical-open",1);await check();await captureVisible(join(faceEvidence,body+"-anatomical-open-full.png"));
     await setRange("anatomical-open",0);await setRange("anatomical-smile",0);

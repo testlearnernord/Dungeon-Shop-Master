@@ -72,3 +72,5 @@ Owner-provided art from main f303af5: nine 256px PNGs were moved byte-for-byte f
 The additional `oral-26.json` and `oral-29.json` datasets use `helper-upper-teeth`, `helper-lower-teeth` and `helper-tongue` groups of the same CC0 base OBJ and pinned identity blend. They contain only the compact indexed surfaces, with embedded provenance. The existing offline `tools/asset_generation/build_hq_anatomical_pilots.mjs` now verifies both head and oral JSONs byte-for-byte; no external runtime downloads or new third-party licensing conditions.
 
 The anatomical groom pilot uses original project-authored geometric curves and deterministic scalp/face fitting in `src/game/hqHeroAnatomicalGroom.ts`; no third-party hair textures, meshes, or program code are imported. Its two style/color selections follow the existing portrait metadata. The underlying head geometry retains the MakeHuman CC0 provenance above.
+
+The anatomical facial detail candidate extends the original project-authored groom with tapered lashes and short beard strokes generated from the existing CC0 source topology and pilot-specific masks; no additional third-party assets or textures are imported.

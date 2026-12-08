@@ -52,7 +52,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       <label>Class<select id="appearance-role"><option value="tank">Tank</option><option value="DPS">DPS</option><option value="healer">Healer</option></select></label>
       <label>Armor<select id="appearance-armor"><option value="">Base clothing</option><option>Leather Vest</option><option>Ghoul Leather Vest</option></select></label>
       <h2>Anatomical head pilot</h2>
-      <p>H027 / H030 only. Anatomical head, stitched neck, teeth and tongue, live expressions. New sculpted hair and surface-bound brow candidates; beard and complexion art still pending.</p>
+      <p>H027 / H030 only. Anatomical head, stitched neck, teeth and tongue, live expressions. Sculpted hair, brows, animated lashes and H030 short beard. Complexion art still pending.</p>
       <button id="anatomical-preview" disabled>Preview anatomical head</button>
       <button id="anatomical-original" disabled>Restore original</button>
       <pre id="anatomical-report" aria-live="polite">Select a supported portrait and rig.</pre>
@@ -78,6 +78,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       <div role="status" id="appearance-status">Loading HQ library…</div><canvas id="appearance-3d"></canvas><p>Drag to orbit · scroll to zoom · click source mesh to inspect a point</p>
       <div id="anatomical-controls" hidden>
       <label><input id="anatomical-groom" type="checkbox" checked> Hair and eyebrows</label>
+      <label><input id="anatomical-details" type="checkbox" checked> Eyelashes and beard</label>
       <label><input id="anatomical-auto-blink" type="checkbox" checked> Automatic blinking and gaze</label>
       <label>Gaze<select id="anatomical-gaze"><option value="auto">Automatic</option><option value="center">Center</option><option value="left">Left</option><option value="right">Right</option><option value="up">Up</option><option value="down">Down</option></select></label>
       <label>Blink<input id="anatomical-blink" type="range" min="0" max="1" step=".05" value="0"></label>
@@ -103,7 +104,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   let neutralMap:HqNeutralFaceMap|undefined,mapSerial=0;
   const anatomyButton=get<HTMLButtonElement>("anatomical-preview"),anatomyOriginal=get<HTMLButtonElement>("anatomical-original"),
     anatomyReport=get("anatomical-report"),anatomyControls=get("anatomical-controls");
-  const groomToggle=get<HTMLInputElement>("anatomical-groom");
+  const groomToggle=get<HTMLInputElement>("anatomical-groom"),detailsToggle=get<HTMLInputElement>("anatomical-details");
   const autoBlink=get<HTMLInputElement>("anatomical-auto-blink"),blink=get<HTMLInputElement>("anatomical-blink"),
     smile=get<HTMLInputElement>("anatomical-smile"),mouth=get<HTMLInputElement>("anatomical-open"),gaze=get<HTMLSelectElement>("anatomical-gaze");
   let anatomy:HqAnatomicalPreview|null=null,anatomyStarted=0;
@@ -298,6 +299,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   for(const control of [autoBlink,blink,smile,mouth,gaze])control.oninput=()=>{
     if(!anatomy)return;expression();scene.render();snapshotAnatomy();
   };
+  detailsToggle.oninput=()=>{if(!anatomy)return;anatomy.setDetailsVisible(detailsToggle.checked);scene.render();snapshotAnatomy();};
   groomToggle.oninput=()=>{if(!anatomy)return;anatomy.setGroomVisible(groomToggle.checked);scene.render();snapshotAnatomy();};
   anatomyButton.onclick=async()=>{
     const current=actor,index=portrait;
@@ -309,7 +311,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       if(!response.ok||!oralResponse.ok)throw Error("Anatomical asset request failed");
       const asset=parseHqAnatomicalAsset(await response.json(),index,current.body),oral=parseHqOralAsset(await oralResponse.json(),asset);
       if(closed||serial!==faceSerial||current!==actor)return;
-      anatomy=createHqAnatomicalPreview(current,asset,oral);anatomyStarted=performance.now();groomToggle.checked=true;
+      anatomy=createHqAnatomicalPreview(current,asset,oral);anatomyStarted=performance.now();groomToggle.checked=true;detailsToggle.checked=true;
       appearanceLight.intensity=.72;appearanceFill.intensity=.35;anatomyKey.setEnabled(true);
       smile.value="0";mouth.value="0";blink.value="0";gaze.value="auto";head=true;viewAlpha=Math.PI/2;viewBeta=Math.PI/2;
       expression();frame();scene.render();await scene.whenReadyAsync();

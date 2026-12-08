@@ -401,13 +401,20 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
     assert(groom.report.hairLocks>=(portrait===26?40:100));
     assert(groom.report.hairVertices>=2000&&groom.report.hairVertices<=22000);
     assert(groom.report.browStrands>=60&&groom.report.browAnchors===groom.report.browVertices);
-    for(const m of [groom.hair,groom.brows]){
+    assert(groom.report.lashStrands>=44&&groom.report.lashBlinkTravel>.001);
+    assert.equal(groom.report.lashVertices,groom.lashes.positions.length/3);
+    if(portrait===26)assert.equal(groom.report.beardStrands,0);
+    else{
+      assert(groom.report.beardStrands>200&&groom.report.beardJawTravel>.0005);
+      assert(Object.values(groom.report.beardRegions).every(n=>n>5));
+    }
+    for(const m of [groom.hair,groom.brows,groom.lashes,groom.beard]){
       assert(m.positions.every(Number.isFinite)&&m.colors.every(Number.isFinite));
       assert(m.indices.every(i=>Number.isInteger(i)&&i>=0&&i<m.positions.length/3));
       assert.equal(m.colors.length,m.positions.length/3*4);
     }
-    for(const m of [groom.brows.blink,groom.brows.smile,groom.brows.open]){
-      assert.equal(m.length,groom.brows.positions.length);assert(m.every(Number.isFinite));
+    for(const surface of [groom.brows,groom.lashes,groom.beard])for(const m of [surface.blink,surface.smile,surface.open]){
+      assert.equal(m.length,surface.positions.length);assert(m.every(Number.isFinite));
     }
     const oralFit=fitHqOralParts(asset,oral,sagittal);
     assert.equal(oralFit.parts.length,3);
