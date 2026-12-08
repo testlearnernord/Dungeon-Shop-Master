@@ -79,7 +79,8 @@ try{
   await captureVisible(join(faceEvidence,"initial-head.png"));
   await lab.locator("[data-portrait='26']").click();
   await page.waitForFunction(()=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")==="female"&&e?.getAttribute("data-portrait")==="26";},{},{timeout:90000});
-  if(await lab.locator("[data-face-candidate='true']").count()!==8)throw Error("Face candidate inventory incomplete");
+  const shownFaceCandidates=await lab.locator("button[data-face-candidate='true']").evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute("data-portrait"))));
+  if(JSON.stringify(shownFaceCandidates)!==JSON.stringify([26,29,33,37,43,45,54]))throw Error("Active human face candidate inventory incomplete "+JSON.stringify(shownFaceCandidates));
   const bakeFace=async(body,portrait)=>{
     const originalShape=await lab.getAttribute("data-identity-shape");
     if(!originalShape||await lab.getAttribute("data-identity-meshes")!=="0")throw Error("Unrestored identity before bake");
