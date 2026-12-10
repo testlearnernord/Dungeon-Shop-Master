@@ -163,7 +163,7 @@ try{
     const report=JSON.parse(raw);
     const identity=report.identity,complexion=report.complexion;
     if(!identity||!complexion||complexion.detailSize!==64||complexion.pigmentRange<.025||complexion.seamColorGap>1e-7||complexion.seamUvGap>1e-7||
-      (portrait===41?identity.basePortrait!==29||identity.strength<=0||identity.maxDisplacement<.001||identity.minAreaRatio<.35||identity.minNormalDot<.45:identity.strength!==0||identity.maxDisplacement!==0))throw Error("Invalid independent geometry or shared complexion "+raw);
+      (portrait===41?identity.basePortrait!==29||identity.strength<=0||identity.maxDisplacement<.0055||identity.minAreaRatio<.35||identity.minNormalDot<.45||!identity.regions||identity.regions.mouthSetback<.005||identity.regions.lipCompression<.00035||identity.regions.jawInset<.0015||identity.regions.noseInset<.0006||identity.regions.collarDisplacement>1e-10||identity.regions.mouthSamples<100||identity.regions.lipSamples<100||identity.regions.jawSamples<20||identity.regions.noseSamples<50:identity.strength!==0||identity.maxDisplacement!==0))throw Error("Invalid independent geometry or shared complexion "+raw);
     const snapshot=async()=>JSON.parse(await lab.getAttribute("data-anatomical-snapshot"));
     const check=async()=>{
       const s=await snapshot();
@@ -284,7 +284,7 @@ try{
   if(!originalMale||!contrastMale||originalMale.headVertices!==contrastMale.headVertices||
     JSON.stringify(originalMale.complexion.skin)===JSON.stringify(contrastMale.complexion.skin)||
     contrastMale.identity.profile.lipVolume>=0||contrastMale.identity.profile.jawWidth>=0||
-    contrastMale.identity.maxDisplacement<.001)throw Error("Contrasting male is not an independent facial identity");
+    contrastMale.identity.maxDisplacement<.0055)throw Error("Contrasting male is not an independent facial identity");
   console.log("Verified anatomical pilot previews: "+JSON.stringify(anatomicalReports));
   await lab.locator("[data-portrait='50']").click();
   await page.waitForFunction(()=>document.querySelector("#hq-appearance-lab")?.getAttribute("data-status")==="ready",{},{timeout:90000});
