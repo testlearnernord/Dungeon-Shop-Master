@@ -169,6 +169,12 @@ try{
       nasal.tipProjection<.002||nasal.bridgeProjection<.002||nasal.minAreaRatio<.35||nasal.minNormalDot<.45||
       nasal.protectedDisplacement>1e-10||nasal.lateralDisplacement>1e-10:
       nasal.strength!==0||nasal.tipProjection!==0||nasal.bridgeProjection!==0))throw Error("H042 nasal projection or protected-region gate failed "+raw);
+    const nc=identity.nasalContour;
+    if(!nc||(portrait===41?nc.strength<=0||nc.tipSamples<20||nc.bridgeSamples<15||nc.wingSamples<70||
+      nc.tipSetback<.0012||nc.wingInset<.0004||nc.relativeDorsumGain<.001||nc.bridgeSetback>.0005||
+      nc.finalTipProjection<.0004||nc.finalBridgeProjection<.002||nc.minAreaRatio<.35||nc.minNormalDot<.45||
+      nc.protectedDisplacement>1e-10||nc.verticalDisplacement>1e-10:
+      nc.strength!==0||nc.tipSetback!==0||nc.wingInset!==0))throw Error("H042 nasal contour gate failed "+raw);
     const snapshot=async()=>JSON.parse(await lab.getAttribute("data-anatomical-snapshot"));
     const check=async()=>{
       const s=await snapshot();
