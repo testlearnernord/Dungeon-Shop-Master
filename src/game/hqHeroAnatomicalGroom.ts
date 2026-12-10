@@ -16,7 +16,7 @@ export interface HqGroomReport {
   readonly beardRegions:{chin:number;cheek:number;sideburn:number;mustache:number};
   readonly beardProtectedVertices:number;readonly beardMaxDiameter:number;
   readonly beardShadowVertices:number;readonly beardMaxShadow:number;
-  readonly portraitGroom:{readonly longLocks:number;readonly hairLowestY:number;readonly hairHighestY:number;readonly beardMeanLength:number;readonly beardMaxLength:number;readonly browMeanLength:number};
+  readonly portraitGroom:{readonly longLocks:number;readonly faceIntrusions:number;readonly hairLowestY:number;readonly hairHighestY:number;readonly beardMeanLength:number;readonly beardMaxLength:number;readonly browMeanLength:number};
 }
 const add=(a:V3,b:V3):V3=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
 const mul=(a:V3,t:number):V3=>[a[0]*t,a[1]*t,a[2]*t];
@@ -125,8 +125,8 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
     const front=Math.max(0,Math.cos(theta)),back=Math.max(0,-Math.cos(theta)),side=Math.abs(Math.sin(theta));
     return female?1.12+.62*side+.99*back+.09*Math.sin(theta):contrast?1.09+.47*side+.82*back+.055*Math.sin(theta*3)-.09*Math.exp(-Math.pow(Math.sin(theta-.13)/.16,2))*front:1.13+.39*side+.69*back;
   };
-  let hairLowestY=Infinity,hairHighestY=-Infinity,longLocks=0;
-  const put=(q:V3,shade:number)=>{hair.positions.push(...fit.mapSource(q));color(hair,rgb,shade);hairLowestY=Math.min(hairLowestY,q[1]);hairHighestY=Math.max(hairHighestY,q[1]);};
+  let hairLowestY=Infinity,hairHighestY=-Infinity,longLocks=0,faceIntrusions=0;
+  const put=(q:V3,shade:number)=>{if(q[1]<eyeY+.09&&q[1]>eyeY-1.10&&Math.abs(q[0])<.42&&q[2]>1.12)faceIntrusions++;hair.positions.push(...fit.mapSource(q));color(hair,rgb,shade);hairLowestY=Math.min(hairLowestY,q[1]);hairHighestY=Math.max(hairHighestY,q[1]);};
   const surface=(theta:number,phi:number)=>{
     const hit=scalpPoint(theta,phi);
     if(!hit)throw Error("Unfitted anatomical groom scalp sample");
@@ -390,6 +390,6 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
     return max;
   };
   const report:HqGroomReport={style,hairVertices:hair.positions.length/3,hairTriangles:hair.indices.length/3,hairLocks,scalpSamples:(latitude+1)*azimuth,scalpHits,browVertices:brows.positions.length/3,browStrands,browAnchors,hairColor:rgb,browColor,lashStrands,lashVertices:lashes.positions.length/3,lashBlinkTravel:travel(lashes,lashes.blink),
-    beardStrands,beardVertices:beard.positions.length/3,beardJawTravel:travel(beard,beard.open),beardRegions,beardProtectedVertices,beardMaxDiameter,beardShadowVertices,beardMaxShadow,portraitGroom:{longLocks,hairLowestY,hairHighestY,beardMeanLength:beardLengthSum/Math.max(1,beardStrands),beardMaxLength,browMeanLength:browLengthSum/Math.max(1,browStrands)}};
+    beardStrands,beardVertices:beard.positions.length/3,beardJawTravel:travel(beard,beard.open),beardRegions,beardProtectedVertices,beardMaxDiameter,beardShadowVertices,beardMaxShadow,portraitGroom:{longLocks,faceIntrusions,hairLowestY,hairHighestY,beardMeanLength:beardLengthSum/Math.max(1,beardStrands),beardMaxLength,browMeanLength:browLengthSum/Math.max(1,browStrands)}};
   return {hair,brows,lashes,beard,beardShadow,report};
 }
