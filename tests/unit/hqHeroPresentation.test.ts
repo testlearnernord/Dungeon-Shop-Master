@@ -574,6 +574,16 @@ test("H042 is an independent male shape and complexion on the same anatomical so
   assert(nasal.minAreaRatio>=.35&&nasal.minNormalDot>=.45);
   assert.equal(nasal.protectedDisplacement,0);
   assert.equal(nasal.lateralDisplacement,0);
+  const contour=third.identity.nasalContour;
+  assert(contour.strength>0&&contour.tipSamples>=20&&contour.bridgeSamples>=15&&contour.wingSamples>=70);
+  assert(contour.tipSetback>=.0012&&contour.wingInset>=.0004&&contour.relativeDorsumGain>=.001);
+  assert(contour.bridgeSetback<=.0005&&contour.finalTipProjection>=.0004&&contour.finalBridgeProjection>=.002);
+  assert(contour.minAreaRatio>=.35&&contour.minNormalDot>=.45);
+  assert.equal(contour.protectedDisplacement,0);
+  assert.equal(contour.verticalDisplacement,0);
+  assert.equal(first.identity.nasalContour.strength,0);
+  assert.equal(first.identity.nasalContour.tipSetback,0);
+  assert.equal(first.identity.nasalContour.wingInset,0);
   assert.equal(first.identity.nasal.strength,0);
   assert.equal(first.identity.nasal.tipProjection,0);
   assert.equal(first.identity.nasal.bridgeProjection,0);
