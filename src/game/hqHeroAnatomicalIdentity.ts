@@ -56,6 +56,26 @@ export function hqIdentityRegionChanges(source:readonly number[],before:readonly
   return {mouthSetback:mouthSetback/Math.max(1,mouthSamples),mouthSamples,lipCompression:lipCompression/Math.max(1,lipSamples),lipSamples,jawInset:jawInset/Math.max(1,jawSamples),jawSamples,noseInset:noseInset/Math.max(1,noseSamples),noseSamples,collarDisplacement};
 }
 
+/** H042 Pass 3: forward-only nasal projection. The broad, smooth field
+ * avoids local pinching at the alar edges and excludes the accepted mouth.
+ * Never select this field based on skin color or presumed ancestry. */
+export function hqNasalProjection(v:V3):number{
+  const [x,y,z]=v;
+  return .06*band(y,8.10,8.25,8.45,8.64)*(1-smooth(.07,.30,Math.abs(x)))*smooth(.9,1.52,z);
+}
+function nasalChanges(source:readonly number[],before:readonly number[],after:readonly number[]){
+  let tip=0,bridge=0,tipSamples=0,bridgeSamples=0,protectedDisplacement=0,lateralDisplacement=0;
+  for(let i=0;i<source.length;i+=3){
+    const [x,y,z]=source.slice(i,i+3),d=after[i+2]-before[i+2];
+    if(Math.abs(x)<.10&&z>1.5){
+      if(y>=8.19&&y<=8.31){tip+=d;tipSamples++;}
+      if(y>=8.38&&y<=8.53){bridge+=d;bridgeSamples++;}
+    }
+    lateralDisplacement=Math.max(lateralDisplacement,Math.abs(after[i]-before[i]),Math.abs(after[i+1]-before[i+1]));
+    if(y<=8.10||y>=8.64||Math.abs(x)>=.30||z<=.9)protectedDisplacement=Math.max(protectedDisplacement,Math.abs(d));
+  }
+  return {tipProjection:tip/Math.max(1,tipSamples),bridgeProjection:bridge/Math.max(1,bridgeSamples),tipSamples,bridgeSamples,protectedDisplacement,lateralDisplacement};
+}
 function compareTriangles(a:number[],b:number[],indices:number[]){
   let minAreaRatio=1,minNormalDot=1;
   const cross=(p:number[],i:number,j:number,k:number)=>{
@@ -75,7 +95,7 @@ function compareTriangles(a:number[],b:number[],indices:number[]){
 }
 export function hqAnatomicalIdentity<T extends Fit>(asset:HqAnatomicalAsset,fit:T){
   const base=hqAnatomicalSourcePortrait(asset.portrait),profile=asset.portrait===HQ_CONTRAST_PORTRAIT?HQ_CONTRAST_FACE_SHAPE:HQ_NEUTRAL_FACE_SHAPE;
-  const neutral={basePortrait:base,profile,strength:0,maxDisplacement:0,minAreaRatio:1,minNormalDot:1,regions:hqIdentityRegionChanges(asset.positions,fit.positions,fit.positions)};
+  const neutral={basePortrait:base,profile,strength:0,maxDisplacement:0,minAreaRatio:1,minNormalDot:1,regions:hqIdentityRegionChanges(asset.positions,fit.positions,fit.positions),nasal:{strength:0,minAreaRatio:1,minNormalDot:1,...nasalChanges(asset.positions,fit.positions,fit.positions)}};
   if(asset.portrait!==HQ_CONTRAST_PORTRAIT)return {...fit,identity:neutral};
   const source=asset.positions,scale=fit.frame.scale;
   for(const strength of [1,.85,.7,.65,.6,.55,.5]){
@@ -99,7 +119,34 @@ export function hqAnatomicalIdentity<T extends Fit>(asset:HqAnatomicalAsset,fit:
     // The fitted boundary and eye spheres remain fixed. Dental and groom
     // points use the same local map; morph anchors use the deformed arrays.
     const mapSource=(p:V3):V3=>{const q=fit.mapSource(p),d=warp(p);return [q[0]+d[0],q[1]+d[1],q[2]+d[2]];};
-    return {...fit,positions,blink,smile,open,mapSource,identity:{...neutral,strength,maxDisplacement,minAreaRatio,minNormalDot,regions}};
+    // Freeze the accepted Pass 2 result before evaluating a separate nasal
+    // stage. Never trade its mouth/jaw correction for a stronger nose.
+    for(const nasalStrength of [1,.9,.8,.7]){
+      const project=(p:V3)=>hqNasalProjection(p)*scale[2]*nasalStrength;
+      const applyNose=(p:number[],delta?:number[])=>{
+        const q=p.slice();
+        for(let i=0;i<source.length;i+=3){
+          q[i+2]+=project([source[i]+(delta?.[i]??0),source[i+1]+(delta?.[i+1]??0),source[i+2]+(delta?.[i+2]??0)]);
+        }
+        return q;
+      };
+      const np=applyNose(positions),nb=applyNose(blink,asset.blink),ns=applyNose(smile,asset.smile),no=applyNose(open,asset.open);
+      const incremental=[[positions,np],[blink,nb],[smile,ns],[open,no]].map(([a,b])=>compareTriangles(a,b,fit.indices));
+      const cumulative=[[fit.positions,np],[fit.blink,nb],[fit.smile,ns],[fit.open,no]].map(([a,b])=>compareTriangles(a,b,fit.indices));
+      const area=Math.min(...incremental.map(g=>g.minAreaRatio)),normal=Math.min(...incremental.map(g=>g.minNormalDot));
+      const totalArea=Math.min(...cumulative.map(g=>g.minAreaRatio)),totalNormal=Math.min(...cumulative.map(g=>g.minNormalDot));
+      const nasal=nasalChanges(source,positions,np);
+      const finalRegions=hqIdentityRegionChanges(source,fit.positions,np);
+      if(area<.35||normal<.45||totalArea<.35||totalNormal<.45||nasal.tipSamples<20||nasal.bridgeSamples<15||
+        nasal.tipProjection<.002||nasal.bridgeProjection<.002||nasal.protectedDisplacement>1e-10||nasal.lateralDisplacement>1e-10||
+        Math.abs(finalRegions.mouthSetback-regions.mouthSetback)>1e-10||Math.abs(finalRegions.lipCompression-regions.lipCompression)>1e-10||
+        Math.abs(finalRegions.jawInset-regions.jawInset)>1e-10||Math.abs(finalRegions.noseInset-regions.noseInset)>1e-10)continue;
+      let totalMax=0;
+      for(let i=0;i<np.length;i+=3)totalMax=Math.max(totalMax,Math.hypot(np[i]-fit.positions[i],np[i+1]-fit.positions[i+1],np[i+2]-fit.positions[i+2]));
+      const nasalMap=(p:V3):V3=>{const q=mapSource(p);return [q[0],q[1],q[2]+project(p)];};
+      return {...fit,positions:np,blink:nb,smile:ns,open:no,mapSource:nasalMap,identity:{...neutral,strength,maxDisplacement:totalMax,minAreaRatio:totalArea,minNormalDot:totalNormal,regions:finalRegions,nasal:{...nasal,strength:nasalStrength,minAreaRatio:area,minNormalDot:normal}}};
+    }
+    throw Error("H042 nasal projection failed independent safety or visibility gates");
   }
   throw Error("Contrasting anatomical identity failed geometry safety");
 }
