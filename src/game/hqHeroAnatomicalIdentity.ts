@@ -18,7 +18,7 @@ const smooth=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a));return t*
 const band=(x:number,a:number,b:number,c:number,d:number)=>smooth(a,b,x)*(1-smooth(c,d,x));
 export interface HqFaceShape {readonly lipVolume:number;readonly lipWidth:number;readonly lipDepth:number;readonly mouthSetback:number;readonly jawWidth:number;readonly chinDepth:number;readonly noseWidth:number;readonly noseBridge:number;readonly cheekVolume:number;}
 export const HQ_NEUTRAL_FACE_SHAPE:HqFaceShape=Object.freeze({lipVolume:0,lipWidth:0,lipDepth:0,mouthSetback:0,jawWidth:0,chinDepth:0,noseWidth:0,noseBridge:0,cheekVolume:0});
-export const HQ_CONTRAST_FACE_SHAPE:HqFaceShape=Object.freeze({lipVolume:-.24,lipWidth:-.08,lipDepth:-.15,mouthSetback:-.25,jawWidth:-.17,chinDepth:.12,noseWidth:-.27,noseBridge:.11,cheekVolume:-.06});
+export const HQ_CONTRAST_FACE_SHAPE:HqFaceShape=Object.freeze({lipVolume:-.50,lipWidth:-.08,lipDepth:-.22,mouthSetback:-.25,jawWidth:-.20,chinDepth:.12,noseWidth:-.38,noseBridge:.11,cheekVolume:-.06});
 /** Source-space artist controls for the audited male topology. Masks are
  * compact and exclude the collar, scalp, eyelids and interior teeth. They
  * are identity controls, not rules inferred from complexion or ancestry. */
@@ -44,15 +44,16 @@ export function hqFaceShapeOffset(v:V3,s:HqFaceShape):V3{
  * fixed by the licensed source coordinates, not by complexion. */
 export function hqIdentityRegionChanges(source:readonly number[],before:readonly number[],after:readonly number[]){
   let mouthSetback=0,mouthSamples=0,jawInset=0,jawSamples=0,noseInset=0,noseSamples=0;
-  let collarDisplacement=0;
+  let collarDisplacement=0,lipCompression=0,lipSamples=0;
   for(let i=0;i<source.length;i+=3){
     const [x,y,z]=source.slice(i,i+3),ax=Math.abs(x);
     if(y>=7.88&&y<=8.06&&ax<.20&&z>1.55){mouthSetback+=before[i+2]-after[i+2];mouthSamples++;}
+    if(y>=7.87&&y<=8.09&&Math.abs(y-7.99)>.035&&ax<.20&&z>1.55){lipCompression+=(before[i+1]-after[i+1])*Math.sign(y-7.99);lipSamples++;}
     if(y>=7.70&&y<=8.10&&ax>.42&&z>.9){jawInset+=Math.abs(before[i])-Math.abs(after[i]);jawSamples++;}
     if(y>=8.17&&y<=8.39&&ax>.12&&ax<.25&&z>1.48){noseInset+=Math.abs(before[i])-Math.abs(after[i]);noseSamples++;}
     if(y<=7.25)collarDisplacement=Math.max(collarDisplacement,Math.hypot(after[i]-before[i],after[i+1]-before[i+1],after[i+2]-before[i+2]));
   }
-  return {mouthSetback:mouthSetback/Math.max(1,mouthSamples),mouthSamples,jawInset:jawInset/Math.max(1,jawSamples),jawSamples,noseInset:noseInset/Math.max(1,noseSamples),noseSamples,collarDisplacement};
+  return {mouthSetback:mouthSetback/Math.max(1,mouthSamples),mouthSamples,lipCompression:lipCompression/Math.max(1,lipSamples),lipSamples,jawInset:jawInset/Math.max(1,jawSamples),jawSamples,noseInset:noseInset/Math.max(1,noseSamples),noseSamples,collarDisplacement};
 }
 
 function compareTriangles(a:number[],b:number[],indices:number[]){
@@ -94,7 +95,7 @@ export function hqAnatomicalIdentity<T extends Fit>(asset:HqAnatomicalAsset,fit:
     for(let i=0;i<positions.length;i+=3)maxDisplacement=Math.max(maxDisplacement,Math.hypot(positions[i]-fit.positions[i],positions[i+1]-fit.positions[i+1],positions[i+2]-fit.positions[i+2]));
     const regions=hqIdentityRegionChanges(source,fit.positions,positions);
     // Reject a technically safe but visually negligible fallback, as in Pass 1.
-    if(minAreaRatio<.35||minNormalDot<.45||maxDisplacement<.0055||regions.mouthSetback<.004||regions.jawInset<.001||regions.noseInset<.0004||regions.collarDisplacement>1e-10)continue;
+    if(minAreaRatio<.35||minNormalDot<.45||maxDisplacement<.0055||regions.mouthSetback<.005||regions.lipCompression<.00035||regions.jawInset<.0015||regions.noseInset<.0006||regions.collarDisplacement>1e-10)continue;
     // The fitted boundary and eye spheres remain fixed. Dental and groom
     // points use the same local map; morph anchors use the deformed arrays.
     const mapSource=(p:V3):V3=>{const q=fit.mapSource(p),d=warp(p);return [q[0]+d[0],q[1]+d[1],q[2]+d[2]];};
