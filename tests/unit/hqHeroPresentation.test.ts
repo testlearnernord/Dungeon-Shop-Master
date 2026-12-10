@@ -563,7 +563,14 @@ test("H042 is an independent male shape and complexion on the same anatomical so
   }
   const fitted=fitHqAnatomicalHead(original,source),first=hqAnatomicalIdentity(original,fitted),third=hqAnatomicalIdentity(contrast,fitted);
   assert.equal(first.positions,fitted.positions);
-  assert(third.identity.strength>0&&third.identity.maxDisplacement>=.001);
+  assert(third.identity.strength>0&&third.identity.maxDisplacement>=.0055);
+  const regions=third.identity.regions;
+  assert(regions.mouthSamples>100&&regions.lipSamples>100&&regions.jawSamples>20&&regions.noseSamples>50);
+  assert(regions.mouthSetback>=.005&&regions.lipCompression>=.00035&&regions.jawInset>=.0015&&regions.noseInset>=.0006);
+  assert.equal(regions.collarDisplacement,0);
+  assert.equal(first.identity.regions.mouthSetback,0);
+  assert.equal(first.identity.regions.lipCompression,0);
+  assert.equal(first.identity.regions.jawInset,0);
   assert(third.identity.minAreaRatio>=.35&&third.identity.minNormalDot>=.45);
   assert.notDeepEqual(third.positions,first.positions);
   assert.notDeepEqual(third.open,first.open);
