@@ -15,6 +15,7 @@ import {hqFaceReference,HQ_FACE_REFERENCES,type HqFaceFit} from "./hqHeroFaceBak
 import {createHqFacePreview,type HqFacePreview} from "./hqHeroFacePreview.ts";
 import {hqIdentityProfile,type HqNeutralFaceMap} from "./hqHeroIdentityProfile.ts";
 import {isHqAnatomicalPilot,parseHqAnatomicalAsset,parseHqOralAsset,type HqGazePreset} from "./hqHeroAnatomicalHead.ts";
+import {hqAnatomicalSourcePortrait,hqContrastAnatomicalAsset} from "./hqHeroAnatomicalIdentity.ts";
 import {createHqAnatomicalPreview,type HqAnatomicalPreview} from "./hqHeroAnatomicalPreview.ts";
 import {HQ_HERO_ACTIONS,type HqHeroAction} from "./hqHeroActions.ts";
 import {auditHqHeadGeometry,HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
@@ -54,7 +55,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       <label>Class<select id="appearance-role"><option value="tank">Tank</option><option value="DPS">DPS</option><option value="healer">Healer</option></select></label>
       <label>Armor<select id="appearance-armor"><option value="">Base clothing</option><option>Leather Vest</option><option>Ghoul Leather Vest</option></select></label>
       <h2>Anatomical head pilot</h2>
-      <p>H027 / H030 only. Anatomical head, stitched neck, teeth and tongue, live expressions. Sculpted hair, brows, animated lashes and refined H030 short stubble. Complexion art still pending.</p>
+      <p>H027 / H030 / H042. Anatomical head, stitched neck, live expressions, fitted groom and shared skin detail. H042 is a contrasting male shape candidate, not an approved portrait reconstruction.</p>
       <button id="anatomical-preview" disabled>Preview anatomical head</button>
       <button id="anatomical-original" disabled>Restore original</button>
       <pre id="anatomical-report" aria-live="polite">Select a supported portrait and rig.</pre>
@@ -309,9 +310,11 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     clearFace();const serial=faceSerial;
     root.dataset.anatomicalState="loading";status.textContent="Loading anatomical pilot…";refreshAnatomy();
     try{
-      const [response,oralResponse]=await Promise.all([fetch(base+"assets/hq-head-pilot/portrait-"+index+".json"),fetch(base+"assets/hq-head-pilot/oral-"+index+".json")]);
+      const sourceIndex=hqAnatomicalSourcePortrait(index);
+      const [response,oralResponse]=await Promise.all([fetch(base+"assets/hq-head-pilot/portrait-"+sourceIndex+".json"),fetch(base+"assets/hq-head-pilot/oral-"+sourceIndex+".json")]);
       if(!response.ok||!oralResponse.ok)throw Error("Anatomical asset request failed");
-      const asset=parseHqAnatomicalAsset(await response.json(),index,current.body),oral=parseHqOralAsset(await oralResponse.json(),asset);
+      const sourceAsset=parseHqAnatomicalAsset(await response.json(),sourceIndex,current.body),sourceOral=parseHqOralAsset(await oralResponse.json(),sourceAsset);
+      const asset=hqContrastAnatomicalAsset(sourceAsset,index),oral={...sourceOral,portrait:index};
       if(closed||serial!==faceSerial||current!==actor)return;
       anatomy=createHqAnatomicalPreview(current,asset,oral);anatomyStarted=performance.now();groomToggle.checked=true;detailsToggle.checked=true;
       appearanceLight.intensity=.72;appearanceFill.intensity=.35;anatomyKey.setEnabled(true);
