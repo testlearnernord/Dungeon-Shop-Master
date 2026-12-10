@@ -164,6 +164,11 @@ try{
     const identity=report.identity,complexion=report.complexion;
     if(!identity||!complexion||complexion.detailSize!==64||complexion.pigmentRange<.025||complexion.seamColorGap>1e-7||complexion.seamUvGap>1e-7||
       (portrait===41?identity.basePortrait!==29||identity.strength<=0||identity.maxDisplacement<.0055||identity.minAreaRatio<.35||identity.minNormalDot<.45||!identity.regions||identity.regions.mouthSetback<.005||identity.regions.lipCompression<.00035||identity.regions.jawInset<.0015||identity.regions.noseInset<.0006||identity.regions.collarDisplacement>1e-10||identity.regions.mouthSamples<100||identity.regions.lipSamples<100||identity.regions.jawSamples<20||identity.regions.noseSamples<50:identity.strength!==0||identity.maxDisplacement!==0))throw Error("Invalid independent geometry or shared complexion "+raw);
+    const nasal=identity.nasal;
+    if(!nasal||(portrait===41?nasal.strength<=0||nasal.tipSamples<20||nasal.bridgeSamples<15||
+      nasal.tipProjection<.002||nasal.bridgeProjection<.002||nasal.minAreaRatio<.35||nasal.minNormalDot<.45||
+      nasal.protectedDisplacement>1e-10||nasal.lateralDisplacement>1e-10:
+      nasal.strength!==0||nasal.tipProjection!==0||nasal.bridgeProjection!==0))throw Error("H042 nasal projection or protected-region gate failed "+raw);
     const snapshot=async()=>JSON.parse(await lab.getAttribute("data-anatomical-snapshot"));
     const check=async()=>{
       const s=await snapshot();
