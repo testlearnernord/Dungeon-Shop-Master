@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createGameState } from "../src/game/gameState";
 import { heroDisplayNames, heroPortraitIndex,legacyHeroPortraitIndex } from "../src/game/heroIdentity";
+import {isBaseGameHeroPortrait,isBaseGameLegacyPortrait} from "../src/game/heroPortraitCatalog";
 import {portraitAssetPath} from "../src/game/portraitAtlas";
 
 test("same hero has consistent original or expansion portrait, unique display name and level in HUD and 3D", async ({ page }) => {
@@ -31,7 +32,7 @@ test("same hero has consistent original or expansion portrait, unique display na
   await page.goto("./?e2e-pause-world=1");
   await expect(page.locator("#day")).toHaveText("Day 1");
   await waitForPortraits();
-  expect(state.adventurers.every(h=>heroPortraitIndex(h.id,h.name)>=25)).toBe(true);
+  expect(state.adventurers.every(h=>isBaseGameHeroPortrait(heroPortraitIndex(h.id,h.name)))).toBe(true);
   const names = heroDisplayNames(state.adventurers);
   for (const visitor of (await inspect()).visitors) {
     const hero = state.adventurers.find(h => h.id === visitor.id)!;
@@ -68,6 +69,7 @@ test("same hero has consistent original or expansion portrait, unique display na
   await page.keyboard.press("r");
   for(const hero of state.adventurers.filter(h=>h.status==="at-shop")){
     const index=legacyHeroPortraitIndex(hero.id,hero.name);
+    expect(isBaseGameLegacyPortrait(index)).toBe(true);
     const portrait=page.locator('#roster-detail-list .roster-card[data-hero-id="'+hero.id+'"] summary .roster-portrait');
     await expect(portrait).toHaveAttribute("data-portrait-id",String(index));
     expect(await portrait.evaluate(node=>node.style.backgroundImage)).toContain(portraitAssetPath(index));

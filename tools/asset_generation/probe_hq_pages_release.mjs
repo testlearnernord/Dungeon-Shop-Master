@@ -39,7 +39,9 @@ try{
   await page.goto("http://127.0.0.1:"+address.port+verified.base+"?appearance-lab",{waitUntil:"load",timeout:120000});
   const lab=page.locator("#hq-appearance-lab");
   await page.waitForFunction(()=>document.querySelector("#hq-appearance-lab")?.getAttribute("data-status")==="ready",{}, {timeout:90000});
-  if(await lab.locator("[data-portrait]").count()!==64)throw Error("Appearance portrait inventory incomplete");
+  const expectedHumanPortraits=[26,27,29,31,33,37,41,42,43,45,49,50,52,54,55,57,58,59,62,65,67,68,70,71,73,74,76,77,80,81,82,86,87,88];
+  const shownPortraits=await lab.locator("button[data-portrait]").evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute("data-portrait"))));
+  if(JSON.stringify(shownPortraits)!==JSON.stringify(expectedHumanPortraits))throw Error("Unexpected active human portrait inventory "+JSON.stringify(shownPortraits));
   // Check real pixels, not merely the asynchronous actor-ready flag. A centered
   // head/body must cover part of the central viewport without any orbit input.
   const faceEvidence=mkdtempSync(join(tmpdir(),"dsm-hq-deployment-")),faceReports=[];
@@ -77,7 +79,8 @@ try{
   await captureVisible(join(faceEvidence,"initial-head.png"));
   await lab.locator("[data-portrait='26']").click();
   await page.waitForFunction(()=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")==="female"&&e?.getAttribute("data-portrait")==="26";},{},{timeout:90000});
-  if(await lab.locator("[data-face-candidate='true']").count()!==8)throw Error("Face candidate inventory incomplete");
+  const shownFaceCandidates=await lab.locator("button[data-face-candidate='true']").evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute("data-portrait"))));
+  if(JSON.stringify(shownFaceCandidates)!==JSON.stringify([26,29,33,37,43,45,54]))throw Error("Active human face candidate inventory incomplete "+JSON.stringify(shownFaceCandidates));
   const bakeFace=async(body,portrait)=>{
     const originalShape=await lab.getAttribute("data-identity-shape");
     if(!originalShape||await lab.getAttribute("data-identity-meshes")!=="0")throw Error("Unrestored identity before bake");
@@ -117,7 +120,7 @@ try{
   // Review every candidate using the currently canonical Lab body assignment.
   // Portrait 33 is deliberately exercised on the default female rig: do not
   // change saved portrait/name identity to hide a projection defect.
-  for(const [portrait,body] of [[26,"female"],[33,"female"],[37,"female"],[45,"female"],[54,"female"],[29,"male"],[34,"male"],[43,"male"]]){
+  for(const [portrait,body] of [[26,"female"],[33,"female"],[37,"female"],[45,"female"],[54,"female"],[29,"male"],[43,"male"]]){
     await lab.locator("[data-portrait='"+portrait+"']").click();
     await page.waitForFunction(({portrait,body})=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")===body&&e?.getAttribute("data-portrait")===String(portrait);},{portrait,body},{timeout:90000});
     await bakeFace(body,portrait);
@@ -274,7 +277,7 @@ try{
     anatomicalReports.push({body,portrait,...report,neutral,closedEyes,expression,left,right,up,down,inspect,inspectRight});
   }
   console.log("Verified anatomical pilot previews: "+JSON.stringify(anatomicalReports));
-  await lab.locator("[data-portrait='32']").click();
+  await lab.locator("[data-portrait='50']").click();
   await page.waitForFunction(()=>document.querySelector("#hq-appearance-lab")?.getAttribute("data-status")==="ready",{},{timeout:90000});
   if(!await lab.locator("#face-bake").isDisabled()||!await lab.locator("#anatomical-preview").isDisabled())throw Error("Occluded portrait offered an unsupported head preview");
   writeFileSync(join(faceEvidence,"report.json"),JSON.stringify({scope:"Experimental identity modules and neutral map input, not artistic approval",faces:faceReports,neutralImport:true,anatomicalReports},null,2));
@@ -287,7 +290,7 @@ try{
   if(!(await lab.locator("#appearance-audit").textContent())?.includes("headBodyOverlap"))throw Error("Missing actual head audit");
   if(await page.evaluate(()=>typeof window.__hqShopPreviewSnapshot!=="undefined"||typeof window.__shopTestAdvanceWorldTicks!=="undefined"))throw Error("Campaign started inside Appearance Lab");
   if(errors.length)throw Error(errors.join("; "));
-  console.log("Verified appearance lab: 64 portraits, both rigs, actual UV audit, pose/armor and no campaign startup.");
+  console.log("Verified appearance lab: 34 approved human portraits, both rigs, actual UV audit, pose/armor and no campaign startup.");
   console.log("Verified single ordinary HQ Pages build: "+JSON.stringify({
     hq:verified.hq,visibleVisitors:result.visitors.filter(n=>n.visual?.visible).length,
     noTestClock:result.noTestClock,noTestDungeon:result.noTestDungeon,

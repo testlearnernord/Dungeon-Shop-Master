@@ -1,6 +1,7 @@
 import type { AdventurerRole } from "./adventurers.ts";
 import type { SeededRandom } from "./random.ts";
 import {LEGACY_PORTRAIT_COUNT} from "./portraitAtlas.ts";
+import {isBaseGameHeroPortrait,isBaseGameLegacyPortrait} from "./heroPortraitCatalog.ts";
 
 /** UI-only, stable across living and fallen hero history. Saved names/RNG are untouched. */
 export function heroDisplayNames(heroes: readonly { readonly id: string; readonly name: string }[]): ReadonlyMap<string, string> {
@@ -15,8 +16,8 @@ export function heroDisplayNames(heroes: readonly { readonly id: string; readonl
   return labels;
 }
 /** Authored identity categories, not an inference from names outside DSM.
- * Saved names never change; new identities share the existing portrait
- * categories. Unnamed/custom training identities retain their own fallback. */
+ * Saved names never change. The human-only catalog gates canonical
+ * portrait assignment and recruitment; custom identities use a stable body fallback. */
 const FEMALE_FIRST_NAMES=[
   "Ada","Cora","Eira","Gwen","Iris","Agnes","Althea","Astrid",
   "Beatrice","Bess","Brigid","Brynn","Cecily","Clara","Constance","Dahlia",
@@ -129,9 +130,23 @@ const LEGACY_UNSPECIFIED_PORTRAITS=[6,11,15,23] as const;
 export const FEMALE_PORTRAITS=[...LEGACY_FEMALE_PORTRAITS,26,27,30,31,33,35,37,39,42,45,46,48,49,51,54,56,58,60,62,64,65,68,70,72,74,76,79,82,84,87,88] as const;
 export const MALE_PORTRAITS=[...LEGACY_MALE_PORTRAITS,25,28,29,32,34,36,38,41,43,44,47,50,52,55,57,59,61,66,67,69,71,73,75,77,78,80,81,83,85,86] as const;
 export const UNSPECIFIED_PORTRAITS=[...LEGACY_UNSPECIFIED_PORTRAITS,40,53,63] as const;
-const EXPANSION_FEMALE_PORTRAITS=FEMALE_PORTRAITS.filter(index=>index>=LEGACY_PORTRAIT_COUNT);
-const EXPANSION_MALE_PORTRAITS=MALE_PORTRAITS.filter(index=>index>=LEGACY_PORTRAIT_COUNT);
-const EXPANSION_UNSPECIFIED_PORTRAITS=UNSPECIFIED_PORTRAITS.filter(index=>index>=LEGACY_PORTRAIT_COUNT);
+// Preserve the original hash slot for every retained identity. Only
+// deferred slots are remapped; the active pool also owns name allocation.
+const ORIGINAL_EXPANSION_FEMALE_PORTRAITS=FEMALE_PORTRAITS.filter(index=>index>=LEGACY_PORTRAIT_COUNT);
+const ORIGINAL_EXPANSION_MALE_PORTRAITS=MALE_PORTRAITS.filter(index=>index>=LEGACY_PORTRAIT_COUNT);
+const EXPANSION_FEMALE_PORTRAITS=ORIGINAL_EXPANSION_FEMALE_PORTRAITS.filter(isBaseGameHeroPortrait);
+const EXPANSION_MALE_PORTRAITS=ORIGINAL_EXPANSION_MALE_PORTRAITS.filter(isBaseGameHeroPortrait);
+const ACTIVE_LEGACY_FEMALE_PORTRAITS=LEGACY_FEMALE_PORTRAITS.filter(isBaseGameLegacyPortrait);
+const ACTIVE_LEGACY_MALE_PORTRAITS=LEGACY_MALE_PORTRAITS.filter(isBaseGameLegacyPortrait);
+function fallbackBody(id:string):"female"|"male"{
+  let hash=2166136261;
+  for(let i=0;i<id.length;i++)hash=Math.imul(hash^id.charCodeAt(i),16777619)>>>0;
+  return ((hash^hash>>>16)&1)===0?"female":"male";
+}
+function identityBody(id:string,name:string):"female"|"male"{
+  const gender=heroNameGender(name);
+  return gender==="unspecified"?fallbackBody(id):gender;
+}
 export function heroNameGender(name:string):PortraitGender{
   const first=name.trim().split(/\s+/)[0];
   return FEMALE_NAMES.has(first)?"female":MALE_NAMES.has(first)?"male":"unspecified";
@@ -145,25 +160,29 @@ export function legacyHeroPortraitIndex(id:string,name:string):number{
   const match=/^adventurer-([1-9]\d*)$/.exec(id);
   const ordinal=match?Number(match[1])-1:
     [...id].reduce((hash,c)=>(Math.imul(hash,31)+c.charCodeAt(0))>>>0,0);
-  const gender=heroNameGender(name);
+  const gender=identityBody(id,name);
   const old=ordinal%LEGACY_PORTRAIT_COUNT;
-  if(portraitGender(old)===gender)return old;
-  const pool=gender==="female"?LEGACY_FEMALE_PORTRAITS:gender==="male"?
-    LEGACY_MALE_PORTRAITS:LEGACY_UNSPECIFIED_PORTRAITS;
+  if(portraitGender(old)===gender&&isBaseGameLegacyPortrait(old))return old;
+  // Retain the former fallback result when it is also human-approved.
+  const original=gender==="female"?LEGACY_FEMALE_PORTRAITS:LEGACY_MALE_PORTRAITS;
+  const candidate=original[ordinal%original.length];
+  if(isBaseGameLegacyPortrait(candidate))return candidate;
+  const pool=gender==="female"?ACTIVE_LEGACY_FEMALE_PORTRAITS:ACTIVE_LEGACY_MALE_PORTRAITS;
   return pool[ordinal%pool.length];
 }
 export function heroPortraitIndex(id:string,name:string):number{
   const canonical=name.trim().replace(/\s+#\d+$/,"").replace(/\s+/g," ");
-  const gender=heroNameGender(canonical);
-  const pool=gender==="female"?EXPANSION_FEMALE_PORTRAITS:gender==="male"?
-    EXPANSION_MALE_PORTRAITS:EXPANSION_UNSPECIFIED_PORTRAITS;
-  if(!pool.length)return legacyHeroPortraitIndex(id,canonical);
+  const gender=identityBody(id,canonical);
+  const pool=gender==="female"?EXPANSION_FEMALE_PORTRAITS:EXPANSION_MALE_PORTRAITS;
+  const original=gender==="female"?ORIGINAL_EXPANSION_FEMALE_PORTRAITS:ORIGINAL_EXPANSION_MALE_PORTRAITS;
+  if(!pool.length)throw Error("Empty human portrait pool");
   // Immutable name and ID select the portrait. Neither membership,
   // death, ordering, equipment nor world ticks can reshuffle it.
   let hash=2166136261;
   for(const c of id+"\u0000"+canonical.toLowerCase())hash=Math.imul(hash^c.charCodeAt(0),16777619)>>>0;
   hash=(hash^hash>>>16)>>>0;
-  return pool[hash%pool.length];
+  const previous=original[hash%original.length];
+  return isBaseGameHeroPortrait(previous)?previous:pool[hash%pool.length];
 }
 
 
@@ -187,14 +206,11 @@ export function appearanceForHero(id: string, role: AdventurerRole) {
 
 /** Canonical body choice for HQ visuals. The authored name/portrait category
  * is authoritative, not class, scene, roster order or a loaded image.
- * Unspecified named identities use a stable ID-only fallback. A missing
+ * Unspecified named identities use a stable ID-only body fallback with
+ * an approved human portrait. A missing
  * historical name is unresolved: callers must retain legacy presentation
  * until they can recover the same canonical identity, not guess a body. */
 export function hqHeroBodyForIdentity(id:string,name:string|null|undefined):"female"|"male"|null {
   if(!id.trim()||!name?.trim())return null;
-  const category=portraitGender(heroPortraitIndex(id,name));
-  if(category!=="unspecified")return category;
-  let hash=2166136261;
-  for(let i=0;i<id.length;i++)hash=Math.imul(hash^id.charCodeAt(i),16777619)>>>0;
-  return ((hash^hash>>>16)&1)===0?"female":"male";
+  return identityBody(id,name);
 }

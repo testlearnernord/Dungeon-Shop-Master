@@ -4,6 +4,7 @@ import { heroDisplayNames, heroPortraitIndex, legacyHeroPortraitIndex, heroNameG
 import { createGameState, advanceDay } from "../../src/game/gameState.ts";
 import { generateAdventurer, generateStartingPopulation, type AdventurerState } from "../../src/game/adventurers.ts";
 import { SeededRandom } from "../../src/game/random.ts";
+import {BASE_GAME_HERO_PORTRAITS,isBaseGameHeroPortrait,isBaseGameLegacyPortrait} from "../../src/game/heroPortraitCatalog.ts";
 import {PORTRAIT_COUNT,LEGACY_PORTRAIT_COUNT} from "../../src/game/portraitAtlas.ts";
 import { finishLiveDungeonDay } from "../../src/game/liveDungeonRuntime.ts";
 import { lastWorldTickOfDay } from "../../src/game/worldClock.ts";
@@ -31,7 +32,8 @@ test("duplicate display names remain unique across active and fallen history wit
   assert.equal(heroDisplayNames(later).get("adventurer-37"), "Iris Stone #4");
   assert.equal(heroDisplayNames([...later].reverse()).get("adventurer-2"), "Iris Stone #2");
   assert.equal(legacyHeroPortraitIndex("adventurer-1","Bram Flint"),0);
-  assert.equal(legacyHeroPortraitIndex("adventurer-25","Finn Moss"),24);
+  assert(isBaseGameLegacyPortrait(legacyHeroPortraitIndex("adventurer-25","Finn Moss")));
+  assert.notEqual(legacyHeroPortraitIndex("adventurer-25","Finn Moss"),24);
   assert(heroPortraitIndex("adventurer-1","Bram Flint")>=LEGACY_PORTRAIT_COUNT);
   assert(heroPortraitIndex("adventurer-25","Finn Moss")>=LEGACY_PORTRAIT_COUNT);
   for(const hero of history){
@@ -57,7 +59,9 @@ test("every generated name is paired only with its authored portrait category",(
     assert.equal(portraitGender(heroPortraitIndex(id,name)),heroNameGender(name));
     assert.equal(heroPortraitIndex(id,name),heroPortraitIndex(id,name+" #2"));
   }
-  assert.equal(portraitGender(heroPortraitIndex("lab-1","Unnamed training hero")),"unspecified");
+  const training=heroPortraitIndex("lab-1","Unnamed training hero");
+  assert(isBaseGameHeroPortrait(training));
+  assert.equal(portraitGender(training),portraitGender(legacyHeroPortraitIndex("lab-1","Unnamed training hero")));
 });
 
 test("new hero names are unique in starting rosters and full active populations",()=>{
@@ -81,8 +85,8 @@ test("new hero names are unique in starting rosters and full active populations"
     const names=history.map(hero=>hero.name);
     const portraits=history.slice(0,20).map(hero=>heroPortraitIndex(hero.id,hero.name));
     assert.equal(new Set(portraits).size,20,"Standard active roster has distinct portraits");
-    assert(history.every(hero=>heroPortraitIndex(hero.id,hero.name)>=LEGACY_PORTRAIT_COUNT),
-      "Even above expansion capacity, ordinary identities never select legacy art");
+    assert(history.every(hero=>isBaseGameHeroPortrait(heroPortraitIndex(hero.id,hero.name))),
+      "Even above human portrait capacity, ordinary identities never select deferred or legacy art");
     assert.equal(new Set(names).size,100);
     assert.equal(new Set(names.map(name=>name.split(" ")[0])).size,100);
     assert.equal(new Set(names.map(name=>name.split(" ")[1])).size,100);
@@ -138,5 +142,5 @@ test("portrait expansion assigns every atlas slot exactly one authored category"
     selected.add(index);
   }
   assert.deepEqual([...selected].sort((a,b)=>a-b),
-    [...FEMALE_PORTRAITS,...MALE_PORTRAITS].filter(i=>i>=LEGACY_PORTRAIT_COUNT).sort((a,b)=>a-b));
+    [...BASE_GAME_HERO_PORTRAITS].sort((a,b)=>a-b));
 });
