@@ -55,7 +55,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       <label>Class<select id="appearance-role"><option value="tank">Tank</option><option value="DPS">DPS</option><option value="healer">Healer</option></select></label>
       <label>Armor<select id="appearance-armor"><option value="">Base clothing</option><option>Leather Vest</option><option>Ghoul Leather Vest</option></select></label>
       <h2>Anatomical head pilot</h2>
-      <p>H027 / H030 / H042. Anatomical head, stitched neck, live expressions, fitted groom and shared skin detail. H042 is a contrasting male shape candidate, not an approved portrait reconstruction.</p>
+      <p>H027 / H030 / H042. Anatomical head, stitched neck, live expressions, fitted groom and shared skin detail. H042 combines individual facial proportions, a sculpted nasal contour, parted golden waves and a shaped beard. Portrait likeness remains subject to visual review.</p>
       <button id="anatomical-preview" disabled>Preview anatomical head</button>
       <button id="anatomical-original" disabled>Restore original</button>
       <pre id="anatomical-report" aria-live="polite">Select a supported portrait and rig.</pre>
