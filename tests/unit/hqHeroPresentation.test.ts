@@ -553,7 +553,8 @@ test("H042 is an independent male shape and complexion on the same anatomical so
   assert(hqFaceShapeOffset(lip,HQ_CONTRAST_FACE_SHAPE)[2]<-.02);
   assert(hqFaceShapeOffset(jaw,HQ_CONTRAST_FACE_SHAPE)[0]<-.05);
   assert(hqFaceShapeOffset(nose,HQ_CONTRAST_FACE_SHAPE)[0]<-.015);
-  assert.deepEqual(hqFaceShapeOffset([0,7.1,1.0],HQ_CONTRAST_FACE_SHAPE),[0,0,0]);
+  // Signed floating-point zero is also exactly zero displacement.
+  assert(hqFaceShapeOffset([0,7.1,1.0],HQ_CONTRAST_FACE_SHAPE).every(n=>n===0));
   assert(hqFaceShapeOffset(lip,HQ_NEUTRAL_FACE_SHAPE).every(n=>n===0));
   const source:number[]=[];
   for(const y of [.78847,.79547,.80347,.82347,.85347,.88847,.91347,.93347]){
