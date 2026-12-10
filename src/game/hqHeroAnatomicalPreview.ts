@@ -3,6 +3,8 @@ import {Geometry} from "@babylonjs/core/Meshes/geometry";
 import {VertexData} from "@babylonjs/core/Meshes/mesh.vertexData";
 import {VertexBuffer} from "@babylonjs/core/Buffers/buffer";
 import {PBRMaterial} from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import {RawTexture} from "@babylonjs/core/Materials/Textures/rawTexture";
+import {Texture} from "@babylonjs/core/Materials/Textures/texture";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {MorphTarget} from "@babylonjs/core/Morph/morphTarget";
@@ -10,6 +12,7 @@ import {MorphTargetManager} from "@babylonjs/core/Morph/morphTargetManager";
 import type {HqHeroActor} from "./hqHeroSceneAssets.ts";
 import {HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
 import {fitHqAnatomicalHead,buildHqAnatomicalEye,hqAnatomicalExpression,fitHqOralParts,hqEyeGazePositions,hqEyeTargetAngles,hqGazeTarget,type HqGazePreset,type HqAnatomicalAsset,type HqOralAsset} from "./hqHeroAnatomicalHead.ts";
+import {hqAnatomicalIdentity,hqSkinColors,hqSkinUvs,hqSkinDetailNormalMap,HQ_SKIN_DETAIL_SIZE} from "./hqHeroAnatomicalIdentity.ts";
 import {buildHqAnatomicalGroom,type HqGroomReport} from "./hqHeroAnatomicalGroom.ts";
 import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,finishHqSagittalNeck,type HqNeckFairingReport,type HqNeckContourReport,type HqSagittalReport} from "./hqHeroAnatomicalNeck.ts";
 
@@ -17,6 +20,7 @@ export interface HqAnatomicalPreview{
   readonly report:{readonly portrait:number;readonly headVertices:number;readonly headTriangles:number;readonly removedTriangles:number;
     readonly originalTriangles:number;readonly bodyTriangles:number;readonly eyeMeshes:number;readonly morphTargets:number;
     readonly frame:ReturnType<typeof fitHqAnatomicalHead>["frame"];readonly source:HqAnatomicalAsset["source"];
+    readonly identity:ReturnType<typeof hqAnatomicalIdentity>["identity"];readonly complexion:{readonly skin:readonly number[];readonly seamColorGap:number;readonly seamUvGap:number;readonly detailSize:number;readonly pigmentRange:number};
     readonly seamVertices:number;readonly bridgeTriangles:number;readonly neckCut:number;readonly splitTriangles:number;
     readonly oralMeshes:number;readonly jawTravel:number;readonly outwardScalpNormal:number;
     readonly oralMaskVertices:number;readonly maxBridgeEdge:number;readonly maxCollarShift:number;
@@ -47,10 +51,24 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
   const bindHead=headBone.getAbsoluteInverseBindMatrix().clone().invert().getTranslation().asArray();
   const bindNeck=neckBone.getAbsoluteInverseBindMatrix().clone().invert().getTranslation().asArray();
   const headIndex=headBone.getIndex(),body=clipHqAnatomicalNeck(actor.body,sourcePositions,sourceNormals,sourceJoints,sourceWeights,oldIndices);
-  const fit=finishHqSagittalNeck(stitchHqAnatomicalNeck(fitHqAnatomicalHead(asset,sourcePositions,oral,body),body),body,actor.body),mouth=fitHqOralParts(asset,oral,fit);
+  const fitted=finishHqSagittalNeck(stitchHqAnatomicalNeck(fitHqAnatomicalHead(asset,sourcePositions,oral,body),body),body,actor.body);
+  const fit=hqAnatomicalIdentity(asset,fitted),mouth=fitHqOralParts(asset,oral,fit);
+  const bodyColors=hqSkinColors(body.positions),headColors=hqSkinColors(fit.positions,fit.colors);
+  const bodyUvs=hqSkinUvs(body.positions),headUvs=hqSkinUvs(fit.positions);
+  // Use the exact retained body color at each welded seam vertex.
+  for(const {head,body} of fit.seamPairs)for(let k=0;k<4;k++)headColors[head*4+k]=bodyColors[body*4+k];
+  fit.colors=headColors;
+  let seamColorGap=0,seamUvGap=0;
+  for(const {head,body} of fit.seamPairs){
+    for(let k=0;k<4;k++)seamColorGap=Math.max(seamColorGap,Math.abs(headColors[head*4+k]-bodyColors[body*4+k]));
+    for(let k=0;k<2;k++)seamUvGap=Math.max(seamUvGap,Math.abs(headUvs[head*2+k]-bodyUvs[body*2+k]));
+  }
+  let pigmentMin=1,pigmentMax=0;
+  for(let i=0;i<bodyColors.length;i++)if(i%4!==3){pigmentMin=Math.min(pigmentMin,bodyColors[i]);pigmentMax=Math.max(pigmentMax,bodyColors[i]);}
+  const pigmentRange=pigmentMax-pigmentMin;
   const seamMap=new Map(fit.seamPairs.map(p=>[p.head,p.body]));
   const modules:Mesh[]=[],materials:PBRMaterial[]=[],geometries:Geometry[]=[];
-  let privateBody:Geometry|null=null,manager:MorphTargetManager|null=null,closed=false,gaze=0;
+  let privateBody:Geometry|null=null,manager:MorphTargetManager|null=null,skinDetail:RawTexture|null=null,closed=false,gaze=0;
   const auxiliaryManagers:MorphTargetManager[]=[];
   const dispose=()=>{
     if(closed)return;closed=true;
@@ -63,6 +81,7 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     }
     privateBody?.dispose();
     for(const mat of materials)mat.dispose();
+    skinDetail?.dispose();skinDetail=null;
   };
   const makeMaterial=(part:string,color:Color3,roughness:number)=>{
     const mat=new PBRMaterial(actor.name+":anatomical:"+part,scene);materials.push(mat);
@@ -100,6 +119,7 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     for(let i=0;i<oriented.length;i+=3)[oriented[i+1],oriented[i+2]]=[oriented[i+2],oriented[i+1]];
     VertexData.ComputeNormals(data.positions,oriented,normals);
     vertex.positions=data.positions;vertex.indices=oriented;vertex.normals=normals;vertex.colors=data.colors;
+    if(part==="head")vertex.uvs=headUvs;
     const j:number[]=[],w:number[]=[];
     for(let i=0;i<data.positions.length/3;i++){
       const seam=part==="head"?seamMap.get(i):undefined;
@@ -123,7 +143,10 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     return {center:low.add(high).scale(.5),extent:high.subtract(low).length()};
   };
   try{
-    const skin=makeMaterial("skin",Color3.FromInts(asset.skin[0],asset.skin[1],asset.skin[2]).toLinearSpace(),.72);
+    const skin=makeMaterial("skin",Color3.FromInts(asset.skin[0],asset.skin[1],asset.skin[2]).toLinearSpace(),.68);
+    skinDetail=RawTexture.CreateRGBATexture(hqSkinDetailNormalMap(),HQ_SKIN_DETAIL_SIZE,HQ_SKIN_DETAIL_SIZE,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);
+    skinDetail.name=actor.name+":anatomical:skin-detail";skinDetail.gammaSpace=false;skinDetail.wrapU=Texture.WRAP_ADDRESSMODE;skinDetail.wrapV=Texture.WRAP_ADDRESSMODE;skinDetail.level=.18;
+    skin.bumpTexture=skinDetail;
     const eyeMaterial=makeMaterial("eye",Color3.White(),.29);
     const dental=makeMaterial("teeth",Color3.FromInts(219,207,187).toLinearSpace(),.42);
     const tongueMaterial=makeMaterial("tongue",Color3.FromInts(137,66,64).toLinearSpace(),.67);
@@ -222,8 +245,9 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     const bodyData=new VertexData();
     bodyData.positions=body.positions;bodyData.normals=body.normals;bodyData.indices=body.indices;
     bodyData.matricesIndices=body.joints;bodyData.matricesWeights=body.weights;
+    bodyData.colors=bodyColors;bodyData.uvs=bodyUvs;
     privateBody=new Geometry(actor.name+":anatomical-body",scene,bodyData,false,source);
-    source.material=skin;source.useVertexColors=false;
+    source.material=skin;source.useVertexColors=true;
     const hn=head.getVerticesData(VertexBuffer.NormalKind)!;
     let outwardScalpNormal=0,scalpCount=0;
     for(let i=0;i<fit.positions.length;i+=3)if(fit.positions[i+1]>fit.frame.top-.008){outwardScalpNormal+=hn[i+1];scalpCount++;}
@@ -242,6 +266,7 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     };
     return {report:{portrait:asset.portrait,headVertices:fit.positions.length/3,headTriangles:fit.indices.length/3,
       removedTriangles:body.removedTriangles,originalTriangles:oldIndices.length/3,bodyTriangles:body.indices.length/3,eyeMeshes:eyes.length,morphTargets:targets.length,frame:fit.frame,source:asset.source,
+      identity:fit.identity,complexion:{skin:asset.skin,seamColorGap,seamUvGap,detailSize:skinDetail.getSize().width,pigmentRange},
       seamVertices:fit.seamPairs.length,bridgeTriangles:fit.bridgeTriangles,neckCut:body.cut,splitTriangles:body.splitTriangles,oralMeshes:mouth.parts.length,jawTravel:mouth.jawTravel,outwardScalpNormal,oralMaskVertices:fit.oralMaskVertices,
       maxBridgeEdge:fit.maxBridgeEdge,maxCollarShift:fit.maxCollarShift,bindHead,bindNeck,fairing:fit.fairing,finishing:fit.finishing,contour:fit.contour,sagittal:fit.sagittal,groom:groom.report},
       setGroomVisible,setDetailsVisible,setExpression,snapshot:()=>{

@@ -3,10 +3,10 @@ import {HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
 import {hqIdentityHeadFrame} from "./hqHeroIdentityProfile.ts";
 
 type V3=readonly [number,number,number];
-export type HqAnatomicalPortrait=26|29;
-export const HQ_ANATOMICAL_PILOTS={26:"female",29:"male"} as const;
+export type HqAnatomicalPortrait=26|29|41;
+export const HQ_ANATOMICAL_PILOTS={26:"female",29:"male",41:"male"} as const;
 export function isHqAnatomicalPilot(portrait:number,body:HqHeroBody):portrait is HqAnatomicalPortrait{
-  return (portrait===26&&body==="female")||(portrait===29&&body==="male");
+  return (portrait===26&&body==="female")||((portrait===29||portrait===41)&&body==="male");
 }
 export interface HqAnatomicalAsset{
   readonly version:1;readonly portrait:HqAnatomicalPortrait;readonly body:HqHeroBody;
