@@ -1,5 +1,5 @@
 import {SeededRandom} from "../../src/game/random.ts";
-import {buildHqAnatomicalGroom,hqBeardProtected,hqShortBeardZone} from "../../src/game/hqHeroAnatomicalGroom.ts";
+import {buildHqAnatomicalGroom,hqBeardProtected,hqShortBeardZone,hqGoldenBeardZone} from "../../src/game/hqHeroAnatomicalGroom.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -599,6 +599,29 @@ test("H042 is an independent male shape and complexion on the same anatomical so
   // A different complexion alone is not allowed to select a different shape.
   assert.deepEqual(hqAnatomicalIdentity({...original,skin:contrast.skin},fitted).positions,first.positions);
   assert.deepEqual(hqAnatomicalIdentity({...contrast,skin:original.skin},fitted).positions,third.positions);
+  const groom=buildHqAnatomicalGroom(contrast,third),baseline=buildHqAnatomicalGroom(original,first);
+  const g=groom.report,old=baseline.report,pg=g.portraitGroom;
+  assert.equal(g.style,"parted-golden-waves");
+  assert.equal(old.style,"short-dark-curls");
+  assert(pg.longLocks>=35&&pg.faceIntrusions===0&&pg.hairLowestY<7.7&&pg.hairHighestY>9.7);
+  assert(g.hairLocks>=55&&g.hairVertices<22000&&g.hairTriangles<40000);
+  assert(g.browStrands>old.browStrands&&g.browAnchors===g.browVertices);
+  assert(g.beardRegions.chin>old.beardRegions.chin&&g.beardRegions.cheek<old.beardRegions.cheek*.6);
+  assert(g.beardRegions.mustache>old.beardRegions.mustache&&g.beardProtectedVertices===0);
+  assert(pg.beardMeanLength>old.portraitGroom.beardMeanLength*1.35&&pg.beardMaxLength<.09);
+  assert(g.beardVertices<16256&&g.beardJawTravel>.0005&&g.beardMaxDiameter<=.0053);
+  assert(g.beardShadowVertices>25&&g.beardMaxShadow<=.26);
+  for(const [x,y,z] of [[.15,-.44,1.63],[.15,-.74,1.62],[.15,-.573,1.69]])assert.equal(hqGoldenBeardZone(x,y,z),null);
+  for(const mesh of [groom.hair,groom.brows,groom.lashes,groom.beard]){
+    assert(mesh.positions.every(Number.isFinite));
+    assert(mesh.indices.every(i=>i>=0&&i<mesh.positions.length/3));
+    assert.equal(mesh.colors.length,mesh.positions.length/3*4);
+  }
+  for(const mesh of [groom.brows,groom.lashes,groom.beard]){
+    assert.equal(mesh.blink.length,mesh.positions.length);
+    assert.equal(mesh.smile.length,mesh.positions.length);
+    assert.equal(mesh.open.length,mesh.positions.length);
+  }
 });
 test("shared skin pigment, coordinates and tileable normal map are deterministic",()=>{
   const points=[.01,.81,-.02,.04,.89,.02,.01,.81,-.02];
