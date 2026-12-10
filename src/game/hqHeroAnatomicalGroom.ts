@@ -6,7 +6,7 @@ type Surface={positions:number[];indices:number[];colors:number[]};
 type Brows=Surface&{blink:number[];smile:number[];open:number[]};
 type Hit={ids:V3;weights:V3;position:V3};
 export interface HqGroomReport {
-  readonly style:"auburn-side-wave"|"short-dark-curls";
+  readonly style:"auburn-side-wave"|"short-dark-curls"|"short-blond-sweep";
   readonly hairVertices:number;readonly hairTriangles:number;readonly hairLocks:number;
   readonly scalpSamples:number;readonly scalpHits:number;readonly browVertices:number;
   readonly browStrands:number;readonly browAnchors:number;
@@ -69,8 +69,8 @@ function grid(out:Surface,rows:number,cols:number,vertex:(r:number,c:number)=>vo
  * the curls are tapered curved tubes, not spheres or painted circles.
  * All fitting happens against the actual anatomical source triangles. */
 export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
-  const female=asset.portrait===26,style=female?"auburn-side-wave":"short-dark-curls";
-  const rgb:V3=female?[143,57,25]:[36,25,22],browColor:V3=female?[99,44,25]:[35,23,19];
+  const female=asset.portrait===26,contrast=asset.portrait===41,style=female?"auburn-side-wave":contrast?"short-blond-sweep":"short-dark-curls";
+  const rgb:V3=female?[143,57,25]:contrast?[164,120,67]:[36,25,22],browColor:V3=female?[99,44,25]:contrast?[120,84,47]:[35,23,19];
   const p=asset.positions,eyeY=(asset.eyes[0].center[1]+asset.eyes[1].center[1])/2;
   const top=Math.max(...p.filter((_,i)=>i%3===1)),skull:V3[]=[];
   for(let i=0;i<p.length/3;i++){const q=at(p,i);if(q[1]>eyeY+.15)skull.push(q);}
@@ -113,7 +113,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
   }
   const hairline=(theta:number)=>{
     const front=Math.max(0,Math.cos(theta)),back=Math.max(0,-Math.cos(theta)),side=Math.abs(Math.sin(theta));
-    return female?1.12+.62*side+.99*back+.09*Math.sin(theta):1.13+.39*side+.69*back;
+    return female?1.12+.62*side+.99*back+.09*Math.sin(theta):contrast?1.04+.42*side+.73*back+.10*Math.sin(theta):1.13+.39*side+.69*back;
   };
   const put=(q:V3,shade:number)=>{hair.positions.push(...fit.mapSource(q));color(hair,rgb,shade);};
   const surface=(theta:number,phi:number)=>{
@@ -128,7 +128,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
     put(add(s.p,mul(s.n,.032)),female?.65:.72);
   },true);
   let hairLocks=0;
-  if(female){
+  if(female||contrast){
     // Three staggered layers of asymmetric auburn locks. Each lock is
     // sculpted across its width, with a central ridge, narrow tapered end,
     // a darker root and warm longitudinal pigment variation.
@@ -146,12 +146,12 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
             +u*width*(.32+.68*Math.sin(Math.PI*(.10+.87*t)));
           const phi=mix(start,end,t)+.025*Math.sin(u*Math.PI)*Math.sin(t*Math.PI);
           const s=surface(theta,phi);
-          const endLift=(.045+.08*side+.09*rear)*Math.pow(t,3);
+          const endLift=(contrast?.40:1)*(.045+.08*side+.09*rear)*Math.pow(t,3);
           const lift=.034+.035*layer+(.075+.035*noise(id+4))*Math.sin(Math.PI*t)+endLift
             +.07*Math.pow(Math.max(0,1-u*u),1.6)*Math.sin(Math.PI*(.04+.92*t));
-          const q=add(s.p,mul(s.n,lift));
+          const q=add(s.p,mul(s.n,lift*(contrast?.62:1)));
           // Tips flare slightly away from the head, not through the ear.
-          q[1]-=.09*Math.pow(t,5)*(side+rear);
+          q[1]-=(contrast?.018:.09)*Math.pow(t,5)*(side+rear);
           const grain=.92+.10*Math.cos(u*7.5+id*.9)+.055*Math.cos(t*10+u*5)+.055*noise(id+5);
           put(q,grain*(.77+.23*Math.sin(Math.PI*(.12+.83*t))));
         },true);
@@ -224,7 +224,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
   // Preserve the approved hair/brow geometry. Add separate private facial
   // detail meshes with the same fitted head anchors and expression targets.
   const lashes:Brows={...empty(),blink:[],smile:[],open:[]},beard:Brows={...empty(),blink:[],smile:[],open:[]};
-  const lashColor:V3=female?[61,37,29]:[38,26,22],beardColor:V3=[45,32,27];
+  const lashColor:V3=female?[61,37,29]:contrast?[104,74,43]:[38,26,22],beardColor:V3=contrast?[151,105,61]:[45,32,27];
   const sampleAnchor=(array:number[],hit:Hit):V3=>{
     const q:V3=[0,0,0];
     for(let i=0;i<3;i++){const v=at(array,hit.ids[i]);for(let k=0;k<3;k++)q[k]+=v[k]*hit.weights[i];}
