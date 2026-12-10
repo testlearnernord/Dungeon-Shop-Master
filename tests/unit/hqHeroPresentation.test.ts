@@ -539,3 +539,51 @@ test("new name allocation uses only available human portraits before repeating",
     assert(new Set(history.map(h=>heroPortraitIndex(h.id,h.name))).size<=34);
   }
 });
+
+import {hqAnatomicalIdentity,hqAnatomicalSourcePortrait,hqContrastAnatomicalAsset,hqFaceShapeOffset,HQ_CONTRAST_FACE_SHAPE,HQ_NEUTRAL_FACE_SHAPE,hqSkinColors,hqSkinUvs,hqSkinDetailNormalMap} from "../../src/game/hqHeroAnatomicalIdentity.ts";
+test("H042 is an independent male shape and complexion on the same anatomical source",()=>{
+  assert(isHqAnatomicalPilot(41,"male"));
+  assert(!isHqAnatomicalPilot(41,"female"));
+  assert.equal(hqAnatomicalSourcePortrait(41),29);
+  const original=parseHqAnatomicalAsset(JSON.parse(readAnatomicalAsset(new URL("../../public/assets/hq-head-pilot/portrait-29.json",import.meta.url),"utf8")),29,"male");
+  const contrast=hqContrastAnatomicalAsset(original,41);
+  assert.equal(contrast.positions,original.positions);
+  assert.notDeepEqual(contrast.skin,original.skin);
+  const lip=[.14,8.04,1.66] as const,jaw=[.56,7.88,1.22] as const,nose=[.16,8.31,1.68] as const;
+  assert(hqFaceShapeOffset(lip,HQ_CONTRAST_FACE_SHAPE)[2]<-.02);
+  assert(hqFaceShapeOffset(jaw,HQ_CONTRAST_FACE_SHAPE)[0]<-.05);
+  assert(hqFaceShapeOffset(nose,HQ_CONTRAST_FACE_SHAPE)[0]<-.015);
+  assert.deepEqual(hqFaceShapeOffset([0,7.1,1.0],HQ_CONTRAST_FACE_SHAPE),[0,0,0]);
+  assert(hqFaceShapeOffset(lip,HQ_NEUTRAL_FACE_SHAPE).every(n=>n===0));
+  const source:number[]=[];
+  for(const y of [.78847,.79547,.80347,.82347,.85347,.88847,.91347,.93347]){
+    const r=y<.82347?.028:.045;
+    for(let j=0;j<24;j++){const a=j*Math.PI/12;source.push(r*Math.cos(a),y,r*Math.sin(a));}
+  }
+  const fitted=fitHqAnatomicalHead(original,source),first=hqAnatomicalIdentity(original,fitted),third=hqAnatomicalIdentity(contrast,fitted);
+  assert.equal(first.positions,fitted.positions);
+  assert(third.identity.strength>0&&third.identity.maxDisplacement>=.001);
+  assert(third.identity.minAreaRatio>=.35&&third.identity.minNormalDot>=.45);
+  assert.notDeepEqual(third.positions,first.positions);
+  assert.notDeepEqual(third.open,first.open);
+  assert.deepEqual(third.eyes,first.eyes);
+  assert.deepEqual(third.indices,first.indices);
+  assert.equal(fitted.positions,first.positions);
+  // A different complexion alone is not allowed to select a different shape.
+  assert.deepEqual(hqAnatomicalIdentity({...original,skin:contrast.skin},fitted).positions,first.positions);
+  assert.deepEqual(hqAnatomicalIdentity({...contrast,skin:original.skin},fitted).positions,third.positions);
+});
+test("shared skin pigment, coordinates and tileable normal map are deterministic",()=>{
+  const points=[.01,.81,-.02,.04,.89,.02,.01,.81,-.02];
+  const colors=hqSkinColors(points),uv=hqSkinUvs(points);
+  assert.deepEqual(colors.slice(0,4),colors.slice(8,12));
+  assert.deepEqual(uv.slice(0,2),uv.slice(4,6));
+  assert.notDeepEqual(colors.slice(0,4),colors.slice(4,8));
+  assert(colors.every(v=>Number.isFinite(v)&&v>0&&v<=1));
+  assert.deepEqual(hqSkinColors(points),colors);
+  const detail=hqSkinDetailNormalMap();
+  assert.equal(detail.length,64*64*4);
+  assert.deepEqual(hqSkinDetailNormalMap(),detail);
+  assert(detail.some((v,i)=>i%4===0&&v!==128));
+  assert(detail.every((v,i)=>i%4===3?v===255:i%4===2?v>=250:true));
+});
