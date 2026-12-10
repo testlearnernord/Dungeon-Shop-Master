@@ -223,7 +223,14 @@ try{
       sagittal.minAreaRatio<.15||sagittal.minNormalDot<.15||!(sagittal.strength>0&&sagittal.headVertices>0&&sagittal.maxDisplacement>1e-5))
       throw Error("No safe sagittal neck finishing improvement "+JSON.stringify(sagittal));
     const groom=report.groom;
-    if(!groom||groom.style!==(portrait===26?"auburn-side-wave":portrait===41?"short-blond-sweep":"short-dark-curls")||
+    if(portrait===41){
+      const pg=groom?.portraitGroom;
+      if(!pg||pg.longLocks<35||pg.faceIntrusions!==0||pg.hairLowestY>=7.7||pg.hairHighestY<=9.7||
+        groom.hairLocks<55||groom.browStrands<115||groom.beardRegions.chin<240||groom.beardRegions.cheek>260||
+        groom.beardRegions.mustache<30||pg.beardMeanLength<.038||pg.beardMaxLength>=.09)
+        throw Error("H042 portrait-specific groom geometry failed "+JSON.stringify(groom));
+    }
+    if(!groom||groom.style!==(portrait===26?"auburn-side-wave":portrait===41?"parted-golden-waves":"short-dark-curls")||
       groom.hairLocks<(portrait===29?100:40)||groom.hairVertices<2000||groom.hairVertices>22000||
       groom.hairTriangles>40000||groom.scalpHits<groom.scalpSamples*.8||
       groom.browStrands<60||groom.browAnchors!==groom.browVertices||groom.browVertices>1500)
