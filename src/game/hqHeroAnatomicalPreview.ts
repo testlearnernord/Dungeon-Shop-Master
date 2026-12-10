@@ -63,7 +63,9 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     for(let k=0;k<4;k++)seamColorGap=Math.max(seamColorGap,Math.abs(headColors[head*4+k]-bodyColors[body*4+k]));
     for(let k=0;k<2;k++)seamUvGap=Math.max(seamUvGap,Math.abs(headUvs[head*2+k]-bodyUvs[body*2+k]));
   }
-  const pigmentRange=Math.max(...bodyColors.filter((_,i)=>i%4!==3))-Math.min(...bodyColors.filter((_,i)=>i%4!==3));
+  let pigmentMin=1,pigmentMax=0;
+  for(let i=0;i<bodyColors.length;i++)if(i%4!==3){pigmentMin=Math.min(pigmentMin,bodyColors[i]);pigmentMax=Math.max(pigmentMax,bodyColors[i]);}
+  const pigmentRange=pigmentMax-pigmentMin;
   const seamMap=new Map(fit.seamPairs.map(p=>[p.head,p.body]));
   const modules:Mesh[]=[],materials:PBRMaterial[]=[],geometries:Geometry[]=[];
   let privateBody:Geometry|null=null,manager:MorphTargetManager|null=null,skinDetail:RawTexture|null=null,closed=false,gaze=0;
