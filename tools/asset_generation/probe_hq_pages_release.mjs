@@ -151,7 +151,8 @@ try{
   // both actual rigs, shared skin, true eye meshes, expression deformation
   // and reversible replacement independently of the old eight-candidate gate.
   const anatomicalReports=[];
-  for(const [portrait,body] of [[26,"female"],[29,"male"]]){
+  for(const [portrait,body] of [[26,"female"],[29,"male"],[41,"male"]]){
+    const evidenceName=portrait===41?"male-contrast":body;
     await lab.locator("[data-portrait='"+portrait+"']").click();
     await page.waitForFunction(({portrait,body})=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")===body&&e?.getAttribute("data-portrait")===String(portrait);},{portrait,body},{timeout:90000});
     const original=Number(await lab.getAttribute("data-source-triangles"));
@@ -160,6 +161,9 @@ try{
     const raw=await lab.locator("#anatomical-report").textContent();
     if(await lab.getAttribute("data-anatomical-state")!=="ready")throw Error("Anatomical pilot failed: "+raw);
     const report=JSON.parse(raw);
+    const identity=report.identity,complexion=report.complexion;
+    if(!identity||!complexion||complexion.detailSize!==64||complexion.pigmentRange<.025||complexion.seamColorGap>1e-7||complexion.seamUvGap>1e-7||
+      (portrait===41?identity.basePortrait!==29||identity.strength<=0||identity.maxDisplacement<.001||identity.minAreaRatio<.35||identity.minNormalDot<.45:identity.strength!==0||identity.maxDisplacement!==0))throw Error("Invalid independent geometry or shared complexion "+raw);
     const snapshot=async()=>JSON.parse(await lab.getAttribute("data-anatomical-snapshot"));
     const check=async()=>{
       const s=await snapshot();
@@ -208,8 +212,8 @@ try{
       sagittal.minAreaRatio<.15||sagittal.minNormalDot<.15||!(sagittal.strength>0&&sagittal.headVertices>0&&sagittal.maxDisplacement>1e-5))
       throw Error("No safe sagittal neck finishing improvement "+JSON.stringify(sagittal));
     const groom=report.groom;
-    if(!groom||groom.style!==(portrait===26?"auburn-side-wave":"short-dark-curls")||
-      groom.hairLocks<(portrait===26?40:100)||groom.hairVertices<2000||groom.hairVertices>22000||
+    if(!groom||groom.style!==(portrait===26?"auburn-side-wave":portrait===41?"short-blond-sweep":"short-dark-curls")||
+      groom.hairLocks<(portrait===29?100:40)||groom.hairVertices<2000||groom.hairVertices>22000||
       groom.hairTriangles>40000||groom.scalpHits<groom.scalpSamples*.8||
       groom.browStrands<60||groom.browAnchors!==groom.browVertices||groom.browVertices>1500)
       throw Error("Invalid anatomical groom inventory "+JSON.stringify(groom));
@@ -218,39 +222,39 @@ try{
       throw Error("Invalid facial detail inventory "+JSON.stringify(groom));
     const details=lab.locator("#anatomical-details"),expectedDetails=portrait===26?1:2;
     const initialDetails=await check();
-    if(initialDetails.detailModules!==expectedDetails||(portrait===29&&initialDetails.beardShadowDelta<.02))throw Error("Facial detail meshes or stubble pigment missing");
+    if(initialDetails.detailModules!==expectedDetails||(body==="male"&&initialDetails.beardShadowDelta<.02))throw Error("Facial detail meshes or stubble pigment missing");
     await details.uncheck();const bareDetails=await check();
     if(bareDetails.detailModules!==0||bareDetails.beardShadowDelta>1e-6)throw Error("Facial detail toggle failed to restore base skin");
-    await captureVisible(join(faceEvidence,body+"-without-facial-details.png"));
+    await captureVisible(join(faceEvidence,evidenceName+"-without-facial-details.png"));
     const groomToggle=lab.locator("#anatomical-groom");
     if((await check()).groomModules!==2)throw Error("Groom modules missing");
     await groomToggle.uncheck();if((await check()).groomModules!==0)throw Error("Groom toggle did not hide both modules");
-    await captureVisible(join(faceEvidence,body+"-anatomical-bare-comparison.png"));
+    await captureVisible(join(faceEvidence,evidenceName+"-anatomical-bare-comparison.png"));
     await groomToggle.check();if((await check()).groomModules!==2)throw Error("Groom toggle failed restoration");
     await details.check();const restoredDetails=await check();
     if(restoredDetails.detailModules!==expectedDetails||Math.abs(restoredDetails.beardShadowDelta-initialDetails.beardShadowDelta)>1e-6)throw Error("Facial details restoration failed");
     await lab.locator("#anatomical-auto-blink").uncheck();
     const neutral=await check();
-    await captureVisible(join(faceEvidence,body+"-anatomical-neutral.png"));
+    await captureVisible(join(faceEvidence,evidenceName+"-anatomical-neutral.png"));
     const setRange=async(id,value)=>lab.locator("#"+id).evaluate((el,n)=>{el.value=String(n);el.dispatchEvent(new Event("input",{bubbles:true}));},value);
     await setRange("anatomical-blink",1);
     const closedEyes=await check();
     if(closedEyes.influences[0]<.95||closedEyes.morphDisplacement<.0005||closedEyes.lashMorphDisplacement<.001)throw Error("Blink did not deform actual head: "+JSON.stringify(closedEyes));
-    await captureVisible(join(faceEvidence,body+"-anatomical-blink.png"));
+    await captureVisible(join(faceEvidence,evidenceName+"-anatomical-blink.png"));
     await setRange("anatomical-blink",0);await setRange("anatomical-smile",.65);await setRange("anatomical-open",.4);
     const expression=await check();
-    if(expression.influences[1]<.6||expression.influences[2]<.35||expression.morphDisplacement<.0005||expression.jawDisplacement<.0005||(portrait===29&&expression.beardMorphDisplacement<.0002))throw Error("Mouth expression did not deform actual head and lower teeth: "+JSON.stringify(expression));
-    await captureVisible(join(faceEvidence,body+"-anatomical-expression.png"));
-    await setRange("anatomical-open",1);await check();await captureVisible(join(faceEvidence,body+"-anatomical-open-full.png"));
+    if(expression.influences[1]<.6||expression.influences[2]<.35||expression.morphDisplacement<.0005||expression.jawDisplacement<.0005||(body==="male"&&expression.beardMorphDisplacement<.0002))throw Error("Mouth expression did not deform actual head and lower teeth: "+JSON.stringify(expression));
+    await captureVisible(join(faceEvidence,evidenceName+"-anatomical-expression.png"));
+    await setRange("anatomical-open",1);await check();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-open-full.png"));
     await setRange("anatomical-open",0);await setRange("anatomical-smile",0);
-    await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,body+"-anatomical-side.png"));
-    await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,body+"-anatomical-back.png"));
-    await lab.locator("[data-view=oblique]").click();await captureVisible(join(faceEvidence,body+"-anatomical-oblique.png"));
-    await lab.locator("[data-view=top]").click();await captureVisible(join(faceEvidence,body+"-anatomical-top.png"));
+    await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-side.png"));
+    await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-back.png"));
+    await lab.locator("[data-view=oblique]").click();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-oblique.png"));
+    await lab.locator("[data-view=top]").click();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-top.png"));
     await lab.locator("[data-view=front]").click();
     const gaze=lab.locator("#anatomical-gaze");
-    await gaze.selectOption("left");const left=await check();await captureVisible(join(faceEvidence,body+"-gaze-left.png"));
-    await gaze.selectOption("right");const right=await check();await captureVisible(join(faceEvidence,body+"-gaze-right.png"));
+    await gaze.selectOption("left");const left=await check();await captureVisible(join(faceEvidence,evidenceName+"-gaze-left.png"));
+    await gaze.selectOption("right");const right=await check();await captureVisible(join(faceEvidence,evidenceName+"-gaze-right.png"));
     await gaze.selectOption("up");const up=await check();
     await gaze.selectOption("down");const down=await check();
     for(let i=0;i<2;i++){
@@ -261,21 +265,26 @@ try{
     }
     await gaze.selectOption("center");
     await lab.locator("#appearance-action").selectOption("hero.walk");await check();
-    await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,body+"-neck-walk-side.png"));
+    await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,evidenceName+"-neck-walk-side.png"));
     await lab.locator("#appearance-action").selectOption("shop.inspect");const inspect=await check();
-    await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,body+"-neck-inspect-side.png"));
-    await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,body+"-neck-inspect-back.png"));
-    await lab.locator("[data-view=oblique]").click();await captureVisible(join(faceEvidence,body+"-neck-inspect-oblique.png"));
+    await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,evidenceName+"-neck-inspect-side.png"));
+    await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,evidenceName+"-neck-inspect-back.png"));
+    await lab.locator("[data-view=oblique]").click();await captureVisible(join(faceEvidence,evidenceName+"-neck-inspect-oblique.png"));
     await lab.locator("[data-view=front]").click();
     await gaze.selectOption("right");const inspectRight=await check();
     if(inspectRight.posedPupils.some((p,i)=>Math.hypot(...p.map((n,k)=>n-inspect.posedPupils[i][k]))<.0005))throw Error("Posed inspect gaze did not move");
-    await captureVisible(join(faceEvidence,body+"-inspect-gaze.png"));
+    await captureVisible(join(faceEvidence,evidenceName+"-inspect-gaze.png"));
     await lab.locator("#appearance-action").selectOption("hero.idle");await check();
     await lab.locator("#anatomical-original").click();
     if(await lab.getAttribute("data-anatomical-state")!=="original"||Number(await lab.getAttribute("data-source-triangles"))!==original||
       await lab.getAttribute("data-anatomical-snapshot")!=="null")throw Error("Original head restoration failed");
     anatomicalReports.push({body,portrait,...report,neutral,closedEyes,expression,left,right,up,down,inspect,inspectRight});
   }
+  const originalMale=anatomicalReports.find(r=>r.portrait===29),contrastMale=anatomicalReports.find(r=>r.portrait===41);
+  if(!originalMale||!contrastMale||originalMale.headVertices!==contrastMale.headVertices||
+    JSON.stringify(originalMale.complexion.skin)===JSON.stringify(contrastMale.complexion.skin)||
+    contrastMale.identity.profile.lipVolume>=0||contrastMale.identity.profile.jawWidth>=0||
+    contrastMale.identity.maxDisplacement<.001)throw Error("Contrasting male is not an independent facial identity");
   console.log("Verified anatomical pilot previews: "+JSON.stringify(anatomicalReports));
   await lab.locator("[data-portrait='50']").click();
   await page.waitForFunction(()=>document.querySelector("#hq-appearance-lab")?.getAttribute("data-status")==="ready",{},{timeout:90000});
