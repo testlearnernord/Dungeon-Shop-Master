@@ -335,7 +335,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   bodySelect.value=portraitGender(portrait)==="female"?"female":"male";showReference();clearFace();
   bodySelect.onchange=()=>void rebuild();
   const equip=()=>{if(request?.state.status==="ready")request.setEquipment(role.value as AdventurerRole,{weapon:null,armor:armor.value||null});};
-  role.onchange=equip;armor.onchange=equip;action.onchange=()=>{progress.value="0";pose();};progress.oninput=pose;
+  role.onchange=equip;armor.onchange=equip;action.onchange=pose;progress.oninput=pose;
   play.onchange=()=>{lastPoseTime=performance.now();};
   for(const button of root.querySelectorAll<HTMLButtonElement>("[data-view]"))button.onclick=()=>{
     switch(button.dataset.view){case "front":viewAlpha=Math.PI/2;viewBeta=Math.PI/2;break;case "side":viewAlpha=0;viewBeta=Math.PI/2;break;case "back":viewAlpha=-Math.PI/2;viewBeta=Math.PI/2;break;case "oblique":viewAlpha=-Math.PI/4;viewBeta=Math.PI*.34;head=true;break;case "top":viewAlpha=-Math.PI/2;viewBeta=Math.PI*.12;head=true;break;case "body":head=false;break;case "head":head=true;break;}
