@@ -76,6 +76,30 @@ function nasalChanges(source:readonly number[],before:readonly number[],after:re
   }
   return {tipProjection:tip/Math.max(1,tipSamples),bridgeProjection:bridge/Math.max(1,bridgeSamples),tipSamples,bridgeSamples,protectedDisplacement,lateralDisplacement};
 }
+/** H042 Pass 4: independent tip and alar contour correction on the
+ * projected nose. Preserve the upper dorsum, eye region and oral silhouette.
+ * Broad transitions keep the existing nostril topology intact. */
+export function hqNasalContourOffset(v:V3):V3{
+  const [x,y,z]=v,ax=Math.abs(x);
+  const tip=band(y,8.10,8.19,8.29,8.48)*(1-smooth(.09,.40,ax))*smooth(.9,1.58,z);
+  const wing=band(y,8.10,8.20,8.30,8.48)*smooth(.035,.12,ax)*(1-smooth(.23,.45,ax))*smooth(.9,1.52,z);
+  return [-x*.08*wing,0,-.04*tip];
+}
+function nasalContourChanges(source:readonly number[],before:readonly number[],after:readonly number[]){
+  let tipSetback=0,bridgeSetback=0,wingInset=0,tipSamples=0,bridgeSamples=0,wingSamples=0,protectedDisplacement=0,verticalDisplacement=0;
+  for(let i=0;i<source.length;i+=3){
+    const [x,y,z]=source.slice(i,i+3),ax=Math.abs(x),dx=after[i]-before[i],dy=after[i+1]-before[i+1],dz=after[i+2]-before[i+2];
+    if(ax<.10&&z>1.5){
+      if(y>=8.19&&y<=8.31){tipSetback-=dz;tipSamples++;}
+      if(y>=8.38&&y<=8.53){bridgeSetback-=dz;bridgeSamples++;}
+    }
+    if(ax>=.12&&ax<=.25&&z>1.48&&y>=8.17&&y<=8.35){wingInset-=Math.sign(x)*dx;wingSamples++;}
+    verticalDisplacement=Math.max(verticalDisplacement,Math.abs(dy));
+    if(y<=8.10||y>=8.48||ax>=.45||z<=.9)protectedDisplacement=Math.max(protectedDisplacement,Math.hypot(dx,dy,dz));
+  }
+  tipSetback/=Math.max(1,tipSamples);bridgeSetback/=Math.max(1,bridgeSamples);wingInset/=Math.max(1,wingSamples);
+  return {tipSetback,bridgeSetback,wingInset,tipSamples,bridgeSamples,wingSamples,relativeDorsumGain:tipSetback-bridgeSetback,protectedDisplacement,verticalDisplacement};
+}
 function compareTriangles(a:number[],b:number[],indices:number[]){
   let minAreaRatio=1,minNormalDot=1;
   const cross=(p:number[],i:number,j:number,k:number)=>{
@@ -95,7 +119,7 @@ function compareTriangles(a:number[],b:number[],indices:number[]){
 }
 export function hqAnatomicalIdentity<T extends Fit>(asset:HqAnatomicalAsset,fit:T){
   const base=hqAnatomicalSourcePortrait(asset.portrait),profile=asset.portrait===HQ_CONTRAST_PORTRAIT?HQ_CONTRAST_FACE_SHAPE:HQ_NEUTRAL_FACE_SHAPE;
-  const neutral={basePortrait:base,profile,strength:0,maxDisplacement:0,minAreaRatio:1,minNormalDot:1,regions:hqIdentityRegionChanges(asset.positions,fit.positions,fit.positions),nasal:{strength:0,minAreaRatio:1,minNormalDot:1,...nasalChanges(asset.positions,fit.positions,fit.positions)}};
+  const neutral={basePortrait:base,profile,strength:0,maxDisplacement:0,minAreaRatio:1,minNormalDot:1,regions:hqIdentityRegionChanges(asset.positions,fit.positions,fit.positions),nasal:{strength:0,minAreaRatio:1,minNormalDot:1,...nasalChanges(asset.positions,fit.positions,fit.positions)},nasalContour:{strength:0,minAreaRatio:1,minNormalDot:1,...nasalContourChanges(asset.positions,fit.positions,fit.positions),finalTipProjection:0,finalBridgeProjection:0}};
   if(asset.portrait!==HQ_CONTRAST_PORTRAIT)return {...fit,identity:neutral};
   const source=asset.positions,scale=fit.frame.scale;
   for(const strength of [1,.85,.7,.65,.6,.55,.5]){
@@ -141,10 +165,41 @@ export function hqAnatomicalIdentity<T extends Fit>(asset:HqAnatomicalAsset,fit:
         nasal.tipProjection<.002||nasal.bridgeProjection<.002||nasal.protectedDisplacement>1e-10||nasal.lateralDisplacement>1e-10||
         Math.abs(finalRegions.mouthSetback-regions.mouthSetback)>1e-10||Math.abs(finalRegions.lipCompression-regions.lipCompression)>1e-10||
         Math.abs(finalRegions.jawInset-regions.jawInset)>1e-10||Math.abs(finalRegions.noseInset-regions.noseInset)>1e-10)continue;
-      let totalMax=0;
-      for(let i=0;i<np.length;i+=3)totalMax=Math.max(totalMax,Math.hypot(np[i]-fit.positions[i],np[i+1]-fit.positions[i+1],np[i+2]-fit.positions[i+2]));
+      // Keep Pass 3's measured projection as an intermediate stage. Sculpt
+      // the tip and alae separately; report final geometry rather than
+      // confusing intermediate forward displacement with final projection.
       const nasalMap=(p:V3):V3=>{const q=mapSource(p);return [q[0],q[1],q[2]+project(p)];};
-      return {...fit,positions:np,blink:nb,smile:ns,open:no,mapSource:nasalMap,identity:{...neutral,strength,maxDisplacement:totalMax,minAreaRatio:totalArea,minNormalDot:totalNormal,regions:finalRegions,nasal:{...nasal,strength:nasalStrength,minAreaRatio:area,minNormalDot:normal}}};
+      for(const contourStrength of [1,.9,.8,.7]){
+        const sculpt=(p:V3):V3=>{const d=hqNasalContourOffset(p);return [d[0]*scale[0]*contourStrength,d[1]*scale[1]*contourStrength,d[2]*scale[2]*contourStrength];};
+        const applyContour=(p:number[],delta?:number[])=>{
+          const q=p.slice();
+          for(let i=0;i<source.length;i+=3){
+            const d=sculpt([source[i]+(delta?.[i]??0),source[i+1]+(delta?.[i+1]??0),source[i+2]+(delta?.[i+2]??0)]);
+            for(let k=0;k<3;k++)q[i+k]+=d[k];
+          }
+          return q;
+        };
+        const cp=applyContour(np),cb=applyContour(nb,asset.blink),cs=applyContour(ns,asset.smile),co=applyContour(no,asset.open);
+        const local=[[np,cp],[nb,cb],[ns,cs],[no,co]].map(([a,b])=>compareTriangles(a,b,fit.indices));
+        const full=[[fit.positions,cp],[fit.blink,cb],[fit.smile,cs],[fit.open,co]].map(([a,b])=>compareTriangles(a,b,fit.indices));
+        const contourArea=Math.min(...local.map(g=>g.minAreaRatio)),contourNormal=Math.min(...local.map(g=>g.minNormalDot));
+        const fullArea=Math.min(...full.map(g=>g.minAreaRatio)),fullNormal=Math.min(...full.map(g=>g.minNormalDot));
+        const contour=nasalContourChanges(source,np,cp),projected=nasalChanges(source,positions,cp);
+        const measured=hqIdentityRegionChanges(source,fit.positions,cp);
+        if(contourArea<.35||contourNormal<.45||fullArea<.35||fullNormal<.45||
+          contour.tipSamples<20||contour.bridgeSamples<15||contour.wingSamples<70||
+          contour.tipSetback<.0012||contour.wingInset<.0004||contour.relativeDorsumGain<.001||
+          contour.bridgeSetback>.0005||projected.tipProjection<.0004||projected.bridgeProjection<.002||
+          contour.protectedDisplacement>1e-10||contour.verticalDisplacement>1e-10||measured.collarDisplacement>1e-10||
+          Math.abs(measured.mouthSetback-regions.mouthSetback)>1e-10||Math.abs(measured.lipCompression-regions.lipCompression)>1e-10||
+          Math.abs(measured.jawInset-regions.jawInset)>1e-10||measured.noseInset+1e-10<regions.noseInset)continue;
+        let totalMax=0;
+        for(let i=0;i<cp.length;i+=3)totalMax=Math.max(totalMax,Math.hypot(cp[i]-fit.positions[i],cp[i+1]-fit.positions[i+1],cp[i+2]-fit.positions[i+2]));
+        const contourMap=(p:V3):V3=>{const q=nasalMap(p),d=sculpt(p);return [q[0]+d[0],q[1]+d[1],q[2]+d[2]];};
+        return {...fit,positions:cp,blink:cb,smile:cs,open:co,mapSource:contourMap,identity:{...neutral,strength,maxDisplacement:totalMax,minAreaRatio:fullArea,minNormalDot:fullNormal,regions:measured,
+          nasal:{...nasal,strength:nasalStrength,minAreaRatio:area,minNormalDot:normal},nasalContour:{...contour,strength:contourStrength,minAreaRatio:contourArea,minNormalDot:contourNormal,finalTipProjection:projected.tipProjection,finalBridgeProjection:projected.bridgeProjection}}};
+      }
+      throw Error("H042 nasal contour failed independent safety or visibility gates");
     }
     throw Error("H042 nasal projection failed independent safety or visibility gates");
   }

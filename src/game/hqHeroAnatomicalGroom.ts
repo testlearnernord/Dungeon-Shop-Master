@@ -6,7 +6,7 @@ type Surface={positions:number[];indices:number[];colors:number[]};
 type Brows=Surface&{blink:number[];smile:number[];open:number[]};
 type Hit={ids:V3;weights:V3;position:V3};
 export interface HqGroomReport {
-  readonly style:"auburn-side-wave"|"short-dark-curls"|"short-blond-sweep";
+  readonly style:"auburn-side-wave"|"short-dark-curls"|"parted-golden-waves";
   readonly hairVertices:number;readonly hairTriangles:number;readonly hairLocks:number;
   readonly scalpSamples:number;readonly scalpHits:number;readonly browVertices:number;
   readonly browStrands:number;readonly browAnchors:number;
@@ -16,6 +16,7 @@ export interface HqGroomReport {
   readonly beardRegions:{chin:number;cheek:number;sideburn:number;mustache:number};
   readonly beardProtectedVertices:number;readonly beardMaxDiameter:number;
   readonly beardShadowVertices:number;readonly beardMaxShadow:number;
+  readonly portraitGroom:{readonly longLocks:number;readonly faceIntrusions:number;readonly hairLowestY:number;readonly hairHighestY:number;readonly beardMeanLength:number;readonly beardMaxLength:number;readonly browMeanLength:number};
 }
 const add=(a:V3,b:V3):V3=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
 const mul=(a:V3,t:number):V3=>[a[0]*t,a[1]*t,a[2]*t];
@@ -57,6 +58,15 @@ export function hqShortBeardZone(x:number,dy:number,z:number):{region:BeardRegio
     take("mustache",band(ax,.035,.265,.035)*band(dy,lower,upper,.012));
   return density>0?{region,density}:null;
 }
+/** H042 portrait: stronger chin and moustache, faded cheek growth. The
+ * shared exclusion remains authoritative for every swept point. */
+export function hqGoldenBeardZone(x:number,dy:number,z:number){
+  const zone=hqShortBeardZone(x,dy,z);
+  if(!zone)return null;
+  const ax=Math.abs(x);
+  const weight=zone.region==="chin"?1.20:zone.region==="mustache"?1.30:zone.region==="sideburn"?.76:.34+.42*smooth((ax-.38)/.23);
+  return {...zone,density:clamp(zone.density*weight,0,1)};
+}
 function grid(out:Surface,rows:number,cols:number,vertex:(r:number,c:number)=>void,reverse=false){
   const base=out.positions.length/3;
   for(let r=0;r<=rows;r++)for(let c=0;c<=cols;c++){
@@ -69,8 +79,8 @@ function grid(out:Surface,rows:number,cols:number,vertex:(r:number,c:number)=>vo
  * the curls are tapered curved tubes, not spheres or painted circles.
  * All fitting happens against the actual anatomical source triangles. */
 export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
-  const female=asset.portrait===26,contrast=asset.portrait===41,style=female?"auburn-side-wave":contrast?"short-blond-sweep":"short-dark-curls";
-  const rgb:V3=female?[143,57,25]:contrast?[164,120,67]:[36,25,22],browColor:V3=female?[99,44,25]:contrast?[120,84,47]:[35,23,19];
+  const female=asset.portrait===26,contrast=asset.portrait===41,style=female?"auburn-side-wave":contrast?"parted-golden-waves":"short-dark-curls";
+  const rgb:V3=female?[143,57,25]:contrast?[190,145,82]:[36,25,22],browColor:V3=female?[99,44,25]:contrast?[105,70,37]:[35,23,19];
   const p=asset.positions,eyeY=(asset.eyes[0].center[1]+asset.eyes[1].center[1])/2;
   const top=Math.max(...p.filter((_,i)=>i%3===1)),skull:V3[]=[];
   for(let i=0;i<p.length/3;i++){const q=at(p,i);if(q[1]>eyeY+.15)skull.push(q);}
@@ -113,9 +123,10 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
   }
   const hairline=(theta:number)=>{
     const front=Math.max(0,Math.cos(theta)),back=Math.max(0,-Math.cos(theta)),side=Math.abs(Math.sin(theta));
-    return female?1.12+.62*side+.99*back+.09*Math.sin(theta):contrast?1.04+.42*side+.73*back+.10*Math.sin(theta):1.13+.39*side+.69*back;
+    return female?1.12+.62*side+.99*back+.09*Math.sin(theta):contrast?1.09+.47*side+.82*back+.055*Math.sin(theta*3)-.09*Math.exp(-Math.pow(Math.sin(theta-.13)/.16,2))*front:1.13+.39*side+.69*back;
   };
-  const put=(q:V3,shade:number)=>{hair.positions.push(...fit.mapSource(q));color(hair,rgb,shade);};
+  let hairLowestY=Infinity,hairHighestY=-Infinity,longLocks=0,faceIntrusions=0;
+  const put=(q:V3,shade:number)=>{if(q[1]<eyeY+.09&&q[1]>eyeY-1.10&&Math.abs(q[0])<.42&&q[2]>1.12)faceIntrusions++;hair.positions.push(...fit.mapSource(q));color(hair,rgb,shade);hairLowestY=Math.min(hairLowestY,q[1]);hairHighestY=Math.max(hairHighestY,q[1]);};
   const surface=(theta:number,phi:number)=>{
     const hit=scalpPoint(theta,phi);
     if(!hit)throw Error("Unfitted anatomical groom scalp sample");
@@ -123,12 +134,51 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
   };
   // Thin, fully fitted dark root layer. The silhouette comes from separate
   // overlapping locks; this layer only prevents glimpses of bare scalp.
-  grid(hair,22,64,(j,i)=>{
-    const theta=i/64*Math.PI*2,phi=mix(.003,hairline(theta),j/22),s=surface(theta,phi);
-    put(add(s.p,mul(s.n,.032)),female?.65:.72);
+  const rootRows=contrast?32:22,rootCols=contrast?96:64;
+  grid(hair,rootRows,rootCols,(j,i)=>{
+    const theta=i/rootCols*Math.PI*2,phi=mix(.003,hairline(theta),j/rootRows),s=surface(theta,phi);
+    put(add(s.p,mul(s.n,contrast?.018+.012*smooth((1-j/rootRows)*5):.032)),female?.65:contrast?.60:.72);
   },true);
   let hairLocks=0;
-  if(female||contrast){
+  if(contrast){
+    // Individually sculpted, staggered golden waves. The front is swept
+    // away from an off-centre part; the side and back locks continue beyond
+    // the fitted scalp and hang beside the ear toward the jaw and neck.
+    // The thin root layer is never the visible terminal silhouette.
+    for(let layer=0;layer<3;layer++){
+      const count=[22,20,16][layer];
+      for(let i=0;i<count;i++){
+        const id=300+layer*31+i,thetaEnd=(i+.5*(layer%2))/count*2*Math.PI;
+        const front=Math.max(0,Math.cos(thetaEnd)),rear=Math.max(0,-Math.cos(thetaEnd)),side=Math.abs(Math.sin(thetaEnd));
+        const sign=Math.sin(thetaEnd-.13)>=0?1:-1;
+        const start=[.12,.40,.73][layer]+.05*noise(id);
+        const end=hairline(thetaEnd)+(.09+.08*noise(id+80))*(1-front)+.10*rear;
+        const sweep=(.44+.15*noise(id+2))*(1-layer*.15);
+        const width=2*Math.PI/count*(.70+.14*noise(id+3));
+        const hang=smooth((1-front)/.65)*(.30+.25*side+.29*rear)*(.88+.20*noise(id+13));
+        if(hang>.38)longLocks++;
+        grid(hair,24,8,(row,col)=>{
+          const t=row/24,u=col/8*2-1;
+          const scalpT=Math.min(1,t/.76),tail=Math.max(0,(t-.76)/.24);
+          const spread=(.33+.67*Math.sin(Math.PI*(.09+.83*scalpT)))*(1-.88*smooth(tail));
+          const theta=thetaEnd-sign*sweep*(1-scalpT)+.07*Math.sin(scalpT*Math.PI*2+id*.43)*Math.sin(scalpT*Math.PI)+u*width*spread;
+          const phi=mix(start,end,scalpT)+.017*Math.sin(u*Math.PI)*Math.sin(scalpT*Math.PI);
+          const s=surface(theta,phi);
+          const ridge=.07*Math.pow(Math.max(0,1-u*u),1.6)*Math.sin(Math.PI*(.05+.85*scalpT));
+          const lift=.034+.025*layer+(.075+.035*noise(id+4))*Math.sin(Math.PI*scalpT)+ridge+.07*smooth(scalpT);
+          const q=add(s.p,mul(s.n,lift));
+          // Hanging waves move outward before descending; the tip tapers
+          // to a rounded end rather than an abrupt horizontal cutoff.
+          q[0]+=sign*hang*(.28*tail+.045*Math.sin(tail*Math.PI));
+          q[1]-=hang*smooth(tail);
+          q[2]-=rear*hang*.18*tail;
+          const grain=.90+.11*Math.cos(u*11+id*.8)+.06*Math.cos(t*15+u*6)+.07*noise(id+5);
+          put(q,grain*(.77+.23*Math.sin(Math.PI*(.12+.78*t))));
+        },true);
+        hairLocks++;
+      }
+    }
+  }else if(female){
     // Three staggered layers of asymmetric auburn locks. Each lock is
     // sculpted across its width, with a central ridge, narrow tapered end,
     // a darker root and warm longitudinal pigment variation.
@@ -186,7 +236,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
   // Individually tapered eyebrow strokes. Every vertex is anchored by a
   // true triangle hit and barycentric coordinates, so blink/smile/open
   // transfer the same local expression deltas from the fitted head.
-  let browStrands=0,browAnchors=0;
+  let browStrands=0,browAnchors=0,browLengthSum=0;
   const browPoint=(x:number,y:number):Hit|null=>ray([x,y,center[2]-2],[0,0,1]);
   const browVertex=(hit:Hit,offset:number,shade:number)=>{
     const sample=(a:number[])=>{
@@ -198,17 +248,17 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
     color(brows,browColor,shade);browAnchors++;
   };
   for(const eye of asset.eyes){
-    const sign=Math.sign(eye.center[0]),count=female?43:53;
+    const sign=Math.sign(eye.center[0]),count=female?43:contrast?62:53;
     for(let i=0;i<count;i++){
       const t=i/(count-1),id=i+sign*100,inner=eye.center[0]-sign*.205;
       const x=inner+sign*(female?.44:.46)*t;
-      const arc=Math.sin(t*Math.PI)* (female?.075:.045),y=eye.center[1]+(female?.225:.205)+arc-.025*t;
-      const length=(female?.075:.092)*(.62+.38*Math.sin(t*Math.PI))*(.85+.30*noise(id+1));
+      const arc=Math.sin(t*Math.PI)*(female?.075:contrast?.065:.045),y=eye.center[1]+(female?.225:contrast?.185:.205)+arc-(contrast?.055:.025)*t;
+      const length=(female?.075:contrast?.078:.092)*(.62+.38*Math.sin(t*Math.PI))*(.85+.30*noise(id+1));
       const rootY=y+(noise(id+2)-.5)*(female?.025:.043),rootX=x;
       const vertices:{hit:Hit;offset:number;shade:number}[]=[];
       for(let row=0;row<=4;row++){
         const v=row/4,cx=rootX+sign*length*(.23+.72*t)*v,cy=rootY+length*(1-.65*t)*v-.017*v*v*t;
-        const width=(female?.009:.011)*(.15+.85*(1-v));
+        const width=(female?.009:contrast?.012:.011)*(.15+.85*(1-v));
         for(const side of [-1,1]){
           const hit=browPoint(cx+side*width*.5,cy);
           if(hit)vertices.push({hit,offset:.009+.006*Math.sin(Math.PI*v),shade:.86+.20*noise(id+4)});
@@ -218,13 +268,13 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
       const base=brows.positions.length/3;
       for(const v of vertices)browVertex(v.hit,v.offset,v.shade);
       for(let j=0;j<4;j++){const a=base+j*2;brows.indices.push(a,a+1,a+2,a+1,a+3,a+2);}
-      browStrands++;
+      browStrands++;browLengthSum+=length;
     }
   }
   // Preserve the approved hair/brow geometry. Add separate private facial
   // detail meshes with the same fitted head anchors and expression targets.
   const lashes:Brows={...empty(),blink:[],smile:[],open:[]},beard:Brows={...empty(),blink:[],smile:[],open:[]};
-  const lashColor:V3=female?[61,37,29]:contrast?[104,74,43]:[38,26,22],beardColor:V3=contrast?[151,105,61]:[45,32,27];
+  const lashColor:V3=female?[61,37,29]:contrast?[104,74,43]:[38,26,22],beardColor:V3=contrast?[128,88,49]:[45,32,27];
   const sampleAnchor=(array:number[],hit:Hit):V3=>{
     const q:V3=[0,0,0];
     for(let i=0;i<3;i++){const v=at(array,hit.ids[i]);for(let k=0;k<3;k++)q[k]+=v[k]*hit.weights[i];}
@@ -270,21 +320,21 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
   }
   const beardRegions={chin:0,cheek:0,sideburn:0,mustache:0};
   const beardShadow=fit.colors.slice();
-  let beardProtectedVertices=0,beardMaxDiameter=0,beardShadowVertices=0,beardMaxShadow=0;
+  let beardProtectedVertices=0,beardMaxDiameter=0,beardShadowVertices=0,beardMaxShadow=0,beardLengthSum=0,beardMaxLength=0;
   if(!female){
     // Replace wide crossed cards by short tapered four-sided curved tubes.
     // Every vertex shares the actual root's expression displacement.
     // Reject the whole strand if any swept point crosses the protected
     // nose/lip zones. No changes to the previously approved lash strokes.
-    const spacing=.018,scale=fit.frame.scale;
+    const spacing=.018,scale=fit.frame.scale,beardZone=contrast?hqGoldenBeardZone:hqShortBeardZone;
     const scaled=(q:V3):V3=>[q[0]*scale[0],q[1]*scale[1],q[2]*scale[2]];
     for(let row=0;row<65;row++)for(let col=0;col<75;col++){
       const seed=row*75+col,x=(col-37)*spacing+(noise(seed+1)-.5)*spacing*.8;
       const dy=-1.16+row*spacing+(noise(seed+2)-.5)*spacing*.8,y=eyeY+dy;
-      if(!hqShortBeardZone(x,dy,1.3))continue;
+      if(!beardZone(x,dy,1.3))continue;
       const hit=ray([x,y,center[2]-2],[0,0,1],true);if(!hit)continue;
-      const zone=hqShortBeardZone(x,dy,hit.position[2]);
-      if(!zone||noise(seed+3)>zone.density*.75)continue;
+      const zone=beardZone(x,dy,hit.position[2]);
+      if(!zone||noise(seed+3)>zone.density*(contrast?(zone.region==="mustache"?.97:zone.region==="chin"?.95:.68):.75))continue;
       const region=zone.region;
       let normal=unit(cross(sub(at(p,hit.ids[1]),at(p,hit.ids[0])),sub(at(p,hit.ids[2]),at(p,hit.ids[0]))));
       if(normal[2]<0)normal=mul(normal,-1);
@@ -293,7 +343,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
       const flow:V3=region==="mustache"?[sign*(.95+variation*.12),-.20+variation*.12,0]:[sign*(.12+variation*.45),-1,0];
       const tangent=unit(sub(flow,mul(normal,dot(flow,normal))));
       const sideways=unit(cross(normal,tangent));
-      const len=(region==="mustache"?.023:region==="chin"?.032:.026)*(.66+.60*noise(seed+9));
+      const len=(contrast?(region==="mustache"?.026:region==="chin"?.066:region==="sideburn"?.037:.023):(region==="mustache"?.023:region==="chin"?.032:.026))*(.66+.60*noise(seed+9));
       const diameter=(.0032+.0020*noise(seed+10))*(.70+.30*zone.density);
       const bend=(noise(seed+12)-.5)*.009;
       const offsets:V3[]=[];
@@ -319,17 +369,17 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
       }
       beard.indices.push(base+12,base+14,base+13,base+12,base+15,base+14);
       beardMaxDiameter=Math.max(beardMaxDiameter,diameter);
-      beardRegions[region]++;beardStrands++;
+      beardRegions[region]++;beardStrands++;beardLengthSum+=len;beardMaxLength=Math.max(beardMaxLength,len);
     }
     // A soft low-contrast stubble undertone on the same anatomical head,
     // not an additional floating decal. Restrict to actual front envelope,
     // leave protected nose, lips and interior pigment unchanged.
     for(let i=0;i<p.length/3;i++){
-      const q=at(p,i),zone=hqShortBeardZone(q[0],q[1]-eyeY,q[2]);
+      const q=at(p,i),zone=beardZone(q[0],q[1]-eyeY,q[2]);
       if(!zone)continue;
       const hit=ray([q[0],q[1],center[2]-2],[0,0,1],true);
       if(!hit||Math.abs(hit.position[2]-q[2])>.015)continue;
-      const amount=(zone.region==="mustache"?.18:.26)*zone.density;
+      const amount=(contrast?(zone.region==="mustache"?.22:zone.region==="chin"?.24:zone.region==="sideburn"?.18:.12):(zone.region==="mustache"?.18:.26))*zone.density;
       if(amount<.005)continue;
       for(let k=0;k<3;k++)beardShadow[i*4+k]*=1-amount;
       beardShadowVertices++;beardMaxShadow=Math.max(beardMaxShadow,amount);
@@ -340,6 +390,6 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
     return max;
   };
   const report:HqGroomReport={style,hairVertices:hair.positions.length/3,hairTriangles:hair.indices.length/3,hairLocks,scalpSamples:(latitude+1)*azimuth,scalpHits,browVertices:brows.positions.length/3,browStrands,browAnchors,hairColor:rgb,browColor,lashStrands,lashVertices:lashes.positions.length/3,lashBlinkTravel:travel(lashes,lashes.blink),
-    beardStrands,beardVertices:beard.positions.length/3,beardJawTravel:travel(beard,beard.open),beardRegions,beardProtectedVertices,beardMaxDiameter,beardShadowVertices,beardMaxShadow};
+    beardStrands,beardVertices:beard.positions.length/3,beardJawTravel:travel(beard,beard.open),beardRegions,beardProtectedVertices,beardMaxDiameter,beardShadowVertices,beardMaxShadow,portraitGroom:{longLocks,faceIntrusions,hairLowestY,hairHighestY,beardMeanLength:beardLengthSum/Math.max(1,beardStrands),beardMaxLength,browMeanLength:browLengthSum/Math.max(1,browStrands)}};
   return {hair,brows,lashes,beard,beardShadow,report};
 }

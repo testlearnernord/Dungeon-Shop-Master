@@ -169,6 +169,12 @@ try{
       nasal.tipProjection<.002||nasal.bridgeProjection<.002||nasal.minAreaRatio<.35||nasal.minNormalDot<.45||
       nasal.protectedDisplacement>1e-10||nasal.lateralDisplacement>1e-10:
       nasal.strength!==0||nasal.tipProjection!==0||nasal.bridgeProjection!==0))throw Error("H042 nasal projection or protected-region gate failed "+raw);
+    const nc=identity.nasalContour;
+    if(!nc||(portrait===41?nc.strength<=0||nc.tipSamples<20||nc.bridgeSamples<15||nc.wingSamples<70||
+      nc.tipSetback<.0012||nc.wingInset<.0004||nc.relativeDorsumGain<.001||nc.bridgeSetback>.0005||
+      nc.finalTipProjection<.0004||nc.finalBridgeProjection<.002||nc.minAreaRatio<.35||nc.minNormalDot<.45||
+      nc.protectedDisplacement>1e-10||nc.verticalDisplacement>1e-10:
+      nc.strength!==0||nc.tipSetback!==0||nc.wingInset!==0))throw Error("H042 nasal contour gate failed "+raw);
     const snapshot=async()=>JSON.parse(await lab.getAttribute("data-anatomical-snapshot"));
     const check=async()=>{
       const s=await snapshot();
@@ -217,7 +223,14 @@ try{
       sagittal.minAreaRatio<.15||sagittal.minNormalDot<.15||!(sagittal.strength>0&&sagittal.headVertices>0&&sagittal.maxDisplacement>1e-5))
       throw Error("No safe sagittal neck finishing improvement "+JSON.stringify(sagittal));
     const groom=report.groom;
-    if(!groom||groom.style!==(portrait===26?"auburn-side-wave":portrait===41?"short-blond-sweep":"short-dark-curls")||
+    if(portrait===41){
+      const pg=groom?.portraitGroom;
+      if(!pg||pg.longLocks<35||pg.faceIntrusions!==0||pg.hairLowestY>=7.7||pg.hairHighestY<=9.7||
+        groom.hairLocks<55||groom.browStrands<115||groom.beardRegions.chin<240||groom.beardRegions.cheek>260||
+        groom.beardRegions.mustache<30||pg.beardMeanLength<.038||pg.beardMaxLength>=.09)
+        throw Error("H042 portrait-specific groom geometry failed "+JSON.stringify(groom));
+    }
+    if(!groom||groom.style!==(portrait===26?"auburn-side-wave":portrait===41?"parted-golden-waves":"short-dark-curls")||
       groom.hairLocks<(portrait===29?100:40)||groom.hairVertices<2000||groom.hairVertices>22000||
       groom.hairTriangles>40000||groom.scalpHits<groom.scalpSamples*.8||
       groom.browStrands<60||groom.browAnchors!==groom.browVertices||groom.browVertices>1500)
