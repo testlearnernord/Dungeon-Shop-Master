@@ -246,12 +246,15 @@ try{
     await groomToggle.check();if((await check()).groomModules!==2)throw Error("Groom toggle failed restoration");
     await details.check();const restoredDetails=await check();
     if(restoredDetails.detailModules!==expectedDetails||Math.abs(restoredDetails.beardShadowDelta-initialDetails.beardShadowDelta)>1e-6)throw Error("Facial details restoration failed");
+    await lab.locator("#appearance-action").selectOption("hero.idle");
     await lab.locator("#anatomical-gaze").selectOption("auto");
     await lab.locator("#anatomical-auto-blink").check();
+    await page.waitForFunction(({portrait})=>{const raw=document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-snapshot");if(!raw)return false;const s=JSON.parse(raw);return s.restingBlinkFloor===(portrait===41?.24:0)&&s.restingGazeYOffset===(portrait===41?-.055:0);},{portrait});
     const resting=await check();
     if(portrait===41?(resting.restingBlinkFloor!==.24||resting.restingGazeYOffset!==-.055||resting.influences[0]<.24):(resting.restingBlinkFloor!==0||resting.restingGazeYOffset!==0))throw Error("Invalid portrait resting expression "+JSON.stringify(resting));
     await captureVisible(join(faceEvidence,evidenceName+"-anatomical-resting.png"));
     await lab.locator("#anatomical-auto-blink").uncheck();
+    await page.waitForFunction(()=>{const raw=document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-snapshot");if(!raw)return false;const s=JSON.parse(raw);return s.restingBlinkFloor===0&&s.restingGazeYOffset===0;});
     const neutral=await check();
     if(neutral.restingBlinkFloor!==0||neutral.restingGazeYOffset!==0)throw Error("Resting expression did not release for manual controls");
     await captureVisible(join(faceEvidence,evidenceName+"-anatomical-neutral.png"));
