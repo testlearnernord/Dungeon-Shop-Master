@@ -651,7 +651,12 @@ test("H042 is an independent male shape and complexion on the same anatomical so
   // A different complexion alone is not allowed to select a different shape.
   assert.deepEqual(hqAnatomicalIdentity({...original,skin:contrast.skin},fitted).positions,first.positions);
   assert.deepEqual(hqAnatomicalIdentity({...contrast,skin:original.skin},fitted).positions,third.positions);
-  const groom=checkExpressions(contrast,third),baseline=buildHqAnatomicalGroom(original,first);
+  const targets=buildHqFacialExpressions(contrast,third);
+  assert.deepEqual(targets.map(e=>e.name),HQ_EMOTIONS);
+  assert(targets.every(e=>e.report.minAreaRatio>=.35&&e.report.minNormalDot>=.45&&e.report.browOffset>.00005));
+  const groom=buildHqAnatomicalGroom(contrast,third,targets.map(e=>e.positions)),baseline=buildHqAnatomicalGroom(original,first);
+  assert(groom.brows.emotions.every(p=>p.length===groom.brows.positions.length&&p.every(Number.isFinite)));
+  assert(groom.beard.emotions.every(p=>p.length===groom.beard.positions.length&&p.every(Number.isFinite)));
   const g=groom.report,old=baseline.report,pg=g.portraitGroom;
   assert.equal(g.style,"long-golden-waves");
   assert.equal(old.style,"short-dark-curls");
