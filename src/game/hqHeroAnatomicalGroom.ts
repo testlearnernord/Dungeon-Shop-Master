@@ -408,7 +408,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
     const desired:V3=[sign*.72975,6.4292,.50185];
     let id=0,best=Infinity;for(let i=0;i<p.length/3;i++){const q=at(p,i),d=Math.hypot(...sub(q,desired));if(d<best){best=d;id=i;}}
     const anchor=at(p,id);earringAnchorGap=Math.max(earringAnchorGap,best);
-    const radius=.106,minor=.015,center:V3=[anchor[0]+sign*.035,anchor[1]-radius,anchor[2]+.025];
+    const radius=.106,minor=.015,center:V3=[anchor[0]+sign*.010,anchor[1]-radius,anchor[2]+.008];
     grid(jewelry,28,8,(row,col)=>{
       const a=row/28*2*Math.PI,b=col/8*2*Math.PI,r=radius+minor*Math.cos(b);
       const q:V3=[center[0]+.72*r*Math.sin(a),center[1]+r*Math.cos(a),center[2]+.32*r*Math.sin(a)*sign+minor*Math.sin(b)];
