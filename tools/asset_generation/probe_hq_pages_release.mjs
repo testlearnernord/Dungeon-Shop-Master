@@ -162,6 +162,7 @@ try{
     if(await lab.getAttribute("data-anatomical-state")!=="ready")throw Error("Anatomical pilot failed: "+raw);
     const report=JSON.parse(raw);
     const identity=report.identity,complexion=report.complexion;
+    if(report.expressions?.length!==7||report.expressions.some(e=>e.minAreaRatio<.35||e.minNormalDot<.45||e.browOffset<.00006||!Number.isFinite(e.maxDisplacement)))throw Error("Unsafe or missing facial expressions "+JSON.stringify(report.expressions));
     if(!identity||!complexion||complexion.detailSize!==64||complexion.pigmentRange<.025||complexion.seamColorGap>1e-7||complexion.seamUvGap>1e-7||
       (portrait===41?identity.basePortrait!==29||identity.strength<=0||identity.maxDisplacement<.0055||identity.minAreaRatio<.35||identity.minNormalDot<.45||!identity.regions||identity.regions.mouthSetback<.005||identity.regions.lipCompression<.00035||identity.regions.jawInset<.0015||identity.regions.noseInset<.0006||identity.regions.collarDisplacement>1e-10||identity.regions.mouthSamples<100||identity.regions.lipSamples<100||identity.regions.jawSamples<20||identity.regions.noseSamples<50:portrait===37?identity.basePortrait!==26||identity.strength<=0||identity.maxDisplacement<.0025||identity.minAreaRatio<.35||identity.minNormalDot<.45:identity.strength!==0||identity.maxDisplacement!==0))throw Error("Invalid independent geometry or shared complexion "+raw);
     const fc=identity.femaleContrast;
@@ -177,12 +178,12 @@ try{
     const snapshot=async()=>JSON.parse(await lab.getAttribute("data-anatomical-snapshot"));
     const check=async()=>{
       const s=await snapshot();
-      if(!s||s.modules!==6+s.groomModules+s.detailModules||!s.detailSkinBound||!s.groomSkinBound||s.browMorphTargets!==3||!s.skinShared||!Number.isFinite(s.headDistance)||s.headDistance>.65||
+      if(!s||s.modules!==6+s.groomModules+s.detailModules||!s.detailSkinBound||!s.groomSkinBound||s.browMorphTargets!==10||!s.skinShared||!Number.isFinite(s.headDistance)||s.headDistance>.65||
         s.eyeDistances.length!==2||s.eyeDistances.some(n=>!Number.isFinite(n)||n>.65)||
         s.bodyTriangles!==original-report.removedTriangles||!Number.isFinite(s.posedSeamGap)||s.posedSeamGap>.00002)throw Error("Invalid anatomical attachment or animated seam "+JSON.stringify(s));
       return s;
     };
-    if(report.headVertices<3000||report.headTriangles<6000||report.eyeMeshes!==2||report.morphTargets!==3||
+    if(report.headVertices<3000||report.headTriangles<6000||report.eyeMeshes!==2||report.morphTargets!==10||
       report.originalTriangles!==original||report.removedTriangles<=0||report.seamVertices<8||report.bridgeTriangles<=report.seamVertices||
       report.oralMeshes!==3||report.jawTravel<=.001||report.outwardScalpNormal<.35||
       report.oralMaskVertices!==(body==="female"?49:81)||report.frame.collarAnchorError>1e-7||
@@ -281,6 +282,22 @@ try{
     await captureVisible(join(faceEvidence,evidenceName+"-anatomical-expression.png"));
     await setRange("anatomical-open",1);await check();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-open-full.png"));
     await setRange("anatomical-open",0);await setRange("anatomical-smile",0);
+    const emotionSelect=lab.locator("#anatomical-emotion"),emotionEvidence=[];
+    await lab.locator("#anatomical-gaze").selectOption("center");
+    for(const name of ["happy","sad","angry","surprised","fear","pain","disgust"]){
+      await emotionSelect.selectOption(name);
+      await page.waitForFunction(n=>{const raw=document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-snapshot");if(!raw)return false;const s=JSON.parse(raw);return s.emotion.name===n&&s.emotion.weight>.99&&s.emotionInfluence>.99;},name,{timeout:15000});
+      const s=await check();
+      if(s.morphDisplacement<.00015||s.browMorphDisplacement<.000035||s.influences.slice(3).filter(v=>v>1e-6).length!==1)throw Error("Emotion did not move actual face/brows "+name+" "+JSON.stringify(s));
+      if((name==="surprised"||name==="fear")&&s.jawDisplacement<.0005)throw Error("Emotion jaw not synchronized "+name);
+      emotionEvidence.push({name,snapshot:s});
+      await captureVisible(join(faceEvidence,evidenceName+"-emotion-"+name+".png"));
+    }
+    await setRange("anatomical-emotion-intensity",.5);
+    await page.waitForFunction(()=>{const s=JSON.parse(document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-snapshot")||"null");return s&&Math.abs(s.emotion.weight-.5)<.001;},{},{timeout:15000});
+    await lab.locator("#anatomical-emotion-reset").click();
+    await page.waitForFunction(()=>{const s=JSON.parse(document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-snapshot")||"null");return s&&s.emotion.name==="neutral"&&s.emotion.weight===0&&s.influences.every(v=>v===0);},{},{timeout:15000});
+    const reset=await check();if(reset.morphDisplacement>1e-6)throw Error("Neutral expression did not restore original anatomy "+JSON.stringify(reset));
     await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-side.png"));
     await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-back.png"));
     await lab.locator("[data-view=oblique]").click();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-oblique.png"));
@@ -312,7 +329,7 @@ try{
     await lab.locator("#anatomical-original").click();
     if(await lab.getAttribute("data-anatomical-state")!=="original"||Number(await lab.getAttribute("data-source-triangles"))!==original||
       await lab.getAttribute("data-anatomical-snapshot")!=="null")throw Error("Original head restoration failed");
-    anatomicalReports.push({body,portrait,...report,neutral,closedEyes,expression,left,right,up,down,inspect,inspectRight});
+    anatomicalReports.push({body,portrait,...report,neutral,closedEyes,expression,emotionEvidence,left,right,up,down,inspect,inspectRight});
   }
   const originalMale=anatomicalReports.find(r=>r.portrait===29),contrastMale=anatomicalReports.find(r=>r.portrait===41);
   if(!originalMale||!contrastMale||originalMale.headVertices!==contrastMale.headVertices||
