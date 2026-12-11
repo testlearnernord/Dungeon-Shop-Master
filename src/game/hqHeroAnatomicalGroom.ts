@@ -3,7 +3,7 @@ import type {HqAnatomicalAsset,fitHqAnatomicalHead} from "./hqHeroAnatomicalHead
 type V3=[number,number,number];
 type Fit=ReturnType<typeof fitHqAnatomicalHead>;
 type Surface={positions:number[];indices:number[];colors:number[]};
-type Brows=Surface&{blink:number[];smile:number[];open:number[]};
+type Brows=Surface&{blink:number[];smile:number[];open:number[];emotions:number[][]};
 type Hit={ids:V3;weights:V3;position:V3};
 export interface HqGroomReport {
   readonly style:"auburn-side-wave"|"asymmetric-dark-sidecut"|"short-dark-curls"|"long-golden-waves";
@@ -78,7 +78,7 @@ function grid(out:Surface,rows:number,cols:number,vertex:(r:number,c:number)=>vo
  * radial hair cap: many overlapping sculpted locks sit on a thin root layer;
  * the curls are tapered curved tubes, not spheres or painted circles.
  * All fitting happens against the actual anatomical source triangles. */
-export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
+export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit,emotionTargets:readonly number[][]=[]){
   const female=asset.body==="female",coiled=asset.portrait===37,contrast=asset.portrait===41,style=coiled?"asymmetric-dark-sidecut":female?"auburn-side-wave":contrast?"long-golden-waves":"short-dark-curls";
   const rgb:V3=coiled?[39,25,23]:female?[143,57,25]:contrast?[190,145,82]:[36,25,22],browColor:V3=coiled?[34,23,20]:female?[99,44,25]:contrast?[105,70,37]:[35,23,19];
   const p=asset.positions,eyeY=(asset.eyes[0].center[1]+asset.eyes[1].center[1])/2;
@@ -103,7 +103,8 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
     }
     return hit;
   };
-  const hair=empty(),brows:Brows={...empty(),blink:[],smile:[],open:[]};
+  const emotionalArrays=()=>emotionTargets.map(()=>[] as number[]);
+  const hair=empty(),brows:Brows={...empty(),blink:[],smile:[],open:[],emotions:emotionalArrays()};
   const azimuth=64,latitude=30,maxPhi=2.65;
   const direction=(theta:number,phi:number):V3=>unit([radii[0]*Math.sin(phi)*Math.sin(theta),radii[1]*Math.cos(phi),radii[2]*Math.sin(phi)*Math.cos(theta)]);
   let scalpHits=0;
@@ -285,6 +286,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
       q[2]+=offset*fit.frame.scale[2];return q;
     };
     brows.positions.push(...sample(fit.positions));brows.blink.push(...sample(fit.blink));brows.smile.push(...sample(fit.smile));brows.open.push(...sample(fit.open));
+    for(let i=0;i<emotionTargets.length;i++)brows.emotions[i].push(...sample(emotionTargets[i]));
     color(brows,browColor,shade);browAnchors++;
   };
   for(const eye of asset.eyes){
@@ -315,7 +317,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
   }
   // Preserve the approved hair/brow geometry. Add separate private facial
   // detail meshes with the same fitted head anchors and expression targets.
-  const lashes:Brows={...empty(),blink:[],smile:[],open:[]},beard:Brows={...empty(),blink:[],smile:[],open:[]};
+  const lashes:Brows={...empty(),blink:[],smile:[],open:[],emotions:emotionalArrays()},beard:Brows={...empty(),blink:[],smile:[],open:[],emotions:emotionalArrays()};
   const lashColor:V3=coiled?[32,22,20]:female?[61,37,29]:contrast?[104,74,43]:[38,26,22],beardColor:V3=contrast?[128,88,49]:[45,32,27];
   const sampleAnchor=(array:number[],hit:Hit):V3=>{
     const q:V3=[0,0,0];
@@ -326,8 +328,8 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
   // follows the same barycentric root displacement, so it cannot lag the
   // upper lid, detach from the chin or shrink with an interpolated morph.
   const stroke=(out:Brows,hit:Hit,normal:V3,direction:V3,length:number,width:number,lift:number,rgb:V3,seed:number)=>{
-    const anchor=[fit.positions,fit.blink,fit.smile,fit.open].map(a=>sampleAnchor(a,hit));
-    const arrays=[out.positions,out.blink,out.smile,out.open];
+    const anchor=[fit.positions,fit.blink,fit.smile,fit.open,...emotionTargets].map(a=>sampleAnchor(a,hit));
+    const arrays=[out.positions,out.blink,out.smile,out.open,...out.emotions];
     const tangent=unit(direction),across=unit(cross(normal,tangent));
     const axis=Math.hypot(...across)>.5?across:[1,0,0] as V3;
     const scaled=(q:V3):V3=>[q[0]*fit.frame.scale[0],q[1]*fit.frame.scale[1],q[2]*fit.frame.scale[2]];
@@ -336,7 +338,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
       grid(out,3,1,(row,col)=>{
         const t=row/3,w=width*(.12+.88*(1-t));
         const offset=scaled(add(add(mul(tangent,length*t),mul(normal,.006+lift*t*t)),mul(side,w*(col-.5))));
-        for(let k=0;k<4;k++)arrays[k].push(...add(anchor[k],offset));
+        for(let k=0;k<arrays.length;k++)arrays[k].push(...add(anchor[k],offset));
         color(out,rgb,(.80+.20*noise(seed))*(.84+.16*t));
       });
     }
@@ -400,11 +402,11 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
       }
       const points=offsets.map(q=>add(hit.position,q));
       if(points.some(q=>hqBeardProtected(q[0],q[1]-eyeY,q[2])||(region==="mustache"&&(q[1]-eyeY<-.608||q[1]-eyeY>=noseFloor(Math.abs(q[0]))||Math.abs(q[0])>.285))))continue;
-      const anchors=[fit.positions,fit.blink,fit.smile,fit.open].map(a=>sampleAnchor(a,hit));
-      const arrays=[beard.positions,beard.blink,beard.smile,beard.open],base=beard.positions.length/3;
+      const anchors=[fit.positions,fit.blink,fit.smile,fit.open,...emotionTargets].map(a=>sampleAnchor(a,hit));
+      const arrays=[beard.positions,beard.blink,beard.smile,beard.open,...beard.emotions],base=beard.positions.length/3;
       for(let j=0;j<offsets.length;j++){
         const offset=scaled(offsets[j]);
-        for(let k=0;k<4;k++)arrays[k].push(...add(anchors[k],offset));
+        for(let k=0;k<arrays.length;k++)arrays[k].push(...add(anchors[k],offset));
         // Muted natural brown-black rather than opaque black splinters.
         color(beard,region==="mustache"?mustacheColor:beardColor,(.86+.30*noise(seed+15))*(.84+.16*Math.floor(j/4)/3));
         if(hqBeardProtected(points[j][0],points[j][1]-eyeY,points[j][2]))beardProtectedVertices++;
