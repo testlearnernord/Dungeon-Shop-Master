@@ -1,4 +1,5 @@
 import {SeededRandom} from "../../src/game/random.ts";
+import {buildHqFacialExpressions,HQ_EMOTIONS,HQ_EMOTION_ACTIONS,HQ_EXPRESSION_ACTIONS,stepHqEmotion,type HqEmotionState} from "../../src/game/hqHeroFacialExpressions.ts";
 import {buildHqAnatomicalGroom,hqBeardProtected,hqShortBeardZone,hqGoldenBeardZone} from "../../src/game/hqHeroAnatomicalGroom.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -400,7 +401,27 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
       for(const m of [sagittal.positions,sagittal.blink,sagittal.smile,sagittal.open])assert.deepEqual(m.slice(pair.head*3,pair.head*3+3),p);
     }
     assert.deepEqual(positions,original);
-    const groom=buildHqAnatomicalGroom(asset,sagittal);
+    const checkExpressions=(a:typeof asset,f:typeof sagittal)=>{
+      const original=f.positions.slice(),targets=buildHqFacialExpressions(a,f);
+      assert.deepEqual(targets.map(e=>e.name),HQ_EMOTIONS);
+      assert.deepEqual(f.positions,original);
+      for(const e of targets){
+        assert(e.positions.length===original.length&&e.positions.every(Number.isFinite));
+        assert(e.report.minAreaRatio>=.35&&e.report.minNormalDot>=.45&&e.report.browOffset>.00005);
+        for(const pair of f.seamPairs)assert.deepEqual(e.positions.slice(pair.head*3,pair.head*3+3),original.slice(pair.head*3,pair.head*3+3));
+      }
+      const g=buildHqAnatomicalGroom(a,f,targets.map(e=>e.positions));
+      for(const surface of [g.brows,g.lashes,g.beard]){
+        assert.equal(surface.emotions.length,HQ_EMOTIONS.length);
+        for(const p of surface.emotions)assert(p.length===surface.positions.length&&p.every(Number.isFinite));
+      }
+      for(const name of ["sad","angry","surprised"]){
+        const i=HQ_EMOTIONS.findIndex(n=>n===name);
+        assert(g.brows.emotions[i].some((v,j)=>Math.abs(v-g.brows.positions[j])>.00004));
+      }
+      return g;
+    };
+    const groom=checkExpressions(asset,sagittal);
     if(portrait===26){
       assert(isHqAnatomicalPilot(37,"female"));
       assert(!isHqAnatomicalPilot(37,"male"));
@@ -423,7 +444,7 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
       assert.equal(f.protectedDisplacement,0);
       for(const pair of sagittal.seamPairs)for(const m of [fourth.positions,fourth.blink,fourth.smile,fourth.open])
         assert.deepEqual(m.slice(pair.head*3,pair.head*3+3),bodySagittal.positions.slice(pair.body*3,pair.body*3+3));
-      const fourthGroom=buildHqAnatomicalGroom(alternate,fourth),g=fourthGroom.report;
+      const fourthGroom=checkExpressions(alternate,fourth),g=fourthGroom.report;
       assert.equal(g.style,"asymmetric-dark-sidecut");
       assert(g.hairLocks>=70&&g.hairVertices<22000&&g.hairTriangles<40000);
       assert(g.portraitGroom.hairHighestY>8.2&&g.portraitGroom.faceIntrusions===0);
@@ -630,7 +651,7 @@ test("H042 is an independent male shape and complexion on the same anatomical so
   // A different complexion alone is not allowed to select a different shape.
   assert.deepEqual(hqAnatomicalIdentity({...original,skin:contrast.skin},fitted).positions,first.positions);
   assert.deepEqual(hqAnatomicalIdentity({...contrast,skin:original.skin},fitted).positions,third.positions);
-  const groom=buildHqAnatomicalGroom(contrast,third),baseline=buildHqAnatomicalGroom(original,first);
+  const groom=checkExpressions(contrast,third),baseline=buildHqAnatomicalGroom(original,first);
   const g=groom.report,old=baseline.report,pg=g.portraitGroom;
   assert.equal(g.style,"long-golden-waves");
   assert.equal(old.style,"short-dark-curls");
@@ -707,4 +728,20 @@ test("female collar shading welds duplicate normals without moving geometry and 
   assert.deepEqual(body.positions,positions);assert.deepEqual(body.normals,normals);
   assert.equal(result.report.maxSeamGap,0);
   assert(result.bodyNormals.every(Number.isFinite)&&result.headNormals.every(Number.isFinite));
+});
+
+test("facial emotion recipes and interrupted transitions remain bounded",()=>{
+  assert.equal(HQ_EXPRESSION_ACTIONS.length,12);
+  for(const name of HQ_EMOTIONS)assert(HQ_EMOTION_ACTIONS[name].length===12&&HQ_EMOTION_ACTIONS[name].every(v=>v>=0&&v<=1));
+  assert(new Set(HQ_EMOTIONS.map(n=>JSON.stringify(HQ_EMOTION_ACTIONS[n]))).size===HQ_EMOTIONS.length);
+  let state:HqEmotionState={name:"neutral",weight:0};
+  for(let i=0;i<30;i++)state=stepHqEmotion(state,"angry",1,.016);
+  assert.deepEqual(state,{name:"angry",weight:1});
+  state=stepHqEmotion(state,"fear",.7,.016);
+  assert.equal(state.name,"angry");assert(state.weight<1&&state.weight>0);
+  for(let i=0;i<60;i++)state=stepHqEmotion(state,"fear",.7,.016);
+  assert.deepEqual(state,{name:"fear",weight:.7});
+  for(let i=0;i<30;i++)state=stepHqEmotion(state,"neutral",1,.016);
+  assert.deepEqual(state,{name:"neutral",weight:0});
+  assert.equal(stepHqEmotion(state,"sad",NaN,.1).weight,0);
 });
