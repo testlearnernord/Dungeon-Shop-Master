@@ -401,6 +401,42 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
     }
     assert.deepEqual(positions,original);
     const groom=buildHqAnatomicalGroom(asset,sagittal);
+    if(portrait===26){
+      assert(isHqAnatomicalPilot(37,"female"));
+      assert(!isHqAnatomicalPilot(37,"male"));
+      assert.equal(hqAnatomicalSourcePortrait(37),26);
+      const alternate=hqContrastAnatomicalAsset(asset,37),baseIdentity=hqAnatomicalIdentity(asset,sagittal);
+      const fourth=hqAnatomicalIdentity(alternate,sagittal);
+      assert.equal(alternate.positions,asset.positions);
+      assert.notDeepEqual(alternate.skin,asset.skin);
+      assert.notDeepEqual(alternate.iris,asset.iris);
+      assert.equal(baseIdentity.positions,sagittal.positions);
+      assert.notDeepEqual(fourth.positions,baseIdentity.positions);
+      assert.notDeepEqual(fourth.open,baseIdentity.open);
+      assert.deepEqual(fourth.indices,baseIdentity.indices);
+      assert.deepEqual(fourth.eyes,baseIdentity.eyes);
+      assert.deepEqual(hqAnatomicalIdentity({...alternate,skin:asset.skin},sagittal).positions,fourth.positions);
+      assert.equal(fourth.identity.basePortrait,26);
+      assert(fourth.identity.maxDisplacement>=.0025&&fourth.identity.minAreaRatio>=.35&&fourth.identity.minNormalDot>=.45);
+      const f=fourth.identity.femaleContrast;
+      assert(f.strength>0&&f.cheekProjection>=.0008&&f.lipProjection>=.001&&f.jawExpansion>=.0008);
+      assert.equal(f.protectedDisplacement,0);
+      for(const pair of sagittal.seamPairs)for(const m of [fourth.positions,fourth.blink,fourth.smile,fourth.open])
+        assert.deepEqual(m.slice(pair.head*3,pair.head*3+3),bodySagittal.positions.slice(pair.body*3,pair.body*3+3));
+      const fourthGroom=buildHqAnatomicalGroom(alternate,fourth),g=fourthGroom.report;
+      assert.equal(g.style,"full-dark-coils");
+      assert(g.hairLocks>=150&&g.hairVertices<22000&&g.hairTriangles<40000);
+      assert(g.portraitGroom.hairHighestY>8.2&&g.portraitGroom.faceIntrusions===0);
+      assert(g.browStrands>=95&&g.browAnchors===g.browVertices&&g.lashStrands===60);
+      assert.equal(g.beardStrands,0);
+      for(const m of [fourthGroom.hair,fourthGroom.brows,fourthGroom.lashes]){
+        assert(m.positions.every(Number.isFinite));
+        assert(m.indices.every(i=>i>=0&&i<m.positions.length/3));
+        assert.equal(m.colors.length,m.positions.length/3*4);
+      }
+      const fourthOral=fitHqOralParts(alternate,{...oral,portrait:37},fourth);
+      assert(fourthOral.parts.length===3&&fourthOral.jawTravel>.001);
+    }
     assert(groom.report.hairLocks>=(portrait===26?40:100));
     assert(groom.report.hairVertices>=2000&&groom.report.hairVertices<=22000);
     assert(groom.report.browStrands>=60&&groom.report.browAnchors===groom.report.browVertices);
