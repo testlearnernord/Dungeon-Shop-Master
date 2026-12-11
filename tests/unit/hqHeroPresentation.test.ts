@@ -1,5 +1,5 @@
 import {SeededRandom} from "../../src/game/random.ts";
-import {buildHqFacialExpressions,HQ_EMOTIONS,HQ_EMOTION_ACTIONS,HQ_EXPRESSION_ACTIONS,stepHqEmotion,type HqEmotionState} from "../../src/game/hqHeroFacialExpressions.ts";
+import {buildHqFacialExpressions,buildHqBilateralActions,resolveHqActionMix,measureHqFacialClearance,HQ_BILATERAL_ACTIONS,HQ_FACE_TARGET_COUNT,HQ_EMOTIONS,HQ_EMOTION_ACTIONS,HQ_EXPRESSION_ACTIONS,stepHqEmotion,type HqEmotionState} from "../../src/game/hqHeroFacialExpressions.ts";
 import {buildHqAnatomicalGroom,hqBeardProtected,hqShortBeardZone,hqGoldenBeardZone} from "../../src/game/hqHeroAnatomicalGroom.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -410,9 +410,28 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
         assert(e.report.minAreaRatio>=.35&&e.report.minNormalDot>=.45&&e.report.browOffset>.00005);
         for(const pair of f.seamPairs)assert.deepEqual(e.positions.slice(pair.head*3,pair.head*3+3),original.slice(pair.head*3,pair.head*3+3));
       }
-      const g=buildHqAnatomicalGroom(a,f,targets.map(e=>e.positions));
+      for(const e of targets){
+        assert(e.report.blinkStrength>0&&e.report.blinkArea>=.35&&e.report.blinkNormal>=.45);
+        assert(e.blinkPositions.every(Number.isFinite));
+        for(const pair of f.seamPairs)assert.deepEqual(e.blinkPositions.slice(pair.head*3,pair.head*3+3),original.slice(pair.head*3,pair.head*3+3));
+      }
+      const actions=buildHqBilateralActions(a,f);
+      assert.equal(actions.length,20);
+      for(const channel of actions){
+        assert(channel.report.minAreaRatio>=.35&&channel.report.minNormalDot>=.45&&channel.report.maxDisplacement>=.00002);
+        for(let i=0;i<a.positions.length;i+=3)if(a.positions[i]*channel.side<=0)assert.deepEqual(channel.positions.slice(i,i+3),original.slice(i,i+3));
+        for(const pair of f.seamPairs)assert.deepEqual(channel.positions.slice(pair.head*3,pair.head*3+3),original.slice(pair.head*3,pair.head*3+3));
+      }
+      const request=actions.map((_,i)=>i===0?1:i===3?.65:0),mix=resolveHqActionMix(f,actions,request,0,0);
+      assert(mix.weights[0]>0&&mix.weights[3]>0&&mix.weights.filter(v=>v>0).length===2&&mix.minAreaRatio>=.35&&mix.minNormalDot>=.45);
+      const crowded=resolveHqActionMix(f,actions,actions.map(()=>1),0,0);
+      assert(crowded.weights.filter(v=>v>0).length<=4&&crowded.limited>=16);
+      const clearance=measureHqFacialClearance(f,original);
+      assert(clearance.lids.every(e=>e.samples===11&&Number.isFinite(e.minRadius)));
+      assert(clearance.lipGaps.every(Number.isFinite));
+      const g=buildHqAnatomicalGroom(a,f,[...targets.map(e=>e.positions),...targets.map(e=>e.blinkPositions),...actions.map(e=>e.positions)]);
       for(const surface of [g.brows,g.lashes,g.beard]){
-        assert.equal(surface.emotions.length,HQ_EMOTIONS.length);
+        assert.equal(surface.emotions.length,HQ_FACE_TARGET_COUNT-3);
         for(const p of surface.emotions)assert(p.length===surface.positions.length&&p.every(Number.isFinite));
       }
       for(const name of ["sad","angry","surprised"]){
@@ -654,7 +673,10 @@ test("H042 is an independent male shape and complexion on the same anatomical so
   const targets=buildHqFacialExpressions(contrast,third);
   assert.deepEqual(targets.map(e=>e.name),HQ_EMOTIONS);
   assert(targets.every(e=>e.report.minAreaRatio>=.35&&e.report.minNormalDot>=.45&&e.report.browOffset>.00005));
-  const groom=buildHqAnatomicalGroom(contrast,third,targets.map(e=>e.positions)),baseline=buildHqAnatomicalGroom(original,first);
+  const actions=buildHqBilateralActions(contrast,third);
+  assert.equal(actions.length,HQ_BILATERAL_ACTIONS.length);
+  assert(targets.every(e=>e.report.blinkStrength>0&&e.report.blinkArea>=.35&&e.report.blinkNormal>=.45));
+  const groom=buildHqAnatomicalGroom(contrast,third,[...targets.map(e=>e.positions),...targets.map(e=>e.blinkPositions),...actions.map(e=>e.positions)]),baseline=buildHqAnatomicalGroom(original,first);
   assert(groom.brows.emotions.every(p=>p.length===groom.brows.positions.length&&p.every(Number.isFinite)));
   assert(groom.beard.emotions.every(p=>p.length===groom.beard.positions.length&&p.every(Number.isFinite)));
   const g=groom.report,old=baseline.report,pg=g.portraitGroom;
@@ -737,6 +759,7 @@ test("female collar shading welds duplicate normals without moving geometry and 
 
 test("facial emotion recipes and interrupted transitions remain bounded",()=>{
   assert.equal(HQ_EXPRESSION_ACTIONS.length,12);
+  assert.equal(HQ_BILATERAL_ACTIONS.length,20);assert.equal(HQ_FACE_TARGET_COUNT,37);
   for(const name of HQ_EMOTIONS)assert(HQ_EMOTION_ACTIONS[name].length===12&&HQ_EMOTION_ACTIONS[name].every(v=>v>=0&&v<=1));
   assert(new Set(HQ_EMOTIONS.map(n=>JSON.stringify(HQ_EMOTION_ACTIONS[n]))).size===HQ_EMOTIONS.length);
   let state:HqEmotionState={name:"neutral",weight:0};
