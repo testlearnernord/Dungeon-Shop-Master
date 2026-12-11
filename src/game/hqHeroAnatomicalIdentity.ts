@@ -96,7 +96,7 @@ function recoveryChanges(source:readonly number[],before:readonly number[],after
   return {wingInset:wingInset/Math.max(1,wingSamples),wingSamples,protectedDisplacement,verticalDisplacement};
 }
 /** H038's individual source-space sculpt, independent of complexion.
- * Rounder cheeks and jaw, controlled oral projection and a stronger chin.
+ * Leaner cheeks and jaw, preserved oral setback and a defined chin.
  * The female source collar ends at Y 5.64877; eyes and scalp stay fixed. */
 export function hqFemaleIdentityOffset(v:V3):V3{
   const [x,y,z]=v,ax=Math.abs(x),collar=smooth(5.65,5.83,y);
@@ -106,7 +106,7 @@ export function hqFemaleIdentityOffset(v:V3):V3{
   const nose=band(y,6.40,6.49,6.64,6.78)*(1-smooth(.10,.34,ax))*smooth(1.05,1.40,z);
   const chin=band(y,5.80,5.97,6.10,6.23)*(1-smooth(.15,.43,ax))*smooth(.8,1.25,z);
   const muzzle=band(y,6.08,6.24,6.39,6.59)*(1-smooth(.22,.65,ax))*smooth(.8,1.40,z);
-  return [collar*x*(.12*jaw+.10*cheek+.12*nose+.05*lip),collar*.15*(y-6.31)*lip,collar*(-.08*muzzle+.07*cheek+.04*chin-.025*nose)];
+  return [collar*x*(-.12*jaw-.085*cheek+.12*nose+.05*lip),collar*.15*(y-6.31)*lip,collar*(-.08*muzzle-.045*cheek+.04*chin-.025*nose)];
 }
 function femaleIdentityChanges(source:readonly number[],before:readonly number[],after:readonly number[]){
   let cheek=0,lip=0,jaw=0,chin=0,cheekSamples=0,lipSamples=0,jawSamples=0,chinSamples=0,protectedDisplacement=0;
@@ -160,7 +160,7 @@ export function hqAnatomicalIdentity<T extends Fit>(asset:HqAnatomicalAsset,fit:
       for(let i=0;i<positions.length;i+=3)maxDisplacement=Math.max(maxDisplacement,Math.hypot(positions[i]-fit.positions[i],positions[i+1]-fit.positions[i+1],positions[i+2]-fit.positions[i+2]));
       if(minAreaRatio<.35||minNormalDot<.45||maxDisplacement<.0025||femaleContrast.protectedDisplacement>1e-10||
         femaleContrast.cheekSamples<10||femaleContrast.lipSamples<20||femaleContrast.jawSamples<10||
-        femaleContrast.cheekProjection<.0008||femaleContrast.lipProjection>-.0015||femaleContrast.chinProjection<.0005||femaleContrast.chinSamples<10||femaleContrast.jawExpansion<.0008)continue;
+        femaleContrast.cheekProjection>-.0008||femaleContrast.lipProjection>-.0015||femaleContrast.chinProjection<.0005||femaleContrast.chinSamples<10||femaleContrast.jawExpansion>-.0008)continue;
       const mapSource=(p:V3):V3=>{const q=fit.mapSource(p),d=warp(p);return [q[0]+d[0],q[1]+d[1],q[2]+d[2]];};
       return {...fit,positions,blink,smile,open,mapSource,identity:{...neutral,strength,maxDisplacement,minAreaRatio,minNormalDot,femaleContrast:{...femaleContrast,strength}}};
     }

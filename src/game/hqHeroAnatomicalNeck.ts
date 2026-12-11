@@ -791,3 +791,81 @@ export function finishHqSagittalNeck(stitched:StitchedHead,body:HqNeckBody,kind:
   const sagittal:HqSagittalReport={before,after,method,strength,maxDisplacement,maxFrontShift,maxLateralShift,minAreaRatio,minNormalDot,bodyVertices,headVertices,trials};
   return {...fit,positions,blink,smile,open,maxBridgeEdge,sagittal};
 }
+
+/** Female Lab collar shading recovery. The retained Tripo body has split
+ * vertices and inconsistent local normals around the low-poly neckline.
+ * Accumulate incident face normals at coincident positions across both
+ * surfaces, then gently filter nearby, similarly oriented samples.
+ * No positions, topology, skin weights, UVs or expression deltas change. */
+export function smoothHqFemaleNeckNormals(body:HqNeckBody,headPositions:number[],headIndices:number[],headNormals:number[],seamPairs:readonly {head:number;body:number}[],center:readonly number[]){
+  type Group={p:V3;weight:number;sum:V3;ref:V3;members:{head:boolean;i:number}[];normal:V3};
+  const groups=new Map<string,Group>(),bodyMap=new Map<number,Group>(),headMap=new Map<number,Group>();
+  const factor=(p:V3)=>{
+    const y=p[1]-body.cut,r=Math.hypot(p[0]-center[0],p[2]-center[2]);
+    return smooth01((y+.095)/.036)*(1-smooth01((y-.016)/.018))*(1-smooth01((r-.078)/.065));
+  };
+  const collect=(positions:number[],indices:number[],normals:number[],head:boolean,map:Map<number,Group>)=>{
+    for(const i of new Set(indices)){
+      const p=point(positions,i),weight=factor(p);
+      if(weight<=0)continue;
+      const key=p.map(v=>Math.round(v*100000)).join(":");
+      let group=groups.get(key);
+      if(!group){group={p,weight,sum:[0,0,0],ref:[0,0,0],members:[],normal:[0,0,0]};groups.set(key,group);}
+      group.members.push({head,i});map.set(i,group);
+      const n=point(normals,i);for(let k=0;k<3;k++)group.ref[k]+=n[k];
+    }
+    for(let t=0;t<indices.length;t+=3){
+      const ids=[indices[t],indices[t+1],indices[t+2]];
+      if(!ids.some(i=>map.has(i)))continue;
+      const [a,b,c]=ids,raw=triangleNormal(positions,a,b,c);
+      if(Math.hypot(...raw)<1e-12)continue;
+      let n=unit(raw);const reference:V3=[0,0,0];
+      for(const i of ids){const q=point(normals,i);for(let k=0;k<3;k++)reference[k]+=q[k];}
+      if(dot3(n,reference)<0)n=n.map(v=>-v) as V3;
+      for(let k=0;k<3;k++){
+        const group=map.get(ids[k]);if(!group)continue;
+        const p=point(positions,ids[k]),q=point(positions,ids[(k+1)%3]),r=point(positions,ids[(k+2)%3]);
+        const u=unit(q.map((v,j)=>v-p[j]) as V3),v=unit(r.map((w,j)=>w-p[j]) as V3);
+        const angle=Math.acos(Math.max(-1,Math.min(1,dot3(u,v))));
+        for(let j=0;j<3;j++)group.sum[j]+=n[j]*angle;
+      }
+    }
+  };
+  collect(body.positions,body.indices,body.normals,false,bodyMap);
+  collect(headPositions,headIndices,headNormals,true,headMap);
+  const samples=[...groups.values()];
+  for(const g of samples)g.normal=unit(Math.hypot(...g.sum)>1e-8?g.sum:g.ref);
+  const filtered=samples.map(g=>{
+    const sum=g.normal.map(v=>v*2) as V3;
+    for(const q of samples){
+      if(q===g)continue;
+      const d=distance(g.p,q.p),alignment=dot3(g.normal,q.normal);
+      if(d>=.018||alignment<=.35)continue;
+      const w=(1-smooth01(d/.018))*smooth01((alignment-.35)/.65);
+      for(let k=0;k<3;k++)sum[k]+=q.normal[k]*w;
+    }
+    return unit(sum);
+  });
+  const bodyNormals=body.normals.slice(),outHead=headNormals.slice();
+  let bodyVertices=0,headVertices=0,weldedGroups=0,maxNormalChange=0,maxSeamGap=0;
+  for(let i=0;i<samples.length;i++){
+    const g=samples[i],target=filtered[i];
+    if(g.members.length>1)weldedGroups++;
+    if(Math.hypot(...target)<.9)continue;
+    for(const m of g.members){
+      const input=m.head?headNormals:body.normals,output=m.head?outHead:bodyNormals,old=point(input,m.i);
+      const next=unit(old.map((v,k)=>lerp(v,target[k],g.weight)) as V3);
+      if(Math.hypot(...next)<.9)continue;
+      const delta=distance(old,next);if(delta<=1e-8)continue;
+      output.splice(m.i*3,3,...next);
+      maxNormalChange=Math.max(maxNormalChange,delta);
+      if(m.head)headVertices++;else bodyVertices++;
+    }
+  }
+  for(const pair of seamPairs){
+    const n=point(bodyNormals,pair.body);
+    outHead.splice(pair.head*3,3,...n);
+    maxSeamGap=Math.max(maxSeamGap,distance(n,point(outHead,pair.head)));
+  }
+  return {bodyNormals,headNormals:outHead,report:{bodyVertices,headVertices,weldedGroups,maxNormalChange,maxSeamGap}};
+}
