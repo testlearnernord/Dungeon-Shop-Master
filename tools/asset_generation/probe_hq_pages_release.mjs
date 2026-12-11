@@ -162,6 +162,8 @@ try{
     if(await lab.getAttribute("data-anatomical-state")!=="ready")throw Error("Anatomical pilot failed: "+raw);
     const report=JSON.parse(raw);
     const identity=report.identity,complexion=report.complexion;
+    if(report.expressions?.length!==7||report.expressions.some(e=>e.minAreaRatio<.35||e.minNormalDot<.45||e.browOffset<.00006||!Number.isFinite(e.maxDisplacement)||!(e.blinkStrength>0)||e.blinkArea<.35||e.blinkNormal<.45))throw Error("Unsafe or missing facial expressions "+JSON.stringify(report.expressions));
+    if(report.bilateralActions?.length!==20||report.bilateralActions.some(e=>e.minAreaRatio<.35||e.minNormalDot<.45||e.maxDisplacement<.00002))throw Error("Unsafe or missing independent actions "+JSON.stringify(report.bilateralActions));
     if(!identity||!complexion||complexion.detailSize!==64||complexion.pigmentRange<.025||complexion.seamColorGap>1e-7||complexion.seamUvGap>1e-7||
       (portrait===41?identity.basePortrait!==29||identity.strength<=0||identity.maxDisplacement<.0055||identity.minAreaRatio<.35||identity.minNormalDot<.45||!identity.regions||identity.regions.mouthSetback<.005||identity.regions.lipCompression<.00035||identity.regions.jawInset<.0015||identity.regions.noseInset<.0006||identity.regions.collarDisplacement>1e-10||identity.regions.mouthSamples<100||identity.regions.lipSamples<100||identity.regions.jawSamples<20||identity.regions.noseSamples<50:portrait===37?identity.basePortrait!==26||identity.strength<=0||identity.maxDisplacement<.0025||identity.minAreaRatio<.35||identity.minNormalDot<.45:identity.strength!==0||identity.maxDisplacement!==0))throw Error("Invalid independent geometry or shared complexion "+raw);
     const fc=identity.femaleContrast;
@@ -177,12 +179,13 @@ try{
     const snapshot=async()=>JSON.parse(await lab.getAttribute("data-anatomical-snapshot"));
     const check=async()=>{
       const s=await snapshot();
-      if(!s||s.modules!==6+s.groomModules+s.detailModules||!s.detailSkinBound||!s.groomSkinBound||s.browMorphTargets!==3||!s.skinShared||!Number.isFinite(s.headDistance)||s.headDistance>.65||
+      if(!s||s.modules!==6+s.groomModules+s.detailModules||!s.detailSkinBound||!s.groomSkinBound||s.browMorphTargets!==37||!s.skinShared||!Number.isFinite(s.headDistance)||s.headDistance>.65||
         s.eyeDistances.length!==2||s.eyeDistances.some(n=>!Number.isFinite(n)||n>.65)||
         s.bodyTriangles!==original-report.removedTriangles||!Number.isFinite(s.posedSeamGap)||s.posedSeamGap>.00002)throw Error("Invalid anatomical attachment or animated seam "+JSON.stringify(s));
+      if(s.clearance?.lids?.length!==2||s.clearance.lids.some(e=>e.samples!==11||!Number.isFinite(e.minRadius))||s.clearance.lipGaps?.some(n=>!Number.isFinite(n)))throw Error("Missing eyelid/lip clearance diagnostics "+JSON.stringify(s.clearance));
       return s;
     };
-    if(report.headVertices<3000||report.headTriangles<6000||report.eyeMeshes!==2||report.morphTargets!==3||
+    if(report.headVertices<3000||report.headTriangles<6000||report.eyeMeshes!==2||report.morphTargets!==37||
       report.originalTriangles!==original||report.removedTriangles<=0||report.seamVertices<8||report.bridgeTriangles<=report.seamVertices||
       report.oralMeshes!==3||report.jawTravel<=.001||report.outwardScalpNormal<.35||
       report.oralMaskVertices!==(body==="female"?49:81)||report.frame.collarAnchorError>1e-7||
@@ -281,6 +284,42 @@ try{
     await captureVisible(join(faceEvidence,evidenceName+"-anatomical-expression.png"));
     await setRange("anatomical-open",1);await check();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-open-full.png"));
     await setRange("anatomical-open",0);await setRange("anatomical-smile",0);
+    const emotionSelect=lab.locator("#anatomical-emotion"),emotionEvidence=[];
+    await lab.locator("#anatomical-gaze").selectOption("center");
+    for(const name of ["happy","sad","angry","surprised","fear","pain","disgust"]){
+      await emotionSelect.selectOption(name);
+      await page.waitForFunction(n=>{const raw=document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-snapshot");if(!raw)return false;const s=JSON.parse(raw);return s.emotion.name===n&&s.emotion.weight>.99&&s.emotionInfluence>.99;},name,{timeout:15000});
+      const s=await check();
+      if(s.morphDisplacement<.00015||s.browMorphDisplacement<.000035||s.influences.slice(3).filter(v=>v>1e-6).length!==1)throw Error("Emotion did not move actual face/brows "+name+" "+JSON.stringify(s));
+      if((name==="surprised"||name==="fear")&&s.jawDisplacement<.0005)throw Error("Emotion jaw not synchronized "+name);
+      emotionEvidence.push({name,snapshot:s});
+      await captureVisible(join(faceEvidence,evidenceName+"-emotion-"+name+".png"));
+      if(name==="angry"||name==="surprised"){
+        await setRange("anatomical-blink",1);
+        const during=await check();
+        if(during.influences[0]<.99||during.emotionInfluence<.99||during.influences.slice(10,17).filter(v=>v>.99).length!==1)throw Error("Blink erased the active emotion "+JSON.stringify(during));
+        if(name==="surprised"&&Math.abs(during.jawDisplacement-s.jawDisplacement)>.00002)throw Error("Blink changed the expressive jaw "+JSON.stringify(during));
+        emotionEvidence.push({name:name+"-blink",snapshot:during});
+        await captureVisible(join(faceEvidence,evidenceName+"-emotion-"+name+"-blink.png"));
+        await setRange("anatomical-blink",0);
+      }
+    }
+    await setRange("anatomical-emotion-intensity",.5);
+    await page.waitForFunction(()=>{const s=JSON.parse(document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-snapshot")||"null");return s&&Math.abs(s.emotion.weight-.5)<.001;},{},{timeout:15000});
+    await lab.locator("#anatomical-emotion-reset").click();
+    await page.waitForFunction(()=>{const s=JSON.parse(document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-snapshot")||"null");return s&&s.emotion.name==="neutral"&&s.emotion.weight===0&&s.influences.every(v=>v===0);},{},{timeout:15000});
+    const reset=await check();if(reset.morphDisplacement>1e-6)throw Error("Neutral expression did not restore original anatomy "+JSON.stringify(reset));
+    await setRange("anatomical-custom-0",1);
+    const independentLeft=await check();
+    if(independentLeft.customMix.weights[0]<=0||independentLeft.customMix.weights[1]!==0||independentLeft.browMorphDisplacement<.000015)throw Error("Independent left brow failed "+JSON.stringify(independentLeft));
+    await setRange("anatomical-custom-0",0);await setRange("anatomical-custom-1",1);
+    const independentRight=await check();
+    if(independentRight.customMix.weights[1]<=0||independentRight.customMix.weights[0]!==0||independentRight.browMorphDisplacement<.000015)throw Error("Independent right brow failed "+JSON.stringify(independentRight));
+    await setRange("anatomical-custom-0",.7);
+    const independentCombined=await check();
+    if(independentCombined.customMix.weights.filter(v=>v>0).length!==2)throw Error("Bilateral combination failed "+JSON.stringify(independentCombined));
+    await captureVisible(join(faceEvidence,evidenceName+"-bilateral-brows.png"));
+    await lab.locator("#anatomical-emotion-reset").click();if((await check()).morphDisplacement>1e-6)throw Error("Custom reset did not restore neutral");
     await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-side.png"));
     await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-back.png"));
     await lab.locator("[data-view=oblique]").click();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-oblique.png"));
@@ -308,11 +347,42 @@ try{
     await gaze.selectOption("right");const inspectRight=await check();
     if(inspectRight.posedPupils.some((p,i)=>Math.hypot(...p.map((n,k)=>n-inspect.posedPupils[i][k]))<.0005))throw Error("Posed inspect gaze did not move");
     await captureVisible(join(faceEvidence,evidenceName+"-inspect-gaze.png"));
+    // Action-aware acting: sample a real conversation clip at its own
+    // duration, compare a speaker with a silent listener and aim at
+    // fixed simulated world points through the actual posed head.
+    await lab.locator("#appearance-action").selectOption("shop.conversation");
+    const acting=lab.locator("#anatomical-action-face"),speech=lab.locator("#anatomical-speech-role"),side=lab.locator("#anatomical-attention-side");
+    await acting.check();await speech.selectOption("speaker");
+    let speaking=null,speakingProgress=0;
+    for(const fraction of [.08,.17,.26,.35,.44,.53,.62,.71,.80,.89]){
+      await setRange("appearance-progress",fraction);
+      const s=await check();
+      if(s.attention.mode==="world"&&s.influences[2]>.18&&s.jawDisplacement>.00015){speaking=s;speakingProgress=fraction;break;}
+    }
+    if(!speaking)throw Error("Conversation action did not articulate toward a reachable partner");
+    await captureVisible(join(faceEvidence,evidenceName+"-conversation-speaker.png"));
+    await speech.selectOption("listener");
+    const listening=await check();
+    if(listening.influences[2]>1e-6||listening.jawDisplacement>1e-6||listening.attention.mode!=="world")throw Error("Listener unexpectedly speaking or missing gaze "+JSON.stringify(listening));
+    await captureVisible(join(faceEvidence,evidenceName+"-conversation-listener.png"));
+    await side.selectOption("-1");const partnerLeft=await check();
+    await side.selectOption("1");const partnerRight=await check();
+    if(partnerLeft.attention.mode!=="world"||partnerRight.attention.mode!=="world"||
+       Math.hypot(...partnerRight.attention.localTarget.map((v,i)=>v-partnerLeft.attention.localTarget[i]))<.01||
+       partnerRight.posedPupils.every((p,i)=>Math.hypot(...p.map((v,k)=>v-partnerLeft.posedPupils[i][k]))<.00015))
+      throw Error("Posed partner gaze did not track changed world point "+JSON.stringify({partnerLeft,partnerRight}));
+    await side.selectOption("0");await speech.selectOption("speaker");
+    const beforePlayback=Number(await lab.locator("#appearance-progress").inputValue());
+    await lab.locator("#appearance-play").check();
+    await page.waitForFunction(p=>Math.abs(Number(document.querySelector("#appearance-progress")?.value)-p)>.03,beforePlayback,{timeout:10000});
+    await lab.locator("#appearance-play").uncheck();
+    await acting.uncheck();await lab.locator("#anatomical-emotion-reset").click();
+    const actionEvidence={speakingProgress,speaking,listening,partnerLeft,partnerRight};
     await lab.locator("#appearance-action").selectOption("hero.idle");await check();
     await lab.locator("#anatomical-original").click();
     if(await lab.getAttribute("data-anatomical-state")!=="original"||Number(await lab.getAttribute("data-source-triangles"))!==original||
       await lab.getAttribute("data-anatomical-snapshot")!=="null")throw Error("Original head restoration failed");
-    anatomicalReports.push({body,portrait,...report,neutral,closedEyes,expression,left,right,up,down,inspect,inspectRight});
+    anatomicalReports.push({body,portrait,...report,neutral,closedEyes,expression,emotionEvidence,actionEvidence,left,right,up,down,inspect,inspectRight});
   }
   const originalMale=anatomicalReports.find(r=>r.portrait===29),contrastMale=anatomicalReports.find(r=>r.portrait===41);
   if(!originalMale||!contrastMale||originalMale.headVertices!==contrastMale.headVertices||
