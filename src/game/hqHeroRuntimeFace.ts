@@ -14,7 +14,8 @@ type HeadPair=Readonly<{asset:HqAnatomicalAsset;oral:HqOralAsset}>;
 export class HqRuntimeHeadAssets{
   private readonly cache=new Map<number,Promise<HeadPair>>();
   private readonly abort=new AbortController();
-  constructor(private readonly base:string){}
+  private readonly base:string;
+  constructor(base:string){this.base=base;}
   async load(portrait:number,body:HqHeroBody):Promise<HeadPair|null>{
     if(!isHqAnatomicalPilot(portrait,body))return null;
     const source=hqAnatomicalSourcePortrait(portrait);
