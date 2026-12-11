@@ -344,7 +344,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
       if(normal[2]<0)normal=mul(normal,-1);
       if(normal[2]<.12)continue;
       const sign=x<0?-1:1,variation=noise(seed+8)-.5;
-      const flow:V3=region==="mustache"?[sign*(.98+variation*.08),contrast?-.06+variation*.08:-.20+variation*.12,0]:[sign*(.12+variation*.45),-1,0];
+      const flow:V3=region==="mustache"?[sign*(contrast?.98+variation*.08:.95+variation*.12),contrast?-.06+variation*.08:-.20+variation*.12,0]:[sign*(.12+variation*.45),-1,0];
       const tangent=unit(sub(flow,mul(normal,dot(flow,normal))));
       const sideways=unit(cross(normal,tangent));
       const len=(contrast?(region==="mustache"?.055:region==="chin"?.066:region==="sideburn"?.037:.023):(region==="mustache"?.023:region==="chin"?.032:.026))*(.66+.60*noise(seed+9));
