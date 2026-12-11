@@ -16,7 +16,7 @@ import {createHqFacePreview,type HqFacePreview} from "./hqHeroFacePreview.ts";
 import {hqIdentityProfile,type HqNeutralFaceMap} from "./hqHeroIdentityProfile.ts";
 import {isHqAnatomicalPilot,parseHqAnatomicalAsset,parseHqOralAsset,type HqGazePreset} from "./hqHeroAnatomicalHead.ts";
 import {hqAnatomicalSourcePortrait,hqContrastAnatomicalAsset} from "./hqHeroAnatomicalIdentity.ts";
-import {HQ_EMOTIONS,type HqEmotion} from "./hqHeroFacialExpressions.ts";
+import {HQ_EMOTIONS,HQ_BILATERAL_ACTIONS,type HqEmotion} from "./hqHeroFacialExpressions.ts";
 import {createHqAnatomicalPreview,type HqAnatomicalPreview} from "./hqHeroAnatomicalPreview.ts";
 import {HQ_HERO_ACTIONS,type HqHeroAction} from "./hqHeroActions.ts";
 import {auditHqHeadGeometry,HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
@@ -89,7 +89,12 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       <label>Emotion<select id="anatomical-emotion"><option value="neutral">Neutral / individual resting face</option>${HQ_EMOTIONS.map(n=>'<option value="'+n+'">'+n[0].toUpperCase()+n.slice(1)+'</option>').join("")}</select></label>
       <label>Emotion intensity<input id="anatomical-emotion-intensity" type="range" min="0" max="1" step=".05" value="1"></label>
       <button id="anatomical-emotion-reset" type="button">Reset expression</button>
-      <p>Presets deform the face, anchored eyebrows, lashes and beard. Neutral keeps the existing manual controls. Full blink takes priority.</p>
+      <p>Presets deform the face, anchored eyebrows, lashes and beard. Blinks retain the mouth and non-lid expression.</p>
+      <details id="anatomical-custom-actions"><summary>Independent face actions (front-view left / right)</summary>
+      <p>Move any slider to enter neutral/manual mode. The four strongest requested actions are mixed with a geometric safety limit.</p>
+      <div class="face-fit">${HQ_BILATERAL_ACTIONS.map((a,i)=>'<label>'+a.action.replace(/([A-Z])/g,' $1')+' · '+(a.side<0?'Left':'Right')+'<input id="anatomical-custom-'+i+'" aria-label="'+a.name+'" type="range" min="0" max="1" step=".05" value="0"></label>').join("")}</div>
+      <output id="anatomical-custom-status">No custom actions</output>
+      <pre id="anatomical-clearance">Facial clearance diagnostics</pre></details>
       <label>Blink<input id="anatomical-blink" type="range" min="0" max="1" step=".05" value="0"></label>
       <label>Smile<input id="anatomical-smile" type="range" min="0" max="1" step=".05" value="0"></label>
       <label>Mouth opening<input id="anatomical-open" type="range" min="0" max="1" step=".05" value="0"></label>
@@ -117,6 +122,9 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   const autoBlink=get<HTMLInputElement>("anatomical-auto-blink"),blink=get<HTMLInputElement>("anatomical-blink"),
     smile=get<HTMLInputElement>("anatomical-smile"),mouth=get<HTMLInputElement>("anatomical-open"),gaze=get<HTMLSelectElement>("anatomical-gaze");
   const emotion=get<HTMLSelectElement>("anatomical-emotion"),emotionIntensity=get<HTMLInputElement>("anatomical-emotion-intensity");
+  const customInputs=HQ_BILATERAL_ACTIONS.map((_,i)=>get<HTMLInputElement>("anatomical-custom-"+i));
+  let customValues=customInputs.map(()=>0);
+  const clearCustom=()=>{customInputs.forEach(el=>el.value="0");customValues=customInputs.map(()=>0);};
   let anatomy:HqAnatomicalPreview|null=null,anatomyStarted=0,lastExpressionSnapshot=0,expressionSnapshotDirty=false;
   let facePatch:HqFacePreview|null=null,faceSerial=0;
   const refreshAnatomy=()=>{
@@ -126,9 +134,14 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     anatomyControls.hidden=!anatomy;
   };
   const expression=()=>{
-    return anatomy?.setExpression((performance.now()-anatomyStarted)/1000,Number(smile.value),Number(mouth.value),autoBlink.checked,Number(blink.value),gaze.value as HqGazePreset,action.value==="shop.inspect",emotion.value as HqEmotion,Number(emotionIntensity.value));
+    return anatomy?.setExpression((performance.now()-anatomyStarted)/1000,Number(smile.value),Number(mouth.value),autoBlink.checked,Number(blink.value),gaze.value as HqGazePreset,action.value==="shop.inspect",emotion.value as HqEmotion,Number(emotionIntensity.value),customValues);
   };
-  const snapshotAnatomy=()=>{root.dataset.anatomicalSnapshot=JSON.stringify(anatomy?.snapshot()??null);};
+  const snapshotAnatomy=()=>{
+    const s=anatomy?.snapshot()??null;
+    root.dataset.anatomicalSnapshot=JSON.stringify(s);
+    get("anatomical-custom-status").textContent=s?"Applied "+s.customMix.weights.filter(v=>v>0).length+" actions · safety "+Math.round(s.customMix.scale*100)+"% · omitted "+s.customMix.limited:"No custom actions";
+    get("anatomical-clearance").textContent=s?JSON.stringify(s.clearance,null,2):"Facial clearance diagnostics";
+  };
   const clearAnatomy=()=>{
     anatomy?.dispose();anatomy=null;root.dataset.anatomicalState="original";root.dataset.anatomicalSnapshot="null";
     if(anatomyKey){anatomyKey.setEnabled(false);appearanceLight.intensity=1.15;appearanceFill.intensity=.45;}
@@ -309,7 +322,9 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   for(const control of [autoBlink,blink,smile,mouth,gaze,emotion,emotionIntensity])control.oninput=()=>{
     if(!anatomy)return;expression();scene.render();snapshotAnatomy();
   };
-  get<HTMLButtonElement>("anatomical-emotion-reset").onclick=()=>{emotion.value="neutral";emotionIntensity.value="1";blink.value="0";smile.value="0";mouth.value="0";emotion.dispatchEvent(new Event("input",{bubbles:true}));};
+  emotion.oninput=()=>{if(emotion.value!=="neutral")clearCustom();if(anatomy){expression();scene.render();snapshotAnatomy();}};
+  for(const el of customInputs)el.oninput=()=>{emotion.value="neutral";customValues=customInputs.map(input=>Number(input.value));if(anatomy){expression();scene.render();snapshotAnatomy();}};
+  get<HTMLButtonElement>("anatomical-emotion-reset").onclick=()=>{emotion.value="neutral";emotionIntensity.value="1";blink.value="0";smile.value="0";mouth.value="0";clearCustom();emotion.dispatchEvent(new Event("input",{bubbles:true}));};
   detailsToggle.oninput=()=>{if(!anatomy)return;anatomy.setDetailsVisible(detailsToggle.checked);scene.render();snapshotAnatomy();};
   groomToggle.oninput=()=>{if(!anatomy)return;anatomy.setGroomVisible(groomToggle.checked);scene.render();snapshotAnatomy();};
   anatomyButton.onclick=async()=>{
@@ -326,7 +341,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       if(closed||serial!==faceSerial||current!==actor)return;
       anatomy=createHqAnatomicalPreview(current,asset,oral);anatomyStarted=performance.now();groomToggle.checked=true;detailsToggle.checked=true;
       appearanceLight.intensity=.72;appearanceFill.intensity=.35;anatomyKey.setEnabled(true);
-      smile.value="0";mouth.value="0";blink.value="0";gaze.value="auto";emotion.value="neutral";emotionIntensity.value="1";head=true;viewAlpha=Math.PI/2;viewBeta=Math.PI/2;
+      smile.value="0";mouth.value="0";blink.value="0";gaze.value="auto";emotion.value="neutral";emotionIntensity.value="1";clearCustom();head=true;viewAlpha=Math.PI/2;viewBeta=Math.PI/2;
       expression();frame();scene.render();await scene.whenReadyAsync();
       if(closed||serial!==faceSerial||current!==actor||!anatomy)return;
       scene.render();snapshotAnatomy();snapshotIdentity();
