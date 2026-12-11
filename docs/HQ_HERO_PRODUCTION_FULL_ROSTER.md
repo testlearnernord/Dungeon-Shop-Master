@@ -4,35 +4,41 @@ Owner instruction 2026-12-11 supersedes the sequential six-at-a-time implementat
 
 | ID | Rig | Individual visible-reference brief | Candidate groom |
 |---|---|---|---|
-| H032 | female | [object Object] | silver-veteran |
-| H043 | female | [object Object] | copper-crown-braids |
-| H046 | female | [object Object] | gray-coil-updo |
-| H051 | male | [object Object] | ivory-hood-veteran |
-| H055 | female | [object Object] | copper-side-braid |
-| H056 | male | [object Object] | gray-curtain |
-| H059 | female | [object Object] | golden-flow |
-| H060 | male | [object Object] | brown-hood-elder |
-| H063 | female | [object Object] | long-gold-banded-locks |
-| H066 | female | [object Object] | rough-dark-wisps |
-| H068 | male | [object Object] | golden-youth-curls |
-| H069 | female | [object Object] | brown-scarf-braids |
-| H071 | female | [object Object] | patterned-dark-side-locks |
-| H072 | male | [object Object] | green-hood-veteran |
-| H074 | male | [object Object] | dark-moustache-sweep |
-| H075 | female | [object Object] | spring-copper-curls |
-| H077 | female | [object Object] | purple-gold-wrap |
-| H078 | male | [object Object] | blue-hood-white-beard |
-| H081 | male | [object Object] | weathered-wide-hat |
-| H082 | male | [object Object] | rugged-heavy-beard |
-| H083 | female | [object Object] | red-scarf-curls |
-| H087 | male | [object Object] | young-fringe-hood |
-| H088 | female | [object Object] | swept-dark-marked-locks |
-| H089 | female | [object Object] | green-hood-white-waves |
+| H032 | female | Older-looking angular face, high cheekbones, thin firm mouth, upward distant gaze; pale. Silver-white shoulder-length sweep, loose temple locks, red collar. Severe silver-haired veteran; contrast H046's compact gray updo and frontal stare. | silver-veteran |
+| H043 | female | Full cheeks, raised chin, confident sidelong smile; fair. Bright copper-red heavy curls/braids, thick gold braid bands, gold hoop. Round proud redhead + thick ornate braid, not H075's loose curls or H055's sidecut. | copper-crown-braids |
+| H046 | female | Older-looking stern frontal face, strong nasolabial and forehead lines, narrow lips; fair. Gray braided/coiled updo, gold earrings. Severe aged frontal matriarch + compact gray coil crown; contrast H032's flowing white hair. | gray-coil-updo |
+| H051 | male | Weathered tan face, strong nose, chin lifted, dark short facial hair visible. Pale cream hood over dark hair; neck covering. Light-hooded upward-looking veteran with short beard; contrast H060's dark lowered hood. | ivory-hood-veteran |
+| H055 | female | Firm lifted chin, confident side look, fair warm complexion. Red curly hair concentrated to one side with cropped temple and thick braid, gold hoops. Copper sidecut/braid asymmetry; distinguish H038's dark short coils and H043's full braids. | copper-side-braid |
+| H056 | male | Gaunt older-looking face, lowered eyes, long angular nose, lines around cheeks; fair. Long disheveled gray hair falling across eyes; dark collar, light stubble uncertain. Gray curtain hair + downward weathered face; contrast H042's golden hair and moustache. | gray-curtain |
+| H059 | female | Upturned chin, defined nose and firm lips, fair. Long golden swept/wavy hair, braided/crossed crown detail uncertain, blue mantle. Proud upward gaze + flowing pale gold hair; distinct from H027 and H075; closest H068 differs by rig and curl silhouette. | golden-flow |
+| H060 | male | Older-looking gaunt lower face, lowered shadowed eyes, gray beard/moustache; fair. Deep brown hood hides most scalp and forehead. Dark hood + narrow weathered lower face; distinguish H072 green hood and H078 long white beard. | brown-hood-elder |
+| H063 | female | Strong cheekbones, raised chin, serious confident look; deep complexion. Long dark rope-like braids/locks with gold bands, hoop earrings. Long decorated dark braids and lifted jaw; unlike H038's short asymmetrical curls and H071's cropped pattern. | long-gold-banded-locks |
+| H066 | female | Lean angular face, sharp brow and sideways stare; fair. Messy dark layered hair around cheek, small loose tie/strands uncertain. Rough dark wisps with angular profile; contrast H050's sleeker pulled-back long hair. | rough-dark-wisps |
+| H068 | male | Youthful clean-shaven angular jaw, alert raised gaze; fair. Short tousled golden curls, darker roots, purple collar. Short blond curly youth; contrast H042's long melancholic hair and H044's dark curls. | golden-youth-curls |
+| H069 | female | Elderly-looking profile, prominent nose, deep cheek/eye lines; fair weathered. Gray braids peeking from brown headscarf, beads/ornaments. Weathered headscarf elder + profile and braids; contrast H089's hooded smiling elder. | brown-scarf-braids |
+| H071 | female | Angular strong cheek, stern sidelong/upward look; deep complexion. Dark side-swept locks, cropped/shaved patterned temple, large gold hoop; pale linear face marks. Asymmetric locks + temple pattern + visible face marks; separate from H038's tighter coils and H088's sweep. | patterned-dark-side-locks |
+| H072 | male | Older-looking narrow weathered face, shadowed downcast gaze, dark/gray beard; tan. Deep green hood with broad opening. Green hood + tight lower face and dark beard; contrast H060's brown hood and H078 wizard silhouette. | green-hood-veteran |
+| H074 | male | Broad cheek/jaw, assertive sidelong raised gaze, thick black moustache; tan. Thick messy dark hair, short dark beard/chin shadow, red collar. Strong dark moustache + swept dark hair; separate from H082's heavier rough beard and H042's blonde drooping expression. | dark-moustache-sweep |
+| H075 | female | Fair skin, youthful upturned chin and alert glance, apparent freckles/marks. Loose vivid copper curls framing face; green/brown collar. Short springy red curls with youthful lifted look; contrast H027's waves and H043's braids. | spring-copper-curls |
+| H077 | female | Strong angular tan face, dark defined brows, composed side gaze. Purple head wrap/hood with gold trim/ornaments, dark hair visible at sides, earrings. Ornamented purple wrap + angular face; unlike H083's red scarf and H069's age cues. | purple-gold-wrap |
+| H078 | male | Elderly-looking face, large nose, very long white beard, upward gaze; fair. Blue hood with gold edging, long white moustache/beard. Long white wizard beard + blue/gold hood; contrast all other hooded men. | blue-hood-white-beard |
+| H081 | male | Older-looking severe lined face, narrow eyes, pointed nose and firm mouth; fair. Wide weathered brown hat, long gray hair, visible adornment on hat. Wide-brim silhouette + aged narrow face; distinct from H056's exposed gray curtain hair. | weathered-wide-hat |
+| H082 | male | Weathered broad face, serious side glance, thick dark-brown moustache/beard; tan. Messy medium dark-brown hair with lighter streaks, rough fur collar. Heavy rugged beard + tousled streaked hair; contrast H074's moustache emphasis and H058's gathered hair. | rugged-heavy-beard |
+| H083 | female | Youthful-looking rounded cheek, warm upward smile, fair. Brown/golden loose curls under red headscarf, visible scarf fold. Red scarf and warm smile; contrast H077's purple ornament wrap and H075's uncovered curls. | red-scarf-curls |
+| H087 | male | Youthful lean face, lowered gaze, dark brow, clean-shaven visible lower face; fair. Brown hood, tousled dark fringe partly obscuring eyes. Young hooded clean-shaven face and dark fringe; contrast older H060/H072. | young-fringe-hood |
+| H088 | female | Strong angular jaw, raised chin, stern gaze; deep complexion. Dark asymmetrical swept locks/cropped side, gold hoop, prominent dark face markings. Raised-chin silhouette + distinctive diagonal face markings; compare H071's lighter marks and H038's slit brow. | swept-dark-marked-locks |
+| H089 | female | Elderly-looking rounded weathered face, smiling expression, deep facial lines; fair. White/gray hair under muted green hood, loose side braid/strands. Warm elder smile + green hood and white strands; contrast H069's stern profile and H046's exposed gray updo. | green-hood-white-waves |
+
+## Owner acceptance and runtime integration (2026-12-11)
+
+The owner reviewed all 30 additional candidates and provisionally accepted every one. Together with H027, H030, H038 and H042, the 34-human roster has provisional visual acceptance (recorded on PR #550). This supersedes earlier pending visual review wording, not technical or final release acceptance. #550 was owner-merged before the full serial regression finished; the replacement targeted gate in #551 passed and merged. Full six-shard regression, real-device budget and production cutover remain open.
+
+The next shared-runtime slice attaches the same anatomical head and face acting to existing presentation requests on the ordinary site with `?hq-anatomy=1`. Default rendering remains unchanged until the release gates pass. No parallel Pages deployment or save format. See [runtime integration ledger](HQ_HERO_RUNTIME_INTEGRATION.md).
 
 ## Technical and visual gates
 
 - 30 distinct signed source-space profile rows and the four frozen pilots, with shared expression and gaze system; no new source GLB or animation set.
-- Full roster exact coverage in unit and browser regression; every candidate uses guarded anatomical fitting, all 37 morph targets, oral and groom anchors, conversation and gaze tests. CI has not yet been run against the full roster at authoring time.
+- Full roster exact coverage in unit and browser regression; every candidate uses guarded anatomical fitting, all 37 morph targets, oral and groom anchors, conversation and gaze tests. The targeted CI passed on #551; the complete sharded roster run is still outstanding.
 - Head-only cloth surfaces use fitted scalp geometry and vertex colors; no equipment model, shop item, clothing or runtime activation changes. Hood/scarf/hat are provisional portrait accessories, not equipment slots. No claim of cloth physics, collision-proof coverage or final material quality.
-- Mature vertex pigment creases, markings and beard lengths are provisional approximations. Hidden hair, exact eye colors, marks, symmetry and jewelry require individual comparison. H053 markings remain open from batch I. Long hair and headwear shoulder clearance must be reviewed.
-- Lessons: reuse topology and expression contracts, not identity values; covered portraits need an independent silhouette; do not infer anatomy from pigment; technical pass never substitutes for art approval. Capture and correct the complete roster in review groups; no production cutover until visual and performance gates pass.
+- Mature vertex pigment creases, markings and beard lengths are provisional approximations. Hidden hair, exact eye colors, marks, symmetry and jewelry remain provisional artistic details. H053 markings remain open from batch I. Long hair and headwear shoulder clearance must be reviewed.
+- Lessons: reuse topology and expression contracts, not identity values; covered portraits need an independent silhouette; do not infer anatomy from pigment; technical pass never substitutes for art approval. Owner visual review is provisionally complete; no default production cutover until full technical and performance gates pass.

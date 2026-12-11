@@ -5,6 +5,7 @@ import type {HqPresentationIdentity,HqHeroPresentation,HqHeroPresentationScene} 
 import type {NpcShopGestureInput} from "./npcShopGestures.ts";
 import {HqShopCarriedProp} from "./hqShopCarriedProp.ts";
 import {hqShopCue,type HqShopCue} from "./hqShopCue.ts";
+import type {HqRuntimeFaceContext} from "./hqHeroRuntimeFace.ts";
 
 /** Opt-in shop bridge. Keeps the existing NPC root, label, route, collision
  * and commerce authority. Only the original body/gear meshes are hidden.
@@ -25,7 +26,7 @@ export class HqShopVisualAdapter{
   get ready(){return this.request.ready;}
   inspect(){
     const state=this.request.state;
-    return {status:state.status,body:state.status==="ready"?state.actor.body:null,
+    return {status:state.status,anatomy:this.request.anatomicalStatus,body:state.status==="ready"?state.actor.body:null,
       visible:state.status==="ready"&&state.actor.anchor.isEnabled(),
       legacyVisible:this.legacy.some(({mesh})=>!mesh.isDisposed()&&mesh.isEnabled()&&mesh.isVisible)};
   }
@@ -44,7 +45,7 @@ export class HqShopVisualAdapter{
     // Reconcile gear on the next pose, without flashing the old body.
     if(this.equipmentKey!==JSON.stringify([identity.role,identity.equipment]))this.equipmentKey="";
   }
-  update(identity:HqPresentationIdentity,input:NpcShopGestureInput,gaitTime:number,cargo:readonly Mesh[]=[]):void{
+  update(identity:HqPresentationIdentity,input:NpcShopGestureInput,gaitTime:number,cargo:readonly Mesh[]=[],face?:HqRuntimeFaceContext):void{
     if(this.closed)return;
     const stock=cargo.filter(mesh=>!mesh.isDisposed()&&typeof mesh.metadata?.carriedItemId==="string");
     const cue=hqShopCue(input,gaitTime,stock.length>0);
@@ -79,7 +80,7 @@ export class HqShopVisualAdapter{
       const p=this.transition?Math.max(0,Math.min(1,(time-this.transition.start)/.16)):1;
       if(p>=1)this.transition=null;
       this.previous={cue,time};
-      const result=this.request.pose(cue.action,cue.progress,0,p*p*(3-2*p),this.transition?.cue);
+      const result=this.request.pose(cue.action,cue.progress,0,p*p*(3-2*p),this.transition?.cue,face??{time});
       if(result.status!=="selected"){this.suspend();return;}
       if(cue.occupied&&stock.length){
         this.cargo??=new HqShopCarriedProp(actor);

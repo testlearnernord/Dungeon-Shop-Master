@@ -451,6 +451,33 @@ try{
   if(await page.evaluate(()=>typeof window.__hqShopPreviewSnapshot!=="undefined"||typeof window.__shopTestAdvanceWorldTicks!=="undefined"))throw Error("Campaign started inside Appearance Lab");
   if(errors.length)throw Error(errors.join("; "));
   console.log("Verified Appearance Lab scope",JSON.stringify({scope,shard,inventory:34,tested:anatomicalReports.length,evidence,seconds:Math.round((Date.now()-started)/1000),artApproved:false}));
+  if(scope==="fast"&&process.env.HQ_RUNTIME_SMOKE==="1"){
+    console.log("Verifying same-site anatomical runtime staging");
+    // The earlier ordinary campaign may have autosaved. A fresh isolated
+    // browser context avoids the New Game overwrite confirmation being
+    // automatically dismissed by Playwright, without changing game storage.
+    const stagedPage=await browser.newPage({viewport:{width:1280,height:720}});
+    const stagedErrors=[];
+    stagedPage.on("pageerror",error=>stagedErrors.push(String(error)));
+    stagedPage.on("console",message=>{
+      if(message.type()==="warning"||message.type()==="error")
+        console.log("Runtime staging console:",message.text().slice(0,1000));
+    });
+    try{
+      await stagedPage.goto("http://127.0.0.1:"+address.port+verified.base+"?hq-anatomy=1",{waitUntil:"load",timeout:120000});
+      await stagedPage.locator("#new-game").click({timeout:60000});
+      await stagedPage.waitForFunction(()=>document.querySelector("#main-menu")?.hidden===true,{},{timeout:15000});
+      await stagedPage.waitForFunction(()=>window.__hqShopPreviewSnapshot?.().some(n=>n.visual?.visible&&!n.visual.legacyVisible&&n.visual.anatomy==="ready"),{},{timeout:120000});
+      const staged=await stagedPage.evaluate(()=>window.__hqShopPreviewSnapshot());
+      if(staged.some(n=>n.visual?.anatomy==="failed"||n.visual?.visible&&n.visual.legacyVisible)||stagedErrors.length)throw Error("Anatomical staging fallback, duplicate body or page error: "+JSON.stringify({staged,stagedErrors}));
+      console.log("Verified anatomical runtime shop staging");
+    }catch(error){
+      const diagnostics=await stagedPage.evaluate(()=>({url:location.href,menuHidden:document.querySelector("#main-menu")?.hidden,owner:document.body.dataset.hqShopPreview,visitors:window.__hqShopPreviewSnapshot?.()})).catch(()=>null);
+      console.error("Runtime staging failure",JSON.stringify({diagnostics,stagedErrors}));
+      await stagedPage.screenshot({path:join(faceEvidence,"runtime-staging-failure.png"),timeout:5000}).catch(()=>{});
+      throw error;
+    }finally{await stagedPage.close();}
+  }
   console.log("Verified single ordinary HQ Pages build: "+JSON.stringify({
     hq:verified.hq,visibleVisitors:result.visitors.filter(n=>n.visual?.visible).length,
     noTestClock:result.noTestClock,noTestDungeon:result.noTestDungeon,

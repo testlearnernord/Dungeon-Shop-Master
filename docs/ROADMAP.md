@@ -65,3 +65,8 @@ Use `Closes #N` for fully delivered standalone implementation issues and `Refs #
 **Current production candidate:** [Batch I](HQ_HERO_PRODUCTION_BATCH_01.md) adds H028/H034/H044/H050/H053/H058 to the four reference pilots in the Lab. Ten candidates, four neutral references previously accepted; six new candidates require technical and individual art review. Owner subsequently requested all 30 candidates in one coherent implementation pass; [full roster](HQ_HERO_PRODUCTION_FULL_ROSTER.md) adds the remaining 24 provisional identities, including mature, asymmetric and covered portraits. All 30 new candidates remain visually unapproved. No production face cutover yet.
 
 **Equipment visual overhaul — FROZEN indefinitely (owner direction 2026-12-11).** Preserve current shop item and wearable equipment, including painted shoes/trousers and armor, as acknowledged visual debt. No cosmetic equipment remodeling/material upgrades or new clothing meshes until explicitly reopened; critical functional regressions remain eligible for targeted fixes. Not a blocker for character art and runtime facial integration. Existing equipment work/acceptance is partial, not completed by this freeze.
+
+
+### 2026-12-11 HQ runtime checkpoint
+
+Owner provisionally accepted all 34 human Lab faces. CI optimization #551 merged after both exact-head gates passed. Next: shared anatomical runtime staging, then full six-shard roster regression, Shop/Live Dungeon/combat/replay surface verification, real-device performance and default cutover. No cosmetic equipment work. See [runtime integration ledger](HQ_HERO_RUNTIME_INTEGRATION.md).

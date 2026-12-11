@@ -89,7 +89,7 @@ export class HqDungeonDetail{
         active.equipmentKey=key;
       }
       const result=request.pose(target.walking?"hero.walk":"hero.idle",
-        target.walking?((Math.max(0,target.gait)*13/(2*Math.PI))%1):.25);
+        target.walking?((Math.max(0,target.gait)*13/(2*Math.PI))%1):.25,0,1,undefined,{time:Math.max(0,target.gait)});
       this.visibility(active,result.status==="selected");
     }catch(error){console.warn("HQ dungeon pose fallback",error);this.unavailable=true;this.release();}
   }

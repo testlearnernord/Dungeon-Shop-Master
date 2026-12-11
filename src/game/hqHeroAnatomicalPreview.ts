@@ -32,7 +32,7 @@ export interface HqAnatomicalPreview{
     readonly bindHead:number[];readonly bindNeck:number[];readonly fairing:HqNeckFairingReport;readonly finishing:HqNeckFairingReport;readonly contour:HqNeckContourReport;readonly sagittal:HqSagittalReport;readonly groom:HqGroomReport};
   setGroomVisible(visible:boolean):void;
   setDetailsVisible(visible:boolean):void;
-  setExpression(time:number,smile:number,open:number,auto:boolean,manualBlink:number,gazePreset?:HqGazePreset,inspect?:boolean,emotion?:HqEmotion,intensity?:number,custom?:readonly number[],attention?:HqFacialAttention):boolean;
+  setExpression(time:number,smile:number,open:number,auto:boolean,manualBlink:number,gazePreset?:HqGazePreset,inspect?:boolean,emotion?:HqEmotion,intensity?:number,custom?:readonly number[],attention?:HqFacialAttention,absoluteEmotion?:boolean):boolean;
   labAttentionPoint(offset:readonly [number,number,number]):[number,number,number];
   snapshot():{readonly modules:number;readonly skinShared:boolean;readonly influences:number[];readonly emotion:HqEmotionState;readonly emotionInfluence:number;readonly customMix:ReturnType<typeof resolveHqActionMix>;readonly clearance:ReturnType<typeof measureHqFacialClearance>;readonly browMorphDisplacement:number;readonly headDistance:number;readonly eyeDistances:number[];readonly bodyTriangles:number;readonly morphDisplacement:number;readonly posedSeamGap:number;readonly jawDisplacement:number;readonly gaze:number;readonly attention:Readonly<{mode:"manual"|"world"|"rest"|"unreachable";localTarget:readonly number[]|null}>;readonly pupils:number[][];readonly posedPupils:number[][];readonly gazeError:number[];readonly restingBlinkFloor:number;readonly restingGazeYOffset:number;readonly groomModules:number;readonly groomSkinBound:boolean;readonly browMorphTargets:number;readonly detailModules:number;readonly detailSkinBound:boolean;readonly lashMorphDisplacement:number;readonly beardMorphDisplacement:number;readonly beardShadowDelta:number};
   dispose():void;
@@ -310,10 +310,10 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     let outwardScalpNormal=0,scalpCount=0;
     for(let i=0;i<fit.positions.length;i+=3)if(fit.positions[i+1]>fit.frame.top-.008){outwardScalpNormal+=hn[i+1];scalpCount++;}
     outwardScalpNormal/=Math.max(1,scalpCount);
-    const setExpression=(time:number,smile:number,open:number,auto:boolean,manualBlink:number,preset:HqGazePreset=auto?"auto":"center",inspect=false,emotion:HqEmotion="neutral",intensity=1,custom:readonly number[]=[],attention?:HqFacialAttention)=>{
+    const setExpression=(time:number,smile:number,open:number,auto:boolean,manualBlink:number,preset:HqGazePreset=auto?"auto":"center",inspect=false,emotion:HqEmotion="neutral",intensity=1,custom:readonly number[]=[],attention?:HqFacialAttention,absoluteEmotion=false)=>{
       if(closed||!manager)return false;
       const e=hqAnatomicalExpression(time,smile,open,auto),previousEmotion=emotionState;
-      emotionState=stepHqEmotion(emotionState,emotion,intensity,time-lastExpressionTime);lastExpressionTime=time;
+      emotionState=absoluteEmotion?{name:emotion,weight:emotion==="neutral"?0:Math.max(0,Math.min(1,Number.isFinite(intensity)?intensity:0))}:stepHqEmotion(emotionState,emotion,intensity,time-lastExpressionTime);lastExpressionTime=time;
       const weight=emotionState.weight,index=HQ_EMOTIONS.findIndex(n=>n===emotionState.name);
       const resting=hqPortraitRestingExpression(asset.portrait,preset,auto,inspect);
       restingBlinkFloor=resting.blinkFloor*(1-weight);restingGazeYOffset=resting.gazeYOffset*(1-weight);

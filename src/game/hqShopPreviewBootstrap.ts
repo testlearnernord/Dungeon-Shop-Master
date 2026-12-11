@@ -17,7 +17,9 @@ export async function createHqShopPreviewOwner(scene:Scene,base:string):Promise<
     if(!response.ok)throw Error("HQ weapon manifest unavailable: "+response.status);
     const urls=parseHqWeaponManifest(await response.json(),prefix);
     if(scene.isDisposed||abort.signal.aborted)return undefined;
-    return new HqHeroPresentationScene(scene,library,urls);
+    // Same ordinary site, explicit opt-in until full-roster and performance gates pass.
+    const anatomy=typeof location!=="undefined"&&new URLSearchParams(location.search).get("hq-anatomy")==="1";
+    return new HqHeroPresentationScene(scene,library,urls,anatomy?base:undefined);
   }catch(error){
     if(!abort.signal.aborted)console.warn("HQ shop preview unavailable; using legacy",error);
     return undefined;

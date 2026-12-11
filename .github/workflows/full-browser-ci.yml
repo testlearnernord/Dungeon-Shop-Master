@@ -66,6 +66,7 @@ jobs:
         timeout-minutes: 10
         env:
           TMPDIR: ${{ runner.temp }}
+          HQ_RUNTIME_SMOKE: "1"
         run: node tools/asset_generation/probe_hq_pages_release.mjs --scope=fast --evidence=compact
       - name: Upload targeted diagnostics
         if: always()

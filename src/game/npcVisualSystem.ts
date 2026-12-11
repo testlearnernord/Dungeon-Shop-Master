@@ -1918,9 +1918,10 @@ export class NpcVisualSystem {
     // While inspecting an actual shelf slot, face the merchandise. During
     // an E-dialog face the player; neither rotation modifies movement goals.
     let lookAt:{x:number;z:number}|null=null;
+    let facialTarget:readonly [number,number,number]|undefined;
     if(conversing){
       const camera=this.scene.activeCamera?.globalPosition;
-      if(camera)lookAt={x:camera.x,z:camera.z};
+      if(camera){lookAt={x:camera.x,z:camera.z};facialTarget=[camera.x,camera.y,camera.z];}
     }else if(!motion.moving&&npc.phase==="considering"&&
       shoppingPhase==="considering-item"&&this.shop){
       const slotId=npc.intent?.items[npc.targetIndex]?.slotId;
@@ -1928,12 +1929,12 @@ export class NpcVisualSystem {
         .find(entry=>entry.name===slotId):undefined;
       if(mesh){
         const world=mesh.getAbsolutePosition();
-        lookAt={x:world.x,z:world.z};
+        lookAt={x:world.x,z:world.z};facialTarget=[world.x,world.y,world.z];
       }
     }else if(!motion.moving&&npc.phase==="queueing"&&
       shoppingPhase==="awaiting-checkout"&&this.layout){
       const till=getCounterPlacement(this.layout);
-      lookAt={x:till.x,z:till.z};
+      lookAt={x:till.x,z:till.z};facialTarget=[till.x,1.2,till.z];
     }
     if(lookAt){
       const dx=lookAt.x-npc.root.position.x;
@@ -1987,7 +1988,8 @@ export class NpcVisualSystem {
     npc.root.metadata.actualSpeed=Math.round(motion.speed*100)/100;
     npc.root.metadata.shopGesture=pose.gesture;
     npc.hq?.update(hqIdentity(npc.visitor),gestureInput,npc.animationTime,
-      npc.heldMeshes);
+      npc.heldMeshes,{time:npc.performanceTime,worldTarget:facialTarget,
+        speech:conversing&&this.activeCustomerBark?.entry.heroId===npc.visitor.id?"speaker":conversing?"listener":"silent"});
   }
 
   private dispose(npc: NpcVisual): void {

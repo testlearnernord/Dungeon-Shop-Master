@@ -11,6 +11,8 @@ import {hqHeroGroundLift} from "./hqHeroGroundLift.ts";
 import {HqHeroGarmentAssets,type HqHeroGarments} from "./hqHeroGarments.ts";
 import {HqWeaponAssets,type HqHeroWearableWeapons,type HqWeaponUrls} from "./hqHeroWearableWeapons.ts";
 import type {HqHeroPreviewLibrary} from "./hqHeroPreviewLibrary.ts";
+import {createHqAnatomicalPreview,type HqAnatomicalPreview} from "./hqHeroAnatomicalPreview.ts";
+import {HqRuntimeHeadAssets,hqRuntimeFaceSample,type HqRuntimeFaceContext} from "./hqHeroRuntimeFace.ts";
 
 export interface HqPresentationIdentity {
   readonly id:string;
@@ -36,13 +38,18 @@ export class HqHeroPresentation {
   private weapons:HqHeroWearableWeapons|null=null;
   private garments:HqHeroGarments|null=null;
   private shown=false;
+  private anatomy:HqAnatomicalPreview|null=null;
+  private faceStatus:"disabled"|"ready"|"unsupported"|"failed"="disabled";
+  private faceSample:ReturnType<typeof hqRuntimeFaceSample>|null=null;
+  private faceDirty=false;
+  get anatomicalStatus(){return this.faceStatus;}
   private afterSync:(()=>void)|null=null;
   readonly ready:Promise<HqPresentationState>;
   readonly appearance:ReturnType<typeof hqAppearanceForIdentity>;
   get state():HqPresentationState{return this.current;}
   constructor(identity:HqPresentationIdentity,name:string,
     assets:HqHeroSceneAssets,weaponAssets:HqWeaponAssets,garmentAssets:HqHeroGarmentAssets,library:HqHeroPreviewLibrary,
-    private readonly release:()=>void,preview?:NonNullable<ReturnType<typeof hqAppearanceForIdentity>>){
+    private readonly release:()=>void,preview?:NonNullable<ReturnType<typeof hqAppearanceForIdentity>>,headAssets?:HqRuntimeHeadAssets){
     const appearance=preview??hqAppearanceForIdentity(identity.id,identity.name);
     this.appearance=appearance;
     const body=appearance?.body;
@@ -66,8 +73,24 @@ export class HqHeroPresentation {
         this.weapons.setEquipment(role,equipment);
         this.garments=garmentAssets.create(actor,appearance?.reference?.accent??null);
         this.garments.setEquipment(role,equipment.armor);
+        // Keep garment templates derived from the unmodified source mesh.
+        // Anatomical failures retain the existing HQ body and are observable.
+        if(headAssets&&appearance&&!preview){
+          try{
+            const pair=await headAssets.load(appearance.portrait,body);
+            if(this.cancellation.signal.aborted){actor.dispose();return this.current;}
+            if(pair){
+              this.anatomy=createHqAnatomicalPreview(actor,pair.asset,pair.oral);
+              this.faceStatus="ready";
+            }else this.faceStatus="unsupported";
+          }catch(error){
+            if(this.cancellation.signal.aborted){actor.dispose();return this.current;}
+            this.faceStatus="failed";console.warn("HQ anatomical fallback",error);
+          }
+        }
         this.current={status:"ready",actor};
       }catch(error){
+        this.anatomy?.dispose();this.anatomy=null;
         this.garments?.dispose();this.weapons?.dispose();this.animation?.dispose();actor?.dispose();
         this.garments=null;
         this.weapons=null;this.animation=null;this.root=null;
@@ -76,7 +99,7 @@ export class HqHeroPresentation {
       return this.current;
     })();
   }
-  pose(action:HqHeroAction,progress:number,variant=0,blend=1,source?:HqPoseSample):HqHeroSelection{
+  pose(action:HqHeroAction,progress:number,variant=0,blend=1,source?:HqPoseSample,face?:HqRuntimeFaceContext):HqHeroSelection{
     if(this.current.status!=="ready"||!this.animation)throw Error("HQ presentation is not ready");
     const result=source?this.animation.poseFrom({action,progress,variant},source,blend):this.animation.pose(action,progress,variant,blend);
     if(result.status==="selected"){
@@ -89,13 +112,20 @@ export class HqHeroPresentation {
       this.root?.setGroundLift(0);
     }
     this.shown=result.status==="selected";
+    if(this.anatomy&&this.shown&&result.status==="selected"){
+      const group=this.current.actor.groups.get(result.clip);
+      const fps=group?.targetedAnimations[0]?.animation.framePerSecond??30;
+      const seconds=group&&fps>0?(group.to-group.from)/fps*Math.max(0,Math.min(1,progress)):0;
+      this.faceSample=hqRuntimeFaceSample(action,progress,variant,face??{time:seconds});
+      this.faceDirty=true;
+    }else{this.faceSample=null;this.faceDirty=false;}
     this.current.actor.anchor.setEnabled(this.shown);
     this.sync();
     return result;
   }
   /** Explicit visual fallback without discarding the loaded actor. */
   hide():void{
-    this.shown=false;
+    this.shown=false;this.faceSample=null;this.faceDirty=false;
     if(this.current.status!=="ready")return;
     this.animation?.clear();this.root?.setGroundLift(0);
     this.current.actor.anchor.setEnabled(false);this.weapons?.update();
@@ -113,6 +143,11 @@ export class HqHeroPresentation {
   sync():void{
     if(this.current.status!=="ready")return;
     if(this.shown)this.root?.update();
+    if(this.shown&&this.anatomy&&this.faceSample&&this.faceDirty){
+      const s=this.faceSample;this.faceDirty=false;
+      try{this.anatomy.setExpression(s.time,s.smile,s.mouth,s.track,s.blink,"auto",s.inspect,s.emotion,s.intensity,[],s.attention,true);}
+      catch(error){this.anatomy.dispose();this.anatomy=null;this.faceStatus="failed";console.warn("HQ facial pose fallback",error);}
+    }
     this.weapons?.update();
     if(this.shown)this.afterSync?.();
   }
@@ -124,6 +159,7 @@ export class HqHeroPresentation {
     if(this.current.status==="disposed")return;
     const previous=this.current;
     this.current={status:"disposed"};this.cancellation.abort();this.shown=false;
+    this.anatomy?.dispose();this.anatomy=null;this.faceSample=null;this.faceDirty=false;
     this.garments?.dispose();this.garments=null;
     this.weapons?.dispose();this.animation?.dispose();
     if(previous.status==="ready")previous.actor.dispose();
@@ -132,15 +168,17 @@ export class HqHeroPresentation {
 }
 
 /** Explicit scene owner, with one post-animation sync and independent
- * actor resources. Not connected to normal gameplay while art gates remain. */
+ * actor resources. Anatomical staging is opt-in until release gates pass. */
 export class HqHeroPresentationScene{
   private readonly assets:HqHeroSceneAssets;
   private readonly weapons:HqWeaponAssets;
   private readonly garments:HqHeroGarmentAssets;
   private readonly requests=new Map<string,HqHeroPresentation>();
+  private readonly heads?:HqRuntimeHeadAssets;
   private readonly observer:Observer<Scene>;
   private closed=false;
-  constructor(private readonly scene:Scene,private readonly library:HqHeroPreviewLibrary,urls:HqWeaponUrls){
+  constructor(private readonly scene:Scene,private readonly library:HqHeroPreviewLibrary,urls:HqWeaponUrls,anatomicalBase?:string){
+    this.heads=anatomicalBase===undefined?undefined:new HqRuntimeHeadAssets(anatomicalBase);
     this.assets=new HqHeroSceneAssets(scene);
     this.weapons=new HqWeaponAssets(scene,urls);
     this.garments=new HqHeroGarmentAssets(scene);
@@ -158,13 +196,13 @@ export class HqHeroPresentationScene{
   }
   private createRequest(identity:HqPresentationIdentity,name:string,preview?:NonNullable<ReturnType<typeof hqAppearanceForIdentity>>):HqHeroPresentation{
     if(this.closed||!name||this.requests.has(name))throw Error("Duplicate or closed HQ presentation: "+name);
-    const request=new HqHeroPresentation(identity,name,this.assets,this.weapons,this.garments,this.library,()=>this.requests.delete(name),preview);
+    const request=new HqHeroPresentation(identity,name,this.assets,this.weapons,this.garments,this.library,()=>this.requests.delete(name),preview,this.heads);
     this.requests.set(name,request);return request;
   }
   dispose():void{
     if(this.closed)return;this.closed=true;
     this.scene.onAfterAnimationsObservable.remove(this.observer);
     for(const request of this.requests.values())request.dispose();
-    this.requests.clear();this.garments.dispose();this.weapons.dispose();this.assets.dispose();
+    this.requests.clear();this.heads?.dispose();this.garments.dispose();this.weapons.dispose();this.assets.dispose();
   }
 }
