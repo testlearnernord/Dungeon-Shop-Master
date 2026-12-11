@@ -451,6 +451,15 @@ try{
   if(await page.evaluate(()=>typeof window.__hqShopPreviewSnapshot!=="undefined"||typeof window.__shopTestAdvanceWorldTicks!=="undefined"))throw Error("Campaign started inside Appearance Lab");
   if(errors.length)throw Error(errors.join("; "));
   console.log("Verified Appearance Lab scope",JSON.stringify({scope,shard,inventory:34,tested:anatomicalReports.length,evidence,seconds:Math.round((Date.now()-started)/1000),artApproved:false}));
+  if(scope==="fast"&&process.env.HQ_RUNTIME_SMOKE==="1"){
+    console.log("Verifying same-site anatomical runtime staging");
+    await page.goto("http://127.0.0.1:"+address.port+verified.base+"?hq-anatomy=1",{waitUntil:"load",timeout:120000});
+    await page.locator("#new-game").click({timeout:60000});
+    await page.waitForFunction(()=>window.__hqShopPreviewSnapshot?.().some(n=>n.visual?.visible&&!n.visual.legacyVisible&&n.visual.anatomy==="ready"),{},{timeout:120000});
+    const staged=await page.evaluate(()=>window.__hqShopPreviewSnapshot());
+    if(staged.some(n=>n.visual?.anatomy==="failed"||n.visual?.visible&&n.visual.legacyVisible))throw Error("Anatomical staging fallback or duplicate body: "+JSON.stringify(staged));
+    console.log("Verified anatomical runtime shop staging");
+  }
   console.log("Verified single ordinary HQ Pages build: "+JSON.stringify({
     hq:verified.hq,visibleVisitors:result.visitors.filter(n=>n.visual?.visible).length,
     noTestClock:result.noTestClock,noTestDungeon:result.noTestDungeon,

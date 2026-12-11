@@ -813,3 +813,20 @@ test("all thirty production identities match the active human roster and configu
   }
   assert.equal(hqBatchOneProfile(30),undefined);
 });
+
+
+import {hqRuntimeFaceSample,hqCombatFaceContext} from "../../src/game/hqHeroRuntimeFace.ts";
+test("runtime acting never invents speech, uses explicit attention and excludes future replay cues",()=>{
+  const target=[1,1.5,2] as const;
+  const listener=hqRuntimeFaceSample("shop.conversation",.4,0,{time:.37,worldTarget:target,speech:"listener"});
+  assert.equal(listener.mouth,0);assert.equal(listener.speaking,false);
+  assert.deepEqual(listener.attention,{track:true,worldTarget:target});
+  const speaker=hqRuntimeFaceSample("shop.conversation",.4,0,{time:.37,worldTarget:target,speech:"speaker"});
+  assert(speaker.mouth>0);
+  assert.equal(hqRuntimeFaceSample("shop.conversation",.4,0,{time:.37}).speaking,false);
+  const cues=[{t:1,actorId:"enemy",targetId:"hero",kind:"hit" as const,amount:2},{t:3,actorId:"enemy",targetId:"hero",kind:"grab" as const}];
+  const early=hqCombatFaceContext("hero",1.1,[],cues);
+  assert.equal(early.emotion?.emotion,"pain");assert.equal(early.worldTarget,undefined);
+  assert.equal(hqCombatFaceContext("hero",.5,[],cues).emotion?.emotion,"neutral");
+  assert.deepEqual(hqCombatFaceContext("hero",1.1,[],cues),early);
+});

@@ -29,6 +29,12 @@ Owner instruction 2026-12-11 supersedes the sequential six-at-a-time implementat
 | H088 | female | [object Object] | swept-dark-marked-locks |
 | H089 | female | [object Object] | green-hood-white-waves |
 
+## Owner acceptance and runtime integration (2026-12-11)
+
+The owner reviewed all 30 additional candidates and provisionally accepted every one. Together with H027, H030, H038 and H042, the 34-human roster has provisional visual acceptance (recorded on PR #550). This supersedes earlier pending visual review wording, not technical or final release acceptance. #550 was owner-merged before the full serial regression finished; the replacement targeted gate in #551 passed and merged. Full six-shard regression, real-device budget and production cutover remain open.
+
+The next shared-runtime slice attaches the same anatomical head and face acting to existing presentation requests on the ordinary site with `?hq-anatomy=1`. Default rendering remains unchanged until the release gates pass. No parallel Pages deployment or save format. See [runtime integration ledger](HQ_HERO_RUNTIME_INTEGRATION.md).
+
 ## Technical and visual gates
 
 - 30 distinct signed source-space profile rows and the four frozen pilots, with shared expression and gaze system; no new source GLB or animation set.

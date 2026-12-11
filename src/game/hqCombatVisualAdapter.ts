@@ -4,6 +4,7 @@ import type {HeroVisual} from "./heroVisual.ts";
 import type {HqHeroPresentation,HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
 import type {GroupReplayFrame,CombatantSpec,GroupCombatCue} from "./groupCombat.ts";
 import {hqCombatCue,hqCombatTransition} from "./hqCombatCue.ts";
+import {hqCombatFaceContext} from "./hqHeroRuntimeFace.ts";
 
 /** One presentation bridge per existing actor. The procedural root retains
  * camera/HUD/grapple ownership; only its body meshes are hidden. The HQ
@@ -50,7 +51,7 @@ export class HqCombatVisualAdapter{
       body.visualRoot.rotation.set(0,selection.visualYaw??0,0);
       const transition=hqCombatTransition(spec,actor,time,age,frames,cues,selection);
       this.blendWeight=transition?.weight??1;
-      const result=this.request.pose(selection.action,selection.progress,selection.variant??0,this.blendWeight,transition?.source);
+      const result=this.request.pose(selection.action,selection.progress,selection.variant??0,this.blendWeight,transition?.source,this.request.anatomicalStatus==="ready"?hqCombatFaceContext(actor.id,time,frames,cues):undefined);
       if(result.status!=="selected"){this.hide("missing-clip");return;}
       this.current=this.physical==="held"?"grapple-held-provisional":selection.action;this.visibility(true);
     }catch(error){console.warn("HQ combat visual fallback",error);this.dispose();}
@@ -80,7 +81,7 @@ export class HqCombatVisualAdapter{
   }
   snapshot(){
     const state=this.request.state;
-    return {status:state.status,cue:this.current,body:state.status==="ready"?state.actor.body:null,
+    return {status:state.status,anatomy:this.request.anatomicalStatus,cue:this.current,body:state.status==="ready"?state.actor.body:null,
       visible:state.status==="ready"&&state.actor.anchor.isEnabled(),
       position:state.status==="ready"?state.actor.anchor.position.asArray():null,
       heading:state.status==="ready"?state.actor.anchor.rotation.y:null,
