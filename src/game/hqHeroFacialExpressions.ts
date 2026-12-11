@@ -5,7 +5,7 @@ export const HQ_EMOTIONS=["happy","sad","angry","surprised","fear","pain","disgu
 export type HqActiveEmotion=typeof HQ_EMOTIONS[number];
 export type HqEmotion="neutral"|HqActiveEmotion;
 export const HQ_EXPRESSION_ACTIONS=["innerBrowRaise","outerBrowRaise","browLower","eyeWiden","eyeSquint","cheekRaise","mouthFrown","mouthStretch","lipPress","noseWrinkle","smile","jawOpen"] as const;
-type Actions=readonly [number,number,number,number,number,number,number,number,number,number,number,number];
+export type Actions=readonly [number,number,number,number,number,number,number,number,number,number,number,number];
 // FACS-inspired artist presets, not a certified FACS measurement system.
 // Ten procedural action fields plus the two licensed smile/jaw deltas.
 export const HQ_EMOTION_ACTIONS:Readonly<Record<HqActiveEmotion,Actions>>={
@@ -17,6 +17,10 @@ export const HQ_EMOTION_ACTIONS:Readonly<Record<HqActiveEmotion,Actions>>={
   pain:[.43,0,.72,0,.80,.25,.44,.24,.34,.25,0,.25],
   disgust:[.10,0,.35,0,.35,.15,.35,0,.20,.88,0,.12],
 };
+export const HQ_BILATERAL_ACTIONS=HQ_EXPRESSION_ACTIONS.slice(0,10).flatMap((action,index)=>[
+  {name:action+"-left",action,index,side:-1 as const},{name:action+"-right",action,index,side:1 as const}
+]);
+export const HQ_FACE_TARGET_COUNT=3+2*HQ_EMOTIONS.length+HQ_BILATERAL_ACTIONS.length;
 export const hqExpressionUnit=(v:number)=>Number.isFinite(v)?Math.max(0,Math.min(1,v)):0;
 const smooth=(a:number,b:number,x:number)=>{const t=hqExpressionUnit((x-a)/(b-a));return t*t*(3-2*t);};
 const band=(x:number,a:number,b:number,c:number,d:number)=>smooth(a,b,x)*(1-smooth(c,d,x));
@@ -52,6 +56,17 @@ export function hqExpressionGeometryQuality(p:number[],q:number[],ids:number[]){
   }
   return {area,normal};
 }
+// A blink must preserve the mouth, brows and cheeks while taking over
+// the actual eyelid envelope. Smoothly protect all source eyelid motion.
+function blinkMask(asset:HqAnatomicalAsset,i:number){
+  return 1-smooth(.0002,.006,Math.hypot(asset.blink[i],asset.blink[i+1],asset.blink[i+2]));
+}
+function mappedAction(asset:HqAnatomicalAsset,fit:Fit,i:number,w:Actions){
+  const source=asset.positions.slice(i,i+3) as [number,number,number],d=hqFaceActionOffset(asset,i,w);
+  if(fit.neckBlend[i/3]<.999||!d.some(v=>v!==0))return [0,0,0];
+  const before=fit.mapSource(source),after=fit.mapSource([source[0]+d[0],source[1]+d[1],source[2]+d[2]]);
+  return after.map((v,k)=>v-before[k]);
+}
 export function buildHqFacialExpressions(asset:HqAnatomicalAsset,fit:Fit){
   const rest=fit.positions;
   return HQ_EMOTIONS.map(name=>{
@@ -84,7 +99,36 @@ export function buildHqFacialExpressions(asset:HqAnatomicalAsset,fit:Fit){
       if(minAreaRatio<.35||minNormalDot<.45)continue;
       const maxDisplacement=positions.reduce((m,v,i)=>Math.max(m,Math.abs(v-rest[i])),0);
       if(maxDisplacement<.00015||browOffset*strength<.00006)continue;
-      return {name,positions,jaw,smile,report:{name,strength,minAreaRatio,minNormalDot,maxDisplacement,browOffset:browOffset*strength,lidOffset:lidOffset*strength,mouthOffset:mouthOffset*strength}};
+      // Keep the full expression at open eyes and use a blink-compatible
+      // endpoint with the lid region restored during closure.
+      const safe=rest.slice(),maskedBase=rest.slice();
+      for(let i=0;i<asset.positions.length;i+=3){
+        const mask=blinkMask(asset,i);
+        for(let k=0;k<3;k++){
+          safe[i+k]=rest[i+k]+(positions[i+k]-rest[i+k])*mask;
+          maskedBase[i+k]=rest[i+k]+(base[i+k]-rest[i+k])*mask;
+        }
+      }
+      let blinkStrength=0,blinkArea=1,blinkNormal=1,blinkPositions=rest.slice();
+      // Retain full non-lid expression wherever the sampled incremental
+      // geometry permits. At minimum the original closed lid stays safe.
+      for(const bs of [1,.85,.7,.55,.4,.25,.125]){
+        const candidate=safe.map((v,i)=>maskedBase[i]+(v-maskedBase[i])*bs);
+        let area=1,normal=1;
+        for(const blink of [.5,1])for(const amount of [.5,1]){
+          const b=rest.map((v,i)=>v+blink*(fit.blink[i]-v)+amount*((1-blink)*(base[i]-v)+blink*(maskedBase[i]-v)));
+          const p=rest.map((v,i)=>v+blink*(fit.blink[i]-v)+amount*((1-blink)*(positions[i]-v)+blink*(candidate[i]-v)));
+          const q=hqExpressionGeometryQuality(b,p,fit.indices);area=Math.min(area,q.area);normal=Math.min(normal,q.normal);
+        }
+        if(area>=.35&&normal>=.45){blinkStrength=bs;blinkArea=area;blinkNormal=normal;blinkPositions=candidate;break;}
+      }
+      if(!blinkStrength){
+        // Fall back to the masked authored mouth and a conservative brow
+        // field, never to disappearing jaw/teeth motion. Report fallback
+        // explicitly; the browser art gate can distinguish this case.
+        blinkPositions=maskedBase;blinkArea=1;blinkNormal=1;
+      }
+      return {name,positions,blinkPositions,jaw,smile,report:{name,strength,minAreaRatio,minNormalDot,maxDisplacement,browOffset:browOffset*strength,lidOffset:lidOffset*strength,mouthOffset:mouthOffset*strength,blinkStrength,blinkArea,blinkNormal}};
     }
     throw Error("No safe facial expression candidate: "+name);
   });
@@ -101,4 +145,70 @@ export function stepHqEmotion(state:HqEmotionState,requested:HqEmotion,intensity
   }
   const weight=state.weight<target?Math.min(target,state.weight+delta):Math.max(target,state.weight-delta);
   return {name:requested,weight};
+}
+
+/** Independently address the negative/positive X side in the Lab front
+ * view. These are geometric targets, not a second portrait or texture. */
+export function buildHqBilateralActions(asset:HqAnatomicalAsset,fit:Fit){
+  const rest=fit.positions;
+  return HQ_BILATERAL_ACTIONS.map(channel=>{
+    const w=Array.from({length:12},(_,i)=>i===channel.index?1:0) as unknown as Actions;
+    const offsets=new Float64Array(rest.length),lid=channel.index===3||channel.index===4;
+    for(let i=0;i<asset.positions.length;i+=3){
+      const mask=smooth(0,.085,asset.positions[i]*channel.side)*(lid?1:blinkMask(asset,i));
+      if(!mask)continue;
+      const d=mappedAction(asset,fit,i,w);
+      for(let k=0;k<3;k++)offsets[i+k]=d[k]*mask;
+    }
+    for(const strength of [1,.85,.7,.55,.4,.25,.18,.125,.08,.04]){
+      const positions=rest.map((v,i)=>v+offsets[i]*strength);
+      let area=1,normal=1;
+      for(const amount of [.5,1]){
+        const p=rest.map((v,i)=>v+offsets[i]*strength*amount),q=hqExpressionGeometryQuality(rest,p,fit.indices);
+        area=Math.min(area,q.area);normal=Math.min(normal,q.normal);
+      }
+      if(area<.35||normal<.45)continue;
+      const maxDisplacement=positions.reduce((m,v,i)=>Math.max(m,Math.abs(v-rest[i])),0);
+      if(maxDisplacement<.00002)continue;
+      return {...channel,lid,positions,report:{name:channel.name,strength,minAreaRatio:area,minNormalDot:normal,maxDisplacement}};
+    }
+    throw Error("No safe bilateral action: "+channel.name);
+  });
+}
+type Bilateral=ReturnType<typeof buildHqBilateralActions>[number];
+/** On a changed slider combination only, verify the sum of the strongest
+ * four independent controls. Cap overlap rather than silently permitting
+ * arbitrarily many unvalidated additive targets. Blink gates only lid fields.
+ * Compare to the inherited manual baseline, not to an imaginary clean rig. */
+export function resolveHqActionMix(fit:Fit,actions:readonly Bilateral[],requested:readonly number[],smile:number,open:number){
+  const ranked=actions.map((_,i)=>({i,weight:hqExpressionUnit(requested[i]??0)})).filter(a=>a.weight>0).sort((a,b)=>b.weight-a.weight||a.i-b.i);
+  const picked=ranked.slice(0,4),rest=fit.positions;
+  if(!picked.length)return {weights:actions.map(()=>0),scale:1,limited:0,minAreaRatio:1,minNormalDot:1};
+  const lid=new Float64Array(rest.length),other=new Float64Array(rest.length);
+  for(const a of picked){
+    const target=actions[a.i],offset=target.lid?lid:other;
+    for(let i=0;i<rest.length;i++)offset[i]+=(target.positions[i]-rest[i])*a.weight;
+  }
+  for(const scale of [1,.85,.7,.55,.4,.25,.125,.0625]){
+    let area=1,normal=1;
+    for(const blink of [0,.5,1])for(const amount of [.5,1]){
+      const base=rest.map((v,i)=>v+smile*(fit.smile[i]-v)+open*(fit.open[i]-v)+blink*(fit.blink[i]-v));
+      const p=base.map((v,i)=>v+scale*amount*(other[i]+(1-blink)*lid[i])),q=hqExpressionGeometryQuality(base,p,fit.indices);
+      area=Math.min(area,q.area);normal=Math.min(normal,q.normal);
+    }
+    if(area>=.35&&normal>=.45)return {weights:actions.map((_,i)=>(picked.find(a=>a.i===i)?.weight??0)*scale),scale,limited:ranked.length-picked.length,minAreaRatio:area,minNormalDot:normal};
+  }
+  return {weights:actions.map(()=>0),scale:0,limited:ranked.length,minAreaRatio:1,minNormalDot:1};
+}
+/** Sample real source rim vertices. The ellipsoid score and signed lip
+ * separation are diagnostics, not a full mesh intersection/occlusion proof. */
+export function measureHqFacialClearance(fit:Fit,p:ArrayLike<number>){
+  const lidPaths=[[2278,2275,2271,2265,2213,2214,3263,3261,3259,2230,2233],[67,64,60,54,2,1,1149,1147,1145,19,22]];
+  const lids=lidPaths.map((ids,j)=>{
+    const eye=fit.eyes[j],r=ids.map(i=>Math.hypot(...[0,1,2].map(k=>(p[i*3+k]-eye.center[k])/eye.radii[k])));
+    return {minRadius:Math.min(...r),insideSamples:r.filter(n=>n<.97).length,samples:r.length};
+  });
+  const pairs=[[521,684],[519,542],[2700,2722]];
+  const lipGaps=pairs.map(([upper,lower])=>p[upper*3+1]-p[lower*3+1]);
+  return {lids,lipGaps,minLipGap:Math.min(...lipGaps)};
 }
