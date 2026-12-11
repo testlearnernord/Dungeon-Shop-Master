@@ -189,7 +189,7 @@ type Bilateral=ReturnType<typeof buildHqBilateralActions>[number];
  * four independent controls. Cap overlap rather than silently permitting
  * arbitrarily many unvalidated additive targets. Blink gates only lid fields.
  * Compare to the inherited manual baseline, not to an imaginary clean rig. */
-export function resolveHqActionMix(fit:Fit,actions:readonly Bilateral[],requested:readonly number[],smile:number,open:number){
+export function resolveHqActionMix(fit:Pick<Fit,"positions"|"indices"|"smile"|"open"|"blink">,actions:readonly Bilateral[],requested:readonly number[],smile:number,open:number){
   const ranked=actions.map((_,i)=>({i,weight:hqExpressionUnit(requested[i]??0)})).filter(a=>a.weight>0).sort((a,b)=>b.weight-a.weight||a.i-b.i);
   const picked=ranked.slice(0,4),rest=fit.positions;
   if(!picked.length)return {weights:actions.map(()=>0),scale:1,limited:0,minAreaRatio:1,minNormalDot:1};
@@ -211,7 +211,7 @@ export function resolveHqActionMix(fit:Fit,actions:readonly Bilateral[],requeste
 }
 /** Sample real source rim vertices. The ellipsoid score and signed lip
  * separation are diagnostics, not a full mesh intersection/occlusion proof. */
-export function measureHqFacialClearance(fit:Fit,p:ArrayLike<number>){
+export function measureHqFacialClearance(fit:Pick<Fit,"eyes">,p:ArrayLike<number>){
   const lidPaths=[[2278,2275,2271,2265,2213,2214,3263,3261,3259,2230,2233],[67,64,60,54,2,1,1149,1147,1145,19,22]];
   const lids=lidPaths.map((ids,j)=>{
     const eye=fit.eyes[j],r=ids.map(i=>Math.hypot(...[0,1,2].map(k=>(p[i*3+k]-eye.center[k])/eye.radii[k])));

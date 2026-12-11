@@ -96,3 +96,6 @@ Exhausted ordinary route resupply: an affordable first class weapon or sale-wort
 
 
 **Owner human roster acceptance (2026-12-11):** All 34 human anatomical candidates are provisionally visually accepted. Preserve these baselines. Runtime integration uses the existing shared presentation owner, same Pages site and canonical identities. The `?hq-anatomy=1` staging switch is temporary; the default must remain unchanged until full-roster technical and cross-surface/performance gates pass. See [runtime integration ledger](docs/HQ_HERO_RUNTIME_INTEGRATION.md). Do not claim final acceptance, invent speech roles or revive equipment cosmetics.
+
+
+**HQ load performance priority (2026-12-11):** Owner reports cross-surface stalls on hero model load after #552. Fix the shared creation pipeline before more facial features or default activation. Keep approved anatomical art and all 37 targets; move pure preparation off the main thread, bound reusable CPU data, batch GPU registration, yield between actor-local uploads, preserve cancellation and fallback. Measure cold/warm load, long tasks and real-device FPS; never infer performance acceptance from green CI alone. See [runtime integration ledger](docs/HQ_HERO_RUNTIME_INTEGRATION.md).

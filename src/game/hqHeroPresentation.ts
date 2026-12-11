@@ -11,7 +11,8 @@ import {hqHeroGroundLift} from "./hqHeroGroundLift.ts";
 import {HqHeroGarmentAssets,type HqHeroGarments} from "./hqHeroGarments.ts";
 import {HqWeaponAssets,type HqHeroWearableWeapons,type HqWeaponUrls} from "./hqHeroWearableWeapons.ts";
 import type {HqHeroPreviewLibrary} from "./hqHeroPreviewLibrary.ts";
-import {createHqAnatomicalPreview,type HqAnatomicalPreview} from "./hqHeroAnatomicalPreview.ts";
+import {createHqRuntimeAnatomicalPreview,readHqAnatomicalSource,type HqAnatomicalPreview} from "./hqHeroAnatomicalPreview.ts";
+import {prepareHqRuntimeHead} from "./hqHeroPreparedCache.ts";
 import {HqRuntimeHeadAssets,hqRuntimeFaceSample,type HqRuntimeFaceContext} from "./hqHeroRuntimeFace.ts";
 
 export interface HqPresentationIdentity {
@@ -43,6 +44,8 @@ export class HqHeroPresentation {
   private faceSample:ReturnType<typeof hqRuntimeFaceSample>|null=null;
   private faceDirty=false;
   get anatomicalStatus(){return this.faceStatus;}
+  private faceTiming:Readonly<{cache:string;workerMs:number;waitMs:number;queueMs:number;uploadMs:number;maxStepMs:number;steps:number;totalMs:number}>|null=null;
+  get anatomicalPerformance(){return this.faceTiming;}
   private afterSync:(()=>void)|null=null;
   readonly ready:Promise<HqPresentationState>;
   readonly appearance:ReturnType<typeof hqAppearanceForIdentity>;
@@ -80,7 +83,13 @@ export class HqHeroPresentation {
             const pair=await headAssets.load(appearance.portrait,body);
             if(this.cancellation.signal.aborted){actor.dispose();return this.current;}
             if(pair){
-              this.anatomy=createHqAnatomicalPreview(actor,pair.asset,pair.oral);
+              const started=performance.now();
+              const prepared=await prepareHqRuntimeHead(library.assets[body].url,readHqAnatomicalSource(actor),pair.asset,pair.oral);
+              if(this.cancellation.signal.aborted){actor.dispose();return this.current;}
+              const upload=await createHqRuntimeAnatomicalPreview(actor,pair.asset,pair.oral,prepared.prepared,this.cancellation.signal);
+              if(this.cancellation.signal.aborted){upload.preview.dispose();actor.dispose();return this.current;}
+              this.anatomy=upload.preview;
+              this.faceTiming={cache:prepared.cache,workerMs:prepared.workerMs,waitMs:prepared.waitMs,queueMs:upload.queueMs,uploadMs:upload.uploadMs,maxStepMs:upload.maxStepMs,steps:upload.steps,totalMs:performance.now()-started};
               this.faceStatus="ready";
             }else this.faceStatus="unsupported";
           }catch(error){

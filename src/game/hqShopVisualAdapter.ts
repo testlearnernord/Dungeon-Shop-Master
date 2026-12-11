@@ -26,7 +26,7 @@ export class HqShopVisualAdapter{
   get ready(){return this.request.ready;}
   inspect(){
     const state=this.request.state;
-    return {status:state.status,anatomy:this.request.anatomicalStatus,body:state.status==="ready"?state.actor.body:null,
+    return {status:state.status,anatomy:this.request.anatomicalStatus,anatomyPerformance:this.request.anatomicalPerformance,body:state.status==="ready"?state.actor.body:null,
       visible:state.status==="ready"&&state.actor.anchor.isEnabled(),
       legacyVisible:this.legacy.some(({mesh})=>!mesh.isDisposed()&&mesh.isEnabled()&&mesh.isVisible)};
   }
