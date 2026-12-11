@@ -14,13 +14,14 @@ import {HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
 import {fitHqAnatomicalHead,buildHqAnatomicalEye,hqAnatomicalExpression,hqPortraitRestingExpression,fitHqOralParts,hqEyeGazePositions,hqEyeTargetAngles,hqGazeTarget,type HqGazePreset,type HqAnatomicalAsset,type HqOralAsset} from "./hqHeroAnatomicalHead.ts";
 import {hqAnatomicalIdentity,hqSkinColors,hqSkinUvs,hqSkinDetailNormalMap,HQ_SKIN_DETAIL_SIZE} from "./hqHeroAnatomicalIdentity.ts";
 import {buildHqAnatomicalGroom,type HqGroomReport} from "./hqHeroAnatomicalGroom.ts";
-import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,finishHqSagittalNeck,type HqNeckFairingReport,type HqNeckContourReport,type HqSagittalReport} from "./hqHeroAnatomicalNeck.ts";
+import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,finishHqSagittalNeck,smoothHqFemaleNeckNormals,type HqNeckFairingReport,type HqNeckContourReport,type HqSagittalReport} from "./hqHeroAnatomicalNeck.ts";
 
 export interface HqAnatomicalPreview{
   readonly report:{readonly portrait:number;readonly headVertices:number;readonly headTriangles:number;readonly removedTriangles:number;
     readonly originalTriangles:number;readonly bodyTriangles:number;readonly eyeMeshes:number;readonly morphTargets:number;
     readonly frame:ReturnType<typeof fitHqAnatomicalHead>["frame"];readonly source:HqAnatomicalAsset["source"];
     readonly identity:ReturnType<typeof hqAnatomicalIdentity>["identity"];readonly complexion:{readonly skin:readonly number[];readonly seamColorGap:number;readonly seamUvGap:number;readonly detailSize:number;readonly pigmentRange:number};
+    readonly neckShading:ReturnType<typeof smoothHqFemaleNeckNormals>["report"]|null;
     readonly seamVertices:number;readonly bridgeTriangles:number;readonly neckCut:number;readonly splitTriangles:number;
     readonly oralMeshes:number;readonly jawTravel:number;readonly outwardScalpNormal:number;
     readonly oralMaskVertices:number;readonly maxBridgeEdge:number;readonly maxCollarShift:number;
@@ -53,6 +54,16 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
   const headIndex=headBone.getIndex(),body=clipHqAnatomicalNeck(actor.body,sourcePositions,sourceNormals,sourceJoints,sourceWeights,oldIndices);
   const fitted=finishHqSagittalNeck(stitchHqAnatomicalNeck(fitHqAnatomicalHead(asset,sourcePositions,oral,body),body),body,actor.body);
   const fit=hqAnatomicalIdentity(asset,fitted),mouth=fitHqOralParts(asset,oral,fit);
+  // The two female pilots share a collar shading correction. Keep the
+  // accepted male normal pipeline and all fitted geometry unchanged.
+  const rawHeadNormals:number[]=[];
+  const neckShading=actor.body==="female"?(()=>{
+    const oriented=fit.indices.slice();
+    for(let i=0;i<oriented.length;i+=3)[oriented[i+1],oriented[i+2]]=[oriented[i+2],oriented[i+1]];
+    VertexData.ComputeNormals(fit.positions,oriented,rawHeadNormals);
+    return smoothHqFemaleNeckNormals(body,fit.positions,oriented,rawHeadNormals,fit.seamPairs,fit.frame.neckCenter);
+  })():null;
+  if(neckShading)body.normals=neckShading.bodyNormals;
   const bodyColors=hqSkinColors(body.positions),headColors=hqSkinColors(fit.positions,fit.colors);
   const bodyUvs=hqSkinUvs(body.positions),headUvs=hqSkinUvs(fit.positions);
   // Use the exact retained body color at each welded seam vertex.
@@ -118,6 +129,7 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     const oriented=data.indices.slice();
     for(let i=0;i<oriented.length;i+=3)[oriented[i+1],oriented[i+2]]=[oriented[i+2],oriented[i+1]];
     VertexData.ComputeNormals(data.positions,oriented,normals);
+    if(part==="head"&&neckShading)for(let i=0;i<normals.length;i++)normals[i]=neckShading.headNormals[i];
     vertex.positions=data.positions;vertex.indices=oriented;vertex.normals=normals;vertex.colors=data.colors;
     if(part==="head")vertex.uvs=headUvs;
     const j:number[]=[],w:number[]=[];
@@ -242,6 +254,14 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     for(const [name,positions] of targets){
       const target=new MorphTarget(name,0,scene),normals:number[]=[];
       VertexData.ComputeNormals(positions,head.getIndices()!,normals);
+      // Transfer the same bounded neutral-normal correction to each
+      // expression endpoint. Preserve its own geometric normal change.
+      if(neckShading)for(let i=0;i<normals.length;i+=3){
+        const d=[0,1,2].map(k=>neckShading.headNormals[i+k]-rawHeadNormals[i+k]);
+        if(!d.some(v=>Math.abs(v)>1e-9))continue;
+        const n=d.map((v,k)=>normals[i+k]+v),length=Math.hypot(...n);
+        if(length>1e-8)for(let k=0;k<3;k++)normals[i+k]=n[k]/length;
+      }
       for(const p of fit.seamPairs)for(let k=0;k<3;k++)normals[p.head*3+k]=body.normals[p.body*3+k];
       target.setPositions(Float32Array.from(positions));target.setNormals(Float32Array.from(normals));manager.addTarget(target);
     }
@@ -274,7 +294,7 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     return {report:{portrait:asset.portrait,headVertices:fit.positions.length/3,headTriangles:fit.indices.length/3,
       removedTriangles:body.removedTriangles,originalTriangles:oldIndices.length/3,bodyTriangles:body.indices.length/3,eyeMeshes:eyes.length,morphTargets:targets.length,frame:fit.frame,source:asset.source,
       identity:fit.identity,complexion:{skin:asset.skin,seamColorGap,seamUvGap,detailSize:skinDetail.getSize().width,pigmentRange},
-      seamVertices:fit.seamPairs.length,bridgeTriangles:fit.bridgeTriangles,neckCut:body.cut,splitTriangles:body.splitTriangles,oralMeshes:mouth.parts.length,jawTravel:mouth.jawTravel,outwardScalpNormal,oralMaskVertices:fit.oralMaskVertices,
+      neckShading:neckShading?.report??null,seamVertices:fit.seamPairs.length,bridgeTriangles:fit.bridgeTriangles,neckCut:body.cut,splitTriangles:body.splitTriangles,oralMeshes:mouth.parts.length,jawTravel:mouth.jawTravel,outwardScalpNormal,oralMaskVertices:fit.oralMaskVertices,
       maxBridgeEdge:fit.maxBridgeEdge,maxCollarShift:fit.maxCollarShift,bindHead,bindNeck,fairing:fit.fairing,finishing:fit.finishing,contour:fit.contour,sagittal:fit.sagittal,groom:groom.report},
       setGroomVisible,setDetailsVisible,setExpression,snapshot:()=>{
         const h=worldCenter(head);
