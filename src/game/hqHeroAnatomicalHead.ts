@@ -236,6 +236,11 @@ export function hqEyeTargetAngles(center:V3,target:V3,radii:V3){
   return {yaw:bounded(Math.atan2(x,z),.38),pitch:bounded(Math.atan2(y,Math.hypot(x,z)),.28)};
 }
 export type HqGazePreset="center"|"left"|"right"|"up"|"down"|"auto";
+/** Portrait-specific resting expression, independent of explicit gaze tests.
+ * Reuse the fitted blink target so lids, lashes and brows move together. */
+export function hqPortraitRestingExpression(portrait:number,preset:HqGazePreset,auto:boolean,inspect:boolean){
+  return portrait===41&&preset==="auto"&&auto&&!inspect?{blinkFloor:.24,gazeYOffset:-.055}:{blinkFloor:0,gazeYOffset:0};
+}
 export function hqGazeTarget(eyes:readonly {center:V3}[],time:number,preset:HqGazePreset,inspect:boolean):V3{
   const c=eyes[0].center.map((v,i)=>(v+eyes[1].center[i])*.5);
   const offsets:Record<Exclude<HqGazePreset,"auto">,readonly [number,number]>={center:[0,0],left:[-.17,0],right:[.17,0],up:[0,.13],down:[0,-.13]};
