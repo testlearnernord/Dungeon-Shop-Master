@@ -11,7 +11,7 @@ import {MorphTarget} from "@babylonjs/core/Morph/morphTarget";
 import {MorphTargetManager} from "@babylonjs/core/Morph/morphTargetManager";
 import type {HqHeroActor} from "./hqHeroSceneAssets.ts";
 import {HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
-import {fitHqAnatomicalHead,buildHqAnatomicalEye,hqAnatomicalExpression,fitHqOralParts,hqEyeGazePositions,hqEyeTargetAngles,hqGazeTarget,type HqGazePreset,type HqAnatomicalAsset,type HqOralAsset} from "./hqHeroAnatomicalHead.ts";
+import {fitHqAnatomicalHead,buildHqAnatomicalEye,hqAnatomicalExpression,hqPortraitRestingExpression,fitHqOralParts,hqEyeGazePositions,hqEyeTargetAngles,hqGazeTarget,type HqGazePreset,type HqAnatomicalAsset,type HqOralAsset} from "./hqHeroAnatomicalHead.ts";
 import {hqAnatomicalIdentity,hqSkinColors,hqSkinUvs,hqSkinDetailNormalMap,HQ_SKIN_DETAIL_SIZE} from "./hqHeroAnatomicalIdentity.ts";
 import {buildHqAnatomicalGroom,type HqGroomReport} from "./hqHeroAnatomicalGroom.ts";
 import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,finishHqSagittalNeck,type HqNeckFairingReport,type HqNeckContourReport,type HqSagittalReport} from "./hqHeroAnatomicalNeck.ts";
@@ -28,7 +28,7 @@ export interface HqAnatomicalPreview{
   setGroomVisible(visible:boolean):void;
   setDetailsVisible(visible:boolean):void;
   setExpression(time:number,smile:number,open:number,auto:boolean,manualBlink:number,gazePreset?:HqGazePreset,inspect?:boolean):void;
-  snapshot():{readonly modules:number;readonly skinShared:boolean;readonly influences:number[];readonly headDistance:number;readonly eyeDistances:number[];readonly bodyTriangles:number;readonly morphDisplacement:number;readonly posedSeamGap:number;readonly jawDisplacement:number;readonly gaze:number;readonly pupils:number[][];readonly posedPupils:number[][];readonly gazeError:number[];readonly groomModules:number;readonly groomSkinBound:boolean;readonly browMorphTargets:number;readonly detailModules:number;readonly detailSkinBound:boolean;readonly lashMorphDisplacement:number;readonly beardMorphDisplacement:number;readonly beardShadowDelta:number};
+  snapshot():{readonly modules:number;readonly skinShared:boolean;readonly influences:number[];readonly headDistance:number;readonly eyeDistances:number[];readonly bodyTriangles:number;readonly morphDisplacement:number;readonly posedSeamGap:number;readonly jawDisplacement:number;readonly gaze:number;readonly pupils:number[][];readonly posedPupils:number[][];readonly gazeError:number[];readonly restingBlinkFloor:number;readonly restingGazeYOffset:number;readonly groomModules:number;readonly groomSkinBound:boolean;readonly browMorphTargets:number;readonly detailModules:number;readonly detailSkinBound:boolean;readonly lashMorphDisplacement:number;readonly beardMorphDisplacement:number;readonly beardShadowDelta:number};
   dispose():void;
 }
 /** Reversible Lab-only replacement. A private copy excludes the old head
@@ -68,7 +68,7 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
   const pigmentRange=pigmentMax-pigmentMin;
   const seamMap=new Map(fit.seamPairs.map(p=>[p.head,p.body]));
   const modules:Mesh[]=[],materials:PBRMaterial[]=[],geometries:Geometry[]=[];
-  let privateBody:Geometry|null=null,manager:MorphTargetManager|null=null,skinDetail:RawTexture|null=null,closed=false,gaze=0;
+  let privateBody:Geometry|null=null,manager:MorphTargetManager|null=null,skinDetail:RawTexture|null=null,closed=false,gaze=0,restingBlinkFloor=0,restingGazeYOffset=0;
   const auxiliaryManagers:MorphTargetManager[]=[];
   const dispose=()=>{
     if(closed)return;closed=true;
@@ -255,14 +255,17 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     const setExpression=(time:number,smile:number,open:number,auto:boolean,manualBlink:number,preset:HqGazePreset=auto?"auto":"center",inspect=false)=>{
       if(closed||!manager)return;
       const e=hqAnatomicalExpression(time,smile,open,auto);
-      manager.getTarget(0).influence=Math.max(e.blink,Math.max(0,Math.min(1,manualBlink)));
+      const resting=hqPortraitRestingExpression(asset.portrait,preset,auto,inspect);
+      restingBlinkFloor=resting.blinkFloor;restingGazeYOffset=resting.gazeYOffset;
+      manager.getTarget(0).influence=Math.max(e.blink,restingBlinkFloor,Math.max(0,Math.min(1,manualBlink)));
       manager.getTarget(1).influence=e.smile;manager.getTarget(2).influence=e.open;
       for(let i=0;i<3;i++){
         browManager.getTarget(i).influence=manager.getTarget(i).influence;
         for(const m of detailManagers)m.getTarget(i).influence=manager.getTarget(i).influence;
       }
       for(const m of jawManagers)m.getTarget(0).influence=e.open;
-      updateGaze(hqGazeTarget(fit.eyes,time,preset==="auto"&&!auto?"center":preset,inspect));
+      const target=hqGazeTarget(fit.eyes,time,preset==="auto"&&!auto?"center":preset,inspect);
+      updateGaze([target[0],target[1]+restingGazeYOffset,target[2]]);
     };
     return {report:{portrait:asset.portrait,headVertices:fit.positions.length/3,headTriangles:fit.indices.length/3,
       removedTriangles:body.removedTriangles,originalTriangles:oldIndices.length/3,bodyTriangles:body.indices.length/3,eyeMeshes:eyes.length,morphTargets:targets.length,frame:fit.frame,source:asset.source,
@@ -301,7 +304,7 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
           headDistance:Vector3.Distance(h.center,oldCenter)/extent,
           eyeDistances:eyes.map(e=>Vector3.Distance(worldCenter(e).center,h.center)/h.extent),bodyTriangles:source.getTotalIndices()/3,morphDisplacement,posedSeamGap,jawDisplacement,gaze,
           pupils:eyes.map(e=>Array.from(e.getVerticesData(VertexBuffer.PositionKind)!).slice(0,3)),
-          posedPupils:eyes.map(e=>Array.from(e.getPositionData(true,false)!).slice(0,3)),gazeError:eyeData.map(e=>e.error)};
+          posedPupils:eyes.map(e=>Array.from(e.getPositionData(true,false)!).slice(0,3)),gazeError:eyeData.map(e=>e.error),restingBlinkFloor,restingGazeYOffset};
       },dispose};
   }catch(error){dispose();throw error;}
 }
