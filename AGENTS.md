@@ -13,7 +13,7 @@ This is the compact, **current** instruction file for developing Dungeon Shop Ma
 
 All repository documentation, issue/PR text, commit messages and new code comments must be in English. Chat language does not change repository language.
 
-**HQ portrait-to-face rollout (owner-locked):** Read [four-pilot lessons and workflow](docs/HQ_HERO_PORTRAIT_WORKFLOW.md) and [individual human portrait inventory](docs/HQ_HERO_PORTRAIT_INVENTORY.md) before any new human identity. The 30 remaining active expansion portraits require individual visible-reference briefs before modeling; no mass palette swap or automatic anatomy from complexion. Preserve provisional H042 #546 acceptance and H027/H030 baselines, and finish H038 art review before expanding. No production activation from a green geometry gate alone. Technical and visual gates are independent.
+**HQ portrait-to-face rollout (owner-locked):** Read [four-pilot lessons and workflow](docs/HQ_HERO_PORTRAIT_WORKFLOW.md) and [individual human portrait inventory](docs/HQ_HERO_PORTRAIT_INVENTORY.md) before any new human identity. The 30 remaining active expansion portraits require individual visible-reference briefs before modeling; no mass palette swap or automatic anatomy from complexion. Preserve all four provisionally accepted neutral baselines (H042 #546, H038 and female collar #548, H027/H030 earlier direction). The owner requires the shared [facial expression foundation](docs/HQ_HERO_FACIAL_EXPRESSIONS.md) and four-pilot art review before expanding. No production activation from a green geometry gate alone. Technical and visual gates are independent.
 
 ## Source of truth and status words
 
