@@ -1,12 +1,13 @@
+import {hqBatchOneProfile,HQ_HUMAN_PROFILES,type HqHumanPortrait} from "./hqHeroPortraitBatchOne.ts";
 import type {HqHeroBody} from "./hqHeroSceneAssets.ts";
 import {HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
 import {hqIdentityHeadFrame} from "./hqHeroIdentityProfile.ts";
 
 type V3=readonly [number,number,number];
-export type HqAnatomicalPortrait=26|29|37|41;
-export const HQ_ANATOMICAL_PILOTS={26:"female",29:"male",37:"female",41:"male"} as const;
+export type HqAnatomicalPortrait=26|29|37|41|HqHumanPortrait;
+export const HQ_ANATOMICAL_PILOTS={26:"female",29:"male",37:"female",41:"male",...Object.fromEntries(Object.entries(HQ_HUMAN_PROFILES).map(([id,p])=>[id,p.body])) as Record<HqHumanPortrait,HqHeroBody>} as const;
 export function isHqAnatomicalPilot(portrait:number,body:HqHeroBody):portrait is HqAnatomicalPortrait{
-  return ((portrait===26||portrait===37)&&body==="female")||((portrait===29||portrait===41)&&body==="male");
+  return ((portrait===26||portrait===37)&&body==="female")||((portrait===29||portrait===41)&&body==="male")||hqBatchOneProfile(portrait)?.body===body;
 }
 export interface HqAnatomicalAsset{
   readonly version:1;readonly portrait:HqAnatomicalPortrait;readonly body:HqHeroBody;
@@ -239,6 +240,8 @@ export type HqGazePreset="center"|"left"|"right"|"up"|"down"|"auto";
 /** Portrait-specific resting expression, independent of explicit gaze tests.
  * Reuse the fitted blink target so lids, lashes and brows move together. */
 export function hqPortraitRestingExpression(portrait:number,preset:HqGazePreset,auto:boolean,inspect:boolean){
+  const batch=hqBatchOneProfile(portrait);
+  if(batch&&preset==="auto"&&auto&&!inspect)return {blinkFloor:batch.rest[0],gazeYOffset:batch.rest[1]};
   return preset==="auto"&&auto&&!inspect?(portrait===41?{blinkFloor:.24,gazeYOffset:-.055}:portrait===37?{blinkFloor:.28,gazeYOffset:-.018}:{blinkFloor:0,gazeYOffset:0}):{blinkFloor:0,gazeYOffset:0};
 }
 export function hqGazeTarget(eyes:readonly {center:V3}[],time:number,preset:HqGazePreset,inspect:boolean):V3{
