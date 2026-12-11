@@ -347,11 +347,41 @@ try{
     await gaze.selectOption("right");const inspectRight=await check();
     if(inspectRight.posedPupils.some((p,i)=>Math.hypot(...p.map((n,k)=>n-inspect.posedPupils[i][k]))<.0005))throw Error("Posed inspect gaze did not move");
     await captureVisible(join(faceEvidence,evidenceName+"-inspect-gaze.png"));
+    // Action-aware acting: sample a real conversation clip at its own
+    // duration, compare a speaker with a silent listener and aim at
+    // fixed simulated world points through the actual posed head.
+    await lab.locator("#appearance-action").selectOption("shop.conversation");
+    const acting=lab.locator("#anatomical-action-face"),speech=lab.locator("#anatomical-speech-role"),side=lab.locator("#anatomical-attention-side");
+    await acting.check();await speech.selectOption("speaker");
+    let speaking=null,speakingProgress=0;
+    for(const fraction of [.08,.17,.26,.35,.44,.53,.62,.71,.80,.89]){
+      await setRange("appearance-progress",fraction);
+      const s=await check();
+      if(s.attention.mode==="world"&&s.influences[2]>.18&&s.jawDisplacement>.00015){speaking=s;speakingProgress=fraction;break;}
+    }
+    if(!speaking)throw Error("Conversation action did not articulate toward a reachable partner");
+    await captureVisible(join(faceEvidence,evidenceName+"-conversation-speaker.png"));
+    await speech.selectOption("listener");
+    const listening=await check();
+    if(listening.influences[2]>1e-6||listening.jawDisplacement>1e-6||listening.attention.mode!=="world")throw Error("Listener unexpectedly speaking or missing gaze "+JSON.stringify(listening));
+    await captureVisible(join(faceEvidence,evidenceName+"-conversation-listener.png"));
+    await side.selectOption("-1");const partnerLeft=await check();
+    await side.selectOption("1");const partnerRight=await check();
+    if(partnerLeft.attention.mode!=="world"||partnerRight.attention.mode!=="world"||
+       Math.hypot(...partnerRight.attention.localTarget.map((v,i)=>v-partnerLeft.attention.localTarget[i]))<.01||
+       partnerRight.posedPupils.every((p,i)=>Math.hypot(...p.map((v,k)=>v-partnerLeft.posedPupils[i][k]))<.00015))
+      throw Error("Posed partner gaze did not track changed world point "+JSON.stringify({partnerLeft,partnerRight}));
+    await side.selectOption("0");await speech.selectOption("speaker");
+    await lab.locator("#appearance-play").check();
+    await page.waitForFunction(()=>Number(document.querySelector("#appearance-progress")?.value)>0,{},{timeout:10000});
+    await lab.locator("#appearance-play").uncheck();
+    await acting.uncheck();await lab.locator("#anatomical-emotion-reset").click();
+    const actionEvidence={speakingProgress,speaking,listening,partnerLeft,partnerRight};
     await lab.locator("#appearance-action").selectOption("hero.idle");await check();
     await lab.locator("#anatomical-original").click();
     if(await lab.getAttribute("data-anatomical-state")!=="original"||Number(await lab.getAttribute("data-source-triangles"))!==original||
       await lab.getAttribute("data-anatomical-snapshot")!=="null")throw Error("Original head restoration failed");
-    anatomicalReports.push({body,portrait,...report,neutral,closedEyes,expression,emotionEvidence,left,right,up,down,inspect,inspectRight});
+    anatomicalReports.push({body,portrait,...report,neutral,closedEyes,expression,emotionEvidence,actionEvidence,left,right,up,down,inspect,inspectRight});
   }
   const originalMale=anatomicalReports.find(r=>r.portrait===29),contrastMale=anatomicalReports.find(r=>r.portrait===41);
   if(!originalMale||!contrastMale||originalMale.headVertices!==contrastMale.headVertices||
