@@ -310,7 +310,7 @@ test("anatomical replacement removes pure head triangles but retains mixed and b
 });
 
 import {parseHqOralAsset,fitHqOralParts,hqEyeGazePositions,hqInteriorOralMask,hqGazeTarget,hqEyeTargetAngles,hqPortraitRestingExpression} from "../../src/game/hqHeroAnatomicalHead.ts";
-import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops,fairHqAnatomicalNeck,finishHqAnatomicalNeck,polishHqAnatomicalNeck,finishHqSagittalNeck,hqSagittalChordDeficit,hqNeckContourInset,sampleHqNeckFront,sampleHqNeckSection,hqNeckProfile} from "../../src/game/hqHeroAnatomicalNeck.ts";
+import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops,fairHqAnatomicalNeck,finishHqAnatomicalNeck,polishHqAnatomicalNeck,finishHqSagittalNeck,smoothHqFemaleNeckNormals,hqSagittalChordDeficit,hqNeckContourInset,sampleHqNeckFront,sampleHqNeckSection,hqNeckProfile} from "../../src/game/hqHeroAnatomicalNeck.ts";
 test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam and fixed morph boundary",()=>{
   for(const [portrait,body] of [[26,"female"],[29,"male"]] as const){
     const read=(name:string)=>JSON.parse(readAnatomicalAsset(new URL("../../public/assets/hq-head-pilot/"+name+"-"+portrait+".json",import.meta.url),"utf8"));
@@ -419,7 +419,7 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
       assert.equal(fourth.identity.basePortrait,26);
       assert(fourth.identity.maxDisplacement>=.0025&&fourth.identity.minAreaRatio>=.35&&fourth.identity.minNormalDot>=.45);
       const f=fourth.identity.femaleContrast;
-      assert(f.strength>0&&f.cheekProjection>=.0008&&f.lipProjection<=-.0015&&f.chinProjection>=.0005&&f.chinSamples>=10&&f.jawExpansion>=.0008);
+      assert(f.strength>0&&f.cheekProjection<=-.0008&&f.lipProjection<=-.0015&&f.chinProjection>=.0005&&f.chinSamples>=10&&f.jawExpansion<=-.0008);
       assert.equal(f.protectedDisplacement,0);
       for(const pair of sagittal.seamPairs)for(const m of [fourth.positions,fourth.blink,fourth.smile,fourth.open])
         assert.deepEqual(m.slice(pair.head*3,pair.head*3+3),bodySagittal.positions.slice(pair.body*3,pair.body*3+3));
@@ -430,7 +430,7 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
       assert(g.browStrands>=85&&g.browAnchors===g.browVertices&&g.lashStrands===60);
       assert.equal(g.beardStrands,0);
       const details=g.portraitGroom;
-      assert(details.coilHeavySide>=60&&details.coilCroppedSide<=20&&details.coilHeavySide>=4*details.coilCroppedSide);
+      assert(details.coilHeavySide>=60&&details.coilCroppedSide<=20&&details.coilHeavySide>=4*details.coilCroppedSide&&details.clippedFollicles>=200);
       assert(details.browSlitSkipped>=9&&details.earringCount===2&&details.earringVertices===522&&details.earringAnchorGap<.025);
       assert.equal(groom.report.portraitGroom.earringCount,0);
       for(const m of [fourthGroom.hair,fourthGroom.brows,fourthGroom.lashes,fourthGroom.jewelry]){
@@ -656,7 +656,7 @@ test("H042 is an independent male shape and complexion on the same anatomical so
 });
 test("H042 downcast resting expression is isolated from explicit gaze and other pilots",()=>{
   assert.deepEqual(hqPortraitRestingExpression(41,"auto",true,false),{blinkFloor:.24,gazeYOffset:-.055});
-  assert.deepEqual(hqPortraitRestingExpression(37,"auto",true,false),{blinkFloor:.18,gazeYOffset:0});
+  assert.deepEqual(hqPortraitRestingExpression(37,"auto",true,false),{blinkFloor:.28,gazeYOffset:-.018});
   assert.deepEqual(hqPortraitRestingExpression(37,"center",true,false),{blinkFloor:0,gazeYOffset:0});
   assert.deepEqual(hqPortraitRestingExpression(37,"auto",true,true),{blinkFloor:0,gazeYOffset:0});
   for(const [portrait,preset,auto,inspect] of [[29,"auto",true,false],[26,"auto",true,false],[41,"auto",false,false],[41,"auto",true,true],[41,"center",true,false],[41,"up",true,false]] as const)
@@ -689,4 +689,22 @@ test("remaining human portrait art inventory covers exactly all 30 non-pilot act
     assert.equal(rig,portraitGender(i));
     assert([face,hair,signature,unknown].every(s=>s.trim().length>12));
   }
+});
+
+test("female collar shading welds duplicate normals without moving geometry and shares seam normals",()=>{
+  // Two non-coplanar faces with duplicate position IDs and opposite
+  // authored per-face normals at the collar. An isolated distant face
+  // is deliberately outside the repair window.
+  const positions=[0,0,.025,.02,0,.025,0,-.02,.025,0,0,.025,0,-.02,.025,-.02,0,.012,.2,-.2,0,.22,-.2,0,.2,-.22,0];
+  const normals=[0,0,1,0,0,1,0,0,1,-.55,0,.835,-.55,0,.835,-.55,0,.835,0,0,1,0,0,1,0,0,1];
+  const body={positions:positions.slice(),normals:normals.slice(),joints:[],weights:[],indices:[0,1,2,3,4,5,6,7,8],ring:[0],cut:0,removedTriangles:0,splitTriangles:0};
+  const head=[0,0,.025,.02,0,.025,0,.02,.025],hn=[0,0,1,0,0,1,0,0,1];
+  const result=smoothHqFemaleNeckNormals(body,head,[0,2,1],hn,[{head:0,body:0}],[0,0,0]);
+  assert(result.report.bodyVertices>0&&result.report.headVertices>0&&result.report.weldedGroups>=2);
+  assert.deepEqual(result.bodyNormals.slice(0,3),result.bodyNormals.slice(9,12));
+  assert.deepEqual(result.headNormals.slice(0,3),result.bodyNormals.slice(0,3));
+  assert.deepEqual(result.bodyNormals.slice(18),normals.slice(18));
+  assert.deepEqual(body.positions,positions);assert.deepEqual(body.normals,normals);
+  assert.equal(result.report.maxSeamGap,0);
+  assert(result.bodyNormals.every(Number.isFinite)&&result.headNormals.every(Number.isFinite));
 });
