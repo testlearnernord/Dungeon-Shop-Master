@@ -145,7 +145,7 @@ export type HqPreparedAnatomical=ReturnType<typeof prepareHqAnatomical>;
 /** Transfer GPU-ready buffers without copying or detaching actor inputs. */
 export function hqPreparedTransfers(data:HqPreparedAnatomical):ArrayBuffer[]{
   const buffers=new Set<ArrayBuffer>();
-  for(const mesh of Object.values(data.meshes))for(const value of Object.values(mesh))buffers.add(value.buffer as ArrayBuffer);
+  for(const mesh of Object.values(data.meshes))for(const value of Object.values(mesh))if(value)buffers.add(value.buffer as ArrayBuffer);
   for(const list of Object.values(data.morphs))for(const target of list){buffers.add(target.positions.buffer as ArrayBuffer);buffers.add(target.normals.buffer as ArrayBuffer);}
   return [...buffers];
 }

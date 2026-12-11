@@ -1,9 +1,39 @@
 import type {HqAnatomicalSource,HqPreparedAnatomical} from "./hqHeroAnatomicalPreparation.ts";
 import type {HqAnatomicalAsset,HqOralAsset} from "./hqHeroAnatomicalHead.ts";
 type Result={prepared:HqPreparedAnatomical;workerMs:number};
-type Entry={promise:Promise<Result>;bytes:number|null};
-const cache=new Map<string,Entry>();
-const MAX_ENTRIES=8,MAX_BYTES=128*1024*1024;
+type Entry<T>={promise:Promise<T>;bytes:number|null};
+/** Bounded completed payloads; a failed preparation is never cached. */
+export class HqPreparedPayloadCache<T>{
+  private readonly entries=new Map<string,Entry<T>>();
+  private readonly maxEntries:number;
+  private readonly maxBytes:number;
+  private readonly sizeOf:(value:T)=>number;
+  constructor(maxEntries:number,maxBytes:number,sizeOf:(value:T)=>number){
+    this.maxEntries=maxEntries;this.maxBytes=maxBytes;this.sizeOf=sizeOf;
+  }
+  get(key:string,load:()=>Promise<T>){
+    let entry=this.entries.get(key);
+    const status=entry?(entry.bytes===null?"pending-hit":"hit"):"miss";
+    if(entry){this.entries.delete(key);this.entries.set(key,entry);}
+    else{
+      entry={promise:Promise.resolve().then(load),bytes:null};this.entries.set(key,entry);
+      const current=entry;
+      void current.promise.then(result=>{
+        if(this.entries.get(key)===current){current.bytes=this.sizeOf(result);this.trim();}
+      },()=>{if(this.entries.get(key)===current)this.entries.delete(key);});
+    }
+    return {promise:entry.promise,status};
+  }
+  private trim(){
+    const ready=[...this.entries].filter(([,e])=>e.bytes!==null);
+    let bytes=ready.reduce((sum,[,e])=>sum+(e.bytes??0),0),count=ready.length;
+    for(const [key,e] of ready){
+      if(count<=this.maxEntries&&bytes<=this.maxBytes)break;
+      this.entries.delete(key);count--;bytes-=e.bytes??0;
+    }
+  }
+}
+const cache=new HqPreparedPayloadCache<Result>(8,128*1024*1024,result=>bytesOf(result.prepared));
 let worker:Worker|null=null,nextId=0;
 const pending=new Map<number,{resolve:(value:Result)=>void;reject:(reason:Error)=>void}>();
 function reset(error:Error){
@@ -32,14 +62,6 @@ function bytesOf(value:unknown,seen=new Set<object>()):number{
   if(Array.isArray(value)&&value.length>0&&typeof value[0]==="number")return value.length*8;
   return Object.values(value).reduce((sum:number,v)=>sum+bytesOf(v,seen),0);
 }
-function trim(){
-  const ready=[...cache].filter(([,e])=>e.bytes!==null);
-  let bytes=ready.reduce((sum,[,e])=>sum+(e.bytes??0),0),count=ready.length;
-  for(const [key,e] of ready){
-    if(count<=MAX_ENTRIES&&bytes<=MAX_BYTES)break;
-    cache.delete(key);count--;bytes-=e.bytes??0;
-  }
-}
 function request(source:HqAnatomicalSource,asset:HqAnatomicalAsset,oral:HqOralAsset){
   return new Promise<Result>((resolve,reject)=>{
     const id=++nextId;
@@ -56,16 +78,7 @@ function request(source:HqAnatomicalSource,asset:HqAnatomicalAsset,oral:HqOralAs
 export async function prepareHqRuntimeHead(bodyUrl:string,source:HqAnatomicalSource,asset:HqAnatomicalAsset,oral:HqOralAsset){
   const key=bodyUrl+"|"+source.body+"|"+source.headIndex+"|"+asset.portrait;
   const start=performance.now();
-  let entry=cache.get(key);
-  const status=entry?(entry.bytes===null?"pending-hit":"hit"):"miss";
-  if(entry){cache.delete(key);cache.set(key,entry);}
-  else{
-    entry={promise:request(source,asset,oral),bytes:null};cache.set(key,entry);
-    const current=entry;
-    void current.promise.then(result=>{
-      if(cache.get(key)===current){current.bytes=bytesOf(result.prepared);trim();}
-    },()=>{if(cache.get(key)===current)cache.delete(key);});
-  }
+  const entry=cache.get(key,()=>request(source,asset,oral));
   const result=await entry.promise;
-  return {...result,cache:status,waitMs:performance.now()-start};
+  return {...result,cache:entry.status,waitMs:performance.now()-start};
 }

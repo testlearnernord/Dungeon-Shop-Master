@@ -110,7 +110,7 @@ function* buildHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAsset,ora
     modules.push(mesh);
     geometries.push(new Geometry(mesh.name+":geometry",scene,vertexFor(part,updatable),updatable,mesh));
     mesh.skeleton=actor.skeleton;mesh.numBoneInfluencers=4;mesh.material=mat;mesh.useVertexColors=true;mesh.hasVertexAlpha=false;
-    mesh.isPickable=false;mesh.checkCollisions=false;mesh.alwaysSelectAsActiveMesh=!prepared;mesh.setEnabled(true);
+    mesh.isPickable=false;mesh.checkCollisions=false;mesh.alwaysSelectAsActiveMesh=true;mesh.setEnabled(true);
     return mesh;
   };
   const morphFor=(part:string,mesh:Mesh)=>{
@@ -361,7 +361,10 @@ export function createHqRuntimeAnatomicalPreview(actor:HqHeroActor,asset:HqAnato
         // Let the browser render and handle input even during several arrivals.
         await new Promise<void>(resolve=>{
           if(document.hidden){setTimeout(resolve,16);return;}
-          requestAnimationFrame(()=>setTimeout(resolve,0));
+          let finished=false,frame=0;
+          const finish=()=>{if(finished)return;finished=true;clearTimeout(timer);cancelAnimationFrame(frame);resolve();};
+          const timer=setTimeout(finish,80);
+          frame=requestAnimationFrame(()=>setTimeout(finish,0));
         });
       }
     }finally{builder.return(undefined);}

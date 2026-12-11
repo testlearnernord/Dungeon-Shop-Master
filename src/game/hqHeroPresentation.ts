@@ -44,7 +44,7 @@ export class HqHeroPresentation {
   private faceSample:ReturnType<typeof hqRuntimeFaceSample>|null=null;
   private faceDirty=false;
   get anatomicalStatus(){return this.faceStatus;}
-  private faceTiming:Readonly<{cache:string;workerMs:number;waitMs:number;queueMs:number;uploadMs:number;maxStepMs:number;steps:number;totalMs:number}>|null=null;
+  private faceTiming:Readonly<{cache:string;workerMs:number;waitMs:number;queueMs:number;uploadMs:number;maxStepMs:number;steps:number;bodyMs:number;headAssetMs:number;totalMs:number}>|null=null;
   get anatomicalPerformance(){return this.faceTiming;}
   private afterSync:(()=>void)|null=null;
   readonly ready:Promise<HqPresentationState>;
@@ -64,6 +64,7 @@ export class HqHeroPresentation {
     const role=identity.role,equipment={...identity.equipment};
     this.ready=(async()=>{
       let actor:HqHeroActor|null=null;
+      const requested=performance.now();
       try{
         await weaponAssets.prepare();
         if(this.cancellation.signal.aborted)return this.current;
@@ -80,16 +81,17 @@ export class HqHeroPresentation {
         // Anatomical failures retain the existing HQ body and are observable.
         if(headAssets&&appearance&&!preview){
           try{
+            const bodyMs=performance.now()-requested;
             const pair=await headAssets.load(appearance.portrait,body);
+            const headAssetMs=performance.now()-requested-bodyMs;
             if(this.cancellation.signal.aborted){actor.dispose();return this.current;}
             if(pair){
-              const started=performance.now();
               const prepared=await prepareHqRuntimeHead(library.assets[body].url,readHqAnatomicalSource(actor),pair.asset,pair.oral);
               if(this.cancellation.signal.aborted){actor.dispose();return this.current;}
               const upload=await createHqRuntimeAnatomicalPreview(actor,pair.asset,pair.oral,prepared.prepared,this.cancellation.signal);
               if(this.cancellation.signal.aborted){upload.preview.dispose();actor.dispose();return this.current;}
               this.anatomy=upload.preview;
-              this.faceTiming={cache:prepared.cache,workerMs:prepared.workerMs,waitMs:prepared.waitMs,queueMs:upload.queueMs,uploadMs:upload.uploadMs,maxStepMs:upload.maxStepMs,steps:upload.steps,totalMs:performance.now()-started};
+              this.faceTiming={cache:prepared.cache,workerMs:prepared.workerMs,waitMs:prepared.waitMs,queueMs:upload.queueMs,uploadMs:upload.uploadMs,maxStepMs:upload.maxStepMs,steps:upload.steps,bodyMs,headAssetMs,totalMs:performance.now()-requested};
               this.faceStatus="ready";
             }else this.faceStatus="unsupported";
           }catch(error){
