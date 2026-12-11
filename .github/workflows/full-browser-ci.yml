@@ -1,8 +1,7 @@
 name: Full browser regression
 
 on:
-  # Narrow automatic exception for the anatomical appearance development
-  # track. Other regression scopes remain explicit manual dispatch only.
+  # Fast PR gate; the complete roster is a bounded manual/scheduled matrix.
   pull_request:
     branches: [main]
     paths:
@@ -11,6 +10,11 @@ on:
       - 'public/assets/hq-head-pilot/**'
       - 'tests/unit/hqHeroPresentation.test.ts'
       - 'tools/asset_generation/probe_hq_pages_release.mjs'
+      - '.github/workflows/full-browser-ci.yml'
+      - 'tests/unit/hqHero*.test.ts'
+      - 'src/game/hqHero*.ts'
+  schedule:
+    - cron: '23 2 * * 1-5'
   workflow_dispatch:
     inputs:
       suite:
@@ -25,6 +29,7 @@ on:
           - hq-hero-motion
           - hq-hero-curation
           - hq-hero-library
+          - hq-hero-evidence
           - unit
           - browser
           - full
@@ -37,7 +42,81 @@ permissions:
   contents: read
 
 jobs:
+  targeted:
+    if: github.event_name == 'pull_request'
+    name: Regression (hq-hero-library, automatic)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: HQ targeted unit contracts (all identity profiles)
+        timeout-minutes: 4
+        run: node --experimental-strip-types --test tests/unit/hqHeroLibrary.test.ts tests/unit/hqHeroPresentation.test.ts tests/unit/hqHeroSockets.test.ts tests/unit/hqHeroPreviewLibrary.test.ts tests/unit/hqHeroWearableWeapons.test.ts tests/unit/hqHeroShopCue.test.ts tests/unit/hqHeroGarmentGeometry.test.ts tests/unit/hqHeroCombatCue.test.ts tests/unit/liveSpectator.test.ts
+      - run: npx playwright install chromium
+        timeout-minutes: 4
+      - run: npm run build
+        timeout-minutes: 5
+      - run: npm run verify:pages
+      - name: Real Pages and two-rig anatomical smoke
+        timeout-minutes: 10
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: node tools/asset_generation/probe_hq_pages_release.mjs --scope=fast --evidence=compact
+      - name: Upload targeted diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hq-targeted-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/dsm-hq-deployment-*/report.json
+            ${{ runner.temp }}/dsm-hq-deployment-*/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
+  roster:
+    if: github.event_name != 'pull_request' && ((inputs.suite || 'hq-hero-library') == 'hq-hero-library' || inputs.suite == 'hq-hero-evidence' || inputs.suite == 'full')
+    name: HQ roster shard ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: npm run build
+        timeout-minutes: 8
+      - name: Full functional shard
+        timeout-minutes: 28
+        env:
+          TMPDIR: ${{ runner.temp }}
+          HQ_EVIDENCE: ${{ inputs.suite == 'hq-hero-evidence' && 'full' || 'compact' }}
+        run: node tools/asset_generation/probe_hq_pages_release.mjs --scope=full --shard=${{ matrix.shard }} --evidence="$HQ_EVIDENCE"
+      - name: Upload shard evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hq-roster-${{ matrix.shard }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/dsm-hq-deployment-*/report.json
+            ${{ runner.temp }}/dsm-hq-deployment-*/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
   browser:
+    if: github.event_name != 'pull_request' && inputs.suite != 'hq-hero-evidence'
+    timeout-minutes: 60
     name: Regression (${{ (inputs.suite || 'hq-hero-library') }}, ${{ github.event_name == 'pull_request' && 'automatic' || 'manual' }})
     runs-on: ubuntu-24.04
     steps:
@@ -78,8 +157,6 @@ jobs:
         run: npm run build
       - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-library'
         run: node --experimental-strip-types --test tests/unit/pagesDistGuard.test.ts
-      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-library'
-        run: node tools/asset_generation/probe_hq_pages_release.mjs
       - if: (inputs.suite || 'hq-hero-library') == 'hq-hero'
         timeout-minutes: 10
         env:

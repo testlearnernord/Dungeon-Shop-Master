@@ -7,6 +7,20 @@ import {mkdtempSync,writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {verifyPagesDist} from "../maintenance/verify_pages_dist.mjs";
 
+// Fast PR smoke exercises both real rigs; full shards retain every identity.
+const args=process.argv.slice(2);
+const scope=args.find(a=>a.startsWith("--scope="))?.split("=")[1]??"full";
+const shardArg=args.find(a=>a.startsWith("--shard="));
+const shard=shardArg===undefined?null:Number(shardArg.split("=")[1]);
+const evidence=args.find(a=>a.startsWith("--evidence="))?.split("=")[1]??(scope==="fast"?"compact":"full");
+if(args.some(a=>!/^--(?:scope|shard|evidence)=/.test(a))||
+   new Set(args.map(a=>a.split("=")[0])).size!==args.length||
+   !["fast","full"].includes(scope)||!["compact","full"].includes(evidence)||
+   (shardArg!==undefined&&(!/^--shard=[0-5]$/.test(shardArg)||scope!=="full")))
+  throw Error("Usage: --scope=fast|full --shard=0..5 (full only) --evidence=compact|full");
+const runLegacy=scope==="full"&&(shard===null||shard===0);
+const started=Date.now();
+console.log("HQ Pages probe",JSON.stringify({scope,shard,evidence,runLegacy}));
 const root=resolve(import.meta.dirname,"../..");
 const verified=verifyPagesDist(root);
 const server=await preview({configFile:false,root,base:verified.base,
@@ -18,6 +32,7 @@ try{
   if(!address||typeof address==="string")throw Error("Missing Pages test server");
   browser=await chromium.launch({headless:true,args:["--enable-unsafe-swiftshader"]});
   const page=await browser.newPage({viewport:{width:1280,height:720}});
+  page.setDefaultTimeout(30000);
   const errors=[];
   page.on("pageerror",error=>errors.push(String(error)));
   await page.goto("http://127.0.0.1:"+address.port+verified.base,{waitUntil:"load",timeout:120000});
@@ -77,6 +92,7 @@ try{
     return coverage;
   };
   await captureVisible(join(faceEvidence,"initial-head.png"));
+  if(runLegacy){
   await lab.locator("[data-portrait='26']").click();
   await page.waitForFunction(()=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")==="female"&&e?.getAttribute("data-portrait")==="26";},{},{timeout:90000});
   const shownFaceCandidates=await lab.locator("button[data-face-candidate='true']").evaluateAll(nodes=>nodes.map(n=>Number(n.getAttribute("data-portrait"))));
@@ -147,12 +163,28 @@ try{
   const imported=await lab.locator("#face-info").textContent();
   if(await lab.getAttribute("data-face-state")!=="ready"||!JSON.parse(imported.slice(imported.indexOf("{"))).neutralMapUsed)throw Error("Neutral face art preview failed: "+imported);
   await lab.locator("#face-original").click();
+  }
   // Anatomical pilots replace, rather than paint, the old head. Exercise
   // both actual rigs, shared skin, true eye meshes, expression deformation
   // and reversible replacement independently of the old eight-candidate gate.
   const anatomicalReports=[];
   const batchProfiles={27:{style:"warrior-braids",rest:[.12,.025],hoops:true},33:{style:"short-swept",rest:[.18,.018],hoops:true},43:{style:"youthful-dark-curls",rest:[.04,.032]},49:{style:"tied-dark-tendrils",rest:[.17,-.008]},52:{style:"bald-full-beard",rest:[.22,.006],beard:true},57:{style:"rugged-tied-back",rest:[.17,-.012],beard:true},31:{"style":"silver-veteran","rest":[0.19,0.035],"hoops":false,"beard":false,"braids":0,"cover":null},42:{"style":"copper-crown-braids","rest":[0.09,0.043],"hoops":true,"beard":false,"braids":2,"cover":null},45:{"style":"gray-coil-updo","rest":[0.22,0],"hoops":true,"beard":false,"braids":0,"cover":null},50:{"style":"ivory-hood-veteran","rest":[0.18,0.04],"hoops":false,"beard":true,"braids":0,"cover":"hood"},54:{"style":"copper-side-braid","rest":[0.12,0.038],"hoops":true,"beard":false,"braids":1,"cover":null},55:{"style":"gray-curtain","rest":[0.26,-0.052],"hoops":false,"beard":true,"braids":0,"cover":null},58:{"style":"golden-flow","rest":[0.11,0.065],"hoops":false,"beard":false,"braids":0,"cover":null},59:{"style":"brown-hood-elder","rest":[0.27,-0.052],"hoops":false,"beard":true,"braids":0,"cover":"hood"},62:{"style":"long-gold-banded-locks","rest":[0.14,0.055],"hoops":true,"beard":false,"braids":2,"cover":null},65:{"style":"rough-dark-wisps","rest":[0.2,-0.009],"hoops":false,"beard":false,"braids":0,"cover":null},67:{"style":"golden-youth-curls","rest":[0.06,0.04],"hoops":false,"beard":false,"braids":0,"cover":null},68:{"style":"brown-scarf-braids","rest":[0.23,-0.01],"hoops":false,"beard":false,"braids":2,"cover":"wrap"},70:{"style":"patterned-dark-side-locks","rest":[0.18,0.034],"hoops":true,"beard":false,"braids":0,"cover":null},71:{"style":"green-hood-veteran","rest":[0.25,-0.043],"hoops":false,"beard":true,"braids":0,"cover":"hood"},73:{"style":"dark-moustache-sweep","rest":[0.17,0.032],"hoops":false,"beard":true,"braids":0,"cover":null},74:{"style":"spring-copper-curls","rest":[0.05,0.043],"hoops":false,"beard":false,"braids":0,"cover":null},76:{"style":"purple-gold-wrap","rest":[0.16,0.014],"hoops":true,"beard":false,"braids":0,"cover":"wrap"},77:{"style":"blue-hood-white-beard","rest":[0.16,0.045],"hoops":false,"beard":true,"braids":0,"cover":"hood"},80:{"style":"weathered-wide-hat","rest":[0.29,-0.019],"hoops":false,"beard":false,"braids":0,"cover":"hat"},81:{"style":"rugged-heavy-beard","rest":[0.19,-0.005],"hoops":false,"beard":true,"braids":0,"cover":null},82:{"style":"red-scarf-curls","rest":[0.07,0.041],"hoops":false,"beard":false,"braids":0,"cover":"wrap"},86:{"style":"young-fringe-hood","rest":[0.23,-0.045],"hoops":false,"beard":false,"braids":0,"cover":"hood"},87:{"style":"swept-dark-marked-locks","rest":[0.19,0.055],"hoops":true,"beard":false,"braids":0,"cover":null},88:{"style":"green-hood-white-waves","rest":[0.11,0.02],"hoops":false,"beard":false,"braids":0,"cover":"hood"}};
-  for(const [portrait,body] of [[26,"female"],[29,"male"],[37,"female"],[41,"male"],[27,"female"],[33,"female"],[43,"male"],[49,"female"],[52,"male"],[57,"male"],[31,"female"],[42,"female"],[45,"female"],[50,"male"],[54,"female"],[55,"male"],[58,"female"],[59,"male"],[62,"female"],[65,"female"],[67,"male"],[68,"female"],[70,"female"],[71,"male"],[73,"male"],[74,"female"],[76,"female"],[77,"male"],[80,"male"],[81,"male"],[82,"female"],[86,"male"],[87,"female"],[88,"female"]]){
+  const roster=[[26,"female"],[29,"male"],[37,"female"],[41,"male"],[27,"female"],[33,"female"],[43,"male"],[49,"female"],[52,"male"],[57,"male"],[31,"female"],[42,"female"],[45,"female"],[50,"male"],[54,"female"],[55,"male"],[58,"female"],[59,"male"],[62,"female"],[65,"female"],[67,"male"],[68,"female"],[70,"female"],[71,"male"],[73,"male"],[74,"female"],[76,"female"],[77,"male"],[80,"male"],[81,"male"],[82,"female"],[86,"male"],[87,"female"],[88,"female"]];
+  if(roster.length!==34||new Set(roster.map(([id])=>id)).size!==34||
+      JSON.stringify(roster.map(([id])=>id).sort((a,b)=>a-b))!==JSON.stringify(expectedHumanPortraits))
+    throw Error("Invalid full anatomical roster");
+  const selected=scope==="fast"?roster.filter(([id])=>id===37||id===41):
+    shard===null?roster:roster.slice(shard*6,(shard+1)*6);
+  if(!selected.length||scope==="fast"&&selected.length!==2)throw Error("Invalid selected roster");
+  // Compact mode retains actual rendered neutral/side/expression pixel gates.
+  // Full evidence preserves every historical camera/state capture.
+  const captureDiagnostic=async(path)=>{
+    if(evidence==="full"||/-(anatomical-neutral|anatomical-side|anatomical-expression)\.png$/.test(path))
+      await captureVisible(path);
+  };
+  for(const [portrait,body] of selected){
+    const heroStarted=Date.now();
+    console.log("HQ identity start",JSON.stringify({portrait,body,scope,shard}));
     const batch=batchProfiles[portrait],hasBeard=batch?!!batch.beard:body==="male";
     const evidenceName=batch?"H"+String(portrait+1).padStart(3,"0"):portrait===41?"male-contrast":portrait===37?"female-contrast":body;
     await lab.locator("[data-portrait='"+portrait+"']").click();
@@ -256,11 +288,11 @@ try{
     if(initialDetails.detailModules!==expectedDetails||(hasBeard&&initialDetails.beardShadowDelta<.02))throw Error("Facial detail meshes or stubble pigment missing");
     await details.uncheck();const bareDetails=await check();
     if(bareDetails.detailModules!==0||bareDetails.beardShadowDelta>1e-6)throw Error("Facial detail toggle failed to restore base skin");
-    await captureVisible(join(faceEvidence,evidenceName+"-without-facial-details.png"));
+    await captureDiagnostic(join(faceEvidence,evidenceName+"-without-facial-details.png"));
     const groomToggle=lab.locator("#anatomical-groom"),expectedGroom=portrait===52?1:portrait===37||batch?.hoops||batch?.braids||portrait===27?3:2;
     if((await check()).groomModules!==expectedGroom)throw Error("Groom modules missing");
     await groomToggle.uncheck();if((await check()).groomModules!==0)throw Error("Groom toggle did not hide both modules");
-    await captureVisible(join(faceEvidence,evidenceName+"-anatomical-bare-comparison.png"));
+    await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-bare-comparison.png"));
     await groomToggle.check();if((await check()).groomModules!==expectedGroom)throw Error("Groom toggle failed restoration");
     await details.check();const restoredDetails=await check();
     if(restoredDetails.detailModules!==expectedDetails||Math.abs(restoredDetails.beardShadowDelta-initialDetails.beardShadowDelta)>1e-6)throw Error("Facial details restoration failed");
@@ -271,22 +303,22 @@ try{
     await page.waitForFunction(rest=>{const raw=document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-snapshot");if(!raw)return false;const s=JSON.parse(raw);return s.restingBlinkFloor===rest[0]&&s.restingGazeYOffset===rest[1];},rest);
     const resting=await check();
     if(resting.restingBlinkFloor!==rest[0]||resting.restingGazeYOffset!==rest[1]||resting.influences[0]<rest[0])throw Error("Invalid portrait resting expression "+JSON.stringify(resting));
-    await captureVisible(join(faceEvidence,evidenceName+"-anatomical-resting.png"));
+    await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-resting.png"));
     await lab.locator("#anatomical-auto-blink").uncheck();
     await page.waitForFunction(()=>{const raw=document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-snapshot");if(!raw)return false;const s=JSON.parse(raw);return s.restingBlinkFloor===0&&s.restingGazeYOffset===0;});
     const neutral=await check();
     if(neutral.restingBlinkFloor!==0||neutral.restingGazeYOffset!==0)throw Error("Resting expression did not release for manual controls");
-    await captureVisible(join(faceEvidence,evidenceName+"-anatomical-neutral.png"));
+    await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-neutral.png"));
     const setRange=async(id,value)=>lab.locator("#"+id).evaluate((el,n)=>{el.value=String(n);el.dispatchEvent(new Event("input",{bubbles:true}));},value);
     await setRange("anatomical-blink",1);
     const closedEyes=await check();
     if(closedEyes.influences[0]<.95||closedEyes.morphDisplacement<.0005||closedEyes.lashMorphDisplacement<.001)throw Error("Blink did not deform actual head: "+JSON.stringify(closedEyes));
-    await captureVisible(join(faceEvidence,evidenceName+"-anatomical-blink.png"));
+    await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-blink.png"));
     await setRange("anatomical-blink",0);await setRange("anatomical-smile",.65);await setRange("anatomical-open",.4);
     const expression=await check();
     if(expression.influences[1]<.6||expression.influences[2]<.35||expression.morphDisplacement<.0005||expression.jawDisplacement<.0005||(hasBeard&&expression.beardMorphDisplacement<.0002))throw Error("Mouth expression did not deform actual head and lower teeth: "+JSON.stringify(expression));
-    await captureVisible(join(faceEvidence,evidenceName+"-anatomical-expression.png"));
-    await setRange("anatomical-open",1);await check();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-open-full.png"));
+    await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-expression.png"));
+    await setRange("anatomical-open",1);await check();await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-open-full.png"));
     await setRange("anatomical-open",0);await setRange("anatomical-smile",0);
     const emotionSelect=lab.locator("#anatomical-emotion"),emotionEvidence=[];
     await lab.locator("#anatomical-gaze").selectOption("center");
@@ -297,14 +329,14 @@ try{
       if(s.morphDisplacement<.00015||s.browMorphDisplacement<.000035||s.influences.slice(3).filter(v=>v>1e-6).length!==1)throw Error("Emotion did not move actual face/brows "+name+" "+JSON.stringify(s));
       if((name==="surprised"||name==="fear")&&s.jawDisplacement<.0005)throw Error("Emotion jaw not synchronized "+name);
       emotionEvidence.push({name,snapshot:s});
-      await captureVisible(join(faceEvidence,evidenceName+"-emotion-"+name+".png"));
+      await captureDiagnostic(join(faceEvidence,evidenceName+"-emotion-"+name+".png"));
       if(name==="angry"||name==="surprised"){
         await setRange("anatomical-blink",1);
         const during=await check();
         if(during.influences[0]<.99||during.emotionInfluence<.99||during.influences.slice(10,17).filter(v=>v>.99).length!==1)throw Error("Blink erased the active emotion "+JSON.stringify(during));
         if(name==="surprised"&&Math.abs(during.jawDisplacement-s.jawDisplacement)>.00002)throw Error("Blink changed the expressive jaw "+JSON.stringify(during));
         emotionEvidence.push({name:name+"-blink",snapshot:during});
-        await captureVisible(join(faceEvidence,evidenceName+"-emotion-"+name+"-blink.png"));
+        await captureDiagnostic(join(faceEvidence,evidenceName+"-emotion-"+name+"-blink.png"));
         await setRange("anatomical-blink",0);
       }
     }
@@ -322,16 +354,16 @@ try{
     await setRange("anatomical-custom-0",.7);
     const independentCombined=await check();
     if(independentCombined.customMix.weights.filter(v=>v>0).length!==2)throw Error("Bilateral combination failed "+JSON.stringify(independentCombined));
-    await captureVisible(join(faceEvidence,evidenceName+"-bilateral-brows.png"));
+    await captureDiagnostic(join(faceEvidence,evidenceName+"-bilateral-brows.png"));
     await lab.locator("#anatomical-emotion-reset").click();if((await check()).morphDisplacement>1e-6)throw Error("Custom reset did not restore neutral");
-    await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-side.png"));
-    await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-back.png"));
-    await lab.locator("[data-view=oblique]").click();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-oblique.png"));
-    await lab.locator("[data-view=top]").click();await captureVisible(join(faceEvidence,evidenceName+"-anatomical-top.png"));
+    await lab.locator("[data-view=side]").click();await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-side.png"));
+    await lab.locator("[data-view=back]").click();await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-back.png"));
+    await lab.locator("[data-view=oblique]").click();await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-oblique.png"));
+    await lab.locator("[data-view=top]").click();await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-top.png"));
     await lab.locator("[data-view=front]").click();
     const gaze=lab.locator("#anatomical-gaze");
-    await gaze.selectOption("left");const left=await check();await captureVisible(join(faceEvidence,evidenceName+"-gaze-left.png"));
-    await gaze.selectOption("right");const right=await check();await captureVisible(join(faceEvidence,evidenceName+"-gaze-right.png"));
+    await gaze.selectOption("left");const left=await check();await captureDiagnostic(join(faceEvidence,evidenceName+"-gaze-left.png"));
+    await gaze.selectOption("right");const right=await check();await captureDiagnostic(join(faceEvidence,evidenceName+"-gaze-right.png"));
     await gaze.selectOption("up");const up=await check();
     await gaze.selectOption("down");const down=await check();
     for(let i=0;i<2;i++){
@@ -342,15 +374,15 @@ try{
     }
     await gaze.selectOption("center");
     await lab.locator("#appearance-action").selectOption("hero.walk");await check();
-    await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,evidenceName+"-neck-walk-side.png"));
+    await lab.locator("[data-view=side]").click();await captureDiagnostic(join(faceEvidence,evidenceName+"-neck-walk-side.png"));
     await lab.locator("#appearance-action").selectOption("shop.inspect");const inspect=await check();
-    await lab.locator("[data-view=side]").click();await captureVisible(join(faceEvidence,evidenceName+"-neck-inspect-side.png"));
-    await lab.locator("[data-view=back]").click();await captureVisible(join(faceEvidence,evidenceName+"-neck-inspect-back.png"));
-    await lab.locator("[data-view=oblique]").click();await captureVisible(join(faceEvidence,evidenceName+"-neck-inspect-oblique.png"));
+    await lab.locator("[data-view=side]").click();await captureDiagnostic(join(faceEvidence,evidenceName+"-neck-inspect-side.png"));
+    await lab.locator("[data-view=back]").click();await captureDiagnostic(join(faceEvidence,evidenceName+"-neck-inspect-back.png"));
+    await lab.locator("[data-view=oblique]").click();await captureDiagnostic(join(faceEvidence,evidenceName+"-neck-inspect-oblique.png"));
     await lab.locator("[data-view=front]").click();
     await gaze.selectOption("right");const inspectRight=await check();
     if(inspectRight.posedPupils.some((p,i)=>Math.hypot(...p.map((n,k)=>n-inspect.posedPupils[i][k]))<.0005))throw Error("Posed inspect gaze did not move");
-    await captureVisible(join(faceEvidence,evidenceName+"-inspect-gaze.png"));
+    await captureDiagnostic(join(faceEvidence,evidenceName+"-inspect-gaze.png"));
     // Action-aware acting: sample a real conversation clip at its own
     // duration, compare a speaker with a silent listener and aim at
     // fixed simulated world points through the actual posed head.
@@ -364,11 +396,11 @@ try{
       if(s.attention.mode==="world"&&s.influences[2]>.18&&s.jawDisplacement>.00015){speaking=s;speakingProgress=fraction;break;}
     }
     if(!speaking)throw Error("Conversation action did not articulate toward a reachable partner");
-    await captureVisible(join(faceEvidence,evidenceName+"-conversation-speaker.png"));
+    await captureDiagnostic(join(faceEvidence,evidenceName+"-conversation-speaker.png"));
     await speech.selectOption("listener");
     const listening=await check();
     if(listening.influences[2]>1e-6||listening.jawDisplacement>1e-6||listening.attention.mode!=="world")throw Error("Listener unexpectedly speaking or missing gaze "+JSON.stringify(listening));
-    await captureVisible(join(faceEvidence,evidenceName+"-conversation-listener.png"));
+    await captureDiagnostic(join(faceEvidence,evidenceName+"-conversation-listener.png"));
     await side.selectOption("-1");const partnerLeft=await check();
     await side.selectOption("1");const partnerRight=await check();
     if(partnerLeft.attention.mode!=="world"||partnerRight.attention.mode!=="world"||
@@ -387,7 +419,10 @@ try{
     if(await lab.getAttribute("data-anatomical-state")!=="original"||Number(await lab.getAttribute("data-source-triangles"))!==original||
       await lab.getAttribute("data-anatomical-snapshot")!=="null")throw Error("Original head restoration failed");
     anatomicalReports.push({body,portrait,...report,neutral,closedEyes,expression,emotionEvidence,actionEvidence,left,right,up,down,inspect,inspectRight});
+    writeFileSync(join(faceEvidence,"report.json"),JSON.stringify({scope,shard,evidence,completed:anatomicalReports.map(r=>r.portrait),faces:faceReports,anatomicalReports},null,2));
+    console.log("HQ identity passed",JSON.stringify({portrait,seconds:Math.round((Date.now()-heroStarted)/1000),completed:anatomicalReports.length,total:selected.length}));
   }
+  if(scope==="full"&&(shard===null||shard===0)){
   const originalMale=anatomicalReports.find(r=>r.portrait===29),contrastMale=anatomicalReports.find(r=>r.portrait===41);
   if(!originalMale||!contrastMale||originalMale.headVertices!==contrastMale.headVertices||
     JSON.stringify(originalMale.complexion.skin)===JSON.stringify(contrastMale.complexion.skin)||
@@ -398,13 +433,15 @@ try{
     JSON.stringify(originalFemale.complexion.skin)===JSON.stringify(contrastFemale.complexion.skin)||
     contrastFemale.identity.maxDisplacement<.0025||contrastFemale.groom.style===originalFemale.groom.style||
     contrastFemale.groom.beardStrands!==0)throw Error("Contrasting female is not an independent facial identity");
-  if(anatomicalReports.length!==34)throw Error("Incomplete full human roster regression");
-  console.log("Verified anatomical pilot previews: "+JSON.stringify(anatomicalReports));
+  }
+  if(JSON.stringify(anatomicalReports.map(r=>r.portrait))!==JSON.stringify(selected.map(([id])=>id)))
+    throw Error("Incomplete selected human roster regression");
+  console.log("Verified selected anatomical identities: "+JSON.stringify(anatomicalReports.map(r=>r.portrait)));
   await lab.locator("[data-portrait='50']").click();
-  await page.waitForFunction(()=>document.querySelector("#hq-appearance-lab")?.getAttribute("data-status")==="ready",{},{timeout:90000});
-  if(!await lab.locator("#face-bake").isDisabled()||!await lab.locator("#anatomical-preview").isDisabled())throw Error("Occluded portrait offered an unsupported head preview");
-  writeFileSync(join(faceEvidence,"report.json"),JSON.stringify({scope:"Experimental identity modules and neutral map input, not artistic approval",faces:faceReports,neutralImport:true,anatomicalReports},null,2));
-  console.log("Verified protected HQ face previews: "+JSON.stringify(faceReports));
+  await page.waitForFunction(()=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-portrait")==="50";},{},{timeout:90000});
+  if(!await lab.locator("#face-bake").isDisabled()||await lab.locator("#anatomical-preview").isDisabled())throw Error("H051 must support anatomical preview, not legacy face bake");
+  writeFileSync(join(faceEvidence,"report.json"),JSON.stringify({scope,shard,evidence,faces:faceReports,neutralImport:runLegacy,anatomicalReports},null,2));
+  console.log("Verified protected HQ face previews: "+JSON.stringify(faceReports.map(r=>r.portrait)));
   const missing=faceReports.filter(r=>r.featurePixels.some(n=>!Number.isFinite(n)||n<=0));
   if(missing.length)throw Error("Missing geometric eye/mouth coverage: "+JSON.stringify(missing));
   await lab.locator("#appearance-armor").selectOption("Ghoul Leather Vest");
@@ -413,7 +450,7 @@ try{
   if(!(await lab.locator("#appearance-audit").textContent())?.includes("headBodyOverlap"))throw Error("Missing actual head audit");
   if(await page.evaluate(()=>typeof window.__hqShopPreviewSnapshot!=="undefined"||typeof window.__shopTestAdvanceWorldTicks!=="undefined"))throw Error("Campaign started inside Appearance Lab");
   if(errors.length)throw Error(errors.join("; "));
-  console.log("Verified appearance lab: 34 approved human portraits, both rigs, actual UV audit, pose/armor and no campaign startup.");
+  console.log("Verified Appearance Lab scope",JSON.stringify({scope,shard,inventory:34,tested:anatomicalReports.length,evidence,seconds:Math.round((Date.now()-started)/1000),artApproved:false}));
   console.log("Verified single ordinary HQ Pages build: "+JSON.stringify({
     hq:verified.hq,visibleVisitors:result.visitors.filter(n=>n.visual?.visible).length,
     noTestClock:result.noTestClock,noTestDungeon:result.noTestDungeon,
