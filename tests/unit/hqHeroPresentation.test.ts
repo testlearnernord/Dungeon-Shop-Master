@@ -680,7 +680,7 @@ test("shared skin pigment, coordinates and tileable normal map are deterministic
 
 test("remaining human portrait art inventory covers exactly all 30 non-pilot active identities and configured rigs",()=>{
   const inventory=readAnatomicalAsset(new URL("../../docs/HQ_HERO_PORTRAIT_INVENTORY.md",import.meta.url),"utf8");
-  const rows=[...inventory.matchAll(/^\\| H(\\d{3}) \\((\\d+)\\) \\| (\\d+)\\/(\\d+) \\| (female|male) \\| ([^|]+) \\| ([^|]+) \\| ([^|]+) \\| ([^|]+) \\|$/gm)];
+  const rows=[...inventory.matchAll(/^\| H(\d{3}) \((\d+)\) \| (\d+)\/(\d+) \| (female|male) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm)];
   const remaining=BASE_GAME_HERO_PORTRAITS.filter(i=>![26,29,37,41].includes(i));
   assert.deepEqual(rows.map(r=>Number(r[2])),remaining);
   for(const [,hero,index,row,col,rig,face,hair,signature,unknown] of rows){
