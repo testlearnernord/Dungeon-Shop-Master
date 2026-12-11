@@ -610,7 +610,7 @@ test("H042 is an independent male shape and complexion on the same anatomical so
   assert.equal(nasal.protectedDisplacement,0);
   assert.equal(nasal.verticalDisplacement,0);
   assert(nasal.profile.peakY>=8.15&&nasal.profile.peakY<=8.30&&nasal.profile.descending);
-  assert(nasal.profile.tipToDorsum>=.002&&nasal.profile.dorsumToRoot>=.002);
+  assert(nasal.profile.tipToDorsum>=.035*fitted.frame.scale[2]&&nasal.profile.dorsumToRoot>=.035*fitted.frame.scale[2]);
   assert(nasal.profile.samples.every(p=>p.count>=5));
   assert.equal(first.identity.nasalRecovery.strength,0);
   assert.equal(first.identity.nasalRecovery.wingInset,0);
