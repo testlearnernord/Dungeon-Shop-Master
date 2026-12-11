@@ -58,8 +58,20 @@ export function hqExpressionGeometryQuality(p:number[],q:number[],ids:number[]){
 }
 // A blink must preserve the mouth, brows and cheeks while taking over
 // the actual eyelid envelope. Smoothly protect all source eyelid motion.
-function blinkMask(asset:HqAnatomicalAsset,i:number){
-  return 1-smooth(.0002,.006,Math.hypot(asset.blink[i],asset.blink[i+1],asset.blink[i+2]));
+function buildBlinkMask(asset:HqAnatomicalAsset){
+  const n=asset.positions.length/3,active=new Set<number>(),near=new Set<number>();
+  for(let i=0;i<n;i++)if(Math.hypot(asset.blink[i*3],asset.blink[i*3+1],asset.blink[i*3+2])>1e-6)active.add(i);
+  for(const i of active)near.add(i);
+  for(let t=0;t<asset.indices.length;t+=3){
+    const tri=asset.indices.slice(t,t+3);if(tri.some(i=>active.has(i)))for(const i of tri)near.add(i);
+  }
+  const feather=new Set<number>();
+  for(let t=0;t<asset.indices.length;t+=3){
+    const tri=asset.indices.slice(t,t+3);if(tri.some(i=>near.has(i)))for(const i of tri)feather.add(i);
+  }
+  // Exactly protect the one-ring of every licensed blink vertex, then
+  // feather the next ring. This avoids folds beside near-closed lids.
+  return Array.from({length:n},(_,i)=>near.has(i)?0:feather.has(i)?.5:1);
 }
 function mappedAction(asset:HqAnatomicalAsset,fit:Fit,i:number,w:Actions){
   const source=asset.positions.slice(i,i+3) as [number,number,number],d=hqFaceActionOffset(asset,i,w);
@@ -68,7 +80,7 @@ function mappedAction(asset:HqAnatomicalAsset,fit:Fit,i:number,w:Actions){
   return after.map((v,k)=>v-before[k]);
 }
 export function buildHqFacialExpressions(asset:HqAnatomicalAsset,fit:Fit){
-  const rest=fit.positions;
+  const rest=fit.positions,blinkMask=buildBlinkMask(asset);
   return HQ_EMOTIONS.map(name=>{
     const w=HQ_EMOTION_ACTIONS[name],jaw=w[11],smile=w[10];
     const base=rest.map((v,i)=>v+smile*(fit.smile[i]-v)+jaw*(fit.open[i]-v));
@@ -103,7 +115,7 @@ export function buildHqFacialExpressions(asset:HqAnatomicalAsset,fit:Fit){
       // endpoint with the lid region restored during closure.
       const safe=rest.slice(),maskedBase=rest.slice();
       for(let i=0;i<asset.positions.length;i+=3){
-        const mask=blinkMask(asset,i);
+        const mask=blinkMask[i/3];
         for(let k=0;k<3;k++){
           safe[i+k]=rest[i+k]+(positions[i+k]-rest[i+k])*mask;
           maskedBase[i+k]=rest[i+k]+(base[i+k]-rest[i+k])*mask;
@@ -112,7 +124,7 @@ export function buildHqFacialExpressions(asset:HqAnatomicalAsset,fit:Fit){
       let blinkStrength=0,blinkArea=1,blinkNormal=1,blinkPositions=rest.slice();
       // Retain full non-lid expression wherever the sampled incremental
       // geometry permits. At minimum the original closed lid stays safe.
-      for(const bs of [1,.85,.7,.55,.4,.25,.125]){
+      for(const bs of [1,.85,.7,.55,.4,.25,.125,.0625]){
         const candidate=safe.map((v,i)=>maskedBase[i]+(v-maskedBase[i])*bs);
         let area=1,normal=1;
         for(const blink of [.5,1])for(const amount of [.5,1]){
@@ -122,12 +134,9 @@ export function buildHqFacialExpressions(asset:HqAnatomicalAsset,fit:Fit){
         }
         if(area>=.35&&normal>=.45){blinkStrength=bs;blinkArea=area;blinkNormal=normal;blinkPositions=candidate;break;}
       }
-      if(!blinkStrength){
-        // Fall back to the masked authored mouth and a conservative brow
-        // field, never to disappearing jaw/teeth motion. Report fallback
-        // explicitly; the browser art gate can distinguish this case.
-        blinkPositions=maskedBase;blinkArea=1;blinkNormal=1;
-      }
+      // Try the next smaller open-eye field if no checked companion
+      // exists. Never mark an untested fallback as geometrically safe.
+      if(!blinkStrength)continue;
       return {name,positions,blinkPositions,jaw,smile,report:{name,strength,minAreaRatio,minNormalDot,maxDisplacement,browOffset:browOffset*strength,lidOffset:lidOffset*strength,mouthOffset:mouthOffset*strength,blinkStrength,blinkArea,blinkNormal}};
     }
     throw Error("No safe facial expression candidate: "+name);
@@ -150,12 +159,12 @@ export function stepHqEmotion(state:HqEmotionState,requested:HqEmotion,intensity
 /** Independently address the negative/positive X side in the Lab front
  * view. These are geometric targets, not a second portrait or texture. */
 export function buildHqBilateralActions(asset:HqAnatomicalAsset,fit:Fit){
-  const rest=fit.positions;
+  const rest=fit.positions,blinkMask=buildBlinkMask(asset);
   return HQ_BILATERAL_ACTIONS.map(channel=>{
     const w=Array.from({length:12},(_,i)=>i===channel.index?1:0) as unknown as Actions;
     const offsets=new Float64Array(rest.length),lid=channel.index===3||channel.index===4;
     for(let i=0;i<asset.positions.length;i+=3){
-      const mask=smooth(0,.085,asset.positions[i]*channel.side)*(lid?1:blinkMask(asset,i));
+      const mask=smooth(0,.085,asset.positions[i]*channel.side)*(lid?1:blinkMask[i/3]);
       if(!mask)continue;
       const d=mappedAction(asset,fit,i,w);
       for(let k=0;k<3;k++)offsets[i+k]=d[k]*mask;
