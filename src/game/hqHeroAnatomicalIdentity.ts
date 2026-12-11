@@ -3,13 +3,15 @@ import type {HqAnatomicalAsset,HqAnatomicalPortrait,fitHqAnatomicalHead} from ".
 type V3=readonly [number,number,number];
 type Fit=ReturnType<typeof fitHqAnatomicalHead>;
 export const HQ_CONTRAST_PORTRAIT=41 as const;
+export const HQ_FEMALE_CONTRAST_PORTRAIT=37 as const;
 export function hqAnatomicalSourcePortrait(portrait:HqAnatomicalPortrait):26|29{
-  return portrait===HQ_CONTRAST_PORTRAIT?29:portrait;
+  return portrait===HQ_CONTRAST_PORTRAIT?29:portrait===HQ_FEMALE_CONTRAST_PORTRAIT?26:portrait;
 }
 /** H042 uses the same licensed topology and expression source as H030, not
  * a newly sourced sculpt. Complexion and geometric identity are independent. */
 export function hqContrastAnatomicalAsset(base:HqAnatomicalAsset,portrait:HqAnatomicalPortrait):HqAnatomicalAsset{
   if(portrait===base.portrait)return base;
+  if(portrait===HQ_FEMALE_CONTRAST_PORTRAIT&&base.portrait===26&&base.body==="female")return {...base,portrait,skin:[112,73,53],iris:[76,48,31]};
   if(portrait!==HQ_CONTRAST_PORTRAIT||base.portrait!==29||base.body!=="male")throw Error("Unsupported anatomical identity source");
   return {...base,portrait,skin:[221,170,135],iris:[107,135,150]};
 }
@@ -93,6 +95,29 @@ function recoveryChanges(source:readonly number[],before:readonly number[],after
   }
   return {wingInset:wingInset/Math.max(1,wingSamples),wingSamples,protectedDisplacement,verticalDisplacement};
 }
+/** H038's individual source-space sculpt, independent of complexion.
+ * Rounder cheeks and jaw, fuller lip contour and a distinct nose/chin.
+ * The female source collar ends at Y 5.64877; eyes and scalp stay fixed. */
+export function hqFemaleIdentityOffset(v:V3):V3{
+  const [x,y,z]=v,ax=Math.abs(x),collar=smooth(5.65,5.83,y);
+  const jaw=band(y,5.75,6.03,6.35,6.65)*smooth(.18,.5,ax)*smooth(.3,1.05,z);
+  const cheek=band(y,6.23,6.42,6.68,6.86)*band(ax,.20,.38,.55,.80)*smooth(.65,1.2,z);
+  const lip=band(y,6.15,6.26,6.36,6.45)*(1-smooth(.22,.40,ax))*smooth(1.20,1.45,z);
+  const nose=band(y,6.40,6.49,6.64,6.78)*(1-smooth(.10,.34,ax))*smooth(1.05,1.40,z);
+  const chin=band(y,5.80,5.97,6.10,6.23)*(1-smooth(.15,.43,ax))*smooth(.8,1.25,z);
+  return [collar*x*(.12*jaw+.10*cheek+.12*nose+.05*lip),collar*.15*(y-6.31)*lip,collar*(.085*lip+.07*cheek-.045*chin-.025*nose)];
+}
+function femaleIdentityChanges(source:readonly number[],before:readonly number[],after:readonly number[]){
+  let cheek=0,lip=0,jaw=0,cheekSamples=0,lipSamples=0,jawSamples=0,protectedDisplacement=0;
+  for(let i=0;i<source.length;i+=3){
+    const [x,y,z]=source.slice(i,i+3),ax=Math.abs(x),dx=after[i]-before[i],dy=after[i+1]-before[i+1],dz=after[i+2]-before[i+2];
+    if(y>=6.42&&y<=6.68&&ax>=.38&&ax<=.55&&z>=1.10){cheek+=dz;cheekSamples++;}
+    if(y>=6.26&&y<=6.36&&ax<.20&&z>1.40){lip+=dz;lipSamples++;}
+    if(y>=6.03&&y<=6.35&&ax>.42&&z>.9){jaw+=Math.sign(x)*dx;jawSamples++;}
+    if(y<=5.65||y>=6.86||z<=.3)protectedDisplacement=Math.max(protectedDisplacement,Math.hypot(dx,dy,dz));
+  }
+  return {cheekProjection:cheek/Math.max(1,cheekSamples),lipProjection:lip/Math.max(1,lipSamples),jawExpansion:jaw/Math.max(1,jawSamples),cheekSamples,lipSamples,jawSamples,protectedDisplacement};
+}
 function compareTriangles(a:number[],b:number[],indices:number[]){
   let minAreaRatio=1,minNormalDot=1;
   const cross=(p:number[],i:number,j:number,k:number)=>{
@@ -112,7 +137,33 @@ function compareTriangles(a:number[],b:number[],indices:number[]){
 }
 export function hqAnatomicalIdentity<T extends Fit>(asset:HqAnatomicalAsset,fit:T){
   const base=hqAnatomicalSourcePortrait(asset.portrait),profile=asset.portrait===HQ_CONTRAST_PORTRAIT?HQ_CONTRAST_FACE_SHAPE:HQ_NEUTRAL_FACE_SHAPE;
-  const neutral={basePortrait:base,profile,strength:0,maxDisplacement:0,minAreaRatio:1,minNormalDot:1,regions:hqIdentityRegionChanges(asset.positions,fit.positions,fit.positions),nasalRecovery:{strength:0,minAreaRatio:1,minNormalDot:1,...recoveryChanges(asset.positions,fit.positions,fit.positions),profile:hqNasalProfile(asset.positions,fit.positions)}};
+  const neutral={basePortrait:base,profile,femaleContrast:{strength:0,...femaleIdentityChanges(asset.positions,fit.positions,fit.positions)},strength:0,maxDisplacement:0,minAreaRatio:1,minNormalDot:1,regions:hqIdentityRegionChanges(asset.positions,fit.positions,fit.positions),nasalRecovery:{strength:0,minAreaRatio:1,minNormalDot:1,...recoveryChanges(asset.positions,fit.positions,fit.positions),profile:hqNasalProfile(asset.positions,fit.positions)}};
+  if(asset.portrait===HQ_FEMALE_CONTRAST_PORTRAIT){
+    const source=asset.positions,scale=fit.frame.scale;
+    for(const strength of [1,.85,.7,.55]){
+      const warp=(p:V3):V3=>{const d=hqFemaleIdentityOffset(p);return [d[0]*scale[0]*strength,d[1]*scale[1]*strength,d[2]*scale[2]*strength];};
+      const apply=(positions:number[],delta?:number[])=>{
+        const q=positions.slice();
+        for(let i=0;i<source.length;i+=3){
+          const d=warp([source[i]+(delta?.[i]??0),source[i+1]+(delta?.[i+1]??0),source[i+2]+(delta?.[i+2]??0)]);
+          for(let k=0;k<3;k++)q[i+k]+=d[k];
+        }
+        return q;
+      };
+      const positions=apply(fit.positions),blink=apply(fit.blink,asset.blink),smile=apply(fit.smile,asset.smile),open=apply(fit.open,asset.open);
+      const guards=[[fit.positions,positions],[fit.blink,blink],[fit.smile,smile],[fit.open,open]].map(([a,b])=>compareTriangles(a,b,fit.indices));
+      const minAreaRatio=Math.min(...guards.map(g=>g.minAreaRatio)),minNormalDot=Math.min(...guards.map(g=>g.minNormalDot));
+      const femaleContrast=femaleIdentityChanges(source,fit.positions,positions);
+      let maxDisplacement=0;
+      for(let i=0;i<positions.length;i+=3)maxDisplacement=Math.max(maxDisplacement,Math.hypot(positions[i]-fit.positions[i],positions[i+1]-fit.positions[i+1],positions[i+2]-fit.positions[i+2]));
+      if(minAreaRatio<.35||minNormalDot<.45||maxDisplacement<.0025||femaleContrast.protectedDisplacement>1e-10||
+        femaleContrast.cheekSamples<10||femaleContrast.lipSamples<20||femaleContrast.jawSamples<10||
+        femaleContrast.cheekProjection<.0008||femaleContrast.lipProjection<.001||femaleContrast.jawExpansion<.0008)continue;
+      const mapSource=(p:V3):V3=>{const q=fit.mapSource(p),d=warp(p);return [q[0]+d[0],q[1]+d[1],q[2]+d[2]];};
+      return {...fit,positions,blink,smile,open,mapSource,identity:{...neutral,strength,maxDisplacement,minAreaRatio,minNormalDot,femaleContrast:{...femaleContrast,strength}}};
+    }
+    throw Error("H038 independent female identity failed geometry safety");
+  }
   if(asset.portrait!==HQ_CONTRAST_PORTRAIT)return {...fit,identity:neutral};
   const source=asset.positions,scale=fit.frame.scale;
   for(const strength of [1,.85,.7,.65,.6,.55,.5]){
