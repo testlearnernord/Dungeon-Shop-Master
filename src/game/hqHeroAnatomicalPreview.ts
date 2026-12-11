@@ -177,8 +177,9 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     const head=meshFor("head",fit,skin,fit.neckBlend,true);
     const groom=buildHqAnatomicalGroom(asset,fit,expressionPositions);
     const hairMaterial=makeMaterial("hair",Color3.White(),.68),browMaterial=makeMaterial("brows",Color3.White(),.83);
-    const hairMesh=meshFor("hair",groom.hair,hairMaterial),browMesh=meshFor("brows",groom.brows,browMaterial);
-    const groomMeshes=[hairMesh,browMesh];
+    const browMesh=meshFor("brows",groom.brows,browMaterial);
+    const groomMeshes=[browMesh];
+    if(groom.hair.positions.length)groomMeshes.unshift(meshFor("hair",groom.hair,hairMaterial));
     if(groom.jewelry.positions.length){
       const gold=makeMaterial("portrait-gold",Color3.White(),.39);gold.metallic=.75;
       groomMeshes.push(meshFor("portrait-earrings",groom.jewelry,gold));
