@@ -1,3 +1,4 @@
+import {HQ_BATCH_ONE,hqBatchOneProfile,type HqBatchOnePortrait} from "../../src/game/hqHeroPortraitBatchOne.ts";
 import {SeededRandom} from "../../src/game/random.ts";
 import {buildHqFacialExpressions,buildHqBilateralActions,resolveHqActionMix,measureHqFacialClearance,HQ_BILATERAL_ACTIONS,HQ_FACE_TARGET_COUNT,HQ_EMOTIONS,HQ_EMOTION_ACTIONS,HQ_EXPRESSION_ACTIONS,stepHqEmotion,type HqEmotionState} from "../../src/game/hqHeroFacialExpressions.ts";
 import {buildHqAnatomicalGroom,hqBeardProtected,hqShortBeardZone,hqGoldenBeardZone} from "../../src/game/hqHeroAnatomicalGroom.ts";
@@ -441,6 +442,32 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
       return g;
     };
     const groom=checkExpressions(asset,sagittal);
+    const signatures=new Set<string>();
+    for(const [key,profile] of Object.entries(HQ_BATCH_ONE)){
+      if(profile.body!==body)continue;
+      const index=Number(key) as HqBatchOnePortrait;
+      assert(isHqAnatomicalPilot(index,body));
+      assert(!isHqAnatomicalPilot(index,body==="female"?"male":"female"));
+      assert.equal(hqAnatomicalSourcePortrait(index),portrait);
+      const candidate=hqContrastAnatomicalAsset(asset,index),shape=hqAnatomicalIdentity(candidate,sagittal);
+      assert.equal(candidate.positions,asset.positions);
+      assert(shape.identity.strength>0&&shape.identity.maxDisplacement>=.0004&&shape.identity.minAreaRatio>=.35&&shape.identity.minNormalDot>=.45);
+      assert.deepEqual(shape.eyes,sagittal.eyes);
+      assert.deepEqual(shape.positions,hqAnatomicalIdentity({...candidate,skin:asset.skin},sagittal).positions);
+      const signature=JSON.stringify(shape.positions);assert(!signatures.has(signature));signatures.add(signature);
+      for(const pair of sagittal.seamPairs)for(const m of [shape.positions,shape.blink,shape.smile,shape.open])
+        assert.deepEqual(m.slice(pair.head*3,pair.head*3+3),sagittal.positions.slice(pair.head*3,pair.head*3+3));
+      const g=checkExpressions(candidate,shape).report;
+      assert.equal(g.style,profile.style);
+      assert.equal(g.braidCount,index===27?2:0);assert.equal(g.braidBandCount,index===27?4:0);
+      assert.equal(g.tiedBundle,index===49||index===57);
+      assert.equal(g.portraitGroom.earringCount,profile.hoops?2:0);
+      assert.equal(g.hairVertices===0,index===52);
+      assert.equal(g.beardStrands>0,profile.beard!=="none");
+      assert(g.beardProtectedVertices===0&&g.browAnchors===g.browVertices);
+      const teeth=fitHqOralParts(candidate,{...oral,portrait:index},shape);
+      assert(teeth.jawTravel>.001&&teeth.parts.every(p=>p.positions.every(Number.isFinite)));
+    }
     if(portrait===26){
       assert(isHqAnatomicalPilot(37,"female"));
       assert(!isHqAnatomicalPilot(37,"male"));
@@ -772,4 +799,12 @@ test("facial emotion recipes and interrupted transitions remain bounded",()=>{
   for(let i=0;i<30;i++)state=stepHqEmotion(state,"neutral",1,.016);
   assert.deepEqual(state,{name:"neutral",weight:0});
   assert.equal(stepHqEmotion(state,"sad",NaN,.1).weight,0);
+});
+
+test("first production batch is six distinct active human identities with configured rigs",()=>{
+  assert.equal(Object.keys(HQ_BATCH_ONE).length,6);
+  for(const [id,p] of Object.entries(HQ_BATCH_ONE)){
+    const index=Number(id);assert(BASE_GAME_HERO_PORTRAITS.includes(index));assert.equal(p.body,portraitGender(index));assert.equal(hqBatchOneProfile(index)?.style,p.style);
+  }
+  assert.equal(hqBatchOneProfile(50),undefined);
 });
