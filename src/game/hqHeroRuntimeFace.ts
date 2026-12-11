@@ -45,7 +45,7 @@ export function hqRuntimeFaceSample(action:HqHeroAction,progress:number,variant:
   const sample=sampleHqActionFace(action,time,progress,context.speech??"silent",variant);
   const event=context.emotion;
   const target=context.worldTarget?.every(Number.isFinite)?context.worldTarget:undefined;
-  return {time,...sample,emotion:event&&event.sourceId?event.emotion:sample.emotion,
+  return {time,...sample,inspect:action==="shop.inspect",emotion:event&&event.sourceId?event.emotion:sample.emotion,
     intensity:event&&event.sourceId?event.intensity:sample.intensity,
     attention:sample.attention==="scan"?undefined:sample.track&&target?{track:true,worldTarget:target}:sample.track?undefined:{track:false}};
 }

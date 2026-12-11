@@ -829,4 +829,7 @@ test("runtime acting never invents speech, uses explicit attention and excludes 
   assert.equal(early.emotion?.emotion,"pain");assert.equal(early.worldTarget,undefined);
   assert.equal(hqCombatFaceContext("hero",.5,[],cues).emotion?.emotion,"neutral");
   assert.deepEqual(hqCombatFaceContext("hero",1.1,[],cues),early);
+  const frame={t:1,actors:[{id:"enemy",x:4,z:5,hp:3,stamina:1,heading:0,phase:"idle" as const}],projectiles:[]};
+  // Use a real actor position; the presentation target height is approximate.
+  assert.deepEqual(hqCombatFaceContext("hero",1.1,[{...frame,actors:frame.actors.map(x=>({...x,phase:"idle" as never}))}],cues).worldTarget,[4,1.2,5]);
 });

@@ -145,7 +145,7 @@ export class HqHeroPresentation {
     if(this.shown)this.root?.update();
     if(this.shown&&this.anatomy&&this.faceSample&&this.faceDirty){
       const s=this.faceSample;this.faceDirty=false;
-      try{this.anatomy.setExpression(s.time,s.smile,s.mouth,s.track,s.blink,"auto",false,s.emotion,s.intensity,[],s.attention,true);}
+      try{this.anatomy.setExpression(s.time,s.smile,s.mouth,s.track,s.blink,"auto",s.inspect,s.emotion,s.intensity,[],s.attention,true);}
       catch(error){this.anatomy.dispose();this.anatomy=null;this.faceStatus="failed";console.warn("HQ facial pose fallback",error);}
     }
     this.weapons?.update();
@@ -168,7 +168,7 @@ export class HqHeroPresentation {
 }
 
 /** Explicit scene owner, with one post-animation sync and independent
- * actor resources. Not connected to normal gameplay while art gates remain. */
+ * actor resources. Anatomical staging is opt-in until release gates pass. */
 export class HqHeroPresentationScene{
   private readonly assets:HqHeroSceneAssets;
   private readonly weapons:HqWeaponAssets;
