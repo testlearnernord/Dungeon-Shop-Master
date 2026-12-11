@@ -170,7 +170,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
     const tip=add(add(root,mul(down,-h)),mul(s.n,.006));
     const base=hair.positions.length/3,shade=.76+.23*noise(seed+231);
     put(add(root,mul(tangent,-w)),shade);put(add(root,mul(tangent,w)),shade);put(tip,shade*.9);
-    hair.indices.push(base,base+1,base+2,base+2,base+1,base);
+    hair.indices.push(base,base+2,base+1);
     clippedFollicles++;
   }
   let hairLocks=0;
