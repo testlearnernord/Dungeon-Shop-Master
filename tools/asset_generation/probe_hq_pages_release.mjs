@@ -372,8 +372,9 @@ try{
        partnerRight.posedPupils.every((p,i)=>Math.hypot(...p.map((v,k)=>v-partnerLeft.posedPupils[i][k]))<.00015))
       throw Error("Posed partner gaze did not track changed world point "+JSON.stringify({partnerLeft,partnerRight}));
     await side.selectOption("0");await speech.selectOption("speaker");
+    const beforePlayback=Number(await lab.locator("#appearance-progress").inputValue());
     await lab.locator("#appearance-play").check();
-    await page.waitForFunction(()=>Number(document.querySelector("#appearance-progress")?.value)>0,{},{timeout:10000});
+    await page.waitForFunction(p=>Math.abs(Number(document.querySelector("#appearance-progress")?.value)-p)>.03,beforePlayback,{timeout:10000});
     await lab.locator("#appearance-play").uncheck();
     await acting.uncheck();await lab.locator("#anatomical-emotion-reset").click();
     const actionEvidence={speakingProgress,speaking,listening,partnerLeft,partnerRight};
