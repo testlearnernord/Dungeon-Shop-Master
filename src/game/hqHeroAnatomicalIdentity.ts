@@ -207,7 +207,7 @@ export function hqAnatomicalIdentity<T extends Fit>(asset:HqAnatomicalAsset,fit:
       const measured=hqIdentityRegionChanges(source,fit.positions,cp),recovery=recoveryChanges(source,positions,cp);
       const silhouette=hqNasalProfile(source,cp);
       if(area<.35||normal<.45||fullArea<.35||fullNormal<.45||recovery.wingSamples<70||recovery.wingInset<.0007||
-        silhouette.samples.some(p=>p.count<5)||silhouette.peakY<8.15||silhouette.peakY>8.30||silhouette.tipToDorsum<.002||silhouette.dorsumToRoot<.002||!silhouette.descending||
+        silhouette.samples.some(p=>p.count<5)||silhouette.peakY<8.15||silhouette.peakY>8.30||silhouette.tipToDorsum<.035*scale[2]||silhouette.dorsumToRoot<.035*scale[2]||!silhouette.descending||
         recovery.protectedDisplacement>1e-10||recovery.verticalDisplacement>1e-10||measured.collarDisplacement>1e-10||
         Math.abs(measured.mouthSetback-regions.mouthSetback)>1e-10||Math.abs(measured.lipCompression-regions.lipCompression)>1e-10||
         Math.abs(measured.jawInset-regions.jawInset)>1e-10||measured.noseInset+1e-10<regions.noseInset)continue;
