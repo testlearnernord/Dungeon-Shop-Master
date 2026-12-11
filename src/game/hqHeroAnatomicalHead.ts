@@ -3,10 +3,10 @@ import {HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
 import {hqIdentityHeadFrame} from "./hqHeroIdentityProfile.ts";
 
 type V3=readonly [number,number,number];
-export type HqAnatomicalPortrait=26|29|41;
-export const HQ_ANATOMICAL_PILOTS={26:"female",29:"male",41:"male"} as const;
+export type HqAnatomicalPortrait=26|29|37|41;
+export const HQ_ANATOMICAL_PILOTS={26:"female",29:"male",37:"female",41:"male"} as const;
 export function isHqAnatomicalPilot(portrait:number,body:HqHeroBody):portrait is HqAnatomicalPortrait{
-  return (portrait===26&&body==="female")||((portrait===29||portrait===41)&&body==="male");
+  return ((portrait===26||portrait===37)&&body==="female")||((portrait===29||portrait===41)&&body==="male");
 }
 export interface HqAnatomicalAsset{
   readonly version:1;readonly portrait:HqAnatomicalPortrait;readonly body:HqHeroBody;
@@ -236,6 +236,11 @@ export function hqEyeTargetAngles(center:V3,target:V3,radii:V3){
   return {yaw:bounded(Math.atan2(x,z),.38),pitch:bounded(Math.atan2(y,Math.hypot(x,z)),.28)};
 }
 export type HqGazePreset="center"|"left"|"right"|"up"|"down"|"auto";
+/** Portrait-specific resting expression, independent of explicit gaze tests.
+ * Reuse the fitted blink target so lids, lashes and brows move together. */
+export function hqPortraitRestingExpression(portrait:number,preset:HqGazePreset,auto:boolean,inspect:boolean){
+  return portrait===41&&preset==="auto"&&auto&&!inspect?{blinkFloor:.24,gazeYOffset:-.055}:{blinkFloor:0,gazeYOffset:0};
+}
 export function hqGazeTarget(eyes:readonly {center:V3}[],time:number,preset:HqGazePreset,inspect:boolean):V3{
   const c=eyes[0].center.map((v,i)=>(v+eyes[1].center[i])*.5);
   const offsets:Record<Exclude<HqGazePreset,"auto">,readonly [number,number]>={center:[0,0],left:[-.17,0],right:[.17,0],up:[0,.13],down:[0,-.13]};

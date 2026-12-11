@@ -309,7 +309,7 @@ test("anatomical replacement removes pure head triangles but retains mixed and b
   assert.equal(hqAnatomicalExpression(4.1,.5,.3,false).blink,0);
 });
 
-import {parseHqOralAsset,fitHqOralParts,hqEyeGazePositions,hqInteriorOralMask,hqGazeTarget,hqEyeTargetAngles} from "../../src/game/hqHeroAnatomicalHead.ts";
+import {parseHqOralAsset,fitHqOralParts,hqEyeGazePositions,hqInteriorOralMask,hqGazeTarget,hqEyeTargetAngles,hqPortraitRestingExpression} from "../../src/game/hqHeroAnatomicalHead.ts";
 import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,hqBoundaryLoops,fairHqAnatomicalNeck,finishHqAnatomicalNeck,polishHqAnatomicalNeck,finishHqSagittalNeck,hqSagittalChordDeficit,hqNeckContourInset,sampleHqNeckFront,sampleHqNeckSection,hqNeckProfile} from "../../src/game/hqHeroAnatomicalNeck.ts";
 test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam and fixed morph boundary",()=>{
   for(const [portrait,body] of [[26,"female"],[29,"male"]] as const){
@@ -401,6 +401,42 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
     }
     assert.deepEqual(positions,original);
     const groom=buildHqAnatomicalGroom(asset,sagittal);
+    if(portrait===26){
+      assert(isHqAnatomicalPilot(37,"female"));
+      assert(!isHqAnatomicalPilot(37,"male"));
+      assert.equal(hqAnatomicalSourcePortrait(37),26);
+      const alternate=hqContrastAnatomicalAsset(asset,37),baseIdentity=hqAnatomicalIdentity(asset,sagittal);
+      const fourth=hqAnatomicalIdentity(alternate,sagittal);
+      assert.equal(alternate.positions,asset.positions);
+      assert.notDeepEqual(alternate.skin,asset.skin);
+      assert.notDeepEqual(alternate.iris,asset.iris);
+      assert.equal(baseIdentity.positions,sagittal.positions);
+      assert.notDeepEqual(fourth.positions,baseIdentity.positions);
+      assert.notDeepEqual(fourth.open,baseIdentity.open);
+      assert.deepEqual(fourth.indices,baseIdentity.indices);
+      assert.deepEqual(fourth.eyes,baseIdentity.eyes);
+      assert.deepEqual(hqAnatomicalIdentity({...alternate,skin:asset.skin},sagittal).positions,fourth.positions);
+      assert.equal(fourth.identity.basePortrait,26);
+      assert(fourth.identity.maxDisplacement>=.0025&&fourth.identity.minAreaRatio>=.35&&fourth.identity.minNormalDot>=.45);
+      const f=fourth.identity.femaleContrast;
+      assert(f.strength>0&&f.cheekProjection>=.0008&&f.lipProjection>=.001&&f.jawExpansion>=.0008);
+      assert.equal(f.protectedDisplacement,0);
+      for(const pair of sagittal.seamPairs)for(const m of [fourth.positions,fourth.blink,fourth.smile,fourth.open])
+        assert.deepEqual(m.slice(pair.head*3,pair.head*3+3),bodySagittal.positions.slice(pair.body*3,pair.body*3+3));
+      const fourthGroom=buildHqAnatomicalGroom(alternate,fourth),g=fourthGroom.report;
+      assert.equal(g.style,"full-dark-coils");
+      assert(g.hairLocks>=150&&g.hairVertices<22000&&g.hairTriangles<40000);
+      assert(g.portraitGroom.hairHighestY>8.2&&g.portraitGroom.faceIntrusions===0);
+      assert(g.browStrands>=95&&g.browAnchors===g.browVertices&&g.lashStrands===60);
+      assert.equal(g.beardStrands,0);
+      for(const m of [fourthGroom.hair,fourthGroom.brows,fourthGroom.lashes]){
+        assert(m.positions.every(Number.isFinite));
+        assert(m.indices.every(i=>i>=0&&i<m.positions.length/3));
+        assert.equal(m.colors.length,m.positions.length/3*4);
+      }
+      const fourthOral=fitHqOralParts(alternate,{...oral,portrait:37},fourth);
+      assert(fourthOral.parts.length===3&&fourthOral.jawTravel>.001);
+    }
     assert(groom.report.hairLocks>=(portrait===26?40:100));
     assert(groom.report.hairVertices>=2000&&groom.report.hairVertices<=22000);
     assert(groom.report.browStrands>=60&&groom.report.browAnchors===groom.report.browVertices);
@@ -568,25 +604,16 @@ test("H042 is an independent male shape and complexion on the same anatomical so
   assert(regions.mouthSamples>100&&regions.lipSamples>100&&regions.jawSamples>20&&regions.noseSamples>50);
   assert(regions.mouthSetback>=.005&&regions.lipCompression>=.00035&&regions.jawInset>=.0015&&regions.noseInset>=.0006);
   assert.equal(regions.collarDisplacement,0);
-  const nasal=third.identity.nasal;
-  assert(nasal.strength>0&&nasal.tipSamples>=20&&nasal.bridgeSamples>=15);
-  assert(nasal.tipProjection>=.002&&nasal.bridgeProjection>=.002);
+  const nasal=third.identity.nasalRecovery;
+  assert(nasal.strength>0&&nasal.wingSamples>=70&&nasal.wingInset>=.0007);
   assert(nasal.minAreaRatio>=.35&&nasal.minNormalDot>=.45);
   assert.equal(nasal.protectedDisplacement,0);
-  assert.equal(nasal.lateralDisplacement,0);
-  const contour=third.identity.nasalContour;
-  assert(contour.strength>0&&contour.tipSamples>=20&&contour.bridgeSamples>=15&&contour.wingSamples>=70);
-  assert(contour.tipSetback>=.0012&&contour.wingInset>=.0004&&contour.relativeDorsumGain>=.001);
-  assert(contour.bridgeSetback<=.0005&&contour.finalTipProjection>=.0004&&contour.finalBridgeProjection>=.002);
-  assert(contour.minAreaRatio>=.35&&contour.minNormalDot>=.45);
-  assert.equal(contour.protectedDisplacement,0);
-  assert.equal(contour.verticalDisplacement,0);
-  assert.equal(first.identity.nasalContour.strength,0);
-  assert.equal(first.identity.nasalContour.tipSetback,0);
-  assert.equal(first.identity.nasalContour.wingInset,0);
-  assert.equal(first.identity.nasal.strength,0);
-  assert.equal(first.identity.nasal.tipProjection,0);
-  assert.equal(first.identity.nasal.bridgeProjection,0);
+  assert.equal(nasal.verticalDisplacement,0);
+  assert(nasal.profile.peakY>=8.15&&nasal.profile.peakY<=8.30&&nasal.profile.descending);
+  assert(nasal.profile.tipToDorsum>=.035*fitted.frame.scale[2]&&nasal.profile.dorsumToRoot>=.035*fitted.frame.scale[2]);
+  assert(nasal.profile.samples.every(p=>p.count>=5));
+  assert.equal(first.identity.nasalRecovery.strength,0);
+  assert.equal(first.identity.nasalRecovery.wingInset,0);
   assert.equal(first.identity.regions.mouthSetback,0);
   assert.equal(first.identity.regions.lipCompression,0);
   assert.equal(first.identity.regions.jawInset,0);
@@ -601,13 +628,13 @@ test("H042 is an independent male shape and complexion on the same anatomical so
   assert.deepEqual(hqAnatomicalIdentity({...contrast,skin:original.skin},fitted).positions,third.positions);
   const groom=buildHqAnatomicalGroom(contrast,third),baseline=buildHqAnatomicalGroom(original,first);
   const g=groom.report,old=baseline.report,pg=g.portraitGroom;
-  assert.equal(g.style,"parted-golden-waves");
+  assert.equal(g.style,"long-golden-waves");
   assert.equal(old.style,"short-dark-curls");
-  assert(pg.longLocks>=35&&pg.faceIntrusions===0&&pg.hairLowestY<7.7&&pg.hairHighestY>9.7);
+  assert(pg.longLocks>=40&&pg.faceIntrusions===0&&pg.hairLowestY<7.05&&pg.hairHighestY>9.7);
   assert(g.hairLocks>=55&&g.hairVertices<22000&&g.hairTriangles<40000);
   assert(g.browStrands>old.browStrands&&g.browAnchors===g.browVertices);
   assert(g.beardRegions.chin>old.beardRegions.chin&&g.beardRegions.cheek<old.beardRegions.cheek*.6);
-  assert(g.beardRegions.mustache>old.beardRegions.mustache&&g.beardProtectedVertices===0);
+  assert(g.beardRegions.mustache>=150&&g.beardProtectedVertices===0&&pg.mustacheMeanLength>=.045&&pg.mustacheColor[0]>g.hairColor[0]*.9);
   assert(pg.beardMeanLength>old.portraitGroom.beardMeanLength*1.35&&pg.beardMaxLength<.09);
   assert(g.beardVertices<16256&&g.beardJawTravel>.0005&&g.beardMaxDiameter<=.0053);
   assert(g.beardShadowVertices>25&&g.beardMaxShadow<=.26);
@@ -622,6 +649,11 @@ test("H042 is an independent male shape and complexion on the same anatomical so
     assert.equal(mesh.smile.length,mesh.positions.length);
     assert.equal(mesh.open.length,mesh.positions.length);
   }
+});
+test("H042 downcast resting expression is isolated from explicit gaze and other pilots",()=>{
+  assert.deepEqual(hqPortraitRestingExpression(41,"auto",true,false),{blinkFloor:.24,gazeYOffset:-.055});
+  for(const [portrait,preset,auto,inspect] of [[29,"auto",true,false],[26,"auto",true,false],[41,"auto",false,false],[41,"auto",true,true],[41,"center",true,false],[41,"up",true,false]] as const)
+    assert.deepEqual(hqPortraitRestingExpression(portrait,preset,auto,inspect),{blinkFloor:0,gazeYOffset:0});
 });
 test("shared skin pigment, coordinates and tileable normal map are deterministic",()=>{
   const points=[.01,.81,-.02,.04,.89,.02,.01,.81,-.02];
