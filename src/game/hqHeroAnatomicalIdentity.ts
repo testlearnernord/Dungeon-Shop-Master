@@ -166,7 +166,18 @@ export function hqAnatomicalIdentity<T extends Fit>(asset:HqAnatomicalAsset,fit:
       for(let i=0;i<positions.length;i+=3)maxDisplacement=Math.max(maxDisplacement,Math.hypot(positions[i]-fit.positions[i],positions[i+1]-fit.positions[i+1],positions[i+2]-fit.positions[i+2]));
       if(minAreaRatio<.35||minNormalDot<.45||maxDisplacement<.0004)continue;
       const mapSource=(p:V3):V3=>{const q=fit.mapSource(p),d=warp(p);return [q[0]+d[0],q[1]+d[1],q[2]+d[2]];};
-      return {...fit,positions,blink,smile,open,mapSource,identity:{...neutral,strength,maxDisplacement,minAreaRatio,minNormalDot}};
+      const colors=fit.colors.slice();
+      // Restrained authored complexion details: never touch collar or teeth.
+      // Vertex pigment is intentionally provisional until visual comparison.
+      for(let i=0;i<source.length;i+=3){
+        if(fit.neckBlend[i/3]<.999)continue;
+        const x=source[i],dy=source[i+1]-eye[1],dz=source[i+2]-eye[2],ax=Math.abs(x);
+        const cheek=band(ax,.23,.33,.57,.72)*band(dy,-.61,-.48,-.22,-.13)*smooth(.05,.24,dz);
+        const crease=(batch.age??0)*cheek*.13*Math.pow(Math.max(0,Math.cos((dy+.52+ax*.30)*92)),8);
+        const mark=batch.mark==="freckles"?cheek*.12*Math.pow(Math.max(0,Math.sin(x*173+dy*91)*Math.sin(dy*143)),10):batch.mark?cheek*.65*Math.exp(-Math.pow((dy+.38+(ax-.40)*.65)/.025,2))*(x>0?1:0):0;
+        for(let k=0;k<3;k++)colors[i/3*4+k]*=(1-crease)*(batch.mark==="light"?1+mark*.40:1-mark*.68);
+      }
+      return {...fit,positions,blink,smile,open,colors,mapSource,identity:{...neutral,strength,maxDisplacement,minAreaRatio,minNormalDot}};
     }
     throw Error("Production identity failed geometry safety: "+asset.portrait);
   }

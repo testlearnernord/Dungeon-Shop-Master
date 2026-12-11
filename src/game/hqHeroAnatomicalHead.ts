@@ -1,11 +1,11 @@
-import {hqBatchOneProfile,type HqBatchOnePortrait} from "./hqHeroPortraitBatchOne.ts";
+import {hqBatchOneProfile,HQ_HUMAN_PROFILES,type HqHumanPortrait} from "./hqHeroPortraitBatchOne.ts";
 import type {HqHeroBody} from "./hqHeroSceneAssets.ts";
 import {HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
 import {hqIdentityHeadFrame} from "./hqHeroIdentityProfile.ts";
 
 type V3=readonly [number,number,number];
-export type HqAnatomicalPortrait=26|29|37|41|HqBatchOnePortrait;
-export const HQ_ANATOMICAL_PILOTS={26:"female",29:"male",37:"female",41:"male",27:"female",33:"female",43:"male",49:"female",52:"male",57:"male"} as const;
+export type HqAnatomicalPortrait=26|29|37|41|HqHumanPortrait;
+export const HQ_ANATOMICAL_PILOTS={26:"female",29:"male",37:"female",41:"male",...Object.fromEntries(Object.entries(HQ_HUMAN_PROFILES).map(([id,p])=>[id,p.body])) as Record<HqHumanPortrait,HqHeroBody>} as const;
 export function isHqAnatomicalPilot(portrait:number,body:HqHeroBody):portrait is HqAnatomicalPortrait{
   return ((portrait===26||portrait===37)&&body==="female")||((portrait===29||portrait===41)&&body==="male")||hqBatchOneProfile(portrait)?.body===body;
 }
