@@ -55,7 +55,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       <label>Class<select id="appearance-role"><option value="tank">Tank</option><option value="DPS">DPS</option><option value="healer">Healer</option></select></label>
       <label>Armor<select id="appearance-armor"><option value="">Base clothing</option><option>Leather Vest</option><option>Ghoul Leather Vest</option></select></label>
       <h2>Anatomical head pilot</h2>
-      <p>H027 / H030 / H038 / H042. Four anatomical pilots (two female, two male). Anatomical head, stitched neck, live expressions, fitted groom and shared skin detail. H042 recovery replaces the swollen nasal profile, adds longer golden waves, a pronounced blond moustache and a downcast automatic idle expression. Manual gaze and blink controls remain independent. H038 adds a distinct female facial sculpt, deeper complexion and full dark coils. Portrait likeness remains subject to visual review.</p>
+      <p>H027 / H030 / H038 / H042. Four anatomical pilots (two female, two male). Anatomical head, stitched neck, live expressions, fitted groom and shared skin detail. H042 recovery replaces the swollen nasal profile, adds longer golden waves, a pronounced blond moustache and a downcast automatic idle expression. Manual gaze and blink controls remain independent. H038 recovery adds a less protruding oral profile, a stronger chin, asymmetric dark sidecut, slit brow, gold hoops and a focused resting gaze. Portrait likeness remains subject to visual review.</p>
       <button id="anatomical-preview" disabled>Preview anatomical head</button>
       <button id="anatomical-original" disabled>Restore original</button>
       <pre id="anatomical-report" aria-live="polite">Select a supported portrait and rig.</pre>
@@ -80,7 +80,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     <section class="view"><div><button data-view="front">Front</button> <button data-view="side">Side</button> <button data-view="back">Back</button> <button data-view="oblique">Rear 3/4</button> <button data-view="top">Top</button> <button data-view="body">Full body</button> <button data-view="head">Head</button></div>
       <div role="status" id="appearance-status">Loading HQ library…</div><canvas id="appearance-3d"></canvas><p>Drag to orbit · scroll to zoom · click source mesh to inspect a point</p>
       <div id="anatomical-controls" hidden>
-      <label><input id="anatomical-groom" type="checkbox" checked> Hair and eyebrows</label>
+      <label><input id="anatomical-groom" type="checkbox" checked> Hair, eyebrows and portrait jewelry</label>
       <label><input id="anatomical-details" type="checkbox" checked> Eyelashes and beard</label>
       <label><input id="anatomical-auto-blink" type="checkbox" checked> Automatic blinking and gaze</label>
       <label>Gaze<select id="anatomical-gaze"><option value="auto">Automatic</option><option value="center">Center</option><option value="left">Left</option><option value="right">Right</option><option value="up">Up</option><option value="down">Down</option></select></label>

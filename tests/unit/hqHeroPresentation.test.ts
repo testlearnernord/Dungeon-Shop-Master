@@ -419,17 +419,21 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
       assert.equal(fourth.identity.basePortrait,26);
       assert(fourth.identity.maxDisplacement>=.0025&&fourth.identity.minAreaRatio>=.35&&fourth.identity.minNormalDot>=.45);
       const f=fourth.identity.femaleContrast;
-      assert(f.strength>0&&f.cheekProjection>=.0008&&f.lipProjection>=.001&&f.jawExpansion>=.0008);
+      assert(f.strength>0&&f.cheekProjection>=.0008&&f.lipProjection<=-.0015&&f.chinProjection>=.0005&&f.chinSamples>=10&&f.jawExpansion>=.0008);
       assert.equal(f.protectedDisplacement,0);
       for(const pair of sagittal.seamPairs)for(const m of [fourth.positions,fourth.blink,fourth.smile,fourth.open])
         assert.deepEqual(m.slice(pair.head*3,pair.head*3+3),bodySagittal.positions.slice(pair.body*3,pair.body*3+3));
       const fourthGroom=buildHqAnatomicalGroom(alternate,fourth),g=fourthGroom.report;
-      assert.equal(g.style,"full-dark-coils");
-      assert(g.hairLocks>=150&&g.hairVertices<22000&&g.hairTriangles<40000);
+      assert.equal(g.style,"asymmetric-dark-sidecut");
+      assert(g.hairLocks>=70&&g.hairVertices<22000&&g.hairTriangles<40000);
       assert(g.portraitGroom.hairHighestY>8.2&&g.portraitGroom.faceIntrusions===0);
-      assert(g.browStrands>=95&&g.browAnchors===g.browVertices&&g.lashStrands===60);
+      assert(g.browStrands>=85&&g.browAnchors===g.browVertices&&g.lashStrands===60);
       assert.equal(g.beardStrands,0);
-      for(const m of [fourthGroom.hair,fourthGroom.brows,fourthGroom.lashes]){
+      const details=g.portraitGroom;
+      assert(details.coilHeavySide>=60&&details.coilCroppedSide<=20&&details.coilHeavySide>=4*details.coilCroppedSide);
+      assert(details.browSlitSkipped>=9&&details.earringCount===2&&details.earringVertices===522&&details.earringAnchorGap<.025);
+      assert.equal(groom.report.portraitGroom.earringCount,0);
+      for(const m of [fourthGroom.hair,fourthGroom.brows,fourthGroom.lashes,fourthGroom.jewelry]){
         assert(m.positions.every(Number.isFinite));
         assert(m.indices.every(i=>i>=0&&i<m.positions.length/3));
         assert.equal(m.colors.length,m.positions.length/3*4);
@@ -652,6 +656,9 @@ test("H042 is an independent male shape and complexion on the same anatomical so
 });
 test("H042 downcast resting expression is isolated from explicit gaze and other pilots",()=>{
   assert.deepEqual(hqPortraitRestingExpression(41,"auto",true,false),{blinkFloor:.24,gazeYOffset:-.055});
+  assert.deepEqual(hqPortraitRestingExpression(37,"auto",true,false),{blinkFloor:.18,gazeYOffset:0});
+  assert.deepEqual(hqPortraitRestingExpression(37,"center",true,false),{blinkFloor:0,gazeYOffset:0});
+  assert.deepEqual(hqPortraitRestingExpression(37,"auto",true,true),{blinkFloor:0,gazeYOffset:0});
   for(const [portrait,preset,auto,inspect] of [[29,"auto",true,false],[26,"auto",true,false],[41,"auto",false,false],[41,"auto",true,true],[41,"center",true,false],[41,"up",true,false]] as const)
     assert.deepEqual(hqPortraitRestingExpression(portrait,preset,auto,inspect),{blinkFloor:0,gazeYOffset:0});
 });
@@ -668,4 +675,18 @@ test("shared skin pigment, coordinates and tileable normal map are deterministic
   assert.deepEqual(hqSkinDetailNormalMap(),detail);
   assert(detail.some((v,i)=>i%4===0&&v!==128));
   assert(detail.every((v,i)=>i%4===3?v===255:i%4===2?v>=250:true));
+});
+
+
+test("remaining human portrait art inventory covers exactly all 30 non-pilot active identities and configured rigs",()=>{
+  const inventory=readAnatomicalAsset(new URL("../../docs/HQ_HERO_PORTRAIT_INVENTORY.md",import.meta.url),"utf8");
+  const rows=[...inventory.matchAll(/^\| H(\d{3}) \((\d+)\) \| (\d+)\/(\d+) \| (female|male) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm)];
+  const remaining=BASE_GAME_HERO_PORTRAITS.filter(i=>![26,29,37,41].includes(i));
+  assert.deepEqual(rows.map(r=>Number(r[2])),remaining);
+  for(const [,hero,index,row,col,rig,face,hair,signature,unknown] of rows){
+    const i=Number(index);
+    assert.equal(Number(hero),i+1);assert.equal(Number(row),Math.floor((i-25)/8)+1);assert.equal(Number(col),(i-25)%8+1);
+    assert.equal(rig,portraitGender(i));
+    assert([face,hair,signature,unknown].every(s=>s.trim().length>12));
+  }
 });
