@@ -6,7 +6,7 @@ type Surface={positions:number[];indices:number[];colors:number[]};
 type Brows=Surface&{blink:number[];smile:number[];open:number[]};
 type Hit={ids:V3;weights:V3;position:V3};
 export interface HqGroomReport {
-  readonly style:"auburn-side-wave"|"short-dark-curls"|"long-golden-waves";
+  readonly style:"auburn-side-wave"|"full-dark-coils"|"short-dark-curls"|"long-golden-waves";
   readonly hairVertices:number;readonly hairTriangles:number;readonly hairLocks:number;
   readonly scalpSamples:number;readonly scalpHits:number;readonly browVertices:number;
   readonly browStrands:number;readonly browAnchors:number;
@@ -79,8 +79,8 @@ function grid(out:Surface,rows:number,cols:number,vertex:(r:number,c:number)=>vo
  * the curls are tapered curved tubes, not spheres or painted circles.
  * All fitting happens against the actual anatomical source triangles. */
 export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
-  const female=asset.portrait===26,contrast=asset.portrait===41,style=female?"auburn-side-wave":contrast?"long-golden-waves":"short-dark-curls";
-  const rgb:V3=female?[143,57,25]:contrast?[190,145,82]:[36,25,22],browColor:V3=female?[99,44,25]:contrast?[105,70,37]:[35,23,19];
+  const female=asset.body==="female",coiled=asset.portrait===37,contrast=asset.portrait===41,style=coiled?"full-dark-coils":female?"auburn-side-wave":contrast?"long-golden-waves":"short-dark-curls";
+  const rgb:V3=coiled?[39,25,23]:female?[143,57,25]:contrast?[190,145,82]:[36,25,22],browColor:V3=coiled?[34,23,20]:female?[99,44,25]:contrast?[105,70,37]:[35,23,19];
   const p=asset.positions,eyeY=(asset.eyes[0].center[1]+asset.eyes[1].center[1])/2;
   const top=Math.max(...p.filter((_,i)=>i%3===1)),skull:V3[]=[];
   for(let i=0;i<p.length/3;i++){const q=at(p,i);if(q[1]>eyeY+.15)skull.push(q);}
@@ -123,7 +123,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
   }
   const hairline=(theta:number)=>{
     const front=Math.max(0,Math.cos(theta)),back=Math.max(0,-Math.cos(theta)),side=Math.abs(Math.sin(theta));
-    return female?1.12+.62*side+.99*back+.09*Math.sin(theta):contrast?1.09+.47*side+.82*back+.055*Math.sin(theta*3)-.09*Math.exp(-Math.pow(Math.sin(theta-.13)/.16,2))*front:1.13+.39*side+.69*back;
+    return coiled?1.13+.50*side+.79*back+.035*Math.cos(theta*4):female?1.12+.62*side+.99*back+.09*Math.sin(theta):contrast?1.09+.47*side+.82*back+.055*Math.sin(theta*3)-.09*Math.exp(-Math.pow(Math.sin(theta-.13)/.16,2))*front:1.13+.39*side+.69*back;
   };
   let hairLowestY=Infinity,hairHighestY=-Infinity,longLocks=0,faceIntrusions=0;
   const put=(q:V3,shade:number)=>{if(q[1]<eyeY+.09&&q[1]>eyeY-1.10&&Math.abs(q[0])<.42&&q[2]>1.12)faceIntrusions++;hair.positions.push(...fit.mapSource(q));color(hair,rgb,shade);hairLowestY=Math.min(hairLowestY,q[1]);hairHighestY=Math.max(hairHighestY,q[1]);};
@@ -178,7 +178,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
         hairLocks++;
       }
     }
-  }else if(female){
+  }else if(female&&!coiled){
     // Three staggered layers of asymmetric auburn locks. Each lock is
     // sculpted across its width, with a central ridge, narrow tapered end,
     // a darker root and warm longitudinal pigment variation.
@@ -212,16 +212,16 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
     // Staggered individual, short tapered curls, anchored along the scalp.
     // Each curl is a curved oval tube swept in its local tangent plane.
     for(let ring=0;ring<7;ring++){
-      const count=[5,10,16,22,26,30,32][ring];
+      const count=(coiled?[7,12,18,24,28,32,36]:[5,10,16,22,26,30,32])[ring];
       for(let i=0;i<count;i++){
         const id=ring*37+i,theta=(i+(ring%2)*.5)/count*2*Math.PI+.08*(noise(id)-.5);
         const phi=.08+(hairline(theta)-.12)*(ring+.40)/7;
         const s=surface(theta,phi),axis=Math.abs(s.n[1])>.93?[1,0,0] as V3:[0,1,0] as V3;
         const t0=unit(cross(axis,s.n)),t1=unit(cross(s.n,t0));
-        const phase=noise(id+8)*2*Math.PI,rad=.054+.023*noise(id+9),tube=.043+.014*noise(id+12);
+        const phase=noise(id+8)*2*Math.PI,rad=(coiled?.083:.054)+(coiled?.033:.023)*noise(id+9),tube=(coiled?.057:.043)+.014*noise(id+12);
         const curve=(t:number)=>{
-          const a=phase+t*Math.PI*1.72,rr=rad*(.74+.26*Math.sin(Math.PI*t));
-          return add(add(s.p,mul(s.n,.037+.10*Math.sin(Math.PI*t)+.014*t)),add(mul(t0,rr*Math.cos(a)),mul(t1,rr*Math.sin(a))));
+          const a=phase+t*Math.PI*(coiled?2.45:1.72),rr=rad*(.74+.26*Math.sin(Math.PI*t));
+          return add(add(s.p,mul(s.n,(coiled?.07:.037)+(coiled?.24:.10)*Math.sin(Math.PI*t)+.014*t)),add(mul(t0,rr*Math.cos(a)),mul(t1,rr*Math.sin(a))));
         };
         grid(hair,11,6,(row,col)=>{
           const t=row/11,a=col/6*2*Math.PI,q=curve(t),tangent=unit(sub(curve(Math.min(1,t+.015)),curve(Math.max(0,t-.015))));
@@ -248,11 +248,11 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
     color(brows,browColor,shade);browAnchors++;
   };
   for(const eye of asset.eyes){
-    const sign=Math.sign(eye.center[0]),count=female?43:contrast?62:53;
+    const sign=Math.sign(eye.center[0]),count=coiled?52:female?43:contrast?62:53;
     for(let i=0;i<count;i++){
       const t=i/(count-1),id=i+sign*100,inner=eye.center[0]-sign*.205;
       const x=inner+sign*(female?.44:.46)*t;
-      const arc=Math.sin(t*Math.PI)*(female?.075:contrast?.065:.045),y=eye.center[1]+(female?.225:contrast?.185:.205)+arc-(contrast?.095:.025)*t+(contrast?.035*(1-t):0);
+      const arc=Math.sin(t*Math.PI)*(coiled?.095:female?.075:contrast?.065:.045),y=eye.center[1]+(coiled?.215:female?.225:contrast?.185:.205)+arc-(contrast?.095:.025)*t+(contrast?.035*(1-t):0);
       const length=(female?.075:contrast?.078:.092)*(.62+.38*Math.sin(t*Math.PI))*(.85+.30*noise(id+1));
       const rootY=y+(noise(id+2)-.5)*(female?.025:.043),rootX=x;
       const vertices:{hit:Hit;offset:number;shade:number}[]=[];
@@ -274,7 +274,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit){
   // Preserve the approved hair/brow geometry. Add separate private facial
   // detail meshes with the same fitted head anchors and expression targets.
   const lashes:Brows={...empty(),blink:[],smile:[],open:[]},beard:Brows={...empty(),blink:[],smile:[],open:[]};
-  const lashColor:V3=female?[61,37,29]:contrast?[104,74,43]:[38,26,22],beardColor:V3=contrast?[128,88,49]:[45,32,27];
+  const lashColor:V3=coiled?[32,22,20]:female?[61,37,29]:contrast?[104,74,43]:[38,26,22],beardColor:V3=contrast?[128,88,49]:[45,32,27];
   const sampleAnchor=(array:number[],hit:Hit):V3=>{
     const q:V3=[0,0,0];
     for(let i=0;i<3;i++){const v=at(array,hit.ids[i]);for(let k=0;k<3;k++)q[k]+=v[k]*hit.weights[i];}
