@@ -30,7 +30,7 @@ export interface HqAnatomicalPreview{
     readonly bindHead:number[];readonly bindNeck:number[];readonly fairing:HqNeckFairingReport;readonly finishing:HqNeckFairingReport;readonly contour:HqNeckContourReport;readonly sagittal:HqSagittalReport;readonly groom:HqGroomReport};
   setGroomVisible(visible:boolean):void;
   setDetailsVisible(visible:boolean):void;
-  setExpression(time:number,smile:number,open:number,auto:boolean,manualBlink:number,gazePreset?:HqGazePreset,inspect?:boolean,emotion?:HqEmotion,intensity?:number):void;
+  setExpression(time:number,smile:number,open:number,auto:boolean,manualBlink:number,gazePreset?:HqGazePreset,inspect?:boolean,emotion?:HqEmotion,intensity?:number):boolean;
   snapshot():{readonly modules:number;readonly skinShared:boolean;readonly influences:number[];readonly emotion:HqEmotionState;readonly emotionInfluence:number;readonly browMorphDisplacement:number;readonly headDistance:number;readonly eyeDistances:number[];readonly bodyTriangles:number;readonly morphDisplacement:number;readonly posedSeamGap:number;readonly jawDisplacement:number;readonly gaze:number;readonly pupils:number[][];readonly posedPupils:number[][];readonly gazeError:number[];readonly restingBlinkFloor:number;readonly restingGazeYOffset:number;readonly groomModules:number;readonly groomSkinBound:boolean;readonly browMorphTargets:number;readonly detailModules:number;readonly detailSkinBound:boolean;readonly lashMorphDisplacement:number;readonly beardMorphDisplacement:number;readonly beardShadowDelta:number};
   dispose():void;
 }
@@ -281,8 +281,8 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     for(let i=0;i<fit.positions.length;i+=3)if(fit.positions[i+1]>fit.frame.top-.008){outwardScalpNormal+=hn[i+1];scalpCount++;}
     outwardScalpNormal/=Math.max(1,scalpCount);
     const setExpression=(time:number,smile:number,open:number,auto:boolean,manualBlink:number,preset:HqGazePreset=auto?"auto":"center",inspect=false,emotion:HqEmotion="neutral",intensity=1)=>{
-      if(closed||!manager)return;
-      const e=hqAnatomicalExpression(time,smile,open,auto);
+      if(closed||!manager)return false;
+      const e=hqAnatomicalExpression(time,smile,open,auto),previousEmotion=emotionState;
       emotionState=stepHqEmotion(emotionState,emotion,intensity,time-lastExpressionTime);lastExpressionTime=time;
       const weight=emotionState.weight,index=HQ_EMOTIONS.findIndex(n=>n===emotionState.name);
       const resting=hqPortraitRestingExpression(asset.portrait,preset,auto,inspect);
@@ -303,6 +303,7 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
       for(const m of jawManagers)m.getTarget(0).influence=jaw;
       const target=hqGazeTarget(fit.eyes,time,preset==="auto"&&!auto?"center":preset,inspect);
       updateGaze([target[0],target[1]+restingGazeYOffset,target[2]]);
+      return previousEmotion.name!==emotionState.name||previousEmotion.weight!==emotionState.weight;
     };
     return {report:{portrait:asset.portrait,headVertices:fit.positions.length/3,headTriangles:fit.indices.length/3,
       removedTriangles:body.removedTriangles,originalTriangles:oldIndices.length/3,bodyTriangles:body.indices.length/3,eyeMeshes:eyes.length,morphTargets:targets.length,frame:fit.frame,source:asset.source,
