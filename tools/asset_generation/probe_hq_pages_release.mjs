@@ -151,8 +151,8 @@ try{
   // both actual rigs, shared skin, true eye meshes, expression deformation
   // and reversible replacement independently of the old eight-candidate gate.
   const anatomicalReports=[];
-  for(const [portrait,body] of [[26,"female"],[29,"male"],[41,"male"]]){
-    const evidenceName=portrait===41?"male-contrast":body;
+  for(const [portrait,body] of [[26,"female"],[29,"male"],[37,"female"],[41,"male"]]){
+    const evidenceName=portrait===41?"male-contrast":portrait===37?"female-contrast":body;
     await lab.locator("[data-portrait='"+portrait+"']").click();
     await page.waitForFunction(({portrait,body})=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")===body&&e?.getAttribute("data-portrait")===String(portrait);},{portrait,body},{timeout:90000});
     const original=Number(await lab.getAttribute("data-source-triangles"));
@@ -163,7 +163,11 @@ try{
     const report=JSON.parse(raw);
     const identity=report.identity,complexion=report.complexion;
     if(!identity||!complexion||complexion.detailSize!==64||complexion.pigmentRange<.025||complexion.seamColorGap>1e-7||complexion.seamUvGap>1e-7||
-      (portrait===41?identity.basePortrait!==29||identity.strength<=0||identity.maxDisplacement<.0055||identity.minAreaRatio<.35||identity.minNormalDot<.45||!identity.regions||identity.regions.mouthSetback<.005||identity.regions.lipCompression<.00035||identity.regions.jawInset<.0015||identity.regions.noseInset<.0006||identity.regions.collarDisplacement>1e-10||identity.regions.mouthSamples<100||identity.regions.lipSamples<100||identity.regions.jawSamples<20||identity.regions.noseSamples<50:identity.strength!==0||identity.maxDisplacement!==0))throw Error("Invalid independent geometry or shared complexion "+raw);
+      (portrait===41?identity.basePortrait!==29||identity.strength<=0||identity.maxDisplacement<.0055||identity.minAreaRatio<.35||identity.minNormalDot<.45||!identity.regions||identity.regions.mouthSetback<.005||identity.regions.lipCompression<.00035||identity.regions.jawInset<.0015||identity.regions.noseInset<.0006||identity.regions.collarDisplacement>1e-10||identity.regions.mouthSamples<100||identity.regions.lipSamples<100||identity.regions.jawSamples<20||identity.regions.noseSamples<50:portrait===37?identity.basePortrait!==26||identity.strength<=0||identity.maxDisplacement<.0025||identity.minAreaRatio<.35||identity.minNormalDot<.45:identity.strength!==0||identity.maxDisplacement!==0))throw Error("Invalid independent geometry or shared complexion "+raw);
+    const fc=identity.femaleContrast;
+    if(!fc||(portrait===37?fc.strength<=0||fc.cheekSamples<10||fc.lipSamples<20||fc.jawSamples<10||
+      fc.cheekProjection<.0008||fc.lipProjection<.001||fc.jawExpansion<.0008||fc.protectedDisplacement>1e-10:
+      fc.strength!==0))throw Error("H038 female identity gate failed "+raw);
     const nr=identity.nasalRecovery;
     if(!nr||(portrait===41?nr.strength<=0||nr.wingSamples<70||nr.wingInset<.0007||
       nr.minAreaRatio<.35||nr.minNormalDot<.45||nr.protectedDisplacement>1e-10||nr.verticalDisplacement>1e-10||
@@ -181,7 +185,7 @@ try{
     if(report.headVertices<3000||report.headTriangles<6000||report.eyeMeshes!==2||report.morphTargets!==3||
       report.originalTriangles!==original||report.removedTriangles<=0||report.seamVertices<8||report.bridgeTriangles<=report.seamVertices||
       report.oralMeshes!==3||report.jawTravel<=.001||report.outwardScalpNormal<.35||
-      report.oralMaskVertices!==(portrait===26?49:81)||report.frame.collarAnchorError>1e-7||
+      report.oralMaskVertices!==(body==="female"?49:81)||report.frame.collarAnchorError>1e-7||
       !Number.isFinite(report.maxBridgeEdge)||report.maxBridgeEdge>.055||
       ![...report.bindHead,...report.bindNeck].every(Number.isFinite))throw Error("Invalid anatomical inventory or outward normals "+raw);
     const fairing=report.fairing;
@@ -218,6 +222,9 @@ try{
       sagittal.minAreaRatio<.15||sagittal.minNormalDot<.15||!(sagittal.strength>0&&sagittal.headVertices>0&&sagittal.maxDisplacement>1e-5))
       throw Error("No safe sagittal neck finishing improvement "+JSON.stringify(sagittal));
     const groom=report.groom;
+    if(portrait===37&&(!groom||groom.hairLocks<150||groom.browStrands<95||groom.lashStrands!==60||
+      groom.portraitGroom.hairHighestY<=8.2||groom.portraitGroom.faceIntrusions!==0))
+      throw Error("H038 dark coil groom gate failed "+JSON.stringify(groom));
     if(portrait===41){
       const pg=groom?.portraitGroom;
       if(!pg||pg.longLocks<40||pg.faceIntrusions!==0||pg.hairLowestY>=7.05||pg.hairHighestY<=9.7||
@@ -225,15 +232,15 @@ try{
         groom.beardRegions.mustache<150||pg.mustacheMeanLength<.045||pg.mustacheColor[0]<170||pg.beardMeanLength<.038||pg.beardMaxLength>=.09)
         throw Error("H042 portrait-specific groom geometry failed "+JSON.stringify(groom));
     }
-    if(!groom||groom.style!==(portrait===26?"auburn-side-wave":portrait===41?"long-golden-waves":"short-dark-curls")||
-      groom.hairLocks<(portrait===29?100:40)||groom.hairVertices<2000||groom.hairVertices>22000||
+    if(!groom||groom.style!==(portrait===26?"auburn-side-wave":portrait===37?"full-dark-coils":portrait===41?"long-golden-waves":"short-dark-curls")||
+      groom.hairLocks<(portrait===37?150:portrait===29?100:40)||groom.hairVertices<2000||groom.hairVertices>22000||
       groom.hairTriangles>40000||groom.scalpHits<groom.scalpSamples*.8||
       groom.browStrands<60||groom.browAnchors!==groom.browVertices||groom.browVertices>1500)
       throw Error("Invalid anatomical groom inventory "+JSON.stringify(groom));
     if(groom.lashStrands<44||groom.lashVertices>1200||groom.lashBlinkTravel<=.001||
-      (portrait===26?groom.beardStrands!==0:groom.beardStrands<200||groom.beardVertices>=16256||groom.beardJawTravel<=.0005||Object.values(groom.beardRegions).some(n=>n<=5)||groom.beardProtectedVertices!==0||groom.beardMaxDiameter>.0053||groom.beardShadowVertices<25||groom.beardMaxShadow>.26))
+      (body==="female"?groom.beardStrands!==0:groom.beardStrands<200||groom.beardVertices>=16256||groom.beardJawTravel<=.0005||Object.values(groom.beardRegions).some(n=>n<=5)||groom.beardProtectedVertices!==0||groom.beardMaxDiameter>.0053||groom.beardShadowVertices<25||groom.beardMaxShadow>.26))
       throw Error("Invalid facial detail inventory "+JSON.stringify(groom));
-    const details=lab.locator("#anatomical-details"),expectedDetails=portrait===26?1:2;
+    const details=lab.locator("#anatomical-details"),expectedDetails=body==="female"?1:2;
     const initialDetails=await check();
     if(initialDetails.detailModules!==expectedDetails||(body==="male"&&initialDetails.beardShadowDelta<.02))throw Error("Facial detail meshes or stubble pigment missing");
     await details.uncheck();const bareDetails=await check();
@@ -307,6 +314,11 @@ try{
     JSON.stringify(originalMale.complexion.skin)===JSON.stringify(contrastMale.complexion.skin)||
     contrastMale.identity.profile.lipVolume>=0||contrastMale.identity.profile.jawWidth>=0||
     contrastMale.identity.maxDisplacement<.0055)throw Error("Contrasting male is not an independent facial identity");
+  const originalFemale=anatomicalReports.find(r=>r.portrait===26),contrastFemale=anatomicalReports.find(r=>r.portrait===37);
+  if(!originalFemale||!contrastFemale||originalFemale.headVertices!==contrastFemale.headVertices||
+    JSON.stringify(originalFemale.complexion.skin)===JSON.stringify(contrastFemale.complexion.skin)||
+    contrastFemale.identity.maxDisplacement<.0025||contrastFemale.groom.style===originalFemale.groom.style||
+    contrastFemale.groom.beardStrands!==0)throw Error("Contrasting female is not an independent facial identity");
   console.log("Verified anatomical pilot previews: "+JSON.stringify(anatomicalReports));
   await lab.locator("[data-portrait='50']").click();
   await page.waitForFunction(()=>document.querySelector("#hq-appearance-lab")?.getAttribute("data-status")==="ready",{},{timeout:90000});
