@@ -166,7 +166,7 @@ try{
       (portrait===41?identity.basePortrait!==29||identity.strength<=0||identity.maxDisplacement<.0055||identity.minAreaRatio<.35||identity.minNormalDot<.45||!identity.regions||identity.regions.mouthSetback<.005||identity.regions.lipCompression<.00035||identity.regions.jawInset<.0015||identity.regions.noseInset<.0006||identity.regions.collarDisplacement>1e-10||identity.regions.mouthSamples<100||identity.regions.lipSamples<100||identity.regions.jawSamples<20||identity.regions.noseSamples<50:portrait===37?identity.basePortrait!==26||identity.strength<=0||identity.maxDisplacement<.0025||identity.minAreaRatio<.35||identity.minNormalDot<.45:identity.strength!==0||identity.maxDisplacement!==0))throw Error("Invalid independent geometry or shared complexion "+raw);
     const fc=identity.femaleContrast;
     if(!fc||(portrait===37?fc.strength<=0||fc.cheekSamples<10||fc.lipSamples<20||fc.jawSamples<10||
-      fc.cheekProjection<.0008||fc.lipProjection<.001||fc.jawExpansion<.0008||fc.protectedDisplacement>1e-10:
+      fc.cheekProjection<.0008||fc.lipProjection>-.0015||fc.chinProjection<.0005||fc.chinSamples<10||fc.jawExpansion<.0008||fc.protectedDisplacement>1e-10:
       fc.strength!==0))throw Error("H038 female identity gate failed "+raw);
     const nr=identity.nasalRecovery;
     if(!nr||(portrait===41?nr.strength<=0||nr.wingSamples<70||nr.wingInset<.0007||
@@ -222,8 +222,11 @@ try{
       sagittal.minAreaRatio<.15||sagittal.minNormalDot<.15||!(sagittal.strength>0&&sagittal.headVertices>0&&sagittal.maxDisplacement>1e-5))
       throw Error("No safe sagittal neck finishing improvement "+JSON.stringify(sagittal));
     const groom=report.groom;
-    if(portrait===37&&(!groom||groom.hairLocks<150||groom.browStrands<95||groom.lashStrands!==60||
-      groom.portraitGroom.hairHighestY<=8.2||groom.portraitGroom.faceIntrusions!==0))
+    if(portrait===37&&(!groom||groom.hairLocks<70||groom.browStrands<85||groom.lashStrands!==60||
+      groom.portraitGroom.hairHighestY<=8.2||groom.portraitGroom.faceIntrusions!==0||
+      groom.portraitGroom.coilHeavySide<60||groom.portraitGroom.coilCroppedSide>20||
+      groom.portraitGroom.coilHeavySide<4*groom.portraitGroom.coilCroppedSide||groom.portraitGroom.browSlitSkipped<9||
+      groom.portraitGroom.earringCount!==2||groom.portraitGroom.earringVertices!==522||groom.portraitGroom.earringAnchorGap>=.025))
       throw Error("H038 dark coil groom gate failed "+JSON.stringify(groom));
     if(portrait===41){
       const pg=groom?.portraitGroom;
@@ -232,8 +235,8 @@ try{
         groom.beardRegions.mustache<150||pg.mustacheMeanLength<.045||pg.mustacheColor[0]<170||pg.beardMeanLength<.038||pg.beardMaxLength>=.09)
         throw Error("H042 portrait-specific groom geometry failed "+JSON.stringify(groom));
     }
-    if(!groom||groom.style!==(portrait===26?"auburn-side-wave":portrait===37?"full-dark-coils":portrait===41?"long-golden-waves":"short-dark-curls")||
-      groom.hairLocks<(portrait===37?150:portrait===29?100:40)||groom.hairVertices<2000||groom.hairVertices>22000||
+    if(!groom||groom.style!==(portrait===26?"auburn-side-wave":portrait===37?"asymmetric-dark-sidecut":portrait===41?"long-golden-waves":"short-dark-curls")||
+      groom.hairLocks<(portrait===37?70:portrait===29?100:40)||groom.hairVertices<2000||groom.hairVertices>22000||
       groom.hairTriangles>40000||groom.scalpHits<groom.scalpSamples*.8||
       groom.browStrands<60||groom.browAnchors!==groom.browVertices||groom.browVertices>1500)
       throw Error("Invalid anatomical groom inventory "+JSON.stringify(groom));
@@ -246,19 +249,19 @@ try{
     await details.uncheck();const bareDetails=await check();
     if(bareDetails.detailModules!==0||bareDetails.beardShadowDelta>1e-6)throw Error("Facial detail toggle failed to restore base skin");
     await captureVisible(join(faceEvidence,evidenceName+"-without-facial-details.png"));
-    const groomToggle=lab.locator("#anatomical-groom");
-    if((await check()).groomModules!==2)throw Error("Groom modules missing");
+    const groomToggle=lab.locator("#anatomical-groom"),expectedGroom=portrait===37?3:2;
+    if((await check()).groomModules!==expectedGroom)throw Error("Groom modules missing");
     await groomToggle.uncheck();if((await check()).groomModules!==0)throw Error("Groom toggle did not hide both modules");
     await captureVisible(join(faceEvidence,evidenceName+"-anatomical-bare-comparison.png"));
-    await groomToggle.check();if((await check()).groomModules!==2)throw Error("Groom toggle failed restoration");
+    await groomToggle.check();if((await check()).groomModules!==expectedGroom)throw Error("Groom toggle failed restoration");
     await details.check();const restoredDetails=await check();
     if(restoredDetails.detailModules!==expectedDetails||Math.abs(restoredDetails.beardShadowDelta-initialDetails.beardShadowDelta)>1e-6)throw Error("Facial details restoration failed");
     await lab.locator("#appearance-action").selectOption("hero.idle");
     await lab.locator("#anatomical-gaze").selectOption("auto");
     await lab.locator("#anatomical-auto-blink").check();
-    await page.waitForFunction(({portrait})=>{const raw=document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-snapshot");if(!raw)return false;const s=JSON.parse(raw);return s.restingBlinkFloor===(portrait===41?.24:0)&&s.restingGazeYOffset===(portrait===41?-.055:0);},{portrait});
+    await page.waitForFunction(({portrait})=>{const raw=document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-snapshot");if(!raw)return false;const s=JSON.parse(raw);return s.restingBlinkFloor===(portrait===41?.24:portrait===37?.18:0)&&s.restingGazeYOffset===(portrait===41?-.055:0);},{portrait});
     const resting=await check();
-    if(portrait===41?(resting.restingBlinkFloor!==.24||resting.restingGazeYOffset!==-.055||resting.influences[0]<.24):(resting.restingBlinkFloor!==0||resting.restingGazeYOffset!==0))throw Error("Invalid portrait resting expression "+JSON.stringify(resting));
+    if(portrait===41?(resting.restingBlinkFloor!==.24||resting.restingGazeYOffset!==-.055||resting.influences[0]<.24):portrait===37?(resting.restingBlinkFloor!==.18||resting.restingGazeYOffset!==0||resting.influences[0]<.18):(resting.restingBlinkFloor!==0||resting.restingGazeYOffset!==0))throw Error("Invalid portrait resting expression "+JSON.stringify(resting));
     await captureVisible(join(faceEvidence,evidenceName+"-anatomical-resting.png"));
     await lab.locator("#anatomical-auto-blink").uncheck();
     await page.waitForFunction(()=>{const raw=document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-snapshot");if(!raw)return false;const s=JSON.parse(raw);return s.restingBlinkFloor===0&&s.restingGazeYOffset===0;});
