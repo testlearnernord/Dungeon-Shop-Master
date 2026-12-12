@@ -179,7 +179,7 @@ try{
   // Compact mode retains actual rendered neutral/side/expression pixel gates.
   // Full evidence preserves every historical camera/state capture.
   const captureDiagnostic=async(path)=>{
-    if(evidence==="full"||/-(anatomical-neutral|anatomical-side|anatomical-expression)\.png$/.test(path))
+    if(evidence==="full"||/-(anatomical-neutral|anatomical-side|anatomical-expression|headwear-front|headwear-side|headwear-back|headwear-oblique)\.png$/.test(path))
       await captureVisible(path);
   };
   for(const [portrait,body] of selected){
@@ -289,7 +289,8 @@ try{
     await details.uncheck();const bareDetails=await check();
     if(bareDetails.detailModules!==0||bareDetails.beardShadowDelta>1e-6)throw Error("Facial detail toggle failed to restore base skin");
     await captureDiagnostic(join(faceEvidence,evidenceName+"-without-facial-details.png"));
-    const groomToggle=lab.locator("#anatomical-groom"),expectedGroom=portrait===52?1:portrait===37||batch?.hoops||batch?.braids||portrait===27?3:2;
+    const groomToggle=lab.locator("#anatomical-groom"),expectedGroom=(portrait===52?1:portrait===37||batch?.hoops||batch?.braids||portrait===27?3:2)+(batch?.cover?1:0);
+    if(batch?.cover&&(!groom.headwearShape||groom.headwearShape.kind!==batch.cover||groom.headwearShape.vertices!==groom.headwearVertices||groom.headwearShape.rimThickness<=0))throw Error("Headwear geometry report missing "+portrait);
     if((await check()).groomModules!==expectedGroom)throw Error("Groom modules missing");
     await groomToggle.uncheck();if((await check()).groomModules!==0)throw Error("Groom toggle did not hide both modules");
     await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-bare-comparison.png"));
@@ -359,6 +360,11 @@ try{
     await lab.locator("[data-view=side]").click();await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-side.png"));
     await lab.locator("[data-view=back]").click();await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-back.png"));
     await lab.locator("[data-view=oblique]").click();await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-oblique.png"));
+    if(batch?.cover){
+      for(const view of ["front","side","back","oblique"]){
+        await lab.locator("[data-view="+view+"]").click();await captureDiagnostic(join(faceEvidence,evidenceName+"-headwear-"+view+".png"));
+      }
+    }
     await lab.locator("[data-view=top]").click();await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-top.png"));
     await lab.locator("[data-view=front]").click();
     const gaze=lab.locator("#anatomical-gaze");

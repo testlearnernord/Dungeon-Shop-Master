@@ -108,3 +108,6 @@ Exhausted ordinary route resupply: an affordable first class weapon or sale-wort
 
 
 **LIVE Dungeon HQ roster:** Owner reports Shop performance good (qualitative, not full performance sign-off). Opt-in LIVE floor/party uses bounded concurrent HQ actors, prioritizing visible focus only when over budget. Preserve authoritative fog and legacy visibility; no HQ actors for excluded special actions, no duplicate combat cast, dispose on scene/floor teardown. Begin with 8 total residents and 2 pending loads; tune only after measured multi-actor review. See runtime ledger.
+
+
+**Portrait headwear pass:** Owner reports Shop and LIVE multi-actor performance good qualitatively; audit all ten active covers (six hoods, three wraps, one hat). Use independent fabric geometry, preserve accepted faces, hair, 37 morphs and body rigs, do not unfreeze wearable equipment or add head-skinned shoulder mantles. All ten revised covers require rendered front/side/back/oblique review; see docs/HQ_HERO_HEADWEAR_AUDIT.md. No art acceptance from a green build alone.
