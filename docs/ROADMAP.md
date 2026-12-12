@@ -70,3 +70,8 @@ Use `Closes #N` for fully delivered standalone implementation issues and `Refs #
 ### 2026-12-11 HQ runtime checkpoint
 
 Owner provisionally accepted all 34 human Lab faces. CI optimization #551 merged after both exact-head gates passed. Next: shared anatomical runtime staging, then full six-shard roster regression, Shop/Live Dungeon/combat/replay surface verification, real-device performance and default cutover. No cosmetic equipment work. See [runtime integration ledger](HQ_HERO_RUNTIME_INTEGRATION.md).
+
+
+### 2026-12-12 HQ loading checkpoint
+
+#553 and #554 merged; all 34 offline anatomy payloads generated and required browser shop gate used baked data. Body/gear stage is the next measured bottleneck. Candidate parallel template preparation, menu transport warmup, bounded cross-scene bytes and one dormant selected-detail actor; measure the subphases before changing rendering or animation quality. See [runtime ledger](HQ_HERO_RUNTIME_INTEGRATION.md).

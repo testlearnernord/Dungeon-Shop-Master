@@ -4,7 +4,7 @@ import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import type { Skeleton } from "@babylonjs/core/Bones/skeleton";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import { loadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+import {loadHqRuntimeGlb} from "./hqHeroRuntimeGlb.ts";
 import "@babylonjs/loaders/glTF/2.0";
 
 export type HqHeroBody = "female" | "male";
@@ -92,14 +92,14 @@ export class HqHeroSceneAssets {
   private readonly pending = new Set<string>();
   private closed = false;
 
-  constructor(private readonly scene: Scene) {
+  constructor(private readonly scene: Scene,private readonly reuseBytes=false) {
     scene.onDisposeObservable.addOnce(() => this.dispose());
   }
 
   private template(url: string): Promise<AssetContainer> {
     const existing = this.templates.get(url);
     if (existing) return existing;
-    const task = loadAssetContainerAsync(url, this.scene).then(container => {
+    const task = loadHqRuntimeGlb(url, this.scene,this.reuseBytes).then(container => {
       if (this.closed) {
         container.dispose();
         throw new Error("HQ hero scene closed during asset load");
@@ -112,6 +112,12 @@ export class HqHeroSceneAssets {
     });
     this.templates.set(url, task);
     return task;
+  }
+
+  async prepare(asset:HqHeroAsset):Promise<void>{
+    invariant(!this.closed,"HQ hero scene closed");
+    const container=await this.template(asset.url);
+    invariant(!this.closed&&container.animationGroups.length===asset.clipIds.length,"HQ hero source clip inventory");
   }
 
   /** Reject on load, validation, cancellation or scene-close failure.

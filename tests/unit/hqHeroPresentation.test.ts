@@ -892,3 +892,34 @@ test("baked HTTP transport accepts verified compressed or transparent raw payloa
   const damagedRaw=raw.slice();damagedRaw[damagedRaw.length-1]^=1;
   await assert.rejects(decodeHqBakedTransport(damagedRaw.buffer,row),/raw digest mismatch/);
 });
+
+
+import {HqLastDetail,hqDetailIdentityKey,validateHqGlbBytes,hqActorLoadStage} from "../../src/game/hqHeroLoadScheduling.ts";
+test("runtime GLB transport rejects corrupted and truncated headers",()=>{
+  const bytes=new Uint8Array(20),view=new DataView(bytes.buffer);
+  view.setUint32(0,0x46546c67,true);view.setUint32(4,2,true);view.setUint32(8,20,true);
+  assert.equal(validateHqGlbBytes(bytes),bytes);
+  const bad=bytes.slice();bad[0]=0;assert.throws(()=>validateHqGlbBytes(bad),/header/);
+  assert.throws(()=>validateHqGlbBytes(bytes.slice(0,16)),/size/);
+});
+test("selected-detail one-entry reuse preserves A/B switching and disposes eviction",()=>{
+  const freed:string[]=[],pool=new HqLastDetail<string>(v=>freed.push(v));
+  const a=hqDetailIdentityKey({id:"a",name:"A"}),b=hqDetailIdentityKey({id:"b",name:"B"});
+  pool.put(a,"actor-a");assert.equal(pool.count,1);
+  assert.equal(pool.take(a),"actor-a");pool.put(b,"actor-b");
+  assert.deepEqual(freed,[]);assert.equal(pool.take(a),undefined);
+  pool.put(a,"actor-a");assert.deepEqual(freed,["actor-b"]);
+  pool.clear();pool.clear();assert.deepEqual(freed,["actor-b","actor-a"]);assert.equal(pool.count,0);
+});
+test("actor load slices serialize and skip cancelled queued work",async()=>{
+  const signal=new AbortController(),cancel=new AbortController(),order:string[]=[];
+  let finish!:()=>void;
+  const first=hqActorLoadStage(signal.signal,()=>new Promise<void>(r=>{order.push("start");finish=r;}));
+  const second=hqActorLoadStage(cancel.signal,()=>{order.push("cancelled");});
+  const third=hqActorLoadStage(signal.signal,()=>{order.push("third");});
+  const rejected=assert.rejects(second,/cancelled/);
+  cancel.abort();
+  while(!finish)await new Promise(r=>setTimeout(r,1));
+  assert.deepEqual(order,["start"]);finish();
+  await Promise.all([first,rejected,third]);assert.deepEqual(order,["start","third"]);
+});

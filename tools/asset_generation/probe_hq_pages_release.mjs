@@ -477,8 +477,10 @@ try{
       const timings=staged.filter(n=>n.visual?.anatomy==="ready").map(n=>n.visual.anatomyPerformance);
       if(process.env.HQ_ANATOMY_BAKE==="required"&&(!verified.anatomy||timings.some(t=>t?.source!=="baked"||t.workerMs!==0)))throw Error("Runtime did not use offline-baked anatomy "+JSON.stringify(timings));
       if(!timings.length||timings.some(t=>!t||!Number.isFinite(t.workerMs)||!Number.isFinite(t.maxStepMs)||t.steps<5))throw Error("Missing staged load timing evidence "+JSON.stringify(timings));
+      const bodyTimings=staged.filter(n=>n.visual?.anatomy==="ready").map(n=>n.visual.bodyPerformance);
+      if(!bodyTimings.length||bodyTimings.some(t=>!t||["bodyTemplateMs","weaponTemplateMs","templateWaitMs","cloneMs","gearMs","garmentMs","queueMs","totalMs"].some(key=>!Number.isFinite(t[key])||t[key]<0)))throw Error("Missing actor body stage timings "+JSON.stringify(bodyTimings));
       const longTasks=await stagedPage.evaluate(()=>window.__hqLoadLongTasks??[]);
-      console.log("HQ runtime load timings",JSON.stringify({timings,longTasks:{count:longTasks.length,maxMs:Math.max(0,...longTasks),totalMs:longTasks.reduce((a,b)=>a+b,0)}}));
+      console.log("HQ runtime load timings",JSON.stringify({timings,bodyTimings,longTasks:{count:longTasks.length,maxMs:Math.max(0,...longTasks),totalMs:longTasks.reduce((a,b)=>a+b,0)}}));
       console.log("Verified anatomical runtime shop staging");
     }catch(error){
       const diagnostics=await stagedPage.evaluate(()=>({url:location.href,menuHidden:document.querySelector("#main-menu")?.hidden,owner:document.body.dataset.hqShopPreview,visitors:window.__hqShopPreviewSnapshot?.()})).catch(()=>null);
