@@ -2,7 +2,7 @@ import type {Scene} from "@babylonjs/core/scene";
 import type {AssetContainer,InstantiatedEntries} from "@babylonjs/core/assetContainer";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {Quaternion} from "@babylonjs/core/Maths/math.vector";
-import {loadAssetContainerAsync} from "@babylonjs/core/Loading/sceneLoader";
+import {loadHqRuntimeGlb} from "./hqHeroRuntimeGlb.ts";
 import "@babylonjs/loaders/glTF/2.0";
 import type {AdventurerRole} from "./adventurers.ts";
 import type {HqHeroActor} from "./hqHeroSceneAssets.ts";
@@ -45,7 +45,7 @@ export class HqWeaponAssets {
   private readonly pending=new Map<WeaponId,Promise<AssetContainer>>();
   private readonly instances=new Set<HqHeroWearableWeapons>();
   private closed=false;
-  constructor(private readonly scene:Scene,private readonly urls:HqWeaponUrls){
+  constructor(private readonly scene:Scene,private readonly urls:HqWeaponUrls,private readonly reuseBytes=false){
     scene.onDisposeObservable.addOnce(()=>this.dispose());
   }
   private load(id:WeaponId):Promise<AssetContainer>{
@@ -53,7 +53,7 @@ export class HqWeaponAssets {
     const existing=this.templates.get(id);if(existing)return Promise.resolve(existing);
     const inFlight=this.pending.get(id);if(inFlight)return inFlight;
     const url=this.urls.get(id);if(!url)return Promise.reject(Error("Missing weapon asset "+id));
-    const task=loadAssetContainerAsync(url,this.scene).then(container=>{
+    const task=loadHqRuntimeGlb(url,this.scene,this.reuseBytes).then(container=>{
       if(this.closed){container.dispose();throw Error("HQ weapon scene closed during load");}
       this.templates.set(id,container);return container;
     }).finally(()=>this.pending.delete(id));

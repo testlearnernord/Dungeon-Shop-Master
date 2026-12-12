@@ -102,3 +102,6 @@ Exhausted ordinary route resupply: an affordable first class weapon or sale-wort
 
 
 **Offline HQ anatomy (owner approved 2026-12-12):** Build all 34 canonical human payloads from the actual compact rig bind data and existing preparation algorithm. Require lossless serialization, exact rig signature, digest and full release inventory. Runtime prefers baked data; worker generation is fallback only, no main-thread geometry generation. Core CI and Lab-only shards skip duplicate bake; production deploy and targeted HQ gate require it. Keep art, equipment freeze, gameplay/save authority and same Pages site unchanged. See runtime ledger. Prioritize load stalls, body instantiation and shader costs before more facial features or default cutover.
+
+
+**HQ runtime load follow-up:** After verified #554 bake, focus on body/gear template, clone, garment and shader costs. Reuse only immutable content-addressed transport across scenes; GPU/skeleton/animation state remains scene-owned. A single hidden ready selected-detail actor may be retained during opt-in TAB switching; cancel pending actors, restore legacy visibility, clear on deselection/teardown. Prefetch may overlap the existing menu, never require a new campaign clock or save. Measure stage timings; do not claim real-device or default-release acceptance from CI. Equipment cosmetics remain frozen.

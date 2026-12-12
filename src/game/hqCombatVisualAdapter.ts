@@ -81,7 +81,7 @@ export class HqCombatVisualAdapter{
   }
   snapshot(){
     const state=this.request.state;
-    return {status:state.status,anatomy:this.request.anatomicalStatus,anatomyPerformance:this.request.anatomicalPerformance,cue:this.current,body:state.status==="ready"?state.actor.body:null,
+    return {status:state.status,anatomy:this.request.anatomicalStatus,anatomyPerformance:this.request.anatomicalPerformance,bodyPerformance:this.request.bodyPerformance,cue:this.current,body:state.status==="ready"?state.actor.body:null,
       visible:state.status==="ready"&&state.actor.anchor.isEnabled(),
       position:state.status==="ready"?state.actor.anchor.position.asArray():null,
       heading:state.status==="ready"?state.actor.anchor.rotation.y:null,

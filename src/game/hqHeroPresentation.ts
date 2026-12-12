@@ -13,6 +13,7 @@ import {HqWeaponAssets,type HqHeroWearableWeapons,type HqWeaponUrls} from "./hqH
 import type {HqHeroPreviewLibrary} from "./hqHeroPreviewLibrary.ts";
 import {createHqRuntimeAnatomicalPreview,readHqAnatomicalSource,type HqAnatomicalPreview} from "./hqHeroAnatomicalPreview.ts";
 import {prepareHqRuntimeHead} from "./hqHeroPreparedCache.ts";
+import {hqActorLoadStage} from "./hqHeroLoadScheduling.ts";
 import {HqRuntimeHeadAssets,hqRuntimeFaceSample,type HqRuntimeFaceContext} from "./hqHeroRuntimeFace.ts";
 
 export interface HqPresentationIdentity {
@@ -46,6 +47,8 @@ export class HqHeroPresentation {
   get anatomicalStatus(){return this.faceStatus;}
   private faceTiming:Readonly<{cache:string;source:"baked"|"worker";decodeMs:number;bakeError?:string;workerMs:number;waitMs:number;queueMs:number;uploadMs:number;maxStepMs:number;steps:number;bodyMs:number;headAssetMs:number;totalMs:number}>|null=null;
   get anatomicalPerformance(){return this.faceTiming;}
+  private bodyTiming:Readonly<{bodyTemplateMs:number;weaponTemplateMs:number;templateWaitMs:number;cloneMs:number;gearMs:number;garmentMs:number;queueMs:number;totalMs:number}>|null=null;
+  get bodyPerformance(){return this.bodyTiming;}
   private afterSync:(()=>void)|null=null;
   readonly ready:Promise<HqPresentationState>;
   readonly appearance:ReturnType<typeof hqAppearanceForIdentity>;
@@ -66,17 +69,43 @@ export class HqHeroPresentation {
       let actor:HqHeroActor|null=null;
       const requested=performance.now();
       try{
-        await weaponAssets.prepare();
-        if(this.cancellation.signal.aborted)return this.current;
-        actor=await assets.createActor(library.assets[body],name,this.cancellation.signal);
-        if(this.cancellation.signal.aborted){actor.dispose();return this.current;}
-        actor.anchor.setEnabled(false);
-        this.animation=new HqHeroAnimationController(actor,library.catalog);
-        this.root=new HqHeroPoseRoot(actor);
-        this.weapons=weaponAssets.create(actor);
-        this.weapons.setEquipment(role,equipment);
-        this.garments=garmentAssets.create(actor,appearance?.reference?.accent??null);
-        this.garments.setEquipment(role,equipment.armor);
+        // Overlap template IO, but serialize expensive actor-local construction
+        // in opt-in runtime. The Lab remains synchronous after template load.
+        const signal=this.cancellation.signal,staged=!!headAssets&&!preview;
+        let bodyTemplateMs=0,weaponTemplateMs=0,queueMs=0,cloneMs=0,gearMs=0,garmentMs=0;
+        const stage=async<T>(work:()=>T|Promise<T>)=>{
+          const queued=performance.now();
+          const run=()=>{queueMs+=performance.now()-queued;return work();};
+          return staged?hqActorLoadStage(signal,run):run();
+        };
+        await Promise.all([
+          assets.prepare(library.assets[body]).then(()=>{bodyTemplateMs=performance.now()-requested;}),
+          weaponAssets.prepare().then(()=>{weaponTemplateMs=performance.now()-requested;}),
+        ]);
+        const templateWaitMs=performance.now()-requested;
+        if(signal.aborted)return this.current;
+        const created=await stage(async()=>{
+          const start=performance.now();
+          const model=await assets.createActor(library.assets[body],name,signal);
+          model.anchor.setEnabled(false);cloneMs=performance.now()-start;return model;
+        });
+        actor=created;
+        if(signal.aborted){actor.dispose();return this.current;}
+        await stage(()=>{
+          const start=performance.now();
+          this.animation=new HqHeroAnimationController(created,library.catalog);
+          this.root=new HqHeroPoseRoot(created);
+          this.weapons=weaponAssets.create(created);
+          this.weapons.setEquipment(role,equipment);gearMs=performance.now()-start;
+        });
+        if(signal.aborted){actor.dispose();return this.current;}
+        await stage(()=>{
+          const start=performance.now();
+          this.garments=garmentAssets.create(created,appearance?.reference?.accent??null);
+          this.garments.setEquipment(role,equipment.armor);garmentMs=performance.now()-start;
+        });
+        if(signal.aborted){actor.dispose();return this.current;}
+        this.bodyTiming={bodyTemplateMs,weaponTemplateMs,templateWaitMs,cloneMs,gearMs,garmentMs,queueMs,totalMs:performance.now()-requested};
         // Keep garment templates derived from the unmodified source mesh.
         // Anatomical failures retain the existing HQ body and are observable.
         if(headAssets&&appearance&&!preview){
@@ -190,14 +219,15 @@ export class HqHeroPresentationScene{
   private closed=false;
   constructor(private readonly scene:Scene,private readonly library:HqHeroPreviewLibrary,urls:HqWeaponUrls,anatomicalBase?:string){
     this.heads=anatomicalBase===undefined?undefined:new HqRuntimeHeadAssets(anatomicalBase);
-    this.assets=new HqHeroSceneAssets(scene);
-    this.weapons=new HqWeaponAssets(scene,urls);
+    this.assets=new HqHeroSceneAssets(scene,!!this.heads);
+    this.weapons=new HqWeaponAssets(scene,urls,!!this.heads);
     this.garments=new HqHeroGarmentAssets(scene);
     this.observer=scene.onAfterAnimationsObservable.add(()=>{
       for(const actor of this.requests.values())actor.sync();
     });
     scene.onDisposeObservable.addOnce(()=>this.dispose());
   }
+  get runtimeAnatomyEnabled(){return !!this.heads;}
   create(identity:HqPresentationIdentity,name:string):HqHeroPresentation{
     return this.createRequest(identity,name);
   }

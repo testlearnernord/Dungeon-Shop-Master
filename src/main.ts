@@ -101,6 +101,9 @@ const showMenu=import.meta.env.VITE_E2E!=="1"||
 const soundtrack=setupSoundtrack(showMenu?"menu":"shop");
 const sfx=setupGameSfx();
 if(!showMenu)hideMainMenu();
+if(showMenu&&import.meta.env.VITE_HQ_SHOP_PREVIEW==="1"&&new URLSearchParams(location.search).get("hq-anatomy")==="1"){
+  void import("./game/hqShopPreviewBootstrap.ts").then(module=>module.prefetchHqRuntimeLibrary(import.meta.env.BASE_URL)).catch(error=>console.warn("HQ menu prefetch unavailable",error));
+}
 const loadedCampaign=await loadCampaign();
 const campaign=showMenu?await chooseCampaign(loadedCampaign):loadedCampaign;
 soundtrack.setScene("shop");

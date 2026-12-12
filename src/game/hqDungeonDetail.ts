@@ -2,6 +2,7 @@ import type {Scene} from "@babylonjs/core/scene";
 import type {AbstractMesh} from "@babylonjs/core/Meshes/abstractMesh";
 import type {HeroVisual} from "./heroVisual.ts";
 import type {HqHeroPresentation,HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
+import {HqLastDetail,hqDetailIdentityKey} from "./hqHeroLoadScheduling.ts";
 
 export interface HqDungeonDetailTarget {
   readonly model:HeroVisual;
@@ -30,14 +31,19 @@ export class HqDungeonDetail{
   private unavailable=false;
   private closed=false;
   private serial=0;
+  private readonly dormant=new HqLastDetail<HqHeroPresentation>(request=>request.dispose());
+  private reused=0;
   constructor(private readonly scene:Scene,private readonly load:OwnerLoader){}
   setTarget(target:HqDungeonDetailTarget|null):void{
     if(this.closed)return;
     this.desired=target?.identity.name&&target.model.root.isEnabled()?target:null;
     const next=this.desired;
-    if(this.active&&(!next||this.active.target.model!==next.model||
-      this.active.target.identity.name!==next.identity.name))this.release();
-    if(!next||this.unavailable)return;
+    const changed=!!this.active&&(!next||this.active.target.model!==next.model||
+      hqDetailIdentityKey(this.active.target.identity)!==hqDetailIdentityKey(next.identity));
+    // Take the requested dormant actor before parking the outgoing one.
+    const reuse=next&&changed?this.dormant.take(hqDetailIdentityKey(next.identity)):undefined;
+    if(changed)this.release(!!next);
+    if(!next||this.unavailable){reuse?.dispose();this.dormant.clear();return;}
     if(!this.owner){
       if(!this.loading){
         this.loading=this.load(this.scene).then(owner=>{
@@ -48,11 +54,11 @@ export class HqDungeonDetail{
       }
       return;
     }
-    this.reconcile();
+    this.reconcile(reuse);
   }
-  private reconcile():void{
+  private reconcile(reuse?:HqHeroPresentation):void{
     const target=this.desired;
-    if(this.closed||!target||!this.owner||target.model.root.isDisposed()||!target.model.root.isEnabled())return;
+    if(this.closed||!target||!this.owner||target.model.root.isDisposed()||!target.model.root.isEnabled()){reuse?.dispose();return;}
     if(!this.active){
       const prefix=target.model.root.name+"-";
       // Capture only factory-owned body/gear meshes, not ground tokens,
@@ -61,11 +67,12 @@ export class HqDungeonDetail{
         m.name.startsWith(prefix)&&!m.name.startsWith(prefix+"search-bar"))
         .map(mesh=>({mesh,visible:mesh.isVisible}));
       try{
-        const request=this.owner.create(target.identity,"dungeon-hq-"+(++this.serial));
+        const request=reuse??this.owner.create(target.identity,"dungeon-hq-"+(++this.serial));
+        if(reuse)this.reused++;
         const active:ActiveDetail={target,request,legacy,equipmentKey:""};
         this.active=active;
         void request.ready.then(()=>{if(this.active===active)this.paint(active);});
-      }catch(error){this.unavailable=true;console.warn("HQ dungeon actor unavailable",error);}
+      }catch(error){reuse?.dispose();this.unavailable=true;this.dormant.clear();console.warn("HQ dungeon actor unavailable",error);}
     }
     if(this.active){this.active.target=target;this.paint(this.active);}
   }
@@ -91,17 +98,22 @@ export class HqDungeonDetail{
       const result=request.pose(target.walking?"hero.walk":"hero.idle",
         target.walking?((Math.max(0,target.gait)*13/(2*Math.PI))%1):.25,0,1,undefined,{time:Math.max(0,target.gait)});
       this.visibility(active,result.status==="selected");
-    }catch(error){console.warn("HQ dungeon pose fallback",error);this.unavailable=true;this.release();}
+    }catch(error){console.warn("HQ dungeon pose fallback",error);this.unavailable=true;this.release();this.dormant.clear();}
   }
-  private release():void{
+  private release(retain=false):void{
     const active=this.active;this.active=null;
     if(!active)return;
-    this.visibility(active,false);active.request.dispose();
+    this.visibility(active,false);
+    const request=active.request;
+    if(retain&&this.owner?.runtimeAnatomyEnabled&&request.state.status==="ready"&&request.anatomicalStatus==="ready"){
+      request.hide();request.state.actor.mesh.isPickable=false;
+      this.dormant.put(hqDetailIdentityKey(active.target.identity),request);
+    }else request.dispose();
   }
   snapshot(){
     const active=this.active,state=active?.request.state;
     return {selected:this.desired?.identity.id??null,status:state?.status??(this.unavailable?"unavailable":this.loading&&!this.owner?"loading":"none"),
-      count:active?1:0,body:state?.status==="ready"?state.actor.body:null,
+      count:active?1:0,retained:this.dormant.count,reused:this.reused,bodyPerformance:active?.request.bodyPerformance??null,body:state?.status==="ready"?state.actor.body:null,
       anatomy:active?.request.anatomicalStatus??null,anatomyPerformance:active?.request.anatomicalPerformance??null,
       action:active?(active.target.walking?"hero.walk":"hero.idle"):null,
       position:state?.status==="ready"?state.actor.anchor.position.asArray():null,
@@ -110,6 +122,6 @@ export class HqDungeonDetail{
   }
   dispose():void{
     if(this.closed)return;this.closed=true;this.desired=null;
-    this.release();this.owner?.dispose();this.owner=null;
+    this.release();this.dormant.clear();this.owner?.dispose();this.owner=null;
   }
 }
