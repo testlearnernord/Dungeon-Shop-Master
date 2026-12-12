@@ -75,3 +75,8 @@ Owner provisionally accepted all 34 human Lab faces. CI optimization #551 merged
 ### 2026-12-12 HQ loading checkpoint
 
 #553 and #554 merged; all 34 offline anatomy payloads generated and required browser shop gate used baked data. Body/gear stage is the next measured bottleneck. Candidate parallel template preparation, menu transport warmup, bounded cross-scene bytes and one dormant selected-detail actor; measure the subphases before changing rendering or animation quality. See [runtime ledger](HQ_HERO_RUNTIME_INTEGRATION.md).
+
+
+### LIVE multi-actor checkpoint
+
+Owner reports Shop performance good and requests multiple concurrent HQ heroes in LIVE Dungeon. Candidate bounded floor/party roster (8 residents, 2 pending); selection no longer controls the sole high-quality actor. Preserve fog, combat and special-action handoffs, legacy fallback. See [runtime ledger](HQ_HERO_RUNTIME_INTEGRATION.md).
