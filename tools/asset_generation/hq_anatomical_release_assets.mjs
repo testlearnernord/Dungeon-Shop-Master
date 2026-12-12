@@ -10,7 +10,7 @@ export function verifyHqBakedDirectory(directory,bodyManifest){
   const expected=new Set(["manifest.json"]),rigs=new Map(bodyManifest.bodies.map(b=>[b.body,b.file])),signatures=new Map();
   let bytes=raw.length,rawBytes=0;
   for(const e of manifest.entries){
-    if(!rigs.has(e.body)||rigs.get(e.body)!==e.bodyFile||!/^[a-f0-9]{64}$/.test(e.sourceSignature)||!/^[a-f0-9]{64}$/.test(e.sha256)||e.file!=="portrait-"+e.portrait+"-"+e.sha256.slice(0,16)+".hqa.gz"||expected.has(e.file)||
+    if(!rigs.has(e.body)||rigs.get(e.body)!==e.bodyFile||!/^[a-f0-9]{64}$/.test(e.sourceSignature)||!/^[a-f0-9]{64}$/.test(e.sha256)||!/^[a-f0-9]{64}$/.test(e.rawSha256)||e.file!=="portrait-"+e.portrait+"-"+e.sha256.slice(0,16)+".hqa.bin"||expected.has(e.file)||
        !Number.isSafeInteger(e.bytes)||e.bytes<=0||e.bytes>24*1024*1024||!Number.isSafeInteger(e.rawBytes)||e.rawBytes<=0||e.rawBytes>96*1024*1024)throw Error("Invalid HQ baked manifest row");
     if(signatures.has(e.body)&&signatures.get(e.body)!==e.sourceSignature)throw Error("Inconsistent baked rig source");
     signatures.set(e.body,e.sourceSignature);expected.add(e.file);

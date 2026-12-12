@@ -96,7 +96,7 @@ export async function hqAnatomicalSourceSignature(source:HqAnatomicalSource){
   });
   return hqSha256(bytes);
 }
-export type HqBakedEntry=Readonly<{portrait:number;body:"female"|"male";bodyFile:string;sourceSignature:string;file:string;sha256:string;bytes:number;rawBytes:number}>;
+export type HqBakedEntry=Readonly<{portrait:number;body:"female"|"male";bodyFile:string;sourceSignature:string;file:string;sha256:string;rawSha256:string;bytes:number;rawBytes:number}>;
 export function parseHqBakedManifest(value:unknown):ReadonlyMap<number,HqBakedEntry>{
   const m=value as {schema:number;entries:HqBakedEntry[]}|null;
   if(!m||m.schema!==HQ_BAKED_SCHEMA||!Array.isArray(m.entries)||m.entries.length!==34)throw Error("Invalid baked roster manifest");
@@ -104,8 +104,8 @@ export function parseHqBakedManifest(value:unknown):ReadonlyMap<number,HqBakedEn
   for(const e of m.entries){
     if(!Number.isSafeInteger(e.portrait)||e.portrait<26||e.portrait>88||entries.has(e.portrait)||!["female","male"].includes(e.body)||
       !/^(female|male)-hq-draft-[a-f0-9]{16}\.glb$/.test(e.bodyFile)||!e.bodyFile.startsWith(e.body+"-")||
-      !/^[a-f0-9]{64}$/.test(e.sourceSignature)||!/^[a-f0-9]{64}$/.test(e.sha256)||
-      e.file!=="portrait-"+e.portrait+"-"+e.sha256.slice(0,16)+".hqa.gz"||
+      !/^[a-f0-9]{64}$/.test(e.sourceSignature)||!/^[a-f0-9]{64}$/.test(e.sha256)||!/^[a-f0-9]{64}$/.test(e.rawSha256)||
+      e.file!=="portrait-"+e.portrait+"-"+e.sha256.slice(0,16)+".hqa.bin"||
       !Number.isSafeInteger(e.bytes)||e.bytes<=0||e.bytes>24*1024*1024||!Number.isSafeInteger(e.rawBytes)||e.rawBytes<=0||e.rawBytes>MAX_RAW)throw Error("Invalid baked roster entry");
     entries.set(e.portrait,e);
   }
@@ -126,4 +126,24 @@ export function validateHqBakedPayload(value:unknown,entry:HqBakedEntry,headInde
     if(!p.meshes[part]||!(t.positions instanceof Float32Array)||!(t.normals instanceof Float32Array)||t.positions.length!==p.meshes[part].positions.length||t.normals.length!==t.positions.length)throw Error("Invalid baked morph buffers");
   }
   return p;
+}
+
+/** Verify both transport and decoded content. Some HTTP servers transparently
+ * decode gzip; accept raw HQA1 only when its own exact digest matches. */
+export async function decodeHqBakedTransport(buffer:ArrayBuffer,row:Pick<HqBakedEntry,"bytes"|"rawBytes"|"sha256"|"rawSha256">):Promise<ArrayBuffer>{
+  if(row.rawBytes<=0||row.rawBytes>MAX_RAW||!Number.isSafeInteger(row.rawBytes))throw Error("Invalid declared baked size");
+  const actual=new Uint8Array(buffer);
+  let raw:ArrayBuffer;
+  if(actual[0]===31&&actual[1]===139){
+    if(buffer.byteLength!==row.bytes||await hqSha256(buffer)!==row.sha256)throw Error("Baked compressed digest mismatch: received "+buffer.byteLength+", expected "+row.bytes);
+    const reader=new Blob([buffer]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+    const output=new Uint8Array(row.rawBytes);let offset=0;
+    try{for(;;){const step=await reader.read();if(step.done)break;if(offset+step.value.length>output.length)throw Error("Baked payload exceeds declared size");output.set(step.value,offset);offset+=step.value.length;}}
+    finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+    if(offset!==output.length)throw Error("Baked payload decoded size mismatch");
+    raw=output.buffer;
+  }else if(buffer.byteLength>=4&&new DataView(buffer).getUint32(0,true)===MAGIC){raw=buffer;}
+  else throw Error("Unexpected baked transport bytes: received "+buffer.byteLength+", expected compressed "+row.bytes+" or raw "+row.rawBytes);
+  if(raw.byteLength!==row.rawBytes||await hqSha256(raw)!==row.rawSha256)throw Error("Baked raw digest mismatch: received "+raw.byteLength+", expected "+row.rawBytes);
+  return raw;
 }

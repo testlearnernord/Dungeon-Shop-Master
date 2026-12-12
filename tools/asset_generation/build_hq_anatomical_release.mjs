@@ -45,7 +45,7 @@ function bakeOne(task,directory){
   const prepared=prepareHqAnatomical(rig.source,asset,oral);
   const raw=encodeHqBaked(prepared);
   const compressed=gzipSync(raw,{level:4}),sha256=digest(compressed);
-  const entry={portrait,body,bodyFile:rig.bodyFile,sourceSignature:rig.sourceSignature,file:"portrait-"+portrait+"-"+sha256.slice(0,16)+".hqa.gz",sha256,bytes:compressed.length,rawBytes:raw.length};
+  const entry={portrait,body,bodyFile:rig.bodyFile,sourceSignature:rig.sourceSignature,file:"portrait-"+portrait+"-"+sha256.slice(0,16)+".hqa.bin",sha256,rawSha256:digest(raw),bytes:compressed.length,rawBytes:raw.length};
   // Every identity must round-trip losslessly, including all 37 targets.
   const uncompressed=gunzipSync(compressed);
   const decoded=validateHqBakedPayload(decodeHqBaked(uncompressed.buffer.slice(uncompressed.byteOffset,uncompressed.byteOffset+uncompressed.byteLength)),entry,rig.source.headIndex);
