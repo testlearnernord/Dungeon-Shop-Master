@@ -463,6 +463,12 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
       assert.equal(g.braidCount,braids);assert.equal(g.braidBandCount,braids*2);
       assert.equal(g.headwear,"cover" in profile?profile.cover:null);
       assert.equal(g.headwearVertices>0,"cover" in profile);
+      if("cover" in profile){
+        assert(g.headwearShape);assert.equal(g.headwearShape.kind,profile.cover);
+        assert(g.headwearShape.vertices>=500&&g.headwearShape.vertices<=4500);
+        assert(g.headwearShape.openingWidth>1&&g.headwearShape.openingHeight>.8&&g.headwearShape.rimThickness>.02);
+        if(profile.cover==="hood")assert(g.headwearShape.rearOverhang>=.30&&g.headwearShape.topClearance>=.10);
+      }else assert.equal(g.headwearShape,null);
       assert.equal(g.tiedBundle,index===49||index===57);
       assert.equal(g.portraitGroom.earringCount,profile.hoops?2:0);
       assert.equal(g.hairVertices===0,index===52);
@@ -962,4 +968,13 @@ test("LIVE roster loads multiple independent models, TAB retains visible actors,
   detail.setTargets(targets,"0");assert.equal(created.length,3);assert.equal(detail.snapshot().visibleCount,3);
   detail.setTarget(null);assert.equal(detail.snapshot().resident,0);assert.equal(disposed.length,3);assert(models.every(m=>m.mesh.isVisible));
   detail.dispose();
+});
+
+
+import {HQ_HEADWEAR_PROFILES} from "../../src/game/hqHeroAnatomicalHeadwear.ts";
+test("all active covered portrait references have independent authored fabric profiles",()=>{
+  const expected=BASE_GAME_HERO_PORTRAITS.filter(id=>hqPortraitReference(id)?.headwear!=="none");
+  assert.deepEqual(Object.keys(HQ_HEADWEAR_PROFILES).map(Number),expected);
+  assert.deepEqual(Object.values(HQ_HEADWEAR_PROFILES).reduce((a,p)=>{a[p.kind]++;return a;},{hood:0,wrap:0,hat:0}),{hood:6,wrap:3,hat:1});
+  assert.equal(new Set(Object.values(HQ_HEADWEAR_PROFILES).map(p=>p.signature)).size,10);
 });

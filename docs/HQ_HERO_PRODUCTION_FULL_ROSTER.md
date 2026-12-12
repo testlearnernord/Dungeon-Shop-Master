@@ -42,3 +42,6 @@ The next shared-runtime slice attaches the same anatomical head and face acting 
 - Head-only cloth surfaces use fitted scalp geometry and vertex colors; no equipment model, shop item, clothing or runtime activation changes. Hood/scarf/hat are provisional portrait accessories, not equipment slots. No claim of cloth physics, collision-proof coverage or final material quality.
 - Mature vertex pigment creases, markings and beard lengths are provisional approximations. Hidden hair, exact eye colors, marks, symmetry and jewelry remain provisional artistic details. H053 markings remain open from batch I. Long hair and headwear shoulder clearance must be reviewed.
 - Lessons: reuse topology and expression contracts, not identity values; covered portraits need an independent silhouette; do not infer anatomy from pigment; technical pass never substitutes for art approval. Owner visual review is provisionally complete; no default production cutover until full technical and performance gates pass.
+
+
+Headwear correction: see [HQ_HERO_HEADWEAR_AUDIT.md](HQ_HERO_HEADWEAR_AUDIT.md). Ten covered active identities have a dedicated cloth geometry candidate; provisional visual acceptance of the earlier roster does not accept the revised accessories.

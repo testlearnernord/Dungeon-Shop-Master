@@ -116,6 +116,7 @@ export function validateHqBakedPayload(value:unknown,entry:HqBakedEntry,headInde
   if(!p||p.portrait!==entry.portrait||p.body!==entry.body||p.headIndex!==headIndex||!p.meshes?.head||!p.meshes?.body||!p.meshes?.brows||!p.meshes?.lashes||!p.meshes?.["eye-0"]||!p.meshes?.["eye-1"]||
      !p.morphs||p.morphs.head?.length!==37||p.morphs.brows?.length!==37||p.morphs.lashes?.length!==37||
      !p.fit||!p.groom||!p.mouth||!Array.isArray(p.bilateral)||p.bilateral.length!==20)throw Error("Invalid baked anatomy inventory");
+  if(p.groom.headwear!==!!p.meshes.headwear||p.groom.headwear!==!!p.groom.report.headwearShape)throw Error("Invalid baked headwear module");
   for(const mesh of Object.values(p.meshes)){
     if(!(mesh.positions instanceof Float32Array)||!(mesh.normals instanceof Float32Array)||mesh.normals.length!==mesh.positions.length||
       !(mesh.indices instanceof Uint16Array||mesh.indices instanceof Uint32Array)||!(mesh.colors instanceof Float32Array)||

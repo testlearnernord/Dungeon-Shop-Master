@@ -1,5 +1,6 @@
 import {hqBatchOneProfile,type HqBatchStyle} from "./hqHeroPortraitBatchOne.ts";
 import type {HqAnatomicalAsset,fitHqAnatomicalHead} from "./hqHeroAnatomicalHead.ts";
+import {buildHqPortraitHeadwear,type HqHeadwearReport} from "./hqHeroAnatomicalHeadwear.ts";
 
 type V3=[number,number,number];
 type Fit=ReturnType<typeof fitHqAnatomicalHead>;
@@ -9,7 +10,7 @@ type Hit={ids:V3;weights:V3;position:V3};
 export interface HqGroomReport {
   readonly style:"auburn-side-wave"|"asymmetric-dark-sidecut"|"short-dark-curls"|"long-golden-waves"|HqBatchStyle;
   readonly hairVertices:number;readonly hairTriangles:number;readonly hairLocks:number;
-  readonly braidCount:number;readonly braidBandCount:number;readonly tiedBundle:boolean;readonly headwear:string|null;readonly headwearVertices:number;
+  readonly braidCount:number;readonly braidBandCount:number;readonly tiedBundle:boolean;readonly headwear:string|null;readonly headwearVertices:number;readonly headwearShape:HqHeadwearReport|null;
   readonly scalpSamples:number;readonly scalpHits:number;readonly browVertices:number;
   readonly browStrands:number;readonly browAnchors:number;
   readonly hairColor:V3;readonly browColor:V3;
@@ -374,31 +375,13 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit,emotionTa
       }
     }
   }
-  // Head-only portrait cloth is a reversible Lab groom surface, not wearable
-  // equipment. Fit outside the scalp and leave a continuous face opening.
-  let headwearVertices=0;
-  if(batch?.cover&&batch.cloth){
-    const before=hair.positions.length/3,cloth:V3=[...batch.cloth],kind=batch.cover;
-    const clothPoint=(q:V3,t:number,a:number,edge=false)=>{
-      hair.positions.push(...fit.mapSource(q));
-      color(hair,edge&&batch.trim?[203,155,64]:cloth,.87+.08*Math.cos(a*7+t*6)+.035*Math.sin(t*22+a*13));
-    };
-    grid(hair,30,64,(row,col)=>{
-      const t=row/30,a=col/64*Math.PI*2,front=Math.max(0,Math.cos(a)),back=Math.max(0,-Math.cos(a)),side=Math.abs(Math.sin(a));
-      const edge=kind==="hat"?.99:kind==="wrap"?1.03+.48*side+.62*back:1.05+.77*side+1.04*back;
-      const s=surface(a,Math.max(.005,t*edge));
-      const lift=kind==="hood"?.26+.07*Math.sin(a*5)*t:kind==="hat"?.21:.20+.055*Math.sin(t*18+a*4);
-      const q=add(s.p,mul(s.n,lift+.10*Math.sin(Math.PI*t)));
-      if(kind==="hood")q[1]-=.16*(1-front)*t*t;
-      clothPoint(q,t,a,t>.94);
-    },true);
-    if(kind==="hat")grid(hair,12,64,(row,col)=>{
-      const t=row/12,a=col/64*Math.PI*2,s=surface(a,.99),q=add(s.p,mul(s.n,.21));
-      q[0]+=.64*t*Math.sin(a);q[2]+=.69*t*Math.cos(a);q[1]+=.10*Math.sin(a*3)*t-.09*t;
-      clothPoint(q,t,a,t>.92);
-    },true);
-    headwearVertices=hair.positions.length/3-before;
-  }
+  // Independent fabric mesh: hair retains its own original geometry/material.
+  // Lower edges deliberately stay above the fitted collar; a shoulder mantle
+  // would need a separate body-skinned asset and remains outside this pass.
+  const bottom=Math.min(...p.filter((_,i)=>i%3===1));
+  const headwear=batch?.cover&&batch.cloth?buildHqPortraitHeadwear(asset.portrait,batch.cover,batch.cloth,
+    {eyeY,top,bottom,center,radii,loZ,hiZ},fit.mapSource,surface):null;
+  const headwearVertices=headwear?.report.vertices??0;
   // Individually tapered eyebrow strokes. Every vertex is anchored by a
   // true triangle hit and barycentric coordinates, so blink/smile/open
   // transfer the same local expression deltas from the fitted head.
@@ -576,7 +559,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit,emotionTa
     let max=0;for(let i=0;i<target.length;i+=3)max=Math.max(max,Math.hypot(...sub(at(target,i/3),at(surface.positions,i/3))));
     return max;
   };
-  const report:HqGroomReport={style,braidCount,braidBandCount,tiedBundle,headwear:batch?.cover??null,headwearVertices,hairVertices:hair.positions.length/3,hairTriangles:hair.indices.length/3,hairLocks,scalpSamples:(latitude+1)*azimuth,scalpHits,browVertices:brows.positions.length/3,browStrands,browAnchors,hairColor:rgb,browColor,lashStrands,lashVertices:lashes.positions.length/3,lashBlinkTravel:travel(lashes,lashes.blink),
+  const report:HqGroomReport={style,braidCount,braidBandCount,tiedBundle,headwear:batch?.cover??null,headwearVertices,headwearShape:headwear?.report??null,hairVertices:hair.positions.length/3,hairTriangles:hair.indices.length/3,hairLocks,scalpSamples:(latitude+1)*azimuth,scalpHits,browVertices:brows.positions.length/3,browStrands,browAnchors,hairColor:rgb,browColor,lashStrands,lashVertices:lashes.positions.length/3,lashBlinkTravel:travel(lashes,lashes.blink),
     beardStrands,beardVertices:beard.positions.length/3,beardJawTravel:travel(beard,beard.open),beardRegions,beardProtectedVertices,beardMaxDiameter,beardShadowVertices,beardMaxShadow,portraitGroom:{longLocks,faceIntrusions,hairLowestY,hairHighestY,beardMeanLength:beardLengthSum/Math.max(1,beardStrands),beardMaxLength,browMeanLength:browLengthSum/Math.max(1,browStrands),mustacheMeanLength:mustacheLengthSum/Math.max(1,beardRegions.mustache),mustacheColor,coilHeavySide,coilCroppedSide,clippedFollicles,browSlitSkipped,earringCount,earringVertices:jewelry.positions.length/3,earringAnchorGap}};
-  return {hair,brows,lashes,beard,jewelry,beardShadow,report};
+  return {hair,headwear,brows,lashes,beard,jewelry,beardShadow,report};
 }

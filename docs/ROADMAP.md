@@ -80,3 +80,8 @@ Owner provisionally accepted all 34 human Lab faces. CI optimization #551 merged
 ### LIVE multi-actor checkpoint
 
 Owner reports Shop performance good and requests multiple concurrent HQ heroes in LIVE Dungeon. Candidate bounded floor/party roster (8 residents, 2 pending); selection no longer controls the sole high-quality actor. Preserve fog, combat and special-action handoffs, legacy fallback. See [runtime ledger](HQ_HERO_RUNTIME_INTEGRATION.md).
+
+
+### Portrait headwear correction
+
+Owner requested review and improvement of all ten active covered portraits after successful LIVE multi-actor test. Independent cloth module, individualized hood aperture/rear volume, wraps and hat. See [headwear audit](HQ_HERO_HEADWEAR_AUDIT.md); rendered acceptance pending.

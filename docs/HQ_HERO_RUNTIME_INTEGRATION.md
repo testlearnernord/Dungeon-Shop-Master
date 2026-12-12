@@ -53,3 +53,8 @@ Next candidate: overlap body and weapon template loading, cache immutable embedd
 ## Multi-actor LIVE Dungeon staging (2026-12-12)
 
 Owner reports good Shop performance on the deployed optimization path; no numerical hardware benchmark and no global performance sign-off. #555 passed exact-head gates and merged as 8616e6b. Owner requested removal of single-selected-hero limitation. Candidate makes LIVE floor and LIVE party detail independent of camera focus with up to 8 scene-owned HQ actors, including hidden residents, and at most 2 pending constructions. Eligible visible heroes receive HQ; focus only prioritizes admission under pressure, then retain existing visible actors. Hidden ready residents may be reused within the same budget; fog and legacy visibility are authoritative. Combat, looting, portal and historical surfaces retain their existing specialized presentation; clear on empty selection set, floor/scene transition or exclusive arena. Unopted runtime retains selected-only behavior. Tests cover admission and mocked three-actor lifecycle/visibility, cancellation by teardown, TAB retention. Shop unchanged; actual multi-actor GPU memory/FPS and real LIVE verification still open. No gameplay, save, equipment art, or default cutover.
+
+
+## Owner headwear feedback (2026-12-12)
+
+Owner reports good performance and LIVE multi-actor operation after #556; headwear art remains poor, especially hoods. Dedicated ten-identity portrait cloth pass (see HQ_HERO_HEADWEAR_AUDIT.md); no equipment thaw, no new default cutover, no claim of measured hardware performance or art acceptance. Offline bake regenerates the revised assets automatically; keep full roster and visual evidence gates.

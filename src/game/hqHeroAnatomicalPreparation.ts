@@ -112,6 +112,7 @@ export function prepareHqAnatomical(input:HqAnatomicalSource,asset:HqAnatomicalA
   meshFor("head",fit,fit.neckBlend);
   const groom=buildHqAnatomicalGroom(asset,fit,expressionPositions);
   if(groom.hair.positions.length)meshFor("hair",groom.hair);
+  if(groom.headwear)meshFor("headwear",groom.headwear);
   if(groom.jewelry.positions.length)meshFor("portrait-earrings",groom.jewelry);
   for(const [part,data] of [["brows",groom.brows],["lashes",groom.lashes],["beard",groom.beard]] as const){
     if(!data.positions.length)continue;
@@ -138,7 +139,7 @@ export function prepareHqAnatomical(input:HqAnatomicalSource,asset:HqAnatomicalA
     expressions:expressions.map(({name,jaw,report})=>({name,jaw,report})),bilateral,
     neckShading:neckShading?.report??null,seamColorGap,seamUvGap,pigmentRange,
     mouth:{parts:mouth.parts.map(({name,positions})=>({name,positions})),jawTravel:mouth.jawTravel},
-    groom:{hair:groom.hair.positions.length>0,jewelry:groom.jewelry.positions.length>0,brows:groom.brows.positions,lashes:groom.lashes.positions,beard:groom.beard.positions,beardShadow:groom.beardShadow,report:groom.report}};
+    groom:{hair:groom.hair.positions.length>0,headwear:!!groom.headwear,jewelry:groom.jewelry.positions.length>0,brows:groom.brows.positions,lashes:groom.lashes.positions,beard:groom.beard.positions,beardShadow:groom.beardShadow,report:groom.report}};
 }
 export type HqPreparedAnatomical=ReturnType<typeof prepareHqAnatomical>;
 
