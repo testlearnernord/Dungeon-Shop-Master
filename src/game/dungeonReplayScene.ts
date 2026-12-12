@@ -16,7 +16,7 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import type { Scene } from "@babylonjs/core/scene";
 import { createHeroVisual,setHeroVisualEquipment,type HeroVisual } from "./heroVisual.ts";
 import {presentRemainsSearch} from "./heroRemainsPresentation.ts";
-import {HqDungeonDetail} from "./hqDungeonDetail.ts";
+import {HqDungeonDetail,type HqDungeonDetailTarget} from "./hqDungeonDetail.ts";
 import type { DungeonLayout, DungeonPoint } from "./dungeonLayout.ts";
 import { dungeonShortestPath,tileAt } from "./dungeonLayout.ts";
 import type { SpatialDungeonReplay } from "./spatialDungeonExploration.ts";
@@ -876,14 +876,18 @@ export class DungeonReplayScene {
   private refreshHqFloorDetail():void{
     if(!this.hqDetail)return;
     if(this.hqDetailSuspended){this.hqDetail.setTarget(null);return;}
-    const id=this.selectedFloorHero;
-    const hero=this.floorFrame?.heroes.find(h=>h.id===id);
-    const model=id?this.floorModels.get(id):undefined;
-    if(!hero||!model||hero.inCombat||(hero.activity==="looting"||hero.activity==="portal")||!model.root.isEnabled()){
-      this.hqDetail.setTarget(null);return;
-    }
-    this.hqDetail.setTarget({model,identity:{id:hero.id,name:hero.name,role:hero.role,equipment:hero.equipment},
-      walking:model.root.metadata.combatPhase==="move",gait:this.floorTravel.get(hero.id)?.gait??0,floorPick:true});
+    const frame=this.floorFrame;
+    if(!frame){this.hqDetail.setTarget(null);return;}
+    const perspective=this.selectedFloorHero?selectHeroFloorPerception(this.layout,frame,this.selectedFloorHero):null;
+    const seen=new Set(perspective?.visibleHeroIds??[]);
+    const targets:HqDungeonDetailTarget[]=frame.heroes.flatMap(hero=>{
+      const model=this.floorModels.get(hero.id);
+      if(!model||hero.inCombat||hero.activity==="looting"||hero.activity==="portal"||
+        !model.root.isEnabled()||(perspective&&hero.id!==perspective.heroId&&!seen.has(hero.id)))return [];
+      return [{model,identity:{id:hero.id,name:hero.name,role:hero.role,equipment:hero.equipment},
+        walking:model.root.metadata.combatPhase==="move",gait:this.floorTravel.get(hero.id)?.gait??0,floorPick:true}];
+    });
+    this.hqDetail.setTargets(targets,this.selectedFloorHero);
   }
 
   private poseLiveFloor(dt:number):void {
@@ -968,10 +972,13 @@ export class DungeonReplayScene {
       this.animateHero(model,location.walking?"move":"recover",
         this.liveGaitSeconds);
     }
-    const lead=view.heroes.find(h=>h.id===view.heroId);
-    this.hqDetail?.setTarget(!this.hqDetailSuspended&&lead&&this.hero.root.isEnabled()?{model:this.hero,
-      identity:{id:lead.id,name:lead.name??null,role:lead.role,equipment:lead.equipment},
-      walking:location.walking,gait:this.liveGaitSeconds,floorPick:false}:null);
+    const targets:HqDungeonDetailTarget[]=this.hqDetailSuspended?[]:view.heroes.flatMap(member=>{
+      const model=member.id===view.heroId?this.hero:this.companionHeroes.get(member.id);
+      if(!model||!model.root.isEnabled())return [];
+      return [{model,identity:{id:member.id,name:member.name??null,role:member.role,equipment:member.equipment},
+        walking:location.walking,gait:this.liveGaitSeconds,floorPick:false}];
+    });
+    this.hqDetail?.setTargets(targets,view.heroId);
   }
 
   /** Cheap cosmetic RAF work only during one already committed tile step. */
@@ -1114,7 +1121,7 @@ export class DungeonReplayScene {
     this.camera.position.set(p.x,Math.max(22,this.camera.position.y),p.z-15);
     this.camera.setTarget(new Vector3(p.x,0,p.z));
   }
-  /** Release the selected rig while an exclusive combat stage is rendered.
+  /** Release the map roster while an exclusive combat stage is rendered.
    * Keep the original map state and templates for the return handoff. */
   setHqDetailSuspended(suspended:boolean):void{
     if(this.hqDetailSuspended===suspended)return;

@@ -2,7 +2,7 @@ import type {Scene} from "@babylonjs/core/scene";
 import type {AbstractMesh} from "@babylonjs/core/Meshes/abstractMesh";
 import type {HeroVisual} from "./heroVisual.ts";
 import type {HqHeroPresentation,HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
-import {HqLastDetail,hqDetailIdentityKey} from "./hqHeroLoadScheduling.ts";
+import {hqDetailIdentityKey} from "./hqHeroLoadScheduling.ts";
 
 export interface HqDungeonDetailTarget {
   readonly model:HeroVisual;
@@ -18,32 +18,53 @@ interface ActiveDetail {
   legacy:readonly {mesh:AbstractMesh;visible:boolean}[];
   equipmentKey:string;
 }
+export const HQ_LIVE_DETAIL_LIMIT=8;
+export const HQ_LIVE_DETAIL_PENDING=2;
+const keyOf=(target:HqDungeonDetailTarget)=>hqDetailIdentityKey(target.identity);
 
-/** Bounded, opt-in selected detail: never instantiate every floor hero.
- * Selection/visibility and world transforms belong to the existing map.
- * Neutral overview, historical identity gaps and unsupported activities
- * retain the existing inexpensive presentation. */
+/** Stable admission: selected eligible hero first, then already resident
+ * visible heroes, then other visible heroes in committed observation order. */
+export function hqDungeonAdmission<T extends {identity:{id:string;name:string|null}}>(
+  targets:readonly T[],selected:string|null,resident:ReadonlySet<string>,limit:number,
+):T[]{
+  const unique=new Map<string,T>();
+  for(const t of targets)if(t.identity.name&&!unique.has(hqDetailIdentityKey(t.identity)))unique.set(hqDetailIdentityKey(t.identity),t);
+  const rows=[...unique.values()];
+  return rows.sort((a,b)=>Number(b.identity.id===selected)-Number(a.identity.id===selected)||
+    Number(resident.has(hqDetailIdentityKey(b.identity)))-Number(resident.has(hqDetailIdentityKey(a.identity)))).slice(0,Math.max(0,limit));
+}
+
+/** LIVE detail is a bounded scene-owned roster, not the camera selection.
+ * Hidden residents are only retained within the same budget; the original
+ * inexpensive actors remain authoritative for positions, fog and fallback.
+ * Unopted runtime retains the old selected-only behavior. */
 export class HqDungeonDetail{
   private owner:HqHeroPresentationScene|null=null;
   private loading:Promise<void>|null=null;
-  private desired:HqDungeonDetailTarget|null=null;
-  private active:ActiveDetail|null=null;
+  private desired:readonly HqDungeonDetailTarget[]=[];
+  private selected:string|null=null;
+  private readonly actors=new Map<string,ActiveDetail>();
+  private readonly failed=new Set<string>();
   private unavailable=false;
   private closed=false;
   private serial=0;
-  private readonly dormant=new HqLastDetail<HqHeroPresentation>(request=>request.dispose());
   private reused=0;
-  constructor(private readonly scene:Scene,private readonly load:OwnerLoader){}
+  private readonly scene:Scene;
+  private readonly load:OwnerLoader;
+  constructor(scene:Scene,load:OwnerLoader){this.scene=scene;this.load=load;}
   setTarget(target:HqDungeonDetailTarget|null):void{
+    this.setTargets(target?[target]:[],target?.identity.id??null);
+  }
+  setTargets(targets:readonly HqDungeonDetailTarget[],selected:string|null):void{
     if(this.closed)return;
-    this.desired=target?.identity.name&&target.model.root.isEnabled()?target:null;
-    const next=this.desired;
-    const changed=!!this.active&&(!next||this.active.target.model!==next.model||
-      hqDetailIdentityKey(this.active.target.identity)!==hqDetailIdentityKey(next.identity));
-    // Take the requested dormant actor before parking the outgoing one.
-    const reuse=next&&changed?this.dormant.take(hqDetailIdentityKey(next.identity)):undefined;
-    if(changed)this.release(!!next);
-    if(!next||this.unavailable){reuse?.dispose();this.dormant.clear();return;}
+    this.selected=selected;
+    this.desired=targets.filter(t=>t.identity.name&&!t.model.root.isDisposed()&&t.model.root.isEnabled());
+    if(!this.desired.length){
+      // A genuinely empty view/suspension releases resources, not just poses.
+      for(const key of [...this.actors.keys()])this.release(key);
+      this.failed.clear();return;
+    }
+    if(this.unavailable)return;
     if(!this.owner){
       if(!this.loading){
         this.loading=this.load(this.scene).then(owner=>{
@@ -54,27 +75,59 @@ export class HqDungeonDetail{
       }
       return;
     }
-    this.reconcile(reuse);
+    this.reconcile();
   }
-  private reconcile(reuse?:HqHeroPresentation):void{
-    const target=this.desired;
-    if(this.closed||!target||!this.owner||target.model.root.isDisposed()||!target.model.root.isEnabled()){reuse?.dispose();return;}
-    if(!this.active){
-      const prefix=target.model.root.name+"-";
-      // Capture only factory-owned body/gear meshes, not ground tokens,
-      // party rings or the committed remains-search progress indicator.
+  private reconcile():void{
+    if(this.closed||!this.owner||this.unavailable)return;
+    const multi=this.owner.runtimeAnatomyEnabled,limit=multi?HQ_LIVE_DETAIL_LIMIT:1;
+    const eligible=this.desired.filter(t=>!t.model.root.isDisposed()&&t.model.root.isEnabled()&&(multi||t.identity.id===this.selected));
+    const visible=new Map(eligible.map(t=>[keyOf(t),t]));
+    for(const key of this.failed)if(!visible.has(key))this.failed.delete(key);
+    const admitted=hqDungeonAdmission(eligible.filter(t=>!this.failed.has(keyOf(t))),this.selected,new Set(this.actors.keys()),limit);
+    const wanted=new Map(admitted.map(t=>[keyOf(t),t]));
+    for(const [key,entry] of this.actors){
+      const target=wanted.get(key);
+      // The factory model may be rebuilt after a party changes. Never keep
+      // references to disposed legacy geometry, or resurrect an old floor.
+      if(entry.target.model.root.isDisposed()||(target&&target.model!==entry.target.model)||entry.request.state.status==="failed"||entry.request.state.status==="unresolved"||entry.request.state.status==="disposed"){
+        if(target&&entry.request.state.status!=="disposed")this.failed.add(key);
+        this.release(key);continue;
+      }
+      if(!target){
+        if(!multi||entry.request.state.status!=="ready"){this.release(key);continue;}
+        this.visibility(entry,false);entry.request.hide();
+        if(entry.request.state.status==="ready")entry.request.state.actor.mesh.isPickable=false;
+      }else{
+        if(entry.target!==target&&entry.request.state.status==="ready"&&!entry.request.state.actor.anchor.isEnabled())this.reused++;
+        entry.target=target;this.paint(entry);
+      }
+    }
+    // Hidden residents are expendable before a visible admission.
+    const missing=admitted.filter(t=>!this.actors.has(keyOf(t))&&!this.failed.has(keyOf(t)));
+    let pending=[...this.actors.values()].filter(e=>e.request.state.status==="loading").length;
+    for(const target of missing){
+      if(pending>=HQ_LIVE_DETAIL_PENDING)break;
+      while(this.actors.size>=limit){
+        const victim=[...this.actors.keys()].find(key=>!wanted.has(key));
+        if(victim===undefined)break;
+        this.release(victim);
+      }
+      if(this.actors.size>=limit)break;
+      const key=keyOf(target),prefix=target.model.root.name+"-";
       const legacy=target.model.root.getChildMeshes().filter(m=>
         m.name.startsWith(prefix)&&!m.name.startsWith(prefix+"search-bar"))
         .map(mesh=>({mesh,visible:mesh.isVisible}));
       try{
-        const request=reuse??this.owner.create(target.identity,"dungeon-hq-"+(++this.serial));
-        if(reuse)this.reused++;
+        const request=this.owner.create(target.identity,"dungeon-hq-"+(++this.serial));
         const active:ActiveDetail={target,request,legacy,equipmentKey:""};
-        this.active=active;
-        void request.ready.then(()=>{if(this.active===active)this.paint(active);});
-      }catch(error){reuse?.dispose();this.unavailable=true;this.dormant.clear();console.warn("HQ dungeon actor unavailable",error);}
+        this.actors.set(key,active);pending++;
+        void request.ready.then(()=>{
+          if(this.closed||this.actors.get(key)!==active)return;
+          if(request.state.status!=="ready"){this.failed.add(key);this.release(key);}
+          this.reconcile();
+        });
+      }catch(error){this.failed.add(key);console.warn("HQ dungeon actor unavailable",error);}
     }
-    if(this.active){this.active.target=target;this.paint(this.active);}
   }
   private visibility(active:ActiveDetail,hq:boolean):void{
     for(const entry of active.legacy)if(!entry.mesh.isDisposed())entry.mesh.isVisible=hq?false:entry.visible;
@@ -98,30 +151,36 @@ export class HqDungeonDetail{
       const result=request.pose(target.walking?"hero.walk":"hero.idle",
         target.walking?((Math.max(0,target.gait)*13/(2*Math.PI))%1):.25,0,1,undefined,{time:Math.max(0,target.gait)});
       this.visibility(active,result.status==="selected");
-    }catch(error){console.warn("HQ dungeon pose fallback",error);this.unavailable=true;this.release();this.dormant.clear();}
+    }catch(error){console.warn("HQ dungeon pose fallback",error);const key=keyOf(target);this.failed.add(key);this.release(key);}
   }
-  private release(retain=false):void{
-    const active=this.active;this.active=null;
-    if(!active)return;
-    this.visibility(active,false);
-    const request=active.request;
-    if(retain&&this.owner?.runtimeAnatomyEnabled&&request.state.status==="ready"&&request.anatomicalStatus==="ready"){
-      request.hide();request.state.actor.mesh.isPickable=false;
-      this.dormant.put(hqDetailIdentityKey(active.target.identity),request);
-    }else request.dispose();
+
+  private release(key:string):void{
+    const active=this.actors.get(key);if(!active)return;
+    this.actors.delete(key);this.visibility(active,false);active.request.dispose();
   }
   snapshot(){
-    const active=this.active,state=active?.request.state;
-    return {selected:this.desired?.identity.id??null,status:state?.status??(this.unavailable?"unavailable":this.loading&&!this.owner?"loading":"none"),
-      count:active?1:0,retained:this.dormant.count,reused:this.reused,bodyPerformance:active?.request.bodyPerformance??null,body:state?.status==="ready"?state.actor.body:null,
-      anatomy:active?.request.anatomicalStatus??null,anatomyPerformance:active?.request.anatomicalPerformance??null,
-      action:active?(active.target.walking?"hero.walk":"hero.idle"):null,
-      position:state?.status==="ready"?state.actor.anchor.position.asArray():null,
-      visible:state?.status==="ready"&&state.actor.anchor.isEnabled(),
-      legacyVisible:active?.legacy.some(e=>!e.mesh.isDisposed()&&e.mesh.isVisible&&e.mesh.isEnabled())??false};
+    const entries=[...this.actors.values()].map(({target,request,legacy})=>{
+      const state=request.state,ready=state.status==="ready";
+      return {id:target.identity.id,status:state.status,body:ready?state.actor.body:null,
+        anatomy:request.anatomicalStatus,anatomyPerformance:request.anatomicalPerformance,bodyPerformance:request.bodyPerformance,
+        action:target.walking?"hero.walk":"hero.idle",
+        position:ready?state.actor.anchor.position.asArray():null,
+        visible:ready&&state.actor.anchor.isEnabled(),
+        legacyVisible:legacy.some(e=>!e.mesh.isDisposed()&&e.mesh.isVisible&&e.mesh.isEnabled())};
+    });
+    const active=entries.find(e=>e.id===this.selected);
+    return {selected:this.selected,status:active?.status??(this.unavailable?"unavailable":this.loading&&!this.owner?"loading":"none"),
+      count:entries.filter(e=>e.visible||e.status==="loading").length,
+      resident:entries.length,retained:entries.filter(e=>e.status==="ready"&&!e.visible).length,reused:this.reused,
+      limit:this.owner?.runtimeAnatomyEnabled?HQ_LIVE_DETAIL_LIMIT:1,
+      pending:entries.filter(e=>e.status==="loading").length,visibleCount:entries.filter(e=>e.visible).length,actors:entries,
+      body:active?.body??null,anatomy:active?.anatomy??null,anatomyPerformance:active?.anatomyPerformance??null,
+      bodyPerformance:active?.bodyPerformance??null,action:active?.action??null,position:active?.position??null,
+      visible:active?.visible??false,legacyVisible:active?.legacyVisible??false};
   }
   dispose():void{
-    if(this.closed)return;this.closed=true;this.desired=null;
-    this.release();this.dormant.clear();this.owner?.dispose();this.owner=null;
+    if(this.closed)return;this.closed=true;this.desired=[];
+    for(const key of [...this.actors.keys()])this.release(key);
+    this.failed.clear();this.owner?.dispose();this.owner=null;
   }
 }

@@ -923,3 +923,43 @@ test("actor load slices serialize and skip cancelled queued work",async()=>{
   assert.deepEqual(order,["start"]);finish();
   await Promise.all([first,rejected,third]);assert.deepEqual(order,["start","third"]);
 });
+
+
+import {hqDungeonAdmission,HQ_LIVE_DETAIL_LIMIT,HQ_LIVE_DETAIL_PENDING,HqDungeonDetail} from "../../src/game/hqDungeonDetail.ts";
+test("LIVE detail admission is bounded, prioritizes focus and retains visible residents independently of TAB",()=>{
+  const rows=Array.from({length:10},(_,i)=>({identity:{id:String(i),name:"Hero "+i}}));
+  const resident=new Set(rows.slice(0,8).map(t=>hqDetailIdentityKey(t.identity)));
+  assert.equal(HQ_LIVE_DETAIL_LIMIT,8);assert.equal(HQ_LIVE_DETAIL_PENDING,2);
+  assert.deepEqual(hqDungeonAdmission(rows,"3",resident,8).map(t=>t.identity.id),["3","0","1","2","4","5","6","7"]);
+  assert.deepEqual(hqDungeonAdmission(rows,"9",resident,8).map(t=>t.identity.id),["9","0","1","2","3","4","5","6"]);
+  assert.equal(hqDungeonAdmission([rows[0],rows[0],{identity:{id:"unknown",name:null}}],null,resident,8).length,1);
+});
+test("LIVE roster loads multiple independent models, TAB retains visible actors, suspension disposes all",async()=>{
+  const models=Array.from({length:3},(_,i)=>{
+    const mesh={name:"hero"+i+"-body",isVisible:true,isDisposed:()=>false,isEnabled:()=>true};
+    const root={name:"hero"+i,isEnabled:()=>true,isDisposed:()=>false,position:{},rotation:{y:0},getChildMeshes:()=>[mesh]};
+    return {mesh,target:{model:{root},identity:{id:String(i),name:"Hero "+i,role:"tank",equipment:{weapon:null,armor:null}},walking:false,gait:0,floorPick:true}};
+  });
+  const created:string[]=[],disposed:string[]=[],resolveReady:Array<()=>void>=[];
+  const owner={runtimeAnatomyEnabled:true,dispose(){},create(identity:{id:string}){
+    created.push(identity.id);let enabled=false;
+    const actor={body:"female",anchor:{position:{copyFrom(){},asArray:()=>[0,0,0]},rotation:{set(){}},rotationQuaternion:null,isEnabled:()=>enabled},mesh:{isPickable:false,checkCollisions:false,metadata:{}}};
+    const request:any={state:{status:"loading"},anatomicalStatus:"ready",anatomicalPerformance:null,bodyPerformance:null,
+      pose(){enabled=true;return {status:"selected"};},hide(){enabled=false;},setEquipment(){},
+      dispose(){enabled=false;request.state={status:"disposed"};disposed.push(identity.id);}};
+    request.ready=new Promise<void>(resolve=>resolveReady.push(()=>{request.state={status:"ready",actor};resolve();}));return request;
+  }};
+  const detail=new HqDungeonDetail({} as any,async()=>owner as any);
+  const targets=models.map(m=>m.target) as any;
+  detail.setTargets(targets,"0");await Promise.resolve();await Promise.resolve();
+  assert.deepEqual(created,["0","1"]);assert.equal(detail.snapshot().pending,2);
+  resolveReady.shift()!();await Promise.resolve();assert.equal(created.length,3);
+  while(resolveReady.length){resolveReady.shift()!();await Promise.resolve();}
+  assert.equal(detail.snapshot().visibleCount,3);assert(models.every(m=>!m.mesh.isVisible));
+  detail.setTargets(targets,"2");assert.equal(created.length,3);assert.equal(detail.snapshot().visibleCount,3);
+  detail.setTargets([targets[2]],"2");assert.equal(detail.snapshot().visibleCount,1);assert.equal(detail.snapshot().retained,2);
+  assert(models[0].mesh.isVisible&&models[1].mesh.isVisible);
+  detail.setTargets(targets,"0");assert.equal(created.length,3);assert.equal(detail.snapshot().visibleCount,3);
+  detail.setTarget(null);assert.equal(detail.snapshot().resident,0);assert.equal(disposed.length,3);assert(models.every(m=>m.mesh.isVisible));
+  detail.dispose();
+});

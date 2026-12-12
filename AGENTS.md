@@ -105,3 +105,6 @@ Exhausted ordinary route resupply: an affordable first class weapon or sale-wort
 
 
 **HQ runtime load follow-up:** After verified #554 bake, focus on body/gear template, clone, garment and shader costs. Reuse only immutable content-addressed transport across scenes; GPU/skeleton/animation state remains scene-owned. A single hidden ready selected-detail actor may be retained during opt-in TAB switching; cancel pending actors, restore legacy visibility, clear on deselection/teardown. Prefetch may overlap the existing menu, never require a new campaign clock or save. Measure stage timings; do not claim real-device or default-release acceptance from CI. Equipment cosmetics remain frozen.
+
+
+**LIVE Dungeon HQ roster:** Owner reports Shop performance good (qualitative, not full performance sign-off). Opt-in LIVE floor/party uses bounded concurrent HQ actors, prioritizing visible focus only when over budget. Preserve authoritative fog and legacy visibility; no HQ actors for excluded special actions, no duplicate combat cast, dispose on scene/floor teardown. Begin with 8 total residents and 2 pending loads; tune only after measured multi-actor review. See runtime ledger.
