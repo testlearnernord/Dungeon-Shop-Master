@@ -26,7 +26,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Core gate is independent of the separately verified anatomy release.
       - run: npm run build
+        env:
+          HQ_ANATOMY_BAKE: "off"
       - run: npm run verify:pages
       - run: npm run test:unit:core
 

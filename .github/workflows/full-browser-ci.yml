@@ -13,6 +13,9 @@ on:
       - '.github/workflows/full-browser-ci.yml'
       - 'tests/unit/hqHero*.test.ts'
       - 'src/game/hqHero*.ts'
+      - 'tools/asset_generation/build_hq_anatomical_release.mjs'
+      - 'tools/asset_generation/hq_anatomical_release_assets.mjs'
+      - 'vite.config.ts'
   schedule:
     - cron: '23 2 * * 1-5'
   workflow_dispatch:
@@ -59,14 +62,23 @@ jobs:
         run: node --experimental-strip-types --test tests/unit/hqHeroLibrary.test.ts tests/unit/hqHeroPresentation.test.ts tests/unit/hqHeroSockets.test.ts tests/unit/hqHeroPreviewLibrary.test.ts tests/unit/hqHeroWearableWeapons.test.ts tests/unit/hqHeroShopCue.test.ts tests/unit/hqHeroGarmentGeometry.test.ts tests/unit/hqHeroCombatCue.test.ts tests/unit/liveSpectator.test.ts
       - run: npx playwright install chromium
         timeout-minutes: 4
+      - uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/dsm-hq-anatomy
+          key: hq-bake-v1-${{ runner.os }}-${{ hashFiles('package-lock.json', 'src/game/hqHeroAnatomical*.ts', 'src/game/hqHeroBakedCodec.ts', 'src/game/hqHeroFacialExpressions.ts', 'src/game/hqHeroPortraitBatchOne.ts', 'src/game/hqHeroIdentityProfile.ts', 'src/game/hqHeroHeadAudit.ts', 'public/assets/hq-head-pilot/*.json', 'assets/tripo/hq-heroes*.json', 'tools/asset_generation/build_hq_anatomical_release.mjs', 'tools/asset_generation/hq_anatomical_release_assets.mjs', 'tools/asset_generation/build_hq_hero_library.mjs') }}
       - run: npm run build
-        timeout-minutes: 5
+        timeout-minutes: 10
+        env:
+          HQ_ANATOMY_BAKE: "required"
       - run: npm run verify:pages
+        env:
+          HQ_ANATOMY_BAKE: "required"
       - name: Real Pages and two-rig anatomical smoke
         timeout-minutes: 10
         env:
           TMPDIR: ${{ runner.temp }}
           HQ_RUNTIME_SMOKE: "1"
+          HQ_ANATOMY_BAKE: "required"
         run: node tools/asset_generation/probe_hq_pages_release.mjs --scope=fast --evidence=compact
       - name: Upload targeted diagnostics
         if: always()
@@ -98,6 +110,8 @@ jobs:
       - run: npx playwright install chromium
       - run: npm run build
         timeout-minutes: 8
+        env:
+          HQ_ANATOMY_BAKE: "off"
       - name: Full functional shard
         timeout-minutes: 28
         env:
@@ -156,6 +170,8 @@ jobs:
         run: npm run verify:hq-preview
       - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-library'
         run: npm run build
+        env:
+          HQ_ANATOMY_BAKE: "off"
       - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-library'
         run: node --experimental-strip-types --test tests/unit/pagesDistGuard.test.ts
       - if: (inputs.suite || 'hq-hero-library') == 'hq-hero'
