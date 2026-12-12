@@ -15,9 +15,9 @@ const shard=shardArg===undefined?null:Number(shardArg.split("=")[1]);
 const evidence=args.find(a=>a.startsWith("--evidence="))?.split("=")[1]??(scope==="fast"?"compact":"full");
 if(args.some(a=>!/^--(?:scope|shard|evidence)=/.test(a))||
    new Set(args.map(a=>a.split("=")[0])).size!==args.length||
-   !["fast","full"].includes(scope)||!["compact","full"].includes(evidence)||
-   (shardArg!==undefined&&(!/^--shard=[0-5]$/.test(shardArg)||scope!=="full")))
-  throw Error("Usage: --scope=fast|full --shard=0..5 (full only) --evidence=compact|full");
+   !["fast","full","headwear"].includes(scope)||!["compact","full"].includes(evidence)||
+   (shardArg!==undefined&&(!/^--shard=[0-5]$/.test(shardArg)||scope==="fast"||(scope==="headwear"&&shard>1))))
+  throw Error("Usage: --scope=fast|full|headwear --shard=0..5 (full) or 0..1 (headwear) --evidence=compact|full");
 const runLegacy=scope==="full"&&(shard===null||shard===0);
 const started=Date.now();
 console.log("HQ Pages probe",JSON.stringify({scope,shard,evidence,runLegacy}));
@@ -92,6 +92,39 @@ try{
     return coverage;
   };
   await captureVisible(join(faceEvidence,"initial-head.png"));
+  if(scope==="headwear"){
+    const rows=[[50,"male","hood"],[59,"male","hood"],[68,"female","wrap"],[71,"male","hood"],[76,"female","wrap"],[77,"male","hood"],[80,"male","hat"],[82,"female","wrap"],[86,"male","hood"],[88,"female","hood"]];
+    const chosen=shard===null?rows:rows.slice(shard*5,shard*5+5);
+    const reports=[];
+    for(const [portrait,body,kind] of chosen){
+      await lab.locator("[data-portrait='"+portrait+"']").click();
+      await page.waitForFunction(({portrait,body})=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")===body&&e?.getAttribute("data-portrait")===String(portrait);},{portrait,body},{timeout:90000});
+      await lab.locator("#anatomical-preview").click();
+      await page.waitForFunction(()=>["ready","failed"].includes(document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-state")),{},{timeout:90000});
+      const raw=await lab.locator("#anatomical-report").textContent();
+      if(await lab.getAttribute("data-anatomical-state")!=="ready")throw Error("Headwear anatomy failed "+portrait+": "+raw);
+      const report=JSON.parse(raw),shape=report.groom?.headwearShape;
+      if(report.portrait!==portrait||report.morphTargets!==37||!shape||shape.kind!==kind||shape.vertices!==report.groom.headwearVertices||shape.rimThickness<=0)throw Error("Headwear inventory failed "+raw);
+      const snapshot=()=>JSON.parse(labSnapshot);
+      let labSnapshot=await lab.getAttribute("data-anatomical-snapshot");
+      const initial=snapshot();
+      if(!initial.groomSkinBound||!initial.detailSkinBound||initial.groomModules<3)throw Error("Headwear binding failed "+portrait);
+      const name="H"+String(portrait+1).padStart(3,"0"),views={};
+      for(const view of ["front","side","back","oblique"]){
+        await lab.locator("[data-view="+view+"]").click();
+        views[view]=await captureVisible(join(faceEvidence,name+"-headwear-"+view+".png"));
+      }
+      const toggle=lab.locator("#anatomical-groom");
+      await toggle.uncheck();labSnapshot=await lab.getAttribute("data-anatomical-snapshot");
+      if(snapshot().groomModules!==0)throw Error("Headwear hide failed "+portrait);
+      await toggle.check();labSnapshot=await lab.getAttribute("data-anatomical-snapshot");
+      if(snapshot().groomModules!==initial.groomModules)throw Error("Headwear restoration failed "+portrait);
+      reports.push({portrait,body,shape,views,artApproved:false});
+      writeFileSync(join(faceEvidence,"report.json"),JSON.stringify({scope,shard,reports},null,2));
+      console.log("Headwear technical evidence",JSON.stringify({portrait,shape,views}));
+    }
+    if(reports.length!==chosen.length||errors.length)throw Error("Incomplete headwear browser evidence "+errors.join("; "));
+  }else{
   if(runLegacy){
   await lab.locator("[data-portrait='26']").click();
   await page.waitForFunction(()=>{const e=document.querySelector("#hq-appearance-lab");return e?.getAttribute("data-status")==="ready"&&e?.getAttribute("data-body")==="female"&&e?.getAttribute("data-portrait")==="26";},{},{timeout:90000});
@@ -494,6 +527,7 @@ try{
       await stagedPage.screenshot({path:join(faceEvidence,"runtime-staging-failure.png"),timeout:5000}).catch(()=>{});
       throw error;
     }finally{await stagedPage.close();}
+  }
   }
   console.log("Verified single ordinary HQ Pages build: "+JSON.stringify({
     hq:verified.hq,visibleVisitors:result.visitors.filter(n=>n.visual?.visible).length,
