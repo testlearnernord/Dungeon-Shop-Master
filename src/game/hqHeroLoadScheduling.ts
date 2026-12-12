@@ -1,4 +1,5 @@
 import {HqPreparedPayloadCache} from "./hqHeroPreparedCache.ts";
+import {hqSha256} from "./hqHeroBakedCodec.ts";
 
 /** Immutable embedded GLB transport only; never share GPU resources or
  * Babylon scene objects. Content-addressed URLs retain exact source bytes. */
@@ -18,7 +19,11 @@ export async function hqRuntimeGlbBytes(url:string){
     if(!response.ok)throw Error("HQ GLB request failed "+response.status);
     const declared=Number(response.headers.get("content-length"));
     if(declared>HQ_GLB_BYTE_BUDGET)throw Error("HQ GLB exceeds byte budget");
-    return validateHqGlbBytes(new Uint8Array(await response.arrayBuffer()));
+    const buffer=await response.arrayBuffer();
+    const bytes=validateHqGlbBytes(new Uint8Array(buffer));
+    const expected=absolute.pathname.slice(-20,-4);
+    if(!(await hqSha256(buffer)).startsWith(expected))throw Error("HQ GLB content hash mismatch");
+    return bytes;
   });
   return {bytes:await entry.promise,cache:entry.status};
 }
