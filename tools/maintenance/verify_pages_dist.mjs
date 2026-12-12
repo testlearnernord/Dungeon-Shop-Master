@@ -6,6 +6,7 @@ import {existsSync,readFileSync,readdirSync,statSync} from "node:fs";
 import {resolve,join,relative,sep} from "node:path";
 import {pathToFileURL} from "node:url";
 import {verifyHqPreviewDeployment,HQ_PREVIEW_PATH} from "../asset_generation/hq_hero_preview_assets.mjs";
+import {verifyHqBakedDeployment,HQ_ANATOMY_PATH} from "../asset_generation/hq_anatomical_release_assets.mjs";
 
 const BASE="/Dungeon-Shop-Master/";
 const REQUIRED_MUSIC=[
@@ -89,7 +90,9 @@ export function verifyPagesDist(root){
   const audio=checkMirrored(project,"audio");
   const models=checkMirrored(project,"assets/models");
   const hq=verifyHqPreviewDeployment(dist);
-  return {base:BASE,htmlAssets:assets.length,audio,models,hq};
+  if(existsSync(resolve(project,"public",HQ_ANATOMY_PATH)))throw Error("HQ baked library leaked into public tree");
+  const anatomy=verifyHqBakedDeployment(dist,process.env.HQ_ANATOMY_BAKE==="required");
+  return {base:BASE,htmlAssets:assets.length,audio,models,hq,anatomy};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const result=verifyPagesDist(process.cwd());

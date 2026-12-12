@@ -1,6 +1,6 @@
 import type {HqAnatomicalSource,HqPreparedAnatomical} from "./hqHeroAnatomicalPreparation.ts";
 import type {HqAnatomicalAsset,HqOralAsset} from "./hqHeroAnatomicalHead.ts";
-type Result={prepared:HqPreparedAnatomical;workerMs:number};
+type Result={prepared:HqPreparedAnatomical;workerMs:number;source:"baked"|"worker";decodeMs:number;bakeError?:string};
 type Entry<T>={promise:Promise<T>;bytes:number|null};
 /** Bounded completed payloads; a failed preparation is never cached. */
 export class HqPreparedPayloadCache<T>{
@@ -44,9 +44,9 @@ function reset(error:Error){
 function getWorker(){
   if(worker)return worker;
   const instance=new Worker(new URL("./hqHeroAnatomicalWorker.ts",import.meta.url),{type:"module"});
-  instance.onmessage=(event:MessageEvent<{id:number;prepared?:HqPreparedAnatomical;workerMs?:number;error?:string}>)=>{
+  instance.onmessage=(event:MessageEvent<{id:number;prepared?:HqPreparedAnatomical;workerMs?:number;source?:"baked"|"worker";decodeMs?:number;bakeError?:string;error?:string}>)=>{
     const row=event.data,request=pending.get(row.id);if(!request)return;pending.delete(row.id);
-    if(row.prepared&&typeof row.workerMs==="number")request.resolve({prepared:row.prepared,workerMs:row.workerMs});
+    if(row.prepared&&typeof row.workerMs==="number"&&row.source&&typeof row.decodeMs==="number")request.resolve({prepared:row.prepared,workerMs:row.workerMs,source:row.source,decodeMs:row.decodeMs,bakeError:row.bakeError});
     else request.reject(Error(row.error??"Invalid anatomy worker result"));
   };
   instance.onerror=event=>{event.preventDefault();if(worker===instance)reset(Error(event.message||"Anatomy worker failed"));};
@@ -62,13 +62,13 @@ function bytesOf(value:unknown,seen=new Set<object>()):number{
   if(Array.isArray(value)&&value.length>0&&typeof value[0]==="number")return value.length*8;
   return Object.values(value).reduce((sum:number,v)=>sum+bytesOf(v,seen),0);
 }
-function request(source:HqAnatomicalSource,asset:HqAnatomicalAsset,oral:HqOralAsset){
+function request(bodyUrl:string,source:HqAnatomicalSource,asset:HqAnatomicalAsset,oral:HqOralAsset){
   return new Promise<Result>((resolve,reject)=>{
     const id=++nextId;
     try{
       const instance=getWorker();pending.set(id,{resolve,reject});
       // Source buffers belong to the shared GLB; clone, never transfer them.
-      instance.postMessage({id,source,asset,oral});
+      instance.postMessage({id,bodyUrl,source,asset,oral});
     }catch(error){pending.delete(id);reject(error);}
   });
 }
@@ -78,7 +78,7 @@ function request(source:HqAnatomicalSource,asset:HqAnatomicalAsset,oral:HqOralAs
 export async function prepareHqRuntimeHead(bodyUrl:string,source:HqAnatomicalSource,asset:HqAnatomicalAsset,oral:HqOralAsset){
   const key=bodyUrl+"|"+source.body+"|"+source.headIndex+"|"+asset.portrait;
   const start=performance.now();
-  const entry=cache.get(key,()=>request(source,asset,oral));
+  const entry=cache.get(key,()=>request(bodyUrl,source,asset,oral));
   const result=await entry.promise;
   return {...result,cache:entry.status,waitMs:performance.now()-start};
 }

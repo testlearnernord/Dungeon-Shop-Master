@@ -1,4 +1,4 @@
-import {VertexData} from "@babylonjs/core/Meshes/mesh.vertexData";
+import {VertexData} from "@babylonjs/core/Meshes/mesh.vertexData.js";
 import type {HqHeroBody} from "./hqHeroSceneAssets.ts";
 import {fitHqAnatomicalHead,buildHqAnatomicalEye,fitHqOralParts,type HqAnatomicalAsset,type HqOralAsset} from "./hqHeroAnatomicalHead.ts";
 import {hqAnatomicalIdentity,hqSkinColors,hqSkinUvs} from "./hqHeroAnatomicalIdentity.ts";

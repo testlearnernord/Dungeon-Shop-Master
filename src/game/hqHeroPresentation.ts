@@ -44,7 +44,7 @@ export class HqHeroPresentation {
   private faceSample:ReturnType<typeof hqRuntimeFaceSample>|null=null;
   private faceDirty=false;
   get anatomicalStatus(){return this.faceStatus;}
-  private faceTiming:Readonly<{cache:string;workerMs:number;waitMs:number;queueMs:number;uploadMs:number;maxStepMs:number;steps:number;bodyMs:number;headAssetMs:number;totalMs:number}>|null=null;
+  private faceTiming:Readonly<{cache:string;source:"baked"|"worker";decodeMs:number;bakeError?:string;workerMs:number;waitMs:number;queueMs:number;uploadMs:number;maxStepMs:number;steps:number;bodyMs:number;headAssetMs:number;totalMs:number}>|null=null;
   get anatomicalPerformance(){return this.faceTiming;}
   private afterSync:(()=>void)|null=null;
   readonly ready:Promise<HqPresentationState>;
@@ -91,7 +91,7 @@ export class HqHeroPresentation {
               const upload=await createHqRuntimeAnatomicalPreview(actor,pair.asset,pair.oral,prepared.prepared,this.cancellation.signal);
               if(this.cancellation.signal.aborted){upload.preview.dispose();actor.dispose();return this.current;}
               this.anatomy=upload.preview;
-              this.faceTiming={cache:prepared.cache,workerMs:prepared.workerMs,waitMs:prepared.waitMs,queueMs:upload.queueMs,uploadMs:upload.uploadMs,maxStepMs:upload.maxStepMs,steps:upload.steps,bodyMs,headAssetMs,totalMs:performance.now()-requested};
+              this.faceTiming={cache:prepared.cache,source:prepared.source,decodeMs:prepared.decodeMs,bakeError:prepared.bakeError,workerMs:prepared.workerMs,waitMs:prepared.waitMs,queueMs:upload.queueMs,uploadMs:upload.uploadMs,maxStepMs:upload.maxStepMs,steps:upload.steps,bodyMs,headAssetMs,totalMs:performance.now()-requested};
               this.faceStatus="ready";
             }else this.faceStatus="unsupported";
           }catch(error){

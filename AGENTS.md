@@ -99,3 +99,6 @@ Exhausted ordinary route resupply: an affordable first class weapon or sale-wort
 
 
 **HQ load performance priority (2026-12-11):** Owner reports cross-surface stalls on hero model load after #552. Fix the shared creation pipeline before more facial features or default activation. Keep approved anatomical art and all 37 targets; move pure preparation off the main thread, bound reusable CPU data, batch GPU registration, yield between actor-local uploads, preserve cancellation and fallback. Measure cold/warm load, long tasks and real-device FPS; never infer performance acceptance from green CI alone. See [runtime integration ledger](docs/HQ_HERO_RUNTIME_INTEGRATION.md).
+
+
+**Offline HQ anatomy (owner approved 2026-12-12):** Build all 34 canonical human payloads from the actual compact rig bind data and existing preparation algorithm. Require lossless serialization, exact rig signature, digest and full release inventory. Runtime prefers baked data; worker generation is fallback only, no main-thread geometry generation. Core CI and Lab-only shards skip duplicate bake; production deploy and targeted HQ gate require it. Keep art, equipment freeze, gameplay/save authority and same Pages site unchanged. See runtime ledger. Prioritize load stalls, body instantiation and shader costs before more facial features or default cutover.

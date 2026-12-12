@@ -860,3 +860,35 @@ test("failed and oversized prepared payloads do not poison the runtime cache",as
   await cache.get("huge",async()=>16).promise;
   assert.equal(cache.get("huge",async()=>16).status,"miss");
 });
+
+
+import {encodeHqBaked,decodeHqBaked,hqAnatomicalSourceSignature} from "../../src/game/hqHeroBakedCodec.ts";
+test("offline baked binary retains exact typed arrays, plain arrays and aliases",()=>{
+  const plain=Array.from({length:140},(_,i)=>Math.sin(i));
+  const fixture={plain,again:plain,positions:new Float32Array([1.25,-2,3]),indices:new Uint16Array([0,2,1]),wide:new Uint32Array([70000]),metadata:{label:"H038"}};
+  const encoded=encodeHqBaked(fixture),decoded=decodeHqBaked(encoded.buffer) as typeof fixture;
+  assert.deepEqual(decoded,fixture);assert.equal(decoded.plain,decoded.again);
+  const broken=encoded.slice();broken[0]=0;assert.throws(()=>decodeHqBaked(broken.buffer),/header/);
+  assert.throws(()=>decodeHqBaked(encoded.buffer.slice(0,-1)),/buffer|trailing/);
+});
+test("offline bind signature includes rig, skinning, geometry and indices",async()=>{
+  const rig={body:"female" as const,headIndex:4,positions:[.1,.2,.3],normals:[0,1,0],joints:[4,0,0,0],weights:[1,0,0,0],indices:[0,0,0]};
+  assert.equal(await hqAnatomicalSourceSignature(rig),await hqAnatomicalSourceSignature({...rig,positions:Float32Array.from(rig.positions)}));
+  assert.notEqual(await hqAnatomicalSourceSignature(rig),await hqAnatomicalSourceSignature({...rig,headIndex:5}));
+  assert.notEqual(await hqAnatomicalSourceSignature(rig),await hqAnatomicalSourceSignature({...rig,weights:[.9,.1,0,0]}));
+});
+
+
+import {gzipSync} from "node:zlib";
+import {decodeHqBakedTransport,hqSha256} from "../../src/game/hqHeroBakedCodec.ts";
+test("baked HTTP transport accepts verified compressed or transparent raw payloads and rejects corruption",async()=>{
+  const raw=encodeHqBaked({positions:new Float32Array([1,2,3])});
+  const compressed=Uint8Array.from(gzipSync(raw));
+  const row={bytes:compressed.byteLength,rawBytes:raw.byteLength,sha256:await hqSha256(compressed.buffer),rawSha256:await hqSha256(raw.buffer)};
+  assert.deepEqual(new Uint8Array(await decodeHqBakedTransport(compressed.buffer,row)),raw);
+  assert.deepEqual(new Uint8Array(await decodeHqBakedTransport(raw.buffer,row)),raw);
+  const damaged=compressed.slice();damaged[damaged.length-1]^=1;
+  await assert.rejects(decodeHqBakedTransport(damaged.buffer,row),/compressed digest mismatch/);
+  const damagedRaw=raw.slice();damagedRaw[damagedRaw.length-1]^=1;
+  await assert.rejects(decodeHqBakedTransport(damagedRaw.buffer,row),/raw digest mismatch/);
+});

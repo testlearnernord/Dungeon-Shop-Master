@@ -24,9 +24,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/dsm-hq-anatomy
+          key: hq-bake-v1-${{ runner.os }}-${{ hashFiles('package-lock.json', 'src/game/hqHeroAnatomical*.ts', 'src/game/hqHeroBakedCodec.ts', 'src/game/hqHeroFacialExpressions.ts', 'src/game/hqHeroPortraitBatchOne.ts', 'src/game/hqHeroIdentityProfile.ts', 'src/game/hqHeroHeadAudit.ts', 'public/assets/hq-head-pilot/*.json', 'assets/tripo/hq-heroes*.json', 'tools/asset_generation/build_hq_anatomical_release.mjs', 'tools/asset_generation/hq_anatomical_release_assets.mjs', 'tools/asset_generation/build_hq_hero_library.mjs') }}
       - run: npm run build
+        env:
+          HQ_ANATOMY_BAKE: "required"
       # Validate the exact dist/ tree before publishing it to GitHub Pages.
       - run: npm run verify:pages
+        env:
+          HQ_ANATOMY_BAKE: "required"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

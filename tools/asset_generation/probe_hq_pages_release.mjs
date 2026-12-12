@@ -475,6 +475,7 @@ try{
       const staged=await stagedPage.evaluate(()=>window.__hqShopPreviewSnapshot());
       if(staged.some(n=>n.visual?.anatomy==="failed"||n.visual?.visible&&n.visual.legacyVisible)||stagedErrors.length)throw Error("Anatomical staging fallback, duplicate body or page error: "+JSON.stringify({staged,stagedErrors}));
       const timings=staged.filter(n=>n.visual?.anatomy==="ready").map(n=>n.visual.anatomyPerformance);
+      if(process.env.HQ_ANATOMY_BAKE==="required"&&(!verified.anatomy||timings.some(t=>t?.source!=="baked"||t.workerMs!==0)))throw Error("Runtime did not use offline-baked anatomy "+JSON.stringify(timings));
       if(!timings.length||timings.some(t=>!t||!Number.isFinite(t.workerMs)||!Number.isFinite(t.maxStepMs)||t.steps<5))throw Error("Missing staged load timing evidence "+JSON.stringify(timings));
       const longTasks=await stagedPage.evaluate(()=>window.__hqLoadLongTasks??[]);
       console.log("HQ runtime load timings",JSON.stringify({timings,longTasks:{count:longTasks.length,maxMs:Math.max(0,...longTasks),totalMs:longTasks.reduce((a,b)=>a+b,0)}}));
