@@ -11,11 +11,12 @@ import {MorphTarget} from "@babylonjs/core/Morph/morphTarget";
 import {MorphTargetManager} from "@babylonjs/core/Morph/morphTargetManager";
 import type {HqHeroActor} from "./hqHeroSceneAssets.ts";
 import {HQ_HEAD_NECK_Y} from "./hqHeroHeadAudit.ts";
-import {fitHqAnatomicalHead,buildHqAnatomicalEye,hqAnatomicalExpression,hqPortraitRestingExpression,fitHqOralParts,hqEyeGazePositions,hqEyeTargetAngles,hqGazeTarget,type HqGazePreset,type HqAnatomicalAsset,type HqOralAsset} from "./hqHeroAnatomicalHead.ts";
-import {hqAnatomicalIdentity,hqSkinColors,hqSkinUvs,hqSkinDetailNormalMap,HQ_SKIN_DETAIL_SIZE} from "./hqHeroAnatomicalIdentity.ts";
+import {fitHqAnatomicalHead,hqAnatomicalExpression,hqPortraitRestingExpression,fitHqOralParts,hqEyeGazePositions,hqEyeTargetAngles,hqGazeTarget,type HqGazePreset,type HqAnatomicalAsset,type HqOralAsset} from "./hqHeroAnatomicalHead.ts";
+import {hqAnatomicalIdentity,hqSkinDetailNormalMap,HQ_SKIN_DETAIL_SIZE} from "./hqHeroAnatomicalIdentity.ts";
 import {buildHqFacialExpressions,buildHqBilateralActions,resolveHqActionMix,measureHqFacialClearance,HQ_EMOTIONS,stepHqEmotion,type HqEmotion,type HqEmotionState} from "./hqHeroFacialExpressions.ts";
 import {buildHqAnatomicalGroom,type HqGroomReport} from "./hqHeroAnatomicalGroom.ts";
-import {clipHqAnatomicalNeck,stitchHqAnatomicalNeck,finishHqSagittalNeck,smoothHqFemaleNeckNormals,type HqNeckFairingReport,type HqNeckContourReport,type HqSagittalReport} from "./hqHeroAnatomicalNeck.ts";
+import {smoothHqFemaleNeckNormals,type HqNeckFairingReport,type HqNeckContourReport,type HqSagittalReport} from "./hqHeroAnatomicalNeck.ts";
+import {prepareHqAnatomical,type HqPreparedAnatomical,type HqAnatomicalSource} from "./hqHeroAnatomicalPreparation.ts";
 
 export type HqFacialAttention=Readonly<{worldTarget?:readonly [number,number,number];track:boolean}>;
 export interface HqAnatomicalPreview{
@@ -37,11 +38,19 @@ export interface HqAnatomicalPreview{
   snapshot():{readonly modules:number;readonly skinShared:boolean;readonly influences:number[];readonly emotion:HqEmotionState;readonly emotionInfluence:number;readonly customMix:ReturnType<typeof resolveHqActionMix>;readonly clearance:ReturnType<typeof measureHqFacialClearance>;readonly browMorphDisplacement:number;readonly headDistance:number;readonly eyeDistances:number[];readonly bodyTriangles:number;readonly morphDisplacement:number;readonly posedSeamGap:number;readonly jawDisplacement:number;readonly gaze:number;readonly attention:Readonly<{mode:"manual"|"world"|"rest"|"unreachable";localTarget:readonly number[]|null}>;readonly pupils:number[][];readonly posedPupils:number[][];readonly gazeError:number[];readonly restingBlinkFloor:number;readonly restingGazeYOffset:number;readonly groomModules:number;readonly groomSkinBound:boolean;readonly browMorphTargets:number;readonly detailModules:number;readonly detailSkinBound:boolean;readonly lashMorphDisplacement:number;readonly beardMorphDisplacement:number;readonly beardShadowDelta:number};
   dispose():void;
 }
-/** Reversible Lab-only replacement. A private copy excludes the old head
+/** Reversible anatomical replacement. A private copy excludes the old head
  * triangles; a genuinely different sculpted mesh is skinned to the same actor.
  * The body and head share a neutral skin material beneath the existing garments.
  * This intentionally isolates anatomy before authored skin/hair art. */
-export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAsset,oral:HqOralAsset):HqAnatomicalPreview{
+export function readHqAnatomicalSource(actor:HqHeroActor):HqAnatomicalSource{
+  const mesh=actor.mesh;
+  const read=(kind:string)=>{const a=mesh.getVerticesData(kind);if(!a)throw Error("Missing source "+kind);return a;};
+  const indices=mesh.getIndices(),headIndex=actor.skeleton.bones.find(b=>b.name==="mixamorig:Head")?.getIndex()??-1;
+  if(!indices||mesh.numBoneInfluencers!==4||headIndex<0)throw Error("Unsupported anatomical source skin");
+  return {body:actor.body,headIndex,positions:read(VertexBuffer.PositionKind),normals:read(VertexBuffer.NormalKind),joints:read(VertexBuffer.MatricesIndicesKind),weights:read(VertexBuffer.MatricesWeightsKind),indices};
+}
+
+function* buildHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAsset,oral:HqOralAsset,prepared?:HqPreparedAnatomical):Generator<string,HqAnatomicalPreview|undefined,void>{
   const source=actor.mesh;
   if(!(source instanceof Mesh)||!source.geometry||asset.body!==actor.body)throw Error("Invalid anatomical actor");
   const original=source.geometry,originalMaterial=source.material,originalColors=source.useVertexColors,scene=source.getScene();
@@ -56,36 +65,10 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
   // authority, rather than assuming a bone origin is the external skin center.
   const bindHead=headBone.getAbsoluteInverseBindMatrix().clone().invert().getTranslation().asArray();
   const bindNeck=neckBone.getAbsoluteInverseBindMatrix().clone().invert().getTranslation().asArray();
-  const headIndex=headBone.getIndex(),body=clipHqAnatomicalNeck(actor.body,sourcePositions,sourceNormals,sourceJoints,sourceWeights,oldIndices);
-  const fitted=finishHqSagittalNeck(stitchHqAnatomicalNeck(fitHqAnatomicalHead(asset,sourcePositions,oral,body),body),body,actor.body);
-  const fit=hqAnatomicalIdentity(asset,fitted),mouth=fitHqOralParts(asset,oral,fit);
-  const expressions=buildHqFacialExpressions(asset,fit),bilateral=buildHqBilateralActions(asset,fit);
-  const extendedTargets=[...expressions.map(e=>({name:e.name,positions:e.positions})),...expressions.map(e=>({name:e.name+"-blink",positions:e.blinkPositions})),...bilateral];
-  const expressionPositions=extendedTargets.map(e=>e.positions);
-  // The two female pilots share a collar shading correction. Keep the
-  // accepted male normal pipeline and all fitted geometry unchanged.
-  const rawHeadNormals:number[]=[];
-  const neckShading=actor.body==="female"?(()=>{
-    const oriented=fit.indices.slice();
-    for(let i=0;i<oriented.length;i+=3)[oriented[i+1],oriented[i+2]]=[oriented[i+2],oriented[i+1]];
-    VertexData.ComputeNormals(fit.positions,oriented,rawHeadNormals);
-    return smoothHqFemaleNeckNormals(body,fit.positions,oriented,rawHeadNormals,fit.seamPairs,fit.frame.neckCenter);
-  })():null;
-  if(neckShading)body.normals=neckShading.bodyNormals;
-  const bodyColors=hqSkinColors(body.positions),headColors=hqSkinColors(fit.positions,fit.colors);
-  const bodyUvs=hqSkinUvs(body.positions),headUvs=hqSkinUvs(fit.positions);
-  // Use the exact retained body color at each welded seam vertex.
-  for(const {head,body} of fit.seamPairs)for(let k=0;k<4;k++)headColors[head*4+k]=bodyColors[body*4+k];
-  fit.colors=headColors;
-  let seamColorGap=0,seamUvGap=0;
-  for(const {head,body} of fit.seamPairs){
-    for(let k=0;k<4;k++)seamColorGap=Math.max(seamColorGap,Math.abs(headColors[head*4+k]-bodyColors[body*4+k]));
-    for(let k=0;k<2;k++)seamUvGap=Math.max(seamUvGap,Math.abs(headUvs[head*2+k]-bodyUvs[body*2+k]));
-  }
-  let pigmentMin=1,pigmentMax=0;
-  for(let i=0;i<bodyColors.length;i++)if(i%4!==3){pigmentMin=Math.min(pigmentMin,bodyColors[i]);pigmentMax=Math.max(pigmentMax,bodyColors[i]);}
-  const pigmentRange=pigmentMax-pigmentMin;
-  const seamMap=new Map(fit.seamPairs.map(p=>[p.head,p.body]));
+  const headIndex=headBone.getIndex();
+  const data=prepared??prepareHqAnatomical({body:actor.body,headIndex,positions:sourcePositions,normals:sourceNormals,joints:sourceJoints,weights:sourceWeights,indices:oldIndices},asset,oral);
+  if(data.body!==actor.body||data.portrait!==asset.portrait||data.headIndex!==headIndex)throw Error("Wrong prepared anatomy");
+  const {fit,bodyReport,expressions,bilateral,neckShading,seamColorGap,seamUvGap,pigmentRange,mouth,groom}=data;
   const modules:Mesh[]=[],materials:PBRMaterial[]=[],geometries:Geometry[]=[];
   let privateBody:Geometry|null=null,manager:MorphTargetManager|null=null,skinDetail:RawTexture|null=null,closed=false,gaze=0,restingBlinkFloor=0,restingGazeYOffset=0;
   const auxiliaryManagers:MorphTargetManager[]=[];
@@ -95,7 +78,7 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
   const dispose=()=>{
     if(closed)return;closed=true;
     for(const mesh of modules){mesh.morphTargetManager=null;mesh.dispose(false,false);}
-    manager?.dispose();manager=null;for(const m of auxiliaryManagers)m.dispose();
+    manager=null;for(const m of auxiliaryManagers)m.dispose();
     for(const geo of geometries)geo.dispose();
     if(!source.isDisposed()){
       if(privateBody&&source.geometry===privateBody)original.applyToMesh(source);
@@ -110,54 +93,41 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     mat.albedoColor=color;mat.metallic=0;mat.roughness=roughness;
     mat.backFaceCulling=false;mat.twoSidedLighting=false;return mat;
   };
-  // Interpolate the actual retained collar weights across the lower head
-  // instead of choosing one discontinuous nearest original body vertex.
-  const influence=(p:number[],i:number,blend:number)=>{
-    if(blend>=.999)return {joints:[headIndex,0,0,0],weights:[1,0,0,0]};
-    const nearest=body.ring.map(n=>({n,d:(body.positions[n*3]-p[i*3])**2+(body.positions[n*3+1]-p[i*3+1])**2+(body.positions[n*3+2]-p[i*3+2])**2}))
-      .sort((a,b)=>a.d-b.d).slice(0,6);
-    const inverse=nearest.map(v=>1/Math.max(1e-7,v.d)),total=inverse.reduce((s,n)=>s+n,0);
-    // Head influence rises smoothly with distance above the actual cut.
-    const t=Math.max(0,Math.min(1,(p[i*3+1]-body.cut)/.038));
-    const headBlend=Math.max(blend,t*t*(3-2*t));
-    const all=new Map<number,number>([[headIndex,headBlend]]);
-    for(let q=0;q<nearest.length;q++)for(let k=0;k<4;k++){
-      const n=nearest[q].n,joint=body.joints[n*4+k],w=body.weights[n*4+k]*(1-headBlend)*inverse[q]/total;
-      all.set(joint,(all.get(joint)??0)+w);
-    }
-    const top=[...all].sort((a,b)=>b[1]-a[1]).slice(0,4);
-    while(top.length<4)top.push([0,0]);
-    const sum=top.reduce((s,n)=>s+n[1],0);
-    return {joints:top.map(n=>n[0]),weights:top.map(n=>n[1]/Math.max(sum,1e-8))};
+  const vertexFor=(part:string,updatable=false)=>{
+    const d=data.meshes[part];if(!d)throw Error("Missing prepared mesh "+part);
+    const vertex=new VertexData();
+    // The head/eye buffers are actor-private because details and gaze mutate them.
+    vertex.positions=updatable?d.positions.slice():d.positions;
+    vertex.normals=updatable?d.normals.slice():d.normals;
+    vertex.colors=updatable?d.colors.slice():d.colors;
+    vertex.indices=d.indices;vertex.matricesIndices=d.matricesIndices;vertex.matricesWeights=d.matricesWeights;
+    if(d.uvs)vertex.uvs=d.uvs;
+    return vertex;
   };
-  const meshFor=(part:string,data:{positions:number[];indices:number[];colors:number[]},mat:PBRMaterial,blend?:number[],updatable=false)=>{
+  const meshFor=(part:string,mat:PBRMaterial,updatable=false)=>{
     const mesh=source.clone(actor.name+":anatomical:"+part,source.parent,true);
     if(!mesh)throw Error("Could not clone anatomical module");
     modules.push(mesh);
-    const vertex=new VertexData(),normals:number[]=[];
-    // MakeHuman OBJ winding is conventional right-handed outward. The
-    // existing Babylon scene uses left-handed indices/normal computation.
-    const oriented=data.indices.slice();
-    for(let i=0;i<oriented.length;i+=3)[oriented[i+1],oriented[i+2]]=[oriented[i+2],oriented[i+1]];
-    VertexData.ComputeNormals(data.positions,oriented,normals);
-    if(part==="head"&&neckShading)for(let i=0;i<normals.length;i++)normals[i]=neckShading.headNormals[i];
-    vertex.positions=data.positions;vertex.indices=oriented;vertex.normals=normals;vertex.colors=data.colors;
-    if(part==="head")vertex.uvs=headUvs;
-    const j:number[]=[],w:number[]=[];
-    for(let i=0;i<data.positions.length/3;i++){
-      const seam=part==="head"?seamMap.get(i):undefined;
-      if(seam!==undefined){
-        j.push(...body.joints.slice(seam*4,seam*4+4));w.push(...body.weights.slice(seam*4,seam*4+4));
-        for(let k=0;k<3;k++)normals[i*3+k]=body.normals[seam*3+k];
-      }else{
-        const skin=influence(data.positions,i,blend?.[i]??1);j.push(...skin.joints);w.push(...skin.weights);
-      }
-    }
-    vertex.matricesIndices=j;vertex.matricesWeights=w;
-    geometries.push(new Geometry(mesh.name+":geometry",scene,vertex,updatable,mesh));
+    geometries.push(new Geometry(mesh.name+":geometry",scene,vertexFor(part,updatable),updatable,mesh));
     mesh.skeleton=actor.skeleton;mesh.numBoneInfluencers=4;mesh.material=mat;mesh.useVertexColors=true;mesh.hasVertexAlpha=false;
     mesh.isPickable=false;mesh.checkCollisions=false;mesh.alwaysSelectAsActiveMesh=true;mesh.setEnabled(true);
     return mesh;
+  };
+  const morphFor=(part:string,mesh:Mesh)=>{
+    const m=new MorphTargetManager(scene);
+    auxiliaryManagers.push(m);
+    // Register the complete target set with one synchronization/upload.
+    m.areUpdatesFrozen=true;
+    try{
+      for(const row of data.morphs[part]){
+        const target=new MorphTarget(row.name,0,scene);
+        target.setPositions(row.positions);target.setNormals(row.normals);m.addTarget(target);
+      }
+      // Runtime never enables independent Lab custom actions. At most five
+      // targets can be active (blink/smile/open + emotion/blink companion).
+      if(prepared&&data.morphs[part].length>1)m.numMaxInfluencers=5;
+    }finally{m.areUpdatesFrozen=false;}
+    mesh.morphTargetManager=m;return m;
   };
   const worldCenter=(mesh:Mesh)=>{
     const p=mesh.getPositionData(true,true);if(!p)throw Error("Missing posed anatomical surface");
@@ -165,6 +135,7 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     for(let i=0;i<p.length;i+=3){v.set(p[i],p[i+1],p[i+2]);Vector3.TransformCoordinatesToRef(v,matrix,w);low.minimizeInPlace(w);high.maximizeInPlace(w);}
     return {center:low.add(high).scale(.5),extent:high.subtract(low).length()};
   };
+  let completed=false;
   try{
     const skin=makeMaterial("skin",Color3.FromInts(asset.skin[0],asset.skin[1],asset.skin[2]).toLinearSpace(),.68);
     skinDetail=RawTexture.CreateRGBATexture(hqSkinDetailNormalMap(),HQ_SKIN_DETAIL_SIZE,HQ_SKIN_DETAIL_SIZE,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);
@@ -174,38 +145,25 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     const dental=makeMaterial("teeth",Color3.FromInts(219,207,187).toLinearSpace(),.42);
     const tongueMaterial=makeMaterial("tongue",Color3.FromInts(137,66,64).toLinearSpace(),.67);
     // Build private modules before editing the source index buffer.
-    const head=meshFor("head",fit,skin,fit.neckBlend,true);
-    const groom=buildHqAnatomicalGroom(asset,fit,expressionPositions);
+    const head=meshFor("head",skin,true);yield "head";
     const hairMaterial=makeMaterial("hair",Color3.White(),.68),browMaterial=makeMaterial("brows",Color3.White(),.83);
-    const hairMesh=groom.hair.positions.length?meshFor("hair",groom.hair,hairMaterial):null;
-    const browMesh=meshFor("brows",groom.brows,browMaterial);
+    const hairMesh=groom.hair?meshFor("hair",hairMaterial):null;yield "hair";
+    const browMesh=meshFor("brows",browMaterial);
     const groomMeshes=hairMesh?[hairMesh,browMesh]:[browMesh];
-    if(groom.jewelry.positions.length){
+    if(groom.jewelry){
       const gold=makeMaterial("portrait-gold",Color3.White(),.39);gold.metallic=.75;
-      groomMeshes.push(meshFor("portrait-earrings",groom.jewelry,gold));
+      groomMeshes.push(meshFor("portrait-earrings",gold));
     }
-    const browManager=new MorphTargetManager(scene);auxiliaryManagers.push(browManager);
-    for(const [name,positions] of [["blink",groom.brows.blink],["smile",groom.brows.smile],["open",groom.brows.open],...extendedTargets.map((e,i)=>[e.name,groom.brows.emotions[i]] as const)] as const){
-      const target=new MorphTarget(name,0,scene),normals:number[]=[];
-      VertexData.ComputeNormals(positions,browMesh.getIndices()!,normals);
-      target.setPositions(Float32Array.from(positions));target.setNormals(Float32Array.from(normals));browManager.addTarget(target);
-    }
-    browMesh.morphTargetManager=browManager;
+    const browManager=morphFor("brows",browMesh);yield "brows";
     const setGroomVisible=(visible:boolean)=>{if(!closed)for(const mesh of groomMeshes)mesh.setEnabled(visible);};
     const detailMaterial=makeMaterial("facial-hair",Color3.White(),.88);
     const detailMeshes:Mesh[]=[],detailManagers:MorphTargetManager[]=[];
-    const detailFor=(name:string,data:typeof groom.lashes)=>{
-      const mesh=meshFor(name,data,detailMaterial),m=new MorphTargetManager(scene);
-      auxiliaryManagers.push(m);detailManagers.push(m);detailMeshes.push(mesh);
-      for(const [label,positions] of [["blink",data.blink],["smile",data.smile],["open",data.open],...extendedTargets.map((e,i)=>[e.name,data.emotions[i]] as const)] as const){
-        const target=new MorphTarget(label,0,scene),normals:number[]=[];
-        VertexData.ComputeNormals(positions,mesh.getIndices()!,normals);
-        target.setPositions(Float32Array.from(positions));target.setNormals(Float32Array.from(normals));m.addTarget(target);
-      }
-      mesh.morphTargetManager=m;return mesh;
+    const detailFor=(name:string)=>{
+      const mesh=meshFor(name,detailMaterial),m=morphFor(name,mesh);
+      detailManagers.push(m);detailMeshes.push(mesh);return mesh;
     };
-    const lashMesh=detailFor("lashes",groom.lashes);
-    const beardMesh=groom.beard.positions.length?detailFor("beard",groom.beard):null;
+    const lashMesh=detailFor("lashes");yield "lashes";
+    const beardMesh=groom.beard.length?detailFor("beard"):null;yield "beard";
     const setDetailsVisible=(visible:boolean)=>{
       if(closed)return;
       for(const mesh of detailMeshes)mesh.setEnabled(visible);
@@ -223,10 +181,10 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
       return max;
     };
     const eyeData=fit.eyes.map((e,i)=>{
-      const data=buildHqAnatomicalEye(e.center,e.radii,asset.iris);
-      const mesh=meshFor("eye-"+i,data,eyeMaterial,undefined,true);
-      return {mesh,rest:data.positions,center:e.center,radii:e.radii,yaw:NaN,pitch:NaN,pupil:data.positions.slice(0,3),error:0};
+      const mesh=meshFor("eye-"+i,eyeMaterial,true),rest=data.eyeRest[i];
+      return {mesh,rest,center:e.center,radii:e.radii,yaw:NaN,pitch:NaN,pupil:rest.slice(0,3),error:0};
     });
+    yield "eyes";
     const eyes=eyeData.map(e=>e.mesh);
     const eyeCenter=new Vector3(...fit.eyes[0].center).add(new Vector3(...fit.eyes[1].center)).scale(.5);
     const labAttentionPoint=(offset:readonly [number,number,number]):[number,number,number]=>{
@@ -275,37 +233,17 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
     const jawManagers:MorphTargetManager[]=[];
     let lowerMesh:Mesh|null=null,lowerRest:number[]=[];
     for(const part of mouth.parts){
-      const mesh=meshFor("oral-"+part.name,part,part.name==="tongue"?tongueMaterial:dental);
-      if(part.name==="upper")continue;
-      if(part.name==="lower"){lowerMesh=mesh;lowerRest=part.positions;}
-      const m=new MorphTargetManager(scene);auxiliaryManagers.push(m);jawManagers.push(m);
-      const t=new MorphTarget("jaw-open",0,scene),normals:number[]=[];
-      VertexData.ComputeNormals(part.open,mesh.getIndices()!,normals);
-      t.setPositions(Float32Array.from(part.open));t.setNormals(Float32Array.from(normals));m.addTarget(t);mesh.morphTargetManager=m;
-    }
-    manager=new MorphTargetManager(scene);
-    const targets=[["blink",fit.blink],["smile",fit.smile],["open",fit.open],...extendedTargets.map(e=>[e.name,e.positions] as const)] as const;
-    for(const [name,positions] of targets){
-      const target=new MorphTarget(name,0,scene),normals:number[]=[];
-      VertexData.ComputeNormals(positions,head.getIndices()!,normals);
-      // Transfer the same bounded neutral-normal correction to each
-      // expression endpoint. Preserve its own geometric normal change.
-      if(neckShading)for(let i=0;i<normals.length;i+=3){
-        const d=[0,1,2].map(k=>neckShading.headNormals[i+k]-rawHeadNormals[i+k]);
-        if(!d.some(v=>Math.abs(v)>1e-9))continue;
-        const n=d.map((v,k)=>normals[i+k]+v),length=Math.hypot(...n);
-        if(length>1e-8)for(let k=0;k<3;k++)normals[i+k]=n[k]/length;
+      const mesh=meshFor("oral-"+part.name,part.name==="tongue"?tongueMaterial:dental);
+      if(part.name!=="upper"){
+        if(part.name==="lower"){lowerMesh=mesh;lowerRest=part.positions;}
+        jawManagers.push(morphFor("oral-"+part.name,mesh));
       }
-      for(const p of fit.seamPairs)for(let k=0;k<3;k++)normals[p.head*3+k]=body.normals[p.body*3+k];
-      target.setPositions(Float32Array.from(positions));target.setNormals(Float32Array.from(normals));manager.addTarget(target);
+      yield "oral-"+part.name;
     }
-    head.morphTargetManager=manager;
-    const bodyData=new VertexData();
-    bodyData.positions=body.positions;bodyData.normals=body.normals;bodyData.indices=body.indices;
-    bodyData.matricesIndices=body.joints;bodyData.matricesWeights=body.weights;
-    bodyData.colors=bodyColors;bodyData.uvs=bodyUvs;
-    privateBody=new Geometry(actor.name+":anatomical-body",scene,bodyData,false,source);
-    source.material=skin;source.useVertexColors=true;
+    manager=morphFor("head",head);
+    const targets=data.morphs.head;yield "head-morphs";
+    privateBody=new Geometry(actor.name+":anatomical-body",scene,vertexFor("body"),false,source);
+    source.material=skin;source.useVertexColors=true;yield "body";
     const hn=head.getVerticesData(VertexBuffer.NormalKind)!;
     let outwardScalpNormal=0,scalpCount=0;
     for(let i=0;i<fit.positions.length;i+=3)if(fit.positions[i+1]>fit.frame.top-.008){outwardScalpNormal+=hn[i+1];scalpCount++;}
@@ -353,10 +291,10 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
       updateGaze([target[0],target[1]+restingGazeYOffset,target[2]]);
       return changed||previousEmotion.name!==emotionState.name||previousEmotion.weight!==emotionState.weight;
     };
-    return {report:{portrait:asset.portrait,headVertices:fit.positions.length/3,headTriangles:fit.indices.length/3,
-      removedTriangles:body.removedTriangles,originalTriangles:oldIndices.length/3,bodyTriangles:body.indices.length/3,eyeMeshes:eyes.length,morphTargets:targets.length,frame:fit.frame,source:asset.source,
+    const result:HqAnatomicalPreview={report:{portrait:asset.portrait,headVertices:fit.positions.length/3,headTriangles:fit.indices.length/3,
+      removedTriangles:bodyReport.removedTriangles,originalTriangles:oldIndices.length/3,bodyTriangles:bodyReport.triangles,eyeMeshes:eyes.length,morphTargets:targets.length,frame:fit.frame,source:asset.source,
       identity:fit.identity,complexion:{skin:asset.skin,seamColorGap,seamUvGap,detailSize:skinDetail.getSize().width,pigmentRange},
-      expressions:expressions.map(e=>e.report),bilateralActions:bilateral.map(e=>e.report),neckShading:neckShading?.report??null,seamVertices:fit.seamPairs.length,bridgeTriangles:fit.bridgeTriangles,neckCut:body.cut,splitTriangles:body.splitTriangles,oralMeshes:mouth.parts.length,jawTravel:mouth.jawTravel,outwardScalpNormal,oralMaskVertices:fit.oralMaskVertices,
+      expressions:expressions.map(e=>e.report),bilateralActions:bilateral.map(e=>e.report),neckShading:neckShading,seamVertices:fit.seamPairs.length,bridgeTriangles:fit.bridgeTriangles,neckCut:bodyReport.cut,splitTriangles:bodyReport.splitTriangles,oralMeshes:mouth.parts.length,jawTravel:mouth.jawTravel,outwardScalpNormal,oralMaskVertices:fit.oralMaskVertices,
       maxBridgeEdge:fit.maxBridgeEdge,maxCollarShift:fit.maxCollarShift,bindHead,bindNeck,fairing:fit.fairing,finishing:fit.finishing,contour:fit.contour,sagittal:fit.sagittal,groom:groom.report},
       setGroomVisible,setDetailsVisible,setExpression,labAttentionPoint,snapshot:()=>{
         const h=worldCenter(head);
@@ -382,15 +320,55 @@ export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAs
           Math.hypot(lower[i]-lowerRest[i],lower[i+1]-lowerRest[i+1],lower[i+2]-lowerRest[i+2]));
         return {modules:modules.filter(m=>m.isEnabled()).length,skinShared:source.material===head.material,
           groomModules:groomMeshes.filter(m=>m.isEnabled()).length,groomSkinBound:groomMeshes.every(m=>m.skeleton===actor.skeleton&&m.numBoneInfluencers===4),
-          browMorphTargets:browManager.numTargets,emotion:{...emotionState},emotionInfluence,customMix,clearance:measureHqFacialClearance(fit,deformed??fit.positions),browMorphDisplacement:detailTravel(browMesh,groom.brows.positions),
+          browMorphTargets:browManager.numTargets,emotion:{...emotionState},emotionInfluence,customMix,clearance:measureHqFacialClearance(fit,deformed??fit.positions),browMorphDisplacement:detailTravel(browMesh,groom.brows),
           detailModules:detailMeshes.filter(m=>m.isEnabled()).length,
           detailSkinBound:detailMeshes.every(m=>m.skeleton===actor.skeleton&&m.numBoneInfluencers===4&&m.morphTargetManager?.numTargets===targets.length),
-          lashMorphDisplacement:detailTravel(lashMesh,groom.lashes.positions),beardMorphDisplacement:detailTravel(beardMesh,groom.beard.positions),beardShadowDelta:beardShadowDelta(),
+          lashMorphDisplacement:detailTravel(lashMesh,groom.lashes),beardMorphDisplacement:detailTravel(beardMesh,groom.beard),beardShadowDelta:beardShadowDelta(),
           influences:targets.map((_,i)=>manager?.getTarget(i).influence??0),
           headDistance:Vector3.Distance(h.center,oldCenter)/extent,
           eyeDistances:eyes.map(e=>Vector3.Distance(worldCenter(e).center,h.center)/h.extent),bodyTriangles:source.getTotalIndices()/3,morphDisplacement,posedSeamGap,jawDisplacement,gaze,attention:attentionReport,
           pupils:eyes.map(e=>Array.from(e.getVerticesData(VertexBuffer.PositionKind)!).slice(0,3)),
           posedPupils:eyes.map(e=>Array.from(e.getPositionData(true,false)!).slice(0,3)),gazeError:eyeData.map(e=>e.error),restingBlinkFloor,restingGazeYOffset};
       },dispose};
-  }catch(error){dispose();throw error;}
+    completed=true;return result;
+  }finally{if(!completed)dispose();}
 }
+export function createHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAsset,oral:HqOralAsset):HqAnatomicalPreview{
+  const builder=buildHqAnatomicalPreview(actor,asset,oral);
+  let step=builder.next();while(!step.done)step=builder.next();
+  if(!step.value)throw Error("Anatomical build did not finish");
+  return step.value;
+}
+
+/** Runtime GPU stages yield to a paint between modules. Only one actor
+ * uploads at a time; cancelling a request cleans up its partial geometry. */
+let uploadTail:Promise<unknown>=Promise.resolve();
+export function createHqRuntimeAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAsset,oral:HqOralAsset,prepared:HqPreparedAnatomical,signal:AbortSignal){
+  const queuedAt=performance.now();
+  const task=uploadTail.catch(()=>{}).then(async()=>{
+    const started=performance.now();let maxStepMs=0,steps=0;
+    const builder=buildHqAnatomicalPreview(actor,asset,oral,prepared);
+    try{
+      for(;;){
+        if(signal.aborted||actor.anchor.isDisposed()||actor.mesh.getScene().isDisposed)throw Error("Anatomical upload cancelled");
+        const before=performance.now(),step=builder.next();
+        maxStepMs=Math.max(maxStepMs,performance.now()-before);
+        if(step.done){
+          if(!step.value)throw Error("Anatomical upload incomplete");
+          return {preview:step.value,queueMs:started-queuedAt,uploadMs:performance.now()-started,maxStepMs,steps};
+        }
+        steps++;
+        // Let the browser render and handle input even during several arrivals.
+        await new Promise<void>(resolve=>{
+          if(document.hidden){setTimeout(resolve,16);return;}
+          let finished=false,frame=0;
+          const finish=()=>{if(finished)return;finished=true;clearTimeout(timer);cancelAnimationFrame(frame);resolve();};
+          const timer=setTimeout(finish,80);
+          frame=requestAnimationFrame(()=>setTimeout(finish,0));
+        });
+      }
+    }finally{builder.return(undefined);}
+  });
+  uploadTail=task.then(()=>{},()=>{});return task;
+}
+

@@ -833,3 +833,30 @@ test("runtime acting never invents speech, uses explicit attention and excludes 
   // Use a real actor position; the presentation target height is approximate.
   assert.deepEqual(hqCombatFaceContext("hero",1.1,[{...frame,actors:frame.actors.map(x=>({...x,phase:"idle" as never}))}],cues).worldTarget,[4,1.2,5]);
 });
+
+
+import {HqPreparedPayloadCache} from "../../src/game/hqHeroPreparedCache.ts";
+test("prepared anatomy cache coalesces pending requests, retains warm entries and evicts by size/LRU",async()=>{
+  const cache=new HqPreparedPayloadCache<number>(2,8,value=>value);
+  let loads=0;
+  let finish!:(value:number)=>void;
+  const cold=cache.get("female-glb:37",()=>{loads++;return new Promise<number>(r=>{finish=r;});});
+  const concurrent=cache.get("female-glb:37",async()=>{loads++;return 4;});
+  assert.equal(cold.status,"miss");assert.equal(concurrent.status,"pending-hit");
+  await Promise.resolve();finish(4);
+  assert.equal(await cold.promise,4);assert.equal(await concurrent.promise,4);assert.equal(loads,1);
+  assert.equal(cache.get("female-glb:37",async()=>0).status,"hit");
+  await cache.get("male-glb:41",async()=>4).promise;
+  // Touch female so the next 4-byte result evicts the male entry.
+  assert.equal(cache.get("female-glb:37",async()=>0).status,"hit");
+  await cache.get("male-glb:29",async()=>4).promise;
+  assert.equal(cache.get("female-glb:37",async()=>0).status,"hit");
+  assert.equal(cache.get("male-glb:41",async()=>4).status,"miss");
+});
+test("failed and oversized prepared payloads do not poison the runtime cache",async()=>{
+  const cache=new HqPreparedPayloadCache<number>(2,8,value=>value);
+  await assert.rejects(cache.get("bad",async()=>{throw Error("worker failed");}).promise);
+  assert.equal(cache.get("bad",async()=>2).status,"miss");
+  await cache.get("huge",async()=>16).promise;
+  assert.equal(cache.get("huge",async()=>16).status,"miss");
+});

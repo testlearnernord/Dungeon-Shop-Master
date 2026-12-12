@@ -22,3 +22,10 @@ Owner reviewed and provisionally accepted all 34 human appearances. This is visu
 5. Owner in-game review, then default activation and removal of the temporary switch in a separate accepted milestone. Do not retire legacy fallback until proven safe. Preserve the indefinite cosmetic equipment freeze.
 
 Lesson: shared topology does not imply shared mutable actor meshes. Preserve canonical identity, build source-dependent garments before head replacement, and keep presentation-only facts out of the game motor.
+
+
+## Owner runtime performance feedback (2026-12-11)
+
+#552 same-site staging passed targeted CI and was owner-tested: functionality broadly works, but loading a hero stalls the Shop on arrival, selected LIVE Dungeon detail (TAB), and combat. Treat load latency/main-thread stalls as the P0 before further face acting or default activation. No measured owner FPS or duration yet.
+
+Performance candidate: separate the identical CPU anatomy/groom/neck/37-target preparation from Babylon actor installation; use a single Web Worker for runtime, with transferable GPU-ready buffers and a page-lifetime LRU of at most eight completed entries / approximately 128 MiB of payload. Coalesce pending requests. Use content-addressed rig URL plus portrait and head joint as cache key. Keep synchronous Lab review on the same preparation path. Batch morph registration with frozen updates, cap runtime shader influencer count at five (the actual non-custom maximum, not the available target count), yield between GPU modules and serialize uploads. Actor-local morph weights, gaze, skinning, geometry and disposal remain independent; do not share mutable scene resources across scenes. Retain the accepted skinned-mesh culling policy pending a dedicated bounds audit. Expose worker, queue, upload, max-step and cache timings in existing diagnostics; measure browser long tasks. No performance guarantee from headless CI; repeated same-portrait loads, cold loads, memory and real-device FPS require review. Worker failure falls back to original HQ appearance. Full roster regression still required before default cutover.

@@ -458,6 +458,10 @@ try{
     // automatically dismissed by Playwright, without changing game storage.
     const stagedPage=await browser.newPage({viewport:{width:1280,height:720}});
     const stagedErrors=[];
+    await stagedPage.addInitScript(()=>{
+      window.__hqLoadLongTasks=[];
+      try{new PerformanceObserver(list=>{for(const entry of list.getEntries())window.__hqLoadLongTasks.push(entry.duration);}).observe({type:"longtask",buffered:true});}catch{}
+    });
     stagedPage.on("pageerror",error=>stagedErrors.push(String(error)));
     stagedPage.on("console",message=>{
       if(message.type()==="warning"||message.type()==="error")
@@ -470,6 +474,10 @@ try{
       await stagedPage.waitForFunction(()=>window.__hqShopPreviewSnapshot?.().some(n=>n.visual?.visible&&!n.visual.legacyVisible&&n.visual.anatomy==="ready"),{},{timeout:120000});
       const staged=await stagedPage.evaluate(()=>window.__hqShopPreviewSnapshot());
       if(staged.some(n=>n.visual?.anatomy==="failed"||n.visual?.visible&&n.visual.legacyVisible)||stagedErrors.length)throw Error("Anatomical staging fallback, duplicate body or page error: "+JSON.stringify({staged,stagedErrors}));
+      const timings=staged.filter(n=>n.visual?.anatomy==="ready").map(n=>n.visual.anatomyPerformance);
+      if(!timings.length||timings.some(t=>!t||!Number.isFinite(t.workerMs)||!Number.isFinite(t.maxStepMs)||t.steps<5))throw Error("Missing staged load timing evidence "+JSON.stringify(timings));
+      const longTasks=await stagedPage.evaluate(()=>window.__hqLoadLongTasks??[]);
+      console.log("HQ runtime load timings",JSON.stringify({timings,longTasks:{count:longTasks.length,maxMs:Math.max(0,...longTasks),totalMs:longTasks.reduce((a,b)=>a+b,0)}}));
       console.log("Verified anatomical runtime shop staging");
     }catch(error){
       const diagnostics=await stagedPage.evaluate(()=>({url:location.href,menuHidden:document.querySelector("#main-menu")?.hidden,owner:document.body.dataset.hqShopPreview,visitors:window.__hqShopPreviewSnapshot?.()})).catch(()=>null);
