@@ -90,13 +90,14 @@ export class HqDungeonDetail{
       // The factory model may be rebuilt after a party changes. Never keep
       // references to disposed legacy geometry, or resurrect an old floor.
       if(entry.target.model.root.isDisposed()||(target&&target.model!==entry.target.model)||entry.request.state.status==="failed"||entry.request.state.status==="unresolved"||entry.request.state.status==="disposed"){
-        if(target&&entry.request.state.status!=="disposed")this.failed.add(key);
+        if(target&&(entry.request.state.status==="failed"||entry.request.state.status==="unresolved"))this.failed.add(key);
         this.release(key);continue;
       }
       if(!target){
         if(!multi||entry.request.state.status!=="ready"){this.release(key);continue;}
-        this.visibility(entry,false);entry.request.hide();
-        if(entry.request.state.status==="ready")entry.request.state.actor.mesh.isPickable=false;
+        if(entry.request.state.status==="ready"&&entry.request.state.actor.anchor.isEnabled()){
+          this.visibility(entry,false);entry.request.hide();entry.request.state.actor.mesh.isPickable=false;
+        }
       }else{
         if(entry.target!==target&&entry.request.state.status==="ready"&&!entry.request.state.actor.anchor.isEnabled())this.reused++;
         entry.target=target;this.paint(entry);
