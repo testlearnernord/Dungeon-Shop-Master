@@ -150,6 +150,11 @@ function* buildHqAnatomicalPreview(actor:HqHeroActor,asset:HqAnatomicalAsset,ora
     const hairMesh=groom.hair?meshFor("hair",hairMaterial):null;yield "hair";
     const browMesh=meshFor("brows",browMaterial);
     const groomMeshes=hairMesh?[hairMesh,browMesh]:[browMesh];
+    if(groom.headwear){
+      const fabric=makeMaterial("portrait-cloth",Color3.White(),.96);
+      groomMeshes.push(meshFor("headwear",fabric));
+      yield "headwear";
+    }
     if(groom.jewelry){
       const gold=makeMaterial("portrait-gold",Color3.White(),.39);gold.metallic=.75;
       groomMeshes.push(meshFor("portrait-earrings",gold));

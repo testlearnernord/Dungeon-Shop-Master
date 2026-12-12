@@ -33,6 +33,7 @@ on:
           - hq-hero-curation
           - hq-hero-library
           - hq-hero-evidence
+          - hq-headwear
           - unit
           - browser
           - full
@@ -91,6 +92,60 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  headwear:
+    if: github.event_name == 'pull_request' || inputs.suite == 'hq-headwear'
+    name: HQ headwear evidence shard ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Determine headwear scope
+        id: scope
+        shell: bash
+        env:
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' && inputs.suite == 'hq-headwear' }}
+        run: |
+          if [ "$MANUAL" = "true" ] || git diff --name-only HEAD^1 HEAD | grep -Eq '^src/game/hqHeroAnatomical(Headwear|Groom)[.]ts$'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.scope.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.scope.outputs.run == 'true'
+        run: npm ci
+      - if: steps.scope.outputs.run == 'true'
+        run: npx playwright install chromium
+      - if: steps.scope.outputs.run == 'true'
+        run: npm run build
+        env:
+          HQ_ANATOMY_BAKE: "off"
+      - if: steps.scope.outputs.run == 'true'
+        name: All covered portraits, four angles
+        timeout-minutes: 12
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: node tools/asset_generation/probe_hq_pages_release.mjs --scope=headwear --shard=${{ matrix.shard }} --evidence=compact
+      - if: always() && steps.scope.outputs.run == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hq-headwear-${{ matrix.shard }}-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/dsm-hq-deployment-*/report.json
+            ${{ runner.temp }}/dsm-hq-deployment-*/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
+
   roster:
     if: github.event_name != 'pull_request' && ((inputs.suite || 'hq-hero-library') == 'hq-hero-library' || inputs.suite == 'hq-hero-evidence' || inputs.suite == 'full')
     name: HQ roster shard ${{ matrix.shard }}
@@ -130,7 +185,7 @@ jobs:
           retention-days: 7
 
   browser:
-    if: github.event_name != 'pull_request' && inputs.suite != 'hq-hero-evidence'
+    if: github.event_name != 'pull_request' && inputs.suite != 'hq-hero-evidence' && inputs.suite != 'hq-headwear'
     timeout-minutes: 60
     name: Regression (${{ (inputs.suite || 'hq-hero-library') }}, ${{ github.event_name == 'pull_request' && 'automatic' || 'manual' }})
     runs-on: ubuntu-24.04
