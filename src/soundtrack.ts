@@ -40,7 +40,7 @@ export class SceneSoundtrack {
   private volume:number;
   private arenaMixActive=false;
   private galvikMix=false;
-  private galvikAudio:{context:AudioContext;filter:BiquadFilterNode;gain:GainNode}|null=null;
+  private galvikAudio:{context:AudioContext;filter:BiquadFilterNode;gain:GainNode;routed:Set<HTMLAudioElement>}|null=null;
   private resting=false;
   private arenaVolume=.16;
   private started=false;
@@ -124,7 +124,7 @@ export class SceneSoundtrack {
     for(const audio of this.allTracks())audio.muted=active;
   }
   get soundVolume():number{return this.arenaMixActive?this.arenaVolume:this.volume;}
-  private get mixVolume():number{return this.soundVolume*(this.galvikMix&&!this.galvikAudio?0.36:1);}
+  private get mixVolume():number{return this.soundVolume*(this.galvikMix&&!this.galvikAudio?.routed.has(this.audioFor(this.scene))?0.36:1);}
   /** The track continues at its original playhead. A low-pass and attenuation
    * are presentation only, never persisted as a user volume setting. */
   setGalvikMix(active:boolean):void{
@@ -136,8 +136,11 @@ export class SceneSoundtrack {
         filter.type="lowpass";filter.frequency.value=Math.min(20000,context.sampleRate/2);
         filter.Q.value=.25;gain.gain.value=1;
         filter.connect(gain);gain.connect(context.destination);
-        this.galvikAudio={context,filter,gain};
-        for(const audio of this.allTracks())context.createMediaElementSource(audio).connect(filter);
+        const routed=new Set<HTMLAudioElement>();this.galvikAudio={context,filter,gain,routed};
+        for(const audio of this.allTracks()){
+          try{context.createMediaElementSource(audio).connect(filter);routed.add(audio);}
+          catch(error){console.warn("Galvik track filter unavailable",error);}
+        }
         void context.resume().catch(()=>{});
       }catch(error){console.warn("Galvik music filter unavailable",error);}
     }

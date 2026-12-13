@@ -490,7 +490,8 @@ export class DungeonViewer {
     return this.active&&!this.liveArena.isActive?this.liveFloor:null;
   }
   /** Presentation-only wide establishing shot, leaving the central board clear of the HUD. */
-  fitGalvikMap():void{
+  fitGalvikMap(preserveFocus=false):void{
+    if(preserveFocus&&this.followActor!==null)return;
     const from=this.mapPose();
     if(this.galvikFloor===null||!this.layout||!from)return;
     this.followActor=null;

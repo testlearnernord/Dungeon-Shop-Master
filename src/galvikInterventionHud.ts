@@ -110,7 +110,7 @@ export function setupGalvikInterventionHud(
     const floor=viewer.galvikFloor;
     if(!active||floor===null){previousState=null;previousFloor=null;return;}
     const state=store.state;
-    if(previousFloor!==floor)viewer.fitGalvikMap();
+    if(previousFloor!==floor)viewer.fitGalvikMap(true);
     if(previousState===state&&previousFloor===floor)return;
     previousState=state;previousFloor=floor;
     const view=selectLiveFloorSpectatorFrame(state,floor);
