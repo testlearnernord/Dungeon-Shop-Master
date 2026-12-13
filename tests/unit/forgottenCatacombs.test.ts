@@ -163,3 +163,29 @@ test("Three individual monster dossiers read committed XP and HP, respawn has fr
   const fresh=projectMonsterCards(layout,{...frame,monsters:[{...m,siteCycle:m.siteCycle+1}]})[0];
   assert.notEqual(fresh.key,cards[0].key);assert.equal(fresh.level,1);
 });
+
+test("Graveyard retrieves any registered corpse from a lower floor, not only the tutorial",()=>{
+ let state=createGameState(seed);
+ const hero={...state.adventurers[0],status:"dead" as const,health:0,floor:3 as const};
+ const lower=generateExpeditionLayout(seed,3),body={heroId:hero.id,floor:3 as const,...lower.entrance,day:1};
+ state={...state,adventurers:state.adventurers.map(h=>h.id===hero.id?hero:h),fallenHeroes:[body]};
+ let moving=startCorpseRecovery(state,hero.id).state;
+ assert(moving.corpseRecovery);
+ const floors=new Set<number>();
+ for(let n=1;n<15000&&moving.corpseRecovery?.phase!=="delivered";n++){
+  moving={...moving,worldClock:{...moving.worldClock,tick:n}};
+  if(n%50===0)moving=advanceRecoveryDungeon(moving);
+  moving=advanceRecoveryShop(moving);
+  if(moving.corpseRecovery?.phase==="carry")floors.add(moving.corpseRecovery.floor);
+ }
+ assert.equal(moving.corpseRecovery?.phase,"delivered");
+ assert.deepEqual([...floors],[3,2,1]);
+ assert.equal(moving.graveyard?.[0].heroId,hero.id);
+ assert.equal(moving.fallenHeroes.length,0);assert.equal(corpseRecoveryProblem(moving),null);
+ assert.equal(galvikManaCapacity(moving),100);
+ assert.equal(startCorpseRecovery(moving,hero.id).state,moving);
+ const second={...moving.adventurers[1],status:"dead" as const,health:0,floor:1 as const};
+ const more={...moving,adventurers:moving.adventurers.map(h=>h.id===second.id?second:h),fallenHeroes:[{heroId:second.id,floor:1 as const,...layout.entrance,day:1}]};
+ const again=startCorpseRecovery(more,second.id).state;
+ assert.equal(again.corpseRecovery?.heroId,second.id);assert.equal(again.graveyard?.length,1);
+});

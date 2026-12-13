@@ -7,9 +7,9 @@ import {livePartyBossCheckpointProblem,partyBossReplayProblem}
 import {isValidCellarRoom,cellarChestProblem,cellarTableProblem,cellarForgeProblem,cellarPondProblem,
   type CellarChestPlacement,type CellarTablePlacement,type CellarForgePlacement,type CellarPondPlacement} from "./cellarRoom.ts";
 import {dungeonBuybackPrice,usedGearPrice} from "./dungeonBuyback.ts";
-import {surveyorPlanSource,SURVEYOR_PLAN_PRICE} from "./dungeonDiscovery.ts";
+import {SURVEYOR_PLAN_PRICE} from "./dungeonDiscovery.ts";
 import {MONSTER_XP_PER_KILL} from "./monsterProgression.ts";
-import {UNIQUE_RELICS} from "./uniqueRelics.ts";
+import {UNIQUE_RELICS,relicSource,relicExpansionTier} from "./uniqueRelics.ts";
 import {corpseRecoveryProblem} from "./corpseRecovery.ts";
 import { ECONOMY, ITEMS,createEmptyShelfSlots,SHELF_GOODS,reservedBagUnits } from "./economy.ts";
 import {WEAPON_NAMES,ARMOR_NAMES} from "./gearCatalog.ts";
@@ -1041,7 +1041,7 @@ function validateState(value: unknown): asserts value is GameState {
     "seed", "rngState", "populationConfig", "nextAdventurerId",
     "dungeonWorlds", "shopLayout", "shopCarts", "shopDebts",
     "shopRoom","bedroomFurniture","rosterBoard","wallClock",
-    "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","buybackChestOpen","surveyorPlan","fallenHeroes",
+    "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","buybackChestOpen","fallenHeroes",
   ], ["wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics","caveTrollXp","corpseRecovery","graveyard"]);
   if(state.caveTrollXp!==undefined){const xp=integer(state.caveTrollXp,"payload.caveTrollXp",0,100000000);if(xp%MONSTER_XP_PER_KILL)fail("payload.caveTrollXp","must be whole kill awards");}
   const room=state.shopRoom;
@@ -1854,47 +1854,27 @@ function validateState(value: unknown): asserts value is GameState {
     }
   });
   {
-    const path="payload.surveyorPlan";
-    const receipts=(state.events as GameState["events"]).filter(e=>e.type==="discovery-buyback");
-    if(state.surveyorPlan===null){
-      if(receipts.length||room.expansionTier>=2)fail(path,"requires a purchased discovery");
-    }else{
-      const plan=object(state.surveyorPlan,path,["status","heroId","floor","siteId","cycle","foundDay"]);
-      choice(plan.status,["carried","purchased"],path+".status");
-      const source=surveyorPlanSource(campaignSeed);
-      if(plan.floor!==source.floor||plan.siteId!==source.siteId)fail(path,"must match the canonical discovery source");
-      const heroId=text(plan.heroId,path+".heroId");
-      if(!heroIds.has(heroId))fail(path+".heroId","must link to a real hero");
-      const cycle=integer(plan.cycle,path+".cycle",0,MAX_WORLD_DAY);
-      const foundDay=integer(plan.foundDay,path+".foundDay",1,day);
-      const world=(state.dungeonWorlds as GameState["dungeonWorlds"]).find(w=>w.floor===source.floor)?.world;
-      const site=world?.siteCycles?.find(s=>s.id===source.siteId);
-      if(!site||site.cycle<cycle||site.cycle===cycle&&
-        (site.resolvedDay===null||site.resolvedDay!==foundDay||!world?.resolvedFeatureIds.includes(source.siteId)))
-        fail(path,"requires a genuinely resolved source generation");
-      if(plan.status==="purchased"){
-        if(receipts.length!==1||receipts[0].adventurerId!==heroId||receipts[0].day<foundDay)
-          fail(path,"must match exactly one paid discovery receipt");
-      }else if(receipts.length||room.expansionTier>=2)fail(path,"unpaid discovery cannot unlock expansion");
-    }
-  }
-  {
     const seen=new Set<string|number>();const receipts=(state.events as GameState["events"]).filter(e=>e.type==="relic-buyback");
     for(const [i,raw] of array(state.uniqueRelics??[],"payload.uniqueRelics").entries()){
-      const path="payload.uniqueRelics["+i+"]";const relic=object(raw,path,["id","status","heroId","foundDay"],["foundTick"]);
+      const path="payload.uniqueRelics["+i+"]";const relic=object(raw,path,["id","status","heroId","foundDay"],["foundTick","cycle"]);
       const id=text(relic.id,path+".id");unique(id,seen,path);
       const def=UNIQUE_RELICS.find(r=>r.id===id);if(!def)fail(path,"unknown relic");
       choice(relic.status,["carried","purchased","recovered"],path+".status");
       if(relic.foundTick!==undefined)integer(relic.foundTick,path+".foundTick",0,clockTick);
       const heroId=text(relic.heroId,path+".heroId");if(!heroIds.has(heroId))fail(path,"unknown owner");
       const foundDay=integer(relic.foundDay,path+".foundDay",1,day);
-      const world=(state.dungeonWorlds as GameState["dungeonWorlds"]).find(w=>w.floor===def.floor)?.world;
-      if(!world?.resolvedFeatureIds.includes(def.siteId)||!world.siteCycles?.some(s=>s.id===def.siteId&&s.cycle===0&&s.resolvedDay===foundDay))fail(path,"requires resolved unique source");
+      const source=relicSource(def,campaignSeed),cycle=integer(relic.cycle??0,path+".cycle",0,MAX_WORLD_DAY);
+      const world=(state.dungeonWorlds as GameState["dungeonWorlds"]).find(w=>w.floor===source.floor)?.world;
+      const site=world?.siteCycles?.find(s=>s.id===source.siteId);
+      if(!site||site.cycle<cycle||site.cycle===cycle&&(site.resolvedDay!==foundDay||!world?.resolvedFeatureIds.includes(source.siteId))||
+        def.sourcePolicy==="sealed-site"&&(cycle!==0||site.cycle!==0))fail(path,"requires genuinely resolved relic source generation");
       const paid=receipts.filter(e=>e.relicId===id);
       if(relic.status==="purchased"?(paid.length!==1||paid[0].adventurerId!==heroId||paid[0].day<foundDay):paid.length!==0)fail(path,"invalid relic receipt/ownership");
     }
     if(receipts.some(e=>!seen.has(e.relicId!)))fail("payload.uniqueRelics","unowned receipt");
-    for(const def of UNIQUE_RELICS){const world=(state.dungeonWorlds as GameState["dungeonWorlds"]).find(w=>w.floor===def.floor)?.world;if(world?.resolvedFeatureIds.includes(def.siteId)&&!seen.has(def.id))fail("payload.uniqueRelics","resolved relic without owner");}
+    for(const def of UNIQUE_RELICS){if(def.sourcePolicy!=="sealed-site")continue;const world=(state.dungeonWorlds as GameState["dungeonWorlds"]).find(w=>w.floor===def.floor)?.world;if(world?.resolvedFeatureIds.includes(def.siteId)&&!seen.has(def.id))fail("payload.uniqueRelics","resolved relic without owner");}
+    if(room.expansionTier>=2&&relicExpansionTier(state as unknown as GameState)<room.expansionTier)fail("payload.uniqueRelics","requires an acquired expansion relic");
+    if((state.events as GameState["events"]).some(e=>e.type==="discovery-buyback"))fail("payload.uniqueRelics","legacy discovery receipt is not a canonical relic transaction");
   }
   {const problem=corpseRecoveryProblem(state as unknown as GameState);if(problem)fail("payload.corpseRecovery",problem);}
   // Only complete, real recordings may be protected beyond the lookback.

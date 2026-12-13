@@ -80,7 +80,7 @@ export function advanceRecoveryShop(state:GameState):GameState{
  }
  return {...next,corpseRecovery:{...r,phase:"delivered"},
   graveyard:[...(state.graveyard??[]),{heroId:r.heroId,floor:r.sourceFloor,deliveredTick:tick}],
-  uniqueRelics:(state.uniqueRelics??[]).map(v=>v.heroId===r.heroId&&v.status==="carried"&&relicDefinition(v.id)?.acquisition==="graveyard"?{...v,status:"recovered" as const}:v)};
+  uniqueRelics:(state.uniqueRelics??[]).map(v=>v.heroId===r.heroId&&v.status==="carried"&&relicDefinition(v.id)?.acquisition!=="buyback"?{...v,status:"recovered" as const}:v)};
 }
 /** Same scheduled floor movement as heroes. One adjacent tile per map tick.
  * Tettel is peaceful, invulnerable and never joins an encounter. */
@@ -116,7 +116,7 @@ export function corpseRecoveryProblem(state:GameState):string|null{
   const def=relicDefinition(relic.id);if(!def)continue;
   const hero=state.adventurers.find(h=>h.id===relic.heroId);
   if(def.onPickup==="fatal-lightning"&&(!hero||hero.status!=="dead"||hero.health!==0||hero.floor!==def.floor))return "Fatal relic requires its dead collector";
-  if(relic.status==="recovered"&&(def.acquisition!=="graveyard"||!seen.has(relic.heroId)))return "Recovered relic requires Graveyard delivery";
+  if(relic.status==="recovered"&&(def.acquisition==="buyback"||!seen.has(relic.heroId)))return "Recovered relic requires Graveyard delivery";
   if(def.acquisition==="graveyard"&&relic.status==="purchased")return "Relic requires recovery rather than purchase";
   if(relic.status==="carried"&&hero?.status==="dead"&&!state.fallenHeroes.some(b=>b.heroId===hero.id)&&r?.heroId!==hero.id&&!seen.has(hero.id))return "Dead relic owner lacks remains";
  }

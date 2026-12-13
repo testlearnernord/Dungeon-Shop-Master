@@ -42,12 +42,12 @@ function unlockedCampaign(seed=7351):GameState{
   assert(plan);
   // Arrange the returning seller at the shop for this commerce/furniture
   // fixture; the dedicated discovery tests cover the source ownership.
-  const atShop:GameState={...state,surveyorPlan:plan,
+  const atShop:GameState={...state,uniqueRelics:[{id:"surveyor-plan",status:plan.status,heroId:plan.heroId,foundDay:plan.foundDay,cycle:plan.cycle}],
     dungeonWorlds:[{floor:source.floor,world:{...result.world,heroes:[]}}],
     adventurers:state.adventurers.map(h=>h.id===plan.heroId?
       {...h,status:"at-shop",floor:"shop",inventory:{...h.inventory,finds:{}}}:h)};
   const purchased=buybackAtChest(atShop,plan.heroId,BUYBACK_DOCK);
-  assert.equal(purchased.surveyorPlan?.status,"purchased");
+  assert.equal(purchased.uniqueRelics?.find(r=>r.id==="surveyor-plan")?.status,"purchased");
   const store=new GameStore(purchased);
   for(const tier of [1,2,3])assert.equal(store.unlockShopExpansion(tier),"Shop expansion unlocked.");
   assert.deepEqual(parseSave(JSON.stringify(createSave(store.state))),store.state);

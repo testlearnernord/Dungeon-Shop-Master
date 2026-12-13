@@ -3,7 +3,6 @@ import {currentShopVisitEvents} from "./npcVisitors.ts";
 import type {GameState,WorldEvent} from "./gameState.ts";
 import {MATERIAL_ITEMS,ITEMS,ECONOMY,type MaterialItemId,type ItemId} from "./economy.ts";
 import {availableRelicOffers,UNIQUE_RELICS} from "./uniqueRelics.ts";
-import {canBuySurveyorPlan,surveyorPlanReceipt,SURVEYOR_PLAN_PRICE} from "./dungeonDiscovery.ts";
 
 export interface ChestMaterial {
   readonly heroId:string;
@@ -34,7 +33,7 @@ export function wantsChestBuyback(state:GameState,heroId:string):boolean{
     e.type==="hero-buyback"||e.type==="discovery-buyback"||e.type==="relic-buyback"||e.type==="sale"||e.type==="shop-credit"||e.type==="shop-walkout"))return false;
   const hero=state.adventurers.find(h=>h.id===heroId);
   if(!hero)return false;
-  return canBuySurveyorPlan(state,heroId)||availableRelicOffers(state,heroId).length>0||availableChestMaterials(state,heroId).some(o=>
+  return availableRelicOffers(state,heroId).length>0||availableChestMaterials(state,heroId).some(o=>
     o.price<=state.shopEconomy.balance&&hero.gold<=Number.MAX_SAFE_INTEGER-o.price&&
     state.shopEconomy.materialStorage[o.itemId]<Number.MAX_SAFE_INTEGER);
 }
@@ -51,14 +50,8 @@ export function buybackAtChest(state:GameState,heroId:string,position:{x:number;
   const reserve={...state.shopEconomy.materialStorage};
   let balance=state.shopEconomy.balance,gold=hero.gold;
   const receipts:WorldEvent[]=[];
-  let surveyorPlan=state.surveyorPlan;
   let uniqueRelics=state.uniqueRelics??[];
-  // Buy the unique discovery first; the remaining balance funds ordinary materials.
-  if(surveyorPlan&&canBuySurveyorPlan(state,heroId)){
-    balance-=SURVEYOR_PLAN_PRICE;gold+=SURVEYOR_PLAN_PRICE;
-    surveyorPlan={...surveyorPlan,status:"purchased"};
-    receipts.push(surveyorPlanReceipt(hero,state.day));
-  }
+  // Buy unique relics first; the remaining balance funds ordinary materials.
   for(const offer of availableRelicOffers(state,heroId)){
     const def=UNIQUE_RELICS.find(r=>r.id===offer.id)!;
     if(balance<def.price||gold>Number.MAX_SAFE_INTEGER-def.price)continue;
@@ -86,7 +79,7 @@ export function buybackAtChest(state:GameState,heroId:string,position:{x:number;
   if(!receipts.length)return state;
   return {...state,adventurers:state.adventurers.map(h=>h.id===heroId?
     {...h,gold,inventory:{...h.inventory,finds}}:h),
-    surveyorPlan,uniqueRelics,
+    uniqueRelics,
     shopEconomy:{...state.shopEconomy,balance,materialStorage:reserve},
     events:[...state.events,...receipts]};
 }

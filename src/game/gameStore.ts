@@ -1,3 +1,4 @@
+import {relicExpansionTier} from "./uniqueRelics.ts";
 import { excavateShopRoomCell, isValidShopRoomGeometry, type RoomCell } from "./shopRoomGeometry.ts";
 import {isValidCellarRoom} from "./cellarRoom.ts";
 import {isCellarPondUncovered,pondExcavationRemaining} from "./cellarPond.ts";
@@ -292,7 +293,7 @@ export class GameStore {
     const room=this.current.shopRoom;
     if(!Number.isSafeInteger(tier)||tier!==room.expansionTier+1||tier>3)
       return "Invalid expansion tier.";
-    if(tier>=2&&this.current.surveyorPlan?.status!=="purchased")
+    if(tier>=2&&relicExpansionTier(this.current)<tier)
       return "Recover and purchase the Surveyor's Plan before expanding further.";
     const next={...room,expansionTier:tier};
     if(!isValidShopRoomGeometry(next))return "Invalid room geometry.";
