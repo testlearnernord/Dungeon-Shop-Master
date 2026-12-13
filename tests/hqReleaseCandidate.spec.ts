@@ -153,46 +153,44 @@ test("RC: genuine saved LIVE encounter uses HQ anatomy; arena handoff does not a
   const heroId=await page.evaluate(async()=>{
     const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
     const {GameStore}=await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
-    const {DUNGEON_STEP_INTERVAL_TICKS}=await import("/Dungeon-Shop-Master/src/game/liveDungeonRuntime.ts");
-    const {generateExpeditionLayout,dungeonNeighbors}=
-      await import("/Dungeon-Shop-Master/src/game/dungeonLayout.ts");
-    const {emptySpatialDungeonWorld}=await import("/Dungeon-Shop-Master/src/game/spatialDungeonExploration.ts");
-    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
-    const initial=createGameState(7351);
-    const map=generateExpeditionLayout(7351,1);
-    const monster=map.features.find(f=>f.kind==="monster"&&
-      dungeonNeighbors(map,f).length>0);
-    if(!monster)throw Error("Missing seeded dungeon monster");
-    const approach=dungeonNeighbors(map,monster)[0];
-    const monsterIndex=monster.z*map.width+monster.x;
-    const visited=map.tiles.flatMap((tile,index)=>
-      tile!=="wall"&&index!==monsterIndex?[index]:[]);
-    const hero=initial.adventurers.find(h=>h.status==="exploring"&&h.floor===1);
-    if(!hero)throw Error("Missing real explorer");
-    // Match the genuine active-fight unit fixture: a prepared explorer
-    // and only the selected site still active, so resource priorities do
-    // not redirect this presentation test toward an unrelated chest.
-    const {heroProgression}=await import("/Dungeon-Shop-Master/src/game/heroProgression.ts");
-    const armed={...hero,role:"tank" as const,equipment:{weapon:"Iron Sword",armor:"Leather Vest"},
-      traits:["brave","quiet","stubborn"] as const};
-    const ready={...armed,health:heroProgression(armed).maxHealth};
-    const store=new GameStore({...initial,
-      adventurers:initial.adventurers.map(h=>h.id===hero.id?ready:
-        {...h,status:"at-shop" as const,floor:"shop" as const,shopStayDays:0}),
-      dungeonWorlds:[{floor:1 as const,world:{
-        ...emptySpatialDungeonWorld(),
-        resolvedFeatureIds:map.features.filter(f=>f.id!==monster.id).map(f=>f.id),
-        heroes:[{heroId:hero.id,...approach,visited}],
-      }}],
-    });
+    const {DUNGEON_STEP_INTERVAL_TICKS,LIVE_COMBAT_INTERVAL_TICKS}=await import("/Dungeon-Shop-Master/src/game/liveDungeonRuntime.ts");
+    const {CampaignStorage,createSave,parseSave}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    // Match the natural scheduler crossing-fight contract in
+    // tests/unit/liveDungeonWorld.test.ts. No assumption that the first
+    // adjacent Ghoul is attacked after a single map step.
+    const store=new GameStore(createGameState(7351));
     store.enableLiveDungeon();
-    // One spatial step reaches the known monster; the 10-tick event records
-    // an authentic combat frame without accidentally finishing the duel.
-    store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS+10);
-    if(!store.state.liveDungeon.combats.some(f=>f.heroIds.includes(hero.id)))
-      throw Error("Expected authentic running fight");
-    await new CampaignStorage().saveGame(store.state);
-    return hero.id;
+    let elapsed=0;
+    const crossing=()=>store.state.liveDungeon.combats.find(c=>c.startedTick<store.state.liveDungeon.lastStepTick);
+    while(elapsed<10000&&!crossing()){
+      store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+      elapsed+=DUNGEON_STEP_INTERVAL_TICKS;
+    }
+    const fight=crossing();
+    if(!fight)throw Error("No authentic crossing fight within 10000 ticks");
+    // Rewind is unnecessary: choose a naturally sampled supported presentation
+    // phase, not a forged actor or altered combat result. The subsequent
+    // paused arena assertions still require actual visible HQ anatomy.
+    const {hqCombatCue}=await import("/Dungeon-Shop-Master/src/game/hqCombatCue.ts");
+    let selected:string|undefined;
+    for(let i=0;i<60&&!selected;i++){
+      const current=store.state.liveDungeon.combats.find(c=>c.id===fight.id);
+      if(!current)break;
+      const frame=current.frames.at(-1);
+      if(frame){
+        selected=current.heroIds.find(id=>{
+          const spec=current.encounter.options.actors.find(a=>a.id===id);
+          const actor=frame.actors.find(a=>a.id===id);
+          return !!spec?.equipment&&!!actor&&actor.hp>0&&hqCombatCue(spec,actor,frame.t,0,current.frames,current.state.cues).status==="hq";
+        });
+      }
+      if(!selected)store.advanceWorldTime(LIVE_COMBAT_INTERVAL_TICKS);
+    }
+    if(!selected)throw Error("Authentic crossing fight lacks a supported visible hero pose");
+    // Validate the genuine checkpoint through the actual save codec.
+    const restored=parseSave(JSON.stringify(createSave(store.state)));
+    await new CampaignStorage().saveGame(restored);
+    return selected;
   });
 
   await page.reload();await expect(page.locator("#day")).toHaveText("Day 1",{timeout:60000});

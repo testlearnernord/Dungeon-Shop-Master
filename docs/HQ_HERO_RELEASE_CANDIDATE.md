@@ -24,3 +24,8 @@ Baseline: `2fc5bb603607aa1ddecaf21bcc8837c19c9e13bd` (#562), exact-head CI [4915
 - Completion requires all six roster jobs' actual identity logs (34 unique active IDs) and actual LIVE surface evidence, not merely a workflow name. No default activation, no deletion of legacy code, no equipment art thaw until remaining surfaces, failure/recovery behavior, representative full motion and real-device owner acceptance are resolved.
 - Known intentional limitations: unknown melee/historical unsupported staff strike fallback, chest candidate Lab-only, provisional foot contacts/finger alignment and headwear visual acceptance; no invented gameplay.
 - This candidate adds a test harness and audit; no simulation, save format, art, or default-mode changes. Results pending exact-head execution.
+
+
+### First RC run (head f7667a9, 49154345205)
+
+All six actual roster jobs completed successfully: 34 unique active portraits (6+6+6+6+6+4). The real LIVE floor test passed with three ready anatomical actors, no duplicate legacy meshes, floor 2 transition and return, full viewer teardown, unchanged campaign. Worker-path virtual CI sample: initial three-model readiness 57.016 s, return 9.572 s; 24 frame intervals p50 166.7 ms, p95 183.4 ms, max 283.4 ms. This is slow software-rendered CI telemetry, not a player GPU benchmark. Arena fixture failed before opening arena (expected a fight after one spatial step). Replace the stale first-step assumption with the existing natural crossing-fight scheduler contract (seed 7351, bounded 10000 ticks), select an actual supported sampled phase, validate checkpoint through save codec and retain all real arena assertions. No rendering/gameplay change. Exact-head rerun remains required; no cutover or art approval.
