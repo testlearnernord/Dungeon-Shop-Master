@@ -103,7 +103,8 @@ try{
       await page.waitForFunction(()=>["ready","failed"].includes(document.querySelector("#hq-appearance-lab")?.getAttribute("data-anatomical-state")),{},{timeout:90000});
       const raw=await lab.locator("#anatomical-report").textContent();
       if(await lab.getAttribute("data-anatomical-state")!=="ready")throw Error("Headwear anatomy failed "+portrait+": "+raw);
-      const report=JSON.parse(raw),shape=report.groom?.headwearShape;
+      const report=JSON.parse(raw),shape=report.groom?.headwearShape,hair=report.groom?.coveredHair;
+      if(!hair||hair.retainedContactTriangles!==0||hair.retainedTriangles<=0||hair.retainedTriangles>=hair.inputTriangles||hair.removedZoneTriangles<=0||hair.retainedVertices!==report.groom.hairVertices)throw Error("Covered hair clearance failed "+portrait+" "+JSON.stringify(hair));
       if(report.portrait!==portrait||report.morphTargets!==37||!shape||shape.kind!==kind||shape.vertices!==report.groom.headwearVertices||shape.rimThickness<=0)throw Error("Headwear inventory failed "+raw);
       const snapshot=()=>JSON.parse(labSnapshot);
       let labSnapshot=await lab.getAttribute("data-anatomical-snapshot");
@@ -119,9 +120,9 @@ try{
       if(snapshot().groomModules!==0)throw Error("Headwear hide failed "+portrait);
       await toggle.check();labSnapshot=await lab.getAttribute("data-anatomical-snapshot");
       if(snapshot().groomModules!==initial.groomModules)throw Error("Headwear restoration failed "+portrait);
-      reports.push({portrait,body,shape,views,artApproved:false});
+      reports.push({portrait,body,shape,hair,views,artApproved:false});
       writeFileSync(join(faceEvidence,"report.json"),JSON.stringify({scope,shard,reports},null,2));
-      console.log("Headwear technical evidence",JSON.stringify({portrait,shape,views}));
+      console.log("Headwear technical evidence",JSON.stringify({portrait,shape,hair,views}));
     }
     if(reports.length!==chosen.length||errors.length)throw Error("Incomplete headwear browser evidence "+errors.join("; "));
   }else{
@@ -308,7 +309,7 @@ try{
         throw Error("H042 portrait-specific groom geometry failed "+JSON.stringify(groom));
     }
     if(!groom||groom.style!==(batch?batch.style:portrait===26?"auburn-side-wave":portrait===37?"asymmetric-dark-sidecut":portrait===41?"long-golden-waves":"short-dark-curls")||
-      (portrait===52?(groom.hairLocks!==0||groom.hairVertices!==0):(groom.hairLocks<(portrait===37?70:portrait===29?100:40)||groom.hairVertices<2000))||groom.hairVertices>22000||
+      (portrait===52?(groom.hairLocks!==0||groom.hairVertices!==0):batch?.cover?(!groom.coveredHair||groom.coveredHair.retainedContactTriangles!==0||groom.coveredHair.retainedTriangles<=0||groom.coveredHair.removedZoneTriangles<=0||groom.coveredHair.retainedVertices!==groom.hairVertices):(groom.hairLocks<(portrait===37?70:portrait===29?100:40)||groom.hairVertices<2000))||groom.hairVertices>22000||
       groom.hairTriangles>40000||groom.scalpHits<groom.scalpSamples*.8||
       groom.browStrands<60||groom.browAnchors!==groom.browVertices||groom.browVertices>1500)
       throw Error("Invalid anatomical groom inventory "+JSON.stringify(groom));

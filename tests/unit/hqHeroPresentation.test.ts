@@ -457,7 +457,7 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
       const signature=JSON.stringify(shape.positions);assert(!signatures.has(signature));signatures.add(signature);
       for(const pair of sagittal.seamPairs)for(const m of [shape.positions,shape.blink,shape.smile,shape.open])
         assert.deepEqual(m.slice(pair.head*3,pair.head*3+3),sagittal.positions.slice(pair.head*3,pair.head*3+3));
-      const g=checkExpressions(candidate,shape).report;
+      const geometry=checkExpressions(candidate,shape),g=geometry.report;
       assert.equal(g.style,profile.style);
       const braids=profile.style==="warrior-braids"?2:("family" in profile&&profile.family==="braid"?("side" in profile?1:2):0);
       assert.equal(g.braidCount,braids);assert.equal(g.braidBandCount,braids*2);
@@ -468,7 +468,13 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
         assert(g.headwearShape.vertices>=500&&g.headwearShape.vertices<=4500);
         assert(g.headwearShape.openingWidth>1&&g.headwearShape.openingHeight>.8&&g.headwearShape.rimThickness>.02);
         if(profile.cover==="hood")assert(g.headwearShape.rearOverhang>=.30&&g.headwearShape.topClearance>=.10);
-      }else assert.equal(g.headwearShape,null);
+        const h=g.coveredHair;assert(h&&geometry.headwear);
+        assert(h.retainedTriangles>0&&h.retainedVertices===g.hairVertices&&h.retainedTriangles===g.hairTriangles);
+        assert(h.removedZoneTriangles>0&&h.retainedTriangles<h.inputTriangles&&h.retainedContactTriangles===0);
+        assert.equal(h.inputTriangles,h.retainedTriangles+h.removedZoneTriangles+h.removedContactTriangles+h.removedFragments);
+        assert.equal(h.fringeTriangles+h.sideTriangles,h.retainedTriangles);
+        assert.equal(countHqHairClothContacts(geometry.hair,geometry.headwear,h.clearance),0);
+      }else {assert.equal(g.headwearShape,null);assert.equal(g.coveredHair,null);}
       assert.equal(g.tiedBundle,index===49||index===57);
       assert.equal(g.portraitGroom.earringCount,profile.hoops?2:0);
       assert.equal(g.hairVertices===0,index===52);
@@ -977,4 +983,28 @@ test("all active covered portrait references have independent authored fabric pr
   assert.deepEqual(Object.keys(HQ_HEADWEAR_PROFILES).map(Number),expected);
   assert.deepEqual(Object.values(HQ_HEADWEAR_PROFILES).reduce((a,p)=>{a[p.kind]++;return a;},{hood:0,wrap:0,hat:0}),{hood:6,wrap:3,hat:1});
   assert.equal(new Set(Object.values(HQ_HEADWEAR_PROFILES).map(p=>p.signature)).size,10);
+});
+
+
+import {HQ_COVERED_HAIR,hqHairClothContact,hqCoveredHairZone,countHqHairClothContacts} from "../../src/game/hqHeroAnatomicalHairOcclusion.ts";
+test("covered hair profiles match all active headwear identities, not uncovered art",()=>{
+  assert.deepEqual(Object.keys(HQ_COVERED_HAIR),Object.keys(HQ_HEADWEAR_PROFILES));
+  const frame={eyeY:7,top:8.1,bottom:5.7,center:[0,7.3,.5] as const,radii:[.72,.8,.95] as const,hiZ:1.45};
+  for(const id of Object.keys(HQ_COVERED_HAIR).map(Number)){
+    assert.equal(hqCoveredHairZone(id,[0,8.0,.5],frame),null);
+    assert.equal(hqCoveredHairZone(id,[0,7.15,1.4],frame),id===80?"side":"fringe");
+  }
+  assert.equal(hqCoveredHairZone(68,[.7,6.6,.6],frame),"side");
+  assert.equal(hqCoveredHairZone(59,[.7,6.6,.6],frame),null);
+  assert.equal(hqCoveredHairZone(80,[.6,6.6,-.3],frame),"side");
+});
+test("hair/cloth contact catches piercing, coplanar and near-touching triangles",()=>{
+  const a=[[0,0,0],[2,0,0],[0,2,0]] as const;
+  const cross=[[.5,-1,-1],[.5,2,-1],[.5,.5,2]] as const;
+  assert(hqHairClothContact(a,cross));
+  assert(hqHairClothContact(a,[[.2,.2,0],[1,.2,0],[.2,1,0]]));
+  assert(!hqHairClothContact(a,[[1.5,1.5,0],[2,1.5,0],[1.5,2,0]]));
+  const parallel=[[0,0,.001],[2,0,.001],[0,2,.001]] as const;
+  assert(!hqHairClothContact(a,parallel));assert(hqHairClothContact(a,parallel,.002));
+  assert.equal(countHqHairClothContacts({positions:a.flat(),indices:[0,1,2]},{positions:cross.flat(),indices:[0,1,2]},.0001),1);
 });
