@@ -94,3 +94,6 @@ Living Heroes V1 candidate after #559: real shop facts, personality expression c
 
 
 Living Heroes V2 candidate: real linked Head tracking, observed contacts, dungeon and combat emotional awareness, live saved traits and replay-terminal settlement. No body/AI/save changes. Next full cross-surface validation, outstanding semantic clips and default-cutover review; equipment remains frozen.
+
+
+HQ Animation Completion candidate: seven missing semantic slots now selectable (one source repair, six derived motions), unknown melee intentionally unsupported. Actual combat and remains adapters connected; chest candidate remains review-only. Complete technical gates and manual art checks before HQ RC; no gear thaw.

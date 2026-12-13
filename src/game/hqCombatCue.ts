@@ -75,7 +75,8 @@ export function hqCombatCue(spec:CombatantSpec,actor:Pose,time:number,phaseAge:n
   const valid=weapon?.slot==="weapon"&&weapon.role===spec.role;
   switch(actor.phase){
     case "move":{
-      const escaped=events.findLast(e=>e.actorId===spec.id&&e.kind==="escape"&&e.t<=time&&e.t>=time-.45);
+      let escaped:GroupCombatCue|undefined;
+      for(let i=events.length-1;i>=0;i--){const e=events[i];if(e.t>time)continue;if(e.t<time-.45)break;if(e.actorId===spec.id&&e.kind==="escape"){escaped=e;break;}}
       if(escaped)return cue("combat.grapple.escape",(time-escaped.t)/.45);
       // Compare only already recorded/interpolated positions. Heading is
       // authoritative, including a retreat while facing the threat.

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
-import {selectDraft} from "../../tools/asset_generation/build_hq_hero_library.mjs";
+import {selectDraft,selectRuntimeCandidates} from "../../tools/asset_generation/build_hq_hero_library.mjs";
 
 const root=resolve(import.meta.dirname,"../..");
 const read=(file:string)=>JSON.parse(readFileSync(resolve(root,"assets/tripo",file),"utf8"));
@@ -24,4 +24,12 @@ test("HQ compact draft rejects partial, duplicate, stale and unilateral acceptan
     (d:any)=>{d.records[0].decision="UNREVIEWED";},
   ];
   for(const mutate of invalid){const copy=structuredClone(draft);mutate(copy);assert.throws(()=>selectDraft(audit,copy,semantics));}
+});
+
+
+test("runtime completion retains source rejection provenance and explicitly stages the spear repair candidate",()=>{
+  const selected=selectRuntimeCandidates(audit,draft,semantics);
+  assert.equal(selected.length,38);
+  assert.deepEqual(selected.find((s:any)=>s.id==="female-005"),{id:"female-005",action:"combat.attack.spear",provenance:"REPAIR_CANDIDATE"});
+  assert.equal(selectDraft(audit,draft,semantics).length,37);
 });

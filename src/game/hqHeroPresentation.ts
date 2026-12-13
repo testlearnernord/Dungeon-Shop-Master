@@ -148,7 +148,7 @@ export class HqHeroPresentation {
   }
   pose(action:HqHeroAction,progress:number,variant=0,blend=1,source?:HqPoseSample,face?:HqRuntimeFaceContext):HqHeroSelection{
     if(this.current.status!=="ready"||!this.animation)throw Error("HQ presentation is not ready");
-    this.anatomy?.clearHeadSteering();
+    this.weapons?.clearSpearGrip();this.anatomy?.clearHeadSteering();
     const result=source?this.animation.poseFrom({action,progress,variant},source,blend):this.animation.pose(action,progress,variant,blend);
     if(result.status==="selected"){
       const target=hqHeroGroundLift(this.current.actor.body,result.clip);

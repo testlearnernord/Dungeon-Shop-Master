@@ -459,6 +459,34 @@ try{
     await lab.locator("#appearance-play").uncheck();
     await acting.uncheck();await lab.locator("#anatomical-emotion-reset").click();
     const actionEvidence={speakingProgress,speaking,listening,partnerLeft,partnerRight};
+    if(portrait===37||portrait===41){
+      const motions=[["hero.turn","derived-turn"],["combat.move.backstep","derived-backstep"],["combat.grapple.grabbed","derived-grabbed"],["combat.grapple.escape","derived-escape"],["dungeon.loot.search","derived-loot-search"],["dungeon.chest.open","derived-chest-open"],["combat.attack.spear","female-005"],["shop.pickup","female-028"]];
+      const motionEvidence=[];
+      await lab.locator("#appearance-role").selectOption("DPS");
+      await lab.locator("#appearance-weapon").selectOption("Spear");
+      for(const [action,clip] of motions){
+        await lab.locator("#appearance-action").selectOption(action);
+        const samples=[];
+        for(const p of [.23,.52,.76]){
+          await setRange("appearance-progress",p);
+          const s=await check(),actual=await lab.getAttribute("data-motion-clip");
+          const pose=JSON.parse(await lab.getAttribute("data-motion-pose")||"null");
+          const weapons=JSON.parse(await lab.getAttribute("data-motion-weapons")||"[]");
+          if(actual!==clip||pose?.length!==65||pose.some(q=>q&&(!q.every(Number.isFinite)||q.length!==4)))throw Error("Motion sampling failed "+JSON.stringify({action,actual,p}));
+          if(action==="combat.attack.spear"){
+            const spear=weapons.find(w=>w.part==="spear"),g=spear?.spearGrip;
+            if(!spear?.enabled||!g||!Number.isFinite(g.separation)||g.separation<=0||g.angles.some(a=>!Number.isFinite(a)||a>Math.PI/3+1e-5))throw Error("Spear grip diagnostics missing "+JSON.stringify(weapons));
+          }
+          samples.push({progress:p,pose,seam:s.posedSeamGap,weapons});
+        }
+        if(JSON.stringify(samples[0].pose)===JSON.stringify(samples[2].pose))throw Error("Motion does not change linked joints "+action);
+        motionEvidence.push({action,clip,samples});
+      }
+      console.log("HQ completion motion evidence",JSON.stringify({portrait,actions:motionEvidence.map(m=>({action:m.action,clip:m.clip,seams:m.samples.map(s=>s.seam),grip:m.action==="combat.attack.spear"?m.samples.map(s=>s.weapons.find(w=>w.part==="spear")?.spearGrip):undefined}))}));
+      writeFileSync(join(faceEvidence,evidenceName+"-animation-completion.json"),JSON.stringify(motionEvidence,null,2));
+      await lab.locator("#appearance-weapon").selectOption("");
+      await lab.locator("#appearance-role").selectOption("tank");
+    }
     await lab.locator("#appearance-action").selectOption("hero.idle");await check();
     await lab.locator("#anatomical-original").click();
     if(await lab.getAttribute("data-anatomical-state")!=="original"||Number(await lab.getAttribute("data-source-triangles"))!==original||

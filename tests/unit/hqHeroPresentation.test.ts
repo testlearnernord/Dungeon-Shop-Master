@@ -962,7 +962,7 @@ test("LIVE roster loads multiple independent models, TAB retains visible actors,
     created.push(identity.id);let enabled=false;
     const actor={body:"female",anchor:{position:{copyFrom(){},asArray:()=>[0,0,0]},rotation:{set(){}},rotationQuaternion:null,isEnabled:()=>enabled},mesh:{isPickable:false,checkCollisions:false,metadata:{}}};
     const request:any={state:{status:"loading"},anatomicalStatus:"ready",anatomicalPerformance:null,bodyPerformance:null,
-      pose(){enabled=true;return {status:"selected"};},hide(){enabled=false;},setEquipment(){},
+      pose(){enabled=true;return {status:"selected"};},hide(){enabled=false;},setEquipment(){},setOccupiedHands(){},
       dispose(){enabled=false;request.state={status:"disposed"};disposed.push(identity.id);}};
     request.ready=new Promise<void>(resolve=>resolveReady.push(()=>{request.state={status:"ready",actor};resolve();}));return request;
   }};
@@ -1117,4 +1117,16 @@ test("V2 dungeon observations use personal event facts and explicit threat, not 
   assert.equal(hqDungeonAwareness(rows,"b",102).sourceId,null);
   assert.equal(hqDungeonAwareness(rows,"c",102,"TRAPPED").emotion,"fear");
   assert.equal(hqDungeonAwareness(rows,"a",200).sourceId,null);
+});
+
+
+import {hqSpearWristDelta,HQ_SPEAR_WRIST_LIMIT} from "../../src/game/hqHeroSpearSteering.ts";
+import {Vector3 as GripVector} from "@babylonjs/core/Maths/math.vector.js";
+test("runtime spear wrist correction is bounded and fades through perpendicular sign changes",()=>{
+  const from=new GripVector(1,0,0);
+  const q=(dot:number)=>hqSpearWristDelta(from,new GripVector(dot,Math.sqrt(1-dot*dot),0));
+  const angle=(a:ReturnType<typeof q>)=>2*Math.acos(Math.min(1,Math.abs(a.w)));
+  assert(angle(q(.3))<=HQ_SPEAR_WRIST_LIMIT+1e-8);
+  assert(angle(q(.0001))<.00001&&angle(q(-.0001))<.00001);
+  assert.equal(angle(q(0)),0);assert(angle(q(.5))>0);
 });

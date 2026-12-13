@@ -291,6 +291,8 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     status.textContent=result.clip+" · source geometry / experimental appearance";
     if(root.dataset.faceState==="ready"){scene.render();snapshotIdentity();}
     if(anatomy){expression();scene.render();snapshotAnatomy();}
+    root.dataset.motionPose=JSON.stringify(request.state.actor.skeleton.bones.map(b=>b.getTransformNode()?.rotationQuaternion?.asArray()??null));
+    root.dataset.motionWeapons=JSON.stringify(request.diagnostics().weapons);
   };
   const inspect=(current:HqHeroActor)=>{
     const mesh=current.mesh;
