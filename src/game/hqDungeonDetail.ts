@@ -205,6 +205,7 @@ export class HqDungeonDetail{
         acting:request.actingSample,anatomy:request.anatomicalStatus,anatomyPerformance:request.anatomicalPerformance,bodyPerformance:request.bodyPerformance,
         action:target.replayDead?"combat.death":target.lootProgress!==undefined?"dungeon.loot.search":target.walking?"hero.walk":"hero.idle",
         replayTime:target.replayTime??null,
+        ...(target.replayTime!==undefined?{recordedEquipment:target.identity.equipment,portrait:request.appearance?.portrait??null}:{}),
         position:ready?state.actor.anchor.position.asArray():null,
         visible:ready&&state.actor.anchor.isEnabled(),
         legacyVisible:legacy.some(e=>!e.mesh.isDisposed()&&e.mesh.isVisible&&e.mesh.isEnabled())};

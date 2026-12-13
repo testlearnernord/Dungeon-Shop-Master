@@ -404,7 +404,7 @@ export class DungeonReplayScene {
       const model=identity.id===record.heroId?this.hero:this.companionHeroes.get(identity.id);
       if(!model||!model.root.isEnabled())return [];
       const dead=identity.id===record.heroId&&snapshot.hp<=0;
-      return [{model,identity,walking:!dead&&snapshot.action==="walk",gait:snapshot.time,floorPick:false,
+      return [{model,identity,walking:!dead&&!snapshot.finished&&snapshot.action==="walk",gait:snapshot.time,floorPick:false,
         replayTime:snapshot.time,replayDead:dead}];
     });
     this.hqDetail.setTargets(targets,record.heroId);
