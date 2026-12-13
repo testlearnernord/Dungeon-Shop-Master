@@ -1,6 +1,6 @@
 import {MONSTER_STEP_TICKS} from "./dungeonPacing.ts";
 export {MONSTER_STEP_TICKS} from "./dungeonPacing.ts";
-import {dungeonNeighbors,dungeonShortestPath,tileAt,
+import {dungeonNeighbors,dungeonShortestPath,tileAt,isPilotSanctuary,
   type DungeonLayout,type DungeonPoint} from "./dungeonLayout.ts";
 import {dungeonSiteGeneration,refreshDungeonSites} from "./dungeonRegeneration.ts";
 import {SeededRandom} from "./random.ts";
@@ -61,7 +61,7 @@ function roamDestinations(layout:DungeonLayout,from:DungeonPoint):DungeonPoint[]
     if(dist>=MONSTER_ROAM_MIN_DISTANCE)possible.push(at);
     if(dist===MONSTER_ROAM_MAX_DISTANCE)continue;
     for(const next of dungeonNeighbors(layout,at)){
-      if(seen.has(key(next)))continue;
+      if(seen.has(key(next))||isPilotSanctuary(layout,next))continue;
       seen.add(key(next));queue.push([next,dist+1]);
     }
   }
@@ -84,7 +84,7 @@ function perceive(
   heroes:readonly MonsterObservedHero[],
 ):DungeonMonsterState {
   if(monster.mode==="ENGAGED")return monster;
-  const visible=heroes.filter(hero=>hero.heroId&&
+  const visible=heroes.filter(hero=>hero.heroId&&!isPilotSanctuary(layout,hero)&&
     hasDungeonLineOfSight(layout,monster,hero,MONSTER_SIGHT_RADIUS));
   const known=visible.find(hero=>hero.heroId===monster.targetHeroId);
   const chosen=known??visible.sort((a,b)=>{
@@ -138,7 +138,7 @@ function advanceOne(
   }
   const path=dungeonShortestPath(layout,monster,monster.target);
   const next=path[1];
-  if(!next||packOccupied.has(key(next))||
+  if(!next||isPilotSanctuary(layout,next)||packOccupied.has(key(next))||
      occupied.has(key(next))&&
        !(monster.mode==="CHASING"&&heroOccupied.has(key(next))))
     return monster;
@@ -191,14 +191,14 @@ export function advanceDungeonMonsterWorld(
       let spawn:DungeonPoint|undefined;
       for(let i=0;i<queue.length;i++){
         const p=queue[i];
-        if(!packOccupied.has(key(p))&&
+        if(!isPilotSanctuary(layout,p)&&!packOccupied.has(key(p))&&
            (!heroOccupied.has(key(p))||
             reservedSiteIds.has(feature.id)&&
               p.x===feature.x&&p.z===feature.z)){
           spawn=p;break;
         }
         for(const next of dungeonNeighbors(layout,p)){
-          if(searched.has(key(next)))continue;
+          if(searched.has(key(next))||isPilotSanctuary(layout,next))continue;
           searched.add(key(next));queue.push(next);
         }
       }

@@ -14,6 +14,13 @@ export interface DungeonRoomPurpose {
  * No extra RNG, hidden hero knowledge, mutable room state or alternate map.
  * The vault and deep workshop prefer actual existing treasure sites. */
 export function dungeonRoomPurposes(layout:DungeonLayout):readonly DungeonRoomPurpose[]{
+  if(layout.pilot){
+    const themes:Readonly<Record<string,DungeonRoomTheme>>={
+      "pilot-entrance":"hall","pilot-crypt":"crypt","pilot-guardroom":"guardroom",
+      "pilot-treasury":"vault","pilot-descent":"hall","pilot-secret":"vault",
+    };
+    return layout.rooms.map(room=>({room,theme:themes[room.id]??"hall"}));
+  }
   const ranked=[...layout.rooms].sort((a,b)=>
     dungeonRoomCells(layout,b).length-dungeonRoomCells(layout,a).length||
     a.id.localeCompare(b.id));
