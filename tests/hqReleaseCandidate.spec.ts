@@ -46,30 +46,39 @@ async function sampleFrames(page:Page){
     requestAnimationFrame(frame);
   }));
 }
-async function boot(page:Page){
+// Seed the actual IndexedDB campaign before starting the renderer. The
+// previous double boot (new game, then overwrite and reload) needlessly
+// raced first-open storage and Vite startup work on a fresh context.
+// Only the isolated fixture document is intercepted, never the game or DB.
+async function prepareFixture(page:Page){
+  const route="**/Dungeon-Shop-Master/__hq-rc-fixture__";
+  await page.route(route,r=>r.fulfill({status:200,contentType:"text/html",body:"<!doctype html><title>RC campaign fixture</title>"}));
+  await page.goto("./__hq-rc-fixture__");
+  await page.unroute(route);
+  await page.evaluate(async()=>{
+    await import("/Dungeon-Shop-Master/src/game/gameState.ts");
+    await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
+    await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    await import("/Dungeon-Shop-Master/src/game/dungeonLayout.ts");
+    await import("/Dungeon-Shop-Master/src/game/spatialDungeonExploration.ts");
+    await import("/Dungeon-Shop-Master/src/game/heroProgression.ts");
+    await import("/Dungeon-Shop-Master/src/game/hqCombatCue.ts");
+  });
+}
+async function bootSaved(page:Page){
+  // Read back through the actual storage adapter before loading the real
+  // game. No storage mock, retries of failed transactions or longer DB timeout.
+  const seeded=await saved(page);
   await page.goto("./?e2e-pause-world=1&hq-anatomy=1");
-  await expect(page.locator("#save-status")).toHaveText(/^(?:Saved|Continued saved) Day 1\.$/,{timeout:60000});
+  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.",{timeout:60000});
   await expect(page.locator("body")).toHaveAttribute("data-hq-shop-preview","ready");
-  // Warm the same browser-side source imports before writing a fixture.
-  await expect.poll(async()=>{
-    try{
-      return await page.evaluate(async()=>{
-        await import("/Dungeon-Shop-Master/src/game/gameState.ts");
-        await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
-        await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
-        await import("/Dungeon-Shop-Master/src/game/dungeonLayout.ts");
-        await import("/Dungeon-Shop-Master/src/game/spatialDungeonExploration.ts");
-        await import("/Dungeon-Shop-Master/src/game/heroProgression.ts");
-        return true;
-      });
-    }catch(error){if(/Execution context was destroyed|Failed to fetch dynamically imported module/.test(String(error)))return false;throw error;}
-  },{timeout:30000,intervals:[200,400,800]}).toBe(true);
-  await expect(page.locator("#save-status")).toHaveText(/^(?:Saved|Continued saved) Day 1\.$/,{timeout:60000});
+  await expect(page.locator("#day")).toHaveText("Day 1");
+  expect(await saved(page)).toEqual(seeded);
 }
 test("RC: three LIVE heroes, selected identity, floor switch and teardown preserve campaign",async({page},info)=>{
   test.setTimeout(600000);
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
-  await boot(page);
+  await prepareFixture(page);
   const ids=await page.evaluate(async()=>{
     const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
     const {GameStore}=await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
@@ -122,7 +131,7 @@ test("RC: three LIVE heroes, selected identity, floor switch and teardown preser
     return [one.id,two.id,three.id,four.id];
   });
 
-  await page.reload();await expect(page.locator("#day")).toHaveText("Day 1",{timeout:60000});
+  await bootSaved(page);
   const before=await saved(page),start=Date.now();
   await page.locator("#open-dungeon").click();
   await expect(page.locator("#dungeon-floor-select")).toHaveValue("1");
@@ -149,7 +158,7 @@ test("RC: three LIVE heroes, selected identity, floor switch and teardown preser
 test("RC: genuine saved LIVE encounter uses HQ anatomy; arena handoff does not advance battle",async({page},info)=>{
   test.setTimeout(360000);
   const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
-  await boot(page);
+  await prepareFixture(page);
   const heroId=await page.evaluate(async()=>{
     const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
     const {GameStore}=await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
@@ -193,7 +202,7 @@ test("RC: genuine saved LIVE encounter uses HQ anatomy; arena handoff does not a
     return selected;
   });
 
-  await page.reload();await expect(page.locator("#day")).toHaveText("Day 1",{timeout:60000});
+  await bootSaved(page);
   const before=await saved(page);
   await page.locator("#open-roster").click();
   const card=page.locator("#roster-detail-list details.roster-card[data-hero-id='"+heroId+"']");
