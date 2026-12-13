@@ -17,7 +17,7 @@ export const HQ_HEADWEAR_PROFILES={
   86:{kind:"hood",opening:.95,peak:.19,depth:.36,drop:.09,fold:.045,lean:.08,trim:"self",signature:"young-low-brown"},
   88:{kind:"hood",opening:1.10,peak:.19,depth:.36,drop:.14,fold:.058,lean:-.07,trim:"self",signature:"green-soft-elder"},
 } as const satisfies Readonly<Record<number,Profile>>;
-export type HqHoodSilhouetteReport=Readonly<{version:"open-neck-v2";eyeOpeningWidth:number;lowerOpeningWidth:number;sideFall:number;hemWidth:number;hemRearDepth:number;hemClearance:number;rearShoulderFree:boolean;rimLength:number}>;
+export type HqHoodSilhouetteReport=Readonly<{version:"open-neck-v2";eyeOpeningWidth:number;lowerOpeningWidth:number;sideFall:number;hemWidth:number;hemRearDepth:number;hemClearance:number;rimLength:number}>;
 export type HqHeadwearReport=Readonly<{signature:string;kind:Cover;vertices:number;triangles:number;openingWidth:number;openingHeight:number;rearOverhang:number;topClearance:number;minimumY:number;rimThickness:number;trim:string;hoodSilhouette?:HqHoodSilhouetteReport}>;
 /** The six hood profiles deliberately differ in the aperture and hanging cloth, not just color. */
 export const HQ_HOOD_SILHOUETTES={
@@ -67,7 +67,7 @@ export function buildHqPortraitHeadwear(portrait:number,kind:Cover,cloth:V3,fram
     // crown closes; the face and neck openings are connected.
     const art=HQ_HOOD_SILHOUETTES[portrait as keyof typeof HQ_HOOD_SILHOUETTES];
     if(!art)throw Error("Missing hood silhouette profile "+portrait);
-    const rx=radii[0],cz=center[2],headDepth=radii[2],hemY=bottom+.065;
+    const rx=radii[0],cz=center[2],hemY=bottom+.065;
     const browY=eyeY+art.brow,peakY=top+profile.peak;
     const frontRadius=hiZ-cz,backRadius=cz-loZ;
     const halfWidth=rx+.24+(profile.opening-1)*.25;
@@ -95,7 +95,7 @@ export function buildHqPortraitHeadwear(portrait:number,kind:Cover,cloth:V3,fram
     };
     const point=(t:number,u:number,inside=false):Point=>{
       const [y,w,f,r,angle]=section(t),a=mix(angle,TAU-angle,u);
-      const s=Math.sin(a),c=Math.cos(a),back=Math.max(0,-c),front=Math.max(0,c);
+      const s=Math.sin(a),c=Math.cos(a),back=Math.max(0,-c);
       const crownFade=smooth(t/.25),edgeFade=.24+.76*Math.sin(Math.PI*u);
       const lower=smooth((t-.53)/.47);
       // Long, falling folds with muted asymmetric ridge heights; never
@@ -142,9 +142,11 @@ export function buildHqPortraitHeadwear(portrait:number,kind:Cover,cloth:V3,fram
     const sideFall=browY-Math.max(hemL[1],hemR[1]);
     let rimLength=0;
     for(const side of [0,1])for(let i=1;i<=20;i++)rimLength+=distance(point(mix(startOpening,1,i/20),side),point(mix(startOpening,1,(i-1)/20),side));
-    const hemWidth=2*(halfWidth+art.flare),hemRearDepth=cz-hemBack[2],hemClearance=Math.min(hemL[1],hemR[1],hemBack[1])-bottom;
+    const hemPoints=Array.from({length:cols+1},(_,i)=>point(1,i/cols));
+    const hemWidth=Math.max(...hemPoints.map(p=>p[0]))-Math.min(...hemPoints.map(p=>p[0]));
+    const hemRearDepth=cz-hemBack[2],hemClearance=Math.min(...hemPoints.map(p=>p[1]))-bottom;
     openingWidth=eyeOpeningWidth;openingHeight=sideFall;
-    hoodSilhouette={version:"open-neck-v2",eyeOpeningWidth,lowerOpeningWidth,sideFall,hemWidth,hemRearDepth,hemClearance,rearShoulderFree:true,rimLength};
+    hoodSilhouette={version:"open-neck-v2",eyeOpeningWidth,lowerOpeningWidth,sideFall,hemWidth,hemRearDepth,hemClearance,rimLength};
     if(eyeOpeningWidth<rx*1.35||lowerOpeningWidth<rx*1.75||sideFall<1.6||hemWidth<rx*2.7||hemRearDepth<backRadius+.20||hemClearance<.04||rimLength<3.2)throw Error("Invalid open hood silhouette "+portrait+" "+JSON.stringify(hoodSilhouette));
   }else if(kind==="wrap"){
     // Wrapped fabric follows the cranium, but with layered diagonal folds

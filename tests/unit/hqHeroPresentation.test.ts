@@ -471,7 +471,7 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
           assert(g.headwearShape.rearOverhang>=.30&&g.headwearShape.topClearance>=.10);
           const s=g.headwearShape.hoodSilhouette;assert(s&&s.version==="open-neck-v2");
           assert(s.eyeOpeningWidth>1&&s.lowerOpeningWidth>s.eyeOpeningWidth&&s.sideFall>1.6);
-          assert(s.hemWidth>2&&s.hemRearDepth>1&&s.hemClearance>=.04&&s.rimLength>3.2&&s.rearShoulderFree);
+          assert(s.hemWidth>2&&s.hemRearDepth>1&&s.hemClearance>=.04&&s.rimLength>3.2);
         }else assert.equal(g.headwearShape.hoodSilhouette,undefined);
         const h=g.coveredHair;assert(h&&geometry.headwear);
         assert(h.retainedTriangles>0&&h.retainedVertices===g.hairVertices&&h.retainedTriangles===g.hairTriangles);
