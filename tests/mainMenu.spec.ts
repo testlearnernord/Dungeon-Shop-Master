@@ -7,7 +7,7 @@ const saved=async(page:Page)=>page.evaluate(async()=>{
 
 test("title menu starts no campaign until New Game / Load Game and preserves current save @ci-smoke",async({page})=>{
   const errors:string[]=[];
-  page.on("pageerror",error=>errors.push(error.message));
+  page.on("pageerror",error=>{errors.push(error.message);console.error("Browser startup error:",error.message);});
   await page.goto("./?e2e-main-menu&e2e-pause-world");
   await expect(page.locator("#new-game")).toBeEnabled();
   await expect(page.locator("#main-menu")).toBeVisible();
@@ -17,7 +17,7 @@ test("title menu starts no campaign until New Game / Load Game and preserves cur
   expect(await saved(page)).toBeNull();
   expect(await page.evaluate(()=>typeof (window as any).__shopTestTraffic)).toBe("undefined");
   await page.locator("#new-game").click();
-  await expect(page.locator("#main-menu")).toBeHidden();
+  await expect(page.locator("#main-menu"),"New Game must leave title menu; page errors: "+errors.join("; ")).toBeHidden();
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
   await expect(page.locator("#music-track")).toHaveText("A Place to Return – Reimagined");
   const original=await saved(page);expect(original).not.toBeNull();

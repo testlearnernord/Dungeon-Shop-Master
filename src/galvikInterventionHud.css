@@ -147,7 +147,6 @@ body.live-dungeon-unified-active #music-panel{opacity:.8}
 #dungeon-hud.live-dungeon-unified .galvik-roster[data-filter="party"] [data-party-group="solo"],
 #dungeon-hud.live-dungeon-unified .galvik-roster[data-filter="combat"] button[data-combat="false"],
 #dungeon-hud.live-dungeon-unified .galvik-roster[data-filter="combat"] .dungeon-portrait-group:not(:has(button[data-combat="true"])){display:none!important}
-#dungeon-hud.live-dungeon-unified .live-observation-context:has(#dungeon-hero-detail:not([hidden])) .live-floor-info{display:none}
 #dungeon-hud.live-dungeon-unified .live-dungeon-context #dungeon-hero-detail{position:static;inset:auto;width:auto;max-width:100%;max-height:none;overflow:visible;border:0;padding:0;background:none;box-shadow:none;backdrop-filter:none}
 #dungeon-hud.live-dungeon-unified .live-dungeon-context #dungeon-hero-detail[hidden]{display:none!important}
 #dungeon-hud.live-dungeon-unified .live-dungeon-context .dungeon-hero-detail-header{background:transparent}
@@ -176,3 +175,37 @@ body.live-dungeon-unified-active #music-panel{opacity:.8}
 #dungeon-hud.live-dungeon-unified .live-watch-slot{display:flex;align-items:stretch}
 #dungeon-hud.live-dungeon-unified .live-watch-unavailable{opacity:.42;cursor:default}
 #dungeon-hud.live-dungeon-unified :is(.live-native-action,.live-watch-unavailable,#dungeon-hero-strip)[hidden]{display:none!important}
+
+/* One shared context slot; a focused adventurer is accessible in both modes.
+ * Power inspection does not clear hero focus, fog or camera. */
+#dungeon-hud :is(.live-context-tabs,.live-hero-context)[hidden]{display:none!important}
+#dungeon-hud.live-dungeon-unified .live-context-tabs{
+  display:grid;grid-template-columns:1fr 1fr;gap:.3em;margin-bottom:.6em;
+  border-bottom:1px solid #a87a476e;padding-bottom:.5em
+}
+#dungeon-hud.live-dungeon-unified .live-context-tab{
+  min-height:2em;padding:.35em .5em;background:var(--g-card);
+  color:var(--g-cream);border:1px solid #896d48;border-radius:4px;
+  font:700 .82em Georgia,serif;text-transform:uppercase;letter-spacing:.07em;cursor:pointer
+}
+#dungeon-hud.live-dungeon-unified .live-context-tab[aria-pressed="true"]{
+  border-color:var(--g-accent);background:var(--g-selected);box-shadow:0 0 9px var(--g-glow)
+}
+#dungeon-hud.live-dungeon-unified .live-context-tab:focus-visible{outline:2px solid var(--g-accent);outline-offset:2px}
+#dungeon-hud.live-dungeon-unified .live-dungeon-context #dungeon-hero-detail-values{
+  min-width:0;max-width:100%;
+}
+#dungeon-hud.live-dungeon-unified .live-dungeon-context .dungeon-hero-detail-header{
+  border-color:#a87a476e;padding:0 0 .45em;margin-bottom:.35em
+}
+#dungeon-hud.live-dungeon-unified .live-dungeon-context .dungeon-hero-detail-header strong{
+  color:var(--g-cream);font:700 .95em Georgia,serif;letter-spacing:.07em
+}
+#dungeon-hud.live-dungeon-unified .live-dungeon-context #dungeon-clear-hero{
+  min-height:1.75em;min-width:1.75em;flex-basis:1.75em;background:var(--g-card);border-color:#a48351;color:var(--g-cream)
+}
+#dungeon-hud.live-dungeon-unified .live-dungeon-context #dungeon-hero-detail-values .hero-card{
+  max-height:clamp(150px,34dvh,650px);max-width:100%;overflow:auto;overscroll-behavior:contain
+}
+#dungeon-hud.live-dungeon-unified .galvik-encounters{max-height:23vh}
+#dungeon-hud.live-dungeon-unified .live-hero-context #dungeon-hero-detail>small{font-size:.7em;color:#b9ae98}

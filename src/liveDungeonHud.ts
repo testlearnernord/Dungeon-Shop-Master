@@ -90,6 +90,11 @@ export function setupLiveDungeonHud(
   const fights=node("div","galvik-list");encounters.append(encounterTitle,fights);
   const rail=node("div","galvik-right-rail");
   const context=node("aside","galvik-panel galvik-detail live-dungeon-context");
+  const contextTabs=node("div","live-context-tabs");contextTabs.setAttribute("role","group");contextTabs.setAttribute("aria-label","Context information");
+  const heroTab=node("button","live-context-tab","Hero");heroTab.type="button";
+  const powerTab=node("button","live-context-tab","Power");powerTab.type="button";
+  contextTabs.append(heroTab,powerTab);
+  const heroContext=node("div","live-hero-context");
   const observationContext=node("div","live-observation-context");
   const floorInfo=node("div","live-floor-info");floorInfo.append(node("h3","","Floor intelligence"));
   const focus=node("p","live-floor-focus","");floorInfo.append(focus);
@@ -98,7 +103,7 @@ export function setupLiveDungeonHud(
   const detailTitle=node("h3","","Time freeze"),detailDescription=node("p","",""),detailStatus=node("small","galvik-detail-status","");
   const detailArt=node("div","galvik-detail-art");detailArt.append(galvikSprite("freeze"));
   interventionContext.append(detailArt,detailTitle,detailDescription,detailStatus);
-  context.append(observationContext,interventionContext);
+  context.append(contextTabs,observationContext,heroContext,interventionContext);
   rail.append(encounters,context);
   const bar=node("section","galvik-panel galvik-powers");bar.setAttribute("aria-label","LIVE dungeon tools");
   const observationBar=node("div","live-module-actions live-observation-actions");
@@ -132,10 +137,28 @@ export function setupLiveDungeonHud(
   let watchLabelBeforeMount="";
   const watchCaption=node("small","","3D arena");
   const powerButtons:HTMLButtonElement[]=[];
+  let contextChoice:"hero"|"power"="hero",lastSelectionRevision=-1;
+  heroTab.addEventListener("click",()=>{contextChoice="hero";syncContext();});
+  powerTab.addEventListener("click",()=>{contextChoice="power";syncContext();});
+  function syncContext(){
+    const active=session.isActive,hasHero=!heroDetail.el.hidden;
+    if(lastSelectionRevision!==viewer.liveHeroSelectionRevision){
+      lastSelectionRevision=viewer.liveHeroSelectionRevision;
+      contextChoice=hasHero?"hero":"power";
+    }
+    const showHero=hasHero&&(!active||contextChoice==="hero");
+    contextTabs.hidden=!active||!hasHero;
+    heroTab.setAttribute("aria-pressed",String(showHero));
+    powerTab.setAttribute("aria-pressed",String(!showHero));
+    heroContext.hidden=!showHero;
+    observationContext.hidden=active||showHero;
+    interventionContext.hidden=!active||showHero;
+  }
   function inspectPower(button:HTMLButtonElement,name:string,sprite:GalvikSprite,description:string,active:boolean){
     for(const entry of powerButtons)entry.setAttribute("aria-pressed",String(entry===button));
     detailArt.replaceChildren(galvikSprite(sprite));detailTitle.textContent=name;detailDescription.textContent=description;
     detailStatus.textContent=active?"Active · shared world clock":"Concept only · not available";
+    contextChoice="power";syncContext();
   }
   const inspectFreeze=()=>inspectPower(freeze,"Time freeze","freeze","The living dungeon stands still. Observe and plan; time resumes when you leave this state.",true);
   const freeze=action("Time freeze","freeze","Active",inspectFreeze);
@@ -153,7 +176,7 @@ export function setupLiveDungeonHud(
     mounted=live;
     if(live){
       strip.move(rosterSlot);minimap.move(rail);rail.prepend(minimap.el);
-      counts.move(floorInfo);heroDetail.move(observationContext);
+      counts.move(floorInfo);heroDetail.move(heroContext);
       archive.move(observationBar);observationBar.insertBefore(history,help);
       history.classList.add("galvik-power","live-native-action");history.replaceChildren(galvikSprite("archive"),node("strong","","Archive"),node("small","","Expeditions"));
       watchLabelBeforeMount=watchOriginal();watch.move(watchSlot);watch.el.classList.add("galvik-power","live-native-action");
@@ -165,14 +188,15 @@ export function setupLiveDungeonHud(
       const restoredWatch=watch.el.querySelector("strong")?(watch.el.getAttribute("aria-label")??watchLabelBeforeMount):watch.el.textContent??watchLabelBeforeMount;
       watch.el.classList.remove("galvik-power","live-native-action");watch.el.removeAttribute("aria-label");watch.el.textContent=restoredWatch;watch.restore();controls.restore();
       controlSlot.hidden=true;help.setAttribute("aria-expanded","false");encounterSignature="";lastLiveDungeon=null;
-      lastRosterFloor=null;lastRosterCount=-1;setFilter("all");
+      lastRosterFloor=null;lastRosterCount=-1;lastSelectionRevision=-1;contextChoice="hero";setFilter("all");
     }
   }
   function applyMode(next:LiveDungeonMode){
     if(mode===next)return;
     mode=next;
     const active=mode==="intervention";
-    if(active)inspectFreeze();
+    if(active){inspectFreeze();contextChoice=heroDetail.el.hidden?"power":"hero";}
+    else contextChoice="hero";
     controlSlot.hidden=true;help.setAttribute("aria-expanded","false");
     headline.textContent=active?"The Power of Galvik":"The Living Dungeon";
     subtitle.textContent=active?"Divine intervention":"Observation";
@@ -192,8 +216,9 @@ export function setupLiveDungeonHud(
     document.body.classList.toggle("galvik-power-active",active);
     title.hidden=mana.hidden=status.hidden=toggle.hidden=roster.hidden=rail.hidden=bar.hidden=!live;
     toggle.disabled=!active&&!canEnter();
-    observationBar.hidden=observationContext.hidden=active;
-    interventionBar.hidden=interventionContext.hidden=!active;
+    observationBar.hidden=active;
+    interventionBar.hidden=!active;
+    if(live)syncContext();
     if(!live||floor===null)return;
     const frame=viewer.liveMapFrame;
     if(frame&&(lastRosterFloor!==floor||lastRosterCount!==frame.heroes.length)){
@@ -233,6 +258,7 @@ export function setupLiveDungeonHud(
   toggle.addEventListener("click",()=>{
     if(session.isActive)session.exit();else if(!session.enter(viewer.liveMapFloor!==null&&canEnter()))return;
     sync();
+    document.querySelector<HTMLElement>("#renderCanvas")?.focus({preventScroll:true});
   });
   sync();return {sync};
 }

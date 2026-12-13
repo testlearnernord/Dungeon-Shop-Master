@@ -151,6 +151,9 @@ export class DungeonViewer {
   private readonly archiveButton=document.querySelector<HTMLButtonElement>("#dungeon-open-archive")!;
   private readonly heroDetailPanel=document.querySelector<HTMLElement>("#dungeon-hero-detail")!;
   private recordedCardSignature="";
+  private liveCardSignature="";
+  private heroSelectionRevision=0;
+  get liveHeroSelectionRevision():number{return this.heroSelectionRevision;}
   private readonly heroDetailTitle=document.querySelector<HTMLElement>("#dungeon-hero-detail-title")!;
   private readonly heroDetailValues=document.querySelector<HTMLElement>("#dungeon-hero-detail-values")!;
   private readonly clearHeroButton=document.querySelector<HTMLButtonElement>("#dungeon-clear-hero")!;
@@ -1238,6 +1241,7 @@ export class DungeonViewer {
     this.liveFloorFightId=null;
     this.archivedPartyBoss=null;
     this.selectedFloorHeroId=focusHeroId;
+    this.heroSelectionRevision++;this.liveCardSignature="";
     this.liveFloorProjectionCache=null;
     this.liveHeroId=null;this.liveProjectionCache=null;
     this.liveWorldTick=-1;
@@ -1304,6 +1308,7 @@ export class DungeonViewer {
     hideHeroHover();
     if(this.selectedFloorHeroId!==confirmed)this.rewardFeedback?.clear();
     this.selectedFloorHeroId=confirmed;
+    this.heroSelectionRevision++;
     this.followActor=confirmed;
     this.replayScene?.setSelectedFloorHero(confirmed);
     this.renderFloorHeroDetail(view);
@@ -1330,7 +1335,7 @@ export class DungeonViewer {
   private renderFloorHeroDetail(view:LiveFloorSpectatorFrame):void {
     const hero=view.heroes.find(h=>h.id===this.selectedFloorHeroId);
     this.heroDetailPanel.hidden=!hero||this.liveArena.isActive;
-    if(!hero){this.heroDetailValues.replaceChildren();return;}
+    if(!hero){this.liveCardSignature="";if(this.heroDetailValues.childElementCount)this.heroDetailValues.replaceChildren();return;}
     // The same worldwide card used by Shop, World Echoes, Roster and
     // combat. Dungeon-specific observations are read-only and depend on
     // this hero's actual visible geometry; never reveal other explorers'
@@ -1365,9 +1370,17 @@ export class DungeonViewer {
           text:perception.visibleHeroIds.length+" heroes seen"},
       ]:[]),
     ];
-    const card=renderHeroCard({...source,observations},"expanded");
+    const data={...source,observations};
+    // Keep the readable dossier stable between identical committed projections.
+    // The shared renderer is still the sole source of all card content.
+    const key=JSON.stringify(data);
+    if(key===this.liveCardSignature&&this.heroDetailValues.querySelector(".hero-card[data-source='live']"))return;
+    this.liveCardSignature=key;
+    const previous=this.heroDetailValues.firstElementChild as HTMLElement|null;
+    const scroll=previous?.dataset.heroId===hero.id?previous.scrollTop:0;
+    const card=renderHeroCard(data,"expanded");
     this.heroDetailTitle.textContent="HERO PROFILE";
-    this.heroDetailValues.replaceChildren(card);
+    this.heroDetailValues.replaceChildren(card);card.scrollTop=scroll;
   }
 
   /** Existing committed World Echo stream, not another event scanner. */
@@ -1446,6 +1459,8 @@ export class DungeonViewer {
         button.addEventListener("click",event=>this.focusStripHero(hero.id,event.detail>0));
         button.addEventListener("pointerenter",e=>hoverHeroId(hero.id,e.clientX,e.clientY));
         button.addEventListener("pointerleave",hideHeroHover);
+        button.addEventListener("focus",()=>{const r=button.getBoundingClientRect();hoverHeroId(hero.id,r.right,r.top);});
+        button.addEventListener("blur",hideHeroHover);
         return button;
       });
       const groups=new Map<string,HTMLButtonElement[]>();
@@ -1570,7 +1585,7 @@ export class DungeonViewer {
        hero.id===this.selectedFloorHeroId)){
       if(this.stripInspectedHero)closeInspectedHero(this.stripInspectedHero);
       this.rewardFeedback?.clear();
-      this.stripInspectedHero=null;this.selectedFloorHeroId=null;this.followActor=null;
+      this.stripInspectedHero=null;this.selectedFloorHeroId=null;this.followActor=null;this.heroSelectionRevision++;
     }
     this.replayScene?.setSelectedFloorHero(this.selectedFloorHeroId);
     this.replayScene?.setHqDetailSuspended(this.liveArena.isActive);

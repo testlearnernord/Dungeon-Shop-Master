@@ -1,8 +1,11 @@
 import {expect,test} from "@playwright/test";
 
 test("LIVE Dungeon shares its roster, map and context across Observation and Galvik",async({page})=>{
-  await page.goto("./");
+  await page.setViewportSize({width:1600,height:900});
+  await page.goto("./?e2e-pause-world");
   await expect(page.locator("#day")).toHaveText("Day 1");
+  await expect.poll(()=>page.evaluate(()=>typeof (window as any).__shopTestAdvanceDungeonTick),{timeout:30000}).toBe("function");
+  await page.evaluate(()=>{(window as any).__shopTestAdvanceDungeonTick();});
   await page.locator("#open-dungeon").click();
   const hud=page.locator("#dungeon-hud"),toggle=hud.locator(".live-dungeon-mode-toggle");
   await expect(hud).toHaveClass(/live-dungeon-unified/);
@@ -13,6 +16,14 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   const map=await hud.locator("#dungeon-minimap").elementHandle();
   const roster=await hud.locator("#dungeon-hero-strip").elementHandle();
   const footprint=()=>hud.locator("#dungeon-camera-footprint polygon").getAttribute("points");
+  const hero=hud.locator("#dungeon-hero-strip button[data-hero-id]").first();
+  await expect(hero).toBeVisible();
+  await hero.hover();
+  await expect(page.locator("#world-hero-card-mini")).toBeVisible();
+  await hero.click();
+  const profile=hud.locator("#dungeon-hero-detail");
+  await expect(profile).toBeVisible();
+  const id=await profile.locator(".hero-card").getAttribute("data-hero-id");
   const before=await footprint();
   await toggle.click();
   await expect(hud).toHaveClass(/galvik-intervention/);
@@ -22,6 +33,16 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   expect(await map!.evaluate(n=>n===document.querySelector("#dungeon-minimap"))).toBe(true);
   expect(await roster!.evaluate(n=>n===document.querySelector("#dungeon-hero-strip"))).toBe(true);
   expect(await footprint()).toBe(before);
+  await expect(profile).toBeVisible();
+  await expect(profile.locator(".hero-card")).toHaveAttribute("data-hero-id",id!);
+  await hud.locator(".live-intervention-actions").getByRole("button",{name:"Wallbreaker Concept"}).click();
+  await expect(hud.locator(".live-intervention-context")).toBeVisible();
+  await hud.locator(".live-context-tabs").getByRole("button",{name:"Hero",exact:true}).click();
+  await expect(profile).toBeVisible();
+  await page.locator("#renderCanvas").focus();
+  await page.keyboard.press("Tab");
+  if(await hud.locator("#dungeon-hero-strip button[data-hero-id]").count()>1){await expect(profile).toBeVisible();}
+  else{await expect(hud.locator(".live-intervention-context")).toBeVisible();}
   await page.keyboard.press("Escape");
   await expect(hud).not.toHaveClass(/galvik-intervention/);
   await expect(hud.locator(".live-observation-actions")).toBeVisible();

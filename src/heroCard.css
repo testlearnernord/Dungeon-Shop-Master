@@ -292,3 +292,82 @@ body.arena-active #world-hero-card-mini{display:none!important}
   border:1px solid #bca071;border-radius:7px;background:#172423;color:#f2e7d0;
   white-space:normal;line-height:1.4;pointer-events:none;box-shadow:0 6px 18px #0008}
 .hero-trait:focus-visible>.hero-trait-tooltip{display:block}
+
+/* LIVE Dungeon skin for the SAME global Hero Card renderer. Scoped to the
+ * unified map so shop, archive and separate arenas keep their own layout. */
+body.live-dungeon-unified-active{
+  --dossier-accent:#d9bd7a;--dossier-glow:#a88b4a55;
+  --dossier-bg:linear-gradient(155deg,#212b2b,#101719 55%,#191e20);
+  --dossier-slot:linear-gradient(140deg,#28342f,#151c1e);
+  --dossier-line:#8d754b85;
+  --dossier-font:clamp(13px,.94vw,32px);
+}
+body.live-dungeon-unified-active.galvik-power-active{
+  --dossier-accent:#e8bcff;--dossier-glow:#a453e77a;
+  --dossier-bg:linear-gradient(155deg,#2c1a39,#13101b 55%,#1d1528);
+  --dossier-slot:linear-gradient(140deg,#352243,#17101f);
+  --dossier-line:#b28bca75;
+}
+body.live-dungeon-unified-active #world-hero-card-mini{
+  width:min(clamp(295px,19vw,580px),calc(100vw - 18px));
+}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values)>.hero-card{
+  --hc-ink:#f2e5cf;--hc-muted:#c6bbac;--hc-gold:#e5c27e;
+  font:500 var(--dossier-font)/1.35 system-ui,sans-serif;
+  background:var(--dossier-bg);border:1px solid #c39b58;border-radius:5px;
+  box-shadow:inset 0 0 0 3px #20191e,0 8px 26px #000a,0 0 14px var(--dossier-glow);
+  padding:.62em;gap:.65em;
+}
+body.live-dungeon-unified-active #dungeon-hero-detail-values>.hero-card{
+  box-shadow:none;border:0;padding:.15em .1em .45em;background:transparent;
+}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-identity{
+  padding:.4em .25em .6em;border-bottom:1px solid var(--dossier-line);gap:.5em
+}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-portrait.roster-portrait{
+  flex:0 0 3.65em;width:3.65em;height:3.65em;border:1px solid #e4ba74;border-radius:5px;
+  box-shadow:inset 0 0 0 2px #15111a,0 0 8px var(--dossier-glow)
+}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-name{
+  font:700 1.03em/1.2 Georgia,serif;color:#f8e3b2;letter-spacing:.015em
+}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-status{
+  font:650 .7em/1.3 system-ui,sans-serif;color:var(--dossier-accent);letter-spacing:.06em
+}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-glyph{width:1.15em;height:1.15em}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-overline{
+  font:700 .77em Georgia,serif;letter-spacing:.10em;color:#e6c987;margin:0 0 .3em;padding-bottom:.3em;border-bottom:1px solid var(--dossier-line)
+}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-vital-track{
+  height:.65em;background:#31252a;border:1px solid #b598696f;box-shadow:inset 0 0 5px #000
+}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-vital-fill{
+  background:linear-gradient(180deg,#b3f3ad,#52b65b 52%,#267b3b);box-shadow:0 0 7px #70c77a
+}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-vital-track[data-risk="critical"] .hero-card-vital-fill{
+  background:linear-gradient(#ffb28a,#b94437);box-shadow:0 0 8px #f4674d
+}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-vital-track[data-risk="wounded"] .hero-card-vital-fill{
+  background:linear-gradient(#ffda98,#b97837);box-shadow:0 0 6px #ebaf64
+}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-vital-heading{font-size:.84em;color:#e5dcc9}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-xp-track{height:.3em;background:#39303b}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-metric-value{font:700 .83em/1.3 system-ui,sans-serif}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-economy{gap:.65em}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-slot{
+  background:var(--dossier-slot);border:1px solid var(--dossier-line);border-radius:4px;padding:.3em;gap:.3em;max-width:none
+}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-slot-label{font:650 .72em/1.3 system-ui,sans-serif;color:#efdbb2}
+body.live-dungeon-unified-active :is(#world-hero-card-mini,#dungeon-hero-detail-values) .hero-card-item-art{width:1.8em;height:1.8em}
+body.live-dungeon-unified-active #dungeon-hero-detail-values .hero-card-stats .hero-card-metric{
+  background:var(--dossier-slot);border:1px solid var(--dossier-line);border-radius:4px;padding:.4em .25em
+}
+body.live-dungeon-unified-active #dungeon-hero-detail-values .hero-card-chips{display:grid;grid-template-columns:1fr;gap:.25em}
+body.live-dungeon-unified-active #dungeon-hero-detail-values .hero-card-chip{
+  background:var(--dossier-slot);border:1px solid var(--dossier-line);border-radius:3px;
+  font-size:.78em;color:#e4d7bf;padding:.35em .45em;overflow-wrap:anywhere;align-items:flex-start
+}
+body.live-dungeon-unified-active #dungeon-hero-detail-values .hero-card-chip>.ui-icon{width:1em;height:1em;color:var(--dossier-accent)}
+body.live-dungeon-unified-active #dungeon-hero-detail-values .hero-card-echo{font-size:.75em;color:#cfc4b6}
+body.live-dungeon-unified-active #dungeon-hero-detail-values .hero-card-unknown{font-size:.75em}
+body.live-dungeon-unified-active #world-hero-card-mini .hero-card--mini{max-height:calc(100dvh - 12px);overflow:hidden}

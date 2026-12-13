@@ -32,6 +32,9 @@ export class WorldHeroCards {
   private readonly mini=document.createElement("aside");
   private miniHeroId:string|null=null;
   private miniRoster:readonly AdventurerState[]|null=null;
+  private miniWidth=278;
+  private miniHeight=195;
+  private miniDungeon=false;
   private current:string|null=null;
   private snapshot:HeroCardView|null=null;
   private lastRoster:readonly AdventurerState[]|null=null;
@@ -113,21 +116,24 @@ export class WorldHeroCards {
     // Pointermove is often 60-144 Hz. Reuse the same DOM subtree until
     // either the inspected identity or its authoritative roster checkpoint
     // changes. Movement only updates two cheap positioning properties.
-    if(this.mini.hidden||this.miniHeroId!==heroId||
+    const dungeon=document.body.classList.contains("live-dungeon-unified-active");
+    if(this.mini.hidden||this.miniHeroId!==heroId||this.miniDungeon!==dungeon||
        this.miniRoster!==this.store.state.adventurers){
       const hero=liveHeroCard(this.store.state,heroId);
       if(!hero)return;
       this.mini.replaceChildren(renderHeroCard(hero,"mini"));
       this.miniHeroId=heroId;
       this.miniRoster=this.store.state.adventurers;
-      this.mini.hidden=false;
+      this.mini.hidden=false;this.miniDungeon=dungeon;
+      // Measure only when the actual card content/layout changes, not on every move.
+      const bounds=this.mini.getBoundingClientRect();this.miniWidth=bounds.width;this.miniHeight=bounds.height;
     }
-    // Flip near screen edges. No DOM-measurement loops in the render thread.
-    const width=278,height=195;
-    this.mini.style.left=Math.max(6,Math.min(innerWidth-width-6,
-      clientX+17))+"px";
-    this.mini.style.top=Math.max(6,Math.min(innerHeight-height-6,
-      clientY+16))+"px";
+    this.placeMini(clientX,clientY);
+  }
+  private placeMini(x:number,y:number):void{
+    const width=this.miniWidth,height=this.miniHeight;
+    this.mini.style.left=Math.max(6,Math.min(innerWidth-width-6,x+width+17>innerWidth?x-width-12:x+17))+"px";
+    this.mini.style.top=Math.max(6,Math.min(innerHeight-height-6,y+height+16>innerHeight?y-height-12:y+16))+"px";
   }
   hideMini():void{
     if(this.mini.hidden)return;
@@ -140,11 +146,7 @@ export class WorldHeroCards {
       this.showMini(heroId,e.clientX,e.clientY));
     element.addEventListener("pointermove",e=>{
       if(this.mini.hidden)return;
-      const width=278,height=195;
-      this.mini.style.left=Math.max(6,Math.min(innerWidth-width-6,
-        e.clientX+17))+"px";
-      this.mini.style.top=Math.max(6,Math.min(innerHeight-height-6,
-        e.clientY+16))+"px";
+      this.placeMini(e.clientX,e.clientY);
     });
     element.addEventListener("pointerleave",()=>this.hideMini());
     element.addEventListener("focus",()=>{
