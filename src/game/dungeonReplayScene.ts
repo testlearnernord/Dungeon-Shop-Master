@@ -26,7 +26,7 @@ import {
 } from "./dungeonReplayPlayback.ts";
 import {
   dungeonReplayCast, dungeonReplayFocusIds,
-  recordedTemporaryPartyVisuals,
+  recordedTemporaryPartyVisuals, recordedHqExplorationCast,
 } from "./dungeonReplayCast.ts";
 import {
   recordedTemporaryPartyFormation, recordedPartyMemberAlive,
@@ -102,6 +102,7 @@ export class DungeonReplayScene {
   private readonly heroPreview:HeroVisual|null;
   private readonly hqDetail:HqDungeonDetail|null;
   private hqDetailSuspended=false;
+  private replayHqCast:ReturnType<typeof recordedHqExplorationCast>=[];
 
   constructor(
     private readonly scene:Scene,
@@ -165,7 +166,10 @@ export class DungeonReplayScene {
     this.combatMaterials.length=0;
   }
 
-  setReplay(record:SpatialDungeonReplay|null):void {
+  setReplay(record:SpatialDungeonReplay|null,names:ReadonlyMap<string,string>=new Map()):void {
+    this.hqDetailSuspended=false;
+    this.hqDetail?.setObservations([]);
+    this.replayHqCast=record?recordedHqExplorationCast(record,names):[];
     this.floorFrame=null;
     this.ghoulMap?.reset();
     // Historical tapes own their own recorded positions. Restore authored
@@ -382,9 +386,28 @@ export class DungeonReplayScene {
       model.root.rotation.y=member.heading;
       this.animateHero(model,member.walking?"move":"recover",snapshot.time);
     }
+    this.refreshHqReplay(snapshot);
     this.showBattleMarker(snapshot.encounter);
     this.updateVisibility(snapshot);
     return snapshot;
+  }
+
+  /** The recorded map uses the same bounded scene owner as LIVE. No wall
+   * clock, live emotion facts, current equipment or simulated combat. */
+  private refreshHqReplay(snapshot:DungeonPlaybackSnapshot):void{
+    if(!this.hqDetail)return;
+    const record=this.replay;
+    if(!record||snapshot.encounter||this.hqDetailSuspended){
+      this.hqDetail.setTarget(null);return;
+    }
+    const targets:HqDungeonDetailTarget[]=this.replayHqCast.flatMap(identity=>{
+      const model=identity.id===record.heroId?this.hero:this.companionHeroes.get(identity.id);
+      if(!model||!model.root.isEnabled())return [];
+      const dead=identity.id===record.heroId&&snapshot.hp<=0;
+      return [{model,identity,walking:!dead&&!snapshot.finished&&snapshot.action==="walk",gait:snapshot.time,floorPick:false,
+        replayTime:snapshot.time,replayDead:dead}];
+    });
+    this.hqDetail.setTargets(targets,record.heroId);
   }
 
   private updateVisibility(snapshot:DungeonPlaybackSnapshot):void {
@@ -1148,6 +1171,7 @@ export class DungeonReplayScene {
     if(suspended)this.hqDetail?.setTarget(null);
     else if(this.floorFrame)this.refreshHqFloorDetail();
     else if(this.liveFrame)this.poseLiveParty();
+    else if(this.replay&&this.lastSnapshot)this.refreshHqReplay(this.lastSnapshot);
   }
   inspectHqDetail(){return this.hqDetail?.snapshot()??null;}
   inspectHqFloorCandidates(){return this.floorFrame?.heroes.filter(h=>!h.inCombat&&h.activity!=="portal").map(h=>({id:h.id,name:h.name}))??[];}

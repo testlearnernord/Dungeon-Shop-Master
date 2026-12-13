@@ -103,3 +103,5 @@ HQ Animation Completion candidate: seven missing semantic slots now selectable (
 
 
 **Owner override (2026-12-13):** Hero Memory & Relationships #566 frozen indefinitely, not next after HQ. #563 merged 82ddff6 with all 34 identities and both real LIVE tests green. Immediate priority extreme CI reduction: ordinary PR TypeScript + six core unit files and one title/save/load smoke; all HQ/RC/roster/headwear/scheduled checks manual. Actual Pages deployment retains baked build/verification. #564/#565 remain outstanding, no new gameplay epic authorized. See CI_POLICY.md.
+
+**Owner stop decision (2026-12-13):** finish only #564 historical exploration and #565 Galvik's Table in that order, then CUT / pause HQ development. No automatic follow-on features, no automatic Hero Memory, no equipment thaw. Technical/visual acceptance and default-mode decision are not silently implied; report unresolved items and wait for owner direction.

@@ -3,7 +3,7 @@ import {expect,test,type Page} from "@playwright/test";
 // Dedicated explicit RC scope. Keep the existing ordinary E2E and CI
 // behavior unchanged, and use the exact game save/clock APIs, not fake actors.
 test.skip(process.env.DSM_HQ_RC!=="1","Explicit HQ release-candidate scope");
-type Actor={id:string;status?:string;anatomy?:string;visible?:boolean;legacyVisible?:boolean;position?:number[]|null;anatomyPerformance?:unknown;bodyPerformance?:unknown;cue?:string};
+type Actor={id:string;status?:string;anatomy?:string;visible?:boolean;legacyVisible?:boolean;position?:number[]|null;anatomyPerformance?:unknown;bodyPerformance?:unknown;cue?:string;action?:string;replayTime?:number|null;recordedEquipment?:unknown;portrait?:number|null;acting?:{time:number;live:boolean}};
 type Snapshot={active:boolean;floor:number|null;worldTick:number;candidates:{id:string}[];detail:null|{resident:number;pending:number;visibleCount:number;limit:number;actors:Actor[]};mapResources:null|{meshes:number;skeletons:number;transforms:number;groups:number;activeHqAnchors:number};arena:{id:string;phase:string;visual:Actor|null}[]};
 async function read(page:Page):Promise<Snapshot>{
   return page.evaluate(()=>{
@@ -31,7 +31,7 @@ async function saved(page:Page){
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
     const s=await new CampaignStorage().loadGame();
     if(!s)throw Error("Missing actual saved campaign");
-    return {tick:s.worldClock.tick,adventurers:s.adventurers,parties:s.dungeonParties,worlds:s.dungeonWorlds,live:s.liveDungeon,events:s.events,gold:s.shopEconomy.gold};
+    return {tick:s.worldClock.tick,adventurers:s.adventurers,parties:s.dungeonParties,worlds:s.dungeonWorlds,live:s.liveDungeon,events:s.events,gold:s.shopEconomy.balance};
   });
 }
 async function sampleFrames(page:Page){
@@ -228,4 +228,64 @@ test("RC: genuine saved LIVE encounter uses HQ anatomy; arena handoff does not a
   const report={surface:"LIVE arena",heroId,loadMs,frames,arena,afterClose:await read(page),unchangedCampaign:true};
   console.log("HQ RC arena evidence",JSON.stringify(report));
   await info.attach("hq-rc-arena.json",{body:JSON.stringify(report,null,2),contentType:"application/json"});
+});
+
+
+// Explicit manual HQ replay scope; this never expands ordinary PR CI.
+test("RC: historical exploration HQ samples, rewind and teardown",async({page},info)=>{
+  test.setTimeout(360000);
+  const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
+  await prepareFixture(page);
+  const fixture=await page.evaluate(async()=>{
+    const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
+    const {GameStore}=await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
+    const {DUNGEON_STEP_INTERVAL_TICKS}=await import("/Dungeon-Shop-Master/src/game/liveDungeonRuntime.ts");
+    const {CampaignStorage,createSave,parseSave}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    const {buildDungeonPlayback}=await import("/Dungeon-Shop-Master/src/game/dungeonReplayPlayback.ts");
+    const {heroPortraitIndex}=await import("/Dungeon-Shop-Master/src/game/heroIdentity.ts");
+    const store=new GameStore(createGameState(7351));store.enableLiveDungeon();
+    const recorded=()=>store.state.events.find(e=>e.type==="dungeon-live"&&e.dungeonReplay?.steps.some(s=>s.action==="walk")&&store.state.adventurers.some(h=>h.id===e.dungeonReplay?.heroId));
+    for(let ticks=0;ticks<10000&&!recorded();ticks+=DUNGEON_STEP_INTERVAL_TICKS)store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+    const event=recorded(),record=event?.dungeonReplay;
+    if(!event||!record)throw Error("No authentic recorded walk within bounded scheduler window");
+    const hero=store.state.adventurers.find(h=>h.id===record.heroId)!;
+    const timeline=buildDungeonPlayback(record),walk=timeline.segments.find(s=>s.kind==="walk")!;
+    const mid=Math.round((walk.start+walk.end)*500/timeline.duration);
+    const restored=parseSave(JSON.stringify(createSave(store.state)));
+    await new CampaignStorage().saveGame(restored);
+    return {eventId:event.id,id:hero.id,portrait:heroPortraitIndex(hero.id,hero.name),equipment:record.appearance.equipment,mid};
+  });
+  await bootSaved(page);
+  const before=await saved(page);
+  await page.locator("#open-dungeon").click();
+  await page.locator("#dungeon-open-archive").click();
+  await page.locator("#dungeon-replay-select").selectOption(fixture.eventId);
+  const playback=page.locator("#dungeon-play");
+  if((await playback.textContent())?.includes("Pause"))await playback.click();
+  await expect(playback).toContainText("Play");
+  const seek=async(value:number)=>page.locator("#dungeon-timeline").evaluate((node,n)=>{
+    const slider=node as HTMLInputElement;slider.value=String(n);
+    slider.dispatchEvent(new Event("input",{bubbles:true}));
+  },value);
+  const sample=async(value:number)=>{
+    await seek(value);
+    const s=await waitFloor(page,[fixture.id]);
+    const a=s.detail!.actors.find(a=>a.id===fixture.id)!;
+    expect(a.portrait).toBe(fixture.portrait);expect(a.recordedEquipment).toEqual(fixture.equipment);
+    expect(a.acting?.live).toBe(false);expect(a.replayTime).not.toBeNull();
+    return {position:a.position,action:a.action,time:a.replayTime,face:a.acting?.time};
+  };
+  const start=await sample(0),walk=await sample(fixture.mid);
+  expect(walk.action).toBe("hero.walk");
+  expect(walk.position).not.toEqual(start.position);
+  expect(await sample(0)).toEqual(start);
+  expect(await sample(fixture.mid)).toEqual(walk);
+  await page.locator("#dungeon-replay-select").selectOption("preview");
+  await expect.poll(async()=>(await read(page)).detail?.resident??0).toBe(0);
+  await page.locator("#close-dungeon").click();
+  await expect.poll(async()=>{const s=await read(page);return !s.active&&s.detail===null&&s.mapResources===null;}).toBe(true);
+  expect(await saved(page)).toEqual(before);expect(errors).toEqual([]);
+  const report={fixture,start,walk,unchangedCampaign:true};
+  console.log("HQ RC historical exploration evidence",JSON.stringify(report));
+  await info.attach("hq-rc-historical.json",{body:JSON.stringify(report,null,2),contentType:"application/json"});
 });

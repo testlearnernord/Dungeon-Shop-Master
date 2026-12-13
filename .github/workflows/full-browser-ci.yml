@@ -19,6 +19,7 @@ on:
           - hq-fast
           - hq-unit
           - hq-rc-surfaces
+          - hq-replay
           - core-browser
           - hq-hero-evidence
           - hq-headwear
@@ -159,7 +160,7 @@ jobs:
           retention-days: 7
 
   rc-surfaces:
-    if: inputs.suite == 'hq-release-candidate' || inputs.suite == 'hq-rc-surfaces'
+    if: inputs.suite == 'hq-release-candidate' || inputs.suite == 'hq-rc-surfaces' || inputs.suite == 'hq-replay'
     name: HQ RC live surfaces and lifecycle
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -171,12 +172,22 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install chromium
+      - if: inputs.suite == 'hq-replay'
+        run: node --experimental-strip-types --test tests/unit/hqRecordedExploration.test.ts tests/unit/dungeonReplayPlayback.test.ts
       - name: Real campaign LIVE floor and arena (worker path)
+        if: inputs.suite != 'hq-replay'
         timeout-minutes: 20
         env:
           DSM_HQ_RC: "1"
           HQ_ANATOMY_BAKE: "off"
-        run: xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1
+        run: xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1 --grep-invert "RC: historical"
+      - name: Recorded exploration identity and seek (worker path)
+        if: inputs.suite == 'hq-replay'
+        timeout-minutes: 10
+        env:
+          DSM_HQ_RC: "1"
+          HQ_ANATOMY_BAKE: "off"
+        run: xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1 --grep "RC: historical"
       - name: Upload RC surface evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -189,7 +200,7 @@ jobs:
           retention-days: 7
 
   browser:
-    if: inputs.suite != 'hq-hero-evidence' && inputs.suite != 'hq-headwear' && inputs.suite != 'hq-release-candidate' && inputs.suite != 'hq-fast' && inputs.suite != 'hq-rc-surfaces'
+    if: inputs.suite != 'hq-hero-evidence' && inputs.suite != 'hq-headwear' && inputs.suite != 'hq-release-candidate' && inputs.suite != 'hq-fast' && inputs.suite != 'hq-rc-surfaces' && inputs.suite != 'hq-replay'
     timeout-minutes: 60
     name: Regression (${{ inputs.suite }}, manual)
     runs-on: ubuntu-24.04
