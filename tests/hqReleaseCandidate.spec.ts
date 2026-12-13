@@ -51,7 +51,20 @@ async function boot(page:Page){
   await expect(page.locator("#save-status")).toHaveText(/^(?:Saved|Continued saved) Day 1\.$/,{timeout:60000});
   await expect(page.locator("body")).toHaveAttribute("data-hq-shop-preview","ready");
   // Warm the same browser-side source imports before writing a fixture.
-  await page.evaluate(async()=>{await import("/Dungeon-Shop-Master/src/game/gameState.ts");await import("/Dungeon-Shop-Master/src/game/gameStore.ts");await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");await import("/Dungeon-Shop-Master/src/game/dungeonLayout.ts");await import("/Dungeon-Shop-Master/src/game/spatialDungeonExploration.ts");});
+  await expect.poll(async()=>{
+    try{
+      return await page.evaluate(async()=>{
+        await import("/Dungeon-Shop-Master/src/game/gameState.ts");
+        await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
+        await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+        await import("/Dungeon-Shop-Master/src/game/dungeonLayout.ts");
+        await import("/Dungeon-Shop-Master/src/game/spatialDungeonExploration.ts");
+        await import("/Dungeon-Shop-Master/src/game/heroProgression.ts");
+        return true;
+      });
+    }catch(error){if(/Execution context was destroyed|Failed to fetch dynamically imported module/.test(String(error)))return false;throw error;}
+  },{timeout:30000,intervals:[200,400,800]}).toBe(true);
+  await expect(page.locator("#save-status")).toHaveText(/^(?:Saved|Continued saved) Day 1\.$/,{timeout:60000});
 }
 test("RC: three LIVE heroes, selected identity, floor switch and teardown preserve campaign",async({page},info)=>{
   test.setTimeout(600000);
@@ -184,7 +197,12 @@ test("RC: genuine saved LIVE encounter uses HQ anatomy; arena handoff does not a
 
   await page.reload();await expect(page.locator("#day")).toHaveText("Day 1",{timeout:60000});
   const before=await saved(page);
-  await page.locator("#open-dungeon").click();
+  await page.locator("#open-roster").click();
+  const card=page.locator("#roster-detail-list details.roster-card[data-hero-id='"+heroId+"']");
+  await expect(card).toBeVisible();
+  await card.locator("summary").click();
+  await card.locator(".roster-watch-live").click();
+  await expect(page.locator("#dungeon-mode-description")).toContainText("whole-floor dungeon overview",{timeout:30000});
   await expect(page.locator("#dungeon-watch-live-combat")).toBeVisible({timeout:30000});
   const start=Date.now();
   await page.locator("#dungeon-watch-live-combat").click();
