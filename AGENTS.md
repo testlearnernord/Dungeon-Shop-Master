@@ -117,3 +117,6 @@ Exhausted ordinary route resupply: an affordable first class weapon or sale-wort
 
 
 **Hood silhouette pass 2:** owner confirms hair clipping resolved after #558, but several hoods resemble caps. Revise all six true hoods only, keep wraps/hat/covered-hair envelopes unchanged. Prefer an open face-to-neck silhouette, continuous side/nape panels and restrained rear volume; do not extend rigid head-bound cloth below the neck cut. Numerical hood and hair clearance gates do not replace in-game art acceptance. See headwear audit.
+
+
+**Living Heroes V1:** Only committed timestamped shop facts and displayed speech turns drive acting. Existing traits are presentation gain, not AI modifiers. Separate modal/idle cosmetic time from saved world clock; no movement/commerce in face refresh. Live transitions may blend, replay/seek must remain absolute. Keep visible HQ budget, no additional geometry, no equipment thaw. Requested acting diagnostics are not art acceptance; see runtime ledger.

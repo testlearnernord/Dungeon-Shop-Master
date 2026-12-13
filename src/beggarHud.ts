@@ -78,6 +78,7 @@ export function setupBeggarHud(
     dialog.showModal();
     visitors.holdBeggarConversation(heroId);
     render();
+    visitors.presentBeggarLine(heroId,request.textContent??"");
     return true;
   };
 

@@ -944,6 +944,7 @@ export class DungeonReplayScene {
   }
 
   advanceLiveFloorPresentation(dt:number):void {
+    this.hqDetail?.advanceFaces(dt);
     if(this.floorTravel.size||this.floorFrame?.heroes.some(h=>h.activity==="looting"))this.poseLiveFloor(dt);
     if(this.floorMonsterTravel.size)this.poseLiveMonsters(dt);
     this.ghoulMap?.tick(performance.now()/1000);
@@ -983,6 +984,7 @@ export class DungeonReplayScene {
 
   /** Cheap cosmetic RAF work only during one already committed tile step. */
   advanceLivePresentation(deltaSeconds:number):void {
+    this.hqDetail?.advanceFaces(deltaSeconds);
     if(!this.liveTransit||!this.liveFrame||this.liveFrame.combat)return;
     const dt=Math.min(.1,Math.max(0,deltaSeconds));
     this.liveTransitSeconds=Math.min(LIVE_PARTY_STEP_SECONDS,

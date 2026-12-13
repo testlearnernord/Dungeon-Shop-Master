@@ -1,12 +1,14 @@
+import {hqTraitFaceGain,hqTraitSpeechGain} from "./hqHeroLivingActing.ts";
+import type {TraitId} from "./traitCatalog.ts";
 import type {HqHeroBody} from "./hqHeroSceneAssets.ts";
 import {isHqAnatomicalPilot,parseHqAnatomicalAsset,parseHqOralAsset,type HqAnatomicalAsset,type HqOralAsset} from "./hqHeroAnatomicalHead.ts";
 import {hqAnatomicalSourcePortrait,hqContrastAnatomicalAsset} from "./hqHeroAnatomicalIdentity.ts";
-import {sampleHqActionFace,type HqSpeechRole} from "./hqHeroActionFace.ts";
+import {sampleHqActionFace,sampleHqSpeech,type HqSpeechRole} from "./hqHeroActionFace.ts";
 import {hqEmotionsFromCombatCue,projectHqEmotion,type HqEmotionFact,type HqEmotionReading} from "./hqHeroEmotionProjection.ts";
 import type {HqHeroAction} from "./hqHeroActions.ts";
 import type {GroupCombatCue,GroupReplayFrame} from "./groupCombat.ts";
 
-export type HqRuntimeFaceContext=Readonly<{time:number;worldTarget?:readonly [number,number,number];speech?:HqSpeechRole;emotion?:HqEmotionReading}>;
+export type HqRuntimeFaceContext=Readonly<{time:number;worldTarget?:readonly [number,number,number];speech?:HqSpeechRole;emotion?:HqEmotionReading;traits?:readonly TraitId[];phase?:number;speechTime?:number;live?:boolean}>;
 type HeadPair=Readonly<{asset:HqAnatomicalAsset;oral:HqOralAsset}>;
 
 /** One source pair per rig and scene. Identity-specific pigment and geometry
@@ -43,12 +45,20 @@ export class HqRuntimeHeadAssets{
  * surface; absent facts never invent dialogue or a partner. */
 export function hqRuntimeFaceSample(action:HqHeroAction,progress:number,variant:number,context:HqRuntimeFaceContext){
   const time=Number.isFinite(context.time)?Math.max(0,context.time):0;
-  const sample=sampleHqActionFace(action,time,progress,context.speech??"silent",variant);
+  const phase=Number.isFinite(context.phase)?Math.max(0,context.phase!):0,clock=time+phase;
+  const role=context.speech??"silent",traits=context.traits??[];
+  const sample=sampleHqActionFace(action,clock,progress,role,variant);
   const event=context.emotion;
   const target=context.worldTarget?.every(Number.isFinite)?context.worldTarget:undefined;
-  return {time,...sample,inspect:action==="shop.inspect",emotion:event&&event.sourceId?event.emotion:sample.emotion,
-    intensity:event&&event.sourceId?event.intensity:sample.intensity,
-    attention:sample.attention==="scan"?undefined:sample.track&&target?{track:true,worldTarget:target}:sample.track?undefined:{track:false}};
+  // Actual displayed lines can accompany carry/walk clips, not combat.
+  const explicitLine=role==="speaker"&&context.speechTime!==undefined&&Number.isFinite(context.speechTime)&&context.speechTime>=0&&(action.startsWith("shop.")||action.startsWith("hero."));
+  const speaking=explicitLine||sample.speaking;
+  const dead=action==="combat.death",emotion=dead?"neutral":event?.sourceId?event.emotion:sample.emotion;
+  const strength=dead?0:event?.sourceId?event.intensity:sample.intensity;
+  const mouth=explicitLine?sampleHqSpeech(context.speechTime!,variant):sample.mouth;
+  return {time:clock,...sample,speaking,smile:speaking?.06:sample.smile,mouth:Math.min(1,mouth*(speaking?hqTraitSpeechGain(traits):1)),inspect:action==="shop.inspect",
+    emotion,intensity:Math.min(1,strength*hqTraitFaceGain(traits,emotion)),emotionSource:dead?null:event?.sourceId??null,speechRole:role,live:context.live===true,
+    attention:sample.track&&target?{track:true,worldTarget:target}:sample.attention==="scan"?undefined:{track:false}};
 }
 
 /** Actual cue prefix only, never future tape. A target is a committed actor

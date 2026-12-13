@@ -39,6 +39,10 @@ import {npcLocomotion,easedNpcWalkSpeed,turnNpcToward} from "./npcLocomotion.ts"
 import {npcShopPose,type ConfirmedVisualAction,type NpcShopGestureInput} from "./npcShopGestures.ts";
 import type {HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
 import {HqShopVisualAdapter} from "./hqShopVisualAdapter.ts";
+import {HqShopActingFacts,hqDisplayedLineDuration,hqDisplayedSpeech,hqHeadingAttention} from "./hqHeroLivingActing.ts";
+import type {WorldEvent} from "./gameState.ts";
+import type {AdventurerState} from "./adventurers.ts";
+import type {HqRuntimeFaceContext} from "./hqHeroRuntimeFace.ts";
 import {getCounterPlacement} from "./shopLayout.ts";
 
 import type { ShopLayout } from "./shopLayout.ts";
@@ -502,6 +506,9 @@ export class NpcVisualSystem {
   private paidThisVisit:ReadonlySet<string>=new Set();
   private wishBubblesVisible=true;
   private engagedBeggarId:string|null=null;
+  private readonly actingFacts=new HqShopActingFacts();
+  private actingTick:()=>number=()=>0;
+  private modalSpeech:{heroId:string;duration:number;elapsed:number;time:number}|null=null;
   private readonly customerBubble:NpcCustomerBubble;
   private readonly customerBarkQueue:PendingCustomerBark[]=[];
   private activeCustomerBark:{entry:PendingCustomerBark;until:number}|null=null;
@@ -510,7 +517,32 @@ export class NpcVisualSystem {
   /** An E-dialog is an actual customer conversation. Keep that customer
    * present, looking at Galvik, and do not expire their request mid-dialog. */
   holdBeggarConversation(heroId:string|null):void {
+    if(this.engagedBeggarId!==heroId)this.modalSpeech=null;
     this.engagedBeggarId=heroId;
+  }
+  setHqActingFacts(events:readonly WorldEvent[],heroes:readonly AdventurerState[],readTick:()=>number):void{
+    if(!this.hqOwner?.runtimeAnatomyEnabled)return;
+    this.actingTick=readTick;this.actingFacts.update(events,heroes,readTick());
+  }
+  clearHqActingFacts():void{this.actingFacts.clear();this.modalSpeech=null;this.engagedBeggarId=null;}
+  /** Called once for the real displayed request line, never on a store redraw. */
+  presentBeggarLine(heroId:string,line:string):void{
+    const npc=this.npcs.get(heroId);if(!npc?.hq||heroId!==this.engagedBeggarId)return;
+    this.modalSpeech={heroId,duration:hqDisplayedLineDuration(line),elapsed:0,time:npc.performanceTime};
+  }
+  private actingContext(npc:NpcVisual,time:number,target:readonly [number,number,number]|undefined,modal=false):HqRuntimeFaceContext{
+    const id=npc.visitor.id,now=performance.now(),bark=this.activeCustomerBark;
+    const turn=modal?this.modalSpeech:!this.customerBubble.root.hidden&&bark&&now<bark.until?{heroId:bark.entry.heroId,elapsed:Math.max(0,(now-(bark.until-2600))/1000),duration:2.6}:null;
+    return {time,live:true,worldTarget:target,...this.actingFacts.read(id,this.actingTick()),...hqDisplayedSpeech(id,turn,id===this.engagedBeggarId)};
+  }
+  /** Only the actual open credit dialogue receives a cosmetic clock while
+   * gameplay is paused. Never call animate(), move(), or advanceWorldTicks. */
+  advanceHqDialoguePresentation(dt:number):void{
+    if(!this.hqOwner?.runtimeAnatomyEnabled||!this.modalSpeech||!this.engagedBeggarId||document.hidden||!document.querySelector("#beggar-dialog[open]"))return;
+    const turn=this.modalSpeech,npc=this.npcs.get(turn.heroId),camera=this.scene.activeCamera?.globalPosition;
+    if(!npc?.hq||!camera)return;
+    const bounded=Math.min(.1,Math.max(0,Number.isFinite(dt)?dt:0));turn.elapsed+=bounded;turn.time+=bounded;
+    npc.hq.refreshFace(this.actingContext(npc,turn.time,[camera.x,camera.y,camera.z],true));
   }
 
   constructor(private readonly scene: Scene,private readonly hqOwner?:HqHeroPresentationScene) {
@@ -1987,9 +2019,11 @@ export class NpcVisualSystem {
     npc.root.metadata.animatingWalk=motion.moving;
     npc.root.metadata.actualSpeed=Math.round(motion.speed*100)/100;
     npc.root.metadata.shopGesture=pose.gesture;
-    npc.hq?.update(hqIdentity(npc.visitor),gestureInput,npc.animationTime,
-      npc.heldMeshes,{time:npc.performanceTime,worldTarget:facialTarget,
-        speech:conversing&&this.activeCustomerBark?.entry.heroId===npc.visitor.id?"speaker":conversing?"listener":"silent"});
+    if(npc.hq){
+      if(!facialTarget&&motion.moving){const next=npc.route[npc.waypoint];facialTarget=next?[next.x,2.1,next.z]:hqHeadingAttention(npc.root.position.x,2.1,npc.root.position.z,npc.root.rotation.y);}
+      if(!facialTarget&&!this.customerBubble.root.hidden&&this.activeCustomerBark?.entry.heroId===npc.visitor.id){const camera=this.scene.activeCamera?.globalPosition;if(camera)facialTarget=[camera.x,camera.y,camera.z];}
+      npc.hq.update(hqIdentity(npc.visitor),gestureInput,npc.animationTime,npc.heldMeshes,this.actingContext(npc,npc.performanceTime,facialTarget));
+    }
   }
 
   private dispose(npc: NpcVisual): void {

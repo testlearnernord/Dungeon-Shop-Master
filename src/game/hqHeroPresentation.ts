@@ -44,6 +44,9 @@ export class HqHeroPresentation {
   private faceStatus:"disabled"|"ready"|"unsupported"|"failed"="disabled";
   private faceSample:ReturnType<typeof hqRuntimeFaceSample>|null=null;
   private faceDirty=false;
+  private facePose:{action:HqHeroAction;progress:number;variant:number}|null=null;
+  private faceAbsolute=true;
+  get actingSample(){return this.faceSample;}
   get anatomicalStatus(){return this.faceStatus;}
   private faceTiming:Readonly<{cache:string;source:"baked"|"worker";decodeMs:number;bakeError?:string;workerMs:number;waitMs:number;queueMs:number;uploadMs:number;maxStepMs:number;steps:number;bodyMs:number;headAssetMs:number;totalMs:number}>|null=null;
   get anatomicalPerformance(){return this.faceTiming;}
@@ -156,16 +159,28 @@ export class HqHeroPresentation {
       const group=this.current.actor.groups.get(result.clip);
       const fps=group?.targetedAnimations[0]?.animation.framePerSecond??30;
       const seconds=group&&fps>0?(group.to-group.from)/fps*Math.max(0,Math.min(1,progress)):0;
-      this.faceSample=hqRuntimeFaceSample(action,progress,variant,face??{time:seconds});
-      this.faceDirty=true;
-    }else{this.faceSample=null;this.faceDirty=false;}
+      this.facePose={action,progress,variant};
+      this.sampleFace(face??{time:seconds});
+    }else{this.faceSample=null;this.faceDirty=false;this.facePose=null;}
     this.current.actor.anchor.setEnabled(this.shown);
     this.sync();
     return result;
   }
+  private sampleFace(context:HqRuntimeFaceContext):void{
+    const pose=this.facePose;if(!pose)return;
+    const previous=this.faceSample,next=hqRuntimeFaceSample(pose.action,pose.progress,pose.variant,context);
+    // Live blends; replay, seeks, hidden actors and discontinuities reset.
+    this.faceAbsolute=!next.live||!previous?.live||next.time<previous.time||next.time-previous.time>.35;
+    this.faceSample=next;this.faceDirty=true;
+  }
+  /** Face only: no clip/root/gear/cargo or world writes. */
+  refreshFace(context:HqRuntimeFaceContext):void{
+    if(!this.shown||!this.anatomy||this.current.status!=="ready"||!this.facePose)return;
+    this.sampleFace(context);this.syncFace();
+  }
   /** Explicit visual fallback without discarding the loaded actor. */
   hide():void{
-    this.shown=false;this.faceSample=null;this.faceDirty=false;
+    this.shown=false;this.faceSample=null;this.faceDirty=false;this.facePose=null;
     if(this.current.status!=="ready")return;
     this.animation?.clear();this.root?.setGroundLift(0);
     this.current.actor.anchor.setEnabled(false);this.weapons?.update();
@@ -183,13 +198,15 @@ export class HqHeroPresentation {
   sync():void{
     if(this.current.status!=="ready")return;
     if(this.shown)this.root?.update();
-    if(this.shown&&this.anatomy&&this.faceSample&&this.faceDirty){
-      const s=this.faceSample;this.faceDirty=false;
-      try{this.anatomy.setExpression(s.time,s.smile,s.mouth,s.track,s.blink,"auto",s.inspect,s.emotion,s.intensity,[],s.attention,true);}
-      catch(error){this.anatomy.dispose();this.anatomy=null;this.faceStatus="failed";console.warn("HQ facial pose fallback",error);}
-    }
+    this.syncFace();
     this.weapons?.update();
     if(this.shown)this.afterSync?.();
+  }
+  private syncFace():void{
+    if(!this.shown||!this.anatomy||!this.faceSample||!this.faceDirty)return;
+    const s=this.faceSample;this.faceDirty=false;
+    try{this.anatomy.setExpression(s.time,s.smile,s.mouth,s.track,s.blink,"auto",s.inspect,s.emotion,s.intensity,[],s.attention,this.faceAbsolute);}
+    catch(error){this.anatomy.dispose();this.anatomy=null;this.faceStatus="failed";console.warn("HQ facial pose fallback",error);}
   }
   diagnostics(){
     if(this.current.status!=="ready")throw Error("HQ presentation is not ready");
@@ -199,7 +216,7 @@ export class HqHeroPresentation {
     if(this.current.status==="disposed")return;
     const previous=this.current;
     this.current={status:"disposed"};this.cancellation.abort();this.shown=false;
-    this.anatomy?.dispose();this.anatomy=null;this.faceSample=null;this.faceDirty=false;
+    this.anatomy?.dispose();this.anatomy=null;this.faceSample=null;this.faceDirty=false;this.facePose=null;
     this.garments?.dispose();this.garments=null;
     this.weapons?.dispose();this.animation?.dispose();
     if(previous.status==="ready")previous.actor.dispose();

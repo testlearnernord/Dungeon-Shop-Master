@@ -3,6 +3,7 @@ import type {AbstractMesh} from "@babylonjs/core/Meshes/abstractMesh";
 import type {HeroVisual} from "./heroVisual.ts";
 import type {HqHeroPresentation,HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
 import {hqDetailIdentityKey} from "./hqHeroLoadScheduling.ts";
+import {hqHeadingAttention,hqIdentityFacePhase} from "./hqHeroLivingActing.ts";
 
 export interface HqDungeonDetailTarget {
   readonly model:HeroVisual;
@@ -40,6 +41,8 @@ export function hqDungeonAdmission<T extends {identity:{id:string;name:string|nu
  * Unopted runtime retains the old selected-only behavior. */
 export class HqDungeonDetail{
   private owner:HqHeroPresentationScene|null=null;
+  private actingClock=0;
+  private actingLast=0;
   private loading:Promise<void>|null=null;
   private desired:readonly HqDungeonDetailTarget[]=[];
   private selected:string|null=null;
@@ -133,6 +136,21 @@ export class HqDungeonDetail{
   private visibility(active:ActiveDetail,hq:boolean):void{
     for(const entry of active.legacy)if(!entry.mesh.isDisposed())entry.mesh.isVisible=hq?false:entry.visible;
   }
+  private faceContext(target:HqDungeonDetailTarget){
+    const root=target.model.root;
+    return {time:this.actingClock,phase:hqIdentityFacePhase(target.identity.id),live:true,
+      worldTarget:target.walking?hqHeadingAttention(root.position.x,root.position.y+1.2,root.position.z,root.rotation.y):undefined};
+  }
+  /** Only admitted, visible ready actors; idle face clock is not gait time. */
+  advanceFaces(dt:number):void{
+    if(this.closed||!this.owner?.runtimeAnatomyEnabled)return;
+    this.actingClock+=Math.min(.1,Math.max(0,Number.isFinite(dt)?dt:0));
+    if(this.actingClock-this.actingLast<1/12)return;this.actingLast=this.actingClock;
+    for(const entry of this.actors.values()){
+      const state=entry.request.state;
+      if(state.status==="ready"&&state.actor.anchor.isEnabled()&&!entry.target.model.root.isDisposed()&&entry.target.model.root.isEnabled()&&entry.request.anatomicalStatus==="ready")entry.request.refreshFace(this.faceContext(entry.target));
+    }
+  }
   private paint(active:ActiveDetail):void{
     const {target,request}=active,root=target.model.root;
     if(request.state.status!=="ready")return;
@@ -150,7 +168,7 @@ export class HqDungeonDetail{
         active.equipmentKey=key;
       }
       const result=request.pose(target.walking?"hero.walk":"hero.idle",
-        target.walking?((Math.max(0,target.gait)*13/(2*Math.PI))%1):.25,0,1,undefined,{time:Math.max(0,target.gait)});
+        target.walking?((Math.max(0,target.gait)*13/(2*Math.PI))%1):.25,0,1,undefined,this.faceContext(target));
       this.visibility(active,result.status==="selected");
     }catch(error){console.warn("HQ dungeon pose fallback",error);const key=keyOf(target);this.failed.add(key);this.release(key);}
   }
@@ -163,7 +181,7 @@ export class HqDungeonDetail{
     const entries=[...this.actors.values()].map(({target,request,legacy})=>{
       const state=request.state,ready=state.status==="ready";
       return {id:target.identity.id,status:state.status,body:ready?state.actor.body:null,
-        anatomy:request.anatomicalStatus,anatomyPerformance:request.anatomicalPerformance,bodyPerformance:request.bodyPerformance,
+        acting:request.actingSample,anatomy:request.anatomicalStatus,anatomyPerformance:request.anatomicalPerformance,bodyPerformance:request.bodyPerformance,
         action:target.walking?"hero.walk":"hero.idle",
         position:ready?state.actor.anchor.position.asArray():null,
         visible:ready&&state.actor.anchor.isEnabled(),
