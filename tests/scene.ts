@@ -41,7 +41,9 @@ export function shopSceneReady():boolean{
 /** Verify the table now contains actual 3D masonry in the SHOP Scene,
  * never a full-screen texture or a second playable dungeon. */
 export function inspectGalviksLiveTable(){
-  const scene=currentTestScene();
+  // Read the physical shop even while the spectator scene is active;
+  // otherwise an absent table would falsely pass teardown checks.
+  const scene=EngineStore.LastCreatedEngine?.scenes.find(s=>s.getMeshByName("cellar-table-collider")!==null)??null;
   const root=scene?.getTransformNodeByName("cellar-table-root");
   const diorama=scene?.getTransformNodeByName("cellar-table-diorama-root");
   const wallA=scene?.getMeshByName("cellar-table-diorama-walls-a");

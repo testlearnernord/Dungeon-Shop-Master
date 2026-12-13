@@ -189,6 +189,8 @@ jobs:
           DSM_HQ_RC: "1"
           HQ_ANATOMY_BAKE: "off"
         run: xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1 --grep "RC: historical"
+      - if: inputs.suite == 'hq-table'
+        run: node --experimental-strip-types --test tests/unit/hqTableMiniatures.test.ts tests/unit/galviksTableDiorama.test.ts
       - name: Bounded tabletop LOD and actual proximity teardown
         if: inputs.suite == 'hq-table'
         timeout-minutes: 10

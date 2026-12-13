@@ -66,6 +66,7 @@ export class HqTableMiniatures{
         mesh.isPickable=false;mesh.checkCollisions=false;
       }
       request.setEquipment(target.identity.role,target.identity.equipment);
+      // A miniature is never an additional live combat/locomotion engine.
       const result=request.pose("hero.idle",.25);
       root.setEnabled(result.status!=="selected");
       entry.key=key;
