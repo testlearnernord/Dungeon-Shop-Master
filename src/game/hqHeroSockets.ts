@@ -91,8 +91,15 @@ export class HqHeroSockets{
     this.hands={Left:hand("Left"),Right:hand("Right")};
     this.spine=linked(skeleton,"Spine2");
   }
-  hand(side:HqHand):HqGripFrame|null{
-    const p=this.hands[side].map(point);
+  hand(side:HqHand,space?:TransformNode):HqGripFrame|null{
+    let p=this.hands[side].map(point);
+    // Miniature weapons live under the scaled anchor. Compute the grip in
+    // its local coordinates rather than placing a world-sized sword on a table.
+    if(space){
+      space.computeWorldMatrix(true);
+      const inverse=space.getWorldMatrix().clone().invert();
+      p=p.map(v=>Vector3.TransformCoordinates(v,inverse));
+    }
     return hqGripFrame(p[0],p[1],p[2],p[3],p[4]);
   }
   torso():{center:Vector3;rotation:Quaternion}{

@@ -7,6 +7,7 @@ import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import type {Scene} from "@babylonjs/core/scene";
 import type {GameStore} from "./gameStore.ts";
+import type {HqHeroPresentationScene} from "./hqHeroPresentation.ts";
 import {CELLAR_FLOOR_Y} from "./cellarRoom.ts";
 import {furnitureDefinition} from "./furnitureRegistry.ts";
 import {GalviksTableDiorama} from "./galviksTableDiorama.ts";
@@ -16,6 +17,8 @@ import "@babylonjs/loaders/glTF/2.0";
  * The shop is still the only rendered Scene and the only FPS control owner. */
 export interface CellarTableVisuals {
   updateLiveFloor(selectedFloor:number,cameraPosition:Vector3):void;
+  setHqOwner(owner:HqHeroPresentationScene|undefined):void;
+  suspendHq():void;
 }
 export function setupCellarTableVisuals(scene:Scene,store:GameStore):CellarTableVisuals{
   const def=furnitureDefinition("cellar-table");
@@ -77,6 +80,8 @@ export function setupCellarTableVisuals(scene:Scene,store:GameStore):CellarTable
   });
 
   return {
+    setHqOwner:owner=>diorama.setHqOwner(owner),
+    suspendHq:()=>diorama.suspendHq(),
     updateLiveFloor:(selectedFloor,cameraPosition)=>{
       diorama.update(selectedFloor,store.state,cameraPosition);
     },
