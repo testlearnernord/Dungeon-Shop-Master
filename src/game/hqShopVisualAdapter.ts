@@ -26,10 +26,11 @@ export class HqShopVisualAdapter{
   get ready(){return this.request.ready;}
   inspect(){
     const state=this.request.state;
-    return {status:state.status,anatomy:this.request.anatomicalStatus,anatomyPerformance:this.request.anatomicalPerformance,bodyPerformance:this.request.bodyPerformance,body:state.status==="ready"?state.actor.body:null,
+    return {status:state.status,acting:this.request.actingSample,anatomy:this.request.anatomicalStatus,anatomyPerformance:this.request.anatomicalPerformance,bodyPerformance:this.request.bodyPerformance,body:state.status==="ready"?state.actor.body:null,
       visible:state.status==="ready"&&state.actor.anchor.isEnabled(),
       legacyVisible:this.legacy.some(({mesh})=>!mesh.isDisposed()&&mesh.isEnabled()&&mesh.isVisible)};
   }
+  refreshFace(face:HqRuntimeFaceContext):void{if(!this.closed)this.request.refreshFace(face);}
   private visibility(hq:boolean):void{
     for(const entry of this.legacy)if(!entry.mesh.isDisposed())entry.mesh.isVisible=hq?false:entry.visible;
   }

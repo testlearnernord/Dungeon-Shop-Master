@@ -1033,3 +1033,49 @@ test("six open-neck hoods are distinct, retain an open lower edge and do not ext
     const signature=JSON.stringify(cloth.positions);assert(!seen.has(signature));seen.add(signature);
   }
 });
+
+
+import {HqShopActingFacts,hqDisplayedLineDuration,hqDisplayedSpeech,hqHeadingAttention,hqIdentityFacePhase,hqTraitFaceGain} from "../../src/game/hqHeroLivingActing.ts";
+test("Living Heroes shop facts are committed, hero-owned, timed, visit-scoped and decay without a store update",()=>{
+  const ledger=new HqShopActingFacts(),heroes=[{id:"a",traits:["quiet","brave"] as const},{id:"b",traits:["talkative"] as const}];
+  const sale={id:"sale",day:1,type:"sale" as const,adventurerId:"a",worldTick:100,quantity:1,message:"untrusted text"};
+  const events=[sale,{...sale,id:"b-walkout",type:"shop-walkout" as const,adventurerId:"b",shopReason:"cannot-afford" as const,worldTick:101},
+    {...sale,id:"old",worldTick:0},{...sale,id:"remote",type:"dungeon-live" as const,dungeonHighlight:"trap" as const,worldTick:102},{...sale,id:"future",worldTick:500},{...sale,id:"untimed",worldTick:undefined}];
+  ledger.update(events,heroes,102);
+  assert.equal(ledger.read("a",102).emotion.sourceId,"sale");
+  assert.equal(ledger.read("b",102).emotion.emotion,"sad");
+  assert.equal(ledger.read("c",102).emotion.sourceId,null);
+  assert.equal(ledger.read("a",99).emotion.sourceId,null);
+  assert.equal(ledger.read("a",200).emotion.sourceId,null);
+  assert.deepEqual(ledger.read("a",102).traits,heroes[0].traits);
+  ledger.update([...events,{...sale,id:"arrival",type:"shop-arrival" as const,worldTick:103}],heroes,103);
+  assert.equal(ledger.read("a",103).emotion.sourceId,null);
+  ledger.clear();assert.equal(ledger.read("b",102).emotion.sourceId,null);
+});
+test("actual displayed line owns speech even during a carry pose; never repeats or leaks to another hero",()=>{
+  const duration=hqDisplayedLineDuration("Please I need this to survive");
+  assert(duration>1&&duration<4);
+  const turn={heroId:"a",elapsed:.37,duration},role=hqDisplayedSpeech("a",turn,true);
+  assert.equal(role.speech,"speaker");
+  assert.equal(hqDisplayedSpeech("b",turn,false).speech,"silent");
+  assert.equal(hqDisplayedSpeech("a",{...turn,elapsed:duration},true).speech,"listener");
+  const target=[1,2,3] as const;
+  const actor=hqRuntimeFaceSample("shop.carry.two_hand",.4,0,{time:2,worldTarget:target,...role,live:true});
+  assert(actor.speaking&&actor.mouth>0&&actor.live);
+  assert.deepEqual(actor.attention,{track:true,worldTarget:target});
+  const idle=hqRuntimeFaceSample("hero.idle",.25,0,{time:2,worldTarget:target,speech:"listener"});
+  assert(!idle.speaking&&idle.mouth===0);assert.deepEqual(idle.attention,{track:true,worldTarget:target});
+  assert(!hqRuntimeFaceSample("combat.idle",.3,0,{time:2,...role}).speaking);
+  const death=hqRuntimeFaceSample("combat.death",.5,0,{time:2,emotion:{emotion:"pain",intensity:1,sourceId:"hit"}});
+  assert.equal(death.emotion,"neutral");assert.equal(death.blink,1);assert.equal(death.intensity,0);
+});
+test("personality affects presentation intensity, not event authority or speaking role",()=>{
+  assert(hqTraitFaceGain(["brave"],"fear")<hqTraitFaceGain(["careful"],"fear"));
+  const emotion={emotion:"fear" as const,intensity:.65,sourceId:"real-fact"};
+  const sample=(traits:readonly ("quiet"|"talkative"|"brave"|"careful")[])=>hqRuntimeFaceSample("hero.idle",.25,0,{time:1,emotion,traits});
+  assert(sample(["brave"]).intensity<sample(["careful"]).intensity);
+  assert.equal(sample(["talkative"]).emotionSource,"real-fact");assert(!sample(["talkative"]).speaking);
+  assert.equal(hqIdentityFacePhase("a"),hqIdentityFacePhase("a"));assert.notEqual(hqIdentityFacePhase("a"),hqIdentityFacePhase("b"));
+  assert.deepEqual(hqHeadingAttention(3,1.2,4,0),[3,1.2,6]);
+  assert.equal(hqHeadingAttention(3,1.2,4,NaN),undefined);
+});

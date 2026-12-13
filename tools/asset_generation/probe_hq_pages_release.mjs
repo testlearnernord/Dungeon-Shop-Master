@@ -516,6 +516,9 @@ try{
       await stagedPage.waitForFunction(()=>window.__hqShopPreviewSnapshot?.().some(n=>n.visual?.visible&&!n.visual.legacyVisible&&n.visual.anatomy==="ready"),{},{timeout:120000});
       const staged=await stagedPage.evaluate(()=>window.__hqShopPreviewSnapshot());
       if(staged.some(n=>n.visual?.anatomy==="failed"||n.visual?.visible&&n.visual.legacyVisible)||stagedErrors.length)throw Error("Anatomical staging fallback, duplicate body or page error: "+JSON.stringify({staged,stagedErrors}));
+      const acting=staged.filter(n=>n.visual?.visible&&n.visual.anatomy==="ready").map(n=>n.visual.acting);
+      if(!acting.length||acting.some(s=>!s||!Number.isFinite(s.time)||!Number.isFinite(s.intensity)||s.live!==true||s.speaking&&s.speechRole!=="speaker"))throw Error("Missing runtime acting diagnostics "+JSON.stringify(acting));
+      console.log("HQ runtime acting sample",JSON.stringify(acting));
       const timings=staged.filter(n=>n.visual?.anatomy==="ready").map(n=>n.visual.anatomyPerformance);
       if(process.env.HQ_ANATOMY_BAKE==="required"&&(!verified.anatomy||timings.some(t=>t?.source!=="baked"||t.workerMs!==0)))throw Error("Runtime did not use offline-baked anatomy "+JSON.stringify(timings));
       if(!timings.length||timings.some(t=>!t||!Number.isFinite(t.workerMs)||!Number.isFinite(t.maxStepMs)||t.steps<5))throw Error("Missing staged load timing evidence "+JSON.stringify(timings));

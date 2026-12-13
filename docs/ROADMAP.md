@@ -88,3 +88,6 @@ Owner requested review and improvement of all ten active covered portraits after
 
 
 Owner confirms #558 clipping correction; six true hoods require second silhouette pass (open neck, side drape, crown and nape). Do not reopen unrelated hair/gear art. New candidate retains mandatory fitted hair clearance and headwear evidence gates; visual acceptance remains pending.
+
+
+Living Heroes V1 candidate after #559: real shop facts, personality expression calibration, actual displayed customer speech and paused dialog facial clock, destination attention, non-gait LIVE idle facial clock and replay-safe absolute samples. No gameplay or save changes, equipment remains frozen. Next: cross-surface acceptance, explicit observed dungeon/encounter emotion facts, bounded head steering and missing functional clips; no default activation before final gates.

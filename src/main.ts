@@ -368,6 +368,7 @@ const refreshShoppingIntents = () => {
     lastShoppingState.shopRoom===state.shopRoom&&
     lastShoppingState.events===state.events)return;
   lastShoppingState=state;
+  npcVisuals.setHqActingFacts(state.events,state.adventurers,()=>store.state.worldClock.tick);
   npcVisuals.setShoppingIntents(
   forecastShoppingIntents(state),
   store.state.shopLayout, shop, store.state.shopCarts,
@@ -449,6 +450,7 @@ let inventoryView:ReturnType<typeof setupInventoryHud>|null=null;
 setupCampaignHud(store, campaign, () => {
   replacingCampaign=true;
   npcVisuals.reconcile([], []);
+  npcVisuals.clearHqActingFacts();
   lastShoppingState=null;
   worldClockPacer.reset();
   dungeon.close();
@@ -830,6 +832,7 @@ engine.runRenderLoop(() => {
     buybackChest.update(engine.getDeltaTime()/1000);
     tableVisuals.updateLiveFloor(dungeon.selectedLiveFloor,camera.position);
     employeeVisuals.render(paused||worldClockPacer.isPaused?1:worldClockPacer.presentationAlpha);
+    npcVisuals.advanceHqDialoguePresentation(engine.getDeltaTime()/1000);
     npcVisuals.renderInterpolated(
       paused||worldClockPacer.isPaused?1:worldClockPacer.presentationAlpha,
       ()=>profile("scene-render",()=>scene.render()));
