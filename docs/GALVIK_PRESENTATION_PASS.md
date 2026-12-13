@@ -1,0 +1,8 @@
+# The Power of Galvik — presentation pass (2026-12-13)
+Owner explicitly authorized standard anatomical faces and a stronger mode presentation after #572. The screenshots in #567 are a flexible interface vision, not a final ability catalogue or balance spec.
+
+- Shared HQ bootstrap defaults to anatomical faces; `?hq-anatomy=0` is a diagnostic escape hatch. Full-size anatomy load failures use existing legacy visual adapters rather than showing the featureless HQ body; static tabletop LOD remains intentional. No new portrait, garment, rig or animation work.
+- Galvik uses the actual existing LIVE map and shared WorldClockPacer freeze. Purple arcane veil, gold-framed scalable roster, right minimap/encounter/power context rail, wider camera framing, original SVG icon set and large inspection cards. Escape returns to observation. No new Babylon scene or duplicate motor.
+- The music track continues at its existing playhead through a reversible Web Audio low-pass / attenuation mix (volume-only fallback when Web Audio is unavailable). SFX uses a quiet synthesized drone and enter/exit cues through the normal SFX master. Both obey the user's settings.
+- Mana is a styled dormant reservoir with no fabricated numeric balance. Time Freeze is the only implemented power. Other cards can be inspected but cannot cast; names and effects remain concept examples.
+- Manual acceptance: ordinary Pages URL without query, shop / selected LIVE hero / real arena / historical detail; verify faces and performance. Enter/leave mode, switch floors, inspect concepts, verify shared clock resumes and audio returns, verify reduced-motion and small viewport. No claim of browser/art acceptance before that run.

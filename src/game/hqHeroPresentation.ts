@@ -114,7 +114,7 @@ export class HqHeroPresentation {
         if(signal.aborted){actor.dispose();return this.current;}
         this.bodyTiming={bodyTemplateMs,weaponTemplateMs,templateWaitMs,cloneMs,gearMs,garmentMs,queueMs,totalMs:performance.now()-requested};
         // Keep garment templates derived from the unmodified source mesh.
-        // Anatomical failures retain the existing HQ body and are observable.
+        // An anatomy-enabled full-size actor must not become a faceless HQ body.
         if(headAssets&&appearance&&!preview&&!miniature){
           try{
             const bodyMs=performance.now()-requested;
@@ -129,10 +129,11 @@ export class HqHeroPresentation {
               this.anatomy=upload.preview;
               this.faceTiming={cache:prepared.cache,source:prepared.source,decodeMs:prepared.decodeMs,bakeError:prepared.bakeError,workerMs:prepared.workerMs,waitMs:prepared.waitMs,queueMs:upload.queueMs,uploadMs:upload.uploadMs,maxStepMs:upload.maxStepMs,steps:upload.steps,bodyMs,headAssetMs,totalMs:performance.now()-requested};
               this.faceStatus="ready";
-            }else this.faceStatus="unsupported";
+            }else{this.faceStatus="unsupported";throw Error("No anatomical source for this full-size hero");}
           }catch(error){
             if(this.cancellation.signal.aborted){actor.dispose();return this.current;}
-            this.faceStatus="failed";console.warn("HQ anatomical fallback",error);
+            if(this.faceStatus!=="unsupported")this.faceStatus="failed";
+            console.warn("HQ anatomical fallback",error);throw error;
           }
         }
         this.current={status:"ready",actor};
@@ -148,6 +149,7 @@ export class HqHeroPresentation {
   }
   pose(action:HqHeroAction,progress:number,variant=0,blend=1,source?:HqPoseSample,face?:HqRuntimeFaceContext):HqHeroSelection{
     if(this.current.status!=="ready"||!this.animation)throw Error("HQ presentation is not ready");
+    if(this.faceStatus==="failed"||this.faceStatus==="unsupported"){this.hide();return {status:"missing",action};}
     this.weapons?.clearSpearGrip();this.anatomy?.clearHeadSteering();
     const result=source?this.animation.poseFrom({action,progress,variant},source,blend):this.animation.pose(action,progress,variant,blend);
     if(result.status==="selected"){
@@ -172,6 +174,7 @@ export class HqHeroPresentation {
     }else{this.faceSample=null;this.faceDirty=false;this.facePose=null;}
     this.current.actor.anchor.setEnabled(this.shown);
     this.sync();
+    if(this.anatomicalStatus==="failed")return {status:"missing",action};
     return result;
   }
   private sampleFace(context:HqRuntimeFaceContext):void{
@@ -214,7 +217,7 @@ export class HqHeroPresentation {
     if(!this.shown||!this.anatomy||!this.faceSample||(!this.faceDirty&&!this.anatomy.needsHeadSteeringRefresh()))return;
     const s=this.faceSample;this.faceDirty=false;
     try{this.anatomy.setExpression(s.time,s.smile,s.mouth,s.track,s.blink,"auto",s.inspect,s.emotion,s.intensity,[],s.attention?{...s.attention,headGain:s.headGain}:undefined,this.faceAbsolute);}
-    catch(error){this.anatomy.dispose();this.anatomy=null;this.faceStatus="failed";console.warn("HQ facial pose fallback",error);}
+    catch(error){this.anatomy.dispose();this.anatomy=null;this.faceStatus="failed";this.hide();console.warn("HQ facial pose fallback",error);}
   }
   diagnostics(){
     if(this.current.status!=="ready")throw Error("HQ presentation is not ready");
@@ -233,7 +236,7 @@ export class HqHeroPresentation {
 }
 
 /** Explicit scene owner, with one post-animation sync and independent
- * actor resources. Anatomical staging is opt-in until release gates pass. */
+ * actor resources. The ordinary runtime enables anatomical staging by default. */
 export class HqHeroPresentationScene{
   private readonly assets:HqHeroSceneAssets;
   private readonly weapons:HqWeaponAssets;

@@ -1,0 +1,19 @@
+/** Original, hand-authored scalable game sprites. No external fonts or images.
+ * Icon names are presentation proposals, not a gameplay ability specification. */
+const shapes={
+  eye:'<path d="M5 32Q32 5 59 32Q32 59 5 32Z" fill="#3d175b" stroke="#f4d18a" stroke-width="2"/><path d="M32 2L38 19L54 10L47 26L62 32L47 38L54 54L38 45L32 62L26 45L10 54L17 38L2 32L17 26L10 10L26 19Z" fill="none" stroke="#cda568" stroke-width="1.8"/><ellipse cx="32" cy="32" rx="12" ry="15" fill="#d55bff"/><ellipse cx="32" cy="32" rx="5" ry="12" fill="#fff2ff"/><ellipse cx="32" cy="32" rx="2.5" ry="8" fill="#531377"/>',
+  crystal:'<path d="M32 3L44 20L40 50L32 61L18 47L16 23Z" fill="#9f42ed" stroke="#f7c7ff" stroke-width="2"/><path d="M32 3L32 40L16 23ZM32 40L44 20L40 50L32 61Z" fill="#df85ff"/><path d="M32 40L18 47L32 61Z" fill="#542284"/><path d="M46 20L55 29L52 49L44 54Z M12 30L3 41L12 53L17 49Z" fill="#7a34b4" stroke="#d09cf6" stroke-width="1.5"/>',
+  freeze:'<path d="M15 7H49M15 57H49" stroke="#efd398" stroke-width="5" stroke-linecap="round"/><path d="M19 11C19 23 25 26 32 32C39 26 45 23 45 11M19 53C19 41 25 38 32 32C39 38 45 41 45 53" fill="#281345" stroke="#d4b8ff" stroke-width="2.6"/><path d="M23 15H41L32 27Z M32 38L42 50H22Z" fill="#c15aff"/><path d="M32 27V38" stroke="#f4daff" stroke-width="2"/><path d="M7 25L12 32L7 39M57 25L52 32L57 39" stroke="#dd9eff" stroke-width="2" fill="none"/>',
+  wall:'<path d="M5 11H57V53H5Z" fill="#713d99" stroke="#d4adff" stroke-width="2"/><path d="M5 25H57M5 39H57M18 11V25M42 11V25M31 25V39M18 39V53M46 39V53" stroke="#29163e" stroke-width="3"/><path d="M33 8L24 25L36 31L26 41L33 57" fill="none" stroke="#fff0ff" stroke-width="3.5"/><path d="M47 6L53 2M54 12L62 10M13 57L7 61" stroke="#d979ff" stroke-width="2.5"/>',
+  chest:'<path d="M8 28Q8 11 22 10H43Q57 12 57 29V51L50 57H13L8 51Z" fill="#9b5b28" stroke="#ffe0a2" stroke-width="2"/><path d="M8 29H57V38H8Z M17 12H23V56H17Z M43 12H49V56H43Z" fill="#e1ae55" stroke="#76501b"/><path d="M27 29H38V43H27Z" fill="#f3c775" stroke="#704619" stroke-width="1.5"/><path d="M32 34V39" stroke="#39200e" stroke-width="2.5"/><path d="M6 17L11 12M53 7L58 2" stroke="#fff4c6" stroke-width="2"/>',
+  trap:'<path d="M6 30L11 19L17 29L24 15L30 29L37 15L44 29L51 19L58 30L51 48L42 53H22L13 48Z" fill="#8d682b" stroke="#f5d192" stroke-width="2"/><path d="M9 35Q32 48 55 35L49 45Q32 54 15 45Z" fill="#252026" stroke="#d3a75c" stroke-width="2"/><path d="M24 37L41 37M32 32V48" stroke="#f4dfa6" stroke-width="2"/>',
+  summon:'<path d="M17 25Q5 21 5 4Q15 16 24 14L32 20L40 14Q49 16 59 4Q59 21 47 25L49 39L40 48V56H24V48L15 39Z" fill="#a16bdb" stroke="#f4d2ff" stroke-width="2"/><path d="M18 32L28 34L25 43L17 39Z M46 32L36 34L39 43L47 39Z" fill="#281037"/><path d="M32 40L28 47H36Z M28 50V56M36 50V56" stroke="#421958" fill="#421958" stroke-width="2"/>',
+  decoy:'<path d="M17 58V6" stroke="#f4d18a" stroke-width="3"/><path d="M19 8L54 14L43 25L53 38L19 32Z" fill="#ae6d31" stroke="#f5cf83" stroke-width="2"/><path d="M30 14L40 22L30 29L33 22Z" fill="#ffe4a3"/><path d="M8 58H29M7 40L12 45M49 47L55 51" stroke="#dcb677" stroke-width="2"/>',
+  sanctuary:'<path d="M6 53H58L53 59H11Z M13 46H51V53H13Z" fill="#a76b43" stroke="#f4c985" stroke-width="2"/><path d="M21 45L26 17L32 4L38 17L43 45Z" fill="#a5638d" stroke="#f5d4bd" stroke-width="2"/><path d="M32 12V42M23 25H41" stroke="#fff0ce" stroke-width="4"/><path d="M10 15L15 20M54 15L49 20M10 37L4 39M54 37L60 39" stroke="#ffc679" stroke-width="2"/>'
+} as const;
+export type GalvikSprite=keyof typeof shapes;
+export function galvikSprite(name:GalvikSprite):SVGSVGElement{
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 64 64");svg.setAttribute("aria-hidden","true");svg.setAttribute("focusable","false");
+  svg.classList.add("galvik-sprite");svg.innerHTML=shapes[name];return svg;
+}

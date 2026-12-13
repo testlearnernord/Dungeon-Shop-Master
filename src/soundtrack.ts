@@ -39,6 +39,8 @@ export class SceneSoundtrack {
   private enabled:boolean;
   private volume:number;
   private arenaMixActive=false;
+  private galvikMix=false;
+  private galvikAudio:{context:AudioContext;filter:BiquadFilterNode;gain:GainNode}|null=null;
   private resting=false;
   private arenaVolume=.16;
   private started=false;
@@ -84,7 +86,7 @@ export class SceneSoundtrack {
       if(this.arenaMixActive)this.arenaVolume=value;
       else{this.volume=value;this.savePreferences();}
       if(this.enabled&&!this.started)this.start();
-      else if(this.enabled&&this.animationFrame===null)this.audioFor(this.scene).volume=this.soundVolume;
+      else if(this.enabled&&this.animationFrame===null)this.audioFor(this.scene).volume=this.mixVolume;
       this.renderUi();
     });
     this.variant.addEventListener("change",()=>{
@@ -122,10 +124,36 @@ export class SceneSoundtrack {
     for(const audio of this.allTracks())audio.muted=active;
   }
   get soundVolume():number{return this.arenaMixActive?this.arenaVolume:this.volume;}
+  private get mixVolume():number{return this.soundVolume*(this.galvikMix&&!this.galvikAudio?0.36:1);}
+  /** The track continues at its original playhead. A low-pass and attenuation
+   * are presentation only, never persisted as a user volume setting. */
+  setGalvikMix(active:boolean):void{
+    if(active===this.galvikMix)return;
+    this.galvikMix=active;
+    if(active&&!this.galvikAudio&&typeof AudioContext!=="undefined"){
+      try{
+        const context=new AudioContext(),filter=context.createBiquadFilter(),gain=context.createGain();
+        filter.type="lowpass";filter.frequency.value=Math.min(20000,context.sampleRate/2);
+        filter.Q.value=.25;gain.gain.value=1;
+        filter.connect(gain);gain.connect(context.destination);
+        this.galvikAudio={context,filter,gain};
+        for(const audio of this.allTracks())context.createMediaElementSource(audio).connect(filter);
+        void context.resume().catch(()=>{});
+      }catch(error){console.warn("Galvik music filter unavailable",error);}
+    }
+    const graph=this.galvikAudio;
+    if(graph){
+      const now=graph.context.currentTime;
+      graph.filter.frequency.setTargetAtTime(active?520:Math.min(20000,graph.context.sampleRate/2),now,.12);
+      graph.gain.gain.setTargetAtTime(active?.42:1,now,.12);
+      if(active)void graph.context.resume().catch(()=>{});
+    }
+    if(this.enabled&&this.started&&this.animationFrame===null)this.audioFor(this.scene).volume=this.mixVolume;
+  }
   setArenaMix(active:boolean):void{
     if(active===this.arenaMixActive)return;
     this.arenaMixActive=active;if(active)this.arenaVolume=.16;
-    if(this.enabled&&this.started&&this.animationFrame===null)this.audioFor(this.scene).volume=this.soundVolume;
+    if(this.enabled&&this.started&&this.animationFrame===null)this.audioFor(this.scene).volume=this.mixVolume;
     this.renderUi();
   }
   get bossPlaybackSeconds():number|null{
@@ -218,7 +246,7 @@ export class SceneSoundtrack {
       const frame=(now:number)=>{
         if(id!==this.transitionId)return;
         const progress=Math.min(1,(now-beginning)/duration);
-        incoming.volume=clamp(fromIncoming+(this.soundVolume-fromIncoming)*progress);
+        incoming.volume=clamp(fromIncoming+(this.mixVolume-fromIncoming)*progress);
         outgoing.forEach((track,i)=>{track.volume=clamp(fromOutgoing[i]*(1-progress));});
         if(progress<1)this.animationFrame=requestAnimationFrame(frame);
         else{this.animationFrame=null;outgoing.forEach(track=>{if(track!==this.dungeonBed)track.pause();});}

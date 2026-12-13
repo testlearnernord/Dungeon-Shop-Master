@@ -64,6 +64,8 @@ export class GameSfx {
   private readonly sampleSequences=new Map<GameSfxCue,number>();
   private lavaSource: AudioBufferSourceNode | null = null;
   private lavaOscillator: OscillatorNode | null = null;
+  private galvikMode=false;
+  private galvikDrone:{oscillators:OscillatorNode[];gain:GainNode}|null=null;
   private readonly toggle: HTMLButtonElement;
   private readonly slider: HTMLInputElement;
   private enabled: boolean;
@@ -87,6 +89,7 @@ export class GameSfx {
       this.enabled = !this.enabled;
       this.persist();
       if (this.enabled) this.preloadSamples();
+      this.syncMaster();this.syncGalvikDrone();
       this.syncAmbient();
       this.render();
     });
@@ -95,7 +98,7 @@ export class GameSfx {
       if (this.arenaMixActive) this.arenaVolume = value;
       else { this.volume = value; this.persist(); }
       if (this.enabled && this.soundVolume > 0) this.preloadSamples();
-      this.syncMaster();
+      this.syncMaster();this.syncGalvikDrone();
       this.syncAmbient();
       this.render();
     });
@@ -113,7 +116,7 @@ export class GameSfx {
   private resting=false;
   setResting(active:boolean):void{
     if(active===this.resting)return;
-    this.resting=active;this.syncMaster();this.syncAmbient();
+    this.resting=active;this.syncMaster();this.syncGalvikDrone();this.syncAmbient();
   }
   get soundEnabled(): boolean { return this.enabled&&!this.resting; }
   get soundVolume(): number {
@@ -129,6 +132,35 @@ export class GameSfx {
     this.syncMaster();
     this.syncAmbient();
     this.render();
+  }
+  /** Original synthesized arcane ambience; obeys the existing SFX settings. */
+  setGalvikMode(active:boolean):void{
+    if(active===this.galvikMode)return;
+    this.galvikMode=active;this.syncGalvikDrone();
+    const ctx=this.unlock(),out=this.master;
+    if(!ctx||!out)return;
+    const now=ctx.currentTime;
+    this.tone(out,now,.7,active?160:440,active?420:100,.14,"sine");
+    this.tone(out,now+.07,.45,active?330:220,active?880:110,.07,"triangle");
+    if(active)this.tone(out,now+.14,.7,760,520,.055,"sine");
+  }
+  private syncGalvikDrone():void{
+    if(!this.galvikMode||!this.soundEnabled||this.soundVolume<=0){
+      const old=this.galvikDrone;this.galvikDrone=null;
+      if(old){const now=old.gain.context.currentTime;old.gain.gain.setTargetAtTime(0,now,.09);
+        for(const osc of old.oscillators){osc.onended=()=>osc.disconnect();try{osc.stop(now+.35);}catch{}}
+        const last=old.oscillators.at(-1);if(last)last.onended=()=>{last.disconnect();old.gain.disconnect();};
+      }return;
+    }
+    if(this.galvikDrone)return;
+    const ctx=this.unlock();if(!ctx||!this.master)return;
+    const gain=ctx.createGain();gain.gain.value=0;gain.connect(this.master);
+    const oscillators=[55,82.4,110.4].map(frequency=>{
+      const osc=ctx.createOscillator();osc.type="sine";osc.frequency.value=frequency;
+      osc.connect(gain);osc.start();return osc;
+    });
+    gain.gain.setTargetAtTime(.034,ctx.currentTime,.25);
+    this.galvikDrone={oscillators,gain};
   }
   get debugActive():boolean { return this.previewDebug; }
   get previewFilters():SfxDebugFilters { return this.debugFilters; }

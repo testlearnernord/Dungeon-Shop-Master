@@ -88,6 +88,7 @@ export class DungeonViewer {
     button:0|2;lastX:number;lastY:number;startX:number;startY:number;moved:boolean;
   }=null;
   private suppressNextMapClick=false;
+  private galvikCameraEase:{from:DungeonMapPose;to:DungeonMapPose;elapsed:number}|null=null;
   private readonly hoverTooltip=document.querySelector<HTMLElement>(
     "#dungeon-hover-tooltip")!;
   private readonly mapStatus=document.querySelector<HTMLElement>(
@@ -345,6 +346,10 @@ export class DungeonViewer {
         }
         return;
       }
+      if(event.code==="Escape"&&this.panel.classList.contains("galvik-intervention")){
+        event.preventDefault();event.stopImmediatePropagation();
+        this.panel.querySelector<HTMLButtonElement>(".galvik-leave")?.click();return;
+      }
       // Esc must leave the opted-in arena even when its Return button has
       // keyboard focus; the normal dungeon toolbar remains interactive.
       if(event.code==="Escape"&&this.liveArena.isActive){
@@ -484,8 +489,19 @@ export class DungeonViewer {
   get galvikFloor():SpatialDungeonFloor|null {
     return this.active&&!this.liveArena.isActive?this.liveFloor:null;
   }
+  /** Presentation-only wide establishing shot, leaving the central board clear of the HUD. */
+  fitGalvikMap():void{
+    const from=this.mapPose();
+    if(this.galvikFloor===null||!this.layout||!from)return;
+    this.followActor=null;
+    const distance=Math.min(115,Math.max(86,Math.max(this.layout.width,this.layout.height)*TILE_SIZE*1.52));
+    const to={x:0,z:0,yaw:from.yaw,pitch:DUNGEON_DEFAULT_PITCH,distance};
+    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)this.setMapPose(to);
+    else this.galvikCameraEase={from,to,elapsed:0};
+  }
   focusGalvikHero(floor:SpatialDungeonFloor,heroId:string|null):void {
     if(this.galvikFloor===null)return;
+    this.galvikCameraEase=null;
     if(this.liveFloor!==floor&&!this.startFloor(floor))return;
     this.selectFloorHero(null);
     if(heroId&&selectLiveFloorSpectatorFrame(this.store.state,floor)?.heroes.some(h=>h.id===heroId)){
@@ -714,6 +730,7 @@ export class DungeonViewer {
   close(): void {
     if (!this.active) return;
     this.active = false;
+    this.galvikCameraEase=null;
     this.clearHeroStrip();
     this.keys.clear();
     this.orbitPointer=null;
@@ -1889,6 +1906,7 @@ export class DungeonViewer {
     if(this.followActor)scene.follow(this.followActor);
   }
   private resetCamera():void {
+    if(this.panel.classList.contains("galvik-intervention")&&this.galvikFloor!==null){this.fitGalvikMap();return;}
     if(this.liveArena.isActive){this.liveArena.resetCamera();return;}
     const restore=()=>{
       const pose=this.mapPose();
@@ -1947,6 +1965,16 @@ export class DungeonViewer {
   update(deltaSeconds:number):void {
     if(!this.active||!this.camera||!this.layout)return;
     const dt=Math.min(0.1,Math.max(0,deltaSeconds));
+    if(!this.panel.classList.contains("galvik-intervention")||this.galvikFloor===null)this.galvikCameraEase=null;
+    const ease=this.galvikCameraEase;
+    if(ease){
+      ease.elapsed+=dt;
+      const t=Math.min(1,ease.elapsed/.65),k=1-Math.pow(1-t,3);
+      this.setMapPose({...ease.to,x:ease.from.x+(ease.to.x-ease.from.x)*k,
+        z:ease.from.z+(ease.to.z-ease.from.z)*k,pitch:ease.from.pitch+(ease.to.pitch-ease.from.pitch)*k,
+        distance:ease.from.distance+(ease.to.distance-ease.from.distance)*k});
+      if(t===1)this.galvikCameraEase=null;
+    }
     if(this.liveArena.isActive){
       this.liveArena.updateCamera(dt,this.keys);
       this.paintCombatIntro();
