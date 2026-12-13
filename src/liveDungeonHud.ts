@@ -79,7 +79,9 @@ export function setupLiveDungeonHud(
   const counts=movable(root.querySelector<HTMLElement>("#dungeon-map-status")!);
   const archive=movable(root.querySelector<HTMLElement>("#dungeon-open-archive")!);
   const controls=movable(root.querySelector<HTMLElement>(".dungeon-bottom .spectator-help")!);
-  const watch=root.querySelector<HTMLButtonElement>("#dungeon-watch-live-combat")!;
+  const watch=movable(root.querySelector<HTMLButtonElement>("#dungeon-watch-live-combat")!);
+  const archiveOriginal=[...archive.el.childNodes];
+  const watchOriginal=()=>watch.el.textContent??"";
   const whole=root.querySelector<HTMLButtonElement>("#dungeon-whole-floor")!;
   const reset=root.querySelector<HTMLButtonElement>("#dungeon-reset-camera")!;
 
@@ -105,10 +107,9 @@ export function setupLiveDungeonHud(
   const controlSlot=node("div","live-dungeon-help");controlSlot.hidden=true;
   root.append(roster,rail,bar,controlSlot);
 
-  let filter:RosterFilter="all";
   const filters=new Map<RosterFilter,HTMLButtonElement>();
   function setFilter(next:RosterFilter){
-    filter=next;roster.dataset.filter=next;
+    roster.dataset.filter=next;
     rosterFilterLabel.textContent=next==="all"?"All adventurers":next==="party"?"Party members only":"Adventurers in combat";
     for(const [key,button] of filters)button.setAttribute("aria-pressed",String(key===next));
   }
@@ -116,15 +117,20 @@ export function setupLiveDungeonHud(
   const all=action("Heroes","heroes","All",()=>setFilter("all"));
   const parties=action("Parties","party","Roster filter",()=>setFilter("party"));
   const fighting=action("Combat","combat","Roster filter",()=>setFilter("combat"));
-  const history=action("Archive","archive","Expeditions",()=>archive.el.click());
+  const history=archive.el;
   const help=action("Controls","controls","Camera & keys",()=>{
     controlSlot.hidden=!controlSlot.hidden;
     if(!controlSlot.hidden)(controls.el as HTMLDetailsElement).open=true;
     help.setAttribute("aria-expanded",String(!controlSlot.hidden));
   });
   filters.set("all",all);filters.set("party",parties);filters.set("combat",fighting);setFilter("all");
-  observationBar.append(overview,all,parties,fighting,history,help);
-  const watchAction=action("Watch fight","combat","3D arena",()=>watch.click());observationBar.append(watchAction);
+  observationBar.append(overview,all,parties,fighting,help);
+  const watchSlot=node("div","live-watch-slot");
+  const unavailable=node("div","galvik-power live-watch-unavailable");
+  unavailable.append(galvikSprite("combat"),node("strong","","Watch fight"),node("small","","No encounter"));
+  watchSlot.append(unavailable);observationBar.append(watchSlot);
+  let watchLabelBeforeMount="";
+  const watchCaption=node("small","","3D arena");
   const powerButtons:HTMLButtonElement[]=[];
   function inspectPower(button:HTMLButtonElement,name:string,sprite:GalvikSprite,description:string,active:boolean){
     for(const entry of powerButtons)entry.setAttribute("aria-pressed",String(entry===button));
@@ -147,9 +153,17 @@ export function setupLiveDungeonHud(
     mounted=live;
     if(live){
       strip.move(rosterSlot);minimap.move(rail);rail.prepend(minimap.el);
-      counts.move(floorInfo);heroDetail.move(observationContext);archive.move(observationBar);controls.move(controlSlot);
+      counts.move(floorInfo);heroDetail.move(observationContext);
+      archive.move(observationBar);observationBar.insertBefore(history,help);
+      history.classList.add("galvik-power","live-native-action");history.replaceChildren(galvikSprite("archive"),node("strong","","Archive"),node("small","","Expeditions"));
+      watchLabelBeforeMount=watchOriginal();watch.move(watchSlot);watch.el.classList.add("galvik-power","live-native-action");
+      watch.el.replaceChildren(galvikSprite("combat"),node("strong","","Watch fight"),watchCaption);
+      controls.move(controlSlot);
     }else{
-      strip.restore();minimap.restore();counts.restore();heroDetail.restore();archive.restore();controls.restore();
+      strip.restore();minimap.restore();counts.restore();heroDetail.restore();
+      history.classList.remove("galvik-power","live-native-action");history.replaceChildren(...archiveOriginal);archive.restore();
+      const restoredWatch=watch.el.querySelector("strong")?(watch.el.getAttribute("aria-label")??watchLabelBeforeMount):watch.el.textContent??watchLabelBeforeMount;
+      watch.el.classList.remove("galvik-power","live-native-action");watch.el.removeAttribute("aria-label");watch.el.textContent=restoredWatch;watch.restore();controls.restore();
       controlSlot.hidden=true;help.setAttribute("aria-expanded","false");encounterSignature="";lastLiveDungeon=null;
       lastRosterFloor=null;lastRosterCount=-1;setFilter("all");
     }
@@ -188,7 +202,7 @@ export function setupLiveDungeonHud(
     }
     const focusText=root.querySelector("#dungeon-focus")?.textContent??"";
     if(focus.textContent!==focusText)focus.textContent=focusText;
-    watchAction.disabled=watch.hidden;
+    unavailable.hidden=watch.el.hidden===false;
     const state=store.state;
     if(lastLiveDungeon===state.liveDungeon)return;
     lastLiveDungeon=state.liveDungeon;

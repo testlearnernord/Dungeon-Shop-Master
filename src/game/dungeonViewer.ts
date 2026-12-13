@@ -1579,9 +1579,13 @@ export class DungeonViewer {
     this.renderFloorHeroDetail(view);
     this.paintFloorVisionLabel(view);
     this.liveCombatPanel.hidden=view.fights.length===0;
-    this.watchCombatButton.textContent=view.fights.length>1
+    const watchLabel=view.fights.length>1
       ?"⚔ Watch selected LIVE fight ("+view.fights.length+" running)"
       :"⚔ Watch LIVE fight in arena";
+    if(this.watchCombatButton.classList.contains("live-native-action")){
+      this.watchCombatButton.setAttribute("aria-label",watchLabel);
+      this.watchCombatButton.title=watchLabel;
+    }else this.watchCombatButton.textContent=watchLabel;
     this.watchCombatButton.hidden=!selected||this.liveArena.isActive;
     this.returnCombatButton.hidden=!this.liveArena.isActive;
     this.panel.dataset.liveCombatMode=this.liveArena.isActive?"arena":

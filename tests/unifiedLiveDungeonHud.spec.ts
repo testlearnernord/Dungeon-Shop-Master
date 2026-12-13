@@ -12,6 +12,8 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await expect(hud.locator(".galvik-right-rail #dungeon-minimap")).toBeVisible();
   const map=await hud.locator("#dungeon-minimap").elementHandle();
   const roster=await hud.locator("#dungeon-hero-strip").elementHandle();
+  const footprint=()=>hud.locator("#dungeon-camera-footprint polygon").getAttribute("points");
+  const before=await footprint();
   await toggle.click();
   await expect(hud).toHaveClass(/galvik-intervention/);
   await expect(hud.locator(".live-dungeon-status strong")).toHaveText("Time frozen");
@@ -19,11 +21,12 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await expect(hud.locator(".live-observation-actions")).toBeHidden();
   expect(await map!.evaluate(n=>n===document.querySelector("#dungeon-minimap"))).toBe(true);
   expect(await roster!.evaluate(n=>n===document.querySelector("#dungeon-hero-strip"))).toBe(true);
+  expect(await footprint()).toBe(before);
   await page.keyboard.press("Escape");
   await expect(hud).not.toHaveClass(/galvik-intervention/);
   await expect(hud.locator(".live-observation-actions")).toBeVisible();
   await expect(hud.locator(".live-dungeon-status strong")).toHaveText("Time flowing");
-  await hud.locator(".live-observation-actions").getByRole("button",{name:"Archive Expeditions"}).click();
+  await hud.locator("#dungeon-open-archive").click();
   await expect(hud).not.toHaveClass(/live-dungeon-unified/);
   await expect(hud.locator("#dungeon-archive-controls")).toBeVisible();
   await hud.locator("#dungeon-back-live").click();
