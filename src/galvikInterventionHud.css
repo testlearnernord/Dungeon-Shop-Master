@@ -209,3 +209,5 @@ body.live-dungeon-unified-active #music-panel{opacity:.8}
 }
 #dungeon-hud.live-dungeon-unified .galvik-encounters{max-height:23vh}
 #dungeon-hud.live-dungeon-unified .live-hero-context #dungeon-hero-detail>small{font-size:.7em;color:#b9ae98}
+
+.galvik-wall-targets{display:grid;gap:.45em;margin-top:.7em}.galvik-wall-targets[hidden]{display:none!important}.galvik-wall-targets button:disabled{opacity:.45;cursor:not-allowed}.galvik-wall-targets small{font-size:.77em;color:#d2be9e}

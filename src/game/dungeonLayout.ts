@@ -390,16 +390,26 @@ export function previewPilotWallOpening(layout:DungeonLayout,id:PilotWallId):Dun
       tiles[indexOf(layout.width,x,z)]="room";
   const rooms=id==="relic-seal"&&!layout.rooms.some(r=>r.id===sealed.id)
     ?[...layout.rooms,sealed]:layout.rooms;
-  return {...layout,tiles,rooms};
+  const features=id==="relic-seal"&&!layout.features.some(f=>f.id==="relic-forgotten-crystal")
+    ?[...layout.features,{id:"relic-forgotten-crystal",kind:"treasure" as const,subtype:"unique-relic",x:sealed.x,z:sealed.z}]:layout.features;
+  return {...layout,tiles,rooms,features};
 }
 
 /** One seeded geometry contract for all ordinary floors. Floor 01 is the
  * active authored pilot; the legacy generator remains explicit only. */
 export function generateExpeditionLayout(
-  campaignSeed: number, floor: number,
+  campaignSeed: number, floor: number, openedWalls:readonly PilotWallId[] = [],
 ): DungeonLayout {
-  if(floor===1)return generateForgottenCatacombs(campaignSeed);
+  if(floor===1)return openedWalls.reduce(previewPilotWallOpening,generateForgottenCatacombs(campaignSeed));
   return floor >= 2 && floor <= 4
     ? generateDungeonLayout(campaignSeed, floor, 19, 19)
     : generateDungeonLayout(campaignSeed, floor);
+}
+
+/** Saved, monotonic overlay; no global mutable map/cache. */
+export function liveExpeditionLayout(state:{readonly seed:number;readonly dungeonWorlds:readonly {readonly floor:number;readonly world:{readonly openedWalls?:readonly PilotWallId[]}}[]},floor:number):DungeonLayout {
+  return generateExpeditionLayout(state.seed,floor,state.dungeonWorlds.find(w=>w.floor===floor)?.world.openedWalls);
+}
+export function dungeonGeometryKey(layout:DungeonLayout):string{
+  return layout.floor+":"+layout.seed+":"+(layout.pilot?.walls.filter(w=>tileAt(layout,w.x,w.z)!=="wall").map(w=>w.id).join(",")??"");
 }

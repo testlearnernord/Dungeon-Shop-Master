@@ -2,6 +2,8 @@ import "./galvikInterventionHud.css";
 import type {DungeonViewer} from "./game/dungeonViewer.ts";
 import type {GameStore} from "./game/gameStore.ts";
 import type {WorldClockPacer} from "./game/worldClockPacer.ts";
+import {galvikManaCapacity} from "./game/uniqueRelics.ts";
+import {liveExpeditionLayout,tileAt,type PilotWallId} from "./game/dungeonLayout.ts";
 import {GalvikInterventionSession} from "./game/galvikInterventionSession.ts";
 import {renderHeroPortrait} from "./heroCard.ts";
 import {galvikSprite,type GalvikSprite} from "./galvikPowerSprites.ts";
@@ -136,6 +138,26 @@ export function setupLiveDungeonHud(
   watchSlot.append(unavailable);observationBar.append(watchSlot);
   let watchLabelBeforeMount="";
   const watchCaption=node("small","","3D arena");
+  const wallTargets=node("div","galvik-wall-targets");interventionContext.append(wallTargets);
+  let selectedPower:GalvikSprite="freeze";let wallSignature="";
+  function castWall(id:PilotWallId){
+    if(!session.isActive||viewer.liveMapFloor!==1||selectedPower!=="wall")return;
+    detailStatus.textContent=store.castWallbreaker(1,id);wallSignature="";syncWalls();
+  }
+  root.addEventListener("galvik-wall-target",e=>castWall((e as CustomEvent<PilotWallId>).detail));
+  function syncWalls(){
+    const active=session.isActive&&selectedPower==="wall"&&viewer.liveMapFloor===1;
+    wallTargets.hidden=!active;if(!active)return;
+    const layout=liveExpeditionLayout(store.state,1);
+    const remaining=layout.pilot!.walls.filter(w=>tileAt(layout,w.x,w.z)==="wall");
+    const busy=store.state.liveDungeon.combats.some(c=>c.encounter.floor===1);
+    const signature=remaining.map(w=>w.id).join(",")+":"+busy;
+    if(signature===wallSignature)return;wallSignature=signature;
+    wallTargets.replaceChildren(...remaining.map(w=>{const b=node("button","live-context-tab",w.id==="crypt-shortcut"?"Open crypt shortcut":"Break relic seal");b.type="button";b.disabled=busy;b.addEventListener("click",()=>castWall(w.id));return b;}));
+    if(!remaining.length)wallTargets.append(node("small","","All seals broken."));
+    else if(busy)wallTargets.append(node("small","","Wait until the floor battle is settled."));
+    else wallTargets.append(node("small","","Choose a seal here or click its gold marker on the map."));
+  }
   const powerButtons:HTMLButtonElement[]=[];
   let contextChoice:"hero"|"power"="hero",lastSelectionRevision=-1;
   heroTab.addEventListener("click",()=>{contextChoice="hero";syncContext();});
@@ -157,15 +179,17 @@ export function setupLiveDungeonHud(
   function inspectPower(button:HTMLButtonElement,name:string,sprite:GalvikSprite,description:string,active:boolean){
     for(const entry of powerButtons)entry.setAttribute("aria-pressed",String(entry===button));
     detailArt.replaceChildren(galvikSprite(sprite));detailTitle.textContent=name;detailDescription.textContent=description;
-    detailStatus.textContent=active?"Active · shared world clock":"Concept only · not available";
+    selectedPower=sprite;wallSignature="";
+    detailStatus.textContent=sprite==="wall"?"Choose a seal · no mana cost yet":active?"Active · shared world clock":"Concept only · not available";
+    syncWalls();
     contextChoice="power";syncContext();
   }
   const inspectFreeze=()=>inspectPower(freeze,"Time freeze","freeze","The living dungeon stands still. Observe and plan; time resumes when you leave this state.",true);
   const freeze=action("Time freeze","freeze","Active",inspectFreeze);
   powerButtons.push(freeze);interventionBar.append(freeze);
   for(const power of planned){
-    const button=action(power.name,power.sprite,"Concept",()=>inspectPower(button,power.name,power.sprite,power.description,false));
-    button.title="Inspect concept — not castable";powerButtons.push(button);interventionBar.append(button);
+    const button=action(power.name,power.sprite,power.sprite==="wall"?"Cast":"Concept",()=>inspectPower(button,power.name,power.sprite,power.description,false));
+    button.title=power.sprite==="wall"?"Open an authored pilot seal":"Inspect concept — not castable";powerButtons.push(button);interventionBar.append(button);
   }
 
   let mounted=false,mode:LiveDungeonMode="observation",encounterSignature="";
@@ -218,7 +242,7 @@ export function setupLiveDungeonHud(
     toggle.disabled=!active&&!canEnter();
     observationBar.hidden=active;
     interventionBar.hidden=!active;
-    if(live)syncContext();
+    if(live){syncContext();syncWalls();const max=galvikManaCapacity(store.state);const text=max+" / "+max;const value=manaLabel.querySelector("small")!;if(value.textContent!==text)value.textContent=text;manaTrack.setAttribute("aria-valuemax",String(max));manaTrack.setAttribute("aria-valuenow",String(max));}
     if(!live||floor===null)return;
     const frame=viewer.liveMapFrame;
     if(frame&&(lastRosterFloor!==floor||lastRosterCount!==frame.heroes.length)){

@@ -26,9 +26,10 @@ import {createEmployees,type EmployeeState} from "./employees.ts";
 
 export type { AdventurerState } from "./adventurers.ts";
 import type {SurveyorPlan} from "./dungeonDiscovery.ts";
+import type {OwnedRelic,UniqueRelicId} from "./uniqueRelics.ts";
 import type {FallenHero} from "./fallenHeroes.ts";
 // Floor 01 geometry changed. Alpha policy: start a new campaign, no migration.
-export const SIMULATION_VERSION = 56;
+export const SIMULATION_VERSION = 57;
 
 export interface ShopEconomyState {
   readonly balance: number;
@@ -54,7 +55,7 @@ export interface WorldEvent {
   readonly type: "welcome" | "day-started" | "shop-arrival" | "shop-stay" |
     "shop-departure" | "shop-walkout" | "influx" | "sale" | "tip" | "healed" |
     "shop-credit" | "debt-repayment" | "dungeon-live" | "hero-death-signal" |
-    "temporary-party-join" | "temporary-party-leave" | "hero-buyback" | "discovery-buyback";
+    "temporary-party-join" | "temporary-party-leave" | "hero-buyback" | "discovery-buyback" | "relic-buyback";
   readonly day: number;
   readonly message: string;
   readonly worldTick?: number;
@@ -72,6 +73,7 @@ export interface WorldEvent {
   readonly dungeonGoal?: HeroDungeonGoal;
   readonly floorAction?: HeroFloorAction;
   readonly itemId?: ItemId;
+  readonly relicId?:UniqueRelicId;
   readonly quantity?: number;
   readonly revenue?: number;
   /** Gold paid to an adventurer for a recovered dungeon item; not sales revenue. */
@@ -122,6 +124,7 @@ export interface GameState {
   readonly buybackChestOpen:boolean;
   /** One campaign-unique recovered discovery, not bulk material stock. */
   readonly surveyorPlan:SurveyorPlan|null;
+  readonly uniqueRelics?:readonly OwnedRelic[];
   readonly fallenHeroes:readonly FallenHero[];
   /** Fishing score only; fish goods will use the normal economy when added. */
   readonly cellarFishCaught: number;
@@ -177,7 +180,7 @@ export function createGameState(seed = DEFAULT_SEED, config: Partial<PopulationC
     cellarTable: {...DEFAULT_CELLAR_TABLE},
     cellarDoorOpen: false,
     buybackChestOpen:true,
-    surveyorPlan:null,
+    surveyorPlan:null,uniqueRelics:[],
     fallenHeroes:[],
     cellarFishCaught: 0,
     shopCarts: [],

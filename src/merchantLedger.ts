@@ -45,7 +45,7 @@ export function summarizeLedger(before: GameState, after: GameState): LedgerSumm
   const sales=closingEvents.filter(e=>e.type==="sale");
   const credits=closingEvents.filter(e=>e.type==="shop-credit");
   const repayments=closingEvents.filter(e=>e.type==="debt-repayment");
-  const buybacks=closingEvents.filter(e=>e.type==="hero-buyback"||e.type==="discovery-buyback");
+  const buybacks=closingEvents.filter(e=>e.type==="hero-buyback"||e.type==="discovery-buyback"||e.type==="relic-buyback");
   const outstandingCreditGold=after.shopDebts.reduce(
     (sum,debt)=>sum+debt.outstandingGold,0);
   const names = new Map(after.adventurers.map(h => [h.id,h.name]));
@@ -364,7 +364,7 @@ export function setupMerchantLedger(
           purchaseRows.append(item&&event.itemId?itemLedgerLine(
             event.itemId,description+" · "+item.name,
             "-"+gold(event.cost??0),"PURCHASED"):line(
-            event.type==="discovery-buyback"?description+" · Surveyor\u0027s Plan":description,"-"+gold(event.cost??0),"PURCHASED"));
+            event.type==="relic-buyback"?description+" · "+(event.relicId??"Relic"):event.type==="discovery-buyback"?description+" · Surveyor\u0027s Plan":description,"-"+gold(event.cost??0),"PURCHASED"));
         }
         content.append(purchaseRows);
       }

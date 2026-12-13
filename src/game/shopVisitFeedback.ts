@@ -34,7 +34,7 @@ export function readShopVisitFeedback(
       if(e.type==="shop-departure")break;
       if(e.type==="shop-arrival"){observed=true;break;}
       if(e.type==="shop-walkout"){observed=true;if(e.shopReason==="unavailable")unavailable=true;}
-      else if(e.type==="sale"||e.type==="shop-credit"||e.type==="hero-buyback"||e.type==="discovery-buyback"){
+      else if(e.type==="sale"||e.type==="shop-credit"||e.type==="hero-buyback"||e.type==="discovery-buyback"||e.type==="relic-buyback"){
         observed=true;served=true;
       }
     }

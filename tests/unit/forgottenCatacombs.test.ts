@@ -70,3 +70,12 @@ test("Only a committed defeat starts staggered 3–5 minute cooldown; ordinary c
   assert.equal(renewed.siteCycles[0].cycle,1);
   assert(refreshDungeonSites({...base,heroes:[monster]},layout,1,delay).resolvedFeatureIds.includes(monster.id));
 });
+
+test("Committed wall overlay and a unique site use the same path graph",()=>{
+  const opened=generateExpeditionLayout(seed,1,["relic-seal"]);
+  assert(dungeonShortestPath(opened,opened.entrance,opened.pilot!.sealedRoom).length);
+  const relic=opened.features.find(f=>f.subtype==="unique-relic")!;
+  assert(relic);
+  const settled={heroes:[],resolvedFeatureIds:[relic.id],siteCycles:resolveDungeonSite([],relic.id,1,0)};
+  assert(refreshDungeonSites(settled,opened,1,28000).resolvedFeatureIds.includes(relic.id));
+});

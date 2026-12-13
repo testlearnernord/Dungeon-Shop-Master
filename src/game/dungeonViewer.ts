@@ -57,7 +57,7 @@ import {mapPoseFromCamera,mapCameraPosition,mapCameraTarget,
   dungeonNorthNeedleDegrees,dungeonCameraFootprint,
   type DungeonMapPose} from "./dungeonMapCamera.ts";
 import {
-  generateExpeditionLayout, tileAt, type DungeonLayout,
+  generateExpeditionLayout, liveExpeditionLayout,dungeonGeometryKey,tileAt, type DungeonLayout,
   type DungeonFeature, type DungeonPoint,
 } from "./dungeonLayout.ts";
 
@@ -216,6 +216,10 @@ export class DungeonViewer {
         return; // A drag must never also select an unrelated hero.
       }
       const rect=this.canvas.getBoundingClientRect();
+      if(this.liveMapFloor===1&&this.panel.classList.contains("galvik-intervention")){
+        const seal=this.scene.pick(event.clientX-rect.left,event.clientY-rect.top,mesh=>typeof mesh.metadata?.pilotWallId==="string");
+        if(seal?.hit){this.panel.dispatchEvent(new CustomEvent("galvik-wall-target",{detail:seal.pickedMesh?.metadata?.pilotWallId}));return;}
+      }
       const picked=this.scene.pick(event.clientX-rect.left,
         event.clientY-rect.top,mesh=>mesh.metadata?.abstractBattle===true);
       if(picked?.hit){
@@ -569,8 +573,7 @@ export class DungeonViewer {
     this.alignHudPanels();
     // Build the final floor immediately. Creating a throwaway Floor 7
     // scene here would stall the single cinematic handoff for no reason.
-    this.layout = generateExpeditionLayout(this.store.state.seed,
-      initialReplayId?7:entryFloor);
+    this.layout = liveExpeditionLayout(this.store.state,initialReplayId?7:entryFloor);
     this.createScene(this.layout);
     this.refreshReplaySelector(initialReplayId,entryFloor);
     // LIVE floor overview is the default. Archive opens only intentionally.
@@ -613,7 +616,7 @@ export class DungeonViewer {
    * adventurer may have wandered by the time the toast is clicked. */
   openFloorSite(floor:number,x:number,z:number):boolean{
     if(!LIVE_SPECTATOR_FLOORS.some(value=>value===floor))return false;
-    const layout=generateExpeditionLayout(this.store.state.seed,floor);
+    const layout=liveExpeditionLayout(this.store.state,floor);
     if(!Number.isInteger(x)||!Number.isInteger(z)||
        x<0||z<0||x>=layout.width||z>=layout.height||
        tileAt(layout,x,z)==="wall")return false;
@@ -1042,6 +1045,13 @@ export class DungeonViewer {
       if(kind==="wall") {
         const mesh=wallPrefab.createInstance("dungeon-wall-"+x+"-"+z);
         mesh.position.set(pos.x,WALL_HEIGHT/2,pos.z);
+        const seal=layout.pilot?.walls.find(w=>w.x===x&&w.z===z);
+        if(seal){
+          const glyph=MeshBuilder.CreateBox("pilot-wall-"+seal.id,{width:TILE_SIZE*.76,height:.12,depth:TILE_SIZE*.76},scene);
+          glyph.position.set(pos.x,WALL_HEIGHT+.08,pos.z);glyph.material=makeMat("seal-"+seal.id,"#b58a57",true);
+          glyph.metadata={pilotWallId:seal.id};glyph.isPickable=true;
+          replayTiles.push({x,z,mesh:glyph});
+        }
         replayTiles.push({x,z,mesh});
         walls++;
       } else {
@@ -1200,9 +1210,10 @@ export class DungeonViewer {
     // A historical early-floor recording needs its own saved floor geometry,
     // never the Level 7 layout that the original viewer previewed.
     const requestedFloor=record?.floor??7;
-    if(this.layout?.floor!==requestedFloor){
+    const historicalLayout=generateExpeditionLayout(this.store.state.seed,requestedFloor,record?.openedWalls);
+    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(historicalLayout)){
       this.replayScene?.dispose();
-      this.layout=generateExpeditionLayout(this.store.state.seed,requestedFloor);
+      this.layout=historicalLayout;
       this.createScene(this.layout);
     }
     // ID/name are immutable campaign identity; all role/gear comes from the tape.
@@ -1252,9 +1263,10 @@ export class DungeonViewer {
     this.playing=false;
     this.playbackControls.hidden=true;
     this.followActor=focusHeroId;
-    if(this.layout?.floor!==floor){
+    const activeLayout=liveExpeditionLayout(this.store.state,floor);
+    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
       this.replayScene?.dispose();
-      this.layout=generateExpeditionLayout(this.store.state.seed,floor);
+      this.layout=activeLayout;
       this.createScene(this.layout);
     }
     this.minimapTitle.textContent="LIVE · Full Floor "+floor+" Overview";
@@ -1549,6 +1561,11 @@ export class DungeonViewer {
   }
 
   private paintFloor(view:LiveFloorSpectatorFrame):void {
+    const activeLayout=liveExpeditionLayout(this.store.state,view.floor);
+    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
+      const pose=this.mapPose();this.layout=activeLayout;this.createScene(activeLayout);
+      if(pose)this.setMapPose(pose);
+    }
     if(this.layout){
       const unresolved=this.layout.features.filter(feature=>
         !view.resolved.includes(feature.id));
@@ -1652,9 +1669,10 @@ export class DungeonViewer {
     this.liveProjectionCache=null;
     this.playing=false;
     this.followActor=heroId;
-    if(this.layout?.floor!==view.floor){
+    const activeLayout=liveExpeditionLayout(this.store.state,view.floor);
+    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
       this.replayScene?.dispose();
-      this.layout=generateExpeditionLayout(this.store.state.seed,view.floor);
+      this.layout=activeLayout;
       this.createScene(this.layout);
     }
     if(![...this.replaySelector.options].some(o=>o.value==="live:"+heroId)){
@@ -2063,10 +2081,11 @@ export class DungeonViewer {
          cached.dungeonParties!==state.dungeonParties){
         const view=selectLiveSpectatorFrame(state,this.liveHeroId);
         if(!view){this.close();return;}
-        if(this.layout.floor!==view.floor){
+        const activeLayout=liveExpeditionLayout(state,view.floor);
+        if(dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
           this.leaveLiveCombat();
           this.replayScene?.dispose();
-          this.layout=generateExpeditionLayout(state.seed,view.floor);
+          this.layout=activeLayout;
           this.createScene(this.layout);
           this.liveWorldTick=-1;
         }

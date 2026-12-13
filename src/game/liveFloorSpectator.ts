@@ -8,7 +8,7 @@ import type {DungeonMonsterState} from "./dungeonMonsterWorld.ts";
 import {needsHealthResupply,needsExpeditionRecovery,isBossExpeditionCandidate,selectKnownResourceSite} from "./dungeonDecisions.ts";
 import {chooseDungeonThreatReaction,chooseRememberedThreatReaction,recentDungeonThreat,type DungeonThreatAction}
   from "./dungeonThreatDecisions.ts";
-import {generateExpeditionLayout,dungeonDownStair,type DungeonPoint} from "./dungeonLayout.ts";
+import {generateExpeditionLayout,liveExpeditionLayout,dungeonDownStair,type DungeonPoint} from "./dungeonLayout.ts";
 import type {CombatantSpec,GroupReplayFrame,GroupCombatCue} from "./groupCombat.ts";
 
 /** The supported *physical* expedition floors, not a fictional set of 100. */
@@ -78,7 +78,7 @@ export function selectLiveFloorSpectatorFrame(
     return null;
   const world=state.dungeonWorlds.find(entry=>entry.floor===floor)?.world;
   const progress=new Map((world?.heroes??[]).map(h=>[h.heroId,h]));
-  const tacticalLayout=floor<=9?generateExpeditionLayout(state.seed,floor):null;
+  const tacticalLayout=floor<=9?liveExpeditionLayout(state,floor):null;
   const running=state.liveDungeon.combats.filter(f=>f.encounter.floor===floor);
   const fights:LiveFloorFight[]=running.flatMap(f=>{
     const frame=f.frames.at(-1);

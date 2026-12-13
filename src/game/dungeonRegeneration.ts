@@ -100,7 +100,7 @@ export function refreshDungeonSites<T extends RegeneratingDungeonWorld>(
     const due=record.resolvedDay!==null&&(record.resolvedTick===undefined?
       day-record.resolvedDay>=dungeonSiteCooldown(layout,feature):
       tick!==undefined&&tick-record.resolvedTick>=dungeonSiteCooldownTicks(layout,feature));
-    if (due && !occupied) {
+    if (due && !occupied && feature.subtype!=="unique-relic") {
       record = { id: record.id, cycle: record.cycle + 1, resolvedDay: null };
       resolved.delete(feature.id);
     }

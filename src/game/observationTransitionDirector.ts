@@ -4,7 +4,7 @@ import type {Scene} from "@babylonjs/core/scene";
 import type {GameStore} from "./gameStore.ts";
 import type {DungeonViewer} from "./dungeonViewer.ts";
 import type {CellarTableVisuals} from "./cellarTableVisuals.ts";
-import {generateExpeditionLayout} from "./dungeonLayout.ts";
+import {liveExpeditionLayout} from "./dungeonLayout.ts";
 import {TABLE_DIORAMA_WELL} from "./tableDioramaGeometry.ts";
 import {observationMatchPose,observationEase,observationVeil,
   OBSERVATION_SHOP_FLIGHT_SECONDS,OBSERVATION_LIVE_SETTLE_SECONDS,
@@ -132,7 +132,7 @@ export class ObservationTransitionDirector{
     if(!root||!diorama?.isEnabled()||diorama.metadata?.floor!==floor)
       return false;
     const profile=observationMatchPose(
-      generateExpeditionLayout(this.store.state.seed,floor));
+      liveExpeditionLayout(this.store.state,floor));
     root.computeWorldMatrix(true);
     const world=root.getWorldMatrix();
     const eye=profile.tableEye,target=profile.tableTarget;

@@ -15,6 +15,7 @@ import {generateExpeditionLayout,dungeonDownStair,type DungeonPoint} from "./dun
 import {hasDungeonLineOfSight} from "./heroPerception.ts";
 import {dungeonSiteGeneration} from "./dungeonRegeneration.ts";
 import {claimSurveyorPlan} from "./dungeonDiscovery.ts";
+import {claimUniqueRelics} from "./uniqueRelics.ts";
 import {recordFallenHeroes,recoverFallenAt,REMAINS_LOOT_TICKS,AUTONOMOUS_HERO_REMAINS_RECOVERY,cancelFallenHeroSearches} from "./fallenHeroes.ts";
 import {chooseLiveHeroDungeonDecision,selectKnownResourceSite,carriedDungeonFindCount,
   salvageReturnThreshold,isBossExpeditionCandidate,isBossExpeditionParty,
@@ -335,6 +336,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
   const stepCounts=new Map(state.liveDungeon.heroes.map(v=>[v.heroId,v]));
   let dungeonWorlds=[...state.dungeonWorlds];
   let surveyorPlan=state.surveyorPlan;
+  let uniqueRelics=state.uniqueRelics??[];
   let fallenHeroes=state.fallenHeroes;
   const clearedLevel10=state.dungeonFloors.some(f=>
     f.floor===CAVE_TROLL_FLOOR&&f.cleared);
@@ -376,7 +378,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const floor=hero.lastDungeonFloor??1;
     const ready:AdventurerState={...healed.adventurer,
       floor,status:"exploring",offDutyUntilTick:null};
-    const layout=generateExpeditionLayout(state.seed,floor);
+    const layout=generateExpeditionLayout(state.seed,floor,dungeonWorldAt(dungeonWorlds,floor).openedWalls);
     const world=dungeonWorldAt(dungeonWorlds,floor);
     const spawn=layout.entrance,cell=spawn.z*layout.width+spawn.x;
     const old=world.heroes.find(h=>h.heroId===hero.id);
@@ -407,7 +409,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const floor=hero.floor as SpatialDungeonFloor;
     const world=dungeonWorldAt(dungeonWorlds,floor);
     const roster=state.adventurers.map(h=>byId.get(h.id)!);
-    const layout=generateExpeditionLayout(state.seed,floor);
+    const layout=generateExpeditionLayout(state.seed,floor,dungeonWorldAt(dungeonWorlds,floor).openedWalls);
     const homeward=returns.find(j=>j.heroId===hero.id&&
       j.phase==="backtrack");
     const priorPlan=plans.get(hero.id);
@@ -509,7 +511,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           memberIds:crossing.map(member=>member.id),action:priorPlan.action,goal:priorPlan.goal,
           checks:{accepted:true,rememberedThreat:!!priorPlan.threatMemory,partyTogether:crossing.length>1,
             fullParty:!priorParty||crossing.length===participants.length}});
-        const destinationLayout=generateExpeditionLayout(state.seed,nextFloor);
+        const destinationLayout=generateExpeditionLayout(state.seed,nextFloor,dungeonWorldAt(dungeonWorlds,nextFloor).openedWalls);
         const arrival=priorPlan.action==="ascend"
           ?dungeonDownStair(destinationLayout):destinationLayout.entrance;
         const previousWorld=dungeonWorldAt(dungeonWorlds,nextFloor);
@@ -770,7 +772,10 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           {...b,search:{heroId:t.adventurer.id,startedTick:tick}}:b);
       }
     }
-    const newFinder=surveyorPlan!==previousDiscovery?surveyorPlan?.heroId:undefined;
+    const newRelics=claimUniqueRelics(uniqueRelics,result,day);
+    const relicFinder=newRelics!==uniqueRelics?newRelics.at(-1)?.heroId:undefined;
+    uniqueRelics=newRelics;
+    const newFinder=relicFinder??(surveyorPlan!==previousDiscovery?surveyorPlan?.heroId:undefined);
     const independent=new Map<string,HeroDungeonDecision>();
     const decisionDetails=diagnostic?new Map<string,{
       checks:Record<string,boolean>;reason?:DungeonDecisionReason}>():undefined;
@@ -914,7 +919,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
   // Offscreen packs never wait for the spectator or Galvik's Table.
   for(let floor=1;floor<=9;floor++){
     const ordinary=floor as SpatialDungeonFloor;
-    const layout=generateExpeditionLayout(state.seed,ordinary);
+    const layout=generateExpeditionLayout(state.seed,ordinary,dungeonWorldAt(dungeonWorlds,ordinary).openedWalls);
     const world=dungeonWorldAt(dungeonWorlds,ordinary);
     const activeHeroes=finalRoster.filter(h=>eligible(h)&&h.floor===ordinary)
       .map(h=>getSpatialDungeonProgress(world,h.id,layout));
@@ -967,6 +972,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
         const base:SpatialDungeonReplay=saved??{
           version:1,day,heroId:hero.id,floor:ordinary,
           appearance:{role:hero.role,equipment:{...hero.equipment},traits:[...hero.traits]},
+          ...(committed.openedWalls?.length?{openedWalls:[...committed.openedWalls]}:{}),
           knownAtStart:[...progress.visited],
           resolvedAtStart:[...committed.resolvedFeatureIds],
           steps:[{...atPoint,t:0,action:"enter",hp:hero.health}],
@@ -1059,7 +1065,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     ...state,worldClock:clock,
     dungeonParties:party.parties,
     adventurers:finalRoster,
-    surveyorPlan,fallenHeroes,
+    surveyorPlan,fallenHeroes,uniqueRelics,
     dungeonWorlds,
     rngState,
     liveDungeon:{enabled:true,lastStepTick:tick,
@@ -1192,7 +1198,7 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
     }
     const floor=fight.encounter.floor;
     const world=dungeonWorldAt(dungeonWorlds,floor);
-    const layout=generateExpeditionLayout(state.seed,floor);
+    const layout=generateExpeditionLayout(state.seed,floor,dungeonWorldAt(dungeonWorlds,floor).openedWalls);
     const destination=(exit:DungeonPoint)=>
       spatialRetreatDestination(layout,world,fight.encounter,exit);
     const {combat,frames,newDeaths}=advanceLiveEncounter(fight,exit=>!!destination(exit));
