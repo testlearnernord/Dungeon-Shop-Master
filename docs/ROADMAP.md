@@ -85,3 +85,6 @@ Owner reports Shop performance good and requests multiple concurrent HQ heroes i
 ### Portrait headwear correction
 
 Owner requested review and improvement of all ten active covered portraits after successful LIVE multi-actor test. Independent cloth module, individualized hood aperture/rear volume, wraps and hat. See [headwear audit](HQ_HERO_HEADWEAR_AUDIT.md); rendered acceptance pending.
+
+
+Owner confirms #558 clipping correction; six true hoods require second silhouette pass (open neck, side drape, crown and nape). Do not reopen unrelated hair/gear art. New candidate retains mandatory fitted hair clearance and headwear evidence gates; visual acceptance remains pending.

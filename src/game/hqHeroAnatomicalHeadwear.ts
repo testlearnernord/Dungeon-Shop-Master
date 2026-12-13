@@ -17,7 +17,17 @@ export const HQ_HEADWEAR_PROFILES={
   86:{kind:"hood",opening:.95,peak:.19,depth:.36,drop:.09,fold:.045,lean:.08,trim:"self",signature:"young-low-brown"},
   88:{kind:"hood",opening:1.10,peak:.19,depth:.36,drop:.14,fold:.058,lean:-.07,trim:"self",signature:"green-soft-elder"},
 } as const satisfies Readonly<Record<number,Profile>>;
-export type HqHeadwearReport=Readonly<{signature:string;kind:Cover;vertices:number;triangles:number;openingWidth:number;openingHeight:number;rearOverhang:number;topClearance:number;minimumY:number;rimThickness:number;trim:string}>;
+export type HqHoodSilhouetteReport=Readonly<{version:"open-neck-v2";eyeOpeningWidth:number;lowerOpeningWidth:number;sideFall:number;hemWidth:number;hemRearDepth:number;hemClearance:number;rimLength:number}>;
+export type HqHeadwearReport=Readonly<{signature:string;kind:Cover;vertices:number;triangles:number;openingWidth:number;openingHeight:number;rearOverhang:number;topClearance:number;minimumY:number;rimThickness:number;trim:string;hoodSilhouette?:HqHoodSilhouetteReport}>;
+/** The six hood profiles deliberately differ in the aperture and hanging cloth, not just color. */
+export const HQ_HOOD_SILHOUETTES={
+  50:{brow:.85,flare:.15,fall:.17,rear:.14,angle:.78,lower:1.13,folds:4},
+  59:{brow:.76,flare:.09,fall:.21,rear:.20,angle:.68,lower:1.12,folds:5},
+  71:{brow:.88,flare:.23,fall:.24,rear:.23,angle:.86,lower:1.24,folds:5},
+  77:{brow:.86,flare:.18,fall:.19,rear:.17,angle:.82,lower:1.18,folds:4},
+  86:{brow:.77,flare:.12,fall:.11,rear:.12,angle:.72,lower:1.09,folds:3},
+  88:{brow:.83,flare:.16,fall:.18,rear:.16,angle:.83,lower:1.19,folds:5},
+} as const;
 type Frame=Readonly<{eyeY:number;top:number;bottom:number;center:V3;radii:V3;loZ:number;hiZ:number}>;
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
@@ -49,43 +59,95 @@ export function buildHqPortraitHeadwear(portrait:number,kind:Cover,cloth:V3,fram
   const ordinary=(t:number,a:number)=>({rgb:cloth,shade:shade(t,a)});
   const edge=(t:number,a:number)=>({rgb:trim,shade:.79+.18*Math.sin(Math.PI*t)+.04*Math.cos(a*13)});
   let openingWidth=0,openingHeight=0;
+  let hoodSilhouette:HqHoodSilhouetteReport|undefined;
   if(kind==="hood"){
-    // Face aperture, then a free-standing rounded/peaked cloth bag. It is
-    // NOT a scalp-normal offset: the rear hangs independently of skull shape.
-    const halfWidth=(radii[0]+.20)*profile.opening;
-    const apertureTop=eyeY+.81+(profile.opening-1)*.34;
-    const apertureBottom=Math.max(bottom+.14,eyeY-1.21-profile.drop*.35);
-    openingWidth=2*halfWidth;openingHeight=apertureTop-apertureBottom;
-    const cy=(apertureTop+apertureBottom)/2,ry=openingHeight/2;
-    const outer=(t:number,a:number,inside=false):Point=>{
-      const [s,c]=ring(a),upper=Math.max(0,c),lower=Math.max(0,-c);
-      const bulge=Math.sin(Math.PI*t),close=1-smooth((t-.72)/.28);
-      const width=mix(halfWidth,radii[0]+.32,smooth(t/.35))*close;
-      const backTop=top+profile.peak,backBottom=Math.max(bottom+.07,eyeY-1.30-profile.drop);
-      const topY=mix(apertureTop,backTop,smooth(t/.36));
-      const lowY=mix(apertureBottom,backBottom,smooth(t/.40));
-      const midY=mix(cy,(topY+lowY)/2,smooth(t/.38));
-      const radiusY=mix(ry,(topY-lowY)/2,smooth(t/.38))*close;
-      const fold=profile.fold*Math.sin(a*5+1.7*t)*bulge;
-      // The lower front lip recedes below the jaw, allowing beard and chin
-      // to remain in front; upper rim projects over the brow.
-      const front=hiZ+.12+.18*upper-.62*lower;
-      const z=mix(front,loZ-profile.depth,t)+fold*.55;
-      const x=profile.lean*bulge+s*(width+fold*close-(inside?thickness*close:0));
-      const y=midY+c*(radiusY+fold*close-(inside?thickness*close:0))+.09*upper*bulge*Math.cos(a*2);
-      return [x,Math.max(bottom+.055,y),z+(inside?thickness*t:0)];
+    // Open-front hood with continuous cloth from crown to nape. Unlike a
+    // bag swept toward a rear pole, horizontal sections continue all the
+    // way down beside the jaw to an open U-shaped neckline. Only the
+    // crown closes; the face and neck openings are connected.
+    const art=HQ_HOOD_SILHOUETTES[portrait as keyof typeof HQ_HOOD_SILHOUETTES];
+    if(!art)throw Error("Missing hood silhouette profile "+portrait);
+    const rx=radii[0],cz=center[2],hemY=bottom+.065;
+    const browY=eyeY+art.brow,peakY=top+profile.peak;
+    const frontRadius=hiZ-cz,backRadius=cz-loZ;
+    const halfWidth=rx+.24+(profile.opening-1)*.25;
+    // [height, half width, forward depth, rear depth, front opening angle]
+    // A broad crown, recessed forehead lip, generous temple clearance,
+    // straight hanging panels, flared bottom. Each row is an art section,
+    // independent of the scalp ray sampling used for wraps.
+    const stations:readonly (readonly [number,number,number,number,number])[]=[
+      [peakY,.012,.012,.012,0],
+      [top+.075,rx*.83,frontRadius*.78,backRadius*.82+profile.depth*.35,0],
+      [browY,halfWidth,frontRadius+.22,backRadius+profile.depth*.83,0],
+      [eyeY+.35,halfWidth+.035,frontRadius+.26,backRadius+profile.depth+art.rear*.25,art.angle*.76],
+      [eyeY-.05,halfWidth+.055,frontRadius+.20,backRadius+profile.depth+art.rear*.65,art.angle],
+      [eyeY-.64,halfWidth+art.flare*.60,frontRadius+.03,backRadius+profile.depth+art.rear,art.lower*.91],
+      [hemY,halfWidth+art.flare,frontRadius*.65,backRadius+profile.depth*.66+art.rear,art.lower],
+    ];
+    // Fixed samples per interval align exactly at the opening start and
+    // hem; interpolation is linear with smooth, bounded fabric folds.
+    const subdivisions=5,rows=(stations.length-1)*subdivisions,cols=48;
+    const startOpening=2/(stations.length-1);
+    const section=(t:number)=>{
+      const s=clamp(t,0,1)*(stations.length-1),i=Math.min(stations.length-2,Math.floor(s)),u=s-i;
+      const left=stations[i],right=stations[i+1];
+      return left.map((v,k)=>mix(v,right[k],u)) as [number,number,number,number,number];
     };
-    // Small closed rear pole avoids overlapping scalp-like caps; both
-    // sides have explicit opposite normals. Rounded, visible aperture hem.
-    surface(24,56,(t,a)=>outer(t*.998,a),ordinary);
-    surface(24,56,(t,a)=>outer(t*.998,a,true), (t,a)=>({rgb:cloth,shade:.57+.10*shade(t,a)}),true);
-    surface(5,56,(t,a)=>{
-      const o=outer(0,a),i=outer(0,a,true),[s,c]=ring(a),roll=Math.sin(Math.PI*t)*thickness*.46;
-      return [mix(o[0],i[0],t)+s*roll,mix(o[1],i[1],t)+c*roll,mix(o[2],i[2],t)+roll];
-    },edge,true);
-    surface(2,56,(t,a)=>{const o=outer(.998,a),i=outer(.998,a,true);return [mix(o[0],i[0],t),mix(o[1],i[1],t),mix(o[2],i[2],t)];},ordinary);
-    // Outer trim strip follows the lip rather than painting the scalp.
-    if(profile.trim==="gold")surface(3,56,(t,a)=>{const q=outer(.018+.028*t,a);return [q[0]+.009*Math.sin(a),q[1]+.009*Math.cos(a),q[2]+.006];},edge);
+    const point=(t:number,u:number,inside=false):Point=>{
+      const [y,w,f,r,angle]=section(t),a=mix(angle,TAU-angle,u);
+      const s=Math.sin(a),c=Math.cos(a),back=Math.max(0,-c);
+      const crownFade=smooth(t/.25),edgeFade=.24+.76*Math.sin(Math.PI*u);
+      const lower=smooth((t-.53)/.47);
+      // Long, falling folds with muted asymmetric ridge heights; never
+      // reverse the shell into the aperture or collapse the rear to a point.
+      const ridge=profile.fold*crownFade*edgeFade*(.32+.68*lower)*Math.sin(a*art.folds+.8*t+profile.lean*5);
+      const wall=inside?thickness*crownFade:0;
+      const x=profile.lean*crownFade*(.25+.75*lower)+(w+ridge-wall)*s;
+      const z=cz+(c>=0?f:r)*c+(ridge-wall)*c;
+      // The hem drapes slightly lower at the nape, but stays above the
+      // source neck cut. No head-skinned shoulder cape or new garment.
+      const vertical=art.fall*.22*lower*(1-back)+.016*Math.sin(a*2+profile.lean)*lower;
+      return [x,Math.max(hemY,y+vertical)+ (inside?.009*crownFade*lower:0),z];
+    };
+    surface(rows,cols,(t,a)=>point(t,a/TAU),ordinary,true);
+    surface(rows,cols,(t,a)=>point(t,a/TAU,true),(t,a)=>({rgb:cloth,shade:.58+.10*shade(t,a)}));
+    const lip=(t:number,u:number,v:number):Point=>{
+      const o=point(t,u),i=point(t,u,true),roll=Math.sin(Math.PI*v)*thickness*.34;
+      return [mix(o[0],i[0],v)+(u===0?roll:-roll),mix(o[1],i[1],v),mix(o[2],i[2],v)+roll];
+    };
+    // Two vertical face hems, united with the bottom U-shaped hem.
+    // The brow is the apex of the opening; there is no chin strap.
+    for(const u of [0,1])surface(20,4,(t,a)=>lip(mix(startOpening,1,t),u,a/TAU),edge,u===1);
+    surface(4,cols,(v,a)=>{
+      const u=a/TAU,o=point(1,u),i=point(1,u,true);
+      return [mix(o[0],i[0],v),mix(o[1],i[1],v)-.008*Math.sin(Math.PI*v),mix(o[2],i[2],v)];
+    },edge);
+    // Gold trim (wizard) or self-colored raised seam follows both sides.
+    // It is geometrical, not merely a vertex-color line.
+    for(const side of [0,1])surface(20,3,(t,a)=>{
+      const u=side===0?.008+.019*a/TAU:1-.008-.019*a/TAU,q=point(mix(startOpening+.006,1,t),u);
+      return [q[0]+(side===0?.008:-.008),q[1]+.006,q[2]+.012];
+    },(t,a)=>({rgb:trim,shade:.85+.12*Math.sin(a/2)+.04*Math.sin(t*21)}),side===0);
+    // Close only the tiny crown opening with a fan; the bottom remains open.
+    const crownBase=out.positions.length/3,apex:Point=[0,peakY+.006,cz];
+    put(apex,cloth,.94);
+    for(let i=0;i<=cols;i++){
+      put(point(0,i/cols),cloth,.90);
+      if(i)out.indices.push(crownBase,crownBase+i+1,crownBase+i);
+    }
+    const distance=(x:Point,y:Point)=>Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2]);
+    const eyeL=point(4/(stations.length-1),0),eyeR=point(4/(stations.length-1),1);
+    const hemL=point(1,0),hemR=point(1,1),hemBack=point(1,.5);
+    const eyeOpeningWidth=Math.abs(eyeL[0]-eyeR[0]),lowerOpeningWidth=Math.abs(hemL[0]-hemR[0]);
+    const sideFall=browY-Math.max(hemL[1],hemR[1]);
+    let rimLength=0;
+    for(const side of [0,1])for(let i=1;i<=20;i++)rimLength+=distance(point(mix(startOpening,1,i/20),side),point(mix(startOpening,1,(i-1)/20),side));
+    const hemPoints=Array.from({length:cols+1},(_,i)=>point(1,i/cols));
+    const hemWidth=Math.max(...hemPoints.map(p=>p[0]))-Math.min(...hemPoints.map(p=>p[0]));
+    const hemRearDepth=cz-hemBack[2],hemClearance=Math.min(...hemPoints.map(p=>p[1]))-bottom;
+    openingWidth=eyeOpeningWidth;openingHeight=sideFall;
+    hoodSilhouette={version:"open-neck-v2",eyeOpeningWidth,lowerOpeningWidth,sideFall,hemWidth,hemRearDepth,hemClearance,rimLength};
+    if(eyeOpeningWidth<rx*1.35||lowerOpeningWidth<rx*1.75||sideFall<1.6||hemWidth<rx*2.7||hemRearDepth<backRadius+.20||hemClearance<.04||rimLength<3.2)throw Error("Invalid open hood silhouette "+portrait+" "+JSON.stringify(hoodSilhouette));
   }else if(kind==="wrap"){
     // Wrapped fabric follows the cranium, but with layered diagonal folds
     // and a distinct forehead hem. Leave the existing side braids/curls.
@@ -130,7 +192,7 @@ export function buildHqPortraitHeadwear(portrait:number,kind:Cover,cloth:V3,fram
   }
   const minY=Math.min(...points.map(p=>p[1])),maxY=Math.max(...points.map(p=>p[1])),rear=Math.min(...points.map(p=>p[2]));
   const report:HqHeadwearReport={signature:profile.signature,kind,vertices:out.positions.length/3,triangles:out.indices.length/3,
-    openingWidth,openingHeight,rearOverhang:loZ-rear,topClearance:maxY-top,minimumY:minY,rimThickness:thickness,trim:profile.trim};
+    openingWidth,openingHeight,rearOverhang:loZ-rear,topClearance:maxY-top,minimumY:minY,rimThickness:thickness,trim:profile.trim,...(hoodSilhouette?{hoodSilhouette}:{})};
   if(!out.positions.every(Number.isFinite)||!out.colors.every(Number.isFinite)||report.vertices>4500||report.vertices<500||minY<bottom-.02)throw Error("Invalid headwear geometry "+portrait);
   return {...out,report};
 }

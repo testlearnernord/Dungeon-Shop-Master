@@ -114,3 +114,6 @@ Exhausted ordinary route resupply: an affordable first class weapon or sale-wort
 
 
 **Hair-under-headwear:** Owner reports clipping after #557. Covered grooms require individual visible hair envelopes and geometric fitted hair/cloth separation, not merely screenshot pixel coverage. Retain intentional fringe, braids, curls and below-brim locks, protect uncovered hair and facial morphs. Use offline/preparation-time filtering and actual retained triangle evidence; do not claim posed art approval from the numerical gate alone. See headwear audit.
+
+
+**Hood silhouette pass 2:** owner confirms hair clipping resolved after #558, but several hoods resemble caps. Revise all six true hoods only, keep wraps/hat/covered-hair envelopes unchanged. Prefer an open face-to-neck silhouette, continuous side/nape panels and restrained rear volume; do not extend rigid head-bound cloth below the neck cut. Numerical hood and hair clearance gates do not replace in-game art acceptance. See headwear audit.

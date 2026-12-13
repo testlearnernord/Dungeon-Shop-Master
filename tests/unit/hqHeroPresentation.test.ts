@@ -467,7 +467,12 @@ test("anatomical neck clip and unequal-ring zipper preserve exact skinned seam a
         assert(g.headwearShape);assert.equal(g.headwearShape.kind,profile.cover);
         assert(g.headwearShape.vertices>=500&&g.headwearShape.vertices<=4500);
         assert(g.headwearShape.openingWidth>1&&g.headwearShape.openingHeight>.8&&g.headwearShape.rimThickness>.02);
-        if(profile.cover==="hood")assert(g.headwearShape.rearOverhang>=.30&&g.headwearShape.topClearance>=.10);
+        if(profile.cover==="hood"){
+          assert(g.headwearShape.rearOverhang>=.30&&g.headwearShape.topClearance>=.10);
+          const s=g.headwearShape.hoodSilhouette;assert(s&&s.version==="open-neck-v2");
+          assert(s.eyeOpeningWidth>1&&s.lowerOpeningWidth>s.eyeOpeningWidth&&s.sideFall>1.6);
+          assert(s.hemWidth>2&&s.hemRearDepth>1&&s.hemClearance>=.04&&s.rimLength>3.2);
+        }else assert.equal(g.headwearShape.hoodSilhouette,undefined);
         const h=g.coveredHair;assert(h&&geometry.headwear);
         assert(h.retainedTriangles>0&&h.retainedVertices===g.hairVertices&&h.retainedTriangles===g.hairTriangles);
         assert(h.removedZoneTriangles>0&&h.retainedTriangles<h.inputTriangles&&h.retainedContactTriangles===0);
@@ -977,7 +982,7 @@ test("LIVE roster loads multiple independent models, TAB retains visible actors,
 });
 
 
-import {HQ_HEADWEAR_PROFILES} from "../../src/game/hqHeroAnatomicalHeadwear.ts";
+import {HQ_HEADWEAR_PROFILES,HQ_HOOD_SILHOUETTES,buildHqPortraitHeadwear} from "../../src/game/hqHeroAnatomicalHeadwear.ts";
 test("all active covered portrait references have independent authored fabric profiles",()=>{
   const expected=BASE_GAME_HERO_PORTRAITS.filter(id=>hqPortraitReference(id)?.headwear!=="none");
   assert.deepEqual(Object.keys(HQ_HEADWEAR_PROFILES).map(Number),expected);
@@ -1007,4 +1012,24 @@ test("hair/cloth contact catches piercing, coplanar and near-touching triangles"
   const parallel=[[0,0,.001],[2,0,.001],[0,2,.001]] as const;
   assert(!hqHairClothContact(a,parallel));assert(hqHairClothContact(a,parallel,.002));
   assert.equal(countHqHairClothContacts({positions:a.flat(),indices:[0,1,2]},{positions:cross.flat(),indices:[0,1,2]},.0001),1);
+});
+
+
+test("six open-neck hoods are distinct, retain an open lower edge and do not extend below the source neck",()=>{
+  assert.deepEqual(Object.keys(HQ_HOOD_SILHOUETTES),Object.entries(HQ_HEADWEAR_PROFILES).filter(([,p])=>p.kind==="hood").map(([id])=>id));
+  const frame={eyeY:7,top:8.1,bottom:5.7,center:[0,7.3,.5] as const,radii:[.72,.8,.95] as const,loZ:-.45,hiZ:1.45};
+  const seen=new Set<string>();
+  for(const id of Object.keys(HQ_HOOD_SILHOUETTES).map(Number)){
+    const cloth=buildHqPortraitHeadwear(id,"hood",[90,70,50],frame,q=>q,()=>{throw Error("hood must not sample scalp");});
+    const s=cloth.report.hoodSilhouette;assert(s);
+    assert(s.lowerOpeningWidth>s.eyeOpeningWidth&&s.sideFall>1.6&&s.hemRearDepth>1.15&&s.hemClearance>=.04);
+    assert(cloth.positions.every(Number.isFinite)&&cloth.indices.every(i=>i>=0&&i<cloth.positions.length/3));
+    // No triangles cap the central throat or close the face at neck level.
+    for(let i=0;i<cloth.indices.length;i+=3){
+      const ids=cloth.indices.slice(i,i+3),ps=ids.map(n=>cloth.positions.slice(n*3,n*3+3));
+      const q=ps.reduce((a,p)=>a.map((v,k)=>v+p[k]/3),[0,0,0]);
+      assert(!(q[1]<frame.eyeY-.65&&q[2]>frame.center[2]+.15&&Math.abs(q[0])<.43));
+    }
+    const signature=JSON.stringify(cloth.positions);assert(!seen.has(signature));seen.add(signature);
+  }
 });
