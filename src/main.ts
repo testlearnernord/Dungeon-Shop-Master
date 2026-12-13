@@ -19,7 +19,7 @@ import {loadQuickbar,setupInventoryHud} from "./inventoryHud.ts";
 
 import { GameStore } from "./game/gameStore";
 import { WorldClockPacer } from "./game/worldClockPacer.ts";
-import { setupGalvikInterventionHud } from "./galvikInterventionHud.ts";
+import { setupLiveDungeonHud } from "./liveDungeonHud.ts";
 import { hqAnatomyEnabled } from "./game/hqAnatomyPolicy.ts";
 import {WORLD_TICKS_PER_GAME_MINUTE,lastWorldTickOfDay} from "./game/worldClock.ts";
 import {advanceSleepSlice} from "./game/sleepAdvance.ts";
@@ -530,7 +530,7 @@ if(hqShopPreview&&import.meta.env.VITE_E2E==="1"){
 }
 const observationTransition=new ObservationTransitionDirector(
   scene,camera,canvas,tableVisuals,dungeon,store,()=>isShopActive());
-const galvikIntervention=setupGalvikInterventionHud(dungeon,store,worldClockPacer,
+const liveDungeonHud=setupLiveDungeonHud(dungeon,store,worldClockPacer,
   ()=>!observationTransition.isTransitioning&&!document.querySelector("dialog[open]"),
   active=>{soundtrack.setGalvikMix(active);sfx.setGalvikMode(active);});
 observeTable=()=>observationTransition.enter();
@@ -813,7 +813,7 @@ engine.runRenderLoop(() => {
        !dungeon.isWatchingLive&&!observationTransition.isTransitioning)||
     !!document.querySelector("dialog[open]:not(#cashier-overlay)")||
     document.body.classList.contains("blueprint-active");
-  galvikIntervention.sync();
+  liveDungeonHud.sync();
   npcVisuals.setWorldPaused(paused||worldClockPacer.isPaused);
   const worldStarted=performance.now();
   let stepped=0;
@@ -831,6 +831,7 @@ engine.runRenderLoop(() => {
   if (dungeon.isActive) {
     tableVisuals.suspendHq();
     dungeon.update(engine.getDeltaTime() / 1000);
+    liveDungeonHud.sync();
     dungeon.currentScene?.render();
   } else if (arena.isActive) {
     tableVisuals.suspendHq();

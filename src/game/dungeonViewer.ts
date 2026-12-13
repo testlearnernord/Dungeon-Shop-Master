@@ -88,7 +88,6 @@ export class DungeonViewer {
     button:0|2;lastX:number;lastY:number;startX:number;startY:number;moved:boolean;
   }=null;
   private suppressNextMapClick=false;
-  private galvikCameraEase:{from:DungeonMapPose;to:DungeonMapPose;elapsed:number}|null=null;
   private readonly hoverTooltip=document.querySelector<HTMLElement>(
     "#dungeon-hover-tooltip")!;
   private readonly mapStatus=document.querySelector<HTMLElement>(
@@ -152,6 +151,9 @@ export class DungeonViewer {
   private readonly archiveButton=document.querySelector<HTMLButtonElement>("#dungeon-open-archive")!;
   private readonly heroDetailPanel=document.querySelector<HTMLElement>("#dungeon-hero-detail")!;
   private recordedCardSignature="";
+  private liveCardSignature="";
+  private heroSelectionRevision=0;
+  get liveHeroSelectionRevision():number{return this.heroSelectionRevision;}
   private readonly heroDetailTitle=document.querySelector<HTMLElement>("#dungeon-hero-detail-title")!;
   private readonly heroDetailValues=document.querySelector<HTMLElement>("#dungeon-hero-detail-values")!;
   private readonly clearHeroButton=document.querySelector<HTMLButtonElement>("#dungeon-clear-hero")!;
@@ -217,8 +219,11 @@ export class DungeonViewer {
       const picked=this.scene.pick(event.clientX-rect.left,
         event.clientY-rect.top,mesh=>mesh.metadata?.abstractBattle===true);
       if(picked?.hit){
-        if(this.liveFloor!==null)
-          this.watchFloorCombat(picked.pickedMesh?.metadata?.fightId as string|undefined);
+        if(this.liveFloor!==null){
+          const id=picked.pickedMesh?.metadata?.fightId as string|undefined;
+          if(this.panel.classList.contains("galvik-intervention")){if(id)this.focusLiveMapEncounter(this.liveFloor,id);}
+          else this.watchFloorCombat(id);
+        }
         else if(this.liveHeroId)this.watchLiveCombat();
         else this.watchRecordedCombat();
         return;
@@ -348,7 +353,7 @@ export class DungeonViewer {
       }
       if(event.code==="Escape"&&this.panel.classList.contains("galvik-intervention")){
         event.preventDefault();event.stopImmediatePropagation();
-        this.panel.querySelector<HTMLButtonElement>(".galvik-leave")?.click();return;
+        this.panel.querySelector<HTMLButtonElement>(".live-dungeon-mode-toggle")?.click();return;
       }
       // Esc must leave the opted-in arena even when its Return button has
       // keyboard focus; the normal dungeon toolbar remains interactive.
@@ -485,30 +490,36 @@ export class DungeonViewer {
 
   get isActive() { return this.active; }
   get isWatchingLive() { return this.active&&(this.liveFloor!==null||this.liveHeroId!==null); }
-  /** Galvik acts only on the current LIVE map, never on a replay or arena. */
-  get galvikFloor():SpatialDungeonFloor|null {
+  /** One shared LIVE map surface. Archive and combat arena are separate viewers. */
+  get liveMapFloor():SpatialDungeonFloor|null {
     return this.active&&!this.liveArena.isActive?this.liveFloor:null;
   }
-  /** Presentation-only wide establishing shot, leaving the central board clear of the HUD. */
-  fitGalvikMap(preserveFocus=false):void{
-    if(preserveFocus&&this.followActor!==null)return;
-    const from=this.mapPose();
-    if(this.galvikFloor===null||!this.layout||!from)return;
-    this.followActor=null;
-    const distance=Math.min(115,Math.max(86,Math.max(this.layout.width,this.layout.height)*TILE_SIZE*1.52));
-    const to={x:0,z:0,yaw:from.yaw,pitch:DUNGEON_DEFAULT_PITCH,distance};
-    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)this.setMapPose(to);
-    else this.galvikCameraEase={from,to,elapsed:0};
+  get liveMapFrame():LiveFloorSpectatorFrame|null{
+    const cached=this.liveFloorProjectionCache;
+    return cached&&cached.floor===this.liveMapFloor?cached.view:null;
   }
-  focusGalvikHero(floor:SpatialDungeonFloor,heroId:string|null):void {
-    if(this.galvikFloor===null)return;
-    this.galvikCameraEase=null;
-    if(this.liveFloor!==floor&&!this.startFloor(floor))return;
+  /** Both modules share one explicit wide reset; changing mode never calls it. */
+  private fitLiveMap():void{
+    const from=this.mapPose();
+    if(this.liveMapFloor===null||!this.layout||!from)return;
     this.selectFloorHero(null);
-    if(heroId&&selectLiveFloorSpectatorFrame(this.store.state,floor)?.heroes.some(h=>h.id===heroId)){
-      this.followActor=heroId;
-      this.replayScene?.follow(heroId);
-    }
+    const distance=Math.min(115,Math.max(86,Math.max(this.layout.width,this.layout.height)*TILE_SIZE*1.52));
+    this.setMapPose({x:0,z:0,yaw:DUNGEON_NORTH_YAW,pitch:DUNGEON_DEFAULT_PITCH,distance});
+  }
+  /** Locate a committed encounter without opening a new arena or issuing orders. */
+  focusLiveMapEncounter(floor:SpatialDungeonFloor,id:string):boolean{
+    if(this.liveMapFloor===null)return false;
+    if(this.liveFloor!==floor&&!this.startFloor(floor))return false;
+    const view=selectLiveFloorSpectatorFrame(this.store.state,floor);
+    const fight=view?.fights.find(entry=>entry.id===id);
+    const pose=this.mapPose();
+    if(!fight||!this.layout||!pose)return false;
+    this.selectFloorHero(null);
+    this.liveFloorFightId=id;this.fightLocator.value=id;
+    const target=getWorld(this.layout,fight);
+    this.setMapPose({...pose,x:target.x,z:target.z});
+    this.focusLabel.textContent="Focused LIVE encounter · ("+fight.x+", "+fight.z+")";
+    return true;
   }
   get currentScene(): Scene | null {
     return this.active?(this.liveArena.currentScene??this.scene):null;
@@ -731,7 +742,6 @@ export class DungeonViewer {
   close(): void {
     if (!this.active) return;
     this.active = false;
-    this.galvikCameraEase=null;
     this.clearHeroStrip();
     this.keys.clear();
     this.orbitPointer=null;
@@ -1231,6 +1241,7 @@ export class DungeonViewer {
     this.liveFloorFightId=null;
     this.archivedPartyBoss=null;
     this.selectedFloorHeroId=focusHeroId;
+    this.heroSelectionRevision++;this.liveCardSignature="";
     this.liveFloorProjectionCache=null;
     this.liveHeroId=null;this.liveProjectionCache=null;
     this.liveWorldTick=-1;
@@ -1297,6 +1308,7 @@ export class DungeonViewer {
     hideHeroHover();
     if(this.selectedFloorHeroId!==confirmed)this.rewardFeedback?.clear();
     this.selectedFloorHeroId=confirmed;
+    this.heroSelectionRevision++;
     this.followActor=confirmed;
     this.replayScene?.setSelectedFloorHero(confirmed);
     this.renderFloorHeroDetail(view);
@@ -1323,7 +1335,7 @@ export class DungeonViewer {
   private renderFloorHeroDetail(view:LiveFloorSpectatorFrame):void {
     const hero=view.heroes.find(h=>h.id===this.selectedFloorHeroId);
     this.heroDetailPanel.hidden=!hero||this.liveArena.isActive;
-    if(!hero){this.heroDetailValues.replaceChildren();return;}
+    if(!hero){this.liveCardSignature="";if(this.heroDetailValues.childElementCount)this.heroDetailValues.replaceChildren();return;}
     // The same worldwide card used by Shop, World Echoes, Roster and
     // combat. Dungeon-specific observations are read-only and depend on
     // this hero's actual visible geometry; never reveal other explorers'
@@ -1358,9 +1370,17 @@ export class DungeonViewer {
           text:perception.visibleHeroIds.length+" heroes seen"},
       ]:[]),
     ];
-    const card=renderHeroCard({...source,observations},"expanded");
+    const data={...source,observations};
+    // Keep the readable dossier stable between identical committed projections.
+    // The shared renderer is still the sole source of all card content.
+    const key=JSON.stringify(data);
+    if(key===this.liveCardSignature&&this.heroDetailValues.querySelector(".hero-card[data-source='live']"))return;
+    this.liveCardSignature=key;
+    const previous=this.heroDetailValues.firstElementChild as HTMLElement|null;
+    const scroll=previous?.dataset.heroId===hero.id?previous.scrollTop:0;
+    const card=renderHeroCard(data,"expanded");
     this.heroDetailTitle.textContent="HERO PROFILE";
-    this.heroDetailValues.replaceChildren(card);
+    this.heroDetailValues.replaceChildren(card);card.scrollTop=scroll;
   }
 
   /** Existing committed World Echo stream, not another event scanner. */
@@ -1427,10 +1447,20 @@ export class DungeonViewer {
         const level=document.createElement("small");level.className="dungeon-hero-portrait-level";
         level.textContent=String(hero.level);
         button.append(renderHeroPortrait(hero),level);
+        // Same stable selector serves both LIVE modules and the compact arena fallback.
+        const dot=document.createElement("span");dot.className="live-roster-dot";
+        const info=document.createElement("span");info.className="live-roster-info";
+        const name=document.createElement("strong");name.className="live-roster-name";name.textContent=hero.name+" · Lv "+hero.level;
+        const activity=document.createElement("small");activity.className="live-roster-activity";
+        const hp=document.createElement("progress");hp.className="live-roster-hp";hp.setAttribute("aria-label",hero.name+" health");
+        const health=document.createElement("small");health.className="live-roster-health";
+        info.append(name,activity,hp,health);button.prepend(dot);button.append(info);
         if(hero.traits.length)button.append(renderHeroTraitStrip(hero.traits,true));
         button.addEventListener("click",event=>this.focusStripHero(hero.id,event.detail>0));
         button.addEventListener("pointerenter",e=>hoverHeroId(hero.id,e.clientX,e.clientY));
         button.addEventListener("pointerleave",hideHeroHover);
+        button.addEventListener("focus",()=>{const r=button.getBoundingClientRect();hoverHeroId(hero.id,r.right,r.top);});
+        button.addEventListener("blur",hideHeroHover);
         return button;
       });
       const groups=new Map<string,HTMLButtonElement[]>();
@@ -1467,6 +1497,16 @@ export class DungeonViewer {
       const hero=heroes.find(h=>h.id===button.dataset.heroId);
       button.setAttribute("aria-pressed",String(hero?.id===this.selectedFloorHeroId));
       button.dataset.combat=String(!!hero?.inCombat);
+      if(hero){
+        const max=Math.max(1,heroProgression(hero).maxHealth),hp=Math.max(0,Math.min(max,hero.health));
+        const meter=button.querySelector<HTMLProgressElement>(".live-roster-hp")!;
+        if(meter.max!==max)meter.max=max;if(meter.value!==hp)meter.value=hp;
+        const activity=button.querySelector<HTMLElement>(".live-roster-activity")!;
+        const label=hero.role+" · "+hero.activity+(hero.partyId?" · Party":" · Solo");
+        if(activity.textContent!==label)activity.textContent=label;
+        const health=button.querySelector<HTMLElement>(".live-roster-health")!;
+        const value=Math.ceil(hp)+" / "+max+" HP";if(health.textContent!==value)health.textContent=value;
+      }
     }
   }
 
@@ -1545,7 +1585,7 @@ export class DungeonViewer {
        hero.id===this.selectedFloorHeroId)){
       if(this.stripInspectedHero)closeInspectedHero(this.stripInspectedHero);
       this.rewardFeedback?.clear();
-      this.stripInspectedHero=null;this.selectedFloorHeroId=null;this.followActor=null;
+      this.stripInspectedHero=null;this.selectedFloorHeroId=null;this.followActor=null;this.heroSelectionRevision++;
     }
     this.replayScene?.setSelectedFloorHero(this.selectedFloorHeroId);
     this.replayScene?.setHqDetailSuspended(this.liveArena.isActive);
@@ -1554,9 +1594,13 @@ export class DungeonViewer {
     this.renderFloorHeroDetail(view);
     this.paintFloorVisionLabel(view);
     this.liveCombatPanel.hidden=view.fights.length===0;
-    this.watchCombatButton.textContent=view.fights.length>1
+    const watchLabel=view.fights.length>1
       ?"⚔ Watch selected LIVE fight ("+view.fights.length+" running)"
       :"⚔ Watch LIVE fight in arena";
+    if(this.watchCombatButton.classList.contains("live-native-action")){
+      this.watchCombatButton.setAttribute("aria-label",watchLabel);
+      this.watchCombatButton.title=watchLabel;
+    }else this.watchCombatButton.textContent=watchLabel;
     this.watchCombatButton.hidden=!selected||this.liveArena.isActive;
     this.returnCombatButton.hidden=!this.liveArena.isActive;
     this.panel.dataset.liveCombatMode=this.liveArena.isActive?"arena":
@@ -1907,7 +1951,7 @@ export class DungeonViewer {
     if(this.followActor)scene.follow(this.followActor);
   }
   private resetCamera():void {
-    if(this.panel.classList.contains("galvik-intervention")&&this.galvikFloor!==null){this.fitGalvikMap();return;}
+    if(this.liveMapFloor!==null){this.fitLiveMap();return;}
     if(this.liveArena.isActive){this.liveArena.resetCamera();return;}
     const restore=()=>{
       const pose=this.mapPose();
@@ -1966,16 +2010,6 @@ export class DungeonViewer {
   update(deltaSeconds:number):void {
     if(!this.active||!this.camera||!this.layout)return;
     const dt=Math.min(0.1,Math.max(0,deltaSeconds));
-    if(!this.panel.classList.contains("galvik-intervention")||this.galvikFloor===null)this.galvikCameraEase=null;
-    const ease=this.galvikCameraEase;
-    if(ease){
-      ease.elapsed+=dt;
-      const t=Math.min(1,ease.elapsed/.65),k=1-Math.pow(1-t,3);
-      this.setMapPose({...ease.to,x:ease.from.x+(ease.to.x-ease.from.x)*k,
-        z:ease.from.z+(ease.to.z-ease.from.z)*k,pitch:ease.from.pitch+(ease.to.pitch-ease.from.pitch)*k,
-        distance:ease.from.distance+(ease.to.distance-ease.from.distance)*k});
-      if(t===1)this.galvikCameraEase=null;
-    }
     if(this.liveArena.isActive){
       this.liveArena.updateCamera(dt,this.keys);
       this.paintCombatIntro();
