@@ -8,6 +8,7 @@ import {isValidCellarRoom,cellarChestProblem,cellarTableProblem,cellarForgeProbl
   type CellarChestPlacement,type CellarTablePlacement,type CellarForgePlacement,type CellarPondPlacement} from "./cellarRoom.ts";
 import {dungeonBuybackPrice,usedGearPrice} from "./dungeonBuyback.ts";
 import {surveyorPlanSource,SURVEYOR_PLAN_PRICE} from "./dungeonDiscovery.ts";
+import {MONSTER_XP_PER_KILL} from "./monsterProgression.ts";
 import {UNIQUE_RELICS} from "./uniqueRelics.ts";
 import { ECONOMY, ITEMS,createEmptyShelfSlots,SHELF_GOODS,reservedBagUnits } from "./economy.ts";
 import {WEAPON_NAMES,ARMOR_NAMES} from "./gearCatalog.ts";
@@ -189,7 +190,7 @@ function validateSpatialDungeonWorld(
       const monster=object(value,item,
         ["id","siteCycle","x","z","homeX","homeZ","mode",
           "lastMoveTick","nextDecisionTick"],
-        ["target","targetHeroId","lastKnown","lastSeenTick","lostSightChecks","packHp"]);
+        ["target","targetHeroId","lastKnown","lastSeenTick","lostSightChecks","packHp","packXp"]);
       const id=text(monster.id,item+".id");
       unique(id,ids,item+".id");
       const feature=features.find(f=>f.id===id);
@@ -204,13 +205,15 @@ function validateSpatialDungeonWorld(
       if(monster.packHp!==undefined){
         const hp=array(monster.packHp,item+".packHp");
         const maxCount=observedGhoulPackSize(map,feature,cycle);
-        const maxHp=ghoulSiteCombatProfile(map,feature,cycle).maxHp;
+        const xp=monster.packXp===undefined?hp.map(()=>0):array(monster.packXp,item+".packXp").map((v,i)=>{const n=integer(v,item+".packXp["+i+"]",0,100000000);if(n%MONSTER_XP_PER_KILL)fail(item+".packXp","must be whole kill awards");return n;});
+        if(xp.length!==hp.length)fail(item+".packXp","must match fighter slots");
         if(hp.length<1||hp.length>maxCount)
           fail(item+".packHp","must match the real site pack capacity");
-        hp.forEach((value,i)=>validNumber(value,item+".packHp["+i+"]",0,maxHp));
+        hp.forEach((value,i)=>validNumber(value,item+".packHp["+i+"]",0,ghoulSiteCombatProfile(map,feature,cycle,1,"current",map.seed,xp[i]).maxHp));
         if(!hp.some(value=>typeof value==="number"&&value>0))
           fail(item+".packHp","a cleared pack cannot persist as a live map occupant");
       }
+      if(monster.packXp!==undefined&&monster.packHp===undefined)fail(item+".packXp","requires physical fighter slots");
       const x=integer(monster.x,item+".x",0,map.width-1);
       const z=integer(monster.z,item+".z",0,map.height-1);
       if(tileAt(map,x,z)==="wall")fail(item,"must occupy a walkable tile");
@@ -681,9 +684,10 @@ function validateLiveCombatCheckpoints(
     });
     const initialApproach=(arrivals[0] as {steps:{x:number;z:number}[]}).steps[0];
     const actualMonster={...feature,x:encounter.x as number,z:encounter.z as number};
-    const packHp=world.monsters?.find(m=>m.id===featureId)?.packHp;
+    const pack=world.monsters?.find(m=>m.id===featureId);
+    const packHp=pack?.packHp;
     const liveCanonical=prepareSpatialDungeonCombat(members,actualMonster,
-      layout.seed,layout,initialApproach,cycle,true,"current",packHp);
+      layout.seed,layout,initialApproach,cycle,true,"current",packHp,pack?.packXp);
     const legacyCanonical=prepareSpatialDungeonCombat(members,actualMonster,
       layout.seed,layout,initialApproach,cycle,false);
     // Pre-progression saves may contain a fight begun at higher XP with
@@ -1037,7 +1041,8 @@ function validateState(value: unknown): asserts value is GameState {
     "dungeonWorlds", "shopLayout", "shopCarts", "shopDebts",
     "shopRoom","bedroomFurniture","rosterBoard","wallClock",
     "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","buybackChestOpen","surveyorPlan","fallenHeroes",
-  ], ["wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics"]);
+  ], ["wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics","caveTrollXp"]);
+  if(state.caveTrollXp!==undefined){const xp=integer(state.caveTrollXp,"payload.caveTrollXp",0,100000000);if(xp%MONSTER_XP_PER_KILL)fail("payload.caveTrollXp","must be whole kill awards");}
   const room=state.shopRoom;
   if (!isValidShopRoomGeometry(room))
     fail("payload.shopRoom", "has invalid excavation geometry");

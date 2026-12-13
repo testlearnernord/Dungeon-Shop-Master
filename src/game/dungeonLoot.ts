@@ -1,3 +1,4 @@
+import {monsterLevel} from "./monsterProgression.ts";
 import {ECONOMY,type ItemId} from "./economy.ts";
 import {equipOwnedGear} from "./gearCatalog.ts";
 import {heroProgression} from "./heroProgression.ts";
@@ -122,4 +123,22 @@ export function distributeDungeonFinds(
       finds:{...finds,[item]:(finds[item]??0)+1}}});
   });
   return party.map(hero=>assigned.get(hero.id)??hero);
+}
+
+/** Extra physical rewards per defeated fighter slot. No new item-quality
+ * system: existing T1 and T2 gear is the actual quality ladder. */
+export function rollProgressionBonusLoot(seed:number,siteId:string,cycle:number,actorXp:readonly number[]):readonly ItemId[]{
+  const result:ItemId[]=[];
+  const low:readonly ItemId[]=["iron-ore","coal","ghoul-leather","healing-herb"];
+  const t1:readonly ItemId[]=["iron-sword","spear","staff","leather-vest"];
+  const t2:readonly ItemId[]=["forged-sword-shield","forged-spear","forged-staff","ghoul-leather-vest"];
+  actorXp.forEach((xp,i)=>{
+    const lv=monsterLevel(xp);if(lv<2)return;
+    const rng=new SeededRandom((seed^hash(siteId)^Math.imul(cycle+1,0x9e3779b1)^Math.imul(i+1,0x85ebca6b))>>>0);
+    for(let n=0;n<Math.min(3,lv-1);n++){
+      const table=lv>=5&&n===0?t2:lv>=3&&n===0?t1:low;
+      result.push(table[rng.int(table.length)]);
+    }
+  });
+  return result;
 }

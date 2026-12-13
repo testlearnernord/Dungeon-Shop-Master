@@ -79,3 +79,20 @@ test("Committed wall overlay and a unique site use the same path graph",()=>{
   const settled={heroes:[],resolvedFeatureIds:[relic.id],siteCycles:resolveDungeonSite([],relic.id,1,0)};
   assert(refreshDungeonSites(settled,opened,1,28000).resolvedFeatureIds.includes(relic.id));
 });
+
+import {monsterLevel,monsterXpAwards,monsterRewardGold} from "../../src/game/monsterProgression.ts";
+import {ghoulSiteCombatProfile} from "../../src/game/ghoulPack.ts";
+import {rollProgressionBonusLoot} from "../../src/game/dungeonLoot.ts";
+test("Monster progression is individual, real killer-attributed and reward-scaled",()=>{
+  const awards=monsterXpAwards([{kind:"death",t:1,actorId:"h",targetId:"a"},{kind:"death",t:1,actorId:"h",targetId:"a"},{kind:"death",t:2,actorId:"other"}],new Set(["h","other"]),new Set(["a","b"]));
+  assert.equal(awards.get("a"),100);assert.equal(awards.has("b"),false);
+  assert.equal(monsterLevel(100),2);assert.equal(monsterLevel(100000),8);
+  const site=layout.features.find(f=>f.kind==="monster")!;
+  const base=ghoulSiteCombatProfile(layout,site,0),advanced=ghoulSiteCombatProfile(layout,site,0,1,"current",layout.seed,200);
+  assert(advanced.maxHp>base.maxHp);assert(advanced.damage>base.damage);assert.equal(advanced.meleeAbility,"heavy");
+  assert(monsterRewardGold(2,200)>2);
+  assert.deepEqual(rollProgressionBonusLoot(seed,site.id,0,[0]),[]);
+  const loot=rollProgressionBonusLoot(seed,site.id,0,[400]);
+  assert(loot.some(id=>id.startsWith("forged-")||id==="ghoul-leather-vest"));
+  assert.deepEqual(loot,rollProgressionBonusLoot(seed,site.id,0,[400]));
+});

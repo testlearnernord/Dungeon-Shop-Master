@@ -125,6 +125,7 @@ export interface GameState {
   /** One campaign-unique recovered discovery, not bulk material stock. */
   readonly surveyorPlan:SurveyorPlan|null;
   readonly uniqueRelics?:readonly OwnedRelic[];
+  readonly caveTrollXp?:number;
   readonly fallenHeroes:readonly FallenHero[];
   /** Fishing score only; fish goods will use the normal economy when added. */
   readonly cellarFishCaught: number;
@@ -180,7 +181,7 @@ export function createGameState(seed = DEFAULT_SEED, config: Partial<PopulationC
     cellarTable: {...DEFAULT_CELLAR_TABLE},
     cellarDoorOpen: false,
     buybackChestOpen:true,
-    surveyorPlan:null,uniqueRelics:[],
+    surveyorPlan:null,uniqueRelics:[],caveTrollXp:0,
     fallenHeroes:[],
     cellarFishCaught: 0,
     shopCarts: [],

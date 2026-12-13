@@ -1,6 +1,7 @@
 import type {GameState} from "./gameState.ts";
 import type {LivePartyBossCombat} from "./liveDungeonRuntime.ts";
-import {caveTrollPartyOptions,CAVE_TROLL_LIVE_PROFILE} from "./sharedBossCombat.ts";
+import {MAX_MONSTER_LEVEL,MONSTER_XP_PER_KILL} from "./monsterProgression.ts";
+import {caveTrollPartyOptions,caveTrollActor,CAVE_TROLL_LIVE_PROFILE} from "./sharedBossCombat.ts";
 import {gearFromName} from "./gearCatalog.ts";
 import {createGroupCombat,captureGroupCombatFrame,
   type GroupCombatOptions} from "./groupCombat.ts";
@@ -58,7 +59,7 @@ export function livePartyBossCheckpointProblem(
   let canonical;
   try{
     canonical=caveTrollPartyOptions(members as GameState["adventurers"][number][],
-      b.options.tacticsSeed);
+      b.options.tacticsSeed,state.caveTrollXp??0);
     if(JSON.stringify(b.options)!==JSON.stringify(canonical))
       return fail("encounter options diverged from the real party");
   }catch{
@@ -214,7 +215,8 @@ export function partyBossReplayProblem(raw:unknown,leaderId:string):string|null{
      monsters.length!==1||
      monsters[0].id!=="cave-troll"||
      monsters[0].specialAbility!=="grapple-throw"||
-     Object.entries(CAVE_TROLL_LIVE_PROFILE).some(([key,value])=>monsters[0][key]!==value))
+     !Array.from({length:MAX_MONSTER_LEVEL},(_,i)=>caveTrollActor(undefined,undefined,i*MONSTER_XP_PER_KILL)).some(profile=>
+       Object.keys(CAVE_TROLL_LIVE_PROFILE).every(key=>monsters[0][key]===profile[key as keyof typeof profile])))
     return fail("must match real saved Level-10 party and boss archetype");
   if(!Array.isArray(rec.obstacles)||rec.obstacles.length!==0||
      !exactly(rec.bounds,["minX","maxX","minZ","maxZ"])||

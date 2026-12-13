@@ -16,6 +16,8 @@ export interface DungeonMonsterState extends DungeonPoint {
   readonly siteCycle:number;
   /** Once encountered, immutable actor slots; zero means killed until site renewal. */
   readonly packHp?:readonly number[];
+  /** XP is per stable fighter slot within this generation, never a site-wide award. */
+  readonly packXp?:readonly number[];
   readonly homeX:number;
   readonly homeZ:number;
   readonly mode:DungeonMonsterMode;

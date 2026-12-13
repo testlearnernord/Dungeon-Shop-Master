@@ -32,6 +32,8 @@ import {advanceSpatialDungeonPartyStep,emptySpatialDungeonWorld,
 import {createGroupCombat,stepGroupCombat,captureGroupCombatFrame,
   groupCombatReplayFromFrames,type GroupCombatState,
   type GroupReplayFrame,type GroupCombatOptions} from "./groupCombat.ts";
+import {monsterXpAwards,monsterRewardGold} from "./monsterProgression.ts";
+import {rollProgressionBonusLoot,distributeDungeonFinds} from "./dungeonLoot.ts";
 import {caveTrollPartyOptions} from "./sharedBossCombat.ts";
 import {canAttemptCaveTroll,CAVE_TROLL_FLOOR} from "./dungeonTopology.ts";
 import {appendCombatFrame} from "./combatRecording.ts";
@@ -481,7 +483,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           const rng=new SeededRandom(rngState);
           const tacticsSeed=rng.int(32);
           rngState=rng.state;
-          const options=caveTrollPartyOptions(crossing,tacticsSeed);
+          const options=caveTrollPartyOptions(crossing,tacticsSeed,state.caveTrollXp??0);
           const combat=createGroupCombat(options);
           const members=crossing.map(member=>member.id);
           partyBossCombat={
@@ -993,7 +995,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       const start=arrivals[0].steps[0];
       const prepared=prepareSpatialDungeonCombat(participants,
         {...feature,...atPoint},layout.seed,layout,start,
-        dungeonSiteGeneration(committed.siteCycles,feature.id),true,"current",pack.packHp);
+        dungeonSiteGeneration(committed.siteCycles,feature.id),true,"current",pack.packHp,pack.packXp);
       const encounter:PreparedSpatialEncounter={
         featureId:feature.id,floor:ordinary,...atPoint,
         siteCycle:pack.siteCycle,...prepared,
@@ -1123,6 +1125,7 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
   let clock=state.worldClock;
   let rngState=state.rngState;
   let partyBossCleared=false;
+  let caveTrollXp=state.caveTrollXp??0;
   const plans=new Map(state.liveDungeon.plans.map(p=>[p.heroId,p] as const));
   const sharedGroups:string[][]=state.liveDungeon.combats
     .filter(c=>c.heroIds.length>=2).map(c=>[...c.heroIds]);
@@ -1147,9 +1150,16 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
       if(winner)partyBossCleared=true;
       const living=partyBoss.heroIds.filter(id=>
         (combat.actors.find(a=>a.id===id)?.hp??0)>0).sort();
-      const rewardPot=winner?60:0;
+      const deadHeroes=new Set(partyBoss.heroIds.filter(id=>(combat.actors.find(a=>a.id===id)?.hp??1)<=0));
+      caveTrollXp+=monsterXpAwards(combat.events,deadHeroes,new Set(["cave-troll"])).get("cave-troll")??0;
+      const rewardPot=winner?monsterRewardGold(60,caveTrollXp):0;
       const recording=groupCombatReplayFromFrames(
         partyBoss.options,combat,frames);
+      const bossFinds=new Map(winner?distributeDungeonFinds(living.map(id=>{
+        const h=byId.get(id)!,actor=combat.actors.find(a=>a.id===id)!;
+        const initial=partyBoss.options.actors.find(a=>a.id===id)!;
+        return {...h,health:Math.max(1,Math.round(actor.hp)),inventory:{...h.inventory,healing:h.inventory.healing-((initial.healCharges??0)-actor.healCharges)}};
+      }),rollProgressionBonusLoot(state.seed,"cave-troll",0,[caveTrollXp]),"cave-troll",0).map(h=>[h.id,h] as const):[]);
       for(const id of partyBoss.heroIds){
         const old=byId.get(id),actor=combat.actors.find(a=>a.id===id);
         if(!old||!actor)
@@ -1163,14 +1173,15 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
         const gold=winner&&hp>0?
           Math.floor(rewardPot/living.length)+
             (living.indexOf(id)<rewardPot%living.length?1:0):0;
-        const next=settleHeroExperience(old,old.xp+
+        const owner=bossFinds.get(id)??{...old,inventory:{...old.inventory,healing:old.inventory.healing-used}};
+        const next=settleHeroExperience(owner,old.xp+
           (winner&&hp>0?120:0),hp);
         const hero:AdventurerState={...next,
           status:hp>0?"expedition":"dead",
           gold:old.gold+gold,
           // The victory pays genuine gold and XP, not an imaginary
           // abstract chest token masquerading as a physical reward.
-          inventory:{...old.inventory,healing:old.inventory.healing-used},
+          inventory:owner.inventory,
         };
         byId.set(id,hero);
         activities.push({
@@ -1313,7 +1324,7 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
   const next:GameState={...state,
     worldClock:clock,rngState,
     adventurers:roster,dungeonParties:parties.parties,
-    fallenHeroes,dungeonWorlds,
+    fallenHeroes,dungeonWorlds,caveTrollXp,
     dungeonFloors:[
       ...state.dungeonFloors,
       ...(partyBossCleared&&!state.dungeonFloors.some(f=>f.floor===10&&f.cleared)

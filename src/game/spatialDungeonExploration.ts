@@ -9,7 +9,8 @@ import {
 import { resolveGroupCombat, type CombatantSpec, type GroupCombatOptions,
   type GroupCombatState, type GroupCombatReplay } from "./groupCombat.ts";
 import { SeededRandom } from "./random.ts";
-import {rollDungeonSiteLoot,rollDungeonTreasureLoot,distributeDungeonFinds} from "./dungeonLoot.ts";
+import {monsterXpAwards,monsterRewardGold} from "./monsterProgression.ts";
+import {rollDungeonSiteLoot,rollDungeonTreasureLoot,distributeDungeonFinds,rollProgressionBonusLoot} from "./dungeonLoot.ts";
 import {heroProgression,settleHeroExperience,heroCombatAttributes} from "./heroProgression.ts";
 import {equipmentEffects} from "./gearCatalog.ts";
 import type {ItemId} from "./economy.ts";
@@ -195,7 +196,7 @@ export function prepareSpatialDungeonCombat(
   party: readonly AdventurerState[], monster: DungeonFeature,
   campaignSeed: number, layout: DungeonLayout, approach: DungeonPoint,
   cycle=0,livePacks=false,pacing:GhoulPacingProfile="current",
-  packHp?:readonly number[],
+  packHp?:readonly number[],packXp?:readonly number[],
 ):{readonly options:GroupCombatOptions;readonly elite:boolean} {
   // Pack identity, tier and seeded strength remain tied to the original
   // renewable SITE, not to the corridor where the encounter was intercepted.
@@ -203,7 +204,6 @@ export function prepareSpatialDungeonCombat(
     feature.kind==="monster"&&feature.id===monster.id)??monster;
   const elite=isEliteGhoulSite(layout,source,cycle);
   const partyToughness=livePacks?1:1+Math.max(0,party.length-1)*0.65;
-  const profile=ghoulSiteCombatProfile(layout,source,cycle,partyToughness,pacing,campaignSeed);
 
   // Use distinct physically walkable grid cells inside this same 7x7 arena.
   // In a narrow corridor spawning three bodies at the same point would be
@@ -269,9 +269,11 @@ export function prepareSpatialDungeonCombat(
   // Every extra monster gets its own stable ID, actual collision position,
   // HP, AI decisions and saved 60Hz frames. Never duplicate the primary
   // feature or create more world sites/reward settlements for companions.
-  const health=livePacks&&packHp?packHp:Array.from({length:packCount},()=>profile.hp);
+  const profiles=Array.from({length:livePacks&&packHp?packHp.length:packCount},(_,i)=>
+    ghoulSiteCombatProfile(layout,source,cycle,partyToughness,pacing,campaignSeed,livePacks?packXp?.[i]??0:0));
+  const health=livePacks&&packHp?packHp:profiles.map(p=>p.hp);
   if(health.length<1||health.length>MAX_GHOUL_PACK||!health.some(hp=>hp>0)||
-    health.some(hp=>!Number.isFinite(hp)||hp<0||hp>profile.maxHp))
+    health.some((hp,i)=>!Number.isFinite(hp)||hp<0||hp>profiles[i].maxHp))
     throw new RangeError("Invalid persisted Ghoul pack health");
   // The Crypt is an open arena. If a surviving pack re-enters at a tighter
   // contact tile, use remaining distinct arena slots rather than delete foes.
@@ -287,7 +289,7 @@ export function prepareSpatialDungeonCombat(
     const spawn=placed===0?monster:spare[placed-1]!;
     placed++;
     specs.push({
-      ...profile,hp:health[index],id:ghoulPackActorId(monster.id,index),
+      ...profiles[index],hp:health[index],id:ghoulPackActorId(monster.id,index),
       x:(spawn.x-monster.x)*2.5,z:(spawn.z-monster.z)*2.5,
     });
   }
@@ -716,7 +718,7 @@ export function simulateSpatialDungeonPartyDay(
       const cycle=dungeonSiteGeneration(siteCycles,feature.id);
       if(options.deferCombat){
         const prepared=prepareSpatialDungeonCombat(active,feature,layout.seed,
-          layout,previous,cycle,true,"current",dynamicMonster?.packHp);
+          layout,previous,cycle,true,"current",dynamicMonster?.packHp,dynamicMonster?.packXp);
         pendingCombat={featureId:feature.id,floor:floor as SpatialDungeonFloor,
           x:current.x,z:current.z,siteCycle:cycle,...prepared};
         step(t+0.1,"combat",feature.id);
@@ -918,19 +920,32 @@ export function settleSpatialDungeonCombat(
       a.hero.id.localeCompare(b.hero.id));
   const remainingHp=initialHp.map((hp,index)=>hp===0?0:roster.get(ghoulPackActorId(encounter.featureId,index))!.hp);
   const cleared=remainingHp.every(hp=>hp<=0);
+  const deadHeroes=new Set(party.filter(h=>(roster.get(h.id)?.hp??1)<=0).map(h=>h.id));
+  const earned=monsterXpAwards(combat.events,deadHeroes,new Set(monsterSpecs.map(a=>a.id)));
+  const priorXp=initialHp.map((_,i)=>priorPack?.packXp?.[i]??0);
+  const nextXp=priorXp.map((xp,i)=>xp+(earned.get(ghoulPackActorId(encounter.featureId,i))??0));
+  const grownHp=remainingHp.map((hp,i)=>{
+    if(hp<=0||nextXp[i]===priorXp[i])return hp;
+    const layout=generateExpeditionLayout(campaignSeed,encounter.floor,world.openedWalls);
+    const source=layout.features.find(f=>f.id===encounter.featureId)!;
+    const before=ghoulSiteCombatProfile(layout,source,encounter.siteCycle,1,"current",layout.seed,priorXp[i]).maxHp;
+    const after=ghoulSiteCombatProfile(layout,source,encounter.siteCycle,1,"current",layout.seed,nextXp[i]).maxHp;
+    return Math.min(after,hp+Math.max(0,after-before));
+  });
+  const xpState=nextXp.some(x=>x>0)?{packXp:nextXp}:{};
   // Rewards remain a single site-generation pot, paid only on clearance.
   // Previously killed pack members do not respawn or pay twice.
   const monsterKills=initialHp.length;
-  const physicalItems=winner?rollDungeonSiteLoot(campaignSeed,
+  const physicalItems=winner?[...rollDungeonSiteLoot(campaignSeed,
     encounter.floor,encounter.featureId,encounter.siteCycle,
-    "monster",monsterKills).itemIds:[];
+    "monster",monsterKills).itemIds,...rollProgressionBonusLoot(campaignSeed,encounter.featureId,encounter.siteCycle,nextXp)]:[];
   const foundOwners=new Map(distributeDungeonFinds(alive.map(({hero,actor})=>
     ({...hero,health:Math.max(1,Math.round(actor.hp)),
       inventory:{...hero.inventory,
         healing:hero.inventory.healing-(Math.min(2,hero.inventory.healing)-actor.healCharges)}})),
     physicalItems,encounter.featureId,encounter.siteCycle)
     .map(hero=>[hero.id,hero] as const));
-  const pot=winner?(encounter.elite?6:2)*monsterKills:0;
+  const pot=winner?nextXp.reduce((sum,xp)=>sum+monsterRewardGold(encounter.elite?6:2,xp),0):0;
   alive.forEach(({hero},i)=>{
     shares.set(hero.id,Math.floor(pot/alive.length)+
       (i<pot%alive.length?1:0));
@@ -1013,10 +1028,10 @@ export function settleSpatialDungeonCombat(
         // Resume ordinary pursuit on its own cadence: time spent inside the
         // arena is not a banked instantaneous map move. The pack remains
         // solid and visible, with exactly the same surviving actor HP.
-        if(worldTick===undefined)return {...monster,packHp:remainingHp};
+        if(worldTick===undefined)return {...monster,packHp:grownHp,...xpState};
         const {target:_target,targetHeroId:_hero,lastKnown:_known,
           lastSeenTick:_seen,lostSightChecks:_misses,...released}=monster;
-        return {...released,packHp:remainingHp,mode:"IDLE" as const,
+        return {...released,packHp:grownHp,...xpState,mode:"IDLE" as const,
           lastMoveTick:worldTick,
           nextDecisionTick:Math.max(monster.nextDecisionTick,worldTick+MONSTER_STEP_TICKS)};
       })():monster)}:{}),
