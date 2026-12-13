@@ -1125,7 +1125,8 @@ function validateState(value: unknown): asserts value is GameState {
   const clock=object(state.worldClock,"payload.worldClock",["tick","nextSequence","pending"]);
   const clockTick=integer(clock.tick,"payload.worldClock.tick",
     firstWorldTickOfDay(day),lastWorldTickOfDay(day));
-  validateEmployees(state.employees,clockTick);
+  const recoveryPhase=(state.tutorialRecovery as GameState["tutorialRecovery"])?.phase;
+  validateEmployees(state.employees,clockTick,["cross-out","search","carry","cross-in"].includes(recoveryPhase??""));
   const nextSequence=integer(clock.nextSequence,"payload.worldClock.nextSequence",1);
   const pending=array(clock.pending,"payload.worldClock.pending");
   if(pending.length>MAX_PENDING_WORLD_EVENTS)

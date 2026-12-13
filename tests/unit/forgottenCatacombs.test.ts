@@ -113,7 +113,7 @@ test("Wallbreaker commits a persistent opening once and never advances the clock
   const loaded=parseSave(serializeSave(store.state));
   assert.deepEqual(loaded.dungeonWorlds.find(w=>w.floor===1)?.world.openedWalls,["relic-seal"]);
 });
-import {startTutorialRecovery,advanceRecoveryDungeon,advanceRecoveryShop} from "../../src/game/tutorialRecovery.ts";
+import {startTutorialRecovery,advanceRecoveryDungeon,advanceRecoveryShop,tutorialRecoveryProblem} from "../../src/game/tutorialRecovery.ts";
 test("Tutorial crystal kills exactly one collector and remains unique even for a party",()=>{
   const state=createGameState(seed);
   const party=state.adventurers.slice(0,2).map(h=>({...h,floor:1 as const,status:"exploring" as const}));
@@ -125,7 +125,7 @@ test("Tutorial crystal kills exactly one collector and remains unique even for a
   const result=advanceSpatialDungeonPartyStep(party,world,seed,1,new Set(party.map(h=>h.id)),{tacticalStep:relic,deferCombat:true,deferReturn:true});
   const dead=result.ticks.filter(t=>t.adventurer.status==="dead");assert.equal(dead.length,1);assert.equal(dead[0].adventurer.health,0);
   assert(result.ticks.some(t=>t.adventurer.health>0));
-  const owned=claimUniqueRelics([],result,1,50);assert.equal(owned.length,1);assert.equal(owned[0].heroId,dead[0].adventurer.id);
+  const owned=claimUniqueRelics([],result,1,0);assert.equal(owned.length,1);assert.equal(owned[0].heroId,dead[0].adventurer.id);
   assert.equal(claimUniqueRelics(owned,result,1),owned);
   assert.equal(galvikManaCapacity({...state,uniqueRelics:owned}),100);
   assert(result.world.resolvedFeatureIds.includes(relic.id));
@@ -134,12 +134,20 @@ test("Tutorial crystal kills exactly one collector and remains unique even for a
     fallenHeroes:[{heroId:dead[0].adventurer.id,floor:1 as const,x:relic.x,z:relic.z,day:1}]};
   const dispatched=startTutorialRecovery(returned);assert(dispatched.state.tutorialRecovery,dispatched.message);
   assert.equal(startTutorialRecovery(dispatched.state).state,dispatched.state);
-  let moving={...dispatched.state,tutorialRecovery:{...dispatched.state.tutorialRecovery!,phase:"search" as const,...opened.entrance}} as typeof state;
-  for(let n=0;n<200&&moving.tutorialRecovery?.phase!=="to-cellar";n++)moving=advanceRecoveryDungeon(moving);
-  assert.equal(moving.tutorialRecovery?.phase,"to-cellar");assert.equal(moving.fallenHeroes.length,0);
-  assert.equal(galvikManaCapacity(moving),100);
+  let moving=dispatched.state;
+  const phases=new Set<string>();
+  for(let n=1;n<6500&&moving.tutorialRecovery?.phase!=="delivered";n++){
+    moving={...moving,worldClock:{...moving.worldClock,tick:n}};
+    if(n%50===0)moving=advanceRecoveryDungeon(moving);
+    moving=advanceRecoveryShop(moving);
+    if(moving.tutorialRecovery)phases.add(moving.tutorialRecovery.phase);
+  }
+  assert.equal(moving.tutorialRecovery?.phase,"delivered",JSON.stringify(moving.tutorialRecovery));
+  assert(phases.has("cross-out")&&phases.has("search")&&phases.has("carry")&&phases.has("cross-in")&&phases.has("to-cellar"));
+  assert.equal(moving.fallenHeroes.length,0);
   assert.equal(moving.adventurers.find(h=>h.id===dead[0].adventurer.id)?.inventory,dead[0].adventurer.inventory);
-  const drop=moving.tutorialRecovery!;const final=advanceRecoveryShop({...moving,worldClock:{...moving.worldClock,tick:1},employees:moving.employees.map(e=>({...e,x:drop.dropX,z:drop.dropZ,lastStepTick:0}))});
+  assert.equal(tutorialRecoveryProblem(moving),null);
+  const final=moving;
   assert.equal(final.tutorialRecovery?.phase,"delivered");assert.equal(galvikManaCapacity(final),125);
 });
 test("Three individual monster dossiers read committed XP and HP, respawn has fresh identity",()=>{

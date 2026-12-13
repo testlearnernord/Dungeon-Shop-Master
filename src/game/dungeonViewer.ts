@@ -1005,7 +1005,7 @@ export class DungeonViewer {
     this.scene?.dispose();
     const scene = new Scene(this.engine);
     this.scene = scene;
-    this.tutorialVisuals=setupTutorialDungeonVisuals(scene,p=>getWorld(layout,p),()=>{this.sfx?.play("troll-impact");this.sfx?.play("hero-death");});
+    this.tutorialVisuals=setupTutorialDungeonVisuals(scene,p=>getWorld(layout,p),()=>{this.sfx?.play("relic-lightning");this.sfx?.play("hero-death");});
     this.rewardFeedback=createFloatingRewardFeedback(scene);
     scene.clearColor = new Color4(0.025,0.033,0.030,1);
     const camera = new UniversalCamera("dungeon-camera",

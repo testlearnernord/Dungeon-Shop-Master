@@ -364,13 +364,13 @@ export function advanceEmployees(state:GameState,manualCashierActive=false,manua
   return next;
 }
 
-export function validateEmployees(raw:unknown,tick:number):asserts raw is readonly EmployeeState[]{
+export function validateEmployees(raw:unknown,tick:number,allowRecoveryPortal=false):asserts raw is readonly EmployeeState[]{
   const fail=(why:string):never=>{throw new RangeError("Invalid employees: "+why);};
   const exact=(v:unknown,keys:readonly string[]):v is Record<string,unknown>=>
     !!v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
   const integer=(v:unknown,min:number,max:number)=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=min&&v<=max;
   const finite=(v:unknown,min:number,max:number)=>typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;
-  const point=(v:unknown)=>exact(v,["x","z"])&&finite(v.x,-13,13)&&finite(v.z,-34,7);
+  const point=(v:unknown)=>exact(v,["x","z"])&&finite(v.x,-13,13)&&finite(v.z,-34,allowRecoveryPortal?13:7);
   if(!Array.isArray(raw)||raw.length!==EMPLOYEE_DEFINITIONS.length)fail("wrong employee count");
   const seen=new Set<string>();
   for(const e of raw as unknown[]){

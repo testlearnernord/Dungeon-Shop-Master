@@ -10,7 +10,7 @@ import {createHeroVisual,type HeroVisual} from "./heroVisual.ts";
 import {createTettelVisual,type TettelVisual} from "./tettelVisual.ts";
 import type {GameState} from "./gameState.ts";
 import type {DungeonPoint} from "./dungeonLayout.ts";
-import {recoveryInDungeon} from "./tutorialRecovery.ts";
+import {recoveryInDungeon,recoveryCarrying} from "./tutorialRecovery.ts";
 import {CELLAR_FLOOR_Y} from "./cellarRoom.ts";
 /** A full identity/equipment-bearing hero body, not the generic skeleton marker.
  * Presentation only: ownership remains in the dead roster and recovery checkpoint. */
@@ -23,17 +23,17 @@ export function tutorialBody(scene:Scene,state:GameState,heroId:string):HeroVisu
  return body;
 }
 function attachBody(body:HeroVisual,parent:TransformNode){
- body.root.parent=parent;body.root.position.set(-.37,.96,.28);
+ body.root.parent=parent;body.root.position.set(-.86,.98,.44);
  body.root.rotation.set(0,0,-Math.PI/2);
 }
 export function setupTutorialShopBody(scene:Scene){
  let body:HeroVisual|null=null;let id="";
  return (state:GameState,tettel:TransformNode)=>{
-  const r=state.tutorialRecovery,shown=r?.phase==="to-cellar"||r?.phase==="delivered";
+  const r=state.tutorialRecovery,shown=r?.phase==="cross-in"||r?.phase==="to-cellar"||r?.phase==="delivered";
   if(!shown||!r){body?.root.dispose(false,true);body=null;id="";return;}
   if(id!==r.heroId){body?.root.dispose(false,true);body=tutorialBody(scene,state,r.heroId);id=r.heroId;}
   if(!body)return;
-  if(r.phase==="to-cellar")attachBody(body,tettel);
+  if(recoveryCarrying(r))attachBody(body,tettel);
   else {body.root.parent=null;body.root.position.set(r.dropX,CELLAR_FLOOR_Y+.24,r.dropZ);body.root.rotation.set(Math.PI/2,0,0);}
  };
 }
@@ -85,7 +85,7 @@ export function setupTutorialDungeonVisuals(scene:Scene,world:(p:DungeonPoint)=>
      if(!frozen)progress=Math.min(1,progress+dt/1.7);
      worker.root.position.copyFrom(Vector3.Lerp(previousTarget??target,lastTarget,progress));
      const moving=progress<1;if(moving&&!frozen)gait+=dt*1.47;
-     worker.animate(moving?"move":"idle",gait,gait);
+     worker.animate(moving?"move":"idle",gait,gait,null,Infinity,0,0,null,carrying);
      worker.root.setEnabled(workerReady&&visible(r));
    }else if(worker){worker.root.setEnabled(false);previousTarget=lastTarget=null;}
    if(body){body.root.setEnabled(showBody);
