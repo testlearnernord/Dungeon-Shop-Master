@@ -10,7 +10,8 @@ import {createHeroVisual,type HeroVisual} from "./heroVisual.ts";
 import {createTettelVisual,type TettelVisual} from "./tettelVisual.ts";
 import type {GameState} from "./gameState.ts";
 import type {DungeonPoint} from "./dungeonLayout.ts";
-import {recoveryInDungeon,recoveryCarrying} from "./corpseRecovery.ts";
+import {recoveryInDungeon,recoveryCarrying,GRAVEYARD_POSITION} from "./corpseRecovery.ts";
+import {relicDefinition} from "./uniqueRelics.ts";
 import {CELLAR_FLOOR_Y} from "./cellarRoom.ts";
 /** A full identity/equipment-bearing hero body, not the generic skeleton marker.
  * Presentation only: ownership remains in the dead roster and recovery checkpoint. */
@@ -28,7 +29,20 @@ function attachBody(body:HeroVisual,parent:TransformNode){
 }
 export function setupTutorialShopBody(scene:Scene){
  let body:HeroVisual|null=null;let id="";
+ const graves=new Map<string,Mesh>();
+ const paint=new StandardMaterial("graveyard-stone",scene);paint.diffuseColor=new Color3(.28,.29,.32);
+ const gold=new StandardMaterial("graveyard-runes",scene);gold.emissiveColor=new Color3(.49,.32,.13);
+ const monument=MeshBuilder.CreateBox("graveyard-monument",{width:1.55,height:.32,depth:1.1},scene);
+ monument.position.set(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.16,GRAVEYARD_POSITION.z);
+ monument.material=paint;monument.isPickable=false;
+ const head=MeshBuilder.CreateBox("graveyard-headstone",{width:.85,height:1.06,depth:.19},scene);
+ head.position.set(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.53,GRAVEYARD_POSITION.z-.49);head.material=paint;head.isPickable=false;
+ const rune=MeshBuilder.CreateTorus("graveyard-sigil",{diameter:.53,thickness:.045,tessellation:24},scene);rune.rotation.x=Math.PI/2;rune.position.set(head.position.x,head.position.y,head.position.z+.11);rune.material=gold;rune.isPickable=false;
  return (state:GameState,tettel:TransformNode)=>{
+  const records=state.graveyard??[];
+  for(const [key,mesh] of graves)if(!records.some(v=>v.heroId===key)){mesh.dispose();graves.delete(key);}
+  // The monument represents an expandable stored collection, not a second set of inventories.
+  monument.metadata={graveyard:true,storedBodies:records.length};
   const r=state.corpseRecovery,shown=r?.phase==="cross-in"||r?.phase==="to-cellar"||r?.phase==="delivered";
   if(!shown||!r){body?.root.dispose(false,true);body=null;id="";return;}
   if(id!==r.heroId){body?.root.dispose(false,true);body=tutorialBody(scene,state,r.heroId);id=r.heroId;}
@@ -64,18 +78,19 @@ function makeLightning(scene:Scene,at:Vector3){
   return elapsed<1.05;
  },dispose(){light.dispose();meshes.forEach(m=>m.dispose());core.dispose();aura.dispose();ringPaint.dispose();}};
 }
-export function setupTutorialDungeonVisuals(scene:Scene,world:(p:DungeonPoint)=>Vector3,onStrike:()=>void){
+export function setupTutorialDungeonVisuals(scene:Scene,floor:number,world:(p:DungeonPoint)=>Vector3,onStrike:()=>void){
  let body:HeroVisual|null=null,bodyId="",worker:TettelVisual|null=null,workerReady=false;
  let lastRelic="",effect:ReturnType<typeof makeLightning>|null=null;
  let previousTarget:Vector3|null=null,lastTarget:Vector3|null=null,progress=1,gait=0;
  return {update(state:GameState,dt:number,visible:(p:DungeonPoint)=>boolean,active:boolean,frozen:boolean){
-   const relic=state.uniqueRelics?.find(r=>r.id==="forgotten-crystal");
+   const relic=state.uniqueRelics?.find(r=>{const d=relicDefinition(r.id);return d?.onPickup==="fatal-lightning"&&d.floor===floor;});
    const r=state.corpseRecovery;
-   const fallen=state.fallenHeroes.find(b=>b.heroId===relic?.heroId&&b.floor===1);
-   const carrying=r?.phase==="carry";
-   const inDungeon=recoveryInDungeon(r);
-   const showBody=active&&!!relic&&(!!fallen&&visible(fallen)||!!carrying&&!!r&&visible(r));
-   if(showBody&&relic&&bodyId!==relic.heroId){body?.root.dispose(false,true);body=tutorialBody(scene,state,relic.heroId);bodyId=relic.heroId;}
+   const inDungeon=recoveryInDungeon(r)&&r?.floor===floor;
+   const carrying=inDungeon&&r?.phase==="carry";
+   const fallen=state.fallenHeroes.find(b=>b.heroId===(inDungeon?r?.heroId:relic?.heroId)&&b.floor===floor);
+   const victimId=carrying?r?.heroId:fallen?.heroId;
+   const showBody=active&&!!victimId&&(!!fallen&&visible(fallen)||!!carrying&&!!r&&visible(r));
+   if(showBody&&victimId&&bodyId!==victimId){body?.root.dispose(false,true);body=tutorialBody(scene,state,victimId);bodyId=victimId;}
    const old=fallen&&scene.getMeshByName("fallen-remains-"+fallen.heroId);
    if(old&&showBody)old.setEnabled(false);
    if(active&&inDungeon&&r){
@@ -95,7 +110,7 @@ export function setupTutorialDungeonVisuals(scene:Scene,world:(p:DungeonPoint)=>
    const key=relic?.heroId??"";
    if(active&&key&&key!==lastRelic){
      lastRelic=key;
-     if(fallen&&visible(fallen)&&relic?.foundTick!==undefined&&state.worldClock.tick-relic.foundTick<=20){
+     if(fallen&&fallen.heroId===relic?.heroId&&visible(fallen)&&relic?.foundTick!==undefined&&state.worldClock.tick-relic.foundTick<=20){
        effect?.dispose();effect=makeLightning(scene,world(fallen));onStrike();
      }
    }

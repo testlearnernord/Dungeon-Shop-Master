@@ -371,3 +371,9 @@ body.live-dungeon-unified-active #dungeon-hero-detail-values .hero-card-chip>.ui
 body.live-dungeon-unified-active #dungeon-hero-detail-values .hero-card-echo{font-size:.75em;color:#cfc4b6}
 body.live-dungeon-unified-active #dungeon-hero-detail-values .hero-card-unknown{font-size:.75em}
 body.live-dungeon-unified-active #world-hero-card-mini .hero-card--mini{max-height:calc(100dvh - 12px);overflow:hidden}
+
+body.live-dungeon-unified-active #dungeon-hero-detail-values .dossier-deck .hero-card-identity{padding:.15em 0 .35em}
+body.live-dungeon-unified-active #dungeon-hero-detail-values .dossier-deck .hero-card-stats .hero-card-metric{padding:.25em;gap:.2em}
+body.live-dungeon-unified-active #dungeon-hero-detail-values .dossier-deck .hero-card-slot{padding:.2em}
+body.live-dungeon-unified-active #dungeon-hero-detail-values .dossier-deck .hero-card-item-art{width:1.5em;height:1.5em}
+body.live-dungeon-unified-active #dungeon-hero-detail-values .dossier-deck .hero-trait-sprite{width:1.8em;height:1.8em}

@@ -1,0 +1,7 @@
+#graveyard-interact{position:fixed;bottom:17vh;left:50%;transform:translateX(-50%);z-index:1400;background:#182120;color:#f0d7a5;border:1px solid #b78b53;padding:.6em 1em;border-radius:5px;font:700 15px Georgia,serif;pointer-events:auto}
+#graveyard-interact[hidden]{display:none}
+#graveyard-dialog{max-width:min(660px,94vw);width:660px}
+.graveyard-list{display:grid;gap:.6em;max-height:55vh;overflow:auto}
+.graveyard-row{display:flex;align-items:center;gap:.65em;padding:.5em;border:1px solid #a48b5e;background:#151e1c;border-radius:4px}
+.graveyard-row>.roster-portrait{width:46px;height:46px;flex:none}
+.graveyard-body{flex:1;display:grid;gap:.2em;min-width:0}.graveyard-body small{color:#c6b89a}.graveyard-loot{display:flex;gap:.3em;align-items:center;flex-wrap:wrap;font-size:.8em}.graveyard-loot svg,.graveyard-loot img{width:24px;height:24px}

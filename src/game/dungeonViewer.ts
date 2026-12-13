@@ -12,6 +12,7 @@ import type {GameSfx} from "../gameSfx.ts";
 import type {GameState} from "./gameState.ts";
 import { createHeroVisual } from "./heroVisual.ts";
 import {setupTutorialDungeonVisuals} from "./corpseRecoveryVisuals.ts";
+import {mountDossier} from "../profileDeck.ts";
 import type { HeroVisual } from "./heroVisual.ts";
 import { DungeonReplayScene, type DungeonTileMesh, type DungeonMarkerMesh, type DungeonRoomDecoration } from "./dungeonReplayScene.ts";
 import {buildDungeonPlayback} from "./dungeonReplayPlayback.ts";
@@ -1005,7 +1006,7 @@ export class DungeonViewer {
     this.scene?.dispose();
     const scene = new Scene(this.engine);
     this.scene = scene;
-    this.tutorialVisuals=setupTutorialDungeonVisuals(scene,p=>getWorld(layout,p),()=>{this.sfx?.play("relic-lightning");this.sfx?.play("hero-death");});
+    this.tutorialVisuals=setupTutorialDungeonVisuals(scene,layout.floor,p=>getWorld(layout,p),()=>{this.sfx?.play("relic-lightning");this.sfx?.play("hero-death");});
     this.rewardFeedback=createFloatingRewardFeedback(scene);
     scene.clearColor = new Color4(0.025,0.033,0.030,1);
     const camera = new UniversalCamera("dungeon-camera",
@@ -1397,7 +1398,7 @@ export class DungeonViewer {
       if(card&&!this.liveArena.isActive){
         this.heroDetailPanel.hidden=false;this.heroDetailTitle.textContent="MONSTER PROFILE";
         const key=JSON.stringify(card);
-        if(this.liveCardSignature!==key){this.liveCardSignature=key;this.heroDetailValues.replaceChildren(renderMonsterCard(card));}
+        if(this.liveCardSignature!==key){this.liveCardSignature=key;mountDossier(this.heroDetailValues,renderMonsterCard(card),"monster:"+card.key);}
         return;
       }
       this.selectedFloorMonsterKey=null;this.heroSelectionRevision++;
@@ -1445,11 +1446,9 @@ export class DungeonViewer {
     const key=JSON.stringify(data);
     if(key===this.liveCardSignature&&this.heroDetailValues.querySelector(".hero-card[data-source='live']"))return;
     this.liveCardSignature=key;
-    const previous=this.heroDetailValues.firstElementChild as HTMLElement|null;
-    const scroll=previous?.dataset.heroId===hero.id?previous.scrollTop:0;
     const card=renderHeroCard(data,"expanded");
     this.heroDetailTitle.textContent="HERO PROFILE";
-    this.heroDetailValues.replaceChildren(card);card.scrollTop=scroll;
+    mountDossier(this.heroDetailValues,card,"hero:"+hero.id);
   }
 
   /** Existing committed World Echo stream, not another event scanner. */
@@ -2128,7 +2127,7 @@ export class DungeonViewer {
       this.paintCameraFootprint();
       const frame=this.liveFloorProjectionCache?.view,hero=this.selectedFloorHeroId;
       const seen=hero&&frame?selectHeroFloorPerception(this.layout,frame,hero)?.visible:null;
-      this.tutorialVisuals?.update(state,dt,p=>!seen||seen.has(p.z*this.layout!.width+p.x),this.liveMapFloor===1,this.panel.classList.contains("galvik-intervention"));
+      this.tutorialVisuals?.update(state,dt,p=>!seen||seen.has(p.z*this.layout!.width+p.x),this.liveMapFloor!==null,this.panel.classList.contains("galvik-intervention"));
     }else if(this.liveHeroId){
       const state=this.store.state;
       const cached=this.liveProjectionCache;

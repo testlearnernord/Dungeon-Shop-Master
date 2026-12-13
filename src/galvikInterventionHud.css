@@ -252,3 +252,26 @@ body.live-dungeon-unified-active #music-panel{opacity:.8}
 .tutorial-recovery-panel p{font-size:.82em;line-height:1.4;margin:.35em 0;color:#e3cce9}
 .tutorial-recovery-panel button{width:100%;margin:.3em 0}
 .tutorial-recovery-panel small{display:block;color:#cebfaa;font-size:.73em}
+
+/* One scroll owner for exceptional small viewports; live dossiers are pages, not nested scrollboxes. */
+#dungeon-hud.live-dungeon-unified .live-dungeon-context #dungeon-hero-detail-values .dossier-deck{max-height:none;overflow:visible;overscroll-behavior:auto;gap:.45em}
+#dungeon-hud.live-dungeon-unified .galvik-right-rail:has(.live-hero-context:not([hidden]) #dungeon-hero-detail:not([hidden])) .live-dungeon-context{order:-2}
+#dungeon-hud.live-dungeon-unified .galvik-right-rail:has(.live-hero-context:not([hidden]) #dungeon-hero-detail:not([hidden])) .tutorial-recovery-panel{order:2}
+#dungeon-hud.live-dungeon-unified .galvik-right-rail{overscroll-behavior:contain}
+.dossier-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:.2em;border-bottom:1px solid #9a80525c;padding-bottom:.3em}
+.dossier-tabs button{min-width:0;background:#202927;color:#e3ceb0;border:1px solid #8e754e;border-radius:4px;padding:.2em .1em;display:grid;justify-items:center;gap:.1em;font:650 .65em system-ui;cursor:pointer}
+.dossier-tabs button[aria-pressed="true"]{background:#55412e;border-color:#e4c283;color:#fff0c9}
+.dossier-tabs button:focus-visible{outline:2px solid #e6ca8d}
+.dossier-sprite{width:1.7em;height:1.7em;flex:none;filter:drop-shadow(0 1px 2px #0008)}
+.dossier-tabs .dossier-sprite{width:2em;height:2em}
+.dossier-page{display:grid;gap:.5em;min-width:0}.dossier-page[hidden]{display:none!important}
+.dossier-page .hero-card-overline{margin:0;padding:0 0 .2em;font-size:.67em}
+.dossier-page .hero-card-chips{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.dossier-page .hero-card-chip{font-size:.7em!important}
+.dossier-deck .monster-meter-label{align-items:center;gap:.35em;justify-content:flex-start}
+.dossier-deck .monster-meter-label strong{margin-left:auto}
+.dossier-deck .monster-metric{grid-template-columns:auto 1fr;align-items:center;text-align:left;gap:0 .25em}
+.dossier-deck .monster-metric .dossier-sprite{grid-row:span 2}
+.dossier-deck .monster-card-section p{display:flex;align-items:center;gap:.35em}
+.dossier-deck .monster-card-section h4{font-size:.7em}
+.dossier-deck .monster-card-identity .monster-portrait{width:3.5em;height:3.5em}

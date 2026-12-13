@@ -1,4 +1,5 @@
 import {uiIcon,itemIcon,goldIcon,type InterfaceIcon} from "./uiIcons.ts";
+import {dossierSprite} from "./profileDeck.ts";
 import {availablePortraitIndex,loadPortraitAtlases,portraitAtlasImage,portraitAssetPath,portraitCssFrame,type PortraitAtlases} from "./game/portraitAtlas.ts";
 import {heroPortraitIndex,legacyHeroPortraitIndex} from "./game/heroIdentity.ts";
 import {ITEMS} from "./game/economy.ts";
@@ -20,7 +21,7 @@ const pict=(icon:InterfaceIcon,text:string)=>{
 };
 const metric=(icon:InterfaceIcon,title:string,value:string)=>{
   const cell=make("span","hero-card-metric");
-  cell.title=title+": "+value;cell.append(pict(icon,title),
+  cell.title=title+": "+value;cell.append(dossierSprite(icon,title),
     make("span","hero-card-metric-value",value));
   return cell;
 };
