@@ -48,7 +48,7 @@ export function hqEmotionsFromCombatCue(cue:GroupCombatCue,encounterId:string,or
     add(cue.targetId,"fear",.95,3,.8,1.3);
   }else if(cue.kind==="throw"){
     add(cue.targetId,"fear",1,3,.45,1);
-  }else if(cue.kind==="retreat-start"||cue.kind==="retreat"){
+  }else if(cue.kind==="retreat-start"){
     add(cue.actorId,"fear",.7,3,.9,1.4);
   }else if(cue.kind==="heal"&&(cue.amount??0)>0){
     add(cue.targetId,"happy",.38,1,.45,.9);

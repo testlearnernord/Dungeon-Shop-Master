@@ -449,6 +449,9 @@ try{
        Math.hypot(...partnerRight.attention.localTarget.map((v,i)=>v-partnerLeft.attention.localTarget[i]))<.01||
        partnerRight.posedPupils.every((p,i)=>Math.hypot(...p.map((v,k)=>v-partnerLeft.posedPupils[i][k]))<.00015))
       throw Error("Posed partner gaze did not track changed world point "+JSON.stringify({partnerLeft,partnerRight}));
+    const headLeft=partnerLeft.headSteering,headRight=partnerRight.headSteering;
+    if(!headLeft||!headRight||![headLeft.angle,headRight.angle].every(a=>Number.isFinite(a)&&a<=.43)||Math.abs(headLeft.yaw-headRight.yaw)<.01||Math.max(headLeft.angle,headRight.angle)<.005)throw Error("Actual linked head steering did not respond "+JSON.stringify({headLeft,headRight}));
+    console.log("HQ linked head steering",JSON.stringify({portrait,left:headLeft,right:headRight,seam:[partnerLeft.posedSeamGap,partnerRight.posedSeamGap]}));
     await side.selectOption("0");await speech.selectOption("speaker");
     const beforePlayback=Number(await lab.locator("#appearance-progress").inputValue());
     await lab.locator("#appearance-play").check();

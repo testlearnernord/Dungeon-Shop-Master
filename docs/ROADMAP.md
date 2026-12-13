@@ -91,3 +91,6 @@ Owner confirms #558 clipping correction; six true hoods require second silhouett
 
 
 Living Heroes V1 candidate after #559: real shop facts, personality expression calibration, actual displayed customer speech and paused dialog facial clock, destination attention, non-gait LIVE idle facial clock and replay-safe absolute samples. No gameplay or save changes, equipment remains frozen. Next: cross-surface acceptance, explicit observed dungeon/encounter emotion facts, bounded head steering and missing functional clips; no default activation before final gates.
+
+
+Living Heroes V2 candidate: real linked Head tracking, observed contacts, dungeon and combat emotional awareness, live saved traits and replay-terminal settlement. No body/AI/save changes. Next full cross-surface validation, outstanding semantic clips and default-cutover review; equipment remains frozen.

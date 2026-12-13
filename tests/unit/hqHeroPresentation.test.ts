@@ -1079,3 +1079,42 @@ test("personality affects presentation intensity, not event authority or speakin
   assert.deepEqual(hqHeadingAttention(3,1.2,4,0),[3,1.2,6]);
   assert.equal(hqHeadingAttention(3,1.2,4,NaN),undefined);
 });
+
+
+import {hqHeadAngles,hqHeadActionGain,HQ_HEAD_YAW_LIMIT,HQ_HEAD_PITCH_LIMIT} from "../../src/game/hqHeroHeadSteering.ts";
+import {hqCombatAwarenessFacts,hqDungeonAwareness,hqDungeonAwarenessIndex,hqFrameAt} from "../../src/game/hqHeroAwareness.ts";
+test("V2 head motion is bounded, target-directed and excludes contact-critical clips",()=>{
+  assert.equal(hqHeadAngles(1,0,-1,.65),null);
+  assert.equal(hqHeadAngles(1,0,1,0),null);
+  assert.equal(hqHeadAngles(NaN,0,1,.65),null);
+  const a=hqHeadAngles(10,10,.1,.65)!,b=hqHeadAngles(-10,-10,.1,.65)!;
+  assert.equal(a.yaw,HQ_HEAD_YAW_LIMIT);assert.equal(b.yaw,-HQ_HEAD_YAW_LIMIT);
+  assert(a.pitch<=HQ_HEAD_PITCH_LIMIT&&b.pitch>=-HQ_HEAD_PITCH_LIMIT);
+  assert(hqHeadActionGain("shop.conversation")>hqHeadActionGain("hero.walk"));
+  for(const action of ["combat.death","combat.grapple.grabbed","combat.attack.spear","combat.defend.roll","shop.pickup"] as const)assert.equal(hqHeadActionGain(action),0);
+});
+test("V2 encounter awareness uses only local living participants, actual death and final settlement",()=>{
+  const specs=["a","b","far","enemy"].map((id,i)=>({id,team:i===3?"monsters" as const:"heroes" as const,role:i===3?"monster" as const:"tank" as const,style:"melee" as const,x:0,z:0,hp:10,maxHp:10,damage:1,armor:0,speed:1,reach:1}));
+  const frame=(t:number,dead:boolean)=>({t,actors:specs.map(s=>({id:s.id,x:s.id==="far"?20:s.id==="b"?1:0,z:0,hp:dead&&(s.id==="b"||t===3&&s.id==="enemy")?0:10,stamina:1,heading:0,phase:"idle" as const})),projectiles:[]});
+  const frames=[frame(0,false),frame(1,true),frame(3,true)];
+  const cues=[{t:1,actorId:"b",targetId:"enemy",kind:"death" as const},{t:2,actorId:"enemy",targetId:"a",kind:"attack" as const}];
+  const sample=(id:string,t:number)=>hqCombatAwarenessFacts(id,t,frames,cues,specs,"fight","heroes");
+  assert.equal(hqFrameAt(frames,.99)?.t,0);
+  assert.equal(sample("a",.9).length,0);
+  assert(sample("a",1.1).some(f=>f.emotion==="sad"));
+  assert.equal(sample("b",1.1).length,0);
+  assert.equal(sample("far",1.1).length,0);
+  assert(!sample("a",2.99).some(f=>f.emotion==="happy"));
+  assert(sample("a",3).some(f=>f.emotion==="happy"));
+  assert.deepEqual(sample("a",1.1),sample("a",1.1));
+});
+test("V2 dungeon observations use personal event facts and explicit threat, not remote life signals",()=>{
+  const events=[{id:"treasure",day:1,worldTick:100,type:"dungeon-live" as const,dungeonHighlight:"treasure" as const,adventurerId:"a",message:"ignored"},
+    {id:"remote",day:1,worldTick:101,type:"hero-death-signal" as const,adventurerId:"b",message:"ignored"},
+    {id:"future",day:1,worldTick:200,type:"dungeon-live" as const,dungeonHighlight:"trap" as const,adventurerId:"a",message:"ignored"}];
+  const rows=hqDungeonAwarenessIndex({events,worldClock:{tick:102,nextSequence:1,pending:[]}});
+  assert.equal(hqDungeonAwareness(rows,"a",102).emotion,"surprised");
+  assert.equal(hqDungeonAwareness(rows,"b",102).sourceId,null);
+  assert.equal(hqDungeonAwareness(rows,"c",102,"TRAPPED").emotion,"fear");
+  assert.equal(hqDungeonAwareness(rows,"a",200).sourceId,null);
+});

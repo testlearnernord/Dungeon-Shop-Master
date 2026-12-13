@@ -1,4 +1,6 @@
 import type {GameState} from "./gameState.ts";
+import {hqDungeonAwareness,hqDungeonAwarenessIndex} from "./hqHeroAwareness.ts";
+import type {HqEmotionReading} from "./hqHeroEmotionProjection.ts";
 import {REMAINS_LOOT_TICKS,type FallenHero} from "./fallenHeroes.ts";
 import type {AdventurerState} from "./adventurers.ts";
 import type {SpatialDungeonFloor} from "./spatialDungeonExploration.ts";
@@ -19,6 +21,7 @@ export interface LiveFloorHero {
   readonly level:number;
   readonly stats:AdventurerState["stats"];
   readonly traits:AdventurerState["traits"];
+  readonly acting?:HqEmotionReading;
   readonly inventory:AdventurerState["inventory"];
   readonly goal:GameState["liveDungeon"]["plans"][number]["goal"]|null;
   readonly plannedAction:GameState["liveDungeon"]["plans"][number]["action"]|null;
@@ -95,6 +98,7 @@ export function selectLiveFloorSpectatorFrame(
       frame,frames:boss.frames,cues:boss.state.events,
     });
   }
+  const acting=hqDungeonAwarenessIndex(state);
   const heroes:LiveFloorHero[]=state.adventurers
     .filter(h=>h.floor===floor&&h.health>0&&
       (h.status==="exploring"||
@@ -155,6 +159,7 @@ export function selectLiveFloorSpectatorFrame(
       return [{
         id:hero.id,name:hero.name,role:hero.role,equipment:hero.equipment,
         level:hero.level,stats:hero.stats,traits:hero.traits,
+        acting:hqDungeonAwareness(acting,hero.id,state.worldClock.tick,threat?.action??remembered?.action),
         inventory:hero.inventory,goal:chest&&!threat&&!remembered?"loot-chest":plan?.goal??null,
         plannedAction:plan?.action??null,activity,
         ...(search?{lootProgress:Math.min(1,Math.max(0,(state.worldClock.tick-search.startedTick)/REMAINS_LOOT_TICKS))}:{}),

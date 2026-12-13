@@ -287,7 +287,7 @@ export class LiveGroupCombatArena{
           hp:actor.hp,combatPhase:actor.phase,liveArenaOnly:true};
         const age=ghoulRecordedPhaseAge(fight.frames,id,frame.t);
         animateHero(model.hero,actor.phase,frame.t,age);
-        model.hq?.update(model.spec,actor,frame.t,age,fight.frames,fight.cues??[]);
+        model.hq?.update(model.spec,actor,frame.t,age,fight.frames,fight.cues??[],fight.actors,fight.id,fight.outcome);
       }
       if(model.ghoul){
         // Never display the superseded anonymous monster sphere. The actual
@@ -619,7 +619,7 @@ export class LiveGroupCombatArena{
         // current roster. Old nameless footage remains legacy.
         const name=known?.name??(mode==="live"?this.store?.state.adventurers.find(h=>h.id===spec.id)?.name:null)??null;
         this.actors.set(spec.id,{spec,hero,ghoul:null,troll:null,
-          hqIdentity:{id:spec.id,name,role:known?.role??(spec.role==="monster"?"DPS":spec.role),
+          hqIdentity:{id:spec.id,name,traits:known?.traits,role:known?.role??(spec.role==="monster"?"DPS":spec.role),
             equipment:spec.equipment??known?.equipment??{weapon:null,armor:null}}});
       }else{
         if(spec.specialAbility==="grapple-throw"){

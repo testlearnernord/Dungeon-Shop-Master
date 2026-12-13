@@ -3,6 +3,8 @@ import type {AbstractMesh} from "@babylonjs/core/Meshes/abstractMesh";
 import type {HeroVisual} from "./heroVisual.ts";
 import type {HqHeroPresentation,HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
 import {hqDetailIdentityKey} from "./hqHeroLoadScheduling.ts";
+import type {HqEmotionReading} from "./hqHeroEmotionProjection.ts";
+import type {TraitId} from "./traitCatalog.ts";
 import {hqHeadingAttention,hqIdentityFacePhase} from "./hqHeroLivingActing.ts";
 
 export interface HqDungeonDetailTarget {
@@ -11,6 +13,7 @@ export interface HqDungeonDetailTarget {
   readonly walking:boolean;
   readonly gait:number;
   readonly floorPick:boolean;
+  readonly attention?:readonly [number,number,number];
 }
 type OwnerLoader=(scene:Scene)=>Promise<HqHeroPresentationScene|undefined>;
 interface ActiveDetail {
@@ -42,6 +45,10 @@ export function hqDungeonAdmission<T extends {identity:{id:string;name:string|nu
 export class HqDungeonDetail{
   private owner:HqHeroPresentationScene|null=null;
   private actingClock=0;
+  private observations=new Map<string,{readonly traits?:readonly TraitId[];readonly acting?:HqEmotionReading}>();
+  setObservations(heroes:readonly {id:string;traits?:readonly TraitId[];acting?:HqEmotionReading}[]):void{
+    this.observations=new Map(heroes.map(h=>[h.id,h]));
+  }
   private actingLast=0;
   private loading:Promise<void>|null=null;
   private desired:readonly HqDungeonDetailTarget[]=[];
@@ -138,8 +145,9 @@ export class HqDungeonDetail{
   }
   private faceContext(target:HqDungeonDetailTarget){
     const root=target.model.root;
-    return {time:this.actingClock,phase:hqIdentityFacePhase(target.identity.id),live:true,
-      worldTarget:target.walking?hqHeadingAttention(root.position.x,root.position.y+1.2,root.position.z,root.rotation.y):undefined};
+    const observation=this.observations.get(target.identity.id);
+    return {time:this.actingClock,phase:hqIdentityFacePhase(target.identity.id),live:true,traits:observation?.traits,emotion:observation?.acting,
+      worldTarget:target.attention??(target.walking?hqHeadingAttention(root.position.x,root.position.y+1.2,root.position.z,root.rotation.y):undefined)};
   }
   /** Only admitted, visible ready actors; idle face clock is not gait time. */
   advanceFaces(dt:number):void{
@@ -198,7 +206,7 @@ export class HqDungeonDetail{
       visible:active?.visible??false,legacyVisible:active?.legacyVisible??false};
   }
   dispose():void{
-    if(this.closed)return;this.closed=true;this.desired=[];
+    if(this.closed)return;this.closed=true;this.desired=[];this.observations.clear();
     for(const key of [...this.actors.keys()])this.release(key);
     this.failed.clear();this.owner?.dispose();this.owner=null;
   }

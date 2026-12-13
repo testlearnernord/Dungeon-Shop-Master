@@ -1,6 +1,7 @@
 import type {Scene} from "@babylonjs/core/scene";
 import type {Observer} from "@babylonjs/core/Misc/observable";
 import type {AdventurerRole} from "./adventurers.ts";
+import type {TraitId} from "./traitCatalog.ts";
 import type {HqHeroBody} from "./hqHeroSceneAssets.ts";
 import {hqAppearanceForIdentity,hqAppearanceForPreview} from "./hqHeroAppearance.ts";
 import {HqHeroSceneAssets,type HqHeroActor} from "./hqHeroSceneAssets.ts";
@@ -19,6 +20,7 @@ import {HqRuntimeHeadAssets,hqRuntimeFaceSample,type HqRuntimeFaceContext} from 
 export interface HqPresentationIdentity {
   readonly id:string;
   readonly name:string|null;
+  readonly traits?:readonly TraitId[];
   readonly role:AdventurerRole;
   readonly equipment:{readonly weapon:string|null;readonly armor:string|null};
 }
@@ -46,7 +48,7 @@ export class HqHeroPresentation {
   private faceDirty=false;
   private facePose:{action:HqHeroAction;progress:number;variant:number}|null=null;
   private faceAbsolute=true;
-  get actingSample(){return this.faceSample;}
+  get actingSample(){return this.faceSample?{...this.faceSample,headSteering:this.anatomy?.headSteering??null}:null;}
   get anatomicalStatus(){return this.faceStatus;}
   private faceTiming:Readonly<{cache:string;source:"baked"|"worker";decodeMs:number;bakeError?:string;workerMs:number;waitMs:number;queueMs:number;uploadMs:number;maxStepMs:number;steps:number;bodyMs:number;headAssetMs:number;totalMs:number}>|null=null;
   get anatomicalPerformance(){return this.faceTiming;}
@@ -144,6 +146,7 @@ export class HqHeroPresentation {
   }
   pose(action:HqHeroAction,progress:number,variant=0,blend=1,source?:HqPoseSample,face?:HqRuntimeFaceContext):HqHeroSelection{
     if(this.current.status!=="ready"||!this.animation)throw Error("HQ presentation is not ready");
+    this.anatomy?.clearHeadSteering();
     const result=source?this.animation.poseFrom({action,progress,variant},source,blend):this.animation.pose(action,progress,variant,blend);
     if(result.status==="selected"){
       const target=hqHeroGroundLift(this.current.actor.body,result.clip);
@@ -182,7 +185,7 @@ export class HqHeroPresentation {
   hide():void{
     this.shown=false;this.faceSample=null;this.faceDirty=false;this.facePose=null;
     if(this.current.status!=="ready")return;
-    this.animation?.clear();this.root?.setGroundLift(0);
+    this.anatomy?.clearHeadSteering();this.animation?.clear();this.root?.setGroundLift(0);
     this.current.actor.anchor.setEnabled(false);this.weapons?.update();
   }
   setEquipment(role:AdventurerRole,equipment:HqPresentationIdentity["equipment"]):void{
@@ -203,9 +206,9 @@ export class HqHeroPresentation {
     if(this.shown)this.afterSync?.();
   }
   private syncFace():void{
-    if(!this.shown||!this.anatomy||!this.faceSample||!this.faceDirty)return;
+    if(!this.shown||!this.anatomy||!this.faceSample||(!this.faceDirty&&!this.anatomy.needsHeadSteeringRefresh()))return;
     const s=this.faceSample;this.faceDirty=false;
-    try{this.anatomy.setExpression(s.time,s.smile,s.mouth,s.track,s.blink,"auto",s.inspect,s.emotion,s.intensity,[],s.attention,this.faceAbsolute);}
+    try{this.anatomy.setExpression(s.time,s.smile,s.mouth,s.track,s.blink,"auto",s.inspect,s.emotion,s.intensity,[],s.attention?{...s.attention,headGain:s.headGain}:undefined,this.faceAbsolute);}
     catch(error){this.anatomy.dispose();this.anatomy=null;this.faceStatus="failed";console.warn("HQ facial pose fallback",error);}
   }
   diagnostics(){
