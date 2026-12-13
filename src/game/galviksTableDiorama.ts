@@ -24,6 +24,8 @@ import {createDungeonStairwayProp} from "./dungeonStairProps.ts";
 import {createDungeonRoomArt,createDungeonPassageArt} from "./ghoulCryptArt.ts";
 import {dungeonRoomArtPlan,dungeonPassageArtPlan,dungeonRoomTileThemes,ROOM_SURFACE_TINTS,ROOM_THEMES,type DungeonRoomTheme} from "./dungeonRoomArtPlan.ts";
 import {presentRemainsSearch} from "./heroRemainsPresentation.ts";
+import {HqTableMiniatures,hqTableNear} from "./hqTableMiniatures.ts";
+import type {HqHeroPresentationScene} from "./hqHeroPresentation.ts";
 import {createHeroVisual,setHeroVisualEquipment,
   type HeroVisual} from "./heroVisual.ts";
 import {GhoulMapInstances,type GhoulMapSite}
@@ -93,6 +95,8 @@ export class GalviksTableDiorama{
   private monsterObservedDay:number|null=null;
   private readonly monsterHints=new Map<string,{mesh:LinesMesh;signature:string}>();
   private heroes=new Map<string,Figure>();
+  private readonly miniatures=new HqTableMiniatures();
+  private miniatureNear=false;
   private activeFloor:SpatialDungeonFloor|null=null;
   private activeSeed:number|null=null;
   private layout:DungeonLayout|null=null;
@@ -111,6 +115,7 @@ export class GalviksTableDiorama{
     this.root.rotation.y=TABLE_OBSERVATION_LOCAL_YAW;
     this.root.position.z=TABLE_DIORAMA_WELL.centerZ;
     this.root.setEnabled(false); // GLB must be loaded before placing geometry
+    this.root.onDisposeObservable.addOnce(()=>this.miniatures.clear());
     // Scoped light affects ONLY the miniaturized floor and wall meshes,
     // never the shopkeeper, customers, furniture or camera.
     this.tabletopLight=new HemisphericLight(
@@ -196,17 +201,25 @@ void main(void){
     this.root.setEnabled(true);
   }
 
+  setHqOwner(owner:HqHeroPresentationScene|undefined):void{this.miniatures.setOwner(owner);}
+  suspendHq():void{
+    if(!this.miniatureNear)return;
+    this.miniatureNear=false;this.miniatures.clear();
+    if(this.root.metadata)this.root.metadata.hqMiniatures=this.miniatures.snapshot();
+  }
   /** Called only in normal shop mode. No spectator viewport is opened. */
   update(selected:number,state:GameState,shopCamera:Vector3):void{
-    if(!this.modelReady||!state.liveDungeon.enabled)return;
+    if(!this.modelReady||!state.liveDungeon.enabled){this.suspendHq();return;}
     const table=state.cellarTable;
     // A fixed world-Y cutoff blocked real close-up observation from above
     // the furniture (including the E2E/Step-2 camera match pose). Only
     // reject cameras far above/below the PHYSICAL table, independently of
     // cellar depth, mounting height and future room adjustments.
     const tableY=this.root.getAbsolutePosition().y;
-    if(Math.abs(shopCamera.y-tableY)>3.5||
-      Math.hypot(shopCamera.x-table.x,shopCamera.z-table.z)>11)return;
+    const vertical=Math.abs(shopCamera.y-tableY),horizontal=Math.hypot(shopCamera.x-table.x,shopCamera.z-table.z);
+    const near=hqTableNear(this.miniatureNear,horizontal,vertical);
+    if(!near)this.suspendHq();else this.miniatureNear=true;
+    if(vertical>3.5||horizontal>11)return;
     const floor=LIVE_SPECTATOR_FLOORS.includes(selected as SpatialDungeonFloor)
       ?selected as SpatialDungeonFloor:1;
     if(this.activeFloor!==floor||this.activeSeed!==state.seed){
@@ -378,6 +391,7 @@ void main(void){
   }
 
   private buildFloor(layout:DungeonLayout,floor:SpatialDungeonFloor):void{
+    this.miniatures.clear();
     for(const figure of this.heroes.values())this.disposeFigure(figure);
     this.tabletopLight.includedOnlyMeshes.length=0;
     this.floorRoot?.dispose();
@@ -728,12 +742,22 @@ void main(void){
       figure.ring.position.set(at.x,.10,at.z);
       figure.ring.isVisible=!!hero.partyId;
     }
+    // Combat/portal/search retain their existing cheap, truthful depiction.
+    // HQ is a bounded static LOD for nearby ordinary walking/idle figures.
+    this.miniatures.sync(this.miniatureNear?frame.heroes.flatMap(hero=>{
+      const figure=this.heroes.get(hero.id);
+      return figure&&!hero.inCombat&&hero.activity!=="portal"&&hero.activity!=="looting"?[{
+        model:figure.visual,identity:{id:hero.id,name:hero.name,role:hero.role,equipment:hero.equipment},
+      }]:[];
+    }):[]);
+    this.root.metadata.hqMiniatures=this.miniatures.snapshot();
     this.root.metadata.actorCount=this.heroes.size;
   }
 
   get observedFloor():number|null{return this.activeFloor;}
   get miniatureActorCount():number{return this.heroes.size;}
   dispose():void{
+    this.miniatures.clear();
     for(const figure of this.heroes.values())this.disposeFigure(figure);
     this.heroes.clear();
     this.root.dispose();

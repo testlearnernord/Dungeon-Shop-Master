@@ -75,10 +75,7 @@ async function bootSaved(page:Page){
   await expect(page.locator("#day")).toHaveText("Day 1");
   expect(await saved(page)).toEqual(seeded);
 }
-test("RC: three LIVE heroes, selected identity, floor switch and teardown preserve campaign",async({page},info)=>{
-  test.setTimeout(600000);
-  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
-  await prepareFixture(page);
+async function seedMultiFloor(page:Page){
   const ids=await page.evaluate(async()=>{
     const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
     const {GameStore}=await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
@@ -131,6 +128,13 @@ test("RC: three LIVE heroes, selected identity, floor switch and teardown preser
     return [one.id,two.id,three.id,four.id];
   });
 
+  return ids;
+}
+test("RC: three LIVE heroes, selected identity, floor switch and teardown preserve campaign",async({page},info)=>{
+  test.setTimeout(600000);
+  const errors:string[]=[];page.on("pageerror",e=>errors.push(e.message));
+  await prepareFixture(page);
+  const ids=await seedMultiFloor(page);
   await bootSaved(page);
   const before=await saved(page),start=Date.now();
   await page.locator("#open-dungeon").click();
@@ -288,4 +292,53 @@ test("RC: historical exploration HQ samples, rewind and teardown",async({page},i
   const report={fixture,start,walk,unchangedCampaign:true};
   console.log("HQ RC historical exploration evidence",JSON.stringify(report));
   await info.attach("hq-rc-historical.json",{body:JSON.stringify(report,null,2),contentType:"application/json"});
+});
+
+
+test("RC: tabletop HQ miniature LOD, proximity and cleanup",async({page},info)=>{
+  test.setTimeout(300000);
+  const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
+  await prepareFixture(page);
+  const ids=await seedMultiFloor(page);
+  await bootSaved(page);
+  const before=await saved(page);
+  const inspect=()=>page.evaluate(async()=>{
+    const helper=await import("/Dungeon-Shop-Master/tests/scene.ts");
+    return helper.inspectGalviksLiveTable();
+  });
+  const aim=()=>page.evaluate(async()=>{
+    const helper=await import("/Dungeon-Shop-Master/tests/scene.ts");
+    if(helper.shopSceneReady())helper.aimAtGalviksTable();
+  });
+  const started=Date.now();
+  await expect.poll(async()=>{
+    await aim();
+    const snapshot=await inspect();
+    return snapshot.hqMiniatures?.visible??0;
+  },{timeout:150000,intervals:[500,1000,2000]}).toBe(3);
+  const cold=await inspect();
+  expect(cold.hqMiniatures?.resident).toBe(3);
+  expect(cold.hqMiniatures?.pending).toBe(0);
+  expect(cold.hqMiniatures?.actors.map(a=>a.id).sort()).toEqual(ids.slice(0,3).sort());
+  expect(cold.hqMiniatures?.actors.every(a=>a.visible&&!a.legacyVisible&&a.parented&&a.anatomy==="disabled")).toBe(true);
+  expect(cold.hqMiniatureAnchors).toBe(3);
+  expect(cold.hqMiniatureWeaponOrphans).toBe(0);
+  const frames=await sampleFrames(page);
+  await page.evaluate(async()=>{
+    const helper=await import("/Dungeon-Shop-Master/tests/scene.ts");
+    const p=helper.inspectPlayer();
+    helper.inspectPlayer({x:p.x+6,y:p.y,z:p.z});
+  });
+  await expect.poll(async()=>(await inspect()).hqMiniatureAnchors).toBe(0);
+  expect((await inspect()).hqMiniatures?.resident).toBe(0);
+  await expect.poll(async()=>{
+    await aim();return (await inspect()).hqMiniatures?.visible??0;
+  },{timeout:150000,intervals:[500,1000,2000]}).toBe(3);
+  await page.locator("#open-dungeon").click();
+  await expect.poll(async()=>(await inspect()).hqMiniatureAnchors).toBe(0);
+  await page.locator("#close-dungeon").click();
+  expect(await saved(page)).toEqual(before);expect(errors).toEqual([]);
+  const report={cold,frames,elapsedMs:Date.now()-started,unchangedCampaign:true};
+  console.log("HQ RC tabletop miniature evidence",JSON.stringify(report));
+  await info.attach("hq-rc-table.json",{body:JSON.stringify(report,null,2),contentType:"application/json"});
 });

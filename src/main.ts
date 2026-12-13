@@ -232,6 +232,7 @@ const hqOwner=hqShopPreview
   ?await (await import("./game/hqShopPreviewBootstrap.ts")).createHqShopPreviewOwner(scene,import.meta.env.BASE_URL)
   :undefined;
 if(hqShopPreview)document.body.dataset.hqShopPreview=hqOwner?"ready":"fallback";
+tableVisuals.setHqOwner(hqOwner);
 const npcVisuals = new NpcVisualSystem(scene,hqOwner);
 if(hqShopPreview){
   document.title="Dungeon Shop Master";
@@ -744,6 +745,7 @@ cashier=setupCashierHud(canvas,camera,store,()=>npcVisuals.readyCheckoutHeroId()
 let lastResolutionFrame=0;
 engine.runRenderLoop(() => {
   if(overnight){
+    tableVisuals.suspendHq();
     const session=overnight;
     try{
       if(session.signal.aborted){finishSleep(session,new Error("Sleep interrupted."));return;}
@@ -821,9 +823,11 @@ engine.runRenderLoop(() => {
   }
   const renderStarted=performance.now();
   if (dungeon.isActive) {
+    tableVisuals.suspendHq();
     dungeon.update(engine.getDeltaTime() / 1000);
     dungeon.currentScene?.render();
   } else if (arena.isActive) {
+    tableVisuals.suspendHq();
     arena.update(engine.getDeltaTime() / 1000);
     arena.currentScene?.render();
   } else {

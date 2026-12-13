@@ -133,3 +133,5 @@ Exhausted ordinary route resupply: an affordable first class weapon or sale-wort
 **Owner override 2026-12-13:** #566 Hero Memory & Relationships is frozen indefinitely; no design/code work or automatic resumption after HQ freeze. Minimize automatic CI as above. #563 RC passed and merged; next agreed existing HQ surface work #564 then #565 subject to owner priorities; do not infer approval of a new feature from historical roadmap.
 
 **Owner stop decision (2026-12-13):** execute #564 then #565, then stop active HQ development. Do not automatically start further feature or art work, switch the default mode, or resume #566. Report remaining release acceptance separately; owner decides next priorities.
+
+**Final HQ table candidate:** shared shop owner, three lightweight static LOD actors maximum, one pending; near-only and release on leave/floor/arena/sleep. No per-frame face/skeleton sync for miniatures. Explicit manual `hq-replay`/`hq-table` acceptance, no automatic CI expansion. Once final candidate is merged, stop active HQ development; do not claim owner acceptance or automatically start another epic.

@@ -20,6 +20,7 @@ on:
           - hq-unit
           - hq-rc-surfaces
           - hq-replay
+          - hq-table
           - core-browser
           - hq-hero-evidence
           - hq-headwear
@@ -160,7 +161,7 @@ jobs:
           retention-days: 7
 
   rc-surfaces:
-    if: inputs.suite == 'hq-release-candidate' || inputs.suite == 'hq-rc-surfaces' || inputs.suite == 'hq-replay'
+    if: inputs.suite == 'hq-release-candidate' || inputs.suite == 'hq-rc-surfaces' || inputs.suite == 'hq-replay' || inputs.suite == 'hq-table'
     name: HQ RC live surfaces and lifecycle
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -175,12 +176,12 @@ jobs:
       - if: inputs.suite == 'hq-replay'
         run: node --experimental-strip-types --test tests/unit/hqRecordedExploration.test.ts tests/unit/dungeonReplayPlayback.test.ts
       - name: Real campaign LIVE floor and arena (worker path)
-        if: inputs.suite != 'hq-replay'
+        if: inputs.suite != 'hq-replay' && inputs.suite != 'hq-table'
         timeout-minutes: 20
         env:
           DSM_HQ_RC: "1"
           HQ_ANATOMY_BAKE: "off"
-        run: xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1 --grep-invert "RC: historical"
+        run: xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1 --grep-invert "RC: historical|RC: tabletop"
       - name: Recorded exploration identity and seek (worker path)
         if: inputs.suite == 'hq-replay'
         timeout-minutes: 10
@@ -188,6 +189,15 @@ jobs:
           DSM_HQ_RC: "1"
           HQ_ANATOMY_BAKE: "off"
         run: xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1 --grep "RC: historical"
+      - if: inputs.suite == 'hq-table'
+        run: node --experimental-strip-types --test tests/unit/hqTableMiniatures.test.ts tests/unit/galviksTableDiorama.test.ts
+      - name: Bounded tabletop LOD and actual proximity teardown
+        if: inputs.suite == 'hq-table'
+        timeout-minutes: 10
+        env:
+          DSM_HQ_RC: "1"
+          HQ_ANATOMY_BAKE: "off"
+        run: xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1 --grep "RC: tabletop"
       - name: Upload RC surface evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -200,7 +210,7 @@ jobs:
           retention-days: 7
 
   browser:
-    if: inputs.suite != 'hq-hero-evidence' && inputs.suite != 'hq-headwear' && inputs.suite != 'hq-release-candidate' && inputs.suite != 'hq-fast' && inputs.suite != 'hq-rc-surfaces' && inputs.suite != 'hq-replay'
+    if: inputs.suite != 'hq-hero-evidence' && inputs.suite != 'hq-headwear' && inputs.suite != 'hq-release-candidate' && inputs.suite != 'hq-fast' && inputs.suite != 'hq-rc-surfaces' && inputs.suite != 'hq-replay' && inputs.suite != 'hq-table'
     timeout-minutes: 60
     name: Regression (${{ inputs.suite }}, manual)
     runs-on: ubuntu-24.04

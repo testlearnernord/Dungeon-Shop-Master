@@ -61,9 +61,9 @@ export class HqWeaponAssets {
     this.pending.set(id,task);return task;
   }
   async prepare():Promise<void>{await Promise.all(IDS.map(id=>this.load(id)));}
-  create(actor:HqHeroActor):HqHeroWearableWeapons{
+  create(actor:HqHeroActor,miniature=false):HqHeroWearableWeapons{
     if(this.closed||IDS.some(id=>!this.templates.has(id)))throw Error("HQ weapon assets not prepared");
-    const instance=new HqHeroWearableWeapons(this.scene,actor,this.templates,()=>this.instances.delete(instance));
+    const instance=new HqHeroWearableWeapons(this.scene,actor,this.templates,()=>this.instances.delete(instance),miniature);
     this.instances.add(instance);return instance;
   }
   dispose():void{
@@ -87,7 +87,7 @@ export class HqHeroWearableWeapons{
   clearSpearGrip():void{this.spearSteering?.clear();}
   setTwoHandSpear(enabled:boolean):void{if(!enabled)this.clearSpearGrip();this.twoHandSpear=enabled;}
   constructor(private readonly scene:Scene,private readonly actor:HqHeroActor,
-    private readonly templates:ReadonlyMap<WeaponId,AssetContainer>,private readonly onDispose:()=>void){
+    private readonly templates:ReadonlyMap<WeaponId,AssetContainer>,private readonly onDispose:()=>void,private readonly miniature=false){
     this.sockets=new HqHeroSockets(actor.skeleton);
     actor.anchor.onDisposeObservable.addOnce(()=>this.dispose());
   }
@@ -103,6 +103,7 @@ export class HqHeroWearableWeapons{
       if(this.visible.has(id))continue;
       const template=this.templates.get(id);if(!template)throw Error("Missing prepared weapon "+id);
       const root=new TransformNode(this.actor.name+"-wearable-"+id,this.scene);
+      if(this.miniature)root.parent=this.actor.anchor;
       root.rotationQuaternion=Quaternion.Identity();
       root.setEnabled(false);
       const entries=template.instantiateModelsToScene(n=>root.name+":"+n,false,{doNotInstantiate:true});
@@ -119,13 +120,14 @@ export class HqHeroWearableWeapons{
   }
   update():void{
     if(this.closed)return;
-    if(this.twoHandSpear&&this.actor.anchor.isEnabled()&&!this.occupied.size&&[...this.visible.keys()].some(id=>id.startsWith("spear"))){
+    if(!this.miniature&&this.twoHandSpear&&this.actor.anchor.isEnabled()&&!this.occupied.size&&[...this.visible.keys()].some(id=>id.startsWith("spear"))){
       this.spearSteering??=new HqSpearSteering(this.actor.skeleton,this.sockets);this.spearSteering.apply();
     }else this.clearSpearGrip();
     for(const [id,{root}] of this.visible){
       const side=id.startsWith("shield")?"Left":"Right";
-      const hand=this.sockets.hand(side);
-      const left=id.startsWith("spear")&&this.twoHandSpear?this.sockets.hand("Left"):null;
+      const space=this.miniature?this.actor.anchor:undefined;
+      const hand=this.sockets.hand(side,space);
+      const left=id.startsWith("spear")&&this.twoHandSpear?this.sockets.hand("Left",space):null;
       // During the actual thrust, align the existing shaft through both
       // palms. Never change equipment geometry or socket ownership.
       const frame=hand&&left?hqTwoHandSpearFrame(hand,left)??hand:hand;
