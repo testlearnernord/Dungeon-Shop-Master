@@ -2,7 +2,7 @@ import {Quaternion,Vector3} from "@babylonjs/core/Maths/math.vector";
 import {HqHeroSockets} from "./hqHeroSockets.ts";
 import type {HeroVisual} from "./heroVisual.ts";
 import type {HqHeroPresentation,HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
-import type {GroupReplayFrame,CombatantSpec,GroupCombatCue} from "./groupCombat.ts";
+import type {GroupReplayFrame,CombatantSpec,GroupCombatCue,GroupOutcome} from "./groupCombat.ts";
 import {hqCombatCue,hqCombatTransition} from "./hqCombatCue.ts";
 import {hqCombatFaceContext} from "./hqHeroRuntimeFace.ts";
 import {hqIdentityFacePhase} from "./hqHeroLivingActing.ts";
@@ -12,6 +12,7 @@ import {hqIdentityFacePhase} from "./hqHeroLivingActing.ts";
  * anchor uses committed position/heading, not legacy roll/squash transforms. */
 export class HqCombatVisualAdapter{
   private readonly request:HqHeroPresentation;
+  private readonly traits:HqPresentationIdentity["traits"];
   private readonly legacy;
   private closed=false;
   private current="loading";
@@ -21,6 +22,7 @@ export class HqCombatVisualAdapter{
   private blendWeight=1;
   constructor(owner:HqHeroPresentationScene,model:HeroVisual,identity:HqPresentationIdentity){
     this.legacy=model.root.getChildMeshes().map(mesh=>({mesh,visible:mesh.isVisible}));
+    this.traits=identity.traits;
     this.request=owner.create(identity,"combat-hq-"+identity.id);
   }
   get ready(){return this.request.ready;}
@@ -31,7 +33,7 @@ export class HqCombatVisualAdapter{
     this.request.hide();this.visibility(false);this.current=reason;this.physical=null;this.gripError=null;this.blendWeight=1;
   }
   update(spec:CombatantSpec,actor:GroupReplayFrame["actors"][number],time:number,age:number,
-    frames:readonly GroupReplayFrame[],cues:readonly GroupCombatCue[]):void{
+    frames:readonly GroupReplayFrame[],cues:readonly GroupCombatCue[],participants:readonly CombatantSpec[]=[],encounterId="face-view",outcome?:GroupOutcome):void{
     if(this.closed)return;
     const selection=hqCombatCue(spec,actor,time,age,frames,cues);
     if(this.request.state.status!=="ready"){this.hide(this.request.state.status);return;}
@@ -52,7 +54,7 @@ export class HqCombatVisualAdapter{
       body.visualRoot.rotation.set(0,selection.visualYaw??0,0);
       const transition=hqCombatTransition(spec,actor,time,age,frames,cues,selection);
       this.blendWeight=transition?.weight??1;
-      const result=this.request.pose(selection.action,selection.progress,selection.variant??0,this.blendWeight,transition?.source,this.request.anatomicalStatus==="ready"?{...hqCombatFaceContext(actor.id,time,frames,cues),phase:hqIdentityFacePhase(actor.id)}:undefined);
+      const result=this.request.pose(selection.action,selection.progress,selection.variant??0,this.blendWeight,transition?.source,this.request.anatomicalStatus==="ready"?{...hqCombatFaceContext(actor.id,time,frames,cues,participants,encounterId,outcome),traits:this.traits,phase:hqIdentityFacePhase(actor.id)}:undefined);
       if(result.status!=="selected"){this.hide("missing-clip");return;}
       this.current=this.physical==="held"?"grapple-held-provisional":selection.action;this.visibility(true);
     }catch(error){console.warn("HQ combat visual fallback",error);this.dispose();}
@@ -82,7 +84,7 @@ export class HqCombatVisualAdapter{
   }
   snapshot(){
     const state=this.request.state;
-    return {status:state.status,anatomy:this.request.anatomicalStatus,anatomyPerformance:this.request.anatomicalPerformance,bodyPerformance:this.request.bodyPerformance,cue:this.current,body:state.status==="ready"?state.actor.body:null,
+    return {status:state.status,acting:this.request.actingSample,anatomy:this.request.anatomicalStatus,anatomyPerformance:this.request.anatomicalPerformance,bodyPerformance:this.request.bodyPerformance,cue:this.current,body:state.status==="ready"?state.actor.body:null,
       visible:state.status==="ready"&&state.actor.anchor.isEnabled(),
       position:state.status==="ready"?state.actor.anchor.position.asArray():null,
       heading:state.status==="ready"?state.actor.anchor.rotation.y:null,

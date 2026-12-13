@@ -622,7 +622,7 @@ export class DungeonViewer {
         id:"archived-party-boss:"+eventId,
         featureId:"cave-troll",x:0,z:0,
         actors:tape.actors,frame:tape.frames[0],
-        frames:tape.frames,cues:tape.cues,
+        frames:tape.frames,cues:tape.cues,outcome:tape.outcome,
       },
     };
     if(!this.liveArena.watch(view,"recorded"))return false;
@@ -1225,7 +1225,7 @@ export class DungeonViewer {
     return {
       heroes:fight.actors.filter(actor=>actor.team==="heroes").map(actor=>{
         const saved=this.store.state.adventurers.find(h=>h.id===actor.id);
-        return {id:actor.id,name:saved?.name,
+        return {id:actor.id,name:saved?.name,traits:saved?.traits,
           role:saved?.role??(actor.role==="monster"?"DPS":actor.role),
           equipment:saved?.equipment??actor.equipment??{weapon:null,armor:null},
           health:fight.frame.actors.find(frame=>frame.id===actor.id)?.hp??
@@ -1611,6 +1611,7 @@ export class DungeonViewer {
       .filter(actor=>actor.team==="heroes")
       .map(actor=>({
         id:actor.id,
+        traits:actor.id===record.heroId?record.appearance.traits:undefined,
         role:savedAppearances.get(actor.id)?.role??
           (actor.role==="monster"?"DPS":actor.role),
         equipment:savedAppearances.get(actor.id)?.equipment??
@@ -1622,7 +1623,7 @@ export class DungeonViewer {
         ":"+(encounter.siteCycle??0),
       featureId:encounter.featureId,x:encounter.x,z:encounter.z,
       actors:encounter.combat.actors,frame:frame.frame,
-      frames:encounter.combat.frames,cues:encounter.combat.cues,
+      frames:encounter.combat.frames,cues:encounter.combat.cues,outcome:encounter.combat.outcome,
     }};
   }
 

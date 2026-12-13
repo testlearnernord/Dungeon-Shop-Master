@@ -69,3 +69,6 @@ All 34 human faces are provisionally visually accepted. The shared runtime owner
 
 
 Living Heroes V1: connect shop timestamped committed events, trait-scaled expression and explicit visible bark/credit line ownership; face-only paused credit dialogue and bounded LIVE dungeon idle clock. Live transition blending, replay absolute sampling, death neutral and no invented speakers. Existing 33 action policies/37 targets preserved. Targeted shop evidence and pure contracts added; manual modal, actual transactions, dungeon/arena/replay acceptance and head/body steering remain pending. See runtime ledger.
+
+
+V2: head-only additive linked-joint tracking with max yaw .36 rad / pitch .22 rad and bounded total angle .43; action-specific gains and explicit no-steer contact-critical actions. Actual posed inverse-skin eye targeting follows steering, manual gaze remains eyes-only. Live dungeon emotion projection uses own committed highlights, explicit threat, locally witnessed same-encounter loss and real settlement; recorded outcomes only at terminal tape prefix. Preserve authored poses, identity, replay and 37 morphs. Full body steering and verified arena LOS remain open.

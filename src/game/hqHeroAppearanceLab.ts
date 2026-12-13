@@ -1,3 +1,4 @@
+import {hqHeadActionGain} from "./hqHeroHeadSteering.ts";
 import {Engine} from "@babylonjs/core/Engines/engine";
 import {Scene} from "@babylonjs/core/scene";
 import {ArcRotateCamera} from "@babylonjs/core/Cameras/arcRotateCamera";
@@ -146,7 +147,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     if(actionFace.checked){
       const f=sampleHqActionFace(action.value as HqHeroAction,playTime,Number(progress.value),speechRole.value as HqSpeechRole);
       const target=f.attention==="scan"||!f.track?undefined:anatomy.labAttentionPoint(hqLabAttentionOffset(f.attention,Number(attentionSide.value)));
-      return anatomy.setExpression(time,f.smile,f.mouth,autoBlink.checked&&f.track,f.blink,"auto",f.attention==="item",f.emotion,f.intensity,[],f.attention==="scan"?undefined:{track:f.track,worldTarget:target});
+      return anatomy.setExpression(time,f.smile,f.mouth,autoBlink.checked&&f.track,f.blink,"auto",f.attention==="item",f.emotion,f.intensity,[],f.attention==="scan"?undefined:{track:f.track,worldTarget:target,headGain:hqHeadActionGain(action.value as HqHeroAction)});
     }
     return anatomy.setExpression(time,Number(smile.value),Number(mouth.value),autoBlink.checked,Number(blink.value),gaze.value as HqGazePreset,action.value==="shop.inspect",emotion.value as HqEmotion,Number(emotionIntensity.value),customValues);
   };
@@ -242,6 +243,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     if(play.checked&&request?.state.status==="ready"){
       playTime+=dt;
       progress.value=String((playTime/clipSeconds)%1);
+      anatomy?.clearHeadSteering();
       const result=request.pose(action.value as HqHeroAction,Number(progress.value));
       if(result.status!=="selected")play.checked=false;
     }
@@ -279,6 +281,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   };
   const pose=()=>{
     if(!request||request.state.status!=="ready")return;
+    anatomy?.clearHeadSteering();
     const result=request.pose(action.value as HqHeroAction,Number(progress.value));
     if(result.status!=="selected"){setStatus("failed","Selected pose is not available.");return;}
     const group=request.state.actor.groups.get(result.clip);

@@ -1,6 +1,8 @@
 import type {GameState} from "./gameState.ts";
 import type {AdventurerState} from "./adventurers.ts";
-import type {GroupReplayFrame,CombatantSpec,GroupCombatCue} from "./groupCombat.ts";
+import type {GroupReplayFrame,CombatantSpec,GroupCombatCue,GroupOutcome} from "./groupCombat.ts";
+import {hqDungeonAwareness,hqDungeonAwarenessIndex} from "./hqHeroAwareness.ts";
+import type {HqEmotionReading} from "./hqHeroEmotionProjection.ts";
 import type {SpatialDungeonFloor} from "./spatialDungeonExploration.ts";
 import {generateExpeditionLayout,type DungeonLayout} from "./dungeonLayout.ts";
 
@@ -26,7 +28,7 @@ export interface LiveSpectatorFrame {
   readonly day:number;
   readonly heroId:string;
   readonly floor:SpatialDungeonFloor;
-  readonly heroes:readonly (Pick<AdventurerState,"id"|"role"|"equipment"|"health">&{readonly name?:string})[];
+  readonly heroes:readonly (Pick<AdventurerState,"id"|"role"|"equipment"|"health">&{readonly name?:string;readonly traits?:AdventurerState["traits"];readonly acting?:HqEmotionReading})[];
   readonly x:number;
   readonly z:number;
   readonly visited:readonly number[];
@@ -40,6 +42,7 @@ export interface LiveSpectatorFrame {
     readonly frame:GroupReplayFrame;
     readonly frames:readonly GroupReplayFrame[];
     readonly cues?:readonly GroupCombatCue[];
+    readonly outcome?:GroupOutcome;
   };
 }
 
@@ -80,9 +83,10 @@ export function selectLiveSpectatorFrame(
     return !!site&&known.has(site.z*layout.width+site.x);
   });
   const last=partyBoss?.frames.at(-1)??fight?.frames.at(-1);
+  const acting=hqDungeonAwarenessIndex(state);
   return {
     worldTick:state.worldClock.tick,day:state.day,heroId,floor,
-    heroes:party.map(h=>({id:h.id,name:h.name,role:h.role,equipment:h.equipment,health:h.health})),
+    heroes:party.map(h=>({id:h.id,name:h.name,role:h.role,equipment:h.equipment,health:h.health,traits:h.traits,acting:hqDungeonAwareness(acting,h.id,state.worldClock.tick)})),
     x,z,visited,resolved,
     combat:partyBoss&&last?{
       id:partyBoss.id,featureId:"cave-troll",

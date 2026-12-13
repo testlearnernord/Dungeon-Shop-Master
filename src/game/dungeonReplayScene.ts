@@ -41,7 +41,7 @@ import {isObservedMonsterStep,MONSTER_OBSERVATION_STEP_SECONDS,
   monsterObservationStepProgress} from "./monsterObservationMotion.ts";
 import {mapPoseFromCamera,mapCameraPosition,mapCameraTarget}
   from "./dungeonMapCamera.ts";
-import {selectHeroFloorPerception,type HeroFloorPerception}
+import {hasDungeonLineOfSight,selectHeroFloorPerception,type HeroFloorPerception}
   from "./heroPerception.ts";
 import {
   committedLivePartyStep, sampleLivePartyStep, livePartyVisualOffset,
@@ -470,6 +470,7 @@ export class DungeonReplayScene {
    * co-located party members get only a local cosmetic formation offset.
    * No individual fog, AI or combat is allocated in this overview. */
   showLiveFloor(view:LiveFloorSpectatorFrame):void {
+    this.hqDetail?.setObservations(view.heroes);
     const previous=this.floorFrame;
     if(previous&&sameLiveFloorMap(previous,view)){
       // Fight checkpoints still carry fresh HP/frames. Keep the latest saved
@@ -884,8 +885,20 @@ export class DungeonReplayScene {
       const model=this.floorModels.get(hero.id);
       if(!model||hero.inCombat||hero.activity==="looting"||hero.activity==="portal"||
         !model.root.isEnabled()||(perspective&&hero.id!==perspective.heroId&&!seen.has(hero.id)))return [];
+      const walking=model.root.metadata.combatPhase==="move";
+      // Observer-specific LOS, never the selected player's full-map knowledge.
+      // Prefer an actual perceived pursuer; otherwise a nearby visible hero
+      // while idle. No gaze through walls or forced turn of the path root.
+      const monster=hero.pursuingMonsterId?frame.monsters?.find(m=>m.id===hero.pursuingMonsterId&&m.mode!=="ENGAGED"&&hasDungeonLineOfSight(this.layout,hero,m)):undefined;
+      const contact=!monster&&!walking?frame.heroes.filter(h=>h.id!==hero.id&&!h.inCombat&&
+        (!perspective||h.id===perspective.heroId||seen.has(h.id))&&hasDungeonLineOfSight(this.layout,hero,h,2))
+        .map(h=>({h,root:this.floorModels.get(h.id)?.root}))
+        .filter(c=>c.root?.isEnabled()&&Math.hypot(c.root.position.x-model.root.position.x,c.root.position.z-model.root.position.z)>.35)
+        .sort((a,b)=>Math.hypot(a.h.x-hero.x,a.h.z-hero.z)-Math.hypot(b.h.x-hero.x,b.h.z-hero.z)||a.h.id.localeCompare(b.h.id))[0]:undefined;
+      const point=monster?toWorld(this.layout,monster):contact?.root?.position;
+      const attention=point?[point.x,1.3,point.z] as const:undefined;
       return [{model,identity:{id:hero.id,name:hero.name,role:hero.role,equipment:hero.equipment},
-        walking:model.root.metadata.combatPhase==="move",gait:this.floorTravel.get(hero.id)?.gait??0,floorPick:true}];
+        walking,gait:this.floorTravel.get(hero.id)?.gait??0,floorPick:true,attention}];
     });
     this.hqDetail.setTargets(targets,this.selectedFloorHero);
   }
@@ -976,8 +989,10 @@ export class DungeonReplayScene {
     const targets:HqDungeonDetailTarget[]=this.hqDetailSuspended?[]:view.heroes.flatMap(member=>{
       const model=member.id===view.heroId?this.hero:this.companionHeroes.get(member.id);
       if(!model||!model.root.isEnabled())return [];
+      const other=!location.walking?view.heroes.filter(h=>h.id!==member.id).map(h=>({id:h.id,root:(h.id===view.heroId?this.hero:this.companionHeroes.get(h.id))?.root})).filter(h=>h.root?.isEnabled()).sort((a,b)=>a.id.localeCompare(b.id))[0]?.root:undefined;
       return [{model,identity:{id:member.id,name:member.name??null,role:member.role,equipment:member.equipment},
-        walking:location.walking,gait:this.liveGaitSeconds,floorPick:false}];
+        walking:location.walking,gait:this.liveGaitSeconds,floorPick:false,
+        attention:other?[other.position.x,1.3,other.position.z] as const:undefined}];
     });
     this.hqDetail?.setTargets(targets,view.heroId);
   }
@@ -1000,6 +1015,7 @@ export class DungeonReplayScene {
    * a battle, calls RNG, creates a replay outcome, or mutates GameStore.
    */
   showLive(view:LiveSpectatorFrame):void {
+    this.hqDetail?.setObservations(view.heroes);
     if(this.floorFrame){
       this.floorFrame=null;this.clearCombatModels();
     }

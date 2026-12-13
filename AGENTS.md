@@ -120,3 +120,6 @@ Exhausted ordinary route resupply: an affordable first class weapon or sale-wort
 
 
 **Living Heroes V1:** Only committed timestamped shop facts and displayed speech turns drive acting. Existing traits are presentation gain, not AI modifiers. Separate modal/idle cosmetic time from saved world clock; no movement/commerce in face refresh. Live transitions may blend, replay/seek must remain absolute. Keep visible HQ budget, no additional geometry, no equipment thaw. Requested acting diagnostics are not art acceptance; see runtime ledger.
+
+
+**Living Heroes V2:** use bounded actor-local additive linked-head steering, undo before new pose, respect contact-critical clip exclusions and keep eye targeting in actual corrected skin space. Dungeon contacts require the individual hero's LOS; co-combat loss only with tape-local proximity and actual death cue, settlement only from recorded outcome. No remote life-signal knowledge, no simulation/save changes or equipment thaw. Structural gates do not replace posed art review.

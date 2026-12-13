@@ -6,7 +6,9 @@ import {hqAnatomicalSourcePortrait,hqContrastAnatomicalAsset} from "./hqHeroAnat
 import {sampleHqActionFace,sampleHqSpeech,type HqSpeechRole} from "./hqHeroActionFace.ts";
 import {hqEmotionsFromCombatCue,projectHqEmotion,type HqEmotionFact,type HqEmotionReading} from "./hqHeroEmotionProjection.ts";
 import type {HqHeroAction} from "./hqHeroActions.ts";
-import type {GroupCombatCue,GroupReplayFrame} from "./groupCombat.ts";
+import type {CombatantSpec,GroupCombatCue,GroupReplayFrame,GroupOutcome} from "./groupCombat.ts";
+import {hqCombatAwarenessFacts,hqFrameAt} from "./hqHeroAwareness.ts";
+import {hqHeadActionGain} from "./hqHeroHeadSteering.ts";
 
 export type HqRuntimeFaceContext=Readonly<{time:number;worldTarget?:readonly [number,number,number];speech?:HqSpeechRole;emotion?:HqEmotionReading;traits?:readonly TraitId[];phase?:number;speechTime?:number;live?:boolean}>;
 type HeadPair=Readonly<{asset:HqAnatomicalAsset;oral:HqOralAsset}>;
@@ -57,24 +59,23 @@ export function hqRuntimeFaceSample(action:HqHeroAction,progress:number,variant:
   const strength=dead?0:event?.sourceId?event.intensity:sample.intensity;
   const mouth=explicitLine?sampleHqSpeech(context.speechTime!,variant):sample.mouth;
   return {time:clock,...sample,speaking,smile:speaking?.06:sample.smile,mouth:Math.min(1,mouth*(speaking?hqTraitSpeechGain(traits):1)),inspect:action==="shop.inspect",
-    emotion,intensity:Math.min(1,strength*hqTraitFaceGain(traits,emotion)),emotionSource:dead?null:event?.sourceId??null,speechRole:role,live:context.live===true,
+    emotion,intensity:Math.min(1,strength*hqTraitFaceGain(traits,emotion)),emotionSource:dead?null:event?.sourceId??null,speechRole:role,live:context.live===true,headGain:sample.track&&target?hqHeadActionGain(action):0,
     attention:sample.track&&target?{track:true,worldTarget:target}:sample.attention==="scan"?undefined:{track:false}};
 }
 
 /** Actual cue prefix only, never future tape. A target is a committed actor
  * observed in the most recent available frame, not an inferred enemy. */
-export function hqCombatFaceContext(heroId:string,time:number,frames:readonly GroupReplayFrame[],cues:readonly GroupCombatCue[]):HqRuntimeFaceContext{
-  const facts:HqEmotionFact[]=[],ids=new Set([heroId]);let targetId:string|undefined;
+export function hqCombatFaceContext(heroId:string,time:number,frames:readonly GroupReplayFrame[],cues:readonly GroupCombatCue[],participants:readonly CombatantSpec[]=[],encounterId="face-view",outcome?:GroupOutcome):HqRuntimeFaceContext{
+  const facts:HqEmotionFact[]=hqCombatAwarenessFacts(heroId,time,frames,cues,participants,encounterId,outcome),ids=new Set([heroId]);let targetId:string|undefined;
   for(let i=cues.length-1;i>=0;i--){
     const cue=cues[i];if(cue.t>time)continue;if(cue.t<time-4)break;
-    facts.push(...hqEmotionsFromCombatCue(cue,"face-view",i,cue.t,ids));
+    facts.push(...hqEmotionsFromCombatCue(cue,encounterId,i,cue.t,ids));
     if(!targetId&&time-cue.t<=1.5){
       if(cue.actorId===heroId&&cue.targetId!==heroId)targetId=cue.targetId;
       else if(cue.targetId===heroId&&cue.actorId!==heroId)targetId=cue.actorId;
     }
   }
-  let frame:GroupReplayFrame|undefined;
-  for(let i=frames.length-1;i>=0;i--)if(frames[i].t<=time){frame=frames[i];break;}
+  const frame=hqFrameAt(frames,time);
   const target=targetId?frame?.actors.find(a=>a.id===targetId&&a.hp>0):undefined;
   return {time,emotion:projectHqEmotion(facts,heroId,time),...(target?{worldTarget:[target.x,1.2,target.z] as const}:{})};
 }
