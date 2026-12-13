@@ -3,6 +3,7 @@ import {loadHqHeroPreviewLibrary,HQ_HERO_PREVIEW_PATH} from "./hqHeroPreviewLibr
 import {parseHqWeaponManifest,HQ_WEARABLE_MANIFEST} from "./hqHeroWearableWeapons.ts";
 import {HqHeroPresentationScene} from "./hqHeroPresentation.ts";
 import {hqRuntimeGlbBytes} from "./hqHeroLoadScheduling.ts";
+import {hqAnatomyEnabled} from "./hqAnatomyPolicy.ts";
 
 /** Scene-scoped asset loader for the ordinary HQ-enabled game and the
  * dedicated verification build. Failed assets retain legacy presentation. */
@@ -18,8 +19,8 @@ export async function createHqShopPreviewOwner(scene:Scene,base:string):Promise<
     if(!response.ok)throw Error("HQ weapon manifest unavailable: "+response.status);
     const urls=parseHqWeaponManifest(await response.json(),prefix);
     if(scene.isDisposed||abort.signal.aborted)return undefined;
-    // Same ordinary site, explicit opt-in until full-roster and performance gates pass.
-    const anatomy=typeof location!=="undefined"&&new URLSearchParams(location.search).get("hq-anatomy")==="1";
+    // Owner-approved default; explicit opt-out remains available for diagnosis.
+    const anatomy=hqAnatomyEnabled(typeof location!=="undefined"?location.search:"");
     return new HqHeroPresentationScene(scene,library,urls,anatomy?base:undefined);
   }catch(error){
     if(!abort.signal.aborted)console.warn("HQ shop preview unavailable; using legacy",error);

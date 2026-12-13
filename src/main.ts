@@ -20,6 +20,7 @@ import {loadQuickbar,setupInventoryHud} from "./inventoryHud.ts";
 import { GameStore } from "./game/gameStore";
 import { WorldClockPacer } from "./game/worldClockPacer.ts";
 import { setupGalvikInterventionHud } from "./galvikInterventionHud.ts";
+import { hqAnatomyEnabled } from "./game/hqAnatomyPolicy.ts";
 import {WORLD_TICKS_PER_GAME_MINUTE,lastWorldTickOfDay} from "./game/worldClock.ts";
 import {advanceSleepSlice} from "./game/sleepAdvance.ts";
 import {advancePhysicalShopWorldTicks} from "./game/shopWorldAdvance.ts";
@@ -102,7 +103,7 @@ const showMenu=import.meta.env.VITE_E2E!=="1"||
 const soundtrack=setupSoundtrack(showMenu?"menu":"shop");
 const sfx=setupGameSfx();
 if(!showMenu)hideMainMenu();
-if(showMenu&&import.meta.env.VITE_HQ_SHOP_PREVIEW==="1"&&new URLSearchParams(location.search).get("hq-anatomy")==="1"){
+if(showMenu&&import.meta.env.VITE_HQ_SHOP_PREVIEW==="1"&&hqAnatomyEnabled(location.search)){
   void import("./game/hqShopPreviewBootstrap.ts").then(module=>module.prefetchHqRuntimeLibrary(import.meta.env.BASE_URL)).catch(error=>console.warn("HQ menu prefetch unavailable",error));
 }
 const loadedCampaign=await loadCampaign();
@@ -530,7 +531,8 @@ if(hqShopPreview&&import.meta.env.VITE_E2E==="1"){
 const observationTransition=new ObservationTransitionDirector(
   scene,camera,canvas,tableVisuals,dungeon,store,()=>isShopActive());
 const galvikIntervention=setupGalvikInterventionHud(dungeon,store,worldClockPacer,
-  ()=>!observationTransition.isTransitioning&&!document.querySelector("dialog[open]"));
+  ()=>!observationTransition.isTransitioning&&!document.querySelector("dialog[open]"),
+  active=>{soundtrack.setGalvikMix(active);sfx.setGalvikMode(active);});
 observeTable=()=>observationTransition.enter();
 watchLiveHero=id=>dungeon.openLive(id);
 // Exactly one global event layer, shared by the shop, LIVE floors and both
