@@ -19,6 +19,7 @@ import {loadQuickbar,setupInventoryHud} from "./inventoryHud.ts";
 
 import { GameStore } from "./game/gameStore";
 import { WorldClockPacer } from "./game/worldClockPacer.ts";
+import { setupGalvikInterventionHud } from "./galvikInterventionHud.ts";
 import {WORLD_TICKS_PER_GAME_MINUTE,lastWorldTickOfDay} from "./game/worldClock.ts";
 import {advanceSleepSlice} from "./game/sleepAdvance.ts";
 import {advancePhysicalShopWorldTicks} from "./game/shopWorldAdvance.ts";
@@ -528,6 +529,8 @@ if(hqShopPreview&&import.meta.env.VITE_E2E==="1"){
 }
 const observationTransition=new ObservationTransitionDirector(
   scene,camera,canvas,tableVisuals,dungeon,store,()=>isShopActive());
+const galvikIntervention=setupGalvikInterventionHud(dungeon,store,worldClockPacer,
+  ()=>!observationTransition.isTransitioning&&!document.querySelector("dialog[open]"));
 observeTable=()=>observationTransition.enter();
 watchLiveHero=id=>dungeon.openLive(id);
 // Exactly one global event layer, shared by the shop, LIVE floors and both
@@ -808,7 +811,8 @@ engine.runRenderLoop(() => {
        !dungeon.isWatchingLive&&!observationTransition.isTransitioning)||
     !!document.querySelector("dialog[open]:not(#cashier-overlay)")||
     document.body.classList.contains("blueprint-active");
-  npcVisuals.setWorldPaused(paused);
+  galvikIntervention.sync();
+  npcVisuals.setWorldPaused(paused||worldClockPacer.isPaused);
   const worldStarted=performance.now();
   let stepped=0;
   worldClockPacer.step(frameMs,paused,ticks=>{
