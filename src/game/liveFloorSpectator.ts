@@ -1,7 +1,7 @@
 import type {GameState} from "./gameState.ts";
 import {hqDungeonAwareness,hqDungeonAwarenessIndex} from "./hqHeroAwareness.ts";
 import type {HqEmotionReading} from "./hqHeroEmotionProjection.ts";
-import {REMAINS_LOOT_TICKS,type FallenHero} from "./fallenHeroes.ts";
+import {REMAINS_LOOT_TICKS,AUTONOMOUS_HERO_REMAINS_RECOVERY,type FallenHero} from "./fallenHeroes.ts";
 import type {AdventurerState} from "./adventurers.ts";
 import type {SpatialDungeonFloor} from "./spatialDungeonExploration.ts";
 import type {DungeonMonsterState} from "./dungeonMonsterWorld.ts";
@@ -115,7 +115,7 @@ export function selectLiveFloorSpectatorFrame(
       const plan=state.liveDungeon.plans.find(p=>
         p.heroId===hero.id&&p.floor===floor);
       const returning=state.liveDungeon.returns.find(r=>r.heroId===hero.id);
-      const search=state.fallenHeroes.find(b=>b.search?.heroId===hero.id)?.search;
+      const search=AUTONOMOUS_HERO_REMAINS_RECOVERY?state.fallenHeroes.find(b=>b.search?.heroId===hero.id)?.search:undefined;
       const activity=fight?"combat":search?"looting":returning?.phase==="portal"?"portal":
         returning?.phase==="backtrack"?"backtracking":"exploring";
       const gathered=party&&site?party.memberIds.map(id=>
