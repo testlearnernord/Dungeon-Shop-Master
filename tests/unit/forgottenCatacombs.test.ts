@@ -189,3 +189,27 @@ test("Graveyard retrieves any registered corpse from a lower floor, not only the
  const again=startCorpseRecovery(more,second.id).state;
  assert.equal(again.corpseRecovery?.heroId,second.id);assert.equal(again.graveyard?.length,1);
 });
+
+import {relicDefinition,relicSource,relicExpansionTier} from "../../src/game/uniqueRelics.ts";
+import {buybackAtChest} from "../../src/game/dungeonBuyback.ts";
+import {buybackDock} from "../../src/game/buybackChestPlacement.ts";
+test("Surveyor is one canonical catalogue relic with paid or Graveyard acquisition",()=>{
+ const state=createGameState(seed);
+ const source=relicSource(relicDefinition("surveyor-plan")!,seed);
+ const map=generateExpeditionLayout(seed,source.floor);
+ const feature=map.features.find(f=>f.id===source.siteId)!;
+ const at=dungeonNeighbors(map,feature).find(p=>!map.features.some(f=>f.x===p.x&&f.z===p.z))!;
+ const hero={...state.adventurers[0],floor:source.floor as 5|6|7|8|9,status:"exploring" as const};
+ const world={...emptySpatialDungeonWorld(),heroes:[{heroId:hero.id,x:at.x,z:at.z,visited:dungeonShortestPath(map,map.entrance,at).map(p=>p.z*map.width+p.x)}]};
+ const result=advanceSpatialDungeonPartyStep([hero],world,seed,1,new Set([hero.id]),{tacticalStep:feature});
+ const relics=claimUniqueRelics([],result,1,0,seed);
+ assert.equal(relics.length,1);assert.equal(relics[0].id,"surveyor-plan");assert.equal(relics[0].heroId,hero.id);
+ assert.equal(claimUniqueRelics(relics,result,1,0,seed),relics);
+ const atShop={...state,uniqueRelics:relics,adventurers:state.adventurers.map(h=>h.id===hero.id?{...h,status:"at-shop" as const,floor:"shop" as const,inventory:{...h.inventory,finds:{}}}:h),dungeonWorlds:[{floor:hero.floor,world:{...result.world,heroes:[]}}]};
+ const bought=buybackAtChest(atShop,hero.id,buybackDock(atShop.shopLayout));
+ assert.equal(relicExpansionTier(bought),2);assert.equal(bought.shopEconomy.balance,atShop.shopEconomy.balance-12);
+ assert.equal(bought.events.filter(e=>e.type==="relic-buyback"&&e.relicId==="surveyor-plan").length,1);
+ const store=new GameStore(bought);
+ assert.equal(store.unlockShopExpansion(2),"Shop expansion unlocked.");
+ assert.equal(store.unlockShopExpansion(3),"Shop expansion unlocked.");
+});

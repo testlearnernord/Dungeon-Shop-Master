@@ -6,4 +6,4 @@
 - Corpse visuals use the original hero identity/equipment and Tettel's existing two-hand pose. Latest delivered corpse shown at the receiving slab; persistent ledger and tokens represent earlier bodies. Dedicated bespoke pickup/putdown and shoulder rig are not included.
 - Shared actor dossier: fixed identity, HP/XP, sprite-backed metric icons and pages for overview, loot, activity and echoes. Selected page/focus survive live updates; only the outer rail scrolls if necessary on a small viewport.
 - Wallbreaker plays 36 flying stone fragments, arcane light, two shockwaves, dust and dedicated sound only on newly committed geometry while the Galvik mode is active. Animation is presentation-only during the frozen world. No new combat or RNG.
-- Sim version 58, new game required. Visual acceptance, lower floor traversal and graveyard interaction browser coverage pending.
+- Sim version 58, new game required. Core regression covers arbitrary Floor 3 retrieval, successive assignments and canonical Surveyor purchase; visual acceptance and Graveyard interaction browser coverage pending.

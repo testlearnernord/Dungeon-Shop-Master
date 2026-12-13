@@ -39,9 +39,8 @@ export function surveyorPlanSource(seed:number):SurveyorPlanSource{
   throw new RangeError("No eligible discovery chest");
 }
 
-/** A real committed treasure step and resolved generation are required.
- * Roster ownership is unique; death permits a later generation, never a
- * second copy or free recovery. No extra ordinary item or RNG draw. */
+/** @deprecated Historical pure fixture for the retired discovery policy.
+ * LIVE production uses claimUniqueRelics and never calls this function. */
 export function claimSurveyorPlan(
   previous:SurveyorPlan|null,seed:number,day:number,
   party:SpatialDungeonPartyTick,roster:readonly AdventurerState[],

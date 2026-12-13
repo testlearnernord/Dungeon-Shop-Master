@@ -30,6 +30,7 @@ export function setupGraveyardHud(store:GameStore,camera:Camera,shopActive:()=>b
    const name=document.createElement("strong");name.textContent=hero.name+" · Lv "+hero.level;
    const desc=document.createElement("small");desc.textContent=row.stored?"Resting in Graveyard":"Fallen on Floor "+row.floor;
    const loot=document.createElement("span");loot.className="graveyard-loot";loot.append(goldIcon(),document.createTextNode(String(hero.gold)));
+   for(const [id,n] of [["bread",hero.inventory.bread],["healing-herb",hero.inventory.healing]] as const)if(n){const icon=itemIcon(id);icon.setAttribute("aria-label",id+" ×"+n);loot.append(icon,document.createTextNode("×"+n));}
    for(const [id,n] of Object.entries(hero.inventory.finds??{}))if(n){const icon=itemIcon(id);icon.setAttribute("aria-label",id+" ×"+n);loot.append(icon,document.createTextNode("×"+n));}
    const relics=(s.uniqueRelics??[]).filter(v=>v.heroId===row.heroId).map(v=>relicDefinition(v.id)?.name??v.id);
    const info=document.createElement("small");info.textContent=[hero.equipment.weapon,hero.equipment.armor,...relics].filter(Boolean).join(" · ")||"No equipment or relics";

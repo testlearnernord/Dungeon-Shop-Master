@@ -1873,7 +1873,7 @@ function validateState(value: unknown): asserts value is GameState {
     }
     if(receipts.some(e=>!seen.has(e.relicId!)))fail("payload.uniqueRelics","unowned receipt");
     for(const def of UNIQUE_RELICS){if(def.sourcePolicy!=="sealed-site")continue;const world=(state.dungeonWorlds as GameState["dungeonWorlds"]).find(w=>w.floor===def.floor)?.world;if(world?.resolvedFeatureIds.includes(def.siteId)&&!seen.has(def.id))fail("payload.uniqueRelics","resolved relic without owner");}
-    if(room.expansionTier>=2&&relicExpansionTier(state as unknown as GameState)<room.expansionTier)fail("payload.uniqueRelics","requires an acquired expansion relic");
+    if(room.expansionTier>=2&&relicExpansionTier(state as unknown as GameState)<2)fail("payload.uniqueRelics","requires an acquired expansion relic");
     if((state.events as GameState["events"]).some(e=>e.type==="discovery-buyback"))fail("payload.uniqueRelics","legacy discovery receipt is not a canonical relic transaction");
   }
   {const problem=corpseRecoveryProblem(state as unknown as GameState);if(problem)fail("payload.corpseRecovery",problem);}
