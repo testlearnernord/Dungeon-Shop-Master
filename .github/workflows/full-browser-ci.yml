@@ -181,14 +181,16 @@ jobs:
         env:
           DSM_HQ_RC: "1"
           HQ_ANATOMY_BAKE: "off"
-        run: xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1 --grep-invert "RC: historical|RC: tabletop"
+        run: |
+          xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1 --grep-invert "RC: historical|RC: tabletop"
       - name: Recorded exploration identity and seek (worker path)
         if: inputs.suite == 'hq-replay'
         timeout-minutes: 10
         env:
           DSM_HQ_RC: "1"
           HQ_ANATOMY_BAKE: "off"
-        run: xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1 --grep "RC: historical"
+        run: |
+          xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1 --grep "RC: historical"
       - if: inputs.suite == 'hq-table'
         run: node --experimental-strip-types --test tests/unit/hqTableMiniatures.test.ts tests/unit/galviksTableDiorama.test.ts
       - name: Bounded tabletop LOD and actual proximity teardown
@@ -197,7 +199,8 @@ jobs:
         env:
           DSM_HQ_RC: "1"
           HQ_ANATOMY_BAKE: "off"
-        run: xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1 --grep "RC: tabletop"
+        run: |
+          xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1 --grep "RC: tabletop"
       - name: Upload RC surface evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
