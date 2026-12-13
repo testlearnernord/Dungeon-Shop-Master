@@ -1,5 +1,5 @@
 import type {Scene} from "@babylonjs/core/scene";
-import {Vector3} from "@babylonjs/core/Maths/math.vector";
+import {Vector3,Quaternion} from "@babylonjs/core/Maths/math.vector";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {PointLight} from "@babylonjs/core/Lights/pointLight";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
@@ -10,7 +10,7 @@ import {createHeroVisual,type HeroVisual} from "./heroVisual.ts";
 import {createTettelVisual,type TettelVisual} from "./tettelVisual.ts";
 import type {GameState} from "./gameState.ts";
 import type {DungeonPoint} from "./dungeonLayout.ts";
-import {recoveryInDungeon,recoveryCarrying,GRAVEYARD_POSITION} from "./corpseRecovery.ts";
+import {recoveryInDungeon,recoveryCarrying,recoveryGestureProgress,GRAVEYARD_POSITION} from "./corpseRecovery.ts";
 import {relicDefinition} from "./uniqueRelics.ts";
 import {CELLAR_FLOOR_Y} from "./cellarRoom.ts";
 /** A full identity/equipment-bearing hero body, not the generic skeleton marker.
@@ -23,16 +23,36 @@ export function tutorialBody(scene:Scene,state:GameState,heroId:string):HeroVisu
  body.root.rotation.x=Math.PI/2;
  return body;
 }
+const smooth=(t:number)=>{const n=Math.max(0,Math.min(1,t));return n*n*(3-2*n);};
+const shoulderPoint=new Vector3(-.33,1.30,-1.03);
+const shoulderRotation=Quaternion.RotationYawPitchRoll(0,Math.PI/2,0);
+function slackBody(body:HeroVisual,weight:number){
+ body.headPivot.rotation.x=-.25*weight;
+ body.arms.forEach((a,i)=>{a.rotation.x=-.9*weight;a.rotation.z=(i===0?-.12:.12)*weight;});
+ body.legs.forEach(l=>{l.rotation.x=-.46*weight;});
+}
 function attachBody(body:HeroVisual,parent:TransformNode){
- body.root.parent=parent;body.root.position.set(-.86,.98,.44);
- body.root.rotation.set(0,0,-Math.PI/2);
+ body.root.parent=parent;body.root.position.copyFrom(shoulderPoint);
+ body.root.rotationQuaternion=shoulderRotation.clone();slackBody(body,1);
+}
+function laidBody(body:HeroVisual,at:Vector3){
+ body.root.parent=null;body.root.position.copyFrom(at);
+ body.root.rotationQuaternion=Quaternion.RotationYawPitchRoll(0,Math.PI/2,0);slackBody(body,0);
+}
+function depositPose(body:HeroVisual,parent:TransformNode,at:Vector3,progress:number){
+ const n=smooth(progress),matrix=parent.computeWorldMatrix(true);
+ body.root.parent=null;body.root.position.copyFrom(Vector3.Lerp(Vector3.TransformCoordinates(shoulderPoint,matrix),at,n));
+ body.root.rotationQuaternion=Quaternion.Slerp(Quaternion.RotationYawPitchRoll(parent.rotation.y,Math.PI/2,0),shoulderRotation,n);
+ slackBody(body,1-n);
 }
 export function setupTutorialShopBody(scene:Scene){
  let body:HeroVisual|null=null;let id="";
+ let resting:HeroVisual|null=null,restingId="";
+ const restingPoint=new Vector3(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.39,GRAVEYARD_POSITION.z-.92);
  const graves=new Map<string,Mesh>();
  const paint=new StandardMaterial("graveyard-stone",scene);paint.diffuseColor=new Color3(.28,.29,.32);
  const gold=new StandardMaterial("graveyard-runes",scene);gold.emissiveColor=new Color3(.49,.32,.13);
- const monument=MeshBuilder.CreateBox("graveyard-monument",{width:1.55,height:.32,depth:1.1},scene);
+ const monument=MeshBuilder.CreateBox("graveyard-monument",{width:1.55,height:.32,depth:2.08},scene);
  monument.position.set(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.16,GRAVEYARD_POSITION.z);
  monument.material=paint;monument.isPickable=false;
  const head=MeshBuilder.CreateBox("graveyard-headstone",{width:.85,height:1.06,depth:.19},scene);
@@ -49,12 +69,15 @@ export function setupTutorialShopBody(scene:Scene){
     marker.material=gold;marker.isPickable=false;marker.metadata={heroId:record.heroId,graveyard:true};graves.set(record.heroId,marker);
   }
   monument.metadata={graveyard:true,storedBodies:records.length};
-  const r=state.corpseRecovery,shown=r?.phase==="cross-in"||r?.phase==="to-cellar"||r?.phase==="delivered";
+  const latest=records.at(-1),r=state.corpseRecovery;
+  if(latest?.heroId!==restingId){resting?.root.dispose(false,true);resting=latest?tutorialBody(scene,state,latest.heroId):null;restingId=latest?.heroId??"";}
+  if(resting){laidBody(resting,restingPoint);resting.root.setEnabled(r?.phase!=="deposit");}
+  const shown=r?.phase==="cross-in"||r?.phase==="to-cellar"||r?.phase==="deposit";
   if(!shown||!r){body?.root.dispose(false,true);body=null;id="";return;}
   if(id!==r.heroId){body?.root.dispose(false,true);body=tutorialBody(scene,state,r.heroId);id=r.heroId;}
   if(!body)return;
-  if(recoveryCarrying(r))attachBody(body,tettel);
-  else {body.root.parent=null;body.root.position.set(r.dropX,CELLAR_FLOOR_Y+.24,r.dropZ);body.root.rotation.set(Math.PI/2,0,0);}
+  if(r.phase==="deposit")depositPose(body,tettel,restingPoint,recoveryGestureProgress(r,state.worldClock.tick));
+  else attachBody(body,tettel);
  };
 }
 /** A one-shot, short, world-positioned magical impact. No render-driven death. */
@@ -105,13 +128,24 @@ export function setupTutorialDungeonVisuals(scene:Scene,floor:number,world:(p:Du
      if(!lastTarget||!target.equals(lastTarget)){previousTarget=lastTarget??target;lastTarget=target;progress=previousTarget.equals(target)?1:0;const delta=target.subtract(previousTarget);if(delta.lengthSquared()>0)worker.root.rotation.y=Math.atan2(delta.x,delta.z);}
      if(!frozen)progress=Math.min(1,progress+dt/1.7);
      worker.root.position.copyFrom(Vector3.Lerp(previousTarget??target,lastTarget,progress));
-     const moving=progress<1;if(moving&&!frozen)gait+=dt*1.47;
-     worker.animate(moving?"move":"idle",gait,gait,null,Infinity,0,0,null,carrying);
+     const pickup=r.phase==="pickup",age=recoveryGestureProgress(r,state.worldClock.tick);
+     const moving=progress<1&&!pickup;if(moving&&!frozen)gait+=dt*1.47;
+     if(pickup){worker.root.position.copyFrom(target);progress=1;}
+     worker.animate(pickup?"corpse-pickup":moving?"move":"idle",pickup?age:gait,gait,null,Infinity,0,0,null,carrying);
      worker.root.setEnabled(workerReady&&visible(r));
    }else if(worker){worker.root.setEnabled(false);previousTarget=lastTarget=null;}
    if(body){body.root.setEnabled(showBody);
      if(showBody&&carrying&&worker)attachBody(body,worker.root);
-     else if(showBody&&fallen){body.root.parent=null;body.root.position.copyFrom(world(fallen));body.root.position.y=.24;body.root.rotation.set(Math.PI/2,0,0);}
+     else if(showBody&&fallen){
+       const at=world(fallen);at.y=.24;
+       if(r?.phase==="pickup"&&worker&&inDungeon){
+         const n=smooth((recoveryGestureProgress(r,state.worldClock.tick)-.3)/.7);
+         const target=Vector3.TransformCoordinates(shoulderPoint,worker.root.computeWorldMatrix(true));
+         body.root.parent=null;body.root.position.copyFrom(Vector3.Lerp(at,target,n));
+         body.root.rotationQuaternion=Quaternion.Slerp(shoulderRotation,Quaternion.RotationYawPitchRoll(worker.root.rotation.y,Math.PI/2,0),n);
+         slackBody(body,n);
+       }else laidBody(body,at);
+     }
    }
    const key=relic?.heroId??"";
    if(active&&key&&key!==lastRelic){

@@ -364,6 +364,14 @@ export function createTettelArmPose(
           curlFingers(right,.18*carry);
           return error;
         }
+        if(input.carryStyle==="shoulder"){
+          // Support the load at shoulder height, with the opposite hand
+          // stabilizing the lower body. Keep the approved gait below the waist.
+          const error=Math.max(aim(right,new Vector3(-.18,.79,.095),carry),
+            aim(left,new Vector3(.10,.67,.19),carry*.85));
+          curlFingers(right,.28*carry);curlFingers(left,.21*carry);
+          return error;
+        }
         if(input.carryStyle==="two-hand"){
           const error=Math.max(
             aim(left,TETTEL_WIDE_LEFT_GRIP,carry),

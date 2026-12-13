@@ -18,7 +18,7 @@ export const TETTEL_CLIP_INDICES={
   idle_quirky:9, idle_minimal:1, walk_quirky:6,
   pickup_restock_combo:0, greet_customer:7,
 } as const;
-export type TettelPhase="idle"|"move"|"collect"|"stock"|"cashier";
+export type TettelPhase="idle"|"move"|"collect"|"stock"|"cashier"|"corpse-pickup"|"corpse-deposit";
 export type TettelClip=keyof typeof TETTEL_CLIP_INDICES;
 export interface TettelMotionSample{
   readonly clip:TettelClip;
@@ -46,6 +46,13 @@ export function sampleTettelMotion(
     workGesture:false,
   };
   if(phase==="idle"||phase==="cashier")return idle(time);
+  // Reuse the authored bend/reach part, not the shelf-placement gesture.
+  // Recovery callers supply normalized committed phase progress (0..1).
+  if(phase==="corpse-pickup"||phase==="corpse-deposit"){
+    const n=smootherstep(time);
+    const bend=phase==="corpse-pickup"?n:1-n;
+    return {clip:"pickup_restock_combo",progress:.02+.49*bend,workGesture:true};
+  }
   // One short authored gesture at an actual shelf/storage service position.
   // Source clip #0 includes crouching near ~1s and extending toward a shelf
   // after ~2.5s. Do NOT keep looping it for long work timers; that caused
@@ -103,7 +110,7 @@ export function tettelCashierReachWeight(serviceAgeSeconds:number){
 
 /** Compact supplies must not trigger the two-handed pose used for armor and
  * weapons. The existing cargo GLB stays at its current visual size. */
-export type TettelCarryStyle="none"|"one-hand"|"two-hand";
+export type TettelCarryStyle="none"|"one-hand"|"two-hand"|"shoulder";
 const COMPACT_SHOP_GOODS:ReadonlySet<ItemId>=new Set(["bread","healing-herb","mana-potion"]);
 export function tettelCarryStyle(item:ItemId|null):TettelCarryStyle{
   return item===null?"none":COMPACT_SHOP_GOODS.has(item)?"one-hand":"two-hand";
