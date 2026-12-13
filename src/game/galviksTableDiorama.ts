@@ -14,7 +14,7 @@ import type {Scene} from "@babylonjs/core/scene";
 import type {GameState} from "./gameState.ts";
 import {tableDioramaFit,tableDioramaPosition,TABLE_DIORAMA_WELL,
   type TableDioramaFit} from "./tableDioramaGeometry.ts";
-import {liveExpeditionLayout,dungeonGeometryKey,dungeonShortestPath,
+import {liveExpeditionLayout,dungeonShortestPath,
   type DungeonLayout,type DungeonPoint} from "./dungeonLayout.ts";
 import {getDungeonSurfaces} from "./dungeonSurfaces.ts";
 import {createDungeonFeaturePalette,createReadableDungeonChest,
@@ -223,10 +223,10 @@ void main(void){
     if(vertical>3.5||horizontal>11)return;
     const floor=LIVE_SPECTATOR_FLOORS.includes(selected as SpatialDungeonFloor)
       ?selected as SpatialDungeonFloor:1;
-    const layout=liveExpeditionLayout(state,floor),geometry=dungeonGeometryKey(layout);
+    const geometry=state.seed+":"+floor+":"+(state.dungeonWorlds.find(w=>w.floor===floor)?.world.openedWalls??[]).join(",");
     if(this.activeFloor!==floor||this.activeSeed!==state.seed||this.activeGeometry!==geometry){
       this.activeGeometry=geometry;
-      this.buildFloor(layout,floor);
+      this.buildFloor(liveExpeditionLayout(state,floor),floor);
       this.activeSeed=state.seed;
       this.activeFloor=floor;
       this.lastResolved="~";

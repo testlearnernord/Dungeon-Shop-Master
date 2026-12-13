@@ -5,6 +5,7 @@ import type {WorldClockPacer} from "./game/worldClockPacer.ts";
 import {galvikManaCapacity} from "./game/uniqueRelics.ts";
 import {liveExpeditionLayout,tileAt,type PilotWallId} from "./game/dungeonLayout.ts";
 import {GalvikInterventionSession} from "./game/galvikInterventionSession.ts";
+import {renderMonsterPortrait} from "./monsterCard.ts";
 import {renderHeroPortrait} from "./heroCard.ts";
 import {galvikSprite,type GalvikSprite} from "./galvikPowerSprites.ts";
 
@@ -12,7 +13,7 @@ type LiveDungeonMode="observation"|"intervention";
 type RosterFilter="all"|"party"|"combat";
 const MANA_MAX=100; // approved non-consuming prototype
 const planned:readonly {name:string;sprite:GalvikSprite;description:string}[]=[
-  {name:"Wallbreaker",sprite:"wall",description:"A possible way to open a passage through stone."},
+  {name:"Wallbreaker",sprite:"wall",description:"Break an authored stone seal on the pilot floor. The opening persists in the living dungeon."},
   {name:"Treasure",sprite:"chest",description:"A possible way to tempt adventurers toward a location."},
   {name:"Disarm",sprite:"trap",description:"A possible way to neutralize a hazard."},
   {name:"Summon",sprite:"summon",description:"A possible way to introduce a new threat."},
@@ -74,7 +75,32 @@ export function setupLiveDungeonHud(
   const roster=node("aside","galvik-panel galvik-roster");
   const rosterTitle=node("h3","","Heroes on floor");
   const rosterFilterLabel=node("small","live-roster-filter-label","All adventurers");
-  const rosterSlot=node("div","live-roster-slot");roster.append(rosterTitle,rosterFilterLabel,rosterSlot);
+  const rosterSlot=node("div","live-roster-slot");
+  const monsterSection=node("details","live-monster-section");monsterSection.open=true;
+  const monsterTitle=node("summary","","Monsters on floor"),monsterList=node("div","live-monster-list");
+  monsterSection.append(monsterTitle,monsterList);roster.append(rosterTitle,rosterFilterLabel,rosterSlot,monsterSection);
+  let monsterSignature="";
+  function syncMonsters(){
+    const cards=viewer.liveMonsterCards,selected=viewer.liveMonsterSelection;
+    const signature=JSON.stringify([cards,selected]);if(signature===monsterSignature)return;monsterSignature=signature;
+    monsterTitle.textContent="Monsters on floor ("+cards.length+")";
+    const old=new Map([...monsterList.querySelectorAll<HTMLButtonElement>("button[data-monster-key]")].map(b=>[b.dataset.monsterKey,b]));
+    const wanted:HTMLElement[]=[];
+    for(const card of cards){
+      let row=old.get(card.key);
+      if(!row){row=node("button","live-monster-row");row.type="button";row.dataset.monsterKey=card.key;
+        row.addEventListener("click",()=>viewer.focusLiveMapMonster(card.key));}
+      const content=JSON.stringify(card);if(row.dataset.identity!==content){
+        row.dataset.identity=content;const info=node("span","live-monster-row-info");
+        const health=node("progress","live-monster-row-hp");health.max=card.maxHealth;health.value=card.health;
+        info.append(node("strong","",card.name),node("small","","Lv "+card.level+" · "+card.activity),health,node("small","",Math.ceil(card.health)+" HP · "+card.kills+" kills"));
+        row.replaceChildren(renderMonsterPortrait(card),info);}
+      row.setAttribute("aria-pressed",String(selected===card.key));wanted.push(row);
+    }
+    if(!wanted.length)wanted.push(node("small","live-monster-empty","No living monsters observed."));
+    for(const child of [...monsterList.children])if(!wanted.includes(child as HTMLElement))child.remove();
+    wanted.forEach((child,i)=>{if(monsterList.children[i]!==child)monsterList.insertBefore(child,monsterList.children[i]??null);});
+  }
   const strip=movable(root.querySelector<HTMLElement>("#dungeon-hero-strip")!);
   const minimap=movable(root.querySelector<HTMLElement>(".dungeon-minimap-panel")!);
   const heroDetail=movable(root.querySelector<HTMLElement>("#dungeon-hero-detail")!);
@@ -164,6 +190,7 @@ export function setupLiveDungeonHud(
   powerTab.addEventListener("click",()=>{contextChoice="power";syncContext();});
   function syncContext(){
     const active=session.isActive,hasHero=!heroDetail.el.hidden;
+    heroTab.textContent=viewer.liveMonsterSelection?"Monster":"Hero";
     if(lastSelectionRevision!==viewer.liveHeroSelectionRevision){
       lastSelectionRevision=viewer.liveHeroSelectionRevision;
       contextChoice=hasHero?"hero":"power";
@@ -244,6 +271,7 @@ export function setupLiveDungeonHud(
     interventionBar.hidden=!active;
     if(live){syncContext();syncWalls();const max=galvikManaCapacity(store.state);const text=max+" / "+max;const value=manaLabel.querySelector("small")!;if(value.textContent!==text)value.textContent=text;manaTrack.setAttribute("aria-valuemax",String(max));manaTrack.setAttribute("aria-valuenow",String(max));}
     if(!live||floor===null)return;
+    syncMonsters();
     const frame=viewer.liveMapFrame;
     if(frame&&(lastRosterFloor!==floor||lastRosterCount!==frame.heroes.length)){
       lastRosterFloor=floor;lastRosterCount=frame.heroes.length;

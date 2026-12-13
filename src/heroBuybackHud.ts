@@ -24,12 +24,12 @@ export function setupHeroBuybackHud(store:GameStore):void{
   const render=(force=false)=>{
     const s=store.state,r=s.shopEconomy.materialStorage;
     if(force||previousEvents!==s.events){
-      previousEvents=s.events;trigger.dataset.receipts=String(s.events.filter(e=>(e.type==="hero-buyback"||e.type==="discovery-buyback")).length);
+      previousEvents=s.events;trigger.dataset.receipts=String(s.events.filter(e=>(e.type==="hero-buyback"||e.type==="discovery-buyback"||e.type==="relic-buyback")).length);
     }
     if(!modal.open)return;
-    budget.textContent=(s.buybackChestOpen?"Open":"Closed")+" · Galvik: "+s.shopEconomy.balance+"g · Workshop reserve: Iron Ore "+r["iron-ore"]+" · Coal "+r.coal+" · Ghoul Leather "+r["ghoul-leather"]+" · Surveyor\u0027s Plan: "+(s.surveyorPlan?.status==="purchased"?"Owned":"Not recovered");
+    budget.textContent=(s.buybackChestOpen?"Open":"Closed")+" · Galvik: "+s.shopEconomy.balance+"g · Workshop reserve: Iron Ore "+r["iron-ore"]+" · Coal "+r.coal+" · Ghoul Leather "+r["ghoul-leather"]+" · Surveyor\u0027s Plan: "+(s.surveyorPlan?.status==="purchased"?"Owned":"Not recovered")+" · Forgotten Crystal: "+((s.uniqueRelics??[]).some(r=>r.id==="forgotten-crystal"&&r.status==="purchased")?"Owned":"Not recovered");
     receipts.replaceChildren();
-    for(const e of s.events.filter(e=>(e.type==="hero-buyback"||e.type==="discovery-buyback")).slice(-30).reverse()){
+    for(const e of s.events.filter(e=>(e.type==="hero-buyback"||e.type==="discovery-buyback"||e.type==="relic-buyback")).slice(-30).reverse()){
       const row=document.createElement("article");row.className="buyback-receipt";
       const chips=document.createElement("div");chips.className="buyback-token-row";
       chips.append(...buybackRewardTokens([e]).map(tokenChip));
