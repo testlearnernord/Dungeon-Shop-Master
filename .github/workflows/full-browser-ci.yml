@@ -1,23 +1,7 @@
 name: Full browser regression
 
 on:
-  # Fast PR gate; the complete roster is a bounded manual/scheduled matrix.
-  pull_request:
-    branches: [main]
-    paths:
-      - 'src/game/hqHeroAnatomical*.ts'
-      - 'src/game/hqHeroAppearanceLab.ts'
-      - 'public/assets/hq-head-pilot/**'
-      - 'tests/unit/hqHeroPresentation.test.ts'
-      - 'tools/asset_generation/probe_hq_pages_release.mjs'
-      - '.github/workflows/full-browser-ci.yml'
-      - 'tests/unit/hqHero*.test.ts'
-      - 'src/game/hqHero*.ts'
-      - 'tools/asset_generation/build_hq_anatomical_release.mjs'
-      - 'tools/asset_generation/hq_anatomical_release_assets.mjs'
-      - 'vite.config.ts'
-  schedule:
-    - cron: '23 2 * * 1-5'
+  # Expensive diagnostics are opt-in only. No PR, push or cron trigger.
   workflow_dispatch:
     inputs:
       suite:
@@ -32,6 +16,10 @@ on:
           - hq-hero-motion
           - hq-hero-curation
           - hq-hero-library
+          - hq-fast
+          - hq-unit
+          - hq-rc-surfaces
+          - core-browser
           - hq-hero-evidence
           - hq-headwear
           - hq-release-candidate
@@ -48,8 +36,8 @@ permissions:
 
 jobs:
   targeted:
-    if: github.event_name == 'pull_request'
-    name: Regression (hq-hero-library, automatic)
+    if: inputs.suite == 'hq-fast' || inputs.suite == 'hq-release-candidate'
+    name: HQ targeted Pages and two-rig smoke
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -95,7 +83,7 @@ jobs:
           retention-days: 7
 
   headwear:
-    if: github.event_name == 'pull_request' || inputs.suite == 'hq-headwear'
+    if: inputs.suite == 'hq-headwear'
     name: HQ headwear evidence shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -105,39 +93,21 @@ jobs:
         shard: [0, 1]
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
-      - name: Determine headwear scope
-        id: scope
-        shell: bash
-        env:
-          MANUAL: ${{ github.event_name == 'workflow_dispatch' && inputs.suite == 'hq-headwear' }}
-        run: |
-          if [ "$MANUAL" = "true" ] || git diff --name-only HEAD^1 HEAD | grep -Eq '^src/game/hqHeroAnatomical(Headwear|Groom|HairOcclusion)[.]ts$'; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - if: steps.scope.outputs.run == 'true'
-        run: npm ci
-      - if: steps.scope.outputs.run == 'true'
-        run: npx playwright install chromium
-      - if: steps.scope.outputs.run == 'true'
-        run: npm run build
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: npm run build
         env:
           HQ_ANATOMY_BAKE: "off"
-      - if: steps.scope.outputs.run == 'true'
-        name: All covered portraits, four angles
+      - name: All covered portraits, four angles
         timeout-minutes: 12
         env:
           TMPDIR: ${{ runner.temp }}
         run: node tools/asset_generation/probe_hq_pages_release.mjs --scope=headwear --shard=${{ matrix.shard }} --evidence=compact
-      - if: always() && steps.scope.outputs.run == 'true'
+      - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: hq-headwear-${{ matrix.shard }}-${{ github.run_id }}
@@ -150,8 +120,7 @@ jobs:
 
 
   roster:
-    # One intentional RC branch or explicit dispatch; ordinary PRs stay lean.
-    if: (github.event_name == 'pull_request' && github.head_ref == 'hq-release-candidate') || (github.event_name != 'pull_request' && ((inputs.suite || 'hq-hero-library') == 'hq-hero-library' || inputs.suite == 'hq-hero-evidence' || inputs.suite == 'hq-release-candidate' || inputs.suite == 'full'))
+    if: inputs.suite == 'hq-hero-library' || inputs.suite == 'hq-hero-evidence' || inputs.suite == 'hq-release-candidate' || inputs.suite == 'full'
     name: HQ roster shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -190,7 +159,7 @@ jobs:
           retention-days: 7
 
   rc-surfaces:
-    if: (github.event_name == 'pull_request' && github.head_ref == 'hq-release-candidate') || (github.event_name == 'workflow_dispatch' && inputs.suite == 'hq-release-candidate')
+    if: inputs.suite == 'hq-release-candidate' || inputs.suite == 'hq-rc-surfaces'
     name: HQ RC live surfaces and lifecycle
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -220,9 +189,9 @@ jobs:
           retention-days: 7
 
   browser:
-    if: github.event_name != 'pull_request' && inputs.suite != 'hq-hero-evidence' && inputs.suite != 'hq-headwear' && inputs.suite != 'hq-release-candidate'
+    if: inputs.suite != 'hq-hero-evidence' && inputs.suite != 'hq-headwear' && inputs.suite != 'hq-release-candidate' && inputs.suite != 'hq-fast' && inputs.suite != 'hq-rc-surfaces'
     timeout-minutes: 60
-    name: Regression (${{ (inputs.suite || 'hq-hero-library') }}, ${{ github.event_name == 'pull_request' && 'automatic' || 'manual' }})
+    name: Regression (${{ inputs.suite }}, manual)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -244,7 +213,7 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }}
         run: node tools/asset_generation/probe_hq_hero_babylon.mjs
-      - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-library'
+      - if: inputs.suite == 'hq-unit' || inputs.suite == 'hq-hero-library'
         run: node --experimental-strip-types --test tests/unit/hqHeroLibrary.test.ts tests/unit/hqHeroPresentation.test.ts tests/unit/hqHeroSockets.test.ts tests/unit/hqHeroPreviewLibrary.test.ts tests/unit/hqHeroWearableWeapons.test.ts tests/unit/hqHeroShopCue.test.ts tests/unit/hqHeroGarmentGeometry.test.ts tests/unit/hqHeroCombatCue.test.ts tests/unit/liveSpectator.test.ts
       - if: (inputs.suite || 'hq-hero-library') == 'hq-hero-library'
         run: npx playwright install --with-deps chromium
@@ -318,8 +287,10 @@ jobs:
       # Advisory static reachability audit only during an explicit full regression.
       - if: (inputs.suite || 'hq-hero-library') == 'full'
         run: npm run audit:modules -- --json
-      - if: (inputs.suite || 'hq-hero-library') == 'browser' || (inputs.suite || 'hq-hero-library') == 'full' || (inputs.suite || 'hq-hero-library') == 'soundtrack'
+      - if: inputs.suite == 'browser' || inputs.suite == 'full' || inputs.suite == 'soundtrack' || inputs.suite == 'core-browser'
         run: npx playwright install chromium
+      - if: inputs.suite == 'core-browser'
+        run: xvfb-run -a npm run test:smoke
       - if: (inputs.suite || 'hq-hero-library') == 'soundtrack'
         run: xvfb-run -a npx playwright test tests/soundtrack.spec.ts --grep "table approach and departure"
       - if: (inputs.suite || 'hq-hero-library') == 'browser' || (inputs.suite || 'hq-hero-library') == 'full'

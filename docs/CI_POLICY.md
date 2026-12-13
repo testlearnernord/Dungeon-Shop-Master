@@ -1,3 +1,23 @@
+# CI policy — owner-directed minimal automatic gate (2026-12-13)
+
+Supersedes earlier automatic HQ and scheduled regression policies. The owner wants extreme CI reduction and no automatic expensive repeat testing. #563 passed both exact-head workflows (49156586419 / 49156586399), 34 unique active human identities and both real LIVE surface cases before merge 82ddff6. This is the preserved RC baseline, not complete art/performance acceptance.
+
+## Every ordinary PR: exactly two small jobs
+- **Build and unit tests** (existing check name retained): npm ci, TypeScript `npm run typecheck` (tsc -b), six deterministic unit files: world clock, combat encounter, physical checkout authority, shop traffic, save cadence, dungeon threat decisions. No Vite bundle, generated asset rebuild, anatomy bake, dist verification or Tettel motion/arm-only tests in this job. The latter two remain in the manual unit suite.
+- **Browser core smoke** (existing check name retained): one existing actual title/menu New Game/Load Game/save smoke case only, including its existing Tettel check; not the checkout and live clock cases. Ten-minute job cap. No blanket retries.
+- No automatic HQ-specific, roster, headwear, RC, scheduled or long-run workflow. Cancel superseded PR runs. No placeholder successes for omitted tests.
+- Main's existing Pages deploy retains the real production build, required 34 baked anatomy assets, exact dist verification and publish. Thus a lean PR pass no longer proves a production bundle; deployment can fail, and must be checked. For changes to Vite/config/assets/build scripts run a real build manually before merging.
+
+## Explicit diagnostics only
+Actions > Full browser regression, choose smallest applicable scope: `core-browser` original three tagged cases; `hq-unit` nine HQ unit contracts; `hq-fast` exact ordinary baked Pages/two-rig smoke; `hq-rc-surfaces` real LIVE fixture only; `hq-headwear` covered portraits; `hq-release-candidate` targeted baked gate + six roster shards + LIVE lifecycle; `hq-hero-library` library and roster; `hq-hero-evidence` complete captures; existing dungeon, soundtrack, unit, browser, full and motion/curation scopes remain manual. No branch-name escalation or cron. All nine specialized audits were already manual; retain them and test sources, they consume no automatic runner time.
+- Select affected tests explicitly for critical changes and known failures; do not run all 34 for a UI change. Complete release-specific evidence still required before default HQ anatomy activation; no weakening assertions or treating skipped tests as passed. Green lean gate is not art, full gameplay, real-device or deployment certification.
+- Owner requested less CI, not deletion of unique diagnostic source coverage. Preserve actual tests for investigation and future release milestones. Permanently delete only genuinely obsolete/duplicate tests after demonstrating their redundancy.
+- Equipment cosmetics and Hero Memory & Relationships (#566) frozen indefinitely; no automatic resumption.
+
+## Historical policy (retained for evidence only)
+
+<details><summary>Prior policy and evidence; superseded by the rules above</summary>
+
 # CI Policy (V.006, bounded PR gates and sharded HQ regression)
 
 The default PR gate is a small defect screen, not an exhaustive regression or a performance benchmark. The owner explicitly requested a substantially smaller gate after repeated unrelated browser timeouts. Never report a lean pass as a complete gameplay certification.
@@ -71,3 +91,6 @@ The dedicated functional bedtime browser check uses an explicit paused late-day 
 
 
 2026-12-13 RC scope: one explicitly named `hq-release-candidate` branch or manual `hq-release-candidate` suite runs the existing complete six-shard HQ roster matrix and a dedicated actual saved LIVE floor/arena lifecycle job. Ordinary PRs retain the existing small gate. The RC dev-only E2E flag enables actual HQ and worker fallback; the ordinary Pages probe independently requires baked anatomy. Do not treat skipped jobs or virtualized frame samples as final art or real-device performance certification. See HQ_HERO_RELEASE_CANDIDATE.md.
+
+
+</details>
