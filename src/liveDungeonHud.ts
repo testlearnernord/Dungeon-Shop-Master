@@ -79,9 +79,10 @@ export function setupLiveDungeonHud(
   const monsterSection=node("details","live-monster-section");monsterSection.open=true;
   const monsterTitle=node("summary","","Monsters on floor"),monsterList=node("div","live-monster-list");
   monsterSection.append(monsterTitle,monsterList);roster.append(rosterTitle,rosterFilterLabel,rosterSlot,monsterSection);
-  let monsterSignature="";
+  let monsterSignature="";let lastMonsterCards:typeof viewer.liveMonsterCards|null=null,lastMonsterSelection:string|null=null;
   function syncMonsters(){
     const cards=viewer.liveMonsterCards,selected=viewer.liveMonsterSelection;
+    if(cards===lastMonsterCards&&selected===lastMonsterSelection)return;lastMonsterCards=cards;lastMonsterSelection=selected;
     const signature=JSON.stringify([cards,selected]);if(signature===monsterSignature)return;monsterSignature=signature;
     monsterTitle.textContent="Monsters on floor ("+cards.length+")";
     const old=new Map([...monsterList.querySelectorAll<HTMLButtonElement>("button[data-monster-key]")].map(b=>[b.dataset.monsterKey,b]));

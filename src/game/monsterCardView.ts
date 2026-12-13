@@ -15,7 +15,8 @@ export function projectMonsterCards(layout:DungeonLayout,frame:LiveFloorSpectato
  const stats=(xp:number)=>({level:monsterLevel(xp),xp,progress:monsterXpProgress(xp),kills:monsterKillCount(xp),
    gear:monsterLevel(xp)>=5?"T2 gear possible":monsterLevel(xp)>=3?"T1 gear possible":"Base salvage",
    bonusItems:Math.min(3,monsterLevel(xp)-1)});
- for(const [siteIndex,m] of (frame.monsters??[]).entries()){
+ for(const m of frame.monsters??[]){
+   const siteIndex=layout.features.filter(f=>f.kind==="monster").findIndex(f=>f.id===m.id);
    const source={x:m.homeX,z:m.homeZ};
    const fight=frame.fights.find(f=>f.featureId===m.id);
    const count=m.packHp?.length??observedGhoulPackSize(layout,source,m.siteCycle);

@@ -96,3 +96,53 @@ test("Monster progression is individual, real killer-attributed and reward-scale
   assert(loot.some(id=>id.startsWith("forged-")||id==="ghoul-leather-vest"));
   assert.deepEqual(loot,rollProgressionBonusLoot(seed,site.id,0,[400]));
 });
+
+import {createGameState} from "../../src/game/gameState.ts";
+import {GameStore} from "../../src/game/gameStore.ts";
+import {serializeSave,parseSave} from "../../src/game/campaignSave.ts";
+import {claimUniqueRelics,galvikManaCapacity} from "../../src/game/uniqueRelics.ts";
+import {buybackAtChest} from "../../src/game/dungeonBuyback.ts";
+import {buybackDock} from "../../src/game/buybackChestPlacement.ts";
+import {advanceSpatialDungeonPartyStep} from "../../src/game/spatialDungeonExploration.ts";
+import {projectMonsterCards} from "../../src/game/monsterCardView.ts";
+test("Wallbreaker commits a persistent opening once and never advances the clock",()=>{
+  const store=new GameStore(createGameState(seed));store.enableLiveDungeon();
+  const clock=store.state.worldClock;
+  assert.equal(store.castWallbreaker(1,"relic-seal"),"Secret chamber revealed.");
+  assert.equal(store.state.worldClock,clock);
+  const once=store.state;
+  store.castWallbreaker(1,"relic-seal");assert.equal(store.state,once);
+  const loaded=parseSave(serializeSave(store.state));
+  assert.deepEqual(loaded.dungeonWorlds.find(w=>w.floor===1)?.world.openedWalls,["relic-seal"]);
+});
+test("Actual tile contact claims crystal once; only physical paid buyback increases capacity",()=>{
+  const state=createGameState(seed);
+  const hero={...state.adventurers[0],floor:1 as const,status:"exploring" as const};
+  const opened=generateExpeditionLayout(seed,1,["relic-seal"]);
+  const relic=opened.features.find(f=>f.subtype==="unique-relic")!,from=dungeonNeighbors(opened,relic)[0];
+  const world={...emptySpatialDungeonWorld(),openedWalls:["relic-seal" as const],
+    heroes:[{heroId:hero.id,x:from.x,z:from.z,visited:[from.z*opened.width+from.x]}]};
+  const result=advanceSpatialDungeonPartyStep([hero],world,seed,1,new Set([hero.id]),{tacticalStep:relic,deferCombat:true,deferReturn:true});
+  const owned=claimUniqueRelics([],result,1);
+  assert.equal(owned.length,1);assert.equal(owned[0].heroId,hero.id);
+  assert.equal(result.ticks[0].gainedGold,0);assert.equal(claimUniqueRelics(owned,result,1),owned);
+  const returned={...state,uniqueRelics:owned};
+  assert.equal(galvikManaCapacity(returned),100);
+  const bought=buybackAtChest(returned,hero.id,buybackDock(returned.shopLayout));
+  assert.equal(bought.uniqueRelics?.[0].status,"purchased");
+  assert.equal(galvikManaCapacity(bought),125);
+  assert.equal(bought.shopEconomy.balance,returned.shopEconomy.balance-12);
+  assert.equal(buybackAtChest(bought,hero.id,buybackDock(returned.shopLayout)),bought);
+});
+test("Three individual monster dossiers read committed XP and HP, respawn has fresh identity",()=>{
+  const world=advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),layout,1,0,[]);
+  const m=world.monsters![0],profile=ghoulSiteCombatProfile(layout,{x:m.homeX,z:m.homeZ},m.siteCycle,1,"current",layout.seed,200);
+  const leveled={...m,packXp:[200],packHp:[profile.hp-1]};
+  const frame={day:1,worldTick:0,floor:1 as const,heroes:[],fights:[],resolved:[],monsters:[leveled,...world.monsters!.slice(1)]};
+  const cards=projectMonsterCards(layout,frame);
+  assert.equal(cards.length,3);assert.equal(cards[0].level,3);assert.equal(cards[0].kills,2);
+  assert.equal(cards[0].health,profile.hp-1);assert.equal(cards[0].maxHealth,profile.maxHp);
+  assert.equal(cards[0].ability,"Heavy strike");assert.equal(cards[1].xp,0);
+  const fresh=projectMonsterCards(layout,{...frame,monsters:[{...m,siteCycle:m.siteCycle+1}]})[0];
+  assert.notEqual(fresh.key,cards[0].key);assert.equal(fresh.level,1);
+});
