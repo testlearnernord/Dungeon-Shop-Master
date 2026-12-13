@@ -38,7 +38,7 @@ export class HqHeadSteering{
   constructor(private readonly actor:HqHeroActor,private readonly index:number,private readonly eyeCenter:Vector3){
     this.node=actor.skeleton.bones.find(b=>b.getIndex()===index)?.getTransformNode()??null;
   }
-  get report(){return this.current;}
+  get report(){return this.applied&&!this.matches()?rest:this.current;}
   private matches(){
     const q=this.node?.rotationQuaternion;
     return !!(q&&this.applied&&Math.abs(Quaternion.Dot(q,this.applied))>1-1e-8);

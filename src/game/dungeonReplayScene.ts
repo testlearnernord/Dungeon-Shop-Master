@@ -893,7 +893,7 @@ export class DungeonReplayScene {
       const contact=!monster&&!walking?frame.heroes.filter(h=>h.id!==hero.id&&!h.inCombat&&
         (!perspective||h.id===perspective.heroId||seen.has(h.id))&&hasDungeonLineOfSight(this.layout,hero,h,2))
         .map(h=>({h,root:this.floorModels.get(h.id)?.root}))
-        .filter(c=>c.root?.isEnabled()&&Math.hypot(c.root.position.x-model.root.position.x,c.root.position.z-model.root.position.z)>.35)
+        .filter(c=>!!c.root&&c.root.isEnabled()&&Math.hypot(c.root.position.x-model.root.position.x,c.root.position.z-model.root.position.z)>.35)
         .sort((a,b)=>Math.hypot(a.h.x-hero.x,a.h.z-hero.z)-Math.hypot(b.h.x-hero.x,b.h.z-hero.z)||a.h.id.localeCompare(b.h.id))[0]:undefined;
       const point=monster?toWorld(this.layout,monster):contact?.root?.position;
       const attention=point?[point.x,1.3,point.z] as const:undefined;

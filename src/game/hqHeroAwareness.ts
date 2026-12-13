@@ -49,7 +49,7 @@ const cache=new WeakMap<readonly WorldEvent[],{tick:number;rows:EventIndex}>();
  * Never scan the complete campaign history or grant remote party knowledge. */
 export function hqDungeonAwarenessIndex(state:Pick<GameState,"events"|"worldClock">):EventIndex{
   const {events}=state,tick=state.worldClock.tick;
-  const previous=cache.get(events);if(previous&&previous.tick===tick)return previous.rows;
+  const previous=cache.get(events);if(previous&&previous.tick<=tick)return previous.rows; // immutable committed events; aging happens in projection
   const rows:EventIndex=new Map(),seen=new Set<GroupCombatReplay>();
   const append=(f:HqEmotionFact|null)=>{if(!f)return;const list=rows.get(f.heroId);if(list)list.push(f);else rows.set(f.heroId,[f]);};
   const settled=(tape:GroupCombatReplay,event:WorldEvent,at:number)=>{
