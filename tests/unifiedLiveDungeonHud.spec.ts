@@ -1,0 +1,34 @@
+import {expect,test} from "@playwright/test";
+
+test("LIVE Dungeon shares its roster, map and context across Observation and Galvik",async({page})=>{
+  await page.goto("./");
+  await expect(page.locator("#day")).toHaveText("Day 1");
+  await page.locator("#open-dungeon").click();
+  const hud=page.locator("#dungeon-hud"),toggle=hud.locator(".live-dungeon-mode-toggle");
+  await expect(hud).toHaveClass(/live-dungeon-unified/);
+  await expect(hud.locator(".galvik-heading small")).toHaveText("Observation");
+  await expect(hud.locator(".galvik-mana-value")).toHaveText("100 / 100");
+  await expect(hud.locator(".galvik-roster #dungeon-hero-strip")).toBeVisible();
+  await expect(hud.locator(".galvik-right-rail #dungeon-minimap")).toBeVisible();
+  const map=await hud.locator("#dungeon-minimap").elementHandle();
+  const roster=await hud.locator("#dungeon-hero-strip").elementHandle();
+  await toggle.click();
+  await expect(hud).toHaveClass(/galvik-intervention/);
+  await expect(hud.locator(".live-dungeon-status strong")).toHaveText("Time frozen");
+  await expect(hud.locator(".live-intervention-actions")).toBeVisible();
+  await expect(hud.locator(".live-observation-actions")).toBeHidden();
+  expect(await map!.evaluate(n=>n===document.querySelector("#dungeon-minimap"))).toBe(true);
+  expect(await roster!.evaluate(n=>n===document.querySelector("#dungeon-hero-strip"))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(hud).not.toHaveClass(/galvik-intervention/);
+  await expect(hud.locator(".live-observation-actions")).toBeVisible();
+  await expect(hud.locator(".live-dungeon-status strong")).toHaveText("Time flowing");
+  await hud.locator(".live-observation-actions").getByRole("button",{name:"Archive Expeditions"}).click();
+  await expect(hud).not.toHaveClass(/live-dungeon-unified/);
+  await expect(hud.locator("#dungeon-archive-controls")).toBeVisible();
+  await hud.locator("#dungeon-back-live").click();
+  await expect(hud).toHaveClass(/live-dungeon-unified/);
+  await expect(hud.locator("#dungeon-hero-strip")).toBeVisible();
+  await hud.locator("#close-dungeon").click();
+  await expect(hud).toBeHidden();
+});

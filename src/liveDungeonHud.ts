@@ -1,0 +1,224 @@
+import "./galvikInterventionHud.css";
+import type {DungeonViewer} from "./game/dungeonViewer.ts";
+import type {GameStore} from "./game/gameStore.ts";
+import type {WorldClockPacer} from "./game/worldClockPacer.ts";
+import {GalvikInterventionSession} from "./game/galvikInterventionSession.ts";
+import {renderHeroPortrait} from "./heroCard.ts";
+import {galvikSprite,type GalvikSprite} from "./galvikPowerSprites.ts";
+
+type LiveDungeonMode="observation"|"intervention";
+type RosterFilter="all"|"party"|"combat";
+const MANA_MAX=100; // approved non-consuming prototype
+const planned:readonly {name:string;sprite:GalvikSprite;description:string}[]=[
+  {name:"Wallbreaker",sprite:"wall",description:"A possible way to open a passage through stone."},
+  {name:"Treasure",sprite:"chest",description:"A possible way to tempt adventurers toward a location."},
+  {name:"Disarm",sprite:"trap",description:"A possible way to neutralize a hazard."},
+  {name:"Summon",sprite:"summon",description:"A possible way to introduce a new threat."},
+  {name:"Decoy",sprite:"decoy",description:"A possible way to distract or redirect adventurers."},
+  {name:"Sanctuary",sprite:"sanctuary",description:"A possible way to offer shelter or recovery."},
+];
+function node<K extends keyof HTMLElementTagNameMap>(tag:K,cls:string,label?:string):HTMLElementTagNameMap[K]{
+  const el=document.createElement(tag);el.className=cls;
+  if(label!==undefined)el.textContent=label;
+  return el;
+}
+function action(name:string,sprite:GalvikSprite,caption:string,run:()=>void):HTMLButtonElement{
+  const button=node("button","galvik-power");button.type="button";
+  button.append(galvikSprite(sprite),node("strong","",name),node("small","",caption));
+  button.addEventListener("click",run);return button;
+}
+/** Reuse the viewer's actual controls, never clone them. Restore their original
+ * parents when opening the historical archive or the separate combat arena. */
+function movable(el:HTMLElement){
+  const parent=el.parentNode!,anchor=document.createComment("LIVE HUD original slot");
+  parent.insertBefore(anchor,el);
+  return {el,move(to:HTMLElement){if(el.parentNode!==to)to.append(el);},
+    restore(){if(el.parentNode!==parent)parent.insertBefore(el,anchor.nextSibling);}};
+}
+
+/** One LIVE Dungeon Viewer shell with two presentation modules.
+ * The viewer owns camera, projection, hero selection and combat; the session
+ * owns only its independent world-clock pause. Mode switches never recreate
+ * the shell or move the camera. */
+export function setupLiveDungeonHud(
+  viewer:DungeonViewer,store:GameStore,clock:WorldClockPacer,canEnter:()=>boolean,
+  onModeChanged:(active:boolean)=>void=()=>{},
+){
+  const session=new GalvikInterventionSession(clock);
+  const root=document.querySelector<HTMLElement>("#dungeon-hud")!;
+  const toolbar=root.querySelector<HTMLElement>(".dungeon-toolbar")!;
+  const actions=root.querySelector<HTMLElement>(".dungeon-actions")!;
+  const title=node("div","galvik-title");
+  const emblem=galvikSprite("eye");
+  const heading=node("div","galvik-heading");
+  const headline=node("strong","","The Living Dungeon"),subtitle=node("small","","Observation");
+  heading.append(headline,subtitle);title.append(emblem,heading);
+  const status=node("div","galvik-frozen live-dungeon-status");
+  const statusArt=node("span","live-dungeon-status-art");statusArt.append(galvikSprite("eye"));
+  const statusText=node("strong","","Time flowing");status.append(statusArt,statusText);
+  const mana=node("div","galvik-mana");const manaCopy=node("div","galvik-mana-copy");
+  const manaLabel=node("div","galvik-mana-label");manaLabel.append(node("strong","","Mana"),node("small","galvik-mana-value",MANA_MAX+" / "+MANA_MAX));
+  const manaTrack=node("div","galvik-mana-track");manaTrack.setAttribute("role","progressbar");
+  manaTrack.setAttribute("aria-label","Mana");manaTrack.setAttribute("aria-valuemin","0");manaTrack.setAttribute("aria-valuemax",String(MANA_MAX));manaTrack.setAttribute("aria-valuenow",String(MANA_MAX));
+  manaTrack.title="Prototype: mana is not consumed yet";
+  const fill=node("div","galvik-mana-fill");fill.style.width="100%";manaTrack.append(fill);manaCopy.append(manaLabel,manaTrack);mana.append(galvikSprite("crystal"),manaCopy);
+  const veil=node("div","galvik-veil");veil.setAttribute("aria-hidden","true");veil.append(node("div","galvik-veil-ring"),node("div","galvik-veil-pulse"));root.prepend(veil);
+  const toggle=node("button","galvik-enter live-dungeon-mode-toggle");toggle.type="button";
+  const toggleArt=galvikSprite("eye"),toggleText=node("span","","The Power of Galvik");
+  toggle.append(toggleArt,toggleText);toggle.setAttribute("aria-pressed","false");
+  toolbar.firstElementChild!.prepend(title);actions.prepend(mana,status,toggle);
+
+  // The actual existing hero strip becomes the roster in BOTH modules.
+  const roster=node("aside","galvik-panel galvik-roster");
+  const rosterTitle=node("h3","","Heroes on floor");
+  const rosterFilterLabel=node("small","live-roster-filter-label","All adventurers");
+  const rosterSlot=node("div","live-roster-slot");roster.append(rosterTitle,rosterFilterLabel,rosterSlot);
+  const strip=movable(root.querySelector<HTMLElement>("#dungeon-hero-strip")!);
+  const minimap=movable(root.querySelector<HTMLElement>(".dungeon-minimap-panel")!);
+  const heroDetail=movable(root.querySelector<HTMLElement>("#dungeon-hero-detail")!);
+  const counts=movable(root.querySelector<HTMLElement>("#dungeon-map-status")!);
+  const archive=movable(root.querySelector<HTMLElement>("#dungeon-open-archive")!);
+  const controls=movable(root.querySelector<HTMLElement>(".dungeon-bottom .spectator-help")!);
+  const watch=root.querySelector<HTMLButtonElement>("#dungeon-watch-live-combat")!;
+  const whole=root.querySelector<HTMLButtonElement>("#dungeon-whole-floor")!;
+  const reset=root.querySelector<HTMLButtonElement>("#dungeon-reset-camera")!;
+
+  const encounters=node("aside","galvik-panel galvik-encounters");
+  const encounterTitle=node("h3","","Active encounters");
+  const fights=node("div","galvik-list");encounters.append(encounterTitle,fights);
+  const rail=node("div","galvik-right-rail");
+  const context=node("aside","galvik-panel galvik-detail live-dungeon-context");
+  const observationContext=node("div","live-observation-context");
+  const floorInfo=node("div","live-floor-info");floorInfo.append(node("h3","","Floor intelligence"));
+  const focus=node("p","live-floor-focus","");floorInfo.append(focus);
+  observationContext.append(floorInfo);
+  const interventionContext=node("div","live-intervention-context");
+  const detailTitle=node("h3","","Time freeze"),detailDescription=node("p","",""),detailStatus=node("small","galvik-detail-status","");
+  const detailArt=node("div","galvik-detail-art");detailArt.append(galvikSprite("freeze"));
+  interventionContext.append(detailArt,detailTitle,detailDescription,detailStatus);
+  context.append(observationContext,interventionContext);
+  rail.append(encounters,context);
+  const bar=node("section","galvik-panel galvik-powers");bar.setAttribute("aria-label","LIVE dungeon tools");
+  const observationBar=node("div","live-module-actions live-observation-actions");
+  const interventionBar=node("div","live-module-actions live-intervention-actions");
+  bar.append(observationBar,interventionBar);
+  const controlSlot=node("div","live-dungeon-help");controlSlot.hidden=true;
+  root.append(roster,rail,bar,controlSlot);
+
+  let filter:RosterFilter="all";
+  const filters=new Map<RosterFilter,HTMLButtonElement>();
+  function setFilter(next:RosterFilter){
+    filter=next;roster.dataset.filter=next;
+    rosterFilterLabel.textContent=next==="all"?"All adventurers":next==="party"?"Party members only":"Adventurers in combat";
+    for(const [key,button] of filters)button.setAttribute("aria-pressed",String(key===next));
+  }
+  const overview=action("Whole floor","map","Reset view",()=>{setFilter("all");whole.click();reset.click();});
+  const all=action("Heroes","heroes","All",()=>setFilter("all"));
+  const parties=action("Parties","party","Roster filter",()=>setFilter("party"));
+  const fighting=action("Combat","combat","Roster filter",()=>setFilter("combat"));
+  const history=action("Archive","archive","Expeditions",()=>archive.el.click());
+  const help=action("Controls","controls","Camera & keys",()=>{
+    controlSlot.hidden=!controlSlot.hidden;
+    if(!controlSlot.hidden)(controls.el as HTMLDetailsElement).open=true;
+    help.setAttribute("aria-expanded",String(!controlSlot.hidden));
+  });
+  filters.set("all",all);filters.set("party",parties);filters.set("combat",fighting);setFilter("all");
+  observationBar.append(overview,all,parties,fighting,history,help);
+  const watchAction=action("Watch fight","combat","3D arena",()=>watch.click());observationBar.append(watchAction);
+  const powerButtons:HTMLButtonElement[]=[];
+  function inspectPower(button:HTMLButtonElement,name:string,sprite:GalvikSprite,description:string,active:boolean){
+    for(const entry of powerButtons)entry.setAttribute("aria-pressed",String(entry===button));
+    detailArt.replaceChildren(galvikSprite(sprite));detailTitle.textContent=name;detailDescription.textContent=description;
+    detailStatus.textContent=active?"Active · shared world clock":"Concept only · not available";
+  }
+  const inspectFreeze=()=>inspectPower(freeze,"Time freeze","freeze","The living dungeon stands still. Observe and plan; time resumes when you leave this state.",true);
+  const freeze=action("Time freeze","freeze","Active",inspectFreeze);
+  powerButtons.push(freeze);interventionBar.append(freeze);
+  for(const power of planned){
+    const button=action(power.name,power.sprite,"Concept",()=>inspectPower(button,power.name,power.sprite,power.description,false));
+    button.title="Inspect concept — not castable";powerButtons.push(button);interventionBar.append(button);
+  }
+
+  let mounted=false,mode:LiveDungeonMode="observation",encounterSignature="";
+  let lastLiveDungeon:typeof store.state.liveDungeon|null=null;
+  let lastRosterFloor:number|null=null,lastRosterCount=-1;
+  function mount(live:boolean){
+    if(mounted===live)return;
+    mounted=live;
+    if(live){
+      strip.move(rosterSlot);minimap.move(rail);rail.prepend(minimap.el);
+      counts.move(floorInfo);heroDetail.move(observationContext);archive.move(observationBar);controls.move(controlSlot);
+    }else{
+      strip.restore();minimap.restore();counts.restore();heroDetail.restore();archive.restore();controls.restore();
+      controlSlot.hidden=true;help.setAttribute("aria-expanded","false");encounterSignature="";lastLiveDungeon=null;
+      lastRosterFloor=null;lastRosterCount=-1;setFilter("all");
+    }
+  }
+  function applyMode(next:LiveDungeonMode){
+    if(mode===next)return;
+    mode=next;
+    const active=mode==="intervention";
+    if(active)inspectFreeze();
+    controlSlot.hidden=true;help.setAttribute("aria-expanded","false");
+    headline.textContent=active?"The Power of Galvik":"The Living Dungeon";
+    subtitle.textContent=active?"Divine intervention":"Observation";
+    statusText.textContent=active?"Time frozen":"Time flowing";
+    statusArt.replaceChildren(galvikSprite(active?"freeze":"eye"));
+    toggleText.textContent=active?"Return to observation":"The Power of Galvik";
+    toggle.setAttribute("aria-pressed",String(active));onModeChanged(active);
+  }
+  function sync(){
+    const floor=viewer.liveMapFloor,live=floor!==null;
+    session.sync(live&&canEnter());
+    mount(live);applyMode(session.isActive?"intervention":"observation");
+    const active=session.isActive;
+    root.classList.toggle("live-dungeon-unified",live);
+    root.classList.toggle("galvik-intervention",active);
+    document.body.classList.toggle("live-dungeon-unified-active",live);
+    document.body.classList.toggle("galvik-power-active",active);
+    title.hidden=mana.hidden=status.hidden=toggle.hidden=roster.hidden=rail.hidden=bar.hidden=!live;
+    toggle.disabled=!active&&!canEnter();
+    observationBar.hidden=observationContext.hidden=active;
+    interventionBar.hidden=interventionContext.hidden=!active;
+    if(!live||floor===null)return;
+    const frame=viewer.liveMapFrame;
+    if(frame&&(lastRosterFloor!==floor||lastRosterCount!==frame.heroes.length)){
+      lastRosterFloor=floor;lastRosterCount=frame.heroes.length;
+      rosterTitle.textContent="Heroes on floor "+String(floor).padStart(2,"0")+" ("+frame.heroes.length+")";
+    }
+    const focusText=root.querySelector("#dungeon-focus")?.textContent??"";
+    if(focus.textContent!==focusText)focus.textContent=focusText;
+    watchAction.disabled=watch.hidden;
+    const state=store.state;
+    if(lastLiveDungeon===state.liveDungeon)return;
+    lastLiveDungeon=state.liveDungeon;
+    const entries=state.liveDungeon.combats.map(f=>({id:f.id,floor:f.encounter.floor,name:f.encounter.featureId,ids:f.heroIds}));
+    const boss=state.liveDungeon.partyBossCombat;
+    const list=[...entries,...(boss?[{id:boss.id,floor:10 as const,name:"Cave Troll",ids:boss.heroIds}]:[])];
+    const signature=JSON.stringify(list);
+    if(signature===encounterSignature)return;
+    encounterSignature=signature;encounterTitle.textContent="Active encounters ("+list.length+")";
+    const old=new Map([...fights.querySelectorAll<HTMLButtonElement>("button[data-fight-id]")].map(b=>[b.dataset.fightId,b]));
+    const wanted:HTMLElement[]=[];
+    for(const f of list){
+      const key=JSON.stringify(f);let row=old.get(f.id);
+      if(!row||row.dataset.identity!==key){
+        row=node("button","galvik-encounter");row.type="button";row.dataset.fightId=f.id;row.dataset.identity=key;
+        const hero=state.adventurers.find(h=>h.id===f.ids[0]);
+        if(hero)row.append(renderHeroPortrait(hero));else row.append(galvikSprite("summon"));
+        const info=node("span","galvik-encounter-info");
+        info.append(node("strong","","Floor "+String(f.floor).padStart(2,"0")+" · "+f.name.replace(/[-_]/g," ")),node("small","",f.ids.length+" adventurer"+(f.ids.length===1?"":"s")+" in combat"));
+        row.append(info);row.addEventListener("click",()=>viewer.focusLiveMapEncounter(f.floor as NonNullable<DungeonViewer["liveMapFloor"]>,f.id));
+      }
+      wanted.push(row);
+    }
+    if(!wanted.length)wanted.push(node("p","","No active encounters."));
+    for(const child of [...fights.children])if(!wanted.includes(child as HTMLElement))child.remove();
+    wanted.forEach((child,i)=>{if(fights.children[i]!==child)fights.insertBefore(child,fights.children[i]??null);});
+  }
+  toggle.addEventListener("click",()=>{
+    if(session.isActive)session.exit();else if(!session.enter(viewer.liveMapFloor!==null&&canEnter()))return;
+    sync();
+  });
+  sync();return {sync};
+}

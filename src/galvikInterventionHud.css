@@ -3,7 +3,7 @@
 #dungeon-hud .galvik-sprite{width:2em;height:2em;flex:none;filter:drop-shadow(0 0 5px #ad58ff70)}
 #dungeon-hud .galvik-enter,#dungeon-hud .galvik-leave{display:inline-flex;align-items:center;justify-content:center;gap:.45em;color:#ffe7b0;border:1px solid #d5aa62;background:linear-gradient(145deg,#432254,#1a1025);box-shadow:inset 0 0 9px #c46aff28}
 #dungeon-hud .galvik-enter .galvik-sprite{width:2em;height:2em}
-#dungeon-hud.galvik-intervention{--g-font:clamp(13px,.94vw,32px);--g-rail:clamp(205px,19vw,720px);--g-gap:clamp(8px,.65vw,24px);--g-gold:#d7ad64;--g-cream:#f6dfa3}
+#dungeon-hud.live-dungeon-unified{--g-font:clamp(13px,.94vw,32px);--g-rail:clamp(205px,19vw,720px);--g-gap:clamp(8px,.65vw,24px);--g-gold:#d7ad64;--g-cream:#f6dfa3}
 #dungeon-hud .galvik-veil{position:absolute;inset:0;pointer-events:none;z-index:1;opacity:0;overflow:hidden;transition:opacity .45s ease;background:radial-gradient(ellipse at center,transparent 37%,#260c46 84%,#10091c 100%)}
 #dungeon-hud.galvik-intervention .galvik-veil{opacity:.82}
 #dungeon-hud .galvik-veil-ring{position:absolute;inset:9% 12%;border-radius:48%;background:conic-gradient(from 25deg,transparent 4%,#9937f850 10%,transparent 19%,#8939e246 27%,transparent 36%,#b14bff55 47%,transparent 55%,#7d29da5c 69%,transparent 78%,#c15af54a 89%,transparent 97%);mask-image:radial-gradient(ellipse,transparent 42%,#000 60%,transparent 76%);filter:blur(19px)}
@@ -14,25 +14,25 @@
 @keyframes galvik-drift{to{transform:rotate(360deg)}}
 body.galvik-power-active #renderCanvas{filter:saturate(.67) contrast(1.06) brightness(.91)}
 #renderCanvas{transition:filter .42s ease}
-#dungeon-hud.galvik-intervention .dungeon-toolbar{top:var(--g-gap);left:var(--g-gap);right:var(--g-gap);padding:.55em .8em;gap:.6em;align-items:center;font-size:var(--g-font);border:1px solid var(--g-gold);border-radius:5px;background:linear-gradient(115deg,#100d18,#21102f 52%,#0e0a13);box-shadow:inset 0 0 0 3px #20152a,0 0 25px #9a3cf03b}
-#dungeon-hud.galvik-intervention .dungeon-toolbar>div:first-child>strong,
-#dungeon-hud.galvik-intervention #dungeon-mode-description,
-#dungeon-hud.galvik-intervention #dungeon-hero-strip,
-#dungeon-hud.galvik-intervention #dungeon-open-archive,
-#dungeon-hud.galvik-intervention #dungeon-fight-locator-label,
-#dungeon-hud.galvik-intervention #dungeon-seed,
-#dungeon-hud.galvik-intervention .dungeon-bottom,
-#dungeon-hud.galvik-intervention #close-dungeon{display:none!important}
+#dungeon-hud.live-dungeon-unified .dungeon-toolbar{top:var(--g-gap);left:var(--g-gap);right:var(--g-gap);padding:.55em .8em;gap:.6em;align-items:center;font-size:var(--g-font);border:1px solid var(--g-gold);border-radius:5px;background:linear-gradient(115deg,#100d18,#21102f 52%,#0e0a13);box-shadow:inset 0 0 0 3px #20152a,0 0 25px #9a3cf03b}
+#dungeon-hud.live-dungeon-unified .dungeon-toolbar>div:first-child>strong,
+#dungeon-hud.live-dungeon-unified #dungeon-mode-description,
+#dungeon-hud.live-dungeon-unified #dungeon-open-archive,
+#dungeon-hud.live-dungeon-unified #dungeon-fight-locator-label,
+#dungeon-hud.live-dungeon-unified #dungeon-seed,
+#dungeon-hud.live-dungeon-unified .dungeon-bottom,
+#dungeon-hud.live-dungeon-unified #dungeon-watch-live-combat,
+#dungeon-hud.live-dungeon-unified #dungeon-live-combat-summary{display:none!important}
 #dungeon-hud .galvik-title{display:inline-flex;align-items:center;gap:.65em;vertical-align:middle;line-height:1.1;margin-right:.8em;color:var(--g-cream)}
 #dungeon-hud .galvik-title .galvik-sprite{width:3.25em;height:3.25em}
 #dungeon-hud .galvik-heading{display:grid;gap:.25em}
 #dungeon-hud .galvik-heading strong{font:700 1.4em/1.1 Georgia,serif;text-transform:uppercase;letter-spacing:.07em;color:var(--g-cream)}
 #dungeon-hud .galvik-heading small{font:700 .72em Georgia,serif;text-transform:uppercase;letter-spacing:.2em;color:#d9b677}
-#dungeon-hud.galvik-intervention #dungeon-floor-controls{margin:.25em .25em 0;gap:.2em;vertical-align:middle}
-#dungeon-hud.galvik-intervention #dungeon-floor-controls button,#dungeon-hud.galvik-intervention #dungeon-whole-floor{min-width:1.8em;min-height:1.9em;font:700 .88em Georgia,serif;border:1px solid #8a6b45;background:linear-gradient(#302039,#130e1c);padding:.2em .35em;color:#f7dca8}
-#dungeon-hud.galvik-intervention #dungeon-floor-controls button[aria-pressed="true"]{border-color:#f1ceff;background:#682b91;box-shadow:0 0 10px #d155ff,inset 0 0 5px #f4baff}
-#dungeon-hud.galvik-intervention .dungeon-actions{align-items:center;gap:.55em;flex-wrap:wrap}
-#dungeon-hud.galvik-intervention .dungeon-actions button{font:700 .82em Georgia,serif;padding:.65em .8em;min-height:2.6em}
+#dungeon-hud.live-dungeon-unified #dungeon-floor-controls{margin:.25em .25em 0;gap:.2em;vertical-align:middle}
+#dungeon-hud.live-dungeon-unified #dungeon-floor-controls button,#dungeon-hud.live-dungeon-unified #dungeon-whole-floor{min-width:1.8em;min-height:1.9em;font:700 .88em Georgia,serif;border:1px solid #8a6b45;background:linear-gradient(#302039,#130e1c);padding:.2em .35em;color:#f7dca8}
+#dungeon-hud.live-dungeon-unified #dungeon-floor-controls button[aria-pressed="true"]{border-color:var(--g-accent);background:var(--g-selected);box-shadow:0 0 10px var(--g-glow)}
+#dungeon-hud.live-dungeon-unified .dungeon-actions{align-items:center;gap:.55em;flex-wrap:wrap}
+#dungeon-hud.live-dungeon-unified .dungeon-actions button{font:700 .82em Georgia,serif;padding:.65em .8em;min-height:2.6em}
 #dungeon-hud .galvik-frozen{display:flex;align-items:center;gap:.35em;color:#eed1ff;white-space:nowrap;padding:.45em .6em;border-block:1px solid #ac63d9;background:radial-gradient(ellipse,#7126ac69,transparent 75%);text-shadow:0 0 13px #d263ff}
 #dungeon-hud .galvik-frozen strong{font:700 1.15em Georgia,serif;letter-spacing:.11em;text-transform:uppercase;color:#f3ddff}
 #dungeon-hud .galvik-mana{display:flex;align-items:center;gap:.45em;min-width:10em;color:var(--g-cream)}
@@ -42,27 +42,19 @@ body.galvik-power-active #renderCanvas{filter:saturate(.67) contrast(1.06) brigh
 #dungeon-hud .galvik-mana-label small{font:.75em system-ui,sans-serif;color:#c3a9d8;text-transform:none}
 #dungeon-hud .galvik-mana-track{height:.68em;margin-top:.32em;padding:.1em;border:1px solid #d8ad67;border-radius:20px;box-shadow:0 0 8px #9b42ee55,inset 0 0 6px #000;background:repeating-linear-gradient(90deg,#3b2056 0,#3b2056 18%,#241733 18%,#241733 20%);position:relative}
 #dungeon-hud .galvik-mana-track:after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,#b48be21c,transparent 60%);pointer-events:none}
-#dungeon-hud .galvik-panel,#dungeon-hud.galvik-intervention .dungeon-minimap-panel{border:1px solid var(--g-gold);border-radius:5px;color:#eddfc7;background:linear-gradient(155deg,#17121eF5,#0c1015F5 68%,#171023F5);box-shadow:inset 0 0 0 3px #1e1724,0 8px 26px #000a;pointer-events:auto;font:var(--g-font)/1.35 system-ui,sans-serif;box-sizing:border-box;padding:.65em}
+#dungeon-hud .galvik-panel,#dungeon-hud.live-dungeon-unified .dungeon-minimap-panel{border:1px solid var(--g-gold);border-radius:5px;color:#eddfc7;background:linear-gradient(155deg,#17121eF5,#0c1015F5 68%,#171023F5);box-shadow:inset 0 0 0 3px #1e1724,0 8px 26px #000a;pointer-events:auto;font:var(--g-font)/1.35 system-ui,sans-serif;box-sizing:border-box;padding:.65em}
 #dungeon-hud .galvik-panel h3{margin:0 0 .55em;padding-bottom:.45em;border-bottom:1px solid #a87a476e;color:var(--g-cream);font:700 1em Georgia,serif;text-transform:uppercase;letter-spacing:.04em}
 #dungeon-hud .galvik-roster{position:absolute;z-index:25;top:var(--dungeon-panels-top,120px);left:var(--g-gap);width:var(--g-rail);max-height:53vh;overflow:auto}
 #dungeon-hud .galvik-right-rail{position:absolute;z-index:25;display:flex;flex-direction:column;gap:var(--g-gap);top:var(--dungeon-panels-top,120px);right:var(--g-gap);width:var(--g-rail);max-height:calc(100dvh - var(--dungeon-panels-top,120px) - 5em);overflow:auto;pointer-events:auto;scrollbar-width:thin;font-size:var(--g-font)}
-#dungeon-hud.galvik-intervention .galvik-right-rail .dungeon-minimap-panel{position:relative;inset:auto;width:100%;max-width:none;flex:none;gap:.3em;justify-items:center;z-index:auto}
-#dungeon-hud.galvik-intervention .dungeon-minimap-panel strong{font:700 .95em Georgia,serif;color:var(--g-cream);text-transform:uppercase}
-#dungeon-hud.galvik-intervention #dungeon-minimap{width:clamp(90px,9vw,300px);height:auto;max-height:18vh;aspect-ratio:1;object-fit:contain}
-#dungeon-hud.galvik-intervention .dungeon-minimap-panel small{font-size:.68em;color:#b9adb9}
+#dungeon-hud.live-dungeon-unified .galvik-right-rail .dungeon-minimap-panel{position:relative;inset:auto;width:100%;max-width:none;flex:none;gap:.3em;justify-items:center;z-index:auto}
+#dungeon-hud.live-dungeon-unified .dungeon-minimap-panel strong{font:700 .95em Georgia,serif;color:var(--g-cream);text-transform:uppercase}
+#dungeon-hud.live-dungeon-unified #dungeon-minimap{width:clamp(90px,9vw,300px);height:auto;max-height:18vh;aspect-ratio:1;object-fit:contain}
+#dungeon-hud.live-dungeon-unified .dungeon-minimap-panel small{font-size:.68em;color:#b9adb9}
 #dungeon-hud .galvik-encounters{flex:none;max-height:26vh;overflow:auto}
 #dungeon-hud .galvik-list{display:grid;gap:.3em}
 #dungeon-hud .galvik-list p{margin:.3em 0;color:#c9b9ce;font-size:.85em}
 #dungeon-hud .galvik-hero,#dungeon-hud .galvik-encounter{text-align:left;display:flex;align-items:center;gap:.4em;min-width:0;width:100%;background:linear-gradient(110deg,#16191f,#11101a);color:inherit;border:1px solid #6f5939;border-radius:3px;padding:.3em;box-sizing:border-box;font:inherit;cursor:pointer}
 #dungeon-hud .galvik-hero .hero-card-portrait,#dungeon-hud .galvik-encounter .hero-card-portrait{width:2.55em;height:2.55em;flex:0 0 2.55em;border:1px solid #c69b58;border-radius:4px}
-#dungeon-hud .galvik-hero-dot{width:.48em;height:.48em;flex:none;background:#80e684;border-radius:50%;box-shadow:0 0 6px #59eb72}
-#dungeon-hud .galvik-hero-dot[data-activity="combat"]{background:#ff926e;box-shadow:0 0 6px #e75a49}
-#dungeon-hud .galvik-hero-info,#dungeon-hud .galvik-encounter-info{display:grid;gap:.12em;min-width:0;flex:1}
-#dungeon-hud .galvik-hero-info strong,#dungeon-hud .galvik-encounter-info strong{font:700 .93em Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f1e7d4}
-#dungeon-hud .galvik-hero-info small,#dungeon-hud .galvik-encounter-info small{font-size:.72em;color:#c6bbac}
-#dungeon-hud .galvik-hp{width:100%;height:.38em;border:0;background:#25242b;accent-color:#5bdc6b}
-#dungeon-hud .galvik-hp::-webkit-progress-bar{background:#25242b}
-#dungeon-hud .galvik-hp::-webkit-progress-value{background:linear-gradient(#a7f5a1,#36a746)}
 #dungeon-hud .galvik-hero:hover,#dungeon-hud .galvik-encounter:hover{border-color:#d994ff;background:#2c1939}
 #dungeon-hud .galvik-detail{flex:none;min-height:6em}
 #dungeon-hud .galvik-detail h3{margin-bottom:.3em}
@@ -71,25 +63,23 @@ body.galvik-power-active #renderCanvas{filter:saturate(.67) contrast(1.06) brigh
 #dungeon-hud .galvik-detail p{margin:.25em 0;font-size:.83em;color:#e0d2b9}
 #dungeon-hud .galvik-detail-status{display:block;clear:both;margin-top:.45em;padding:.35em;border:1px solid #8a693e;color:#e8c994;font-size:.75em}
 #dungeon-hud .galvik-powers{position:absolute;z-index:25;bottom:var(--g-gap);left:50%;transform:translateX(-50%);display:flex;align-items:stretch;gap:.25em;padding:.4em;width:max-content;max-width:calc(100vw - 2*var(--g-rail) - 3*var(--g-gap));background:linear-gradient(180deg,#2c1641ef,#0b0d13);box-shadow:0 0 24px #a02bde5b,inset 0 0 0 3px #21152b}
-#dungeon-hud .galvik-future{display:flex;gap:.25em;min-width:0}
 #dungeon-hud .galvik-power{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.22em;width:clamp(60px,5.9vw,220px);min-width:0;padding:.3em .18em;background:radial-gradient(ellipse at 50% 30%,#452154,#100e17 75%);border:1px solid #c19a5c;border-radius:5px;color:#ebd39b;font:inherit;cursor:pointer;box-shadow:inset 0 0 0 2px #3b2a34}
 #dungeon-hud .galvik-power .galvik-sprite{width:clamp(30px,3.8vw,130px);height:clamp(30px,3.8vw,130px)}
 #dungeon-hud .galvik-power strong{font:700 .75em Georgia,serif;letter-spacing:.015em;text-transform:uppercase}
 #dungeon-hud .galvik-power small{font-size:.65em;color:#c6add8}
 #dungeon-hud .galvik-power[aria-pressed="true"]{border-color:#f1caff;background:radial-gradient(#66299c,#1c1028);box-shadow:0 0 12px #d94aff,inset 0 0 8px #d45dff}
-#dungeon-hud .galvik-power-current small{color:#f3ceff}
 #dungeon-hud .galvik-power:hover{border-color:#f2c5ff}
 #dungeon-hud .galvik-power:focus-visible,#dungeon-hud .galvik-hero:focus-visible,#dungeon-hud .galvik-encounter:focus-visible{outline:2px solid #f4d5ff;outline-offset:2px}
-body.galvik-power-active #world-event-feed{width:clamp(205px,19vw,720px);left:clamp(8px,.65vw,24px);bottom:clamp(8px,.65vw,24px);max-height:24vh}
-body.galvik-power-active #world-event-feed .world-feed-toast{border-color:#bd9857;background:linear-gradient(150deg,#171220,#0e1116)}
-body.galvik-power-active #world-event-feed .world-feed-body strong{color:#f6db9d;font-size:clamp(12px,.78vw,28px)}
-body.galvik-power-active #world-event-feed .world-feed-detail{font-size:clamp(11px,.68vw,24px)}
-body.galvik-power-active #music-panel{opacity:.8}
+body.live-dungeon-unified-active #world-event-feed{width:clamp(205px,19vw,720px);left:clamp(8px,.65vw,24px);bottom:clamp(8px,.65vw,24px);max-height:24vh}
+body.live-dungeon-unified-active #world-event-feed .world-feed-toast{border-color:#bd9857;background:linear-gradient(150deg,#171220,#0e1116)}
+body.live-dungeon-unified-active #world-event-feed .world-feed-body strong{color:#f6db9d;font-size:clamp(12px,.78vw,28px)}
+body.live-dungeon-unified-active #world-event-feed .world-feed-detail{font-size:clamp(11px,.68vw,24px)}
+body.live-dungeon-unified-active #music-panel{opacity:.8}
 @media(max-width:1100px){
-  #dungeon-hud.galvik-intervention{--g-rail:clamp(150px,21vw,205px);--g-font:12px}
+  #dungeon-hud.live-dungeon-unified{--g-rail:clamp(150px,21vw,205px);--g-font:12px}
   #dungeon-hud .galvik-powers{max-width:95vw;bottom:6px}
   #dungeon-hud .galvik-right-rail{max-height:calc(100dvh - var(--dungeon-panels-top,120px) - 110px)}
-  body.galvik-power-active #world-event-feed{width:clamp(150px,21vw,205px);bottom:105px;max-height:18vh}
+  body.live-dungeon-unified-active #world-event-feed{width:clamp(150px,21vw,205px);bottom:105px;max-height:18vh}
   #dungeon-hud .galvik-roster{max-height:38vh}
 }
 @media(max-height:650px){#dungeon-hud .galvik-roster{max-height:36vh}#dungeon-hud .galvik-encounters{max-height:20vh}}
@@ -102,3 +92,84 @@ body.galvik-power-active #music-panel{opacity:.8}
 #dungeon-hud .galvik-mana-fill:after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,#fff5 50%,transparent 70%);transform:translateX(-100%);animation:galvik-mana-shimmer 4s ease-in-out infinite}
 @keyframes galvik-mana-shimmer{0%,30%{transform:translateX(-100%)}75%,100%{transform:translateX(100%)}}
 @media(prefers-reduced-motion:reduce){#dungeon-hud .galvik-mana-fill:after{animation:none}}
+
+/* Unified LIVE shell. Identical geometry and DOM identity in both modules. */
+#dungeon-hud .live-roster-dot,#dungeon-hud .live-roster-info{display:none}
+#dungeon-hud .live-dungeon-status-art{display:flex}
+#dungeon-hud :is(.live-module-actions,.live-observation-context,.live-intervention-context,.live-dungeon-help)[hidden]{display:none!important}
+#dungeon-hud.live-dungeon-unified{
+  --g-accent:#d9bd7a;--g-selected:#53472b;--g-glow:#a88b4a55;
+  --g-panel:linear-gradient(155deg,#171e20f5,#101719f5 68%,#1b2425f5);
+  --g-header:linear-gradient(115deg,#121a1d,#233031 52%,#11191c);
+  --g-card:radial-gradient(ellipse at 50% 30%,#3d4739,#10171a 75%);
+  --g-text:#eddfc7;
+}
+#dungeon-hud.live-dungeon-unified.galvik-intervention{
+  --g-accent:#f1caff;--g-selected:#682b91;--g-glow:#d155ff;
+  --g-panel:linear-gradient(155deg,#17121ef5,#0c1015f5 68%,#171023f5);
+  --g-header:linear-gradient(115deg,#100d18,#21102f 52%,#0e0a13);
+  --g-card:radial-gradient(ellipse at 50% 30%,#452154,#100e17 75%);
+}
+#dungeon-hud.live-dungeon-unified .dungeon-toolbar{
+  background:var(--g-header);box-shadow:inset 0 0 0 3px #20152a,0 0 18px var(--g-glow);
+  transition:box-shadow .45s,border-color .45s;
+}
+#dungeon-hud.live-dungeon-unified .galvik-title{min-width:16.5em}
+#dungeon-hud.live-dungeon-unified .live-dungeon-mode-toggle{min-width:13em}
+#dungeon-hud.live-dungeon-unified .galvik-frozen{min-width:11em;justify-content:center;box-sizing:border-box}
+#dungeon-hud.live-dungeon-unified:not(.galvik-intervention) .galvik-frozen{border-color:#698b78;background:radial-gradient(ellipse,#31534470,transparent 75%);text-shadow:none}
+#dungeon-hud.live-dungeon-unified:not(.galvik-intervention) .galvik-frozen strong{color:#c1e3ba}
+#dungeon-hud.live-dungeon-unified:not(.galvik-intervention) .galvik-title .galvik-sprite{filter:grayscale(.7) sepia(.35)}
+#dungeon-hud.live-dungeon-unified:not(.galvik-intervention) .galvik-mana{opacity:.85}
+#dungeon-hud.live-dungeon-unified .galvik-panel,#dungeon-hud.live-dungeon-unified .dungeon-minimap-panel{background:var(--g-panel);transition:border-color .4s,box-shadow .4s}
+#dungeon-hud.live-dungeon-unified .galvik-roster{max-height:min(56vh,calc(100dvh - var(--dungeon-panels-top,120px) - 25vh))}
+#dungeon-hud.live-dungeon-unified .live-roster-filter-label{display:block;color:#b9ae98;font-size:.73em;margin-bottom:.3em}
+#dungeon-hud.live-dungeon-unified #dungeon-hero-strip{display:flex;flex-direction:column;align-items:stretch;width:100%;max-width:none;overflow:visible;margin:0;padding:0;gap:.45em;font:inherit}
+#dungeon-hud.live-dungeon-unified #dungeon-hero-strip .dungeon-portrait-group{padding:0;gap:.25em;background:transparent;border:0;border-radius:0}
+#dungeon-hud.live-dungeon-unified .dungeon-portrait-group-label{font:700 .65em Georgia,serif;color:#bda77c;letter-spacing:.12em}
+#dungeon-hud.live-dungeon-unified .dungeon-portrait-group-members{flex-direction:column;align-items:stretch;gap:.3em}
+#dungeon-hud.live-dungeon-unified #dungeon-hero-strip .dungeon-hero-portrait-button{
+  display:flex;align-items:center;text-align:left;width:100%;height:auto;min-width:0;gap:.4em;padding:.35em;box-sizing:border-box;
+  background:linear-gradient(110deg,#16191f,#11101a);color:var(--g-text);border:1px solid #6f5939;border-radius:3px;font:inherit
+}
+#dungeon-hud.live-dungeon-unified #dungeon-hero-strip .hero-card-portrait.roster-portrait{
+  width:2.55em;height:2.55em;flex:0 0 2.55em;border:1px solid #c69b58;border-radius:4px
+}
+#dungeon-hud.live-dungeon-unified #dungeon-hero-strip .dungeon-hero-portrait-level,
+#dungeon-hud.live-dungeon-unified #dungeon-hero-strip .hero-trait-strip{display:none}
+#dungeon-hud.live-dungeon-unified #dungeon-hero-strip .live-roster-dot{display:block;width:.48em;height:.48em;flex:none;border-radius:50%;background:#80e684;box-shadow:0 0 6px #59eb72}
+#dungeon-hud.live-dungeon-unified #dungeon-hero-strip button[data-combat="true"] .live-roster-dot{background:#ff926e;box-shadow:0 0 6px #e75a49}
+#dungeon-hud.live-dungeon-unified #dungeon-hero-strip .live-roster-info{display:grid;gap:.12em;min-width:0;flex:1}
+#dungeon-hud.live-dungeon-unified .live-roster-name{font:700 .93em Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f1e7d4}
+#dungeon-hud.live-dungeon-unified .live-roster-info small{font-size:.72em;color:#c6bbac}
+#dungeon-hud.live-dungeon-unified .live-roster-hp{width:100%;height:.38em;border:0;background:#25242b;accent-color:#5bdc6b}
+#dungeon-hud.live-dungeon-unified .live-roster-hp::-webkit-progress-bar{background:#25242b}
+#dungeon-hud.live-dungeon-unified .live-roster-hp::-webkit-progress-value{background:linear-gradient(#a7f5a1,#36a746)}
+#dungeon-hud.live-dungeon-unified #dungeon-hero-strip button[aria-pressed="true"]{outline:2px solid var(--g-accent);outline-offset:-1px}
+#dungeon-hud.live-dungeon-unified .galvik-roster[data-filter="party"] [data-party-group="solo"],
+#dungeon-hud.live-dungeon-unified .galvik-roster[data-filter="combat"] button[data-combat="false"],
+#dungeon-hud.live-dungeon-unified .galvik-roster[data-filter="combat"] .dungeon-portrait-group:not(:has(button[data-combat="true"])){display:none!important}
+#dungeon-hud.live-dungeon-unified .live-observation-context:has(#dungeon-hero-detail:not([hidden])) .live-floor-info{display:none}
+#dungeon-hud.live-dungeon-unified .live-dungeon-context #dungeon-hero-detail{position:static;inset:auto;width:auto;max-width:100%;max-height:none;overflow:visible;border:0;padding:0;background:none;box-shadow:none;backdrop-filter:none}
+#dungeon-hud.live-dungeon-unified .live-dungeon-context #dungeon-hero-detail[hidden]{display:none!important}
+#dungeon-hud.live-dungeon-unified .live-dungeon-context .dungeon-hero-detail-header{background:transparent}
+#dungeon-hud.live-dungeon-unified #dungeon-map-status{visibility:visible}
+#dungeon-hud.live-dungeon-unified #dungeon-map-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35em;text-align:left}
+#dungeon-hud.live-dungeon-unified #dungeon-map-counts span{display:grid;grid-template-columns:auto 1fr;gap:.2em .35em;font-size:.9em}
+#dungeon-hud.live-dungeon-unified #dungeon-map-counts span:after{content:attr(title);grid-column:1/-1;color:#c6bca6;font-size:.73em}
+#dungeon-hud.live-dungeon-unified .live-floor-focus{font-size:.76em;color:#c6bca6;overflow-wrap:anywhere}
+#dungeon-hud.live-dungeon-unified .galvik-powers{background:var(--g-panel);box-shadow:0 0 18px var(--g-glow),inset 0 0 0 3px #21152b}
+#dungeon-hud.live-dungeon-unified .live-module-actions{display:flex;gap:.25em;min-width:0}
+#dungeon-hud.live-dungeon-unified .galvik-power{background:var(--g-card)}
+#dungeon-hud.live-dungeon-unified .galvik-power[aria-pressed="true"]{border-color:var(--g-accent);background:var(--g-selected);box-shadow:0 0 12px var(--g-glow)}
+#dungeon-hud.live-dungeon-unified .galvik-power:disabled{opacity:.4;cursor:not-allowed}
+#dungeon-hud.live-dungeon-unified .galvik-power .galvik-sprite{filter:drop-shadow(0 0 5px var(--g-glow))}
+#dungeon-hud.live-dungeon-unified .live-dungeon-help{position:absolute;z-index:26;bottom:calc(var(--g-gap) + 10em);left:50%;transform:translateX(-50%);width:min(500px,80vw);padding:.8em;border:1px solid var(--g-gold);border-radius:5px;background:var(--g-panel);pointer-events:auto;font:var(--g-font)/1.4 system-ui,sans-serif}
+#dungeon-hud.live-dungeon-unified .live-dungeon-help details{position:static;max-width:none}
+@media(max-width:850px){
+  #dungeon-hud.live-dungeon-unified .galvik-title{min-width:12em}
+  #dungeon-hud.live-dungeon-unified .live-dungeon-mode-toggle{min-width:10em}
+  #dungeon-hud.live-dungeon-unified .galvik-frozen{min-width:9em}
+  #dungeon-hud.live-dungeon-unified .galvik-power{width:clamp(46px,8vw,72px)}
+  #dungeon-hud.live-dungeon-unified .galvik-power strong{font-size:.65em}
+}
