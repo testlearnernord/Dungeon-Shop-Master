@@ -41,9 +41,7 @@ export function dungeonRewardTokens(before:GameState,after:GameState,heroId:stri
     const amount=owned(next,item.id)-owned(prior,item.id);
     return amount>0?[{kind:"item" as const,itemId:item.id,amount}]:[];
   });
-  const plan=after.surveyorPlan;
-  if(plan?.status==="carried"&&plan.heroId===heroId&&
-    (before.surveyorPlan?.heroId!==heroId||before.surveyorPlan.cycle!==plan.cycle))
+  for(const relic of after.uniqueRelics??[])if(relic.status==="carried"&&relic.heroId===heroId&&!(before.uniqueRelics??[]).some(old=>old.id===relic.id&&old.heroId===heroId))
     tokens.push({kind:"discovery",amount:1});
   if(next.gold>prior.gold)tokens.push({kind:"gold",amount:next.gold-prior.gold});
   if(includeXP&&next.xp>prior.xp)tokens.push({kind:"xp",amount:next.xp-prior.xp});
@@ -53,7 +51,7 @@ export function buybackRewardTokens(receipts:readonly WorldEvent[]):RewardToken[
   const tokens:RewardToken[]=[];
   for(const e of receipts){
     if(e.type==="hero-buyback"&&e.itemId)tokens.push({kind:"item",itemId:e.itemId,amount:-(e.quantity??1)});
-    else if(e.type==="discovery-buyback")tokens.push({kind:"discovery",amount:-1});
+    else if(e.type==="discovery-buyback"||e.type==="relic-buyback")tokens.push({kind:"discovery",amount:-1});
     else continue;
     if(e.cost&&e.cost>0)tokens.push({kind:"gold",amount:e.cost});
   }

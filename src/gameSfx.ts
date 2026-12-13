@@ -505,6 +505,20 @@ export class GameSfx {
         this.tone(output, now, .72, 270*pitch, 65*pitch, .25, "sawtooth");
         this.noise(output, now+.12, .43, 420, .15);
         break;
+      case "wallbreaker":
+        this.tone(output,now,.45,210,48,.21,"triangle");
+        this.noise(output,now,.12,2100,.32,"bandpass",1.2);
+        this.noise(output,now+.06,.74,440,.34,"lowpass",.8);
+        for(let i=0;i<5;i++)this.noise(output,now+.14+i*.095,.13,800-i*80,.12,"bandpass",1);
+        this.tone(output,now+.09,.95,68,25,.22,"sine");
+        break;
+      case "relic-lightning":
+        this.noise(output,now,.13,4200,.36,"highpass",.8);
+        this.noise(output,now+.025,.35,1250,.23,"bandpass",.7);
+        this.noise(output,now+.07,1.35,230,.38,"lowpass",.8);
+        this.tone(output,now+.02,.78,105,29,.26,"triangle");
+        this.tone(output,now+.04,.42,1100,90,.085,"sawtooth");
+        break;
       case "rock-crumble":
         this.noise(output, now, .56, 350, .30, "lowpass", .75);
         this.noise(output, now+.085, .28, 1500, .11, "bandpass");

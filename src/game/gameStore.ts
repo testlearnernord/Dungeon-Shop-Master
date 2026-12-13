@@ -1,7 +1,9 @@
+import {relicExpansionTier} from "./uniqueRelics.ts";
 import { excavateShopRoomCell, isValidShopRoomGeometry, type RoomCell } from "./shopRoomGeometry.ts";
 import {isValidCellarRoom} from "./cellarRoom.ts";
 import {isCellarPondUncovered,pondExcavationRemaining} from "./cellarPond.ts";
 import {openPilotWall} from "./pilotIntervention.ts";
+import {startCorpseRecovery} from "./corpseRecovery.ts";
 import type {PilotWallId} from "./dungeonLayout.ts";
 import { advanceDay, createGameState, type GameState } from "./gameState.ts";
 import { buyWholesale, discardBag, transferShelf, assignShelfItem, type ItemId } from "./economy.ts";
@@ -156,6 +158,11 @@ export class GameStore {
     return result.message;
   }
 
+  dispatchCorpseRecovery(heroId:string):string{
+    const result=startCorpseRecovery(this.current,heroId);
+    if(result.state!==this.current)this.replace(result.state,"tettel-recovery");
+    return result.message;
+  }
   castWallbreaker(floor:number,id:PilotWallId):string{
     const result=openPilotWall(this.current,floor,id);
     if(result.state!==this.current)this.replace(result.state,"galvik-wallbreaker");
@@ -286,8 +293,8 @@ export class GameStore {
     const room=this.current.shopRoom;
     if(!Number.isSafeInteger(tier)||tier!==room.expansionTier+1||tier>3)
       return "Invalid expansion tier.";
-    if(tier>=2&&this.current.surveyorPlan?.status!=="purchased")
-      return "Recover and purchase the Surveyor's Plan before expanding further.";
+    if(tier>=2&&relicExpansionTier(this.current)<2)
+      return "Acquire the Surveyor's Plan through buyback or the Graveyard before expanding further.";
     const next={...room,expansionTier:tier};
     if(!isValidShopRoomGeometry(next))return "Invalid room geometry.";
     this.replace({...this.current,shopRoom:next});

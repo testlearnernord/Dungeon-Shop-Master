@@ -133,7 +133,22 @@ export function setupLiveDungeonHud(
   const detailArt=node("div","galvik-detail-art");detailArt.append(galvikSprite("freeze"));
   interventionContext.append(detailArt,detailTitle,detailDescription,detailStatus);
   context.append(contextTabs,observationContext,heroContext,interventionContext);
-  rail.append(encounters,context);
+  const tutorial=node("aside","galvik-panel tutorial-recovery-panel");
+  const tutorialTitle=node("h3","","The Forgotten Crystal");
+  const tutorialText=node("p","","");
+  tutorial.append(tutorialTitle,tutorialText);
+  rail.append(tutorial,encounters,context);
+  function syncTutorial(){
+    const s=store.state,rel=s.uniqueRelics?.find(r=>r.id==="forgotten-crystal");
+    const opened=s.dungeonWorlds.find(w=>w.floor===1)?.world.openedWalls?.includes("relic-seal");
+    tutorial.hidden=viewer.liveMapFloor!==1||rel?.status==="recovered";
+    if(tutorial.hidden)return;
+    const rec=s.corpseRecovery?.heroId===rel?.heroId?s.corpseRecovery:null;
+    const heading=rel?"The Forgotten Crystal":opened?"A mysterious crystal":"A sealed chamber";
+    if(tutorialTitle.textContent!==heading)tutorialTitle.textContent=heading;
+    const text=rel?(rec?"Tettel is recovering the fallen adventurer.":"The crystal is bound to the fallen adventurer. Visit the Graveyard in your cellar to dispatch Tettel."):opened?"Resume time and let the adventurers discover the chamber.":"Enter Galvik's Power and select Wallbreaker to open the ancient seal.";
+    if(tutorialText.textContent!==text)tutorialText.textContent=text;
+  }
   const bar=node("section","galvik-panel galvik-powers");bar.setAttribute("aria-label","LIVE dungeon tools");
   const observationBar=node("div","live-module-actions live-observation-actions");
   const interventionBar=node("div","live-module-actions live-intervention-actions");
@@ -271,6 +286,7 @@ export function setupLiveDungeonHud(
     observationBar.hidden=active;
     interventionBar.hidden=!active;
     if(live){syncContext();syncWalls();const max=galvikManaCapacity(store.state);const text=max+" / "+max;const value=manaLabel.querySelector("small")!;if(value.textContent!==text)value.textContent=text;manaTrack.setAttribute("aria-valuemax",String(max));manaTrack.setAttribute("aria-valuenow",String(max));}
+    syncTutorial();
     if(!live||floor===null)return;
     syncMonsters();
     const frame=viewer.liveMapFrame;

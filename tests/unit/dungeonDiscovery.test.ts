@@ -26,7 +26,7 @@ function fixture(){
     new Set(party.map(h=>h.id)),{tacticalStep:feature});
   const plan=claimSurveyorPlan(null,state.seed,1,result,party);
   assert(plan);
-  const settled:GameState={...state,surveyorPlan:plan,
+  const settled:GameState={...state,uniqueRelics:[{id:"surveyor-plan",status:plan.status,heroId:plan.heroId,foundDay:plan.foundDay,cycle:plan.cycle}],
     adventurers:state.adventurers.map(h=>result.ticks.find(t=>t.adventurer.id===h.id)?.adventurer??h),
     dungeonWorlds:[{floor:source.floor,world:result.world}]};
   return {state,source,layout,feature,at,party,result,plan,settled};
@@ -82,29 +82,29 @@ test("paid physical discovery unlocks expansion, conserves gold and validates sa
   }
   assert.strictEqual(buybackAtChest(atShop,plan.heroId,{x:0,z:0}),atShop);
   const purchased=buybackAtChest(atShop,plan.heroId,BUYBACK_DOCK);
-  assert.equal(purchased.surveyorPlan?.status,"purchased");
+  assert.equal(purchased.uniqueRelics?.find(r=>r.id==="surveyor-plan")?.status,"purchased");
   assert.equal(purchased.shopEconomy.balance,0);
   assert.equal(purchased.adventurers.find(h=>h.id===plan.heroId)!.gold,
     atShop.adventurers.find(h=>h.id===plan.heroId)!.gold+SURVEYOR_PLAN_PRICE);
   assert.deepEqual(purchased.shopEconomy.materialStorage,atShop.shopEconomy.materialStorage);
-  assert.equal(purchased.events.filter(e=>e.type==="discovery-buyback").length,1);
+  assert.equal(purchased.events.filter(e=>e.type==="relic-buyback").length,1);
   assert.strictEqual(buybackAtChest(purchased,plan.heroId,BUYBACK_DOCK),purchased);
   // The purchase is already booked at closing; the ledger requires the next-day boundary.
   const morning={...purchased,day:purchased.day+1};
   const ledger=summarizeLedger(purchased,morning);
   assert.equal(ledger.buybackCost,SURVEYOR_PLAN_PRICE);
-  assert.equal(ledger.buybacks.filter(e=>e.type==="discovery-buyback").length,1);
+  assert.equal(ledger.buybacks.filter(e=>e.type==="relic-buyback").length,1);
   assert.equal(ledger.overnightChange,0);
   const expanded=new GameStore(purchased);
   assert.equal(expanded.unlockShopExpansion(2),"Shop expansion unlocked.");
   const saved=serializeSave(expanded.state);
   assert.deepEqual(parseSave(saved),expanded.state);
   const invalid=JSON.parse(saved);
-  invalid.payload.surveyorPlan=null;
-  assert.throws(()=>parseSave(JSON.stringify(invalid)),/surveyorPlan/);
+  invalid.payload.uniqueRelics=[];
+  assert.throws(()=>parseSave(JSON.stringify(invalid)),/uniqueRelics/);
   const forged=JSON.parse(saved);
-  forged.payload.surveyorPlan.siteId="not-a-site";
-  assert.throws(()=>parseSave(JSON.stringify(forged)),/surveyorPlan/);
+  forged.payload.uniqueRelics[0].cycle=999;
+  assert.throws(()=>parseSave(JSON.stringify(forged)),/uniqueRelics/);
 });
 
 

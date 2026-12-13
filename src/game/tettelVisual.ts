@@ -18,7 +18,7 @@ export interface TettelVisual {
   readonly ready:Promise<boolean>;
   animate(phase:TettelPhase,time:number,walkDistanceMetres?:number,
     cargoItemId?:ItemId|null,cashierServiceAgeSeconds?:number,
-    nearbyLookYaw?:number,nearbyLookPitch?:number,lookTargetKind?:string|null):void;
+    nearbyLookYaw?:number,nearbyLookPitch?:number,lookTargetKind?:string|null,carryingBody?:boolean):void;
   dispose():void;
 }
 
@@ -50,7 +50,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   scene.onDisposeObservable.addOnce(()=>{disposed=true;});
   const animate=(phase:TettelPhase,time:number,walkDistanceMetres=0,
     cargoItemId:ItemId|null=null,cashierServiceAgeSeconds=Infinity,
-    nearbyLookYaw=0,nearbyLookPitch=0,lookTargetKind:string|null=null)=>{
+    nearbyLookYaw=0,nearbyLookPitch=0,lookTargetKind:string|null=null,carryingBody=false)=>{
     if(disposed)return;
     if(fallback){
       fallback.animate(phase==="move"?"move":"idle",time);
@@ -89,7 +89,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
     // guided to the physical carried item after each authored pose sample.
     // Blend in/out without resetting the gait on every task switch.
     ambientSeconds+=dt;
-    const carryStyle=tettelCarryStyle(cargoItemId);
+    const carryStyle=carryingBody?"two-hand":tettelCarryStyle(cargoItemId);
     if(carryStyle!=="none")lastCarryStyle=carryStyle;
     // Small merchandise rides in one hand. Big equipment uses two separated
     // grips; never place both wrists on top of a tiny healing herb or loaf.

@@ -41,6 +41,7 @@ import { setupBedroomFurnitureVisuals } from "./game/bedroomFurnitureVisuals.ts"
 import {setupCellarFurnitureVisuals} from "./game/cellarFurnitureVisuals.ts";
 import {setupCellarForgeVisuals} from "./game/cellarForgeVisuals.ts";
 import {setupCellarForgeHud} from "./forgeHud.ts";
+import {setupGraveyardHud} from "./graveyardHud.ts";
 import {setupCellarTableVisuals} from "./game/cellarTableVisuals.ts";
 import {setupWorldClockVisuals} from "./game/worldClockVisuals.ts";
 import {setupCellarPondVisuals} from "./game/cellarPondVisuals.ts";
@@ -241,6 +242,7 @@ if(hqShopPreview){
   (window as Window & {__hqShopPreviewSnapshot?:()=>unknown}).__hqShopPreviewSnapshot=()=>npcVisuals.inspectHqPreview();
 }
 const employeeVisuals=setupEmployeeVisuals(scene,store);
+const graveyardHud=setupGraveyardHud(store,camera,()=>isShopActive());
 const employeeHud=setupEmployeeHud(canvas,camera,store,()=>isShopActive());
 // The physical customer motor reports exits after removing its outgoing mesh.
 // The store commits the event only after saving that motor's new checkpoint.
@@ -827,6 +829,7 @@ engine.runRenderLoop(() => {
     ledger.resumeIfReady();
     camera.detachControl();
   }
+  graveyardHud.update();
   const renderStarted=performance.now();
   if (dungeon.isActive) {
     tableVisuals.suspendHq();

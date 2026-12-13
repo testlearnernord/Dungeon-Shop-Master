@@ -1,5 +1,5 @@
 import type {AdventurerState} from "./adventurers.ts";
-import type {GameState,WorldEvent} from "./gameState.ts";
+import type {WorldEvent} from "./gameState.ts";
 import {generateExpeditionLayout} from "./dungeonLayout.ts";
 import {dungeonRoomPurposeAt} from "./dungeonRoomPurpose.ts";
 import {dungeonSiteGeneration} from "./dungeonRegeneration.ts";
@@ -39,9 +39,8 @@ export function surveyorPlanSource(seed:number):SurveyorPlanSource{
   throw new RangeError("No eligible discovery chest");
 }
 
-/** A real committed treasure step and resolved generation are required.
- * Roster ownership is unique; death permits a later generation, never a
- * second copy or free recovery. No extra ordinary item or RNG draw. */
+/** @deprecated Historical pure fixture for the retired discovery policy.
+ * LIVE production uses claimUniqueRelics and never calls this function. */
 export function claimSurveyorPlan(
   previous:SurveyorPlan|null,seed:number,day:number,
   party:SpatialDungeonPartyTick,roster:readonly AdventurerState[],
@@ -75,15 +74,6 @@ export function claimSurveyorPlan(
 
 /** Only an actual living visitor may sell. Physical dock, visit eligibility
  * and closed-chest policy are additionally enforced by dungeonBuyback.ts. */
-export function canBuySurveyorPlan(state:GameState,heroId:string):boolean{
-  const plan=state.surveyorPlan;
-  if(plan?.status!=="carried"||plan.heroId!==heroId||
-    !state.buybackChestOpen||state.shopEconomy.balance<SURVEYOR_PLAN_PRICE)return false;
-  const hero=state.adventurers.find(h=>h.id===heroId);
-  return !!hero&&hero.status==="at-shop"&&hero.floor==="shop"&&hero.health>0&&
-    hero.gold<=Number.MAX_SAFE_INTEGER-SURVEYOR_PLAN_PRICE;
-}
-
 export function surveyorPlanReceipt(hero:AdventurerState,day:number):WorldEvent{
   return {id:"day-"+day+":"+hero.id+":discovery-buyback",type:"discovery-buyback",
     day,adventurerId:hero.id,cost:SURVEYOR_PLAN_PRICE,

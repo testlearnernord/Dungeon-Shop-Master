@@ -14,8 +14,8 @@ import {heroProgression,settleHeroExperience} from "./heroProgression.ts";
 import {generateExpeditionLayout,dungeonDownStair,type DungeonPoint} from "./dungeonLayout.ts";
 import {hasDungeonLineOfSight} from "./heroPerception.ts";
 import {dungeonSiteGeneration} from "./dungeonRegeneration.ts";
-import {claimSurveyorPlan} from "./dungeonDiscovery.ts";
 import {claimUniqueRelics} from "./uniqueRelics.ts";
+import {advanceRecoveryDungeon} from "./corpseRecovery.ts";
 import {recordFallenHeroes,recoverFallenAt,REMAINS_LOOT_TICKS,AUTONOMOUS_HERO_REMAINS_RECOVERY,cancelFallenHeroSearches} from "./fallenHeroes.ts";
 import {chooseLiveHeroDungeonDecision,selectKnownResourceSite,carriedDungeonFindCount,
   salvageReturnThreshold,isBossExpeditionCandidate,isBossExpeditionParty,
@@ -337,7 +337,6 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     .filter(c=>c.heroIds.length>=2).map(c=>[...c.heroIds]);
   const stepCounts=new Map(state.liveDungeon.heroes.map(v=>[v.heroId,v]));
   let dungeonWorlds=[...state.dungeonWorlds];
-  let surveyorPlan=state.surveyorPlan;
   let uniqueRelics=state.uniqueRelics??[];
   let fallenHeroes=state.fallenHeroes;
   const clearedLevel10=state.dungeonFloors.some(f=>
@@ -751,11 +750,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
         frames:[captureGroupCombatFrame(fight)]});
     }
     dungeonWorlds=setDungeonWorld(dungeonWorlds,floor,result.world);
-    const previousDiscovery=surveyorPlan;
     fallenHeroes=recordFallenHeroes(fallenHeroes,result,day);
-    // The discovery authority gives physical body recovery precedence and
-    // permits a bounded, real regenerated-chest fallback without duplication.
-    surveyorPlan=claimSurveyorPlan(surveyorPlan,state.seed,day,result,[...byId.values()],fallenHeroes);
     // Begin one exclusive search only at a real occupied death tile.
     // Preview the pure transfer to avoid searching empty/unusable remains.
     if(AUTONOMOUS_HERO_REMAINS_RECOVERY&&!result.pendingCombat&&!threat&&!remembered&&!homeward&&
@@ -767,17 +762,17 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
         if(result.world.monsters?.some(m=>Math.abs(m.x-position.x)+Math.abs(m.z-position.z)<=1))continue;
         const body=fallenHeroes.find(b=>{
           if(b.search||b.floor!==floor||b.x!==position.x||b.z!==position.z)return false;
-          const preview=recoverFallenAt([b],byId,t.adventurer,position,surveyorPlan);
-          return preview.hero!==t.adventurer||preview.plan!==surveyorPlan;
+          const preview=recoverFallenAt([b],byId,t.adventurer,position,null);
+          return preview.hero!==t.adventurer;
         });
         if(body)fallenHeroes=fallenHeroes.map(b=>b===body?
           {...b,search:{heroId:t.adventurer.id,startedTick:tick}}:b);
       }
     }
-    const newRelics=claimUniqueRelics(uniqueRelics,result,day);
+    const newRelics=claimUniqueRelics(uniqueRelics,result,day,tick,state.seed);
     const relicFinder=newRelics!==uniqueRelics?newRelics.at(-1)?.heroId:undefined;
     uniqueRelics=newRelics;
-    const newFinder=relicFinder??(surveyorPlan!==previousDiscovery?surveyorPlan?.heroId:undefined);
+    const newFinder=relicFinder;
     const independent=new Map<string,HeroDungeonDecision>();
     const decisionDetails=diagnostic?new Map<string,{
       checks:Record<string,boolean>;reason?:DungeonDecisionReason}>():undefined;
@@ -911,7 +906,9 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           // no additional simulation, RNG, AI or routine-step save bloat.
           ...(individual.adventurer.status==="dead"?
             {dungeonReplay:individual.replay}:{}),
-          message:`${individual.adventurer.name}'s expedition changed. Details await a report.`,
+          message:individual.replay.steps.some(s=>s.action==="death"&&s.featureId==="relic-forgotten-crystal")
+            ?individual.adventurer.name+" was slain by the Forgotten Crystal. Tettel can recover the body."
+            :`${individual.adventurer.name}'s expedition changed. Details await a report.`,
         });
       }
     }
@@ -1039,9 +1036,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     if(!hero||!eligible(hero)||hero.floor!==body.floor||!at||
       at.x!==body.x||at.z!==body.z||fightingNow.has(hero.id))return rest;
     if(tick-search.startedTick<REMAINS_LOOT_TICKS)return body;
-    const previousPlan=surveyorPlan;
-    const recovered=recoverFallenAt([body],byId,hero,at,surveyorPlan);
-    surveyorPlan=recovered.plan;
+    const recovered=recoverFallenAt([body],byId,hero,at,null);
     recovered.deceased.forEach(h=>byId.set(h.id,h));
     byId.set(hero.id,recovered.hero);
     // A genuinely recovered discovery or newly acquired resale gear can
@@ -1051,7 +1046,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const threshold=salvageReturnThreshold(recovered.hero);
     const newHaul=Math.floor(carriedDungeonFindCount(recovered.hero)/threshold)>
       Math.floor(carriedDungeonFindCount(hero)/threshold);
-    if((previousPlan!==surveyorPlan||gearFinds(recovered.hero)>gearFinds(hero)||newHaul)&&
+    if((gearFinds(recovered.hero)>gearFinds(hero)||newHaul)&&
       !returns.some(j=>j.heroId===hero.id)){
       recordLivePlan(plans,recovered.hero,{goal:"resupply",action:"shop"},tick);
       returns.push({heroId:hero.id,fromFloor:body.floor,startedTick:tick,phase:"backtrack"});
@@ -1067,7 +1062,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     ...state,worldClock:clock,
     dungeonParties:party.parties,
     adventurers:finalRoster,
-    surveyorPlan,fallenHeroes,uniqueRelics,
+    fallenHeroes,uniqueRelics,
     dungeonWorlds,
     rngState,
     liveDungeon:{enabled:true,lastStepTick:tick,
@@ -1077,7 +1072,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       combats,partyBossCombat,returns,plans:[...plans.values()]},
     events:[...state.events,...activities,...party.events],
   };
-  const scheduled=queueNextDungeonWorldTick(next);
+  const scheduled=queueNextDungeonWorldTick(advanceRecoveryDungeon(next));
   const previouslyActive=state.liveDungeon.combats.length>0||
     !!state.liveDungeon.partyBossCombat;
   return previouslyActive||!(combats.length||partyBossCombat)?scheduled:

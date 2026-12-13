@@ -21,7 +21,7 @@ export function supplementalDungeonRewards(before:GameState,after:GameState):Flo
     const next=after.fallenHeroes.find(f=>f.heroId===body.heroId);
     if(!next||next.search)continue;
     const dead=before.adventurers.find(h=>h.id===body.heroId),remaining=after.adventurers.find(h=>h.id===body.heroId);
-    const movedPlan=before.surveyorPlan?.heroId===body.heroId&&after.surveyorPlan?.heroId===search.heroId;
+    const movedPlan=(before.uniqueRelics??[]).some(old=>old.heroId===body.heroId&&(after.uniqueRelics??[]).some(next=>next.id===old.id&&next.heroId===search.heroId));
     if(!dead||!remaining||(!movedPlan&&dead===remaining))continue;
     // The deceased must have actually relinquished ownership. Merely
     // interrupting a finished-looking search must not play a loot effect.

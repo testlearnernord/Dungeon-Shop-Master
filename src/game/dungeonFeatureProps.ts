@@ -51,6 +51,19 @@ export function createReadableDungeonChest(
   scene:Scene,feature:DungeonFeature,world:Vector3,
   paint:DungeonFeaturePalette,
 ):Mesh{
+  if(feature.subtype==="unique-relic"){
+    const root=MeshBuilder.CreateCylinder("dungeon-relic-"+feature.id,{diameterTop:1.05,diameterBottom:1.3,height:.65,tessellation:8},scene);
+    root.position.set(world.x,.33,world.z);root.material=matte(scene,"relic-pedestal","#3a414c");
+    root.metadata={spectatorFeatureId:feature.id,spectatorFeatureKind:"treasure",visualKind:"cursed-crystal",siteSpent:false};
+    root.checkCollisions=false;
+    const ring=MeshBuilder.CreateTorus("relic-ring-"+feature.id,{diameter:1.08,thickness:.065,tessellation:32},scene);
+    ring.parent=root;ring.position.y=.35;ring.material=matte(scene,"relic-runes","#8764f4",.9);ring.isPickable=false;
+    const crystal=MeshBuilder.CreateCylinder("relic-crystal-"+feature.id,{diameterTop:0,diameterBottom:.65,height:1.02,tessellation:6},scene);
+    crystal.parent=root;crystal.position.y=1.09;crystal.material=matte(scene,"relic-light","#ae8aff",1.3);crystal.isPickable=false;
+    const lower=MeshBuilder.CreateCylinder("relic-crystal-base-"+feature.id,{diameterTop:.65,diameterBottom:0,height:.45,tessellation:6},scene);
+    lower.parent=root;lower.position.y=.355;lower.material=crystal.material;lower.isPickable=false;
+    return root;
+  }
   const root=MeshBuilder.CreateBox("dungeon-treasure-"+feature.id,
     {width:1.28,height:.16,depth:.98},scene);
   root.position.set(world.x,.19,world.z);
@@ -93,6 +106,9 @@ export function setDungeonSiteSpent(root:import("@babylonjs/core/Meshes/abstract
   root.metadata.siteSpent=spent;
   const id=root.metadata.spectatorFeatureId;
   if(kind==="treasure"){
+    if(root.metadata.visualKind==="cursed-crystal"){
+      for(const child of root.getChildMeshes())if(child.name.startsWith("relic-crystal"))child.setEnabled(!spent);
+    }
     const hinge=root.getChildMeshes().find(m=>m.name==="chest-hinge-"+id);
     if(hinge)hinge.rotation.x=spent?1.95:0;
   }else{

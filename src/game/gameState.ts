@@ -25,11 +25,11 @@ import {arrivalEvent} from "./shopArrivals.ts";
 import {createEmployees,type EmployeeState} from "./employees.ts";
 
 export type { AdventurerState } from "./adventurers.ts";
-import type {SurveyorPlan} from "./dungeonDiscovery.ts";
 import type {OwnedRelic,UniqueRelicId} from "./uniqueRelics.ts";
 import type {FallenHero} from "./fallenHeroes.ts";
 // Floor 01 geometry changed. Alpha policy: start a new campaign, no migration.
-export const SIMULATION_VERSION = 57;
+import type {CorpseRecovery,GraveyardEntry} from "./corpseRecovery.ts";
+export const SIMULATION_VERSION = 58;
 
 export interface ShopEconomyState {
   readonly balance: number;
@@ -123,8 +123,9 @@ export interface GameState {
   readonly cellarDoorOpen: boolean;
   readonly buybackChestOpen:boolean;
   /** One campaign-unique recovered discovery, not bulk material stock. */
-  readonly surveyorPlan:SurveyorPlan|null;
   readonly uniqueRelics?:readonly OwnedRelic[];
+  readonly corpseRecovery?:CorpseRecovery|null;
+  readonly graveyard?:readonly GraveyardEntry[];
   readonly caveTrollXp?:number;
   readonly fallenHeroes:readonly FallenHero[];
   /** Fishing score only; fish goods will use the normal economy when added. */
@@ -181,7 +182,7 @@ export function createGameState(seed = DEFAULT_SEED, config: Partial<PopulationC
     cellarTable: {...DEFAULT_CELLAR_TABLE},
     cellarDoorOpen: false,
     buybackChestOpen:true,
-    surveyorPlan:null,uniqueRelics:[],caveTrollXp:0,
+    uniqueRelics:[],caveTrollXp:0,corpseRecovery:null,graveyard:[],
     fallenHeroes:[],
     cellarFishCaught: 0,
     shopCarts: [],
