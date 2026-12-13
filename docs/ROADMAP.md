@@ -100,3 +100,6 @@ HQ Animation Completion candidate: seven missing semantic slots now selectable (
 
 
 **HQ RC checkpoint (2026-12-13):** #562 exact-head gates passed and merged (`2fc5bb6`). [Release-candidate audit](HQ_HERO_RELEASE_CANDIDATE.md) records actual surface coverage and open gates. Full roster matrix and real LIVE floor/arena saved-fixture test are explicitly scoped to RC; no default activation. Historical exploration, table miniatures, real-device and owner art acceptance remain open. No equipment thaw.
+
+
+**Owner override (2026-12-13):** Hero Memory & Relationships #566 frozen indefinitely, not next after HQ. #563 merged 82ddff6 with all 34 identities and both real LIVE tests green. Immediate priority extreme CI reduction: ordinary PR TypeScript + six core unit files and one title/save/load smoke; all HQ/RC/roster/headwear/scheduled checks manual. Actual Pages deployment retains baked build/verification. #564/#565 remain outstanding, no new gameplay epic authorized. See CI_POLICY.md.
