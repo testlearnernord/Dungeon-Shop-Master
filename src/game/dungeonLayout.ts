@@ -17,6 +17,19 @@ export interface DungeonFeature extends DungeonPoint {
   readonly kind: DungeonFeatureKind;
   readonly subtype: string;
 }
+export type PilotWallId="crypt-shortcut"|"relic-seal";
+export interface PilotWall extends DungeonPoint {
+  readonly id:PilotWallId;
+  /** Blueprint only until the authoritative intervention command is wired. */
+  readonly opens:readonly DungeonPoint[];
+}
+export interface PilotFloorBlueprint {
+  readonly id:"forgotten-catacombs";
+  readonly descent:DungeonPoint;
+  readonly sanctuary:DungeonRoom;
+  readonly sealedRoom:DungeonRoom;
+  readonly walls:readonly PilotWall[];
+}
 export interface DungeonLayout {
   readonly version: 1;
   readonly floor: number;
@@ -27,6 +40,7 @@ export interface DungeonLayout {
   readonly entrance: DungeonPoint;
   readonly rooms: readonly DungeonRoom[];
   readonly features: readonly DungeonFeature[];
+  readonly pilot?:PilotFloorBlueprint;
 }
 
 const DIRECTIONS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
@@ -282,6 +296,7 @@ export function generateDungeonLayout(
  * A hero must actually discover and reach this tile before descending.
  */
 export function dungeonDownStair(layout:DungeonLayout):DungeonPoint {
+  if(layout.pilot)return layout.pilot.descent;
   let furthest:{point:DungeonPoint;distance:number}|null=null;
   for(const room of layout.rooms){
     const path=dungeonShortestPath(layout,layout.entrance,room);
@@ -297,12 +312,94 @@ export function dungeonDownStair(layout:DungeonLayout):DungeonPoint {
   return furthest.point;
 }
 
-/** One seeded geometry contract for ordinary early floors and the existing
- * Level 7 viewer. Smaller early maps keep progression playable in shop days. */
+/** LEGACY Floor 01 — retained for explicit regression/archival fixtures.
+ * It is never selected by the active expedition dispatcher. */
+export function generateLegacyFloorOne(campaignSeed:number):DungeonLayout {
+  return generateDungeonLayout(campaignSeed,1,19,19);
+}
+
+/** Floor 01: one authored, campaign-seeded blueprint; all five currently
+ * accessible rooms share the normal tile graph. The sixth room is reserved
+ * as sealed rock until a persistent wall-opening command exists. */
+export function generateForgottenCatacombs(campaignSeed:number):DungeonLayout {
+  const width=25,height=23,seed=dungeonSeed(campaignSeed,1);
+  const tiles:DungeonTile[]=Array(width*height).fill("wall");
+  const room=(id:string,x:number,z:number,width:number,height:number):DungeonRoom=>({id,x,z,width,height});
+  const entrance=room("pilot-entrance",12,3,5,5);
+  const crypt=room("pilot-crypt",5,8,7,5);
+  const guard=room("pilot-guardroom",19,8,7,5);
+  const treasury=room("pilot-treasury",5,17,7,5);
+  const descent=room("pilot-descent",12,20,5,3);
+  const sealedRoom=room("pilot-secret",18,16,5,5);
+  const rooms=[entrance,crypt,guard,treasury,descent];
+  const set=(x:number,z:number,kind:DungeonTile)=>{
+    const i=indexOf(width,x,z);
+    if(x<=0||z<=0||x>=width-1||z>=height-1)throw new RangeError("Pilot carve outside border");
+    if(tiles[i]!=="room"||kind==="room")tiles[i]=kind;
+  };
+  for(const r of rooms)for(let dz=-(r.height-1)/2;dz<=(r.height-1)/2;dz++)
+    for(let dx=-(r.width-1)/2;dx<=(r.width-1)/2;dx++)set(r.x+dx,r.z+dz,"room");
+  const line=(a:DungeonPoint,b:DungeonPoint)=>{
+    if(a.x!==b.x&&a.z!==b.z)throw new RangeError("Pilot corridor must be axial");
+    const dx=Math.sign(b.x-a.x),dz=Math.sign(b.z-a.z);
+    for(let x=a.x,z=a.z;;x+=dx,z+=dz){set(x,z,"corridor");if(x===b.x&&z===b.z)break;}
+  };
+  // Two independent paths from the entrance sanctuary to the fixed descent.
+  line(entrance,{x:crypt.x,z:entrance.z});line({x:crypt.x,z:entrance.z},crypt);
+  line(entrance,{x:guard.x,z:entrance.z});line({x:guard.x,z:entrance.z},guard);
+  line(crypt,treasury);
+  line(treasury,{x:treasury.x,z:descent.z});line({x:treasury.x,z:descent.z},descent);
+  line(guard,{x:23,z:guard.z});line({x:23,z:guard.z},{x:23,z:descent.z});
+  line({x:23,z:descent.z},descent);
+  // Visible dead-end approach to each reserved breakable wall. Do not
+  // open an inaccessible chamber or create a collectible until committed.
+  line(crypt,{x:11,z:crypt.z});line(guard,{x:13,z:guard.z});
+  line(treasury,{x:11,z:treasury.z});
+  const walls:readonly PilotWall[]=[
+    {id:"crypt-shortcut",x:12,z:8,opens:[{x:12,z:8}]},
+    {id:"relic-seal",x:12,z:17,opens:[{x:12,z:17},{x:13,z:17},{x:14,z:17},{x:15,z:17}]},
+  ];
+  const features:readonly DungeonFeature[]=[
+    {id:"monster-0",kind:"monster",subtype:"ghoul",x:5,z:8},
+    {id:"monster-1",kind:"monster",subtype:"ghoul",x:18,z:8},
+    {id:"monster-2",kind:"monster",subtype:"ghoul",x:21,z:9},
+    {id:"treasure-0",kind:"treasure",subtype:"sealed-chest",x:5,z:17},
+  ];
+  return {version:1,floor:1,seed,width,height,tiles,entrance:{x:entrance.x,z:entrance.z},
+    rooms,features,pilot:{id:"forgotten-catacombs",descent:{x:descent.x,z:descent.z},
+      sanctuary:entrance,sealedRoom,walls}};
+}
+
+/** Sanctuary is actual movement policy, not a second geometry layer.
+ * Only pilot monsters are excluded; heroes still use the same paths. */
+export function isPilotSanctuary(layout:DungeonLayout,p:DungeonPoint):boolean {
+  return layout.pilot!==undefined&&dungeonRoomContains(layout,layout.pilot.sanctuary,p);
+}
+
+/** Pure blueprint transformation for subsequent persisted Wallbreaker
+ * integration. No runtime/UI calls until every consumer reads the
+ * committed overlay; this must not be used as a cosmetic wall edit. */
+export function previewPilotWallOpening(layout:DungeonLayout,id:PilotWallId):DungeonLayout {
+  const wall=layout.pilot?.walls.find(w=>w.id===id);
+  if(!wall||!layout.pilot)throw new RangeError("Unknown pilot wall");
+  const tiles=[...layout.tiles];
+  for(const p of wall.opens)tiles[indexOf(layout.width,p.x,p.z)]="corridor";
+  const sealed=layout.pilot.sealedRoom;
+  if(id==="relic-seal")for(let z=sealed.z-(sealed.height-1)/2;z<=sealed.z+(sealed.height-1)/2;z++)
+    for(let x=sealed.x-(sealed.width-1)/2;x<=sealed.x+(sealed.width-1)/2;x++)
+      tiles[indexOf(layout.width,x,z)]="room";
+  const rooms=id==="relic-seal"&&!layout.rooms.some(r=>r.id===sealed.id)
+    ?[...layout.rooms,sealed]:layout.rooms;
+  return {...layout,tiles,rooms};
+}
+
+/** One seeded geometry contract for all ordinary floors. Floor 01 is the
+ * active authored pilot; the legacy generator remains explicit only. */
 export function generateExpeditionLayout(
   campaignSeed: number, floor: number,
 ): DungeonLayout {
-  return floor >= 1 && floor <= 4
+  if(floor===1)return generateForgottenCatacombs(campaignSeed);
+  return floor >= 2 && floor <= 4
     ? generateDungeonLayout(campaignSeed, floor, 19, 19)
     : generateDungeonLayout(campaignSeed, floor);
 }

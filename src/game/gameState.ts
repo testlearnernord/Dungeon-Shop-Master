@@ -27,7 +27,8 @@ import {createEmployees,type EmployeeState} from "./employees.ts";
 export type { AdventurerState } from "./adventurers.ts";
 import type {SurveyorPlan} from "./dungeonDiscovery.ts";
 import type {FallenHero} from "./fallenHeroes.ts";
-export const SIMULATION_VERSION = 55;
+// Floor 01 geometry changed. Alpha policy: start a new campaign, no migration.
+export const SIMULATION_VERSION = 56;
 
 export interface ShopEconomyState {
   readonly balance: number;

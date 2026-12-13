@@ -48,7 +48,8 @@ export function dungeonSiteCooldown(layout: DungeonLayout, site: DungeonFeature)
  * Date-only records/atomic fixtures keep their original calendar policy. */
 export function dungeonSiteCooldownTicks(layout:DungeonLayout,site:DungeonFeature):number{
   const stagger=((layout.seed^hashName(site.id))>>>0)%3;
-  const minutes=site.kind==="monster"?5+2*stagger:
+  const minutes=layout.pilot?(site.kind==="monster"?3+stagger:10):
+    site.kind==="monster"?5+2*stagger:
     site.kind==="trap"?12+3*stagger:18+6*stagger;
   return minutes*1200;
 }
