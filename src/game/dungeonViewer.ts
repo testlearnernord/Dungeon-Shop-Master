@@ -13,6 +13,7 @@ import type {GameState} from "./gameState.ts";
 import { createHeroVisual } from "./heroVisual.ts";
 import {setupTutorialDungeonVisuals} from "./corpseRecoveryVisuals.ts";
 import {mountDossier} from "../profileDeck.ts";
+import {spawnWallbreakerEffect,type WallbreakerEffect} from "./wallbreakerFx.ts";
 import type { HeroVisual } from "./heroVisual.ts";
 import { DungeonReplayScene, type DungeonTileMesh, type DungeonMarkerMesh, type DungeonRoomDecoration } from "./dungeonReplayScene.ts";
 import {buildDungeonPlayback} from "./dungeonReplayPlayback.ts";
@@ -82,6 +83,7 @@ const isInteractiveTarget=(target:EventTarget|null):boolean=>
  */
 export class DungeonViewer {
   private scene: Scene | null = null;
+  private wallbreakerEffects:WallbreakerEffect[]=[];
   private tutorialVisuals:ReturnType<typeof setupTutorialDungeonVisuals>|null=null;
   private rewardFeedback:ReturnType<typeof createFloatingRewardFeedback>|null=null;
   private camera: UniversalCamera | null = null;
@@ -1006,6 +1008,7 @@ export class DungeonViewer {
     this.scene?.dispose();
     const scene = new Scene(this.engine);
     this.scene = scene;
+    this.wallbreakerEffects=[];
     this.tutorialVisuals=setupTutorialDungeonVisuals(scene,layout.floor,p=>getWorld(layout,p),()=>{this.sfx?.play("relic-lightning");this.sfx?.play("hero-death");});
     this.rewardFeedback=createFloatingRewardFeedback(scene);
     scene.clearColor = new Color4(0.025,0.033,0.030,1);
@@ -1620,8 +1623,15 @@ export class DungeonViewer {
   private paintFloor(view:LiveFloorSpectatorFrame):void {
     const activeLayout=liveExpeditionLayout(this.store.state,view.floor);
     if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
+      const prior=this.layout;
+      const opened=prior?.floor===activeLayout.floor&&prior.seed===activeLayout.seed&&this.panel.classList.contains("galvik-intervention")
+        ?(activeLayout.pilot?.walls??[]).filter(w=>tileAt(prior,w.x,w.z)==="wall"&&tileAt(activeLayout,w.x,w.z)!=="wall"): [];
       const pose=this.mapPose();this.layout=activeLayout;this.createScene(activeLayout);
       if(pose)this.setMapPose(pose);
+      if(this.scene&&opened.length){
+        for(const wall of opened)this.wallbreakerEffects.push(spawnWallbreakerEffect(this.scene,getWorld(activeLayout,wall),TILE_SIZE,WALL_HEIGHT));
+        this.sfx?.play("wallbreaker");
+      }
     }
     if(this.layout){
       const unresolved=this.layout.features.filter(feature=>
@@ -2085,6 +2095,7 @@ export class DungeonViewer {
   update(deltaSeconds:number):void {
     if(!this.active||!this.camera||!this.layout)return;
     const dt=Math.min(0.1,Math.max(0,deltaSeconds));
+    this.wallbreakerEffects=this.wallbreakerEffects.filter(fx=>{if(fx.update(dt))return true;fx.dispose();return false;});
     if(this.liveArena.isActive){
       this.liveArena.updateCamera(dt,this.keys);
       this.paintCombatIntro();

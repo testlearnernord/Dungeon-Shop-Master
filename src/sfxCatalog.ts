@@ -48,6 +48,7 @@ export const SFX_CATALOG = [
   {id:"lava-burn",label:"Lava · damage",owner:"world",family:"environment"},
   {id:"troll-death",label:"Troll · death",owner:"troll",family:"voice"},
   {id:"hero-death",label:"Hero · death",owner:"hero",family:"voice"},
+  {id:"wallbreaker",label:"Galvik · Wallbreaker",owner:"world",family:"magic"},
   {id:"relic-lightning",label:"Forgotten Crystal · lightning strike",owner:"world",family:"magic"},
   {id:"rock-crumble",label:"Rock · crumble",owner:"world",family:"environment"},
   {id:"fishing-cast",label:"Fishing · cast and splash",owner:"world",family:"environment"},

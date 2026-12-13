@@ -31,7 +31,7 @@ export function startCorpseRecovery(state:GameState,heroId:string):{state:GameSt
   return {state,message:"Clear the secret cellar door before sending Tettel."};
  const opened={...state,cellarDoorOpen:true};
  const home=employeeHome(opened);
- const drop=[GRAVEYARD_POSITION,{x:-1.75,z:-25},home].find(p=>p&&employeeWalkable(opened,p)&&employeeRoute(opened,arrival,p));
+ const drop=[{x:GRAVEYARD_POSITION.x,z:GRAVEYARD_POSITION.z+1},{x:GRAVEYARD_POSITION.x+1,z:GRAVEYARD_POSITION.z},home].find(p=>p&&employeeWalkable(opened,p)&&employeeRoute(opened,arrival,p));
  if(!drop||!employeeRoute(opened,worker,portal))
   return {state,message:"Clear a connected route from the cellar to the shop portal."};
  return {state:{...opened,corpseRecovery:{heroId:body.heroId,sourceFloor:body.floor,floor:body.floor,phase:"to-portal",x:body.x,z:body.z,startedTick:state.worldClock.tick,dropX:drop.x,dropZ:drop.z},

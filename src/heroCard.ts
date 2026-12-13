@@ -21,7 +21,7 @@ const pict=(icon:InterfaceIcon,text:string)=>{
 };
 const metric=(icon:InterfaceIcon,title:string,value:string)=>{
   const cell=make("span","hero-card-metric");
-  cell.title=title+": "+value;cell.append(dossierSprite(icon,title),
+  cell.title=title+": "+value;cell.append(["swords","shield","skull","heart","spark","arrow-right","coin","bag","food"].includes(icon)?dossierSprite(icon,title):pict(icon,title),
     make("span","hero-card-metric-value",value));
   return cell;
 };

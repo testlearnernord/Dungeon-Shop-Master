@@ -41,7 +41,13 @@ export function setupTutorialShopBody(scene:Scene){
  return (state:GameState,tettel:TransformNode)=>{
   const records=state.graveyard??[];
   for(const [key,mesh] of graves)if(!records.some(v=>v.heroId===key)){mesh.dispose();graves.delete(key);}
-  // The monument represents an expandable stored collection, not a second set of inventories.
+  // A persistent marker for each deposited body. Detailed ownership lives
+  // in the ledger; only the latest body is laid out at the receiving slab.
+  for(const [index,record] of records.entries())if(!graves.has(record.heroId)){
+    const marker=MeshBuilder.CreateBox("graveyard-token-"+record.heroId,{width:.13,height:.22,depth:.11},scene);
+    const slot=index%24;marker.position.set(GRAVEYARD_POSITION.x-.64+(slot%12)*.115,CELLAR_FLOOR_Y+.4+Math.floor(slot/12)*.24,GRAVEYARD_POSITION.z-.57);
+    marker.material=gold;marker.isPickable=false;marker.metadata={heroId:record.heroId,graveyard:true};graves.set(record.heroId,marker);
+  }
   monument.metadata={graveyard:true,storedBodies:records.length};
   const r=state.corpseRecovery,shown=r?.phase==="cross-in"||r?.phase==="to-cellar"||r?.phase==="delivered";
   if(!shown||!r){body?.root.dispose(false,true);body=null;id="";return;}

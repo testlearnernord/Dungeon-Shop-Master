@@ -144,7 +144,8 @@ export function setupLiveDungeonHud(
     tutorial.hidden=viewer.liveMapFloor!==1||rel?.status==="recovered";
     if(tutorial.hidden)return;
     const rec=s.corpseRecovery?.heroId===rel?.heroId?s.corpseRecovery:null;
-    tutorialTitle.textContent=rel?"The Forgotten Crystal":opened?"A mysterious crystal":"A sealed chamber";
+    const heading=rel?"The Forgotten Crystal":opened?"A mysterious crystal":"A sealed chamber";
+    if(tutorialTitle.textContent!==heading)tutorialTitle.textContent=heading;
     const text=rel?(rec?"Tettel is recovering the fallen adventurer.":"The crystal is bound to the fallen adventurer. Visit the Graveyard in your cellar to dispatch Tettel."):opened?"Resume time and let the adventurers discover the chamber.":"Enter Galvik's Power and select Wallbreaker to open the ancient seal.";
     if(tutorialText.textContent!==text)tutorialText.textContent=text;
   }

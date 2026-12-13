@@ -15,8 +15,8 @@ export function mountDossier(host:HTMLElement,card:HTMLElement,key:string){
  const fixed=[...card.children].filter(c=>c.matches(".hero-card-identity,.hero-card-vitals,.monster-card-identity,.monster-meter"));
  const all=[...card.children].filter(c=>!fixed.includes(c));
  const pages=[
-  {id:"overview",name:"Overview",icon:"swords",items:all.filter(c=>c.matches(".hero-card-equipment,.hero-card-stats,.hero-card-traits,.monster-metrics,.monster-ability-section,.monster-loot-section,.monster-origin"))},
-  {id:"inventory",name:"Loot",icon:"bag",items:all.filter(c=>c.matches(".hero-card-inventory"))},
+  {id:"overview",name:"Overview",icon:"swords",items:all.filter(c=>c.matches(".hero-card-equipment,.hero-card-stats,.hero-card-traits,.monster-metrics,.monster-ability-section"))},
+  {id:"inventory",name:"Loot",icon:"bag",items:all.filter(c=>c.matches(".hero-card-inventory,.monster-loot-section,.monster-origin"))},
   {id:"activity",name:"Activity",icon:"spark",items:all.filter(c=>c.matches(".hero-card-situation"))},
   {id:"echoes",name:"Echoes",icon:"skull",items:all.filter(c=>c.matches(".hero-card-events"))},
  ].filter(p=>p.items.length);
