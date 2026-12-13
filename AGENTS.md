@@ -126,3 +126,6 @@ Exhausted ordinary route resupply: an affordable first class weapon or sale-wort
 
 
 **Animation completion:** source curation stays 37 accepted; female-005 is explicitly a repair candidate, not an accepted mocap clip. Six distinct derived recipes build actor-local groups on demand; never mutate source tracks. Actual committed cue, search progress and cargo own action selection. Unknown melee/staff historical fallback and review-only chest remain explicit. Wrist correction is presentation-only and bounded. Verify actual joints, seam and equipped spear, not just catalog names. Art/real-device acceptance remains open.
+
+
+**HQ RC checkpoint (2026-12-13):** #562 exact-head gates passed and merged (`2fc5bb6`). [Release-candidate audit](docs/HQ_HERO_RELEASE_CANDIDATE.md) records actual surface coverage and open gates. Full roster matrix and real LIVE floor/arena saved-fixture test are explicitly scoped to RC; no default activation. Historical exploration, table miniatures, real-device and owner art acceptance remain open. No equipment thaw.

@@ -34,6 +34,7 @@ on:
           - hq-hero-library
           - hq-hero-evidence
           - hq-headwear
+          - hq-release-candidate
           - unit
           - browser
           - full
@@ -88,6 +89,7 @@ jobs:
           name: hq-targeted-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/dsm-hq-deployment-*/report.json
+            ${{ runner.temp }}/dsm-hq-deployment-*/*-animation-completion.json
             ${{ runner.temp }}/dsm-hq-deployment-*/*.png
           if-no-files-found: warn
           retention-days: 7
@@ -111,7 +113,7 @@ jobs:
         env:
           MANUAL: ${{ github.event_name == 'workflow_dispatch' && inputs.suite == 'hq-headwear' }}
         run: |
-          if [ "$MANUAL" = "true" ] || git diff --name-only HEAD^1 HEAD | grep -Eq '^src/game/hqHeroAnatomical(Headwear|Groom)[.]ts$'; then
+          if [ "$MANUAL" = "true" ] || git diff --name-only HEAD^1 HEAD | grep -Eq '^src/game/hqHeroAnatomical(Headwear|Groom|HairOcclusion)[.]ts$'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -141,13 +143,15 @@ jobs:
           name: hq-headwear-${{ matrix.shard }}-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/dsm-hq-deployment-*/report.json
+            ${{ runner.temp }}/dsm-hq-deployment-*/*-animation-completion.json
             ${{ runner.temp }}/dsm-hq-deployment-*/*.png
           if-no-files-found: warn
           retention-days: 7
 
 
   roster:
-    if: github.event_name != 'pull_request' && ((inputs.suite || 'hq-hero-library') == 'hq-hero-library' || inputs.suite == 'hq-hero-evidence' || inputs.suite == 'full')
+    # One intentional RC branch or explicit dispatch; ordinary PRs stay lean.
+    if: (github.event_name == 'pull_request' && github.head_ref == 'hq-release-candidate') || (github.event_name != 'pull_request' && ((inputs.suite || 'hq-hero-library') == 'hq-hero-library' || inputs.suite == 'hq-hero-evidence' || inputs.suite == 'hq-release-candidate' || inputs.suite == 'full'))
     name: HQ roster shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -180,12 +184,43 @@ jobs:
           name: hq-roster-${{ matrix.shard }}-${{ github.run_id }}
           path: |
             ${{ runner.temp }}/dsm-hq-deployment-*/report.json
+            ${{ runner.temp }}/dsm-hq-deployment-*/*-animation-completion.json
             ${{ runner.temp }}/dsm-hq-deployment-*/*.png
           if-no-files-found: warn
           retention-days: 7
 
+  rc-surfaces:
+    if: (github.event_name == 'pull_request' && github.head_ref == 'hq-release-candidate') || (github.event_name == 'workflow_dispatch' && inputs.suite == 'hq-release-candidate')
+    name: HQ RC live surfaces and lifecycle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium
+      - name: Real campaign LIVE floor and arena (worker path)
+        timeout-minutes: 20
+        env:
+          DSM_HQ_RC: "1"
+          HQ_ANATOMY_BAKE: "off"
+        run: xvfb-run -a npx playwright test tests/hqReleaseCandidate.spec.ts --workers=1
+      - name: Upload RC surface evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hq-rc-surfaces-${{ github.run_id }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
   browser:
-    if: github.event_name != 'pull_request' && inputs.suite != 'hq-hero-evidence' && inputs.suite != 'hq-headwear'
+    if: github.event_name != 'pull_request' && inputs.suite != 'hq-hero-evidence' && inputs.suite != 'hq-headwear' && inputs.suite != 'hq-release-candidate'
     timeout-minutes: 60
     name: Regression (${{ (inputs.suite || 'hq-hero-library') }}, ${{ github.event_name == 'pull_request' && 'automatic' || 'manual' }})
     runs-on: ubuntu-24.04

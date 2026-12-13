@@ -97,3 +97,6 @@ Living Heroes V2 candidate: real linked Head tracking, observed contacts, dungeo
 
 
 HQ Animation Completion candidate: seven missing semantic slots now selectable (one source repair, six derived motions), unknown melee intentionally unsupported. Actual combat and remains adapters connected; chest candidate remains review-only. Complete technical gates and manual art checks before HQ RC; no gear thaw.
+
+
+**HQ RC checkpoint (2026-12-13):** #562 exact-head gates passed and merged (`2fc5bb6`). [Release-candidate audit](HQ_HERO_RELEASE_CANDIDATE.md) records actual surface coverage and open gates. Full roster matrix and real LIVE floor/arena saved-fixture test are explicitly scoped to RC; no default activation. Historical exploration, table miniatures, real-device and owner art acceptance remain open. No equipment thaw.

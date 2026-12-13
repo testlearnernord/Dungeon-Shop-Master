@@ -28,7 +28,7 @@ function releaseHqAssets(bake:boolean){
 export default defineConfig(({command})=>{
   // Ordinary game and Pages use HQ. Existing E2E-only legacy fixtures stay
   // deterministic; the dedicated HQ browser gate covers the new renderer.
-  const hq=process.env.VITE_E2E!=="1";
+  const hq=process.env.VITE_E2E!=="1"||(command==="serve"&&process.env.VITE_E2E_HQ==="1");
   return {
   base: "/Dungeon-Shop-Master/",
   define: {"import.meta.env.VITE_HQ_SHOP_PREVIEW": JSON.stringify(hq?"1":"0")},
