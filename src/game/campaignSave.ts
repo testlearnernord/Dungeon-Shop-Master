@@ -10,6 +10,7 @@ import {dungeonBuybackPrice,usedGearPrice} from "./dungeonBuyback.ts";
 import {surveyorPlanSource,SURVEYOR_PLAN_PRICE} from "./dungeonDiscovery.ts";
 import {MONSTER_XP_PER_KILL} from "./monsterProgression.ts";
 import {UNIQUE_RELICS} from "./uniqueRelics.ts";
+import {tutorialRecoveryProblem} from "./tutorialRecovery.ts";
 import { ECONOMY, ITEMS,createEmptyShelfSlots,SHELF_GOODS,reservedBagUnits } from "./economy.ts";
 import {WEAPON_NAMES,ARMOR_NAMES} from "./gearCatalog.ts";
 import {isTraitId,MAX_HERO_TRAITS} from "./traitCatalog.ts";
@@ -1041,7 +1042,7 @@ function validateState(value: unknown): asserts value is GameState {
     "dungeonWorlds", "shopLayout", "shopCarts", "shopDebts",
     "shopRoom","bedroomFurniture","rosterBoard","wallClock",
     "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","buybackChestOpen","surveyorPlan","fallenHeroes",
-  ], ["wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics","caveTrollXp"]);
+  ], ["wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics","caveTrollXp","tutorialRecovery"]);
   if(state.caveTrollXp!==undefined){const xp=integer(state.caveTrollXp,"payload.caveTrollXp",0,100000000);if(xp%MONSTER_XP_PER_KILL)fail("payload.caveTrollXp","must be whole kill awards");}
   const room=state.shopRoom;
   if (!isValidShopRoomGeometry(room))
@@ -1879,10 +1880,11 @@ function validateState(value: unknown): asserts value is GameState {
   {
     const seen=new Set<string|number>();const receipts=(state.events as GameState["events"]).filter(e=>e.type==="relic-buyback");
     for(const [i,raw] of array(state.uniqueRelics??[],"payload.uniqueRelics").entries()){
-      const path="payload.uniqueRelics["+i+"]";const relic=object(raw,path,["id","status","heroId","foundDay"]);
+      const path="payload.uniqueRelics["+i+"]";const relic=object(raw,path,["id","status","heroId","foundDay"],["foundTick"]);
       const id=text(relic.id,path+".id");unique(id,seen,path);
       const def=UNIQUE_RELICS.find(r=>r.id===id);if(!def)fail(path,"unknown relic");
-      choice(relic.status,["carried","purchased"],path+".status");
+      choice(relic.status,["carried","purchased","recovered"],path+".status");
+      if(relic.foundTick!==undefined)integer(relic.foundTick,path+".foundTick",0,clockTick);
       const heroId=text(relic.heroId,path+".heroId");if(!heroIds.has(heroId))fail(path,"unknown owner");
       const foundDay=integer(relic.foundDay,path+".foundDay",1,day);
       const world=(state.dungeonWorlds as GameState["dungeonWorlds"]).find(w=>w.floor===def.floor)?.world;
@@ -1893,6 +1895,7 @@ function validateState(value: unknown): asserts value is GameState {
     if(receipts.some(e=>!seen.has(e.relicId!)))fail("payload.uniqueRelics","unowned receipt");
     for(const def of UNIQUE_RELICS){const world=(state.dungeonWorlds as GameState["dungeonWorlds"]).find(w=>w.floor===def.floor)?.world;if(world?.resolvedFeatureIds.includes(def.siteId)&&!seen.has(def.id))fail("payload.uniqueRelics","resolved relic without owner");}
   }
+  {const problem=tutorialRecoveryProblem(state as unknown as GameState);if(problem)fail("payload.tutorialRecovery",problem);}
   // Only complete, real recordings may be protected beyond the lookback.
   const pins=array(state.savedReplayIds,"payload.savedReplayIds");
   if(pins.length>MAX_SAVED_REPLAYS)

@@ -669,8 +669,16 @@ export function simulateSpatialDungeonPartyDay(
       if(feature.subtype==="unique-relic"){
         resolved.add(feature.id);
         siteCycles=resolveDungeonSite(siteCycles,feature.id,day,options.worldTick);
-        step(t+0.1,"treasure",feature.id);
-        continue;
+        // One living collector, even when a whole party arrives together.
+        // Consume the source BEFORE the fatal effect, so nobody can pick it up again.
+        const victim=members.filter(m=>m.hp>0).sort((a,b)=>a.hero.id.localeCompare(b.hero.id))[0];
+        if(!victim)throw new Error("A relic requires a living collector");
+        victim.steps.push({...current,t:t+.1,action:"treasure",featureId:feature.id,hp:victim.hp});
+        victim.hp=0;
+        victim.steps.push({...current,t:t+.2,action:"death",featureId:feature.id,hp:0});
+        for(const m of members)if(m!==victim)m.steps.push({...current,t:t+.2,action:"retreat",hp:m.hp});
+        outcome="retreat";
+        break;
       }
       const rng=new SeededRandom(dungeonGenerationSeed(
         (layout.seed^Math.imul(idx,1597334677))>>>0,

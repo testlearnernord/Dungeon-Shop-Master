@@ -29,7 +29,8 @@ import type {SurveyorPlan} from "./dungeonDiscovery.ts";
 import type {OwnedRelic,UniqueRelicId} from "./uniqueRelics.ts";
 import type {FallenHero} from "./fallenHeroes.ts";
 // Floor 01 geometry changed. Alpha policy: start a new campaign, no migration.
-export const SIMULATION_VERSION = 57;
+import type {TutorialRecovery} from "./tutorialRecovery.ts";
+export const SIMULATION_VERSION = 58;
 
 export interface ShopEconomyState {
   readonly balance: number;
@@ -125,6 +126,7 @@ export interface GameState {
   /** One campaign-unique recovered discovery, not bulk material stock. */
   readonly surveyorPlan:SurveyorPlan|null;
   readonly uniqueRelics?:readonly OwnedRelic[];
+  readonly tutorialRecovery?:TutorialRecovery|null;
   readonly caveTrollXp?:number;
   readonly fallenHeroes:readonly FallenHero[];
   /** Fishing score only; fish goods will use the normal economy when added. */
@@ -181,7 +183,7 @@ export function createGameState(seed = DEFAULT_SEED, config: Partial<PopulationC
     cellarTable: {...DEFAULT_CELLAR_TABLE},
     cellarDoorOpen: false,
     buybackChestOpen:true,
-    surveyorPlan:null,uniqueRelics:[],caveTrollXp:0,
+    surveyorPlan:null,uniqueRelics:[],caveTrollXp:0,tutorialRecovery:null,
     fallenHeroes:[],
     cellarFishCaught: 0,
     shopCarts: [],

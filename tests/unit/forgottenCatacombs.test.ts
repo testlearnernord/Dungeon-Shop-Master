@@ -101,8 +101,6 @@ import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {serializeSave,parseSave} from "../../src/game/campaignSave.ts";
 import {claimUniqueRelics,galvikManaCapacity} from "../../src/game/uniqueRelics.ts";
-import {buybackAtChest} from "../../src/game/dungeonBuyback.ts";
-import {buybackDock} from "../../src/game/buybackChestPlacement.ts";
 import {advanceSpatialDungeonPartyStep} from "../../src/game/spatialDungeonExploration.ts";
 import {projectMonsterCards} from "../../src/game/monsterCardView.ts";
 test("Wallbreaker commits a persistent opening once and never advances the clock",()=>{
@@ -115,24 +113,34 @@ test("Wallbreaker commits a persistent opening once and never advances the clock
   const loaded=parseSave(serializeSave(store.state));
   assert.deepEqual(loaded.dungeonWorlds.find(w=>w.floor===1)?.world.openedWalls,["relic-seal"]);
 });
-test("Actual tile contact claims crystal once; only physical paid buyback increases capacity",()=>{
+import {startTutorialRecovery,advanceRecoveryDungeon,advanceRecoveryShop} from "../../src/game/tutorialRecovery.ts";
+test("Tutorial crystal kills exactly one collector and remains unique even for a party",()=>{
   const state=createGameState(seed);
-  const hero={...state.adventurers[0],floor:1 as const,status:"exploring" as const};
+  const party=state.adventurers.slice(0,2).map(h=>({...h,floor:1 as const,status:"exploring" as const}));
   const opened=generateExpeditionLayout(seed,1,["relic-seal"]);
+  assert(!layout.features.some(f=>f.subtype==="unique-relic"));
   const relic=opened.features.find(f=>f.subtype==="unique-relic")!,from=dungeonNeighbors(opened,relic)[0];
   const world={...emptySpatialDungeonWorld(),openedWalls:["relic-seal" as const],
-    heroes:[{heroId:hero.id,x:from.x,z:from.z,visited:[from.z*opened.width+from.x]}]};
-  const result=advanceSpatialDungeonPartyStep([hero],world,seed,1,new Set([hero.id]),{tacticalStep:relic,deferCombat:true,deferReturn:true});
-  const owned=claimUniqueRelics([],result,1);
-  assert.equal(owned.length,1);assert.equal(owned[0].heroId,hero.id);
-  assert.equal(result.ticks[0].gainedGold,0);assert.equal(claimUniqueRelics(owned,result,1),owned);
-  const returned={...state,uniqueRelics:owned};
-  assert.equal(galvikManaCapacity(returned),100);
-  const bought=buybackAtChest(returned,hero.id,buybackDock(returned.shopLayout));
-  assert.equal(bought.uniqueRelics?.[0].status,"purchased");
-  assert.equal(galvikManaCapacity(bought),125);
-  assert.equal(bought.shopEconomy.balance,returned.shopEconomy.balance-12);
-  assert.equal(buybackAtChest(bought,hero.id,buybackDock(returned.shopLayout)),bought);
+    heroes:party.map(h=>({heroId:h.id,x:from.x,z:from.z,visited:[from.z*opened.width+from.x]}))};
+  const result=advanceSpatialDungeonPartyStep(party,world,seed,1,new Set(party.map(h=>h.id)),{tacticalStep:relic,deferCombat:true,deferReturn:true});
+  const dead=result.ticks.filter(t=>t.adventurer.status==="dead");assert.equal(dead.length,1);assert.equal(dead[0].adventurer.health,0);
+  assert(result.ticks.some(t=>t.adventurer.health>0));
+  const owned=claimUniqueRelics([],result,1,50);assert.equal(owned.length,1);assert.equal(owned[0].heroId,dead[0].adventurer.id);
+  assert.equal(claimUniqueRelics(owned,result,1),owned);
+  assert.equal(galvikManaCapacity({...state,uniqueRelics:owned}),100);
+  assert(result.world.resolvedFeatureIds.includes(relic.id));
+  const returned={...state,uniqueRelics:owned,adventurers:state.adventurers.map(h=>h.id===dead[0].adventurer.id?dead[0].adventurer:h),
+    cellarDoorOpen:true,dungeonWorlds:[{floor:1 as const,world:result.world}],
+    fallenHeroes:[{heroId:dead[0].adventurer.id,floor:1 as const,x:relic.x,z:relic.z,day:1}]};
+  const dispatched=startTutorialRecovery(returned);assert(dispatched.state.tutorialRecovery,dispatched.message);
+  assert.equal(startTutorialRecovery(dispatched.state).state,dispatched.state);
+  let moving={...dispatched.state,tutorialRecovery:{...dispatched.state.tutorialRecovery!,phase:"search" as const,...opened.entrance}} as typeof state;
+  for(let n=0;n<200&&moving.tutorialRecovery?.phase!=="to-cellar";n++)moving=advanceRecoveryDungeon(moving);
+  assert.equal(moving.tutorialRecovery?.phase,"to-cellar");assert.equal(moving.fallenHeroes.length,0);
+  assert.equal(galvikManaCapacity(moving),100);
+  assert.equal(moving.adventurers.find(h=>h.id===dead[0].adventurer.id)?.inventory,dead[0].adventurer.inventory);
+  const drop=moving.tutorialRecovery!;const final=advanceRecoveryShop({...moving,worldClock:{...moving.worldClock,tick:1},employees:moving.employees.map(e=>({...e,x:drop.dropX,z:drop.dropZ,lastStepTick:0}))});
+  assert.equal(final.tutorialRecovery?.phase,"delivered");assert.equal(galvikManaCapacity(final),125);
 });
 test("Three individual monster dossiers read committed XP and HP, respawn has fresh identity",()=>{
   const world=advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),layout,1,0,[]);

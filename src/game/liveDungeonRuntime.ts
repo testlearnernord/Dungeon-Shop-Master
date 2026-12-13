@@ -16,6 +16,7 @@ import {hasDungeonLineOfSight} from "./heroPerception.ts";
 import {dungeonSiteGeneration} from "./dungeonRegeneration.ts";
 import {claimSurveyorPlan} from "./dungeonDiscovery.ts";
 import {claimUniqueRelics} from "./uniqueRelics.ts";
+import {advanceRecoveryDungeon} from "./tutorialRecovery.ts";
 import {recordFallenHeroes,recoverFallenAt,REMAINS_LOOT_TICKS,AUTONOMOUS_HERO_REMAINS_RECOVERY,cancelFallenHeroSearches} from "./fallenHeroes.ts";
 import {chooseLiveHeroDungeonDecision,selectKnownResourceSite,carriedDungeonFindCount,
   salvageReturnThreshold,isBossExpeditionCandidate,isBossExpeditionParty,
@@ -774,7 +775,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           {...b,search:{heroId:t.adventurer.id,startedTick:tick}}:b);
       }
     }
-    const newRelics=claimUniqueRelics(uniqueRelics,result,day);
+    const newRelics=claimUniqueRelics(uniqueRelics,result,day,tick);
     const relicFinder=newRelics!==uniqueRelics?newRelics.at(-1)?.heroId:undefined;
     uniqueRelics=newRelics;
     const newFinder=relicFinder??(surveyorPlan!==previousDiscovery?surveyorPlan?.heroId:undefined);
@@ -911,7 +912,9 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           // no additional simulation, RNG, AI or routine-step save bloat.
           ...(individual.adventurer.status==="dead"?
             {dungeonReplay:individual.replay}:{}),
-          message:`${individual.adventurer.name}'s expedition changed. Details await a report.`,
+          message:individual.replay.steps.some(s=>s.action==="death"&&s.featureId==="relic-forgotten-crystal")
+            ?individual.adventurer.name+" was slain by the Forgotten Crystal. Tettel can recover the body."
+            :`${individual.adventurer.name}'s expedition changed. Details await a report.`,
         });
       }
     }
@@ -1077,7 +1080,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       combats,partyBossCombat,returns,plans:[...plans.values()]},
     events:[...state.events,...activities,...party.events],
   };
-  const scheduled=queueNextDungeonWorldTick(next);
+  const scheduled=queueNextDungeonWorldTick(advanceRecoveryDungeon(next));
   const previouslyActive=state.liveDungeon.combats.length>0||
     !!state.liveDungeon.partyBossCombat;
   return previouslyActive||!(combats.length||partyBossCombat)?scheduled:
