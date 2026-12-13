@@ -210,6 +210,7 @@ test("Surveyor is one canonical catalogue relic with paid or Graveyard acquisiti
  assert.equal(relicExpansionTier(bought),2);assert.equal(bought.shopEconomy.balance,atShop.shopEconomy.balance-12);
  assert.equal(bought.events.filter(e=>e.type==="relic-buyback"&&e.relicId==="surveyor-plan").length,1);
  const store=new GameStore(bought);
+ assert.equal(store.unlockShopExpansion(1),"Shop expansion unlocked.");
  assert.equal(store.unlockShopExpansion(2),"Shop expansion unlocked.");
  assert.equal(store.unlockShopExpansion(3),"Shop expansion unlocked.");
 });
