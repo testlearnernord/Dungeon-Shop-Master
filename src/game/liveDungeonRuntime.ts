@@ -15,7 +15,7 @@ import {generateExpeditionLayout,dungeonDownStair,type DungeonPoint} from "./dun
 import {hasDungeonLineOfSight} from "./heroPerception.ts";
 import {dungeonSiteGeneration} from "./dungeonRegeneration.ts";
 import {claimSurveyorPlan} from "./dungeonDiscovery.ts";
-import {recordFallenHeroes,recoverFallenAt,REMAINS_LOOT_TICKS} from "./fallenHeroes.ts";
+import {recordFallenHeroes,recoverFallenAt,REMAINS_LOOT_TICKS,AUTONOMOUS_HERO_REMAINS_RECOVERY,cancelFallenHeroSearches} from "./fallenHeroes.ts";
 import {chooseLiveHeroDungeonDecision,selectKnownResourceSite,carriedDungeonFindCount,
   salvageReturnThreshold,isBossExpeditionCandidate,isBossExpeditionParty,
   needsHealthResupply,needsExpeditionRecovery,unresolvedRecoveryPlan,canRiskOrdinaryDescent,
@@ -341,9 +341,11 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
   let rngState=state.rngState;
   const activities:WorldEvent[]=[];
   const arrivalsByHero=new Map<string,SpatialDungeonReplay>();
+  // Frozen searches from older saves release their hero without transferring loot.
+  if(!AUTONOMOUS_HERO_REMAINS_RECOVERY)fallenHeroes=cancelFallenHeroSearches(fallenHeroes);
   // Existing searches own this movement tick, including the completion tick.
   // Reserve before grouping so neither stairs nor a companion can drag them away.
-  fallenHeroes=fallenHeroes.map(body=>{
+  if(AUTONOMOUS_HERO_REMAINS_RECOVERY)fallenHeroes=fallenHeroes.map(body=>{
     if(!body.search)return body;
     const searcher=byId.get(body.search.heroId);
     const at=dungeonWorldAt(dungeonWorlds,body.floor).heroes.find(h=>h.heroId===body.search!.heroId);
@@ -752,7 +754,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     surveyorPlan=claimSurveyorPlan(surveyorPlan,state.seed,day,result,[...byId.values()],fallenHeroes);
     // Begin one exclusive search only at a real occupied death tile.
     // Preview the pure transfer to avoid searching empty/unusable remains.
-    if(!result.pendingCombat&&!threat&&!remembered&&!homeward&&
+    if(AUTONOMOUS_HERO_REMAINS_RECOVERY&&!result.pendingCombat&&!threat&&!remembered&&!homeward&&
        result.ticks.every(t=>t.adventurer.health>0)){
       for(const t of result.ticks){
         const position=result.world.heroes.find(p=>p.heroId===t.adventurer.id);
@@ -1019,7 +1021,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
   // Resolve only after monster contact arbitration: an attack interrupts
   // the search before a single item or coin can change owner.
   const fightingNow=new Set(combats.flatMap(c=>c.heroIds));
-  fallenHeroes=fallenHeroes.map(body=>{
+  if(AUTONOMOUS_HERO_REMAINS_RECOVERY)fallenHeroes=fallenHeroes.map(body=>{
     const search=body.search;
     if(!search)return body;
     const hero=byId.get(search.heroId);

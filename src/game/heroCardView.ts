@@ -1,5 +1,6 @@
 import type {AdventurerState,AdventurerRole} from "./adventurers.ts";
 import {heroProgression} from "./heroProgression.ts";
+import {AUTONOMOUS_HERO_REMAINS_RECOVERY} from "./fallenHeroes.ts";
 import type {GameState} from "./gameState.ts";
 import type {ItemId} from "./economy.ts";
 import type {SpatialDungeonReplay} from "./spatialDungeonExploration.ts";
@@ -57,7 +58,7 @@ export function liveHeroCard(
     health:context.health??actor?.hp??hero.health,maxHealth:actor?.maxHp??heroProgression(hero).maxHealth,
     xp:hero.xp,gold:hero.gold,
     floor:typeof hero.floor==="number"?hero.floor:null,status:actor?"combat":hero.status,
-    activity:context.activity??actor?.phase??(state.fallenHeroes.some(b=>b.search?.heroId===hero.id)?"Looting remains":null),goal:context.goal??plan?.goal??null,
+    activity:context.activity??actor?.phase??(AUTONOMOUS_HERO_REMAINS_RECOVERY&&state.fallenHeroes.some(b=>b.search?.heroId===hero.id)?"Looting remains":null),goal:context.goal??plan?.goal??null,
     action:context.action??plan?.action??null,
     party:group?.memberIds??[],stats:displayedHeroStats(hero),traits:hero.traits,
     equipment:hero.equipment,inventory:hero.inventory,recent,observations:[],

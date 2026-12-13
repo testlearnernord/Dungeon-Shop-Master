@@ -70,7 +70,7 @@ test("recovery requires the same physical tile, transfers existing ownership onl
   assert.equal(again.deceased.length,0);
 });
 
-test("scheduled LIVE movement recovers a genuine fallen hero and leaves the body visible",()=>{
+test("frozen LIVE hero recovery leaves corpse and possessions untouched after arrival and reload",()=>{
   const {state,trap,at,layout,result,dead,fallen}=fixture();
   const survivor={...state.adventurers.find(h=>h.id!==dead.id)!,
     floor:1 as const,status:"exploring" as const,shopStayDays:0};
@@ -93,23 +93,16 @@ test("scheduled LIVE movement recovers a genuine fallen hero and leaves the body
   assert.equal(position?.x,trap.x);
   assert.equal(position?.z,trap.z);
   assert.equal(store.state.adventurers.find(h=>h.id===survivor.id)?.gold,survivor.gold);
-  assert.equal(selectLiveFloorSpectatorFrame(store.state,1)?.heroes.find(h=>h.id===survivor.id)?.activity,"looting");
+  assert.notEqual(selectLiveFloorSpectatorFrame(store.state,1)?.heroes.find(h=>h.id===survivor.id)?.activity,"looting");
   const checkpoint=parseSave(serializeSave(store.state));
-  assert.deepEqual(checkpoint,store.state);
   const resumed=new GameStore(checkpoint);
-  store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
-  resumed.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  store.advanceWorldTime(2*DUNGEON_STEP_INTERVAL_TICKS);
+  resumed.advanceWorldTime(2*DUNGEON_STEP_INTERVAL_TICKS);
   assert.deepEqual(resumed.state,store.state);
-  assert.equal(store.state.adventurers.find(h=>h.id===survivor.id)?.gold,survivor.gold);
-  const held=store.state.dungeonWorlds.find(w=>w.floor===1)?.world.heroes.find(h=>h.heroId===survivor.id);
-  assert.equal(held?.x,trap.x);assert.equal(held?.z,trap.z);
-  store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
-  resumed.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
-  assert.deepEqual(resumed.state,store.state);
-  const recovered=store.state.adventurers.find(h=>h.id===survivor.id)!;
-  assert.equal(recovered.gold,survivor.gold+dead.gold);
-  assert.equal(recovered.inventory.finds?.["iron-ore"],3);
-  assert.equal(store.state.adventurers.find(h=>h.id===dead.id)?.gold,0);
+  const untouched=store.state.adventurers.find(h=>h.id===dead.id)!;
+  assert.equal(untouched.gold,dead.gold);
+  assert.deepEqual(untouched.inventory,dead.inventory);
+  assert.deepEqual(untouched.equipment,dead.equipment);
   assert.deepEqual(store.state.fallenHeroes,fallen);
   assert.deepEqual(selectLiveFloorSpectatorFrame(store.state,1)?.fallen,fallen);
   assert.deepEqual(parseSave(serializeSave(store.state)),store.state);
@@ -160,7 +153,7 @@ test("exclusive search rejects a second hero and recovers excess owned healing f
   assert.equal(recovered.deceased[0].inventory.finds?.["healing-herb"],1);
 });
 
-test("monster contact at the exact completion tick interrupts recovery before any transfer",()=>{
+test("legacy in-progress corpse search is cancelled without loot transfer",()=>{
   const {state,trap,at,layout,result,dead,fallen}=fixture();
   const survivor={...state.adventurers.find(h=>h.id!==dead.id)!,
     floor:1 as const,status:"exploring" as const,shopStayDays:0};
@@ -186,14 +179,13 @@ test("monster contact at the exact completion tick interrupts recovery before an
   const store=new GameStore(initial);
   store.enableLiveDungeon();
   store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
-  assert.equal(store.state.fallenHeroes[0].search?.heroId,survivor.id);
-  assert.equal(store.state.adventurers.find(h=>h.id===dead.id)?.gold,dead.gold);
-  store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
-  assert(store.state.liveDungeon.combats.some(c=>c.heroIds.includes(survivor.id)&&
-    c.encounter.featureId===pack.id&&c.startedTick===100));
   assert.equal(store.state.fallenHeroes[0].search,undefined);
   assert.equal(store.state.adventurers.find(h=>h.id===dead.id)?.gold,dead.gold);
-  assert.equal(store.state.adventurers.find(h=>h.id===survivor.id)?.gold,survivor.gold);
+  store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  // Hero is no longer reserved by the old search; ordinary movement/combat may proceed.
+  assert.equal(store.state.fallenHeroes[0].search,undefined);
+  assert.equal(store.state.adventurers.find(h=>h.id===dead.id)?.gold,dead.gold);
+  assert.deepEqual(store.state.adventurers.find(h=>h.id===dead.id)?.inventory,dead.inventory);
   assert.deepEqual(parseSave(serializeSave(store.state)),store.state);
 });
 

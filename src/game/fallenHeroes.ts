@@ -6,6 +6,8 @@ import {GEAR_BY_ITEM,needsGearUpgrade} from "./gearCatalog.ts";
 import {DUNGEON_STEP_INTERVAL_TICKS} from "./dungeonPacing.ts";
 
 export const REMAINS_LOOT_TICKS=2*DUNGEON_STEP_INTERVAL_TICKS;
+/** #577: frozen at campaign start. Keep transfer logic for a possible future unlock. */
+export const AUTONOMOUS_HERO_REMAINS_RECOVERY:boolean=false;
 
 export interface FallenHero {
   readonly heroId:string;
@@ -15,6 +17,12 @@ export interface FallenHero {
   readonly day:number;
   /** One exclusive physical search, saved across viewing and reloads. */
   readonly search?:{readonly heroId:string;readonly startedTick:number};
+}
+
+/** Cancel legacy in-flight searches without moving any possessions. */
+export function cancelFallenHeroSearches(fallen:readonly FallenHero[]):readonly FallenHero[]{
+  if(!fallen.some(body=>body.search))return fallen;
+  return fallen.map(body=>{if(!body.search)return body;const {search:_,...rest}=body;return rest;});
 }
 
 /** Death settlement, not a render event or a retained replay lookup.
