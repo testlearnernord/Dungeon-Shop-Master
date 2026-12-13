@@ -94,3 +94,11 @@ body.galvik-power-active #music-panel{opacity:.8}
 }
 @media(max-height:650px){#dungeon-hud .galvik-roster{max-height:36vh}#dungeon-hud .galvik-encounters{max-height:20vh}}
 @media(prefers-reduced-motion:reduce){#dungeon-hud .galvik-veil,#renderCanvas{transition:none!important}#dungeon-hud .galvik-veil-ring,#dungeon-hud .galvik-veil-pulse{animation:none!important}}
+
+/* Approved prototype reservoir: 100/100, no consumption or regeneration. */
+#dungeon-hud .galvik-mana-label .galvik-mana-value{font:700 1.2em/1.1 Georgia,serif;color:#fff0ff;font-variant-numeric:tabular-nums;letter-spacing:.03em;text-shadow:0 0 8px #d259ff}
+#dungeon-hud .galvik-mana-track{height:.82em;box-sizing:border-box;overflow:hidden;padding:.08em;background:#21112e;box-shadow:0 0 10px #ba4cfb77,inset 0 0 7px #000}
+#dungeon-hud .galvik-mana-fill{height:100%;border-radius:inherit;background:linear-gradient(180deg,#f6c2ff 0%,#d968ff 32%,#9f2ee7 65%,#6a159a 100%);box-shadow:0 0 8px #e173ff,inset 0 1px 2px #fff9;position:relative;overflow:hidden}
+#dungeon-hud .galvik-mana-fill:after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,#fff5 50%,transparent 70%);transform:translateX(-100%);animation:galvik-mana-shimmer 4s ease-in-out infinite}
+@keyframes galvik-mana-shimmer{0%,30%{transform:translateX(-100%)}75%,100%{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){#dungeon-hud .galvik-mana-fill:after{animation:none}}

@@ -9,6 +9,9 @@ import {renderHeroPortrait} from "./heroCard.ts";
 
 import {galvikSprite,type GalvikSprite} from "./galvikPowerSprites.ts";
 
+// Prototype only: no spending, regeneration, save schema or gameplay economy yet.
+const GALVIK_MANA_MAX=100;
+const GALVIK_MANA_CURRENT=GALVIK_MANA_MAX;
 const planned:readonly {name:string;sprite:GalvikSprite;description:string}[]=[
   {name:"Wallbreaker",sprite:"wall",description:"A possible way to open a passage through stone."},
   {name:"Treasure",sprite:"chest",description:"A possible way to tempt adventurers toward a location."},
@@ -37,8 +40,12 @@ export function setupGalvikInterventionHud(
   title.append(galvikSprite("eye"),heading);
   const frozen=node("div","galvik-frozen");frozen.append(galvikSprite("freeze"),node("strong","","Time frozen"));
   const mana=node("div","galvik-mana");const manaCopy=node("div","galvik-mana-copy");
-  const manaLabel=node("div","galvik-mana-label");manaLabel.append(node("strong","","Mana"),node("small","","Not awakened"));
-  const manaTrack=node("div","galvik-mana-track");manaTrack.setAttribute("aria-label","Mana system not implemented yet");
+  const manaLabel=node("div","galvik-mana-label");manaLabel.append(node("strong","","Mana"),node("small","galvik-mana-value",GALVIK_MANA_CURRENT+" / "+GALVIK_MANA_MAX));
+  const manaTrack=node("div","galvik-mana-track");
+  manaTrack.setAttribute("role","progressbar");manaTrack.setAttribute("aria-label","Mana");
+  manaTrack.setAttribute("aria-valuemin","0");manaTrack.setAttribute("aria-valuemax",String(GALVIK_MANA_MAX));manaTrack.setAttribute("aria-valuenow",String(GALVIK_MANA_CURRENT));
+  manaTrack.title="Prototype: mana is not consumed yet";
+  const manaFill=node("div","galvik-mana-fill");manaFill.style.width=(100*GALVIK_MANA_CURRENT/GALVIK_MANA_MAX)+"%";manaTrack.append(manaFill);
   manaCopy.append(manaLabel,manaTrack);mana.append(galvikSprite("crystal"),manaCopy);
   const veil=node("div","galvik-veil");veil.setAttribute("aria-hidden","true");
   veil.append(node("div","galvik-veil-ring"),node("div","galvik-veil-pulse"));
