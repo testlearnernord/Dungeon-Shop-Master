@@ -480,6 +480,19 @@ export class DungeonViewer {
 
   get isActive() { return this.active; }
   get isWatchingLive() { return this.active&&(this.liveFloor!==null||this.liveHeroId!==null); }
+  /** Galvik acts only on the current LIVE map, never on a replay or arena. */
+  get galvikFloor():SpatialDungeonFloor|null {
+    return this.active&&!this.liveArena.isActive?this.liveFloor:null;
+  }
+  focusGalvikHero(floor:SpatialDungeonFloor,heroId:string|null):void {
+    if(this.galvikFloor===null)return;
+    if(this.liveFloor!==floor&&!this.startFloor(floor))return;
+    this.selectFloorHero(null);
+    if(heroId&&selectLiveFloorSpectatorFrame(this.store.state,floor)?.heroes.some(h=>h.id===heroId)){
+      this.followActor=heroId;
+      this.replayScene?.follow(heroId);
+    }
+  }
   get currentScene(): Scene | null {
     return this.active?(this.liveArena.currentScene??this.scene):null;
   }
