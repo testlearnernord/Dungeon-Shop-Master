@@ -1,9 +1,10 @@
 import type {GameState} from "./gameState.ts";
 import {liveExpeditionLayout,dungeonDownStair,dungeonShortestPath,tileAt,type DungeonPoint} from "./dungeonLayout.ts";
-import {employeeRoute,employeeSegmentClear,employeeCustomerSegmentClear,employeeHome,employeeWalkable} from "./employeeNavigation.ts";
+import {employeeRoute,employeeSegmentClear,employeeCustomerSegmentClear,employeeWalkable} from "./employeeNavigation.ts";
 import {shopPortalServicePoint,SHOP_PORTAL_OUTER_Z} from "./shopPortal.ts";
 import {secretDoorFurnitureProblem} from "./bedroomFurniture.ts";
-import {isCellarFloor} from "./cellarRoom.ts";
+import {isCellarFloor,GRAVEYARD_POSITION,GRAVEYARD_APPROACHES} from "./cellarRoom.ts";
+export {GRAVEYARD_POSITION} from "./cellarRoom.ts";
 import {WORLD_TICK_SECONDS} from "./worldClock.ts";
 import {DUNGEON_STEP_INTERVAL_TICKS} from "./dungeonPacing.ts";
 export const RECOVERY_PICKUP_TICKS=DUNGEON_STEP_INTERVAL_TICKS;
@@ -11,7 +12,6 @@ export const RECOVERY_DEPOSIT_TICKS=30;
 import {relicDefinition} from "./uniqueRelics.ts";
 import type {SpatialDungeonFloor} from "./spatialDungeonExploration.ts";
 export interface GraveyardEntry{readonly heroId:string;readonly floor:SpatialDungeonFloor;readonly deliveredTick:number}
-export const GRAVEYARD_POSITION={x:1.75,z:-25} as const;
 export type RecoveryPhase="to-portal"|"cross-out"|"search"|"pickup"|"carry"|"cross-in"|"to-cellar"|"deposit"|"delivered";
 export interface CorpseRecovery{
  readonly heroId:string;readonly sourceFloor:SpatialDungeonFloor;readonly floor:SpatialDungeonFloor;readonly phase:RecoveryPhase;readonly x:number;readonly z:number;
@@ -39,8 +39,7 @@ export function startCorpseRecovery(state:GameState,heroId:string):{state:GameSt
  if(!state.cellarDoorOpen&&secretDoorFurnitureProblem(state.bedroomFurniture))
   return {state,message:"Clear the secret cellar door before sending Tettel."};
  const opened={...state,cellarDoorOpen:true};
- const home=employeeHome(opened);
- const drop=[{x:GRAVEYARD_POSITION.x,z:GRAVEYARD_POSITION.z+1},{x:GRAVEYARD_POSITION.x+1,z:GRAVEYARD_POSITION.z},home].find(p=>p&&employeeWalkable(opened,p)&&employeeRoute(opened,arrival,p));
+ const drop=GRAVEYARD_APPROACHES.find(p=>employeeWalkable(opened,p)&&employeeRoute(opened,arrival,p));
  if(!drop||!employeeRoute(opened,worker,portal))
   return {state,message:"Clear a connected route from the cellar to the shop portal."};
  return {state:{...opened,corpseRecovery:{heroId:body.heroId,sourceFloor:body.floor,floor:body.floor,phase:"to-portal",x:body.x,z:body.z,startedTick:state.worldClock.tick,dropX:drop.x,dropZ:drop.z},

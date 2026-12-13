@@ -1,5 +1,5 @@
 import type {GameState} from "./gameState.ts";
-import {CELLAR_ENTRY_X,CELLAR_FLOOR_Y,cellarForgeClearance,cellarPondBounds,isCellarFloor} from "./cellarRoom.ts";
+import {CELLAR_ENTRY_X,CELLAR_FLOOR_Y,cellarForgeClearance,cellarPondBounds,isCellarFloor,GRAVEYARD_BODY_BOUNDS} from "./cellarRoom.ts";
 import {isCellarPondUncovered} from "./cellarPond.ts";
 import {furnitureTouchesActor,pointTouchesShopBounds,turnShopOffset} from "./furnitureRegistry.ts";
 import {counterDockPoint} from "./shopLayout.ts";
@@ -27,7 +27,7 @@ export function employeeWalkable(state:GameState,p:ShopPoint):boolean{
   }
   for(const dx of [-r,r])for(const dz of [-r,r])
     if(!isCellarFloor(state.cellarRoom,x+dx,z+dz))return false;
-  if(pointTouchesShopBounds(cellarForgeClearance(state.cellarForge),p,r)||
+  if(pointTouchesShopBounds(GRAVEYARD_BODY_BOUNDS,p,r)||pointTouchesShopBounds(cellarForgeClearance(state.cellarForge),p,r)||
      furnitureTouchesActor(state.cellarChest,{...p,radius:r})||
      furnitureTouchesActor(state.cellarTable,{...p,radius:r}))return false;
   if(isCellarPondUncovered(state.cellarRoom)&&

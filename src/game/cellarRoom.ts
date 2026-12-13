@@ -5,6 +5,14 @@ import {furnitureBounds,furnitureBoundsOverlap,turnShopOffset,type FurnitureBoun
 export const CELLAR_ORIGIN_Z=-27;
 export const CELLAR_FLOOR_Y=-4.4;
 export const CELLAR_ENTRY_X=-.85;
+/** Fixed Graveyard fixture; shared by placement, employee routing and art. */
+export const GRAVEYARD_POSITION={x:1.75,z:-25} as const;
+export const GRAVEYARD_BODY_BOUNDS: FurnitureBounds={minX:.94,maxX:2.56,minZ:-26.21,maxZ:-23.92};
+export const GRAVEYARD_CLEARANCE: FurnitureBounds={minX:.90,maxX:3.37,minZ:-26.31,maxZ:-23.10};
+export const GRAVEYARD_APPROACHES=[{x:1.75,z:-23.5},{x:2.95,z:-25}] as const;
+function graveyardPlacementProblem(b:FurnitureBounds):string|null{
+  return furnitureBoundsOverlap(b,GRAVEYARD_CLEARANCE,.08)?"Keep the Graveyard and its receiving approach clear.":null;
+}
 export interface CellarPondPlacement{
   readonly id:"cellar-pond";readonly x:number;readonly z:number;readonly rotation:0|1|2|3;
 }
@@ -96,7 +104,7 @@ export function cellarChestProblem(
   // Keep the stair mouth clear: physical walking, not teleportation.
   if(b.minX<.4&&b.maxX>-2.1&&b.maxZ>-21.0)
     return "Keep the cellar staircase landing clear.";
-  return forgePlacementProblem(b,forge)??pondPlacementProblem(b,pond);
+  return graveyardPlacementProblem(b)??forgePlacementProblem(b,forge)??pondPlacementProblem(b,pond);
 }
 
 /** One saved, freely relocatable Tripo furniture item using the existing cellar
@@ -136,7 +144,7 @@ export function cellarTableProblem(
     return "Keep the cellar staircase landing clear.";
   if(chest&&furnitureBoundsOverlap(b,furnitureBounds(chest),.12))
     return "Galvik's Table would overlap the cellar chest.";
-  return forgePlacementProblem(b,forge)??pondPlacementProblem(b,pond);
+  return graveyardPlacementProblem(b)??forgePlacementProblem(b,forge)??pondPlacementProblem(b,pond);
 }
 
 /** Verify the complete rotated footprint AND its reserved working approach. */
@@ -158,6 +166,7 @@ export function cellarForgeProblem(forge:CellarForgePlacement,room:CellarRoom,
       if(!isCellarFloor(room,x,z))return "Excavate floor beneath the forge and its working approach.";
   if(b.minX<.4&&b.maxX>-2.1&&b.maxZ>-21)
     return "Keep the cellar staircase landing clear.";
+  if(graveyardPlacementProblem(b))return "Keep the Graveyard and its receiving approach clear.";
   // The natural pond basin is reserved even before its excavation.
   if(pondPlacementProblem(b,pond))
     return "Keep the underground pond basin clear.";
@@ -187,6 +196,7 @@ export function cellarPondProblem(pond:CellarPondPlacement,room:CellarRoom,
       if(!isCellarFloor(room,x,z))return "Excavate floor beneath the entire pond.";
   if(b.minX<.4&&b.maxX>-2.1&&b.maxZ>-21)
     return "Keep the cellar staircase landing clear.";
+  if(graveyardPlacementProblem(b))return "Keep the Graveyard and its receiving approach clear.";
   if(forgePlacementProblem(b,forge)||furnitureBoundsOverlap(b,furnitureBounds(chest),.12)||
     furnitureBoundsOverlap(b,furnitureBounds(table),.12))
     return "Keep the pond clear of the forge and other furniture.";

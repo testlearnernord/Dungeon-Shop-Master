@@ -54,9 +54,9 @@ export function setupTutorialShopBody(scene:Scene){
  const gold=new StandardMaterial("graveyard-runes",scene);gold.emissiveColor=new Color3(.49,.32,.13);
  const monument=MeshBuilder.CreateBox("graveyard-monument",{width:1.55,height:.32,depth:2.08},scene);
  monument.position.set(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.16,GRAVEYARD_POSITION.z);
- monument.material=paint;monument.isPickable=false;
+ monument.material=paint;monument.isPickable=false;monument.checkCollisions=true;
  const head=MeshBuilder.CreateBox("graveyard-headstone",{width:.85,height:1.06,depth:.19},scene);
- head.position.set(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.53,GRAVEYARD_POSITION.z-1.10);head.material=paint;head.isPickable=false;
+ head.position.set(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.53,GRAVEYARD_POSITION.z-1.10);head.material=paint;head.isPickable=false;head.checkCollisions=true;
  const rune=MeshBuilder.CreateTorus("graveyard-sigil",{diameter:.53,thickness:.045,tessellation:24},scene);rune.rotation.x=Math.PI/2;rune.position.set(head.position.x,head.position.y,head.position.z+.11);rune.material=gold;rune.isPickable=false;
  const dark=new StandardMaterial("graveyard-darkstone",scene);dark.diffuseColor=new Color3(.13,.16,.17);
  const wax=new StandardMaterial("graveyard-candle-wax",scene);wax.diffuseColor=new Color3(.79,.70,.49);
@@ -83,7 +83,7 @@ export function setupTutorialShopBody(scene:Scene){
   }
   monument.metadata={graveyard:true,storedBodies:records.length};
   const latest=records.at(-1),r=state.corpseRecovery;
-  if(latest?.heroId!==restingId){resting?.root.dispose(false,true);resting=latest?tutorialBody(scene,state,latest.heroId):null;restingId=latest?.heroId??"";}
+  if((latest?.heroId??"")!==restingId){resting?.root.dispose(false,true);resting=latest?tutorialBody(scene,state,latest.heroId):null;restingId=latest?.heroId??"";}
   if(resting){laidBody(resting,restingPoint);resting.root.setEnabled(r?.phase!=="deposit");}
   const shown=r?.phase==="cross-in"||r?.phase==="to-cellar"||r?.phase==="deposit";
   if(!shown||!r){body?.root.dispose(false,true);body=null;id="";return;}

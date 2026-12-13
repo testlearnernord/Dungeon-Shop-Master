@@ -3,3 +3,5 @@
 - Receiving slab shows the last interred body independently of the current assignment; earlier bodies persist as records/tokens. Added stone trim, candles, warm local light and sigil. Graveyard has Fallen, Interred, Relics sections with actual recovery state. No loot extraction or necromancy added.
 - Both relic definitions have their own original SVG sprite and description. Shared ledger is available in both LIVE modules and the Graveyard/buyback UI; undiscovered entries intentionally hide name and effect. Hero inventory uses the same sprite. No new ownership, effect or currency system.
 - Tests: phase timing, existing full tutorial and floor 3 retrieval, no reward until deposit. Visual acceptance of shoulder carry, animation, lighting, profile sizing and actual UI flow remains necessary; no claim that these are pixel-approved. 
+
+- Fixed fixture reserves its body footprint and receiving approaches in the existing cellar placement/navigation contracts. A recovery cannot silently deliver at the old employee-home fallback. Existing movable furniture that occupies the new reserved area may need repositioning; alpha build, new campaign recommended.

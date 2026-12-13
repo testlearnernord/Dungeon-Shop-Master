@@ -1,5 +1,5 @@
 import type {GameState} from "./game/gameState.ts";
-import {UNIQUE_RELICS,relicDefinition,ownsRelic,type UniqueRelicId} from "./game/uniqueRelics.ts";
+import {UNIQUE_RELICS,relicDefinition,ownsRelic} from "./game/uniqueRelics.ts";
 import "./relicLedger.css";
 export function relicSprite(id:string):HTMLElement{
  const def=relicDefinition(id);

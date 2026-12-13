@@ -228,3 +228,13 @@ test("Corpse handling uses committed time, not render time",()=>{
  assert.equal(recoveryGestureProgress({...r,phase:"deposit"},100+RECOVERY_DEPOSIT_TICKS/2),.5);
  assert.equal(recoveryGestureProgress(r,100),0);
 });
+
+import {GRAVEYARD_POSITION,GRAVEYARD_APPROACHES,cellarChestProblem,DEFAULT_CELLAR_CHEST} from "../../src/game/cellarRoom.ts";
+import {employeeWalkable} from "../../src/game/employeeNavigation.ts";
+test("Graveyard reserves the receiving slab and at least one reachable approach",()=>{
+ const state=createGameState(seed);
+ assert.equal(employeeWalkable(state,GRAVEYARD_POSITION),false);
+ assert(GRAVEYARD_APPROACHES.some(p=>employeeWalkable(state,p)));
+ assert.equal(cellarChestProblem(DEFAULT_CELLAR_CHEST,state.cellarRoom,state.cellarForge,state.cellarPond),null);
+ assert.match(cellarChestProblem({...DEFAULT_CELLAR_CHEST,...GRAVEYARD_POSITION},state.cellarRoom,state.cellarForge,state.cellarPond)??"",/Graveyard/);
+});
