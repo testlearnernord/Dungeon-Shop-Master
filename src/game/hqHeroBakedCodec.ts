@@ -117,6 +117,10 @@ export function validateHqBakedPayload(value:unknown,entry:HqBakedEntry,headInde
      !p.morphs||p.morphs.head?.length!==37||p.morphs.brows?.length!==37||p.morphs.lashes?.length!==37||
      !p.fit||!p.groom||!p.mouth||!Array.isArray(p.bilateral)||p.bilateral.length!==20)throw Error("Invalid baked anatomy inventory");
   if(p.groom.headwear!==!!p.meshes.headwear||p.groom.headwear!==!!p.groom.report.headwearShape)throw Error("Invalid baked headwear module");
+  if(p.groom.headwear){
+    const h=p.groom.report.coveredHair;
+    if(!h||!p.meshes.hair||h.retainedContactTriangles!==0||h.retainedVertices!==p.meshes.hair.positions.length/3||h.retainedTriangles!==p.meshes.hair.indices.length/3)throw Error("Missing baked covered hair clearance");
+  }
   for(const mesh of Object.values(p.meshes)){
     if(!(mesh.positions instanceof Float32Array)||!(mesh.normals instanceof Float32Array)||mesh.normals.length!==mesh.positions.length||
       !(mesh.indices instanceof Uint16Array||mesh.indices instanceof Uint32Array)||!(mesh.colors instanceof Float32Array)||

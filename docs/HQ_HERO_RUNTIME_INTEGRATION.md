@@ -58,3 +58,6 @@ Owner reports good Shop performance on the deployed optimization path; no numeri
 ## Owner headwear feedback (2026-12-12)
 
 Owner reports good performance and LIVE multi-actor operation after #556; headwear art remains poor, especially hoods. Dedicated ten-identity portrait cloth pass (see HQ_HERO_HEADWEAR_AUDIT.md); no equipment thaw, no new default cutover, no claim of measured hardware performance or art acceptance. Offline bake regenerates the revised assets automatically; keep full roster and visual evidence gates.
+
+
+2026-12-13: #557 technical/40-image capture passed and merged; owner reports frequent hair-through-headwear clipping. Headwear hair pass trims all ten source grooms and rejects fitted hair triangles contacting the existing fabric; offline only, baked payload validation and focused browser diagnostics. Art approval remains open; see HQ_HERO_HEADWEAR_AUDIT.md.

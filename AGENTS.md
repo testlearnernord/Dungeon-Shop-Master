@@ -111,3 +111,6 @@ Exhausted ordinary route resupply: an affordable first class weapon or sale-wort
 
 
 **Portrait headwear pass:** Owner reports Shop and LIVE multi-actor performance good qualitatively; audit all ten active covers (six hoods, three wraps, one hat). Use independent fabric geometry, preserve accepted faces, hair, 37 morphs and body rigs, do not unfreeze wearable equipment or add head-skinned shoulder mantles. All ten revised covers require rendered front/side/back/oblique review; see docs/HQ_HERO_HEADWEAR_AUDIT.md. No art acceptance from a green build alone.
+
+
+**Hair-under-headwear:** Owner reports clipping after #557. Covered grooms require individual visible hair envelopes and geometric fitted hair/cloth separation, not merely screenshot pixel coverage. Retain intentional fringe, braids, curls and below-brim locks, protect uncovered hair and facial morphs. Use offline/preparation-time filtering and actual retained triangle evidence; do not claim posed art approval from the numerical gate alone. See headwear audit.
