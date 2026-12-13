@@ -1164,7 +1164,9 @@ export class DungeonViewer {
       this.layout=generateExpeditionLayout(this.store.state.seed,requestedFloor);
       this.createScene(this.layout);
     }
-    this.replayScene?.setReplay(record);
+    // ID/name are immutable campaign identity; all role/gear comes from the tape.
+    const names=new Map(this.store.state.adventurers.map(hero=>[hero.id,hero.name] as const));
+    this.replayScene?.setReplay(record,names);
     this.playbackTime=0;
     this.playing=!!record;
     this.followActor=record?record.heroId:null;

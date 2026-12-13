@@ -109,3 +109,16 @@ export function dungeonReplayFocusIds(
   return [replay.heroId,...companions,
     ...actors.filter(actor=>!already.has(actor.id)).map(actor=>actor.id)];
 }
+
+/** HQ identity uses only the campaign's immutable name/ID and the recorded
+ * expedition-start gear. An old companion without its start snapshot stays
+ * legacy; never borrow a later encounter's or today's mutable equipment. */
+export function recordedHqExplorationCast(replay:SpatialDungeonReplay,names:ReadonlyMap<string,string>){
+  const lead={id:replay.heroId,role:replay.appearance.role,equipment:replay.appearance.equipment,traits:replay.appearance.traits};
+  const ids=new Set(replay.partyMemberIds??[]);
+  const companions=(replay.partyAppearances??[]).filter(member=>member.id!==lead.id&&ids.has(lead.id)&&ids.has(member.id));
+  return [lead,...companions.map(member=>({...member,traits:undefined}))].flatMap(member=>{
+    const name=names.get(member.id);
+    return name?.trim()?[{...member,name}]:[];
+  });
+}

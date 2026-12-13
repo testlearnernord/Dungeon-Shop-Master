@@ -15,6 +15,9 @@ export interface HqDungeonDetailTarget {
   readonly floorPick:boolean;
   readonly attention?:readonly [number,number,number];
   readonly lootProgress?:number;
+  /** Absolute recorded presentation time, never the live acting clock. */
+  readonly replayTime?:number;
+  readonly replayDead?:boolean;
 }
 type OwnerLoader=(scene:Scene)=>Promise<HqHeroPresentationScene|undefined>;
 interface ActiveDetail {
@@ -22,6 +25,7 @@ interface ActiveDetail {
   request:HqHeroPresentation;
   legacy:readonly {mesh:AbstractMesh;visible:boolean}[];
   equipmentKey:string;
+  recordedPoseKey?:string;
 }
 export const HQ_LIVE_DETAIL_LIMIT=8;
 export const HQ_LIVE_DETAIL_PENDING=2;
@@ -146,8 +150,9 @@ export class HqDungeonDetail{
   }
   private faceContext(target:HqDungeonDetailTarget){
     const root=target.model.root;
-    const observation=this.observations.get(target.identity.id);
-    return {time:this.actingClock,phase:hqIdentityFacePhase(target.identity.id),live:true,traits:observation?.traits,emotion:observation?.acting,
+    const recorded=target.replayTime!==undefined;
+    const observation=recorded?undefined:this.observations.get(target.identity.id);
+    return {time:target.replayTime??this.actingClock,phase:hqIdentityFacePhase(target.identity.id),live:!recorded,traits:recorded?target.identity.traits:observation?.traits,emotion:observation?.acting,
       worldTarget:target.attention??(target.walking?hqHeadingAttention(root.position.x,root.position.y+1.2,root.position.z,root.rotation.y):undefined)};
   }
   /** Only admitted, visible ready actors; idle face clock is not gait time. */
@@ -157,7 +162,7 @@ export class HqDungeonDetail{
     if(this.actingClock-this.actingLast<1/12)return;this.actingLast=this.actingClock;
     for(const entry of this.actors.values()){
       const state=entry.request.state;
-      if(state.status==="ready"&&state.actor.anchor.isEnabled()&&!entry.target.model.root.isDisposed()&&entry.target.model.root.isEnabled()&&entry.request.anatomicalStatus==="ready")entry.request.refreshFace(this.faceContext(entry.target));
+      if(entry.target.replayTime===undefined&&state.status==="ready"&&state.actor.anchor.isEnabled()&&!entry.target.model.root.isDisposed()&&entry.target.model.root.isEnabled()&&entry.request.anatomicalStatus==="ready")entry.request.refreshFace(this.faceContext(entry.target));
     }
   }
   private paint(active:ActiveDetail):void{
@@ -166,6 +171,9 @@ export class HqDungeonDetail{
     if(root.isDisposed()||!root.isEnabled()){request.hide();this.visibility(active,false);return;}
     try{
       const actor=request.state.actor;
+      // Paused archive frames do not repeat expensive skin/morph/gear work.
+      const recordedKey=target.replayTime===undefined?undefined:JSON.stringify([target.replayTime,target.replayDead,target.walking,root.position.asArray(),root.rotation.y]);
+      if(recordedKey!==undefined&&active.recordedPoseKey===recordedKey&&actor.anchor.isEnabled())return;
       actor.anchor.position.copyFrom(root.position);
       // Legacy remains pose lowers its root by .17; HQ has its own crouch.
       if(target.lootProgress!==undefined)actor.anchor.position.y+=.17;
@@ -179,8 +187,9 @@ export class HqDungeonDetail{
         active.equipmentKey=key;
       }
       request.setOccupiedHands(target.lootProgress!==undefined?["Left","Right"]:[]);
-      const result=request.pose(target.lootProgress!==undefined?"dungeon.loot.search":target.walking?"hero.walk":"hero.idle",
-        target.lootProgress!==undefined?Math.max(0,Math.min(1,target.lootProgress)):target.walking?((Math.max(0,target.gait)*13/(2*Math.PI))%1):.25,0,1,undefined,this.faceContext(target));
+      const result=request.pose(target.replayDead?"combat.death":target.lootProgress!==undefined?"dungeon.loot.search":target.walking?"hero.walk":"hero.idle",
+        target.replayDead?1:target.lootProgress!==undefined?Math.max(0,Math.min(1,target.lootProgress)):target.walking?((Math.max(0,target.gait)*13/(2*Math.PI))%1):.25,0,1,undefined,this.faceContext(target));
+      active.recordedPoseKey=recordedKey;
       this.visibility(active,result.status==="selected");
     }catch(error){console.warn("HQ dungeon pose fallback",error);const key=keyOf(target);this.failed.add(key);this.release(key);}
   }
@@ -194,7 +203,8 @@ export class HqDungeonDetail{
       const state=request.state,ready=state.status==="ready";
       return {id:target.identity.id,status:state.status,body:ready?state.actor.body:null,
         acting:request.actingSample,anatomy:request.anatomicalStatus,anatomyPerformance:request.anatomicalPerformance,bodyPerformance:request.bodyPerformance,
-        action:target.lootProgress!==undefined?"dungeon.loot.search":target.walking?"hero.walk":"hero.idle",
+        action:target.replayDead?"combat.death":target.lootProgress!==undefined?"dungeon.loot.search":target.walking?"hero.walk":"hero.idle",
+        replayTime:target.replayTime??null,
         position:ready?state.actor.anchor.position.asArray():null,
         visible:ready&&state.actor.anchor.isEnabled(),
         legacyVisible:legacy.some(e=>!e.mesh.isDisposed()&&e.mesh.isVisible&&e.mesh.isEnabled())};
