@@ -106,6 +106,7 @@ try{
       const report=JSON.parse(raw),shape=report.groom?.headwearShape,hair=report.groom?.coveredHair;
       if(!hair||hair.retainedContactTriangles!==0||hair.retainedTriangles<=0||hair.retainedTriangles>=hair.inputTriangles||hair.removedZoneTriangles<=0||hair.retainedVertices!==report.groom.hairVertices)throw Error("Covered hair clearance failed "+portrait+" "+JSON.stringify(hair));
       if(report.portrait!==portrait||report.morphTargets!==37||!shape||shape.kind!==kind||shape.vertices!==report.groom.headwearVertices||shape.rimThickness<=0)throw Error("Headwear inventory failed "+raw);
+      if(kind==="hood"){const s=shape.hoodSilhouette;if(s?.version!=="open-neck-v2"||s.lowerOpeningWidth<=s.eyeOpeningWidth||s.sideFall<1.6||s.hemClearance<.04||s.rimLength<3.2)throw Error("Hood silhouette gate failed "+JSON.stringify(s));}
       const snapshot=()=>JSON.parse(labSnapshot);
       let labSnapshot=await lab.getAttribute("data-anatomical-snapshot");
       const initial=snapshot();
@@ -325,6 +326,7 @@ try{
     await captureDiagnostic(join(faceEvidence,evidenceName+"-without-facial-details.png"));
     const groomToggle=lab.locator("#anatomical-groom"),expectedGroom=(portrait===52?1:portrait===37||batch?.hoops||batch?.braids||portrait===27?3:2)+(batch?.cover?1:0);
     if(batch?.cover&&(!groom.headwearShape||groom.headwearShape.kind!==batch.cover||groom.headwearShape.vertices!==groom.headwearVertices||groom.headwearShape.rimThickness<=0))throw Error("Headwear geometry report missing "+portrait);
+    if(batch?.cover==="hood"&&groom.headwearShape?.hoodSilhouette?.version!=="open-neck-v2")throw Error("Open-neck hood missing "+portrait);
     if((await check()).groomModules!==expectedGroom)throw Error("Groom modules missing");
     await groomToggle.uncheck();if((await check()).groomModules!==0)throw Error("Groom toggle did not hide both modules");
     await captureDiagnostic(join(faceEvidence,evidenceName+"-anatomical-bare-comparison.png"));

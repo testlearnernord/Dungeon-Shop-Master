@@ -118,6 +118,7 @@ export function validateHqBakedPayload(value:unknown,entry:HqBakedEntry,headInde
      !p.fit||!p.groom||!p.mouth||!Array.isArray(p.bilateral)||p.bilateral.length!==20)throw Error("Invalid baked anatomy inventory");
   if(p.groom.headwear!==!!p.meshes.headwear||p.groom.headwear!==!!p.groom.report.headwearShape)throw Error("Invalid baked headwear module");
   if(p.groom.headwear){
+    if(p.groom.report.headwear==="hood"&&p.groom.report.headwearShape?.hoodSilhouette?.version!=="open-neck-v2")throw Error("Missing baked open-neck hood geometry");
     const h=p.groom.report.coveredHair;
     if(!h||!p.meshes.hair||h.retainedContactTriangles!==0||h.retainedVertices!==p.meshes.hair.positions.length/3||h.retainedTriangles!==p.meshes.hair.indices.length/3)throw Error("Missing baked covered hair clearance");
   }

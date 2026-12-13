@@ -61,3 +61,6 @@ Owner reports good performance and LIVE multi-actor operation after #556; headwe
 
 
 2026-12-13: #557 technical/40-image capture passed and merged; owner reports frequent hair-through-headwear clipping. Headwear hair pass trims all ten source grooms and rejects fitted hair triangles contacting the existing fabric; offline only, baked payload validation and focused browser diagnostics. Art approval remains open; see HQ_HERO_HEADWEAR_AUDIT.md.
+
+
+Owner confirms #558 hair clipping resolved; remaining complaint is hood-versus-cap silhouette. Hood-only open-neck v2 candidate revises six hoods, preserves wraps/hat, head binding and hair contact gate. No shoulder garment or equipment change. See HQ_HERO_HEADWEAR_AUDIT.md.
