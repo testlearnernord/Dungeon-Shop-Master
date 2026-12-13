@@ -5,11 +5,12 @@ export interface RelicDefinition {
  readonly id:string;readonly name:string;readonly floor:number;readonly siteId:string;
  readonly sourcePolicy:"sealed-site"|"seeded-chest";
  readonly price:number;readonly manaCapacity:number;readonly expansionTier:number;
+ readonly sprite:string;readonly description:string;
  readonly onPickup:"none"|"fatal-lightning";readonly acquisition:"buyback"|"graveyard"|"either";
 }
 export const UNIQUE_RELICS=[
- {id:"forgotten-crystal",name:"The Forgotten Crystal",floor:1,siteId:"relic-forgotten-crystal",sourcePolicy:"sealed-site",price:0,manaCapacity:25,expansionTier:0,onPickup:"fatal-lightning",acquisition:"graveyard"},
- {id:"surveyor-plan",name:"Surveyor's Plan",floor:0,siteId:"",sourcePolicy:"seeded-chest",price:12,manaCapacity:0,expansionTier:2,onPickup:"none",acquisition:"either"},
+ {id:"forgotten-crystal",name:"The Forgotten Crystal",floor:1,siteId:"relic-forgotten-crystal",sourcePolicy:"sealed-site",sprite:"forgotten-crystal",description:"A cursed crystal. The first collector is slain by lightning; recover the body to claim its power.",price:0,manaCapacity:25,expansionTier:0,onPickup:"fatal-lightning",acquisition:"graveyard"},
+ {id:"surveyor-plan",name:"Surveyor's Plan",floor:0,siteId:"",sourcePolicy:"seeded-chest",sprite:"surveyor-plan",description:"An ancient survey of the underground complex. Acquire it through buyback or the Graveyard to unlock further shop excavation.",price:12,manaCapacity:0,expansionTier:2,onPickup:"none",acquisition:"either"},
 ] as const satisfies readonly RelicDefinition[];
 export type UniqueRelicId=typeof UNIQUE_RELICS[number]["id"];
 export interface OwnedRelic{readonly id:UniqueRelicId;readonly status:"carried"|"purchased"|"recovered";readonly heroId:string;readonly foundDay:number;readonly foundTick?:number;readonly cycle?:number}

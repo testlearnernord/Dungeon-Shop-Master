@@ -1,5 +1,6 @@
 import {uiIcon,itemIcon,goldIcon,type InterfaceIcon} from "./uiIcons.ts";
 import {dossierSprite} from "./profileDeck.ts";
+import {relicChip} from "./relicLedger.ts";
 import {availablePortraitIndex,loadPortraitAtlases,portraitAtlasImage,portraitAssetPath,portraitCssFrame,type PortraitAtlases} from "./game/portraitAtlas.ts";
 import {heroPortraitIndex,legacyHeroPortraitIndex} from "./game/heroIdentity.ts";
 import {ITEMS} from "./game/economy.ts";
@@ -286,7 +287,7 @@ export function renderHeroCard(
     return root;
   }
   root.append(equipment(hero),stats(hero),situation(hero),inventory(hero));
-  if(hero.relics?.length){const relics=make("section","hero-card-inventory");relics.append(make("strong","hero-card-name","Unique relics"));for(const relic of hero.relics)relics.append(make("p","hero-card-status",relic));root.append(relics);}
+  if(hero.relics?.length){const relics=make("section","hero-card-inventory");relics.append(make("strong","hero-card-name","Unique relics"));for(const relic of hero.relics)relics.append(relicChip(relic));root.append(relics);}
   if(hero.traits!==null){
     const traits=make("section","hero-card-traits");
     traits.append(label("TRAITS"),renderHeroTraitStrip(hero.traits));

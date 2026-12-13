@@ -56,8 +56,21 @@ export function setupTutorialShopBody(scene:Scene){
  monument.position.set(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.16,GRAVEYARD_POSITION.z);
  monument.material=paint;monument.isPickable=false;
  const head=MeshBuilder.CreateBox("graveyard-headstone",{width:.85,height:1.06,depth:.19},scene);
- head.position.set(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.53,GRAVEYARD_POSITION.z-.49);head.material=paint;head.isPickable=false;
+ head.position.set(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.53,GRAVEYARD_POSITION.z-1.10);head.material=paint;head.isPickable=false;
  const rune=MeshBuilder.CreateTorus("graveyard-sigil",{diameter:.53,thickness:.045,tessellation:24},scene);rune.rotation.x=Math.PI/2;rune.position.set(head.position.x,head.position.y,head.position.z+.11);rune.material=gold;rune.isPickable=false;
+ const dark=new StandardMaterial("graveyard-darkstone",scene);dark.diffuseColor=new Color3(.13,.16,.17);
+ const wax=new StandardMaterial("graveyard-candle-wax",scene);wax.diffuseColor=new Color3(.79,.70,.49);
+ const flame=new StandardMaterial("graveyard-candle-flame",scene);flame.disableLighting=true;flame.emissiveColor=new Color3(1,.57,.17);
+ const trim=MeshBuilder.CreateBox("graveyard-slab-trim",{width:1.6,height:.11,depth:2.13},scene);trim.position.set(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.28,GRAVEYARD_POSITION.z);trim.material=dark;trim.isPickable=false;
+ for(const side of [-1,1]){
+  const plinth=MeshBuilder.CreateCylinder("graveyard-candle-base"+side,{diameter:.26,height:.18,tessellation:8},scene);plinth.position.set(GRAVEYARD_POSITION.x+side*.61,CELLAR_FLOOR_Y+.42,GRAVEYARD_POSITION.z-.83);plinth.material=gold;plinth.isPickable=false;
+  for(let i=0;i<2;i++){
+   const candle=MeshBuilder.CreateCylinder("graveyard-candle"+side+"-"+i,{diameter:.09,height:.18+i*.06,tessellation:8},scene);
+   candle.position.set(plinth.position.x+side*(i-.5)*.11,CELLAR_FLOOR_Y+.60+i*.03,plinth.position.z);candle.material=wax;candle.isPickable=false;
+   const fire=MeshBuilder.CreateSphere("graveyard-flame"+side+"-"+i,{diameter:.075,segments:5},scene);fire.position.set(candle.position.x,candle.position.y+.12+i*.03,candle.position.z);fire.scaling.y=1.6;fire.material=flame;fire.isPickable=false;
+  }
+ }
+ const vigil=new PointLight("graveyard-vigil",new Vector3(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+1.15,GRAVEYARD_POSITION.z-.65),scene);vigil.diffuse=new Color3(1,.55,.24);vigil.intensity=.48;vigil.range=3.2;
  return (state:GameState,tettel:TransformNode)=>{
   const records=state.graveyard??[];
   for(const [key,mesh] of graves)if(!records.some(v=>v.heroId===key)){mesh.dispose();graves.delete(key);}
@@ -65,7 +78,7 @@ export function setupTutorialShopBody(scene:Scene){
   // in the ledger; only the latest body is laid out at the receiving slab.
   for(const [index,record] of records.entries())if(!graves.has(record.heroId)){
     const marker=MeshBuilder.CreateBox("graveyard-token-"+record.heroId,{width:.13,height:.22,depth:.11},scene);
-    const slot=index%24;marker.position.set(GRAVEYARD_POSITION.x-.64+(slot%12)*.115,CELLAR_FLOOR_Y+.4+Math.floor(slot/12)*.24,GRAVEYARD_POSITION.z-.57);
+    const slot=index%24;marker.position.set(GRAVEYARD_POSITION.x-.64+(slot%12)*.115,CELLAR_FLOOR_Y+.4+Math.floor(slot/12)*.24,GRAVEYARD_POSITION.z-1.00);
     marker.material=gold;marker.isPickable=false;marker.metadata={heroId:record.heroId,graveyard:true};graves.set(record.heroId,marker);
   }
   monument.metadata={graveyard:true,storedBodies:records.length};

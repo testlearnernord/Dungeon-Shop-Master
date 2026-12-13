@@ -2,7 +2,8 @@ import "./galvikInterventionHud.css";
 import type {DungeonViewer} from "./game/dungeonViewer.ts";
 import type {GameStore} from "./game/gameStore.ts";
 import type {WorldClockPacer} from "./game/worldClockPacer.ts";
-import {galvikManaCapacity} from "./game/uniqueRelics.ts";
+import {galvikManaCapacity,UNIQUE_RELICS,ownsRelic} from "./game/uniqueRelics.ts";
+import {setupRelicLedgerDialog} from "./relicLedger.ts";
 import {liveExpeditionLayout,tileAt,type PilotWallId} from "./game/dungeonLayout.ts";
 import {GalvikInterventionSession} from "./game/galvikInterventionSession.ts";
 import {renderMonsterPortrait} from "./monsterCard.ts";
@@ -69,7 +70,11 @@ export function setupLiveDungeonHud(
   const toggle=node("button","galvik-enter live-dungeon-mode-toggle");toggle.type="button";
   const toggleArt=galvikSprite("eye"),toggleText=node("span","","The Power of Galvik");
   toggle.append(toggleArt,toggleText);toggle.setAttribute("aria-pressed","false");
-  toolbar.firstElementChild!.prepend(title);actions.prepend(mana,status,toggle);
+  const relicDialog=setupRelicLedgerDialog(()=>store.state);
+  const relicButton=node("button","galvik-relic-button");relicButton.type="button";relicButton.title="Relic collection";relicButton.setAttribute("aria-label","Relic collection");
+  const relicCount=node("span","","Relics");relicButton.append(galvikSprite("crystal"),relicCount);
+  relicButton.addEventListener("click",()=>relicDialog.open());
+  toolbar.firstElementChild!.prepend(title);actions.prepend(mana,relicButton,status,toggle);
 
   // The actual existing hero strip becomes the roster in BOTH modules.
   const roster=node("aside","galvik-panel galvik-roster");
@@ -281,7 +286,11 @@ export function setupLiveDungeonHud(
     root.classList.toggle("galvik-intervention",active);
     document.body.classList.toggle("live-dungeon-unified-active",live);
     document.body.classList.toggle("galvik-power-active",active);
-    title.hidden=mana.hidden=status.hidden=toggle.hidden=roster.hidden=rail.hidden=bar.hidden=!live;
+    title.hidden=mana.hidden=relicButton.hidden=status.hidden=toggle.hidden=roster.hidden=rail.hidden=bar.hidden=!live;
+    if(!live)relicDialog.close();else{
+      const count="Relics "+UNIQUE_RELICS.filter(d=>ownsRelic(store.state,d.id)).length+"/"+UNIQUE_RELICS.length;
+      if(relicCount.textContent!==count)relicCount.textContent=count;relicDialog.sync();
+    }
     toggle.disabled=!active&&!canEnter();
     observationBar.hidden=active;
     interventionBar.hidden=!active;
