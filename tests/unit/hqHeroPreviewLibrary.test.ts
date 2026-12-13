@@ -33,3 +33,26 @@ test("preview loader rejects malformed, unsafe and inconsistent manifests",()=>{
   ];
   for(const mutate of mutations){const copy=structuredClone(manifest);mutate(copy);assert.throws(()=>parseHqHeroPreviewLibrary(copy,"/Dungeon-Shop-Master/"));}
 });
+
+
+import {HQ_DERIVED_MOTIONS,hqRecipeSourceFrame,hqMotionUpperTrack} from "../../src/game/hqHeroDerivedMotion.ts";
+test("six derived clips are separate from binary source inventory and explicit unresolved attack stays missing",()=>{
+  const copy=structuredClone(manifest);
+  copy.selected.push({id:"female-005",action:"combat.attack.spear"});
+  copy.actions.find((a:any)=>a.id==="combat.attack.spear").clips.push("female-005");
+  copy.bodies.forEach((b:any)=>b.clips++);
+  const library=parseHqHeroPreviewLibrary(copy,"/");
+  assert.equal(library.assets.female.clipIds.length,38);
+  assert.equal(library.catalog.select("combat.attack.spear").status,"selected");
+  assert.equal(library.catalog.select("combat.attack.melee.unresolved").status,"missing");
+  for(const r of HQ_DERIVED_MOTIONS){
+    assert.deepEqual(library.catalog.select(r.action),{status:"selected",action:r.action,clip:r.id});
+    assert(!library.assets.male.clipIds.includes(r.id));
+    assert(r.frames.every(p=>p>=0&&p<=1)&&r.seconds>0);
+    assert.equal(hqRecipeSourceFrame(r.frames,0),r.frames[0]);
+    assert.equal(hqRecipeSourceFrame(r.frames,1),r.frames.at(-1));
+  }
+  const back=HQ_DERIVED_MOTIONS.find(r=>r.id==="derived-backstep")!;
+  assert(hqRecipeSourceFrame(back.frames,.1)>hqRecipeSourceFrame(back.frames,.9));
+  assert(hqMotionUpperTrack("actor:mixamorig:LeftHandIndex1"));assert(!hqMotionUpperTrack("actor:mixamorig:Hips"));
+});

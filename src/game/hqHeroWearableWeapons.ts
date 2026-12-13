@@ -1,3 +1,4 @@
+import {HqSpearSteering,type HqSpearGripReport} from "./hqHeroSpearSteering.ts";
 import type {Scene} from "@babylonjs/core/scene";
 import type {AssetContainer,InstantiatedEntries} from "@babylonjs/core/assetContainer";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
@@ -6,7 +7,7 @@ import {loadHqRuntimeGlb} from "./hqHeroRuntimeGlb.ts";
 import "@babylonjs/loaders/glTF/2.0";
 import type {AdventurerRole} from "./adventurers.ts";
 import type {HqHeroActor} from "./hqHeroSceneAssets.ts";
-import {HqHeroSockets,hqGearAttachments} from "./hqHeroSockets.ts";
+import {HqHeroSockets,hqGearAttachments,hqTwoHandSpearFrame} from "./hqHeroSockets.ts";
 
 const PARTS=["sword","shield","spear","staff"] as const;
 type WeaponPart=typeof PARTS[number];
@@ -35,7 +36,7 @@ export function parseHqWeaponManifest(raw:unknown,base:string):HqWeaponUrls{
 
 interface WeaponInstance {root:TransformNode;entries:InstantiatedEntries}
 export interface HqWeaponAttachmentSnapshot {
-  id:WeaponId;part:WeaponPart;enabled:boolean;position:number[];rotation:number[];
+  id:WeaponId;part:WeaponPart;enabled:boolean;position:number[];rotation:number[];spearGrip?:HqSpearGripReport|null;
 }
 
 /** Shared per-scene template owner. Only the opted-in preview loads these
@@ -81,6 +82,10 @@ export class HqHeroWearableWeapons{
   private readonly visible=new Map<WeaponId,WeaponInstance>();
   private closed=false;
   private occupied:ReadonlySet<"Left"|"Right">=new Set();
+  private twoHandSpear=false;
+  private spearSteering:HqSpearSteering|null=null;
+  clearSpearGrip():void{this.spearSteering?.clear();}
+  setTwoHandSpear(enabled:boolean):void{if(!enabled)this.clearSpearGrip();this.twoHandSpear=enabled;}
   constructor(private readonly scene:Scene,private readonly actor:HqHeroActor,
     private readonly templates:ReadonlyMap<WeaponId,AssetContainer>,private readonly onDispose:()=>void){
     this.sockets=new HqHeroSockets(actor.skeleton);
@@ -114,9 +119,16 @@ export class HqHeroWearableWeapons{
   }
   update():void{
     if(this.closed)return;
+    if(this.twoHandSpear&&this.actor.anchor.isEnabled()&&!this.occupied.size&&[...this.visible.keys()].some(id=>id.startsWith("spear"))){
+      this.spearSteering??=new HqSpearSteering(this.actor.skeleton,this.sockets);this.spearSteering.apply();
+    }else this.clearSpearGrip();
     for(const [id,{root}] of this.visible){
       const side=id.startsWith("shield")?"Left":"Right";
-      const frame=this.sockets.hand(side);
+      const hand=this.sockets.hand(side);
+      const left=id.startsWith("spear")&&this.twoHandSpear?this.sockets.hand("Left"):null;
+      // During the actual thrust, align the existing shaft through both
+      // palms. Never change equipment geometry or socket ownership.
+      const frame=hand&&left?hqTwoHandSpearFrame(hand,left)??hand:hand;
       if(this.occupied.has(side)||!frame||!this.actor.anchor.isEnabled()){root.setEnabled(false);continue;}
       root.position.copyFrom(frame.center);
       root.rotationQuaternion!.copyFrom(frame.rotation);
@@ -125,10 +137,10 @@ export class HqHeroWearableWeapons{
   }
   snapshot():HqWeaponAttachmentSnapshot[]{
     return [...this.visible].map(([id,{root}])=>({id,part:id.split("-")[0] as WeaponPart,
-      enabled:root.isEnabled(),position:root.position.asArray(),rotation:root.rotationQuaternion!.asArray()}));
+      enabled:root.isEnabled(),position:root.position.asArray(),rotation:root.rotationQuaternion!.asArray(),...(id.startsWith("spear")?{spearGrip:this.spearSteering?.report??null}:{})}));
   }
   dispose():void{
-    if(this.closed)return;this.closed=true;
+    if(this.closed)return;this.clearSpearGrip();this.closed=true;
     for(const id of this.visible.keys())this.remove(id);
     this.onDispose();
   }

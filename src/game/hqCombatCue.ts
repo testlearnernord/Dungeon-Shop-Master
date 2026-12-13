@@ -63,9 +63,9 @@ function strikeProgress(age:number,contactAt:number,endAt:number):number{
 
 /** Render-only semantic projection. Uses recorded frames, not the last render
  * sample, so pause, repeated painting and reverse seek select the same pose.
- * Retain explicit fallback for unsupported spear/staff melee. Physical
- * grapple uses the retained fall clip as a provisional held/flight pose,
- * never as an approved authored grab animation. */
+ * Spear uses the explicitly provisional repair candidate; unknown staff
+ * melee remains unsupported. Held/escape motions are derived candidates,
+ * not newly approved source animation or gameplay. */
 export function hqCombatCue(spec:CombatantSpec,actor:Pose,time:number,phaseAge:number,
   frames:readonly GroupReplayFrame[],events:readonly GroupCombatCue[]):HqCombatCue{
   if(spec.team!=="heroes"||spec.role==="monster")return legacy("not-hero");
@@ -75,18 +75,27 @@ export function hqCombatCue(spec:CombatantSpec,actor:Pose,time:number,phaseAge:n
   const valid=weapon?.slot==="weapon"&&weapon.role===spec.role;
   switch(actor.phase){
     case "move":{
+      let escaped:GroupCombatCue|undefined;
+      for(let i=events.length-1;i>=0;i--){const e=events[i];if(e.t>time)continue;if(e.t<time-.45)break;if(e.actorId===spec.id&&e.kind==="escape"){escaped=e;break;}}
+      if(escaped)return cue("combat.grapple.escape",(time-escaped.t)/.45);
       // Compare only already recorded/interpolated positions. Heading is
       // authoritative, including a retreat while facing the threat.
       const prior=sample(frames,actor.id,Math.max(0,time-Math.min(.1,age)));
       const distance=prior?Math.hypot(actor.x-prior.x,actor.z-prior.z):0;
-      if(distance<.004)return idle(time,valid);
-      return cue("hero.walk",cycle(gaitDistance(actor,time,age,frames)/HQ_COMBAT_WALK_DISTANCE));
+      if(distance<.004){
+        const delta=prior?Math.atan2(Math.sin(actor.heading-prior.heading),Math.cos(actor.heading-prior.heading)):0;
+        return Math.abs(delta)>.08?cue("hero.turn",clamp(Math.abs(delta)/(.6*Math.PI))):idle(time,valid);
+      }
+      const backwards=!!prior&&signedDistance(prior,actor)<-.004;
+      const gait=gaitDistance(actor,time,age,frames)/HQ_COMBAT_WALK_DISTANCE;
+      return backwards?cue("combat.move.backstep",cycle(-gait)):cue("hero.walk",cycle(gait));
     }
     case "windup":case "strike":case "recover":{
       if(!equipment)return legacy("unknown-equipment");
       let action:HqHeroAction;
       if(equipment.weapon===null)action="combat.attack.unarmed";
       else if(valid&&spec.role==="tank")action="combat.attack.sword_shield";
+      else if(valid&&spec.role==="DPS")action="combat.attack.spear";
       else return legacy("unapproved-melee");
       // Draft contact partition, based on the motor's current phase windows.
       // It deliberately does not resolve a hit or alter a saved timestamp.
@@ -122,9 +131,8 @@ export function hqCombatCue(spec:CombatantSpec,actor:Pose,time:number,phaseAge:n
         visualYaw:Math.atan2(Math.sin(yaw),Math.cos(yaw))};
     }
     case "grabbed":
-      // No curated grab clip: freeze the fall candidate's first reviewed
-      // airborne pose while the real Troll socket drives body placement.
-      return {status:"hq",action:"combat.grapple.thrown",progress:.5,physical:"held"};
+      // Short derived held struggle. Real Troll socket owns placement.
+      return {status:"hq",action:"combat.grapple.grabbed",progress:cycle(age/.8),physical:"held"};
     case "thrown":
       // Reviewed male-027 segment: 1.5–2.25 s of a 3 s clip.
       // The motor still owns flight, landing and subsequent hurt/death.

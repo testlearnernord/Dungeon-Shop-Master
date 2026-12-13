@@ -56,6 +56,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
       <div class="portrait-grid" aria-label="Human portraits"></div><div class="portrait" id="appearance-reference"></div>
       <label>Rig<select id="appearance-body"><option value="female">Female</option><option value="male">Male</option></select></label>
       <label>Class<select id="appearance-role"><option value="tank">Tank</option><option value="DPS">DPS</option><option value="healer">Healer</option></select></label>
+      <label>Weapon<select id="appearance-weapon"><option value="">None</option><option>Iron Sword</option><option>Forged Sword &amp; Shield</option><option>Spear</option><option>Forged Spear</option><option>Staff</option><option>Forged Staff</option></select></label>
       <label>Armor<select id="appearance-armor"><option value="">Base clothing</option><option>Leather Vest</option><option>Ghoul Leather Vest</option></select></label>
       <h2>Anatomical head · full human roster</h2>
       <p>H027 / H030 / H038 / H042 are the four accepted reference pilots. All 30 additional human portraits have been provisionally visually accepted by the owner (2026-12-11). Head-only hood, scarf and hat geometry is portrait appearance, not wearable equipment. Full roster technical and production performance gates remain open. Anatomical head, stitched neck, live expressions, fitted groom and shared skin detail. H042 recovery replaces the swollen nasal profile, adds longer golden waves, a pronounced blond moustache and a downcast automatic idle expression. Manual gaze and blink controls remain independent. H038 refinement retains the oral setback and defined chin, narrows cheeks and jaw, feathers the shaved temple, restores portrait-side coils and adds a more focused gaze. Both female pilots use localized welded collar normals. Portrait likeness remains subject to visual review.</p>
@@ -115,7 +116,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   document.body.replaceChildren(root);document.title="Hero Appearance Lab · Dungeon Shop Master";
   const get=<T extends HTMLElement>(id:string)=>root.querySelector<T>("#"+id)!;
   const canvas=get<HTMLCanvasElement>("appearance-3d"),status=get("appearance-status");
-  const bodySelect=get<HTMLSelectElement>("appearance-body"),role=get<HTMLSelectElement>("appearance-role"),armor=get<HTMLSelectElement>("appearance-armor");
+  const bodySelect=get<HTMLSelectElement>("appearance-body"),role=get<HTMLSelectElement>("appearance-role"),armor=get<HTMLSelectElement>("appearance-armor"),weapon=get<HTMLSelectElement>("appearance-weapon");
   const action=get<HTMLSelectElement>("appearance-action"),progress=get<HTMLInputElement>("appearance-progress");
   const texture=get<HTMLButtonElement>("appearance-texture"),albedo=get<HTMLCanvasElement>("appearance-albedo");
   const grid=root.querySelector<HTMLDivElement>(".portrait-grid")!;
@@ -284,13 +285,14 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     anatomy?.clearHeadSteering();
     const result=request.pose(action.value as HqHeroAction,Number(progress.value));
     if(result.status!=="selected"){setStatus("failed","Selected pose is not available.");return;}
-    const group=request.state.actor.groups.get(result.clip);
-    const fps=group?.targetedAnimations[0]?.animation.framePerSecond??30;
-    clipSeconds=group?Math.max(.05,(group.to-group.from)/Math.max(1,fps)):1;
+    clipSeconds=Math.max(.05,request.clipSeconds);
+    root.dataset.motionClip=result.clip;
     playTime=Number(progress.value)*clipSeconds;
     status.textContent=result.clip+" · source geometry / experimental appearance";
     if(root.dataset.faceState==="ready"){scene.render();snapshotIdentity();}
     if(anatomy){expression();scene.render();snapshotAnatomy();}
+    root.dataset.motionPose=JSON.stringify(request.state.actor.skeleton.bones.map(b=>b.getTransformNode()?.rotationQuaternion?.asArray()??null));
+    root.dataset.motionWeapons=JSON.stringify(request.diagnostics().weapons);
   };
   const inspect=(current:HqHeroActor)=>{
     const mesh=current.mesh;
@@ -314,7 +316,7 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
     get("appearance-point").textContent="Click visible source mesh.";
     setStatus("loading","Loading selected presentation…");
     try{
-      const next=owner.createPreview(portrait,bodySelect.value as HqHeroBody,role.value as AdventurerRole,{weapon:null,armor:armor.value||null},"appearance-"+id);
+      const next=owner.createPreview(portrait,bodySelect.value as HqHeroBody,role.value as AdventurerRole,{weapon:weapon.value||null,armor:armor.value||null},"appearance-"+id);
       request=next;const state=await next.ready;
       if(closed||id!==sequence)return;
       if(state.status!=="ready")throw Error(state.status==="failed"?String(state.error):state.status);
@@ -337,8 +339,8 @@ export async function startHqHeroAppearanceLab(base:string):Promise<void>{
   }
   bodySelect.value=portraitGender(portrait)==="female"?"female":"male";showReference();clearFace();
   bodySelect.onchange=()=>void rebuild();
-  const equip=()=>{if(request?.state.status==="ready")request.setEquipment(role.value as AdventurerRole,{weapon:null,armor:armor.value||null});};
-  role.onchange=equip;armor.onchange=equip;action.onchange=pose;progress.oninput=pose;
+  const equip=()=>{if(request?.state.status==="ready")request.setEquipment(role.value as AdventurerRole,{weapon:weapon.value||null,armor:armor.value||null});};
+  role.onchange=equip;armor.onchange=equip;weapon.onchange=equip;action.onchange=pose;progress.oninput=pose;
   play.onchange=()=>{lastPoseTime=performance.now();};
   for(const button of root.querySelectorAll<HTMLButtonElement>("[data-view]"))button.onclick=()=>{
     switch(button.dataset.view){case "front":viewAlpha=Math.PI/2;viewBeta=Math.PI/2;break;case "side":viewAlpha=0;viewBeta=Math.PI/2;break;case "back":viewAlpha=-Math.PI/2;viewBeta=Math.PI/2;break;case "oblique":viewAlpha=-Math.PI/4;viewBeta=Math.PI*.34;head=true;break;case "top":viewAlpha=-Math.PI/2;viewBeta=Math.PI*.12;head=true;break;case "body":head=false;break;case "head":head=true;break;}

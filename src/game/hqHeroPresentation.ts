@@ -50,6 +50,8 @@ export class HqHeroPresentation {
   private faceAbsolute=true;
   get actingSample(){return this.faceSample?{...this.faceSample,headSteering:this.anatomy?.headSteering??null}:null;}
   get anatomicalStatus(){return this.faceStatus;}
+  private activeSeconds=1;
+  get clipSeconds(){return this.activeSeconds;}
   private faceTiming:Readonly<{cache:string;source:"baked"|"worker";decodeMs:number;bakeError?:string;workerMs:number;waitMs:number;queueMs:number;uploadMs:number;maxStepMs:number;steps:number;bodyMs:number;headAssetMs:number;totalMs:number}>|null=null;
   get anatomicalPerformance(){return this.faceTiming;}
   private bodyTiming:Readonly<{bodyTemplateMs:number;weaponTemplateMs:number;templateWaitMs:number;cloneMs:number;gearMs:number;garmentMs:number;queueMs:number;totalMs:number}>|null=null;
@@ -146,7 +148,7 @@ export class HqHeroPresentation {
   }
   pose(action:HqHeroAction,progress:number,variant=0,blend=1,source?:HqPoseSample,face?:HqRuntimeFaceContext):HqHeroSelection{
     if(this.current.status!=="ready"||!this.animation)throw Error("HQ presentation is not ready");
-    this.anatomy?.clearHeadSteering();
+    this.weapons?.clearSpearGrip();this.anatomy?.clearHeadSteering();
     const result=source?this.animation.poseFrom({action,progress,variant},source,blend):this.animation.pose(action,progress,variant,blend);
     if(result.status==="selected"){
       const target=hqHeroGroundLift(this.current.actor.body,result.clip);
@@ -158,10 +160,13 @@ export class HqHeroPresentation {
       this.root?.setGroundLift(0);
     }
     this.shown=result.status==="selected";
+    this.weapons?.setTwoHandSpear(action==="combat.attack.spear"&&this.shown);
+    if(result.status==="selected"){
+      const g=this.animation.groupForClip(result.clip),fps=g?.targetedAnimations[0]?.animation.framePerSecond??30;
+      this.activeSeconds=g&&fps>0?(g.to-g.from)/fps:1;
+    }
     if(this.anatomy&&this.shown&&result.status==="selected"){
-      const group=this.current.actor.groups.get(result.clip);
-      const fps=group?.targetedAnimations[0]?.animation.framePerSecond??30;
-      const seconds=group&&fps>0?(group.to-group.from)/fps*Math.max(0,Math.min(1,progress)):0;
+      const seconds=this.activeSeconds*Math.max(0,Math.min(1,progress));
       this.facePose={action,progress,variant};
       this.sampleFace(face??{time:seconds});
     }else{this.faceSample=null;this.faceDirty=false;this.facePose=null;}
@@ -185,7 +190,7 @@ export class HqHeroPresentation {
   hide():void{
     this.shown=false;this.faceSample=null;this.faceDirty=false;this.facePose=null;
     if(this.current.status!=="ready")return;
-    this.anatomy?.clearHeadSteering();this.animation?.clear();this.root?.setGroundLift(0);
+    this.weapons?.setTwoHandSpear(false);this.anatomy?.clearHeadSteering();this.animation?.clear();this.root?.setGroundLift(0);
     this.current.actor.anchor.setEnabled(false);this.weapons?.update();
   }
   setEquipment(role:AdventurerRole,equipment:HqPresentationIdentity["equipment"]):void{

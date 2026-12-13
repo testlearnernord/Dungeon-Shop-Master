@@ -883,7 +883,7 @@ export class DungeonReplayScene {
     const seen=new Set(perspective?.visibleHeroIds??[]);
     const targets:HqDungeonDetailTarget[]=frame.heroes.flatMap(hero=>{
       const model=this.floorModels.get(hero.id);
-      if(!model||hero.inCombat||hero.activity==="looting"||hero.activity==="portal"||
+      if(!model||hero.inCombat||hero.activity==="portal"||
         !model.root.isEnabled()||(perspective&&hero.id!==perspective.heroId&&!seen.has(hero.id)))return [];
       const walking=model.root.metadata.combatPhase==="move";
       // Observer-specific LOS, never the selected player's full-map knowledge.
@@ -898,7 +898,8 @@ export class DungeonReplayScene {
       const point=monster?toWorld(this.layout,monster):contact?.root?.position;
       const attention=point?[point.x,1.3,point.z] as const:undefined;
       return [{model,identity:{id:hero.id,name:hero.name,role:hero.role,equipment:hero.equipment},
-        walking,gait:this.floorTravel.get(hero.id)?.gait??0,floorPick:true,attention}];
+        walking,gait:this.floorTravel.get(hero.id)?.gait??0,floorPick:true,attention,
+        ...(!walking&&hero.activity==="looting"?{lootProgress:hero.lootProgress??0}:{})}];
     });
     this.hqDetail.setTargets(targets,this.selectedFloorHero);
   }
@@ -1149,7 +1150,7 @@ export class DungeonReplayScene {
     else if(this.liveFrame)this.poseLiveParty();
   }
   inspectHqDetail(){return this.hqDetail?.snapshot()??null;}
-  inspectHqFloorCandidates(){return this.floorFrame?.heroes.filter(h=>!h.inCombat&&h.activity!=="looting"&&h.activity!=="portal").map(h=>({id:h.id,name:h.name}))??[];}
+  inspectHqFloorCandidates(){return this.floorFrame?.heroes.filter(h=>!h.inCombat&&h.activity!=="portal").map(h=>({id:h.id,name:h.name}))??[];}
   dispose():void {
     this.hqDetail?.dispose();
     this.ghoulMap?.dispose();

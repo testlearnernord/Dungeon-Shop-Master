@@ -14,6 +14,7 @@ export interface HqDungeonDetailTarget {
   readonly gait:number;
   readonly floorPick:boolean;
   readonly attention?:readonly [number,number,number];
+  readonly lootProgress?:number;
 }
 type OwnerLoader=(scene:Scene)=>Promise<HqHeroPresentationScene|undefined>;
 interface ActiveDetail {
@@ -166,6 +167,8 @@ export class HqDungeonDetail{
     try{
       const actor=request.state.actor;
       actor.anchor.position.copyFrom(root.position);
+      // Legacy remains pose lowers its root by .17; HQ has its own crouch.
+      if(target.lootProgress!==undefined)actor.anchor.position.y+=.17;
       actor.anchor.rotationQuaternion=null;
       actor.anchor.rotation.set(0,root.rotation.y,0);
       actor.mesh.isPickable=target.floorPick;actor.mesh.checkCollisions=false;
@@ -175,8 +178,9 @@ export class HqDungeonDetail{
         request.setEquipment(target.identity.role,target.identity.equipment);
         active.equipmentKey=key;
       }
-      const result=request.pose(target.walking?"hero.walk":"hero.idle",
-        target.walking?((Math.max(0,target.gait)*13/(2*Math.PI))%1):.25,0,1,undefined,this.faceContext(target));
+      request.setOccupiedHands(target.lootProgress!==undefined?["Left","Right"]:[]);
+      const result=request.pose(target.lootProgress!==undefined?"dungeon.loot.search":target.walking?"hero.walk":"hero.idle",
+        target.lootProgress!==undefined?Math.max(0,Math.min(1,target.lootProgress)):target.walking?((Math.max(0,target.gait)*13/(2*Math.PI))%1):.25,0,1,undefined,this.faceContext(target));
       this.visibility(active,result.status==="selected");
     }catch(error){console.warn("HQ dungeon pose fallback",error);const key=keyOf(target);this.failed.add(key);this.release(key);}
   }
@@ -190,7 +194,7 @@ export class HqDungeonDetail{
       const state=request.state,ready=state.status==="ready";
       return {id:target.identity.id,status:state.status,body:ready?state.actor.body:null,
         acting:request.actingSample,anatomy:request.anatomicalStatus,anatomyPerformance:request.anatomicalPerformance,bodyPerformance:request.bodyPerformance,
-        action:target.walking?"hero.walk":"hero.idle",
+        action:target.lootProgress!==undefined?"dungeon.loot.search":target.walking?"hero.walk":"hero.idle",
         position:ready?state.actor.anchor.position.asArray():null,
         visible:ready&&state.actor.anchor.isEnabled(),
         legacyVisible:legacy.some(e=>!e.mesh.isDisposed()&&e.mesh.isVisible&&e.mesh.isEnabled())};

@@ -12,7 +12,7 @@ test("HQ shop projection follows committed gesture priority without claiming phy
   assert.equal(cue({}).status,"hq");
   assert.deepEqual(cue({moving:true},0),{status:"hq",action:"hero.walk",progress:0});
   assert.deepEqual(cue({confirmedAction:"paid",confirmedSeconds:.475}),{status:"hq",action:"shop.checkout.paid",progress:.5});
-  assert.deepEqual(cue({confirmedAction:"pickup",confirmedSeconds:.5}),{status:"hq",action:"shop.inspect",progress:.5});
+  assert.deepEqual(cue({confirmedAction:"pickup",confirmedSeconds:.5}),{status:"hq",action:"shop.pickup",progress:1-.5/1.15});
   assert.deepEqual(cue({carrying:true,moving:true}),{status:"hq",action:"shop.carry.one_hand",progress:0});
   assert.deepEqual(cue({shoppingPhase:"selling-loot",phase:"considering"}),{status:"hq",action:"shop.inspect",progress:.5});
   const expired=cue({confirmedAction:"paid",confirmedSeconds:0});
@@ -39,7 +39,7 @@ test("sampled lifts are small and never flatten run, death, roll or grapple",()=
 test("Committed cart uses walking carry and stationary hold through ordinary interactions",()=>{
   assert.deepEqual(hqShopCue({...base,carrying:true,moving:true},0,true),{status:"hq",action:"shop.carry.one_hand",progress:0,occupied:"Right"});
   assert.deepEqual(hqShopCue({...base,carrying:true},0,true),{status:"hq",action:"shop.carry.two_hand",progress:.4,occupied:"Both"});
-  assert.deepEqual(hqShopCue({...base,carrying:true,confirmedAction:"pickup",confirmedSeconds:.5},0,true),{status:"hq",action:"shop.carry.two_hand",progress:.4,occupied:"Both"});
+  assert.deepEqual(hqShopCue({...base,carrying:true,confirmedAction:"pickup",confirmedSeconds:.5},0,true),{status:"hq",action:"shop.pickup",progress:1-.5/1.15,occupied:"Right"});
   assert.deepEqual(hqShopCue({...base,carrying:true,conversing:true},0,true),{status:"hq",action:"shop.carry.two_hand",progress:.4,occupied:"Both"});
   assert.deepEqual(hqShopCue({...base,carrying:true,shoppingPhase:"selling-loot"},0,true),{status:"hq",action:"shop.carry.two_hand",progress:.4,occupied:"Both"});
 });

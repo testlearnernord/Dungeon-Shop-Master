@@ -12,10 +12,14 @@ test("combat cue projection follows committed phases and never substitutes an un
   assert.deepEqual(at("strike",0),{status:"hq",action:"combat.attack.sword_shield",progress:.36});
   assert.equal(at("recover",.38).status,"hq");
   assert.deepEqual(at("strike",0,{equipment:{weapon:null,armor:null}}),{status:"hq",action:"combat.attack.unarmed",progress:.36});
-  assert.deepEqual(at("strike",.2,{role:"DPS",equipment:{weapon:"Spear",armor:null}}),{status:"legacy",reason:"unapproved-melee"});
+  for(const weapon of ["Spear","Forged Spear"] as const){const s=at("strike",.2,{role:"DPS",equipment:{weapon,armor:null}});assert(s.status==="hq"&&s.action==="combat.attack.spear"&&s.progress>.5);}
+  assert.deepEqual(at("strike",.2,{role:"healer",equipment:{weapon:"Staff",armor:null}}),{status:"legacy",reason:"unapproved-melee"});
   assert.deepEqual(at("strike",.2,{equipment:undefined}),{status:"legacy",reason:"unknown-equipment"});
-  assert.deepEqual(at("grabbed",.1),{status:"hq",action:"combat.grapple.thrown",progress:.5,physical:"held"});
-  assert.deepEqual(at("grabbed",1),at("grabbed",.1));
+  const held=at("grabbed",.1);assert(held.status==="hq"&&held.action==="combat.grapple.grabbed"&&held.physical==="held"&&held.progress>.1);
+  assert.notDeepEqual(at("grabbed",1),held);
+  const escape={t:1.9,actorId:"hero",targetId:"troll",kind:"escape" as const};
+  assert.equal((at("move",.1,{},[escape]) as any).action,"combat.grapple.escape");
+  assert.notEqual((at("move",.1,{},[{...escape,t:2.1}]) as any).action,"combat.grapple.escape");
   assert.deepEqual(at("thrown",0),{status:"hq",action:"combat.grapple.thrown",progress:.5,physical:"flight"});
   assert.deepEqual(at("thrown",.45),{status:"hq",action:"combat.grapple.thrown",progress:.625,physical:"flight"});
   assert.deepEqual(at("thrown",.90),{status:"hq",action:"combat.grapple.thrown",progress:.75,physical:"flight"});
@@ -43,8 +47,8 @@ test("locomotion and reverse seek depend on recorded geometry, not renderer stat
   assert.equal(first.status==="hq"&&first.action,"hero.walk");
   const reverse=hqCombatCue(spec,{...next,heading:Math.PI},.1,.1,frames,[]);
   assert(first.status==="hq"&&reverse.status==="hq");
-  assert.equal(reverse.action,"hero.walk");
-  assert(Math.abs(first.progress+reverse.progress-1)<1e-8);
+  assert.equal(reverse.action,"combat.move.backstep");
+  assert(Math.abs(first.progress-reverse.progress)<1e-8);
   assert.equal(hqCombatCue(spec,actor,0,0,frames,[]).status,"hq");
   assert.deepEqual(hqCombatCue(spec,next,.1,.1,frames,[]),first);
 });
@@ -70,7 +74,8 @@ test("recorded gait distance uses authored full-clip cadence, preserves stops an
   assert.equal(stop.variant,1);
   assert(Math.abs(walk.progress-1.25/HQ_COMBAT_WALK_DISTANCE)<1e-8);
   assert(Math.abs(resumed.progress-2*walk.progress)<1e-8);
-  assert(Math.abs(back.progress-walk.progress)<1e-8);
+  assert.equal(back.action,"combat.move.backstep");
+  assert(Math.abs(back.progress+walk.progress-1)<1e-8);
   assert.deepEqual(sample(1),walk);
   const bare=hqCombatCue({...spec,equipment:{weapon:null,armor:null}},actor,0,0,frames,[]);
   assert(bare.status==="hq"&&bare.variant===0);

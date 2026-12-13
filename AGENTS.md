@@ -123,3 +123,6 @@ Exhausted ordinary route resupply: an affordable first class weapon or sale-wort
 
 
 **Living Heroes V2:** use bounded actor-local additive linked-head steering, undo before new pose, respect contact-critical clip exclusions and keep eye targeting in actual corrected skin space. Dungeon contacts require the individual hero's LOS; co-combat loss only with tape-local proximity and actual death cue, settlement only from recorded outcome. No remote life-signal knowledge, no simulation/save changes or equipment thaw. Structural gates do not replace posed art review.
+
+
+**Animation completion:** source curation stays 37 accepted; female-005 is explicitly a repair candidate, not an accepted mocap clip. Six distinct derived recipes build actor-local groups on demand; never mutate source tracks. Actual committed cue, search progress and cargo own action selection. Unknown melee/staff historical fallback and review-only chest remain explicit. Wrist correction is presentation-only and bounded. Verify actual joints, seam and equipped spear, not just catalog names. Art/real-device acceptance remains open.
