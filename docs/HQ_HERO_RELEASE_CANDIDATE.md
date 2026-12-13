@@ -1,0 +1,26 @@
+# HQ Release Candidate — verification ledger (2026-12-13)
+
+Baseline: `2fc5bb603607aa1ddecaf21bcc8837c19c9e13bd` (#562), exact-head CI [49150830541](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/49150830541) and HQ gate [49150830530](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/49150830530). Both passed. 48 sampled poses, two bodies, eight actions, zero measured neck gap. 38 actual source groups including one spear repair candidate, six lazy derived groups, 32/33 semantic entries selectable. These are technical results, not final authored/artistic coverage.
+
+## Surface audit / actual remaining gates
+
+| Surface / owner | Present HQ route | Required RC evidence / limitation |
+| --- | --- | --- |
+| Ordinary shop / npcVisualSystem + hqShopVisualAdapter | Runtime anatomy opt-in, physical props and committed gesture projection | Required ordinary Pages baked shop smoke already exists. Owner real-device/cold/warm, actual credit/modal, multi-cart and shelf heights still pending. |
+| LIVE floor / dungeonReplayScene + hqDungeonDetail | Bounded 8 residents, 2 pending, independent of TAB; actual search-progress pose | New real saved 3-hero/2-floor test: ready anatomical actors, no duplicate legacy meshes, focus/reset, switch and resource teardown, unchanged campaign. |
+| LIVE party detail | Shared detail owner | Full actual party route and combat transition still requires targeted evidence. |
+| LIVE arena / liveGroupCombatArena + hqCombatVisualAdapter | Independent anatomical actors using captured spec/equipment and committed tape | New genuine saved encounter, ready anatomy, no map residents during arena, unchanged campaign and cleanup. Full simultaneous party/Troll/escape and real-device validation still open. |
+| Recorded combat arena / same adapter | Captured specs and explicit recorded outcomes where supported | Seek, death, physical grapple and exact historical identity/gear need dedicated browser evidence. |
+| Archive exploration / dungeonReplayScene.setReplay | Procedural replay hero and companions | Still legacy; must not count as migrated. Separate implementation before broad default cutover. |
+| Galvik's Table / galviksTableDiorama | Procedural lightweight miniature hero factory | Still legacy. Need bounded shared miniature policy, actual resource/performance measurements; do not turn table into a heavy arena. |
+| Dungeon static/development preview / dungeonViewer | Procedural reference figure | Explicit developer/reference exception pending owner decision. |
+| V developer combat Lab / developerCombatLab | Shared arena adapter | Existing focused tests; repeat actual HQ role/gear scenario acceptance. |
+| Appearance Lab | All 34 human portraits, two rigs | Run all six functional shards (6+6+6+6+6+4). Capture evidence; artApproved remains false. |
+
+## RC execution
+
+- Ordinary PR checks and targeted baked Pages gate remain unchanged. The named HQ RC branch runs the existing full functional roster matrix plus a dedicated scoped LIVE surfaces job. Explicit manual `hq-release-candidate` repeats it; ordinary PRs do not launch the long matrix.
+- The new Playwright RC job explicitly enables HQ in a dev-only E2E server. Uses existing seed/save and actual 60-Hz world-clock fixture, not invented frames or test-only production APIs. This checks worker generation, not baked network transport; ordinary Pages smoke independently checks baked path. Captures frame interval p50/p95/max, load wall times, mesh/skeleton/group counts, readiness, visible actor uniqueness, and campaign equality. Headless/virtualized numbers are telemetry, not player FPS guarantees.
+- Completion requires all six roster jobs' actual identity logs (34 unique active IDs) and actual LIVE surface evidence, not merely a workflow name. No default activation, no deletion of legacy code, no equipment art thaw until remaining surfaces, failure/recovery behavior, representative full motion and real-device owner acceptance are resolved.
+- Known intentional limitations: unknown melee/historical unsupported staff strike fallback, chest candidate Lab-only, provisional foot contacts/finger alignment and headwear visual acceptance; no invented gameplay.
+- This candidate adds a test harness and audit; no simulation, save format, art, or default-mode changes. Results pending exact-head execution.

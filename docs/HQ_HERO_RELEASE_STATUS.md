@@ -138,3 +138,6 @@ The shared animation controller can reconstruct two explicitly sampled clips and
 
 
 **Human-only base-game scope candidate:** #540 technically passed and owner confirmed improved stubble. Freeze the accepted pilot geometry. Owner has deferred nonhuman/exotic fantasy hero forms; the shared catalog now targets 34 approved human expansion portraits, retains 30 archived slots and restricts legacy fallback to nine approved human cells. No atlas renumbering, deletion, new DLC mechanics or save migration. Existing deferred assignments will resolve to human art; prior approved assignments remain unchanged. CI and HQ regression pending; final human portrait likeness and production performance are not accepted.
+
+
+**HQ RC checkpoint (2026-12-13):** #562 exact-head gates passed and merged (`2fc5bb6`). [Release-candidate audit](HQ_HERO_RELEASE_CANDIDATE.md) records actual surface coverage and open gates. Full roster matrix and real LIVE floor/arena saved-fixture test are explicitly scoped to RC; no default activation. Historical exploration, table miniatures, real-device and owner art acceptance remain open. No equipment thaw.
