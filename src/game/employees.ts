@@ -1,5 +1,5 @@
 import type {GameState} from "./gameState.ts";
-import {advanceRecoveryShop} from "./tutorialRecovery.ts";
+import {advanceRecoveryShop} from "./corpseRecovery.ts";
 import {counterDockPoint} from "./shopLayout.ts";
 import {shelfServicePoint} from "./furnitureRegistry.ts";
 import {employeeHome,employeeRoute,employeeSegmentClear,employeeCustomerSegmentClear,employeeRestockAccessible,employeeStoragePoint,employeeWalkable,employeeStandby,EMPLOYEE_HOME} from "./employeeNavigation.ts";
@@ -210,7 +210,7 @@ const nextStage=(e:EmployeeState,stage:EmployeeRestock["stage"],tick:number):Emp
  * revalidated before collection and delivery; undelivered cargo is returned
  * to the physical chest without minting or destroying a single unit. */
 export function advanceEmployees(state:GameState,manualCashierActive=false,manualCreditHeroId:string|null=null):GameState{
-  if(state.tutorialRecovery&&state.tutorialRecovery.phase!=="delivered")return advanceRecoveryShop(state);
+  if(state.corpseRecovery&&state.corpseRecovery.phase!=="delivered")return advanceRecoveryShop(state);
   if(state.employees.every(e=>!e.restock&&!e.job&&!e.route.length&&e.status==="idle"&&
     EMPLOYEE_TASKS.every(t=>e.priorities[t]===0)&&distance(e,employeeHome(state)??e)<.08))
     return state;

@@ -16,7 +16,7 @@ import {hasDungeonLineOfSight} from "./heroPerception.ts";
 import {dungeonSiteGeneration} from "./dungeonRegeneration.ts";
 import {claimSurveyorPlan} from "./dungeonDiscovery.ts";
 import {claimUniqueRelics} from "./uniqueRelics.ts";
-import {advanceRecoveryDungeon} from "./tutorialRecovery.ts";
+import {advanceRecoveryDungeon} from "./corpseRecovery.ts";
 import {recordFallenHeroes,recoverFallenAt,REMAINS_LOOT_TICKS,AUTONOMOUS_HERO_REMAINS_RECOVERY,cancelFallenHeroSearches} from "./fallenHeroes.ts";
 import {chooseLiveHeroDungeonDecision,selectKnownResourceSite,carriedDungeonFindCount,
   salvageReturnThreshold,isBossExpeditionCandidate,isBossExpeditionParty,

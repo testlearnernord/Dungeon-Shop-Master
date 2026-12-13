@@ -11,7 +11,7 @@ import type { GameStore } from "./gameStore.ts";
 import type {GameSfx} from "../gameSfx.ts";
 import type {GameState} from "./gameState.ts";
 import { createHeroVisual } from "./heroVisual.ts";
-import {setupTutorialDungeonVisuals} from "./tutorialRecoveryVisuals.ts";
+import {setupTutorialDungeonVisuals} from "./corpseRecoveryVisuals.ts";
 import type { HeroVisual } from "./heroVisual.ts";
 import { DungeonReplayScene, type DungeonTileMesh, type DungeonMarkerMesh, type DungeonRoomDecoration } from "./dungeonReplayScene.ts";
 import {buildDungeonPlayback} from "./dungeonReplayPlayback.ts";

@@ -1,6 +1,6 @@
 import type {Scene} from "@babylonjs/core/scene";
-import {setupTutorialShopBody} from "./tutorialRecoveryVisuals.ts";
-import {recoveryInDungeon,recoveryCarrying} from "./tutorialRecovery.ts";
+import {setupTutorialShopBody} from "./corpseRecoveryVisuals.ts";
+import {recoveryInDungeon,recoveryCarrying} from "./corpseRecovery.ts";
 import type {GameStore} from "./gameStore.ts";
 import {EMPLOYEE_DEFINITIONS} from "./employees.ts";
 import {createDungeonGhoulVisual} from "./dungeonGhoulVisual.ts";
@@ -66,7 +66,7 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
       const e=current.find(v=>v.id===def.id);
       if(!e)continue;
       if(def.id==="tettel"){
-        const away=recoveryInDungeon(store.state.tutorialRecovery);
+        const away=recoveryInDungeon(store.state.corpseRecovery);
         if(away){visual.root.setEnabled(false);tutorialBody(store.state,visual.root);continue;}
         if(visual.root.metadata?.tripoStatus==="ready"||visual.root.metadata?.tripoStatus==="ghoul-fallback")visual.root.setEnabled(true);
         tutorialBody(store.state,visual.root);
@@ -131,7 +131,7 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
         })),camera?{x:camera.x,y:camera.y,z:camera.z}:null);
         (visual as TettelVisual).animate(phase,model.phaseTime,
           model.walkDistance,cargoId,cashierAge,
-          attention.yaw,attention.pitch,attention.kind,recoveryCarrying(store.state.tutorialRecovery));
+          attention.yaw,attention.pitch,attention.kind,recoveryCarrying(store.state.corpseRecovery));
       }else (visual as GhoulVisual).animate(phase==="move"?"move":"idle",model.phaseTime);
       if(cargoId!==model.cargoId||cargoId&&templates&&!model.cargo){
         model.cargo?.dispose();model.cargo=null;model.cargoId=cargoId;

@@ -10,7 +10,7 @@ import {dungeonBuybackPrice,usedGearPrice} from "./dungeonBuyback.ts";
 import {surveyorPlanSource,SURVEYOR_PLAN_PRICE} from "./dungeonDiscovery.ts";
 import {MONSTER_XP_PER_KILL} from "./monsterProgression.ts";
 import {UNIQUE_RELICS} from "./uniqueRelics.ts";
-import {tutorialRecoveryProblem} from "./tutorialRecovery.ts";
+import {corpseRecoveryProblem} from "./corpseRecovery.ts";
 import { ECONOMY, ITEMS,createEmptyShelfSlots,SHELF_GOODS,reservedBagUnits } from "./economy.ts";
 import {WEAPON_NAMES,ARMOR_NAMES} from "./gearCatalog.ts";
 import {isTraitId,MAX_HERO_TRAITS} from "./traitCatalog.ts";
@@ -1042,7 +1042,7 @@ function validateState(value: unknown): asserts value is GameState {
     "dungeonWorlds", "shopLayout", "shopCarts", "shopDebts",
     "shopRoom","bedroomFurniture","rosterBoard","wallClock",
     "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","buybackChestOpen","surveyorPlan","fallenHeroes",
-  ], ["wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics","caveTrollXp","tutorialRecovery"]);
+  ], ["wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics","caveTrollXp","corpseRecovery","graveyard"]);
   if(state.caveTrollXp!==undefined){const xp=integer(state.caveTrollXp,"payload.caveTrollXp",0,100000000);if(xp%MONSTER_XP_PER_KILL)fail("payload.caveTrollXp","must be whole kill awards");}
   const room=state.shopRoom;
   if (!isValidShopRoomGeometry(room))
@@ -1125,7 +1125,7 @@ function validateState(value: unknown): asserts value is GameState {
   const clock=object(state.worldClock,"payload.worldClock",["tick","nextSequence","pending"]);
   const clockTick=integer(clock.tick,"payload.worldClock.tick",
     firstWorldTickOfDay(day),lastWorldTickOfDay(day));
-  const recoveryPhase=(state.tutorialRecovery as GameState["tutorialRecovery"])?.phase;
+  const recoveryPhase=(state.corpseRecovery as GameState["corpseRecovery"])?.phase;
   validateEmployees(state.employees,clockTick,["cross-out","search","carry","cross-in"].includes(recoveryPhase??""));
   const nextSequence=integer(clock.nextSequence,"payload.worldClock.nextSequence",1);
   const pending=array(clock.pending,"payload.worldClock.pending");
@@ -1896,7 +1896,7 @@ function validateState(value: unknown): asserts value is GameState {
     if(receipts.some(e=>!seen.has(e.relicId!)))fail("payload.uniqueRelics","unowned receipt");
     for(const def of UNIQUE_RELICS){const world=(state.dungeonWorlds as GameState["dungeonWorlds"]).find(w=>w.floor===def.floor)?.world;if(world?.resolvedFeatureIds.includes(def.siteId)&&!seen.has(def.id))fail("payload.uniqueRelics","resolved relic without owner");}
   }
-  {const problem=tutorialRecoveryProblem(state as unknown as GameState);if(problem)fail("payload.tutorialRecovery",problem);}
+  {const problem=corpseRecoveryProblem(state as unknown as GameState);if(problem)fail("payload.corpseRecovery",problem);}
   // Only complete, real recordings may be protected beyond the lookback.
   const pins=array(state.savedReplayIds,"payload.savedReplayIds");
   if(pins.length>MAX_SAVED_REPLAYS)

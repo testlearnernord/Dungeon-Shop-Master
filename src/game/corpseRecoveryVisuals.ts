@@ -10,7 +10,7 @@ import {createHeroVisual,type HeroVisual} from "./heroVisual.ts";
 import {createTettelVisual,type TettelVisual} from "./tettelVisual.ts";
 import type {GameState} from "./gameState.ts";
 import type {DungeonPoint} from "./dungeonLayout.ts";
-import {recoveryInDungeon,recoveryCarrying} from "./tutorialRecovery.ts";
+import {recoveryInDungeon,recoveryCarrying} from "./corpseRecovery.ts";
 import {CELLAR_FLOOR_Y} from "./cellarRoom.ts";
 /** A full identity/equipment-bearing hero body, not the generic skeleton marker.
  * Presentation only: ownership remains in the dead roster and recovery checkpoint. */
@@ -29,7 +29,7 @@ function attachBody(body:HeroVisual,parent:TransformNode){
 export function setupTutorialShopBody(scene:Scene){
  let body:HeroVisual|null=null;let id="";
  return (state:GameState,tettel:TransformNode)=>{
-  const r=state.tutorialRecovery,shown=r?.phase==="cross-in"||r?.phase==="to-cellar"||r?.phase==="delivered";
+  const r=state.corpseRecovery,shown=r?.phase==="cross-in"||r?.phase==="to-cellar"||r?.phase==="delivered";
   if(!shown||!r){body?.root.dispose(false,true);body=null;id="";return;}
   if(id!==r.heroId){body?.root.dispose(false,true);body=tutorialBody(scene,state,r.heroId);id=r.heroId;}
   if(!body)return;
@@ -70,7 +70,7 @@ export function setupTutorialDungeonVisuals(scene:Scene,world:(p:DungeonPoint)=>
  let previousTarget:Vector3|null=null,lastTarget:Vector3|null=null,progress=1,gait=0;
  return {update(state:GameState,dt:number,visible:(p:DungeonPoint)=>boolean,active:boolean,frozen:boolean){
    const relic=state.uniqueRelics?.find(r=>r.id==="forgotten-crystal");
-   const r=state.tutorialRecovery;
+   const r=state.corpseRecovery;
    const fallen=state.fallenHeroes.find(b=>b.heroId===relic?.heroId&&b.floor===1);
    const carrying=r?.phase==="carry";
    const inDungeon=recoveryInDungeon(r);

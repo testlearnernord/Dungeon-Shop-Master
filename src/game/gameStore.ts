@@ -2,7 +2,7 @@ import { excavateShopRoomCell, isValidShopRoomGeometry, type RoomCell } from "./
 import {isValidCellarRoom} from "./cellarRoom.ts";
 import {isCellarPondUncovered,pondExcavationRemaining} from "./cellarPond.ts";
 import {openPilotWall} from "./pilotIntervention.ts";
-import {startTutorialRecovery} from "./tutorialRecovery.ts";
+import {startCorpseRecovery} from "./corpseRecovery.ts";
 import type {PilotWallId} from "./dungeonLayout.ts";
 import { advanceDay, createGameState, type GameState } from "./gameState.ts";
 import { buyWholesale, discardBag, transferShelf, assignShelfItem, type ItemId } from "./economy.ts";
@@ -157,8 +157,8 @@ export class GameStore {
     return result.message;
   }
 
-  dispatchTutorialRecovery():string{
-    const result=startTutorialRecovery(this.current);
+  dispatchCorpseRecovery(heroId:string):string{
+    const result=startCorpseRecovery(this.current,heroId);
     if(result.state!==this.current)this.replace(result.state,"tettel-recovery");
     return result.message;
   }

@@ -136,23 +136,17 @@ export function setupLiveDungeonHud(
   const tutorial=node("aside","galvik-panel tutorial-recovery-panel");
   const tutorialTitle=node("h3","","The Forgotten Crystal");
   const tutorialText=node("p","","");
-  const tutorialDispatch=node("button","live-context-tab","Send Tettel");tutorialDispatch.type="button";
-  const tutorialNote=node("small","","");tutorial.append(tutorialTitle,tutorialText,tutorialDispatch,tutorialNote);
-  tutorialDispatch.addEventListener("click",()=>{tutorialNote.textContent=store.dispatchTutorialRecovery();});
+  tutorial.append(tutorialTitle,tutorialText);
   rail.append(tutorial,encounters,context);
   function syncTutorial(){
-    const s=store.state,rel=s.uniqueRelics?.find(r=>r.id==="forgotten-crystal"),rec=s.tutorialRecovery;
-    tutorial.hidden=viewer.liveMapFloor!==1;
-    if(tutorial.hidden)return;
+    const s=store.state,rel=s.uniqueRelics?.find(r=>r.id==="forgotten-crystal");
     const opened=s.dungeonWorlds.find(w=>w.floor===1)?.world.openedWalls?.includes("relic-seal");
+    tutorial.hidden=viewer.liveMapFloor!==1||rel?.status==="recovered";
+    if(tutorial.hidden)return;
+    const rec=s.corpseRecovery?.heroId===rel?.heroId?s.corpseRecovery:null;
     tutorialTitle.textContent=rel?"The Forgotten Crystal":opened?"A mysterious crystal":"A sealed chamber";
-    const name=s.adventurers.find(h=>h.id===rel?.heroId)?.name??"The collector";
-    const text=!rel?(opened?"A strange light emanates from the chamber. Resume time and let the adventurers discover it.":"An inaccessible chamber lies beyond the ancient seal. Enter Galvik's Power and select Wallbreaker."):rec?.phase==="delivered"?"Recovered. The body and its possessions are in the cellar. Mana capacity increased.":(rec?.phase==="to-portal"||rec?.phase==="cross-out")?"Tettel is heading through the shop portal.":rec?.phase==="search"?"Tettel is walking to the fallen adventurer.":rec?.phase==="carry"?"Tettel is carrying the entire body back to the portal.":(rec?.phase==="to-cellar"||rec?.phase==="cross-in")?"Tettel is bringing the body downstairs.":name+" was slain by the crystal's curse. The relic is bound to the body.";
+    const text=rel?(rec?"Tettel is recovering the fallen adventurer.":"The crystal is bound to the fallen adventurer. Visit the Graveyard in your cellar to dispatch Tettel."):opened?"Resume time and let the adventurers discover the chamber.":"Enter Galvik's Power and select Wallbreaker to open the ancient seal.";
     if(tutorialText.textContent!==text)tutorialText.textContent=text;
-    tutorialDispatch.hidden=!rel||!!rec;
-    tutorialDispatch.disabled=session.isActive;
-    if(session.isActive&&rel&&!rec)tutorialNote.textContent="Resume time to dispatch Tettel.";
-    else if(tutorialNote.textContent==="Resume time to dispatch Tettel.")tutorialNote.textContent="";
   }
   const bar=node("section","galvik-panel galvik-powers");bar.setAttribute("aria-label","LIVE dungeon tools");
   const observationBar=node("div","live-module-actions live-observation-actions");
