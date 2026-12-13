@@ -209,3 +209,40 @@ body.live-dungeon-unified-active #music-panel{opacity:.8}
 }
 #dungeon-hud.live-dungeon-unified .galvik-encounters{max-height:23vh}
 #dungeon-hud.live-dungeon-unified .live-hero-context #dungeon-hero-detail>small{font-size:.7em;color:#b9ae98}
+
+.galvik-wall-targets{display:grid;gap:.45em;margin-top:.7em}.galvik-wall-targets[hidden]{display:none!important}.galvik-wall-targets button:disabled{opacity:.45;cursor:not-allowed}.galvik-wall-targets small{font-size:.77em;color:#d2be9e}
+
+/* Shared dossier language: hostile rust and moss against the existing gold/purple shell. */
+.live-monster-section{margin-top:.65em;border-top:1px solid #93724475;padding-top:.45em}
+.live-monster-section summary{cursor:pointer;color:#d9bd8e;font:700 .83em Georgia,serif;text-transform:uppercase;letter-spacing:.04em}
+.live-monster-list{display:grid;gap:.32em;margin-top:.4em}
+.live-monster-row{display:flex;align-items:center;gap:.5em;width:100%;text-align:left;background:linear-gradient(110deg,#352a20,#20231f);color:#e8d8ba;border:1px solid #8e6e44;border-radius:4px;padding:.3em;cursor:pointer}
+.live-monster-row:hover,.live-monster-row[aria-pressed="true"]{border-color:var(--g-accent,#b49a68);box-shadow:0 0 8px var(--g-glow,#9b643855)}
+.live-monster-row-info{display:grid;gap:.12em;min-width:0;flex:1}
+.live-monster-row-info strong{font:700 .86em Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-monster-row-info small,.live-monster-empty{font-size:.71em;color:#c5b493}
+.live-monster-row-hp{width:100%;height:.34em;accent-color:#bb6850}
+.monster-portrait{display:block;position:relative;flex:none;width:3em;height:3em;overflow:hidden;border:1px solid #a48a56;border-radius:4px;background:#1a2220;box-shadow:inset 0 0 10px #000}
+.monster-portrait img{width:100%;height:100%;display:block;object-fit:cover}
+.monster-level-rune{position:absolute;bottom:0;right:0;background:#171c19df;color:#f4d395;font:700 .72em Georgia,serif;border:1px solid #a48a56;padding:.05em .26em}
+.monster-card{display:grid;gap:.65em;background:linear-gradient(135deg,#242d25,#201b20)!important;color:#e8d8ba;border-color:#96774a!important}
+.monster-card-identity{display:flex;gap:.65em;align-items:center}
+.monster-card-identity .monster-portrait{width:4.7em;height:4.7em}
+.monster-card-identity-info{display:grid;gap:.22em;min-width:0}
+.monster-eyebrow{font-size:.65em;letter-spacing:.1em;color:#db9b72;font-weight:700}
+.monster-card-name{font:700 1.17em Georgia,serif;color:#f1dbab}
+.monster-card-status,.monster-origin{font-size:.76em;color:#c9b797}
+.monster-meter{display:grid;gap:.23em}.monster-meter-label{display:flex;justify-content:space-between;font-size:.78em}
+.monster-meter-track{height:.46em;border:1px solid #9c80516b;background:#141817;border-radius:3px;overflow:hidden}
+.monster-meter-track span{height:100%;display:block;transition:width .18s}
+.monster-hp span{background:linear-gradient(90deg,#813c31,#d18062)}
+.monster-xp span{background:linear-gradient(90deg,#6e8644,#d1bc6e)}
+.monster-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3em}
+.monster-metric{display:grid;text-align:center;padding:.34em .15em;border:1px solid #8e744955;background:#161b1890;border-radius:3px}
+.monster-metric small{font-size:.65em;color:#b9a783}.monster-metric strong{font:700 1.03em Georgia,serif;color:#f1d2a2}
+.monster-card-section{border-top:1px solid #9b80534f;padding-top:.45em}.monster-card-section h4{font:700 .77em Georgia,serif;text-transform:uppercase;color:#c9ad76;margin:0 0 .25em}
+.monster-card-section p{margin:0;font-size:.85em}.monster-card-section small{font-size:.72em;color:#c5b493}
+.monster-reward{color:#e9c987}.monster-ability{color:#d7b6a3}
+.monster-tooltip{width:clamp(175px,15vw,260px)!important;max-width:calc(100vw - 16px)!important;padding:0!important;background:none!important;border:0!important;white-space:normal!important}
+.monster-tooltip .monster-card{padding:.65em;border:1px solid #a48a56;border-radius:5px;box-shadow:0 4px 20px #0009}
+.monster-tooltip .monster-card-identity .monster-portrait{width:3.3em;height:3.3em}

@@ -7,6 +7,7 @@ import {getSpatialDungeonProgress,chooseKnownRouteStep,chooseSpatialDungeonStep,
   type SpatialDungeonWorld} from "./spatialDungeonExploration.ts";
 import {hasDungeonLineOfSight,dungeonCurrentSight} from "./heroPerception.ts";
 import {MONSTER_SIGHT_RADIUS,type DungeonMonsterState} from "./dungeonMonsterWorld.ts";
+import {monsterLevel} from "./monsterProgression.ts";
 import {observedGhoulPackSize,isEliteGhoulSite,ghoulSiteCombatProfile} from "./ghoulPack.ts";
 
 import {DUNGEON_STEP_INTERVAL_TICKS} from "./dungeonPacing.ts";
@@ -107,6 +108,8 @@ export function canSoloChallengeVisiblePack(
   const source={x:monster.homeX,z:monster.homeZ};
   const pack=monster.packHp?.filter(hp=>hp>0).length??observedGhoulPackSize(layout,source,monster.siteCycle);
   const elite=isEliteGhoulSite(layout,source,monster.siteCycle);
+  const threatLevel=Math.max(1,...(monster.packXp??[]).map(monsterLevel));
+  if(threatLevel>1&&hero.level+(reckless?1:0)<threatLevel&&!gear.vest)return false;
   const weaponTier=gearFromName(gear.weapon)?.tier??0;
   const armorTier=gearFromName(gear.vest)?.tier??0;
   const supplies=hero.inventory.healing>0;
@@ -175,8 +178,10 @@ export function canGroupChallengeVisiblePacks(
     const source={x:pack.homeX,z:pack.homeZ};
     const count=pack.packHp?.filter(hp=>hp>0).length??observedGhoulPackSize(layout,source,pack.siteCycle);
     // Visible injuries reduce risk, but not to zero: even wounded Ghouls attack.
-    const maxHp=ghoulSiteCombatProfile(layout,source,pack.siteCycle).maxHp;
-    const injury=pack.packHp?pack.packHp.reduce((sum,hp)=>sum+(hp>0?.5+.5*hp/maxHp:0),0):count;
+    const injury=pack.packHp?pack.packHp.reduce((sum,hp,i)=>{
+      const xp=pack.packXp?.[i]??0,maxHp=ghoulSiteCombatProfile(layout,source,pack.siteCycle,1,"current",layout.seed,xp).maxHp;
+      return sum+(hp>0?(.5+.5*hp/maxHp)*(1+.18*(monsterLevel(xp)-1)):0);
+    },0):count;
     return n+injury*(.82+.055*layout.floor)+
       (isEliteGhoulSite(layout,source,pack.siteCycle)?.65:0);
   },0);

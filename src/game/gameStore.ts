@@ -1,6 +1,8 @@
 import { excavateShopRoomCell, isValidShopRoomGeometry, type RoomCell } from "./shopRoomGeometry.ts";
 import {isValidCellarRoom} from "./cellarRoom.ts";
 import {isCellarPondUncovered,pondExcavationRemaining} from "./cellarPond.ts";
+import {openPilotWall} from "./pilotIntervention.ts";
+import type {PilotWallId} from "./dungeonLayout.ts";
 import { advanceDay, createGameState, type GameState } from "./gameState.ts";
 import { buyWholesale, discardBag, transferShelf, assignShelfItem, type ItemId } from "./economy.ts";
 import {buybackAtChest,acceptUsedGearAtChest} from "./dungeonBuyback.ts";
@@ -154,6 +156,11 @@ export class GameStore {
     return result.message;
   }
 
+  castWallbreaker(floor:number,id:PilotWallId):string{
+    const result=openPilotWall(this.current,floor,id);
+    if(result.state!==this.current)this.replace(result.state,"galvik-wallbreaker");
+    return result.message;
+  }
   toggleBuybackChest():string{
     const open=!this.current.buybackChestOpen;
     this.replace({...this.current,buybackChestOpen:open});

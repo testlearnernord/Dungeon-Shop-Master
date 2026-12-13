@@ -1,3 +1,4 @@
+import {scaleMonsterStats,monsterLevel} from "./monsterProgression.ts";
 import type {AdventurerState} from "./adventurers.ts";
 import {heroCombatAttributes} from "./heroProgression.ts";
 import {canAttemptCaveTroll,CAVE_TROLL_FLOOR} from "./dungeonTopology.ts";
@@ -12,11 +13,12 @@ const CAVE_TROLL_BASE=Object.freeze({
 export const CAVE_TROLL_LIVE_PROFILE=Object.freeze({
   hp:480,maxHp:480,damage:27,armor:8,grappleDamage:34,staggerThreshold:92,
 });
-export function caveTrollActor(position:{x:number;z:number}={x:0,z:2},id="cave-troll"):CombatantSpec{
-  return {...CAVE_TROLL_BASE,...CAVE_TROLL_LIVE_PROFILE,...position,id};
+export function caveTrollActor(position:{x:number;z:number}={x:0,z:2},id="cave-troll",xp=0):CombatantSpec{
+  const profile=scaleMonsterStats(CAVE_TROLL_LIVE_PROFILE,xp);
+  return {...CAVE_TROLL_BASE,...profile,grappleDamage:CAVE_TROLL_LIVE_PROFILE.grappleDamage+2*(monsterLevel(xp)-1),...position,id};
 }
 export function caveTrollPartyOptions(
-  party:readonly AdventurerState[],tacticsSeed:number,
+  party:readonly AdventurerState[],tacticsSeed:number,xp=0,
 ):GroupCombatOptions{
   if(!canAttemptCaveTroll(party.length)||
     party.some(hero=>hero.status==="dead"||hero.health<=0)||
@@ -32,7 +34,7 @@ export function caveTrollPartyOptions(
   return {
     environment:"cave-lava",tacticsSeed,
     bounds:{minX:-15,maxX:15,minZ:-15,maxZ:15},
-    obstacles:[],actors:[...heroes,caveTrollActor()],
+    obstacles:[],actors:[...heroes,caveTrollActor(undefined,undefined,xp)],
   };
 }
 

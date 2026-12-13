@@ -1,0 +1,4 @@
+# Pilot Wallbreaker and unique relic foundation
+- #574: monotonic per-floor openedWalls overlay. LIVE world, tactical decisions, party routes, renderer, minimap, table, historical snapshots and validators read the explicit effective layout. Two golden wall targets in the LIVE divine mode; click marker or choose context action. Rebuild only on geometry-key change and retain camera. Wallbreaker currently costs zero mana as agreed for prototype; disallowed on a floor with a running encounter to preserve its committed arena geometry.
+- Generic unique relic catalog, one canonical owner per id; real hero contact resolves unique source, no standard loot or respawn. Crystal carried back to physical buyback dock, paid 12 gold, increases maximum mana by 25. Dead owners retain the relic; Tettel #577 still pending. Legacy Surveyor's Plan remains separate for now; migrate its existing expansion contracts separately.
+- New game required, sim version 57. No migration.

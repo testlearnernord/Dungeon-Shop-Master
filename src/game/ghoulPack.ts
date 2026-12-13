@@ -1,3 +1,4 @@
+import {scaleMonsterStats,monsterLevel} from "./monsterProgression.ts";
 import {SeededRandom} from "./random.ts";
 import {dungeonGenerationSeed} from "./dungeonRegeneration.ts";
 import {tileAt,type DungeonLayout,type DungeonPoint} from "./dungeonLayout.ts";
@@ -90,8 +91,9 @@ export function ghoulCombatProfile(floor:number,seed:number,elite=false,toughnes
 
 /** Exact site-derived individual strength; the arena and spectator share it. */
 export function ghoulSiteCombatProfile(layout:DungeonLayout,source:DungeonPoint,cycle:number,
-  toughness=1,pacing:GhoulPacingProfile="current",campaignSeed=layout.seed){
+  toughness=1,pacing:GhoulPacingProfile="current",campaignSeed=layout.seed,xp=0){
   const strengthSeed=dungeonGenerationSeed(
     (campaignSeed^Math.imul(source.x+37*source.z,2654435761))>>>0,cycle);
-  return ghoulCombatProfile(layout.floor,strengthSeed,isEliteGhoulSite(layout,source,cycle),toughness,pacing);
+  const base=scaleMonsterStats(ghoulCombatProfile(layout.floor,strengthSeed,isEliteGhoulSite(layout,source,cycle),toughness,pacing),xp);
+  return monsterLevel(xp)>=3?{...base,meleeAbility:"heavy" as const}:base;
 }

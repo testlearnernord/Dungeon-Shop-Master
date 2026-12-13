@@ -285,6 +285,7 @@ export function renderHeroCard(
     return root;
   }
   root.append(equipment(hero),stats(hero),situation(hero),inventory(hero));
+  if(hero.relics?.length){const relics=make("section","hero-card-inventory");relics.append(make("strong","hero-card-name","Unique relics"));for(const relic of hero.relics)relics.append(make("p","hero-card-status",relic));root.append(relics);}
   if(hero.traits!==null){
     const traits=make("section","hero-card-traits");
     traits.append(label("TRAITS"),renderHeroTraitStrip(hero.traits));

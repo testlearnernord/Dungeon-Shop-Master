@@ -2,7 +2,10 @@ import "./galvikInterventionHud.css";
 import type {DungeonViewer} from "./game/dungeonViewer.ts";
 import type {GameStore} from "./game/gameStore.ts";
 import type {WorldClockPacer} from "./game/worldClockPacer.ts";
+import {galvikManaCapacity} from "./game/uniqueRelics.ts";
+import {liveExpeditionLayout,tileAt,type PilotWallId} from "./game/dungeonLayout.ts";
 import {GalvikInterventionSession} from "./game/galvikInterventionSession.ts";
+import {renderMonsterPortrait} from "./monsterCard.ts";
 import {renderHeroPortrait} from "./heroCard.ts";
 import {galvikSprite,type GalvikSprite} from "./galvikPowerSprites.ts";
 
@@ -10,7 +13,7 @@ type LiveDungeonMode="observation"|"intervention";
 type RosterFilter="all"|"party"|"combat";
 const MANA_MAX=100; // approved non-consuming prototype
 const planned:readonly {name:string;sprite:GalvikSprite;description:string}[]=[
-  {name:"Wallbreaker",sprite:"wall",description:"A possible way to open a passage through stone."},
+  {name:"Wallbreaker",sprite:"wall",description:"Break an authored stone seal on the pilot floor. The opening persists in the living dungeon."},
   {name:"Treasure",sprite:"chest",description:"A possible way to tempt adventurers toward a location."},
   {name:"Disarm",sprite:"trap",description:"A possible way to neutralize a hazard."},
   {name:"Summon",sprite:"summon",description:"A possible way to introduce a new threat."},
@@ -72,7 +75,33 @@ export function setupLiveDungeonHud(
   const roster=node("aside","galvik-panel galvik-roster");
   const rosterTitle=node("h3","","Heroes on floor");
   const rosterFilterLabel=node("small","live-roster-filter-label","All adventurers");
-  const rosterSlot=node("div","live-roster-slot");roster.append(rosterTitle,rosterFilterLabel,rosterSlot);
+  const rosterSlot=node("div","live-roster-slot");
+  const monsterSection=node("details","live-monster-section");monsterSection.open=true;
+  const monsterTitle=node("summary","","Monsters on floor"),monsterList=node("div","live-monster-list");
+  monsterSection.append(monsterTitle,monsterList);roster.append(rosterTitle,rosterFilterLabel,rosterSlot,monsterSection);
+  let monsterSignature="";let lastMonsterCards:typeof viewer.liveMonsterCards|null=null,lastMonsterSelection:string|null=null;
+  function syncMonsters(){
+    const cards=viewer.liveMonsterCards,selected=viewer.liveMonsterSelection;
+    if(cards===lastMonsterCards&&selected===lastMonsterSelection)return;lastMonsterCards=cards;lastMonsterSelection=selected;
+    const signature=JSON.stringify([cards,selected]);if(signature===monsterSignature)return;monsterSignature=signature;
+    monsterTitle.textContent="Monsters on floor ("+cards.length+")";
+    const old=new Map([...monsterList.querySelectorAll<HTMLButtonElement>("button[data-monster-key]")].map(b=>[b.dataset.monsterKey,b]));
+    const wanted:HTMLElement[]=[];
+    for(const card of cards){
+      let row=old.get(card.key);
+      if(!row){row=node("button","live-monster-row");row.type="button";row.dataset.monsterKey=card.key;
+        row.addEventListener("click",()=>viewer.focusLiveMapMonster(card.key));}
+      const content=JSON.stringify(card);if(row.dataset.identity!==content){
+        row.dataset.identity=content;const info=node("span","live-monster-row-info");
+        const health=node("progress","live-monster-row-hp");health.max=card.maxHealth;health.value=card.health;
+        info.append(node("strong","",card.name),node("small","","Lv "+card.level+" · "+card.activity),health,node("small","",Math.ceil(card.health)+" HP · "+card.kills+" kills"));
+        row.replaceChildren(renderMonsterPortrait(card),info);}
+      row.setAttribute("aria-pressed",String(selected===card.key));wanted.push(row);
+    }
+    if(!wanted.length)wanted.push(node("small","live-monster-empty","No living monsters observed."));
+    for(const child of [...monsterList.children])if(!wanted.includes(child as HTMLElement))child.remove();
+    wanted.forEach((child,i)=>{if(monsterList.children[i]!==child)monsterList.insertBefore(child,monsterList.children[i]??null);});
+  }
   const strip=movable(root.querySelector<HTMLElement>("#dungeon-hero-strip")!);
   const minimap=movable(root.querySelector<HTMLElement>(".dungeon-minimap-panel")!);
   const heroDetail=movable(root.querySelector<HTMLElement>("#dungeon-hero-detail")!);
@@ -136,12 +165,33 @@ export function setupLiveDungeonHud(
   watchSlot.append(unavailable);observationBar.append(watchSlot);
   let watchLabelBeforeMount="";
   const watchCaption=node("small","","3D arena");
+  const wallTargets=node("div","galvik-wall-targets");interventionContext.append(wallTargets);
+  let selectedPower:GalvikSprite="freeze";let wallSignature="";
+  function castWall(id:PilotWallId){
+    if(!session.isActive||viewer.liveMapFloor!==1||selectedPower!=="wall")return;
+    detailStatus.textContent=store.castWallbreaker(1,id);wallSignature="";syncWalls();
+  }
+  root.addEventListener("galvik-wall-target",e=>castWall((e as CustomEvent<PilotWallId>).detail));
+  function syncWalls(){
+    const active=session.isActive&&selectedPower==="wall"&&viewer.liveMapFloor===1;
+    wallTargets.hidden=!active;if(!active)return;
+    const layout=liveExpeditionLayout(store.state,1);
+    const remaining=layout.pilot!.walls.filter(w=>tileAt(layout,w.x,w.z)==="wall");
+    const busy=store.state.liveDungeon.combats.some(c=>c.encounter.floor===1);
+    const signature=remaining.map(w=>w.id).join(",")+":"+busy;
+    if(signature===wallSignature)return;wallSignature=signature;
+    wallTargets.replaceChildren(...remaining.map(w=>{const b=node("button","live-context-tab",w.id==="crypt-shortcut"?"Open crypt shortcut":"Break relic seal");b.type="button";b.disabled=busy;b.addEventListener("click",()=>castWall(w.id));return b;}));
+    if(!remaining.length)wallTargets.append(node("small","","All seals broken."));
+    else if(busy)wallTargets.append(node("small","","Wait until the floor battle is settled."));
+    else wallTargets.append(node("small","","Choose a seal here or click its gold marker on the map."));
+  }
   const powerButtons:HTMLButtonElement[]=[];
   let contextChoice:"hero"|"power"="hero",lastSelectionRevision=-1;
   heroTab.addEventListener("click",()=>{contextChoice="hero";syncContext();});
   powerTab.addEventListener("click",()=>{contextChoice="power";syncContext();});
   function syncContext(){
     const active=session.isActive,hasHero=!heroDetail.el.hidden;
+    heroTab.textContent=viewer.liveMonsterSelection?"Monster":"Hero";
     if(lastSelectionRevision!==viewer.liveHeroSelectionRevision){
       lastSelectionRevision=viewer.liveHeroSelectionRevision;
       contextChoice=hasHero?"hero":"power";
@@ -157,15 +207,17 @@ export function setupLiveDungeonHud(
   function inspectPower(button:HTMLButtonElement,name:string,sprite:GalvikSprite,description:string,active:boolean){
     for(const entry of powerButtons)entry.setAttribute("aria-pressed",String(entry===button));
     detailArt.replaceChildren(galvikSprite(sprite));detailTitle.textContent=name;detailDescription.textContent=description;
-    detailStatus.textContent=active?"Active · shared world clock":"Concept only · not available";
+    selectedPower=sprite;wallSignature="";
+    detailStatus.textContent=sprite==="wall"?"Choose a seal · no mana cost yet":active?"Active · shared world clock":"Concept only · not available";
+    syncWalls();
     contextChoice="power";syncContext();
   }
   const inspectFreeze=()=>inspectPower(freeze,"Time freeze","freeze","The living dungeon stands still. Observe and plan; time resumes when you leave this state.",true);
   const freeze=action("Time freeze","freeze","Active",inspectFreeze);
   powerButtons.push(freeze);interventionBar.append(freeze);
   for(const power of planned){
-    const button=action(power.name,power.sprite,"Concept",()=>inspectPower(button,power.name,power.sprite,power.description,false));
-    button.title="Inspect concept — not castable";powerButtons.push(button);interventionBar.append(button);
+    const button=action(power.name,power.sprite,power.sprite==="wall"?"Cast":"Concept",()=>inspectPower(button,power.name,power.sprite,power.description,false));
+    button.title=power.sprite==="wall"?"Open an authored pilot seal":"Inspect concept — not castable";powerButtons.push(button);interventionBar.append(button);
   }
 
   let mounted=false,mode:LiveDungeonMode="observation",encounterSignature="";
@@ -218,8 +270,9 @@ export function setupLiveDungeonHud(
     toggle.disabled=!active&&!canEnter();
     observationBar.hidden=active;
     interventionBar.hidden=!active;
-    if(live)syncContext();
+    if(live){syncContext();syncWalls();const max=galvikManaCapacity(store.state);const text=max+" / "+max;const value=manaLabel.querySelector("small")!;if(value.textContent!==text)value.textContent=text;manaTrack.setAttribute("aria-valuemax",String(max));manaTrack.setAttribute("aria-valuenow",String(max));}
     if(!live||floor===null)return;
+    syncMonsters();
     const frame=viewer.liveMapFrame;
     if(frame&&(lastRosterFloor!==floor||lastRosterCount!==frame.heroes.length)){
       lastRosterFloor=floor;lastRosterCount=frame.heroes.length;

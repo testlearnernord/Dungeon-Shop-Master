@@ -4,15 +4,15 @@ import type {GroupReplayFrame,CombatantSpec,GroupCombatCue,GroupOutcome} from ".
 import {hqDungeonAwareness,hqDungeonAwarenessIndex} from "./hqHeroAwareness.ts";
 import type {HqEmotionReading} from "./hqHeroEmotionProjection.ts";
 import type {SpatialDungeonFloor} from "./spatialDungeonExploration.ts";
-import {generateExpeditionLayout,type DungeonLayout} from "./dungeonLayout.ts";
+import {generateExpeditionLayout,type DungeonLayout,type PilotWallId} from "./dungeonLayout.ts";
 
 /** Presentation-only cache of immutable seeded geometry, never game state. */
 const layoutCache=new Map<string,DungeonLayout>();
-function spectatorLayout(seed:number,floor:number):DungeonLayout {
-  const key=seed+":"+floor;
+function spectatorLayout(seed:number,floor:number,openedWalls:readonly PilotWallId[]=[]):DungeonLayout {
+  const key=seed+":"+floor+":"+openedWalls.join(",");
   const existing=layoutCache.get(key);
   if(existing)return existing;
-  const layout=generateExpeditionLayout(seed,floor);
+  const layout=generateExpeditionLayout(seed,floor,openedWalls);
   if(layoutCache.size>=10)layoutCache.delete(layoutCache.keys().next().value!);
   layoutCache.set(key,layout);
   return layout;
@@ -60,7 +60,7 @@ export function selectLiveSpectatorFrame(
        hero.status==="expedition"&&hero.floor===10))return null;
   const floor=hero.floor as SpatialDungeonFloor;
   const world=state.dungeonWorlds.find(f=>f.floor===floor)?.world;
-  const layout=spectatorLayout(state.seed,floor);
+  const layout=spectatorLayout(state.seed,floor,world?.openedWalls);
   const progress=world?.heroes.find(h=>h.heroId===heroId);
   const fight=state.liveDungeon.combats.find(c=>c.heroIds.includes(heroId));
   const partyBoss=state.liveDungeon.partyBossCombat?.heroIds.includes(heroId)

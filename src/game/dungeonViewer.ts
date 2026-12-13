@@ -26,6 +26,8 @@ import {selectHeroFloorPerception} from "./heroPerception.ts";
 import {getDungeonSurfaces} from "./dungeonSurfaces.ts";
 import {createDungeonRoomArt,createDungeonPassageArt} from "./ghoulCryptArt.ts";
 import {dungeonRoomArtPlan,dungeonPassageArtPlan,dungeonRoomTileThemes,ROOM_SURFACE_TINTS,ROOM_THEMES,ROOM_THEME_NAMES,dungeonOverviewTileColor,dungeonOverviewRoomLabel,type DungeonRoomTheme} from "./dungeonRoomArtPlan.ts";
+import {projectMonsterCards,type MonsterCardView} from "./monsterCardView.ts";
+import {renderMonsterCard} from "../monsterCard.ts";
 import {createGhoulMapIconMaterial} from "./dungeonGhoulMapIcon.ts";
 import {ghoulSiteCombatProfile,observedGhoulPackSize,isEliteGhoulSite} from "./ghoulPack.ts";
 import {canGroupChallengeVisiblePacks} from "./dungeonThreatDecisions.ts";
@@ -57,7 +59,7 @@ import {mapPoseFromCamera,mapCameraPosition,mapCameraTarget,
   dungeonNorthNeedleDegrees,dungeonCameraFootprint,
   type DungeonMapPose} from "./dungeonMapCamera.ts";
 import {
-  generateExpeditionLayout, tileAt, type DungeonLayout,
+  generateExpeditionLayout, liveExpeditionLayout,dungeonGeometryKey,tileAt, type DungeonLayout,
   type DungeonFeature, type DungeonPoint,
 } from "./dungeonLayout.ts";
 
@@ -117,6 +119,37 @@ export class DungeonViewer {
   private liveFloor:SpatialDungeonFloor|null=null;
   private liveFloorFightId:string|null=null;
   private selectedFloorHeroId:string|null=null;
+  private selectedFloorMonsterKey:string|null=null;
+  private monsterCardFrame:LiveFloorSpectatorFrame|null=null;
+  private monsterCardsCache:MonsterCardView[]=[];
+  get liveMonsterSelection(){return this.selectedFloorMonsterKey;}
+  private monsterCards(view:LiveFloorSpectatorFrame):MonsterCardView[]{
+    if(!this.layout)return [];
+    if(this.monsterCardFrame!==view){this.monsterCardFrame=view;this.monsterCardsCache=projectMonsterCards(this.layout,view,this.store.state.caveTrollXp??0);}
+    return this.monsterCardsCache;
+  }
+  get liveMonsterCards():readonly MonsterCardView[]{const view=this.liveMapFrame;return view?this.monsterCards(view):[];}
+  focusLiveMapMonster(key:string):boolean{
+    if(this.liveMapFloor===null||!this.layout)return false;
+    const view=selectLiveFloorSpectatorFrame(this.store.state,this.liveMapFloor);
+    const card=view&&this.monsterCards(view).find(c=>c.key===key);
+    if(!view||!card)return false;
+    this.selectFloorHero(null);this.selectedFloorMonsterKey=key;this.heroSelectionRevision++;
+    this.renderFloorHeroDetail(view);const pose=this.mapPose(),point=getWorld(this.layout,card);
+    if(pose)this.setMapPose({...pose,x:point.x,z:point.z});
+    this.focusLabel.textContent="TAB focus: "+card.name+" · Floor "+card.floor;
+    return true;
+  }
+  private monsterHoverSignature="";
+  private showMonsterCardHover(card:MonsterCardView,x:number,y:number){
+    hideHeroHover();const signature=JSON.stringify(card);
+    if(this.monsterHoverSignature!==signature||!this.hoverTooltip.classList.contains("monster-tooltip")){
+      this.monsterHoverSignature=signature;this.hoverTooltip.replaceChildren(renderMonsterCard(card,"mini"));
+    }
+    this.hoverTooltip.classList.add("monster-tooltip");this.hoverTooltip.hidden=false;
+    this.hoverTooltip.style.left=Math.max(8,Math.min(window.innerWidth-this.hoverTooltip.offsetWidth-8,x+15))+"px";
+    this.hoverTooltip.style.top=Math.max(8,Math.min(window.innerHeight-this.hoverTooltip.offsetHeight-8,y+15))+"px";
+  }
   private liveFloorProjectionCache:null|{
     readonly floor:SpatialDungeonFloor;
     readonly adventurers:GameState["adventurers"];
@@ -216,6 +249,10 @@ export class DungeonViewer {
         return; // A drag must never also select an unrelated hero.
       }
       const rect=this.canvas.getBoundingClientRect();
+      if(this.liveMapFloor===1&&this.panel.classList.contains("galvik-intervention")){
+        const seal=this.scene.pick(event.clientX-rect.left,event.clientY-rect.top,mesh=>typeof mesh.metadata?.pilotWallId==="string");
+        if(seal?.hit){this.panel.dispatchEvent(new CustomEvent("galvik-wall-target",{detail:seal.pickedMesh?.metadata?.pilotWallId}));return;}
+      }
       const picked=this.scene.pick(event.clientX-rect.left,
         event.clientY-rect.top,mesh=>mesh.metadata?.abstractBattle===true);
       if(picked?.hit){
@@ -233,8 +270,12 @@ export class DungeonViewer {
       if(this.liveFloor!==null){
         const heroPick=this.scene.pick(event.clientX-rect.left,
           event.clientY-rect.top,mesh=>typeof mesh.metadata?.floorHeroId==="string");
-        this.selectFloorHero(heroPick?.hit
-          ?heroPick.pickedMesh?.metadata?.floorHeroId as string:null);
+        if(heroPick?.hit){this.selectFloorHero(heroPick.pickedMesh?.metadata?.floorHeroId as string);return;}
+        const monsterPick=this.scene.pick(event.clientX-rect.left,event.clientY-rect.top,mesh=>
+          mesh.isEnabled()&&mesh.isVisible&&mesh.isPickable&&typeof mesh.metadata?.spectatorFeatureId==="string");
+        const card=this.liveMonsterCards.find(c=>c.siteId===monsterPick?.pickedMesh?.metadata?.spectatorFeatureId);
+        if(card){this.focusLiveMapMonster(card.key);return;}
+        this.selectFloorHero(null);
       }
     });
     document.querySelector("#open-dungeon")!.addEventListener("click", () => this.open());
@@ -391,15 +432,18 @@ export class DungeonViewer {
       else if (event.code === "Tab" && !event.repeat) {
         if(this.replayScene&&(this.replayScene.currentReplay||this.liveHeroId||
            this.liveFloor!==null)){
-          const order=[...this.replayScene.visibleFocusIds,null];
-          const previous=order.indexOf(this.followActor);
-          this.followActor=order[(previous+1)%order.length]??null;
-          if(this.liveFloor!==null){
-            this.selectFloorHero(this.followActor);
+          const order=[...this.replayScene.visibleFocusIds,...(this.liveFloor!==null?this.liveMonsterCards.map(c=>c.key):[]),null];
+          const previous=order.indexOf(this.selectedFloorMonsterKey??this.followActor);
+          const next=order[(previous+1)%order.length]??null;
+          if(this.liveFloor!==null&&next&&this.liveMonsterCards.some(c=>c.key===next)){
+            this.focusLiveMapMonster(next);
+          }else if(this.liveFloor!==null){
+            this.selectFloorHero(next);
           }else if(this.liveHeroId){
+            this.followActor=next;
             const view=selectLiveSpectatorFrame(this.store.state,this.liveHeroId);
             if(view)this.paintLive(view);
-          }else this.paintPlayback();
+          }else {this.followActor=next;this.paintPlayback();}
         }else this.centerOn(this.focus+1);
       }
       else if (event.code === "KeyR" && !event.repeat) this.resetCamera();
@@ -569,8 +613,7 @@ export class DungeonViewer {
     this.alignHudPanels();
     // Build the final floor immediately. Creating a throwaway Floor 7
     // scene here would stall the single cinematic handoff for no reason.
-    this.layout = generateExpeditionLayout(this.store.state.seed,
-      initialReplayId?7:entryFloor);
+    this.layout = liveExpeditionLayout(this.store.state,initialReplayId?7:entryFloor);
     this.createScene(this.layout);
     this.refreshReplaySelector(initialReplayId,entryFloor);
     // LIVE floor overview is the default. Archive opens only intentionally.
@@ -613,7 +656,7 @@ export class DungeonViewer {
    * adventurer may have wandered by the time the toast is clicked. */
   openFloorSite(floor:number,x:number,z:number):boolean{
     if(!LIVE_SPECTATOR_FLOORS.some(value=>value===floor))return false;
-    const layout=generateExpeditionLayout(this.store.state.seed,floor);
+    const layout=liveExpeditionLayout(this.store.state,floor);
     if(!Number.isInteger(x)||!Number.isInteger(z)||
        x<0||z<0||x>=layout.width||z>=layout.height||
        tileAt(layout,x,z)==="wall")return false;
@@ -893,7 +936,9 @@ export class DungeonViewer {
       const spent=view?.resolved.includes(feature?.id??"")??false;
       if(feature&&(!spent||feature.kind!=="monster")){
         const context=feature.kind==="treasure"&&!spent?roomLabel(feature):"";
-        label=(feature.kind==="treasure"?(spent?"CHEST · Empty":"CHEST · Unlooted"):
+        const card=feature.kind==="monster"&&!this.selectedFloorHeroId?this.liveMonsterCards.find(c=>c.siteId===feature.id):undefined;
+        if(card){this.showMonsterCardHover(card,clientX,clientY);return;}
+        label=(feature.subtype==="unique-relic"?(spent?"RELIC · Recovered":"THE FORGOTTEN CRYSTAL"):feature.kind==="treasure"?(spent?"CHEST · Empty":"CHEST · Unlooted"):
           feature.kind==="trap"?(spent?"TRAP · Triggered":"TRAP · Armed"):
           "GHOUL · Spawn Site")+" · Tile "+feature.x+", "+feature.z+
           (context?" · "+context:"");
@@ -941,6 +986,7 @@ export class DungeonViewer {
   }
 
   private showMapTooltip(label:string,clientX:number,clientY:number):void{
+    this.hoverTooltip.classList.remove("monster-tooltip");
     hideHeroHover();
     this.hoverTooltip.hidden=!label;
     if(!label)return;
@@ -1042,6 +1088,13 @@ export class DungeonViewer {
       if(kind==="wall") {
         const mesh=wallPrefab.createInstance("dungeon-wall-"+x+"-"+z);
         mesh.position.set(pos.x,WALL_HEIGHT/2,pos.z);
+        const seal=layout.pilot?.walls.find(w=>w.x===x&&w.z===z);
+        if(seal){
+          const glyph=MeshBuilder.CreateBox("pilot-wall-"+seal.id,{width:TILE_SIZE*.76,height:.12,depth:TILE_SIZE*.76},scene);
+          glyph.position.set(pos.x,WALL_HEIGHT+.08,pos.z);glyph.material=makeMat("seal-"+seal.id,"#b58a57",true);
+          glyph.metadata={pilotWallId:seal.id};glyph.isPickable=true;
+          replayTiles.push({x,z,mesh:glyph});
+        }
         replayTiles.push({x,z,mesh});
         walls++;
       } else {
@@ -1200,9 +1253,10 @@ export class DungeonViewer {
     // A historical early-floor recording needs its own saved floor geometry,
     // never the Level 7 layout that the original viewer previewed.
     const requestedFloor=record?.floor??7;
-    if(this.layout?.floor!==requestedFloor){
+    const historicalLayout=generateExpeditionLayout(this.store.state.seed,requestedFloor,record?.openedWalls);
+    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(historicalLayout)){
       this.replayScene?.dispose();
-      this.layout=generateExpeditionLayout(this.store.state.seed,requestedFloor);
+      this.layout=historicalLayout;
       this.createScene(this.layout);
     }
     // ID/name are immutable campaign identity; all role/gear comes from the tape.
@@ -1252,9 +1306,10 @@ export class DungeonViewer {
     this.playing=false;
     this.playbackControls.hidden=true;
     this.followActor=focusHeroId;
-    if(this.layout?.floor!==floor){
+    const activeLayout=liveExpeditionLayout(this.store.state,floor);
+    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
       this.replayScene?.dispose();
-      this.layout=generateExpeditionLayout(this.store.state.seed,floor);
+      this.layout=activeLayout;
       this.createScene(this.layout);
     }
     this.minimapTitle.textContent="LIVE · Full Floor "+floor+" Overview";
@@ -1299,6 +1354,7 @@ export class DungeonViewer {
     if(this.liveFloor===null)return;
     const view=selectLiveFloorSpectatorFrame(this.store.state,this.liveFloor);
     if(!view)return;
+    this.selectedFloorMonsterKey=null;
     const confirmed=heroId&&view.heroes.some(h=>h.id===heroId)?heroId:null;
     // Floor selection always uses the contextual, live dungeon profile.
     // The global inspector belongs to explicit arena/shop inspection.
@@ -1333,6 +1389,16 @@ export class DungeonViewer {
   }
 
   private renderFloorHeroDetail(view:LiveFloorSpectatorFrame):void {
+    if(this.selectedFloorMonsterKey){
+      const card=this.monsterCards(view).find(c=>c.key===this.selectedFloorMonsterKey);
+      if(card&&!this.liveArena.isActive){
+        this.heroDetailPanel.hidden=false;this.heroDetailTitle.textContent="MONSTER PROFILE";
+        const key=JSON.stringify(card);
+        if(this.liveCardSignature!==key){this.liveCardSignature=key;this.heroDetailValues.replaceChildren(renderMonsterCard(card));}
+        return;
+      }
+      this.selectedFloorMonsterKey=null;this.heroSelectionRevision++;
+    }
     const hero=view.heroes.find(h=>h.id===this.selectedFloorHeroId);
     this.heroDetailPanel.hidden=!hero||this.liveArena.isActive;
     if(!hero){this.liveCardSignature="";if(this.heroDetailValues.childElementCount)this.heroDetailValues.replaceChildren();return;}
@@ -1412,6 +1478,7 @@ export class DungeonViewer {
   }
 
   private clearHeroStrip():void{
+    this.selectedFloorMonsterKey=null;this.monsterCardFrame=null;this.monsterCardsCache=[];
     this.rewardFeedback?.clear();
     if(this.stripInspectedHero)closeInspectedHero(this.stripInspectedHero);
     this.stripInspectedHero=null;this.stripSignature="";
@@ -1549,6 +1616,11 @@ export class DungeonViewer {
   }
 
   private paintFloor(view:LiveFloorSpectatorFrame):void {
+    const activeLayout=liveExpeditionLayout(this.store.state,view.floor);
+    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
+      const pose=this.mapPose();this.layout=activeLayout;this.createScene(activeLayout);
+      if(pose)this.setMapPose(pose);
+    }
     if(this.layout){
       const unresolved=this.layout.features.filter(feature=>
         !view.resolved.includes(feature.id));
@@ -1633,7 +1705,7 @@ export class DungeonViewer {
       Math.floor(minute/60)).padStart(2,"0")+":"+
       String(minute%60).padStart(2,"0");
     this.focusLabel.textContent="TAB focus: "+
-      (this.followActor??"all adventurers")+" · Floor "+view.floor;
+      (this.monsterCards(view).find(c=>c.key===this.selectedFloorMonsterKey)?.name??this.followActor??"all adventurers")+" · Floor "+view.floor;
     if(this.followActor)this.replayScene?.follow(this.followActor);
   }
 
@@ -1652,9 +1724,10 @@ export class DungeonViewer {
     this.liveProjectionCache=null;
     this.playing=false;
     this.followActor=heroId;
-    if(this.layout?.floor!==view.floor){
+    const activeLayout=liveExpeditionLayout(this.store.state,view.floor);
+    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
       this.replayScene?.dispose();
-      this.layout=generateExpeditionLayout(this.store.state.seed,view.floor);
+      this.layout=activeLayout;
       this.createScene(this.layout);
     }
     if(![...this.replaySelector.options].some(o=>o.value==="live:"+heroId)){
@@ -2063,10 +2136,11 @@ export class DungeonViewer {
          cached.dungeonParties!==state.dungeonParties){
         const view=selectLiveSpectatorFrame(state,this.liveHeroId);
         if(!view){this.close();return;}
-        if(this.layout.floor!==view.floor){
+        const activeLayout=liveExpeditionLayout(state,view.floor);
+        if(dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
           this.leaveLiveCombat();
           this.replayScene?.dispose();
-          this.layout=generateExpeditionLayout(state.seed,view.floor);
+          this.layout=activeLayout;
           this.createScene(this.layout);
           this.liveWorldTick=-1;
         }
