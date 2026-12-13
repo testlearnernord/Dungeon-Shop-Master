@@ -126,6 +126,15 @@ function compactCandidate(candidateBytes,selected,parseGlb,encode,decode){
   return {bytes,stats:{candidateBytes:candidateBytes.length,bytes:bytes.length,clips:j.animations.length,accessors:accessors.length,removedAccessors:oldAccessors.length-accessors.length,bufferViews:views.length,removedBufferViews:oldViews.length-views.length,retainedGraphAndBytesVerified:true}};
 }
 
+// Preserve the 37 accepted source decisions. The previously reviewed spear
+// thrust enters the opt-in completion candidate with repair provenance,
+// not a rewritten artistic acceptance.
+export function selectRuntimeCandidates(audit,draft,semantics){
+  const selected=selectDraft(audit,draft,semantics);
+  const spear=draft.records.find(r=>r.id==="female-005");
+  if(spear?.decision!=="REPAIR REQUIRED"||spear.action!=="combat.attack.spear")throw Error("Unexpected spear repair provenance");
+  return [...selected,{id:spear.id,action:spear.action,provenance:"REPAIR_CANDIDATE"}].sort((a,b)=>a.id.localeCompare(b.id));
+}
 export {selectDraft,compactCandidate};
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
@@ -133,7 +142,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
   const read=p=>JSON.parse(readFileSync(resolve(root,p),"utf8"));
   const sha=b=>createHash("sha256").update(b).digest("hex");
   const audit=read("assets/tripo/hq-heroes.audit.json"),draft=read("assets/tripo/hq-heroes.curation-draft.json"),semantics=read("assets/tripo/hq-heroes.semantics.json");
-  const selected=selectDraft(audit,draft,semantics);
+  const selected=selectRuntimeCandidates(audit,draft,semantics);
   const encode=s=>new TextEncoder().encode(s),decode=b=>new TextDecoder("utf-8",{fatal:true}).decode(b);
   const args=process.argv.slice(2);
   if(args.length!==1)throw Error("Usage: node tools/asset_generation/build_hq_hero_library.mjs --verify OR EXTERNAL_OUTPUT_DIRECTORY");

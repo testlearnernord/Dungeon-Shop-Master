@@ -30,10 +30,10 @@ export function hqShopCue(input:NpcShopGestureInput,gaitTime:number,hasCargo=fal
       :{status:"hq",action:"shop.carry.two_hand",progress:.4,...(hasCargo?{occupied:"Both" as const}:{})};
   }
   if(gesture==="pickup"){
-    // The actual stock transfer is already committed. No fake object or
-    // claim of height-specific reach; use the existing browse gesture.
+    // The reviewed low pickup clip is a one-shot AFTER the committed
+    // transfer, only when no cargo needs both hands. No stock animation event.
     return input.moving?cue("hero.walk",cycle(gait,HQ_SHOP_WALK_SECONDS)):
-      cue("shop.inspect",.5);
+      cue("shop.pickup",1-input.confirmedSeconds/1.15);
   }
   if(input.shoppingPhase==="selling-loot"){
     // The buyback chest owns the transfer. Keep the hero, not a fictional

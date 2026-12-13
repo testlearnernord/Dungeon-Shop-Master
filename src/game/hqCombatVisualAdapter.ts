@@ -47,7 +47,7 @@ export class HqCombatVisualAdapter{
       body.placementRoot.rotationQuaternion=Quaternion.Identity();
       this.physical=selection.physical??null;this.gripError=null;
       body.mesh.isPickable=false;body.mesh.checkCollisions=false;
-      this.request.setOccupiedHands(selection.action==="combat.heal.item"?["Right"]:[]);
+      this.request.setOccupiedHands(selection.physical?["Left","Right"]:selection.action==="combat.heal.item"?["Right"]:[]);
       // Only the child visual turns into an actual lateral roll. The
       // authoritative anchor and its heading remain untouched.
       body.visualRoot.rotationQuaternion=null;
@@ -56,7 +56,7 @@ export class HqCombatVisualAdapter{
       this.blendWeight=transition?.weight??1;
       const result=this.request.pose(selection.action,selection.progress,selection.variant??0,this.blendWeight,transition?.source,this.request.anatomicalStatus==="ready"?{...hqCombatFaceContext(actor.id,time,frames,cues,participants,encounterId,outcome),traits:this.traits,phase:hqIdentityFacePhase(actor.id)}:undefined);
       if(result.status!=="selected"){this.hide("missing-clip");return;}
-      this.current=this.physical==="held"?"grapple-held-provisional":selection.action;this.visibility(true);
+      this.current=selection.action;this.visibility(true);
     }catch(error){console.warn("HQ combat visual fallback",error);this.dispose();}
   }
   /** Apply the existing Troll presentation after its animated socket has

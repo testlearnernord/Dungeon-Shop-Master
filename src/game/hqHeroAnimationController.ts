@@ -1,3 +1,4 @@
+import {createHqDerivedGroup} from "./hqHeroDerivedGroups.ts";
 import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import type { HqHeroActor } from "./hqHeroSceneAssets.ts";
 import { HqHeroActionCatalog, type HqHeroAction, type HqHeroSelection } from "./hqHeroActions.ts";
@@ -12,6 +13,13 @@ export class HqHeroAnimationController {
   private active:Track|null=null;
   private outgoing:Track|null=null;
   private closed=false;
+  private readonly derived=new Map<string,AnimationGroup>();
+  groupForClip(id:string):AnimationGroup|undefined{
+    const source=this.actor.groups.get(id);if(source)return source;
+    const cached=this.derived.get(id);if(cached)return cached;
+    const group=createHqDerivedGroup(this.actor,id);if(!group)return undefined;
+    this.derived.set(id,group);return group;
+  }
   constructor(private readonly actor:HqHeroActor,private readonly catalog:HqHeroActionCatalog) {}
 
   get outgoingClip():string|null{return this.outgoing?.clip??null;}
@@ -28,7 +36,7 @@ export class HqHeroAnimationController {
     if(!Number.isFinite(progress)||!Number.isFinite(blend))throw RangeError("Invalid HQ pose progress");
     const selection=this.catalog.select(action,variant);
     if(selection.status==="missing"){this.clear();return selection;}
-    const group=this.actor.groups.get(selection.clip);
+    const group=this.groupForClip(selection.clip);
     if(!group||group.to<=group.from)throw Error("Missing HQ actor clip: "+selection.clip);
     const fraction=Math.max(0,Math.min(1,progress));
     const weight=Math.max(0,Math.min(1,blend));
@@ -79,6 +87,7 @@ export class HqHeroAnimationController {
   dispose():void {
     if(this.closed)return;
     this.clear();
+    for(const group of this.derived.values())group.dispose();this.derived.clear();
     this.closed=true;
   }
 }

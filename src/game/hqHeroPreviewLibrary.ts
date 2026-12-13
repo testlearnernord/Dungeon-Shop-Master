@@ -1,3 +1,4 @@
+import {HQ_DERIVED_MOTIONS} from "./hqHeroDerivedMotion.ts";
 import type { HqHeroAsset,HqHeroBody } from "./hqHeroSceneAssets.ts";
 import { HqHeroActionCatalog, type HqHeroActionEntry } from "./hqHeroActions.ts";
 
@@ -38,7 +39,11 @@ export function parseHqHeroPreviewLibrary(raw:unknown,baseUrl:string):HqHeroPrev
     });
     return {id:row.id,clips};
   });
-  const catalog=new HqHeroActionCatalog(entries,clipIds);
+  // Validate source ownership first; then append distinct derived recipes
+  // only to empty slots. Do not list virtual clips in actual GLB inventory.
+  new HqHeroActionCatalog(entries,clipIds);
+  const derived=HQ_DERIVED_MOTIONS.filter(r=>entries.some(e=>e.id===r.action&&!e.clips.length)&&clipIds.includes(r.source)&&(!r.upper||clipIds.includes(r.upper.source)));
+  const catalog=new HqHeroActionCatalog(entries.map(e=>({...e,clips:e.clips.length?e.clips:derived.filter(r=>r.action===e.id).map(r=>r.id)})),[...clipIds,...derived.map(r=>r.id)]);
   const assets:Partial<Record<HqHeroBody,HqHeroAsset>>={};
   for(const rawBody of list(manifest.bodies)){
     const row=object(rawBody),body=row.body,sha=row.sha256;

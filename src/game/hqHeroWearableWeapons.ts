@@ -6,7 +6,7 @@ import {loadHqRuntimeGlb} from "./hqHeroRuntimeGlb.ts";
 import "@babylonjs/loaders/glTF/2.0";
 import type {AdventurerRole} from "./adventurers.ts";
 import type {HqHeroActor} from "./hqHeroSceneAssets.ts";
-import {HqHeroSockets,hqGearAttachments} from "./hqHeroSockets.ts";
+import {HqHeroSockets,hqGearAttachments,hqTwoHandSpearFrame} from "./hqHeroSockets.ts";
 
 const PARTS=["sword","shield","spear","staff"] as const;
 type WeaponPart=typeof PARTS[number];
@@ -81,6 +81,8 @@ export class HqHeroWearableWeapons{
   private readonly visible=new Map<WeaponId,WeaponInstance>();
   private closed=false;
   private occupied:ReadonlySet<"Left"|"Right">=new Set();
+  private twoHandSpear=false;
+  setTwoHandSpear(enabled:boolean):void{this.twoHandSpear=enabled;}
   constructor(private readonly scene:Scene,private readonly actor:HqHeroActor,
     private readonly templates:ReadonlyMap<WeaponId,AssetContainer>,private readonly onDispose:()=>void){
     this.sockets=new HqHeroSockets(actor.skeleton);
@@ -116,7 +118,11 @@ export class HqHeroWearableWeapons{
     if(this.closed)return;
     for(const [id,{root}] of this.visible){
       const side=id.startsWith("shield")?"Left":"Right";
-      const frame=this.sockets.hand(side);
+      const hand=this.sockets.hand(side);
+      const left=id.startsWith("spear")&&this.twoHandSpear?this.sockets.hand("Left"):null;
+      // During the actual thrust, align the existing shaft through both
+      // palms. Never change equipment geometry or socket ownership.
+      const frame=hand&&left?hqTwoHandSpearFrame(hand,left)??hand:hand;
       if(this.occupied.has(side)||!frame||!this.actor.anchor.isEnabled()){root.setEnabled(false);continue;}
       root.position.copyFrom(frame.center);
       root.rotationQuaternion!.copyFrom(frame.rotation);
