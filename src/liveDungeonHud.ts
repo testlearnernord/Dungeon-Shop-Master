@@ -133,7 +133,24 @@ export function setupLiveDungeonHud(
   const detailArt=node("div","galvik-detail-art");detailArt.append(galvikSprite("freeze"));
   interventionContext.append(detailArt,detailTitle,detailDescription,detailStatus);
   context.append(contextTabs,observationContext,heroContext,interventionContext);
-  rail.append(encounters,context);
+  const tutorial=node("aside","galvik-panel tutorial-recovery-panel");
+  const tutorialTitle=node("h3","","The Forgotten Crystal");
+  const tutorialText=node("p","","");
+  const tutorialDispatch=node("button","live-context-tab","Send Tettel");tutorialDispatch.type="button";
+  const tutorialNote=node("small","","");tutorial.append(tutorialTitle,tutorialText,tutorialDispatch,tutorialNote);
+  tutorialDispatch.addEventListener("click",()=>{tutorialNote.textContent=store.dispatchTutorialRecovery();});
+  rail.append(tutorial,encounters,context);
+  function syncTutorial(){
+    const s=store.state,rel=s.uniqueRelics?.find(r=>r.id==="forgotten-crystal"),rec=s.tutorialRecovery;
+    tutorial.hidden=viewer.liveMapFloor!==1||!rel;
+    if(tutorial.hidden)return;
+    const name=s.adventurers.find(h=>h.id===rel?.heroId)?.name??"The collector";
+    const text=rec?.phase==="delivered"?"Recovered. The body and its possessions are in the cellar. Mana capacity increased.":rec?.phase==="to-portal"?"Tettel is heading to the shop portal.":rec?.phase==="search"?"Tettel is walking to the fallen adventurer.":rec?.phase==="carry"?"Tettel is carrying the entire body back to the portal.":rec?.phase==="to-cellar"?"Tettel is bringing the body downstairs.":name+" was slain by the crystal's curse. The relic is bound to the body.";
+    if(tutorialText.textContent!==text)tutorialText.textContent=text;
+    tutorialDispatch.hidden=!!rec;
+    tutorialDispatch.disabled=session.isActive;
+    if(session.isActive&&!rec)tutorialNote.textContent="Resume time to dispatch Tettel.";
+  }
   const bar=node("section","galvik-panel galvik-powers");bar.setAttribute("aria-label","LIVE dungeon tools");
   const observationBar=node("div","live-module-actions live-observation-actions");
   const interventionBar=node("div","live-module-actions live-intervention-actions");
@@ -271,6 +288,7 @@ export function setupLiveDungeonHud(
     observationBar.hidden=active;
     interventionBar.hidden=!active;
     if(live){syncContext();syncWalls();const max=galvikManaCapacity(store.state);const text=max+" / "+max;const value=manaLabel.querySelector("small")!;if(value.textContent!==text)value.textContent=text;manaTrack.setAttribute("aria-valuemax",String(max));manaTrack.setAttribute("aria-valuenow",String(max));}
+    syncTutorial();
     if(!live||floor===null)return;
     syncMonsters();
     const frame=viewer.liveMapFrame;

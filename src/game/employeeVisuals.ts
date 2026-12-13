@@ -1,4 +1,6 @@
 import type {Scene} from "@babylonjs/core/scene";
+import {setupTutorialShopBody} from "./tutorialRecoveryVisuals.ts";
+import {recoveryInDungeon} from "./tutorialRecovery.ts";
 import type {GameStore} from "./gameStore.ts";
 import {EMPLOYEE_DEFINITIONS} from "./employees.ts";
 import {createDungeonGhoulVisual} from "./dungeonGhoulVisual.ts";
@@ -44,6 +46,7 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
       lastCommittedTick:null as number|null,
       lastX:null as number|null,lastZ:null as number|null,walkGrace:0};
   });
+  const tutorialBody=setupTutorialShopBody(scene);
   let prior=store.state.employees,current=prior;
   const unsubscribe=store.subscribe(()=>{
     const next=store.state.employees;
@@ -62,6 +65,12 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
       const {def,visual}=model;
       const e=current.find(v=>v.id===def.id);
       if(!e)continue;
+      if(def.id==="tettel"){
+        const away=recoveryInDungeon(store.state.tutorialRecovery);
+        if(away){visual.root.setEnabled(false);tutorialBody(store.state,visual.root);continue;}
+        if(visual.root.metadata?.tripoStatus==="ready"||visual.root.metadata?.tripoStatus==="fallback")visual.root.setEnabled(true);
+        tutorialBody(store.state,visual.root);
+      }
       const old=prior.find(v=>v.id===def.id)??e;
       const pose=interpolateSavedShopPose(old,e,alpha);
       visual.root.position.set(pose.x,employeeFloorY(pose.z),pose.z);

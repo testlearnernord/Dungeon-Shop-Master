@@ -11,6 +11,7 @@ import type { GameStore } from "./gameStore.ts";
 import type {GameSfx} from "../gameSfx.ts";
 import type {GameState} from "./gameState.ts";
 import { createHeroVisual } from "./heroVisual.ts";
+import {setupTutorialDungeonVisuals} from "./tutorialRecoveryVisuals.ts";
 import type { HeroVisual } from "./heroVisual.ts";
 import { DungeonReplayScene, type DungeonTileMesh, type DungeonMarkerMesh, type DungeonRoomDecoration } from "./dungeonReplayScene.ts";
 import {buildDungeonPlayback} from "./dungeonReplayPlayback.ts";
@@ -80,6 +81,7 @@ const isInteractiveTarget=(target:EventTarget|null):boolean=>
  */
 export class DungeonViewer {
   private scene: Scene | null = null;
+  private tutorialVisuals:ReturnType<typeof setupTutorialDungeonVisuals>|null=null;
   private rewardFeedback:ReturnType<typeof createFloatingRewardFeedback>|null=null;
   private camera: UniversalCamera | null = null;
   private layout: DungeonLayout | null = null;
@@ -1003,6 +1005,7 @@ export class DungeonViewer {
     this.scene?.dispose();
     const scene = new Scene(this.engine);
     this.scene = scene;
+    this.tutorialVisuals=setupTutorialDungeonVisuals(scene,p=>getWorld(layout,p),()=>{this.sfx?.play("troll-impact");this.sfx?.play("hero-death");});
     this.rewardFeedback=createFloatingRewardFeedback(scene);
     scene.clearColor = new Color4(0.025,0.033,0.030,1);
     const camera = new UniversalCamera("dungeon-camera",
@@ -2123,6 +2126,9 @@ export class DungeonViewer {
       if(!this.liveArena.isActive)
         this.replayScene?.advanceLiveFloorPresentation(dt);
       this.paintCameraFootprint();
+      const frame=this.liveFloorProjectionCache?.view,hero=this.selectedFloorHeroId;
+      const seen=hero&&frame?selectHeroFloorPerception(this.layout,frame,hero)?.visible:null;
+      this.tutorialVisuals?.update(state,dt,p=>!seen||seen.has(p.z*this.layout!.width+p.x),this.liveMapFloor===1,this.panel.classList.contains("galvik-intervention"));
     }else if(this.liveHeroId){
       const state=this.store.state;
       const cached=this.liveProjectionCache;
