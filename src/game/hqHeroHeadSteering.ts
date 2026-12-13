@@ -1,4 +1,4 @@
-import {Matrix,Quaternion,Vector3} from "@babylonjs/core/Maths/math.vector";
+import {Matrix,Quaternion,Vector3} from "@babylonjs/core/Maths/math.vector.js";
 import type {HqHeroActor} from "./hqHeroSceneAssets.ts";
 import type {HqHeroAction} from "./hqHeroActions.ts";
 
@@ -35,7 +35,11 @@ export class HqHeadSteering{
   private baseline:Quaternion|null=null;
   private applied:Quaternion|null=null;
   private current:HqHeadSteeringReport=rest;
-  constructor(private readonly actor:HqHeroActor,private readonly index:number,private readonly eyeCenter:Vector3){
+  private readonly actor:HqHeroActor;
+  private readonly index:number;
+  private readonly eyeCenter:Vector3;
+  constructor(actor:HqHeroActor,index:number,eyeCenter:Vector3){
+    this.actor=actor;this.index=index;this.eyeCenter=eyeCenter;
     this.node=actor.skeleton.bones.find(b=>b.getIndex()===index)?.getTransformNode()??null;
   }
   get report(){return this.applied&&!this.matches()?rest:this.current;}
