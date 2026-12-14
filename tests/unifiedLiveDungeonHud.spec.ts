@@ -1,3 +1,4 @@
+import {spawnSync} from "node:child_process";
 import {seedLiveBattle} from "./seedLiveBattle";
 import {expect,test} from "@playwright/test";
 import {stampAtMarker} from "./stampAtMarker";
@@ -6,8 +7,14 @@ import {excavatePond} from "./excavatePond";
 test("LIVE Dungeon shares its roster, map and context across Observation and Galvik",async({page},testInfo)=>{
   // Keep the images outside the repository. No baseline comparison of the moving world.
   const previews=process.env.DSM_LIVE_PREVIEWS==="1";
+  // Like the HUD preview, this is an explicit opt-in on the PR head.
+  // Keep the five room shots independent of the shop and combat galleries.
+  const roomShots=process.env.DSM_CHAMBER_PREVIEWS==="1"||
+    (process.env.GITHUB_EVENT_NAME==="pull_request"&&
+      spawnSync("git",["log","-1","--format=%s","HEAD^2"],{encoding:"utf8"})
+        .stdout?.includes("[chamber-preview]"));
   async function capture(mode:string){
-    if(!previews)return;
+    if(!previews&&!roomShots)return;
     await page.mouse.move(660,380);
     await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
     const bounds=await page.locator("#dungeon-hud").evaluate(root=>{
@@ -62,8 +69,8 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   const whole=await chambers();
   expect(whole).toMatchObject({themes:["hall","crypt","guardroom","vault","hall"],
     tiles:145,lit:5,visible:5,scoped:true,unpickable:true});
+  await capture("observation");
   if(previews){
-    await capture("observation");
     // Exercise the overlay against bright floor tiles, not just the black space around a distant map.
     await page.mouse.wheel(0,-600);
     for(const [width,height] of [[1280,720],[2560,1440],[1600,900]]){
@@ -164,7 +171,7 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await hud.locator("#dungeon-back-live").click();
   await expect(hud).toHaveClass(/live-dungeon-unified/);
   await expect(hud.locator("#dungeon-hero-strip")).toBeVisible();
-  if(previews){
+  if(roomShots){
     await page.setViewportSize({width:1360,height:765});
     const portrait=async (theme:string)=>{
       expect(await page.evaluate(async name=>
