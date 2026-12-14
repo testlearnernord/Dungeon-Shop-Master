@@ -220,7 +220,8 @@ export function setupWorldEventFeed(
       body.className="world-feed-body";
       const title=document.createElement("strong");
       const compactTitle=item.category==="death"?"Life signal lost":item.title.toLowerCase().replace(/^./,c=>c.toUpperCase());
-      title.append(emblem,document.createTextNode(compactTitle));title.title=item.title;
+      const caption=document.createElement("span");caption.textContent=compactTitle;
+      title.append(emblem,caption);title.title=item.title;
       const detail=document.createElement("span");
       detail.className="world-feed-detail";
       detail.textContent=item.card?.summary??(item.category==="death"?(item.participants?.map(p=>p.name).join(" · ")||"Adventurer")+" · Life signal lost":item.detail);detail.title=item.detail;
@@ -248,6 +249,7 @@ export function setupWorldEventFeed(
       if(portraits.childElementCount)action.append(portraits);
       else action.classList.add("world-feed-jump--no-portrait");
       action.append(body);
+      action.title=promptText.textContent+" · "+item.title;
       const close=document.createElement("button");
       close.type="button";
       close.className="world-feed-dismiss";
@@ -298,6 +300,7 @@ export function setupWorldEventFeed(
         hideHeroHover();
         if(onJump(item.target))dispose();
         else {
+          prompt.classList.add("world-feed-unavailable");
           prompt.replaceChildren(uiIcon("info"),document.createTextNode("Event no longer live · Check the board"));
           arm();
         }

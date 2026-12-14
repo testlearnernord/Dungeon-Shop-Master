@@ -1427,6 +1427,9 @@ export class DungeonViewer {
   }
 
   private renderFloorHeroDetail(view:LiveFloorSpectatorFrame):void {
+    const inspectedMonster=this.selectedFloorMonsterKey
+      ?this.monsterCards(view).find(c=>c.key===this.selectedFloorMonsterKey):undefined;
+    this.replayScene?.setFloorInspection(inspectedMonster?.siteId??null,this.selectedCorpseId);
     if(this.selectedCorpseId){
       const corpse=this.store.state.fallenHeroes.find(b=>b.heroId===this.selectedCorpseId&&b.floor===view.floor);
       if(corpse&&!this.liveArena.isActive){
@@ -1437,7 +1440,7 @@ export class DungeonViewer {
       }this.selectedCorpseId=null;this.heroSelectionRevision++;
     }
     if(this.selectedFloorMonsterKey){
-      const card=this.monsterCards(view).find(c=>c.key===this.selectedFloorMonsterKey);
+      const card=inspectedMonster;
       if(card&&!this.liveArena.isActive){
         this.heroDetailPanel.hidden=false;this.heroDetailTitle.textContent="MONSTER PROFILE";
         const key=JSON.stringify(card);

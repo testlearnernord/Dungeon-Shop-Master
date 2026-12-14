@@ -1265,6 +1265,11 @@ export function inspectLiveCombatPresentation(){
 
 
 /** #224 opt-in full-floor inspector. Never reads or affects the GameStore. */
+export function inspectFloorFocus(){
+  const marks=currentTestScene()?.meshes.filter(m=>m.name==="live-inspection-corners"&&m.isEnabled())??[];
+  return {count:marks.length,pickable:marks.some(m=>m.isPickable)};
+}
+
 export function inspectLiveDungeonFloor(){
   const scene=currentTestScene()!;
   return {

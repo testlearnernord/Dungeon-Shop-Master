@@ -83,6 +83,10 @@ export class DungeonReplayScene {
   private readonly floorTravel=new Map<string,{step:CommittedPartyStep;seconds:number;gait:number}>();
   private readonly floorHeadings=new Map<string,number>();
   private selectedFloorHero:string|null=null;
+  private focusCorners:LinesMesh|null=null;
+  private focusMonsterSite:string|null=null;
+  private focusMonsterRoot:AbstractMesh|null=null;
+  private focusRemains:string|null=null;
   private floorPerspectiveDirty=true;
   private liveHeroId:string|null=null;
   private liveFightId:string|null=null;
@@ -155,6 +159,8 @@ export class DungeonReplayScene {
     for(const hint of this.floorMonsterHints.values())hint.mesh.dispose();
     this.floorMonsterHints.clear();
     this.floorMonsterTravel.clear();
+    this.focusCorners?.dispose();this.focusCorners=null;
+    this.focusMonsterSite=null;this.focusMonsterRoot=null;this.focusRemains=null;
     this.floorTravel.clear();this.floorHeadings.clear();
     this.selectedFloorHero=null;
     this.floorPerspectiveDirty=true;
@@ -446,6 +452,9 @@ export class DungeonReplayScene {
     orientNorthUpMinimap(ctx,this.indicator.height);
     for(let z=0;z<this.layout.height;z++)for(let x=0;x<this.layout.width;x++){
       const kind=tileAt(this.layout,x,z);
+      // On the LIVE overview the panel provides the contrast behind masonry.
+      // Keep fog, unknown cells and historical map rendering untouched.
+      if(this.floorFrame&&kind==="wall")continue;
       ctx.fillStyle=dungeonOverviewTileColor(kind,this.roomThemes.get(z*this.layout.width+x));
       ctx.fillRect(x*cell,z*cell,cell,cell);
     }
@@ -980,11 +989,44 @@ export class DungeonReplayScene {
     }
   }
 
+  /** A pack has one map root. Never point at a hidden or engaged site. */
+  setFloorInspection(site:string|null,remains:string|null):void{
+    if(site!==this.focusMonsterSite){
+      this.focusMonsterSite=site;
+      this.focusMonsterRoot=site?this.markers.find(m=>m.kind==="monster"&&m.id===site)?.mesh??null:null;
+    }
+    this.focusRemains=remains;
+  }
+
+  private paintFocusCorners():void{
+    const root=this.selectedFloorHero?this.floorModels.get(this.selectedFloorHero)?.root:
+      this.focusRemains?this.fallenModels.get(this.focusRemains):this.focusMonsterRoot;
+    if(!this.floorFrame||!root?.isEnabled()||root.isDisposed()){
+      this.focusCorners?.setEnabled(false);return;
+    }
+    if(!this.focusCorners){
+      const lines=[-1,1].map(side=>[
+        new Vector3(.69*side,0,-.35),new Vector3(1.02*side,0,0),new Vector3(.69*side,0,.35),
+      ]);
+      const corners=MeshBuilder.CreateLineSystem("live-inspection-corners",{lines},this.scene);
+      corners.color=Color3.FromHexString("#ffe19a");
+      corners.isPickable=false;
+      this.focusCorners=corners;
+    }
+    const corners=this.focusCorners;
+    corners.setEnabled(true);
+    // Use the rendered transit position and party offset even between world ticks.
+    corners.position.set(root.position.x,.16,root.position.z);
+    corners.rotation.y=this.camera.rotation.y;
+    corners.scaling.setAll(this.selectedFloorHero ? .64 : 1);
+  }
+
   advanceLiveFloorPresentation(dt:number):void {
     this.hqDetail?.advanceFaces(dt);
     if(this.floorTravel.size||this.floorFrame?.heroes.some(h=>h.activity==="looting"))this.poseLiveFloor(dt);
     if(this.floorMonsterTravel.size)this.poseLiveMonsters(dt);
     this.ghoulMap?.tick(performance.now()/1000);
+    this.paintFocusCorners();
   }
 
   /**
