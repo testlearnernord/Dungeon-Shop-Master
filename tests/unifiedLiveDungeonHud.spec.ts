@@ -15,7 +15,11 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
         .stdout?.includes("[chamber-preview]"));
   async function capture(mode:string){
     if(!previews&&!roomShots)return;
-    await page.mouse.move(660,380);
+    if(mode.startsWith("chamber-")){
+      // Keep inspection cards off the floor motif in the art review shots.
+      await page.mouse.move(4,4);
+      await expect(page.locator("#dungeon-hover-tooltip")).toBeHidden();
+    }else await page.mouse.move(660,380);
     await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
     const bounds=await page.locator("#dungeon-hud").evaluate(root=>{
       const panels=[".dungeon-toolbar",".galvik-roster",".galvik-right-rail",".galvik-powers"];
@@ -173,11 +177,11 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await expect(hud.locator("#dungeon-hero-strip")).toBeVisible();
   if(roomShots){
     await page.setViewportSize({width:1360,height:765});
-    const portrait=async (theme:string)=>{
-      expect(await page.evaluate(async name=>
-        (await import("/Dungeon-Shop-Master/tests/scene.ts")).frameChamber(name),theme)).toBe(true);
+    const portrait=async (theme:string,detail=false)=>{
+      expect(await page.evaluate(async ({theme,detail})=>
+        (await import("/Dungeon-Shop-Master/tests/scene.ts")).frameChamber(theme,detail),{theme,detail})).toBe(true);
       await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
-      await capture("chamber-"+theme);
+      await capture("chamber-"+theme+(detail?"-detail":""));
     };
     await hud.locator('#dungeon-floor-controls [data-floor="1"]').click();
     expect(await chambers()).toEqual(whole);
@@ -187,6 +191,7 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
       await hud.locator('#dungeon-floor-controls [data-floor="'+floor+'"]').click();
       if((await chambers()).themes.includes("workshop")){
         await portrait("workshop");
+        await portrait("workshop",true);
         break;
       }
     }

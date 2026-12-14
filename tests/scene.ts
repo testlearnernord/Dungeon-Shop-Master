@@ -1,3 +1,4 @@
+import type {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import {EngineStore} from "@babylonjs/core/Engines/engineStore";
 import type { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
@@ -1744,15 +1745,24 @@ export function inspectShelfAssignmentNote(slotId:string){
 }
 
 /** Pose only the real map camera for repeatable close-ups of generated rooms. */
-export function frameChamber(theme:string){
+export function frameChamber(theme:string,detail=false){
   const scene=currentTestScene()!;
   const camera=scene.activeCamera as UniversalCamera;
   const room=scene.meshes.find(m=>m.metadata?.dungeonRoomArt&&m.metadata.roomTheme===theme);
   if(!room)return false;
   const {x,z}=room.position;
-  const distance=theme==="workshop"?24:17;
-  camera.position.set(x+distance*.21,distance*.79,z-distance*.58);
-  camera.setTarget(new Vector3(x,0,z));
+  if(detail){
+    const piers=room.getChildren().filter(n=>n.name.includes("-pier-"));
+    const fixture=(piers.find(n=>n.name.endsWith("-pier-3"))??piers[0]) as TransformNode|undefined;
+    if(!fixture)return false;
+    const target=room.position.add(fixture.position.scale(.68));
+    camera.position.copyFrom(target.add(new Vector3(9,9.5,-9.5)));
+    camera.setTarget(target);
+  }else{
+    const distance=theme==="workshop"?24:17;
+    camera.position.set(x+distance*.21,distance*.79,z-distance*.58);
+    camera.setTarget(new Vector3(x,0,z));
+  }
   return true;
 }
 
