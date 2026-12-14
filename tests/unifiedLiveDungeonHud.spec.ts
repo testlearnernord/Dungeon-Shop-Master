@@ -1,3 +1,4 @@
+import {seedLiveBattle} from "./seedLiveBattle";
 import {expect,test} from "@playwright/test";
 import {stampAtMarker} from "./stampAtMarker";
 import {excavatePond} from "./excavatePond";
@@ -161,6 +162,170 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
 
 // Explicit preview runs share the existing artifact upload, with no extra boot on ordinary CI.
 if(process.env.DSM_LIVE_PREVIEWS==="1"){
+  test("stage controls separate training, LIVE and recorded frames",async({page},testInfo)=>{
+    test.setTimeout(255000);
+    const errors:string[]=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    const capture=async (name:string)=>{
+      await page.mouse.move(900,480);
+      await page.screenshot({path:testInfo.outputPath("live-battle-"+name+".jpg"),quality:90});
+    };
+    const ready=()=>expect(page.locator("#save-status")).toHaveText(/(?:Saved|Continued saved) Day [12]/,{timeout:35000});
+    await page.setViewportSize({width:1440,height:810});
+    await page.goto("./?e2e-pause-world");
+    await ready();
+    await page.locator("#open-arena").click();
+    await expect(page.locator("#arena-lab-panel")).toBeHidden();
+    await page.locator("#lab-pause").click();
+    await page.locator("#lab-cinematics-toggle").click();
+    await expect(page.locator(".group-combat-cinematic")).toBeHidden();
+    await page.locator("#lab-step").click();
+    await expect(page.locator("#lab-status")).toContainText("0.02s");
+    await page.locator("#lab-setup").click();
+    await expect(page.locator("#lab-mode")).toBeVisible();
+    await capture("setup");
+    await page.locator("#lab-start").click();
+    await expect(page.locator("#arena-lab-panel")).toBeHidden();
+    await expect(page.locator("#arena-hero-party-roster .hero-card").first()).toBeVisible();
+    const verifyArt=async(lava:boolean)=>{
+      const art=await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectArenaDressing());
+      expect(art).toMatchObject({textured:true,interactive:[],inlaid:true,magma:lava});
+      expect(art.rockTextures.sort()).toEqual(["arena-rock-colour","arena-rock-relief"]);
+      if(lava){
+        expect(art.radius).toBeCloseTo(16.8,3);
+        expect([art.floorX,art.floorZ]).toEqual([0,0]);
+      }
+    };
+    const detail=async(name:string)=>{
+      if(process.env.DSM_LIVE_PREVIEWS!=="1")return;
+      await page.evaluate(async()=>{
+        (await import("/Dungeon-Shop-Master/tests/scene.ts")).frameArenaDetail();
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+      });
+      await capture(name);
+    };
+    // Hold the opening pose while the rig streams in. Capturing the proxy
+    // gives a misleading view of both the lighting and the hero framing.
+    await page.locator("#lab-pause").click();
+    await expect.poll(()=>page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts"))
+      .inspectBossArena().tripoStatus),{timeout:35000}).toBe("ready");
+    await capture("training");
+    await verifyArt(true);
+    await detail("foundry");
+    await page.locator("#close-arena").click();
+    await seedLiveBattle(page);
+    await page.reload();
+    await ready();
+    await page.locator("#open-dungeon").click();
+    await page.locator("#dungeon-watch-live-combat").click({timeout:20000});
+    const hud=page.locator("#dungeon-hud");
+    await expect(hud).toHaveAttribute("data-live-combat-mode","arena");
+    await expect(hud.locator(".battle-title")).toHaveAttribute("data-source","live");
+    await expect(hud.locator("#dungeon-playback-controls")).toBeHidden();
+    await expect(hud.locator("#dungeon-fight-cinematic")).toBeHidden();
+    await expect(hud.locator(".dungeon-minimap-panel")).toBeHidden();
+    await expect(hud.locator(".hero-card-combat-phase").first()).toBeVisible();
+    await expect(hud.locator(".arena-actor-plate").first()).toBeAttached();
+    // GLBs can resolve after a paused frame. Check real rendering, including
+    // the two plates that projected on top of one another in this encounter.
+    const waitForCast=async()=>{
+      await expect.poll(()=>page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts"))
+        .inspectDungeonPlayback().ghoulActors.some(g=>g.visible)),{timeout:35000}).toBe(true);
+      const plates=hud.locator(".arena-actor-plate:visible");
+      await expect(plates.first()).toBeVisible();
+      const bounds=await plates.evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().toJSON()));
+      expect(bounds.length).toBeGreaterThan(1);
+      expect(bounds.some((a,i)=>bounds.slice(i+1).some(b=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top))).toBe(false);
+    };
+    await waitForCast();
+    await capture("live");
+    await verifyArt(false);
+    await detail("crypt");
+    await hud.locator(".hero-card-inspect").first().click();
+    await expect(page.locator("#world-hero-card")).toBeVisible();
+    await page.locator("#world-hero-card-close").click();
+    await hud.locator("#dungeon-return-from-combat").click();
+    await expect(hud).toHaveClass(/live-dungeon-unified/);
+    await hud.locator("#close-dungeon").click();
+
+    // Complete a real simulation interval through the existing save boundary.
+    await page.evaluate(async()=>{
+      const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+      const {GameStore}=await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
+      const storage=new CampaignStorage();
+      const state=await storage.loadGame();
+      if(!state)throw Error("Missing world state");
+      const store=new GameStore(state);
+      store.enableLiveDungeon();
+      for(let i=0;i<30&&!store.state.events.some(e=>e.dungeonReplay);i++)store.advanceWorldTime(600);
+      if(!store.state.events.some(e=>e.dungeonReplay))throw Error("No recorded expedition");
+      await storage.saveGame(store.state);
+    });
+    await page.reload();
+    await ready();
+    await page.locator("#open-archive").click();
+    await expect(page.locator("#archive-entries .archive-entry").first()).toBeVisible();
+    await capture("archive");
+    await page.locator("#archive-close").click();
+    await page.locator("#open-dungeon").click();
+    await hud.locator("#dungeon-open-archive").click();
+    await expect(hud.locator("#dungeon-playback-controls")).toBeVisible();
+    if(await hud.locator("#dungeon-play").getAttribute("aria-label")==="Pause (Space)")await hud.locator("#dungeon-play").click();
+    await expect(hud.locator("#dungeon-play")).toHaveAccessibleName("Play (Space)");
+    await hud.locator("#dungeon-speed").selectOption("2");
+    await hud.locator("#dungeon-timeline").evaluate((el:HTMLInputElement)=>{
+      el.value="375";el.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await expect(hud.locator("#dungeon-timeline")).toHaveValue("375");
+    await expect(hud.locator("#dungeon-hero-detail")).toBeHidden();
+    await hud.locator("#dungeon-replay-profile").click();
+    await expect(hud.locator("#dungeon-hero-detail")).toBeVisible();
+    await hud.locator("#dungeon-clear-hero").click();
+    await expect(hud.locator("#dungeon-hero-detail")).toBeHidden();
+    const party=await hud.locator("#dungeon-temporary-party").boundingBox();
+    const summary=await hud.locator("#dungeon-live-combat-summary").boundingBox();
+    if(party&&summary)expect(party.y+party.height).toBeLessThanOrEqual(summary.y);
+    await capture("replay");
+    const mark=await page.evaluate(async()=>{
+      const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+      const {buildDungeonPlayback}=await import("/Dungeon-Shop-Master/src/game/dungeonReplayPlayback.ts");
+      const state=await new CampaignStorage().loadGame();
+      const id=(document.querySelector("#dungeon-replay-select") as HTMLSelectElement).value;
+      const record=state?.events.find(e=>e.id===id)?.dungeonReplay;
+      if(!record)return null;
+      const tape=buildDungeonPlayback(record);
+      const fight=tape.segments.find(seg=>seg.kind==="combat");
+      return fight?Math.round(500*(fight.start+fight.end)/tape.duration):null;
+    });
+    if(mark!==null){
+      await hud.locator("#dungeon-timeline").evaluate((el:HTMLInputElement,value)=>{
+        el.value=String(value);el.dispatchEvent(new Event("input",{bubbles:true}));
+      },mark);
+      await hud.locator("#dungeon-watch-live-combat").click();
+      await expect(hud.locator(".battle-title")).toHaveAttribute("data-source","recorded");
+      await page.keyboard.press("Space");
+      await expect(hud.locator("#dungeon-playback-controls")).toBeVisible();
+      await waitForCast();
+      await capture("recorded");
+      await verifyArt(false);
+      await hud.locator("#dungeon-return-from-combat").click();
+    }
+    await hud.locator("#dungeon-restart").click();
+    await expect(hud.locator("#dungeon-play")).toHaveAccessibleName("Pause (Space)");
+    await hud.locator("#dungeon-back-live").click();
+    await expect(hud.locator("#dungeon-playback-controls")).toBeHidden();
+    await page.goto("./?e2e-main-menu&e2e-pause-world");
+    await expect(page.locator("#menu-load")).toBeEnabled({timeout:30000});
+    await capture("title");
+    await page.locator("#menu-audio").click();
+    await expect(page.locator("#music-panel")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#music-panel")).toBeHidden();
+    await page.setViewportSize({width:390,height:844});
+    await capture("title-compact");
+    expect(errors).toEqual([]);
+  });
+
   test("shop, stock, people and register use one interface",async({page},testInfo)=>{
     test.setTimeout(180000);
     const errors:string[]=[];

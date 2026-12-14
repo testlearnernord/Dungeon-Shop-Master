@@ -94,6 +94,7 @@ try{
     // Real V Lab entrypoint and the actual production group motor. No
     // synthetic encounter events, direct simulation access or pose injection.
     await game.locator("#open-arena").click();
+    await game.locator("#lab-setup").click();
     await game.locator("#arena-lab-panel").waitFor({state:"visible"});
     await game.locator("#lab-mode").selectOption("custom");
     await game.locator("#lab-hero-count").selectOption("2");
@@ -114,6 +115,7 @@ try{
     ];
     for(const {enemy,arena,name,heroes} of encounters){
       if(heroes===3){
+        await game.locator("#lab-setup").click();
         await game.locator("#lab-hero-count").selectOption("3");
         for(const [slot,role,weapon,armor] of [["0","tank","0","2"],["1","DPS","2","1"],["2","healer","1","0"]]){
           await game.locator("#lab-hero-slot").selectOption(slot);

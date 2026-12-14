@@ -1,7 +1,5 @@
 /* Finish the shared theme across checkout and spectator views.
    Preserve the established spatial layout and semantic combat status colors. */
-#arena-hud .arena-toolbar,
-#arena-hud .arena-bottom,
 #dungeon-hud .dungeon-toolbar,
 #dungeon-hud .dungeon-minimap-panel,
 #dungeon-hud .dungeon-bottom {
@@ -11,17 +9,14 @@
   color: var(--ui-text);
   box-shadow: var(--ui-shadow);
 }
-#arena-hud .arena-toolbar strong,
 #dungeon-hud .dungeon-toolbar strong,
 #dungeon-hud .dungeon-minimap-panel strong {
   color: var(--ui-gold);
 }
 #dungeon-hud .dungeon-toolbar p,
-#dungeon-hud .dungeon-minimap-panel small,
-#arena-hud .arena-toolbar p {
+#dungeon-hud .dungeon-minimap-panel small {
   color: var(--ui-muted);
 }
-#arena-hud .arena-actions button,
 #dungeon-hud .dungeon-actions button,
 #dungeon-hud select {
   min-height: 36px;
@@ -33,7 +28,6 @@
   cursor: pointer;
   transition: border-color .16s ease, background-color .16s ease;
 }
-#arena-hud .arena-actions button:hover:not(:disabled),
 #dungeon-hud .dungeon-actions button:hover:not(:disabled) {
   border-color: var(--ui-border-strong);
   background: #35332b;
@@ -47,12 +41,10 @@
 #arena-hud button:disabled,
 #dungeon-hud button:disabled { opacity: .5; cursor: not-allowed; }
 
-#arena-hud .arena-toolbar,
 #dungeon-hud .dungeon-toolbar {
   max-height: min(40dvh, 260px);
   overflow: auto;
 }
-#arena-hud .arena-bottom,
 #dungeon-hud .dungeon-bottom {
   max-height: min(38dvh, 310px);
   overflow: auto;
@@ -62,15 +54,12 @@
   overflow: auto;
 }
 @media (max-width: 760px) {
-  #arena-hud .arena-toolbar,
   #dungeon-hud .dungeon-toolbar { padding: 10px 12px; }
-  #arena-hud .arena-bottom,
   #dungeon-hud .dungeon-bottom { padding: 9px 11px; }
   #dungeon-hud .dungeon-minimap-panel { width: 170px; }
   #dungeon-hud #dungeon-minimap { width: 148px; height: 148px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #arena-hud .arena-actions button,
   #dungeon-hud .dungeon-actions button { transition: none; }
 }
 

@@ -310,7 +310,8 @@ export function setupLiveDungeonHud(
     root.classList.toggle("galvik-intervention",active);
     document.body.classList.toggle("live-dungeon-unified-active",live);
     document.body.classList.toggle("galvik-power-active",active);
-    title.hidden=mana.hidden=relicButton.hidden=status.hidden=toggle.hidden=roster.hidden=rail.hidden=bar.hidden=audioButton.hidden=!live;
+    title.hidden=mana.hidden=relicButton.hidden=status.hidden=toggle.hidden=roster.hidden=rail.hidden=bar.hidden=!live;
+    audioButton.hidden=!viewer.isActive;
     if(!live)relicDialog.close();else{
       const count=UNIQUE_RELICS.filter(d=>ownsRelic(store.state,d.id)).length+"/"+UNIQUE_RELICS.length;
       if(relicCount.textContent!==count){relicCount.textContent=count;relicButton.title="Relic collection · "+count;}relicDialog.sync();

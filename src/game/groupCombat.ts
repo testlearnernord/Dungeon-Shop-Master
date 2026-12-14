@@ -89,6 +89,7 @@ export interface CombatBounds {
 export interface CombatObstacle extends CombatBounds { readonly id: string }
 /** Battle rule, not visual theme: used equally by LIVE and local training. */
 export type CombatEnvironment="cave-lava";
+export const CAVE_LAVA_RADIUS=16.8;
 export interface GroupCombatOptions {
   readonly actors: readonly CombatantSpec[];
   readonly bounds: CombatBounds;
@@ -864,14 +865,11 @@ function updateProjectiles(s: GroupCombatState, dt: number, batch: GroupCombatCu
  */
 function resolveArenaHazards(s:GroupCombatState,batch:GroupCombatCue[]):void{
   if(s.environment!=="cave-lava")return;
-  // The authored Level-6 rock platform has walkable radius 16.8.
-  // Match its safe hero limit without a second renderer-owned collision rule.
-  const rockRadius=16.8;
   for(const actor of s.actors){
     if(actor.team!=="heroes"||actor.hp<=0)continue;
-    const safe=rockRadius-actor.radius-1;
+    const safe=CAVE_LAVA_RADIUS-actor.radius-1;
     const distance=Math.hypot(actor.x,actor.z);
-    if(distance<=rockRadius)continue;
+    if(distance<=CAVE_LAVA_RADIUS)continue;
     const result=applyCombatHit(actor.hp,12,0);
     actor.hp=result.hp;
     cue(batch,s,actor,"lava",undefined,result.amount);

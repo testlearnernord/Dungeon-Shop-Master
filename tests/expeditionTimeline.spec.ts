@@ -10,7 +10,7 @@ test("two-day expedition timeline is available from shop and Board, never an inf
   const dialog=page.locator("#archive-dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog.locator("#archive-day-filter")).toHaveValue("1");
-  await expect(dialog.locator("#archive-summary")).toContainText("real highlights");
+  await expect(dialog.locator("#archive-summary")).toContainText("events");
   await expect(dialog.locator(".archive-entry").first()).toBeVisible();
   await dialog.locator("#archive-day-filter").selectOption("saved");
   await expect(dialog.locator("#archive-entries")).toContainText("No saved recordings");

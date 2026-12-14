@@ -17,7 +17,8 @@ test("V developer lab swaps real 3-Ghoul fights, stage, hero stats and frame ste
   });
   await page.locator("#open-arena").click();
   await expect(page.locator("#arena-hud")).toHaveAttribute("data-dev-lab","true");
-  await expect(page.locator("#arena-lab-panel")).toBeVisible();
+  await expect(page.locator("#arena-lab-panel")).toBeHidden();
+  await page.locator("#lab-setup").click();
   await expect(page.locator("#lab-mode")).toHaveValue("production");
   await expect(page.locator("#lab-hero-damage")).toBeDisabled();
   await page.locator("#lab-hero-role").selectOption("healer");
@@ -62,7 +63,7 @@ test("V developer lab swaps real 3-Ghoul fights, stage, hero stats and frame ste
   await expect(page.locator("#lab-status")).toContainText("0.02s");
   // The local preference persists over a configured fight restart,
   // but never writes to the campaign or modifies its saved combat state.
-  await page.locator("#lab-start").click();
+  await page.locator("#restart-arena").click();
   await expect(page.locator(".group-combat-cinematic")).toBeHidden();
   await expect(page.locator("#lab-cinematics-toggle"))
     .toHaveAttribute("aria-pressed","false");
@@ -70,6 +71,7 @@ test("V developer lab swaps real 3-Ghoul fights, stage, hero stats and frame ste
   // starts with a brand-new intro and the correct boss camera treatment.
   await page.locator("#lab-cinematics-toggle").click();
   await expect(page.locator(".group-combat-cinematic")).toBeHidden();
+  await page.locator("#lab-setup").click();
   await page.locator("#lab-enemy").selectOption("cave-troll");
   await expect(page.locator("#lab-enemy-count")).toHaveValue("1");
   await page.locator("#lab-arena").selectOption("cave-troll");
@@ -94,7 +96,7 @@ test("V developer lab swaps real 3-Ghoul fights, stage, hero stats and frame ste
   await expect(page.locator(".group-combat-cinematic")).toBeHidden();
   await expect(page.locator("#group-combat-world-hud"))
     .toHaveCSS("visibility","visible");
-  await page.locator("#lab-model").click();
+  await page.locator("#arena-model-toggle").click();
   await expect(page.locator(".group-combat-cinematic")).toHaveCount(0);
   await expect(page.locator("#arena-model-panel")).toBeVisible();
   const inspectorScene=await summary();
@@ -103,7 +105,7 @@ test("V developer lab swaps real 3-Ghoul fights, stage, hero stats and frame ste
   await expect(page.locator("#arena-model-info")).toContainText("15 imported clips",{timeout:30000});
   await expect(page.locator("#arena-model-clip option")).toHaveCount(15);
   await page.locator("#arena-model-toggle").click();
-  await expect(page.locator("#arena-lab-panel")).toBeVisible();
+  await expect(page.locator("#arena-lab-panel")).toBeHidden();
   await expect(page.locator("#arena-hud")).toHaveAttribute("data-dev-lab","true");
   await expect(page.locator("#arena-cinematic")).toHaveCount(0);
   await page.locator("#close-arena").click();

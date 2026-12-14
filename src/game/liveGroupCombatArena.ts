@@ -10,7 +10,8 @@ import {createCombatSpectatorStage,flyCombatSpectatorCamera,
   type CombatStageTheme,
   focusCombatSpectatorCamera,turnCombatSpectatorCamera} from "./combatSpectatorStage.ts";
 import {buildCryptCombatArenaArt} from "./cryptCombatArenaArt.ts";
-import {buildCaveTrollArenaArt,paintCaveTrollFloor} from "./caveTrollArenaArt.ts";
+import {contact} from "./arenaDressing.ts";
+import {buildCaveTrollArenaArt} from "./caveTrollArenaArt.ts";
 import {createTripoCaveTrollVisual} from "./tripoCaveTrollVisual.ts";
 import {createCaveTrollImpactVisual,type CaveTrollImpactVisual}
   from "./caveTrollImpactVisual.ts";
@@ -26,7 +27,7 @@ import {createHeroVisual,type HeroVisual} from "./heroVisual.ts";
 import type {HqCombatVisualAdapter} from "./hqCombatVisualAdapter.ts";
 import type {HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
 import {createDungeonGhoulVisual,type GhoulVisual} from "./dungeonGhoulVisual.ts";
-import type {CombatantSpec,GroupPhase,GroupReplayFrame} from "./groupCombat.ts";
+import {CAVE_LAVA_RADIUS,type CombatantSpec,type GroupPhase,type GroupReplayFrame} from "./groupCombat.ts";
 import {sampleGroupReplayPresentation} from "./groupReplayPresentation.ts";
 import {ghoulRecordedPhaseAge,ghoulRecordedStrikeOrdinal} from "./ghoulMotion.ts";
 import {GroupCombatSoundCursor} from "./groupCombatSfx.ts";
@@ -76,6 +77,8 @@ export class LiveGroupCombatArena{
   private camera:UniversalCamera|null=null;
   private fightId:string|null=null;
   private readonly actors=new Map<string,VisualActor>();
+  private readonly contacts=new Map<string,Mesh>();
+  private lightStage:((seconds:number)=>void)|null=null;
   private projectiles:Mesh[]=[];
   private projectileMaterial:StandardMaterial|null=null;
   private hud:CombatGroupWorldHud|null=null;
@@ -183,9 +186,8 @@ export class LiveGroupCombatArena{
   }
 
   /** Show a different immutable committed pose without executing combat AI.
-   * The optional timestamp is exclusively the local V-lab render clock:
-   * interpolate committed 10Hz snapshots at the actual screen refresh rate.
-   * LIVE and archived fight consumers retain their existing presentation.
+   * The optional timestamp belongs to the Lab or a saved party boss tape.
+   * LIVE has its own committed presentation buffer.
    */
   show(view:CombatArenaView,localTime?:number):void {
     const fight=view.combat;
@@ -307,6 +309,18 @@ export class LiveGroupCombatArena{
     // Apply physical-looking, motor-owned hero holds and flight only AFTER
     // animating the Troll rig, so its actual finger socket is up to date.
     this.paintObservedGrapples(view,frame);
+    // Resolve these after the grip socket and airborne pose. A contact never
+    // marks an actor that has not loaded or a position beyond the platform.
+    this.lightStage?.(frame.t);
+    for(const [id,shadow] of this.contacts){
+      const actor=this.actors.get(id)!;
+      const root=actor.hero?.root??actor.troll?.root??actor.ghoul?.root;
+      if(!root||!frame.actors.some(a=>a.id===id)||(!root.isEnabled()&&!actor.hq)){shadow.setEnabled(false);continue;}
+      const {x,y,z}=root.position;
+      shadow.setEnabled(y<2.4&&(!this.scene.metadata.trollStage||Math.hypot(x,z)<CAVE_LAVA_RADIUS));
+      shadow.position.x=x;shadow.position.z=z;
+      shadow.visibility=.86/(1+Math.max(0,y-.12)*1.8);
+    }
     const particles=frame.projectiles;
     while(this.projectiles.length<particles.length){
       const dot=MeshBuilder.CreateSphere(
@@ -516,14 +530,20 @@ export class LiveGroupCombatArena{
     const camera=this.camera;
     if(!camera||!this.scene)return;
     const bounds=this.scene.metadata as {
-      cx:number;cz:number;width:number;depth:number;
+      cx:number;cz:number;width:number;depth:number;trollStage:boolean;
     };
     this.focusedId=null;
     this.partyRoster?.markFocus(null);
-    camera.position.set(bounds.cx+Math.min(9,bounds.width*.35),
-      Math.max(7,bounds.width*.64),
-      bounds.cz-Math.max(14,bounds.depth*1.25));
-    camera.setTarget(new Vector3(bounds.cx,1.5,bounds.cz));
+    // The cavern's rock ring begins near radius 19. A camera distance
+    // based on the padded party bounds can land behind solid rock.
+    if(bounds.trollStage){
+      camera.position.set(10,9,-11.5);
+      camera.setTarget(new Vector3(bounds.cx,2.4,bounds.cz));
+    }else{
+      camera.position.set(bounds.cx+Math.min(7,bounds.width*.33),
+        Math.max(6,bounds.width*.43),bounds.cz-Math.max(10,bounds.depth*.77));
+      camera.setTarget(new Vector3(bounds.cx,1.35,bounds.cz));
+    }
   }
 
   dispose():void{
@@ -548,6 +568,7 @@ export class LiveGroupCombatArena{
     this.liveBuffered=false;this.presentationTime=0;
     this.intro=null;this.introElapsed=0;
     this.actors.clear();
+    this.contacts.clear();this.lightStage=null;
     this.projectiles=[];
     this.projectileMaterial=null;
     this.scene?.dispose();
@@ -564,47 +585,38 @@ export class LiveGroupCombatArena{
     // Fight classification is NOT chosen by the cosmetic stage theme.
     // A Ghoul placed in a lava stage is still a normal encounter.
     this.bossStage=hasTroll;
-    // The existing Level-6 Cave Troll spectator stage is the baseline:
-    // monster variants change art and assets; multi-hero parties merely add actors.
+    // One opt-in stage for the Lab and both kinds of footage.
     const {scene,camera}=createCombatSpectatorStage(this.engine,
       trollStage?"cave-troll":"crypt",bounds);
     this.scene=scene;
     this.fightId=fight.id;
-    scene.metadata=bounds;
+    scene.metadata={...bounds,trollStage};
     this.camera=camera;
-    if(trollStage){
-      const stone=new StandardMaterial("group-troll-floor-mat",scene);
-      paintCaveTrollFloor(scene,stone);
-      const floor=MeshBuilder.CreateCylinder("live-fight-arena-floor",
-        {diameter:34.8,height:.65,tessellation:96},scene);
-      floor.position.set(bounds.cx,-.35,bounds.cz);
-      floor.material=stone;floor.isPickable=false;floor.checkCollisions=false;
-      const lava=new StandardMaterial("group-troll-lava-mat",scene);
-      lava.diffuseColor=Color3.FromHexString("#481b13");
-      lava.emissiveColor=Color3.FromHexString("#aa3318").scale(.34);
-      const molten=MeshBuilder.CreateCylinder("group-troll-lethal-lava",
-        {diameter:47,height:.22,tessellation:96},scene);
-      molten.position.set(bounds.cx,-.95,bounds.cz);
-      molten.material=lava;molten.isPickable=false;molten.checkCollisions=false;
-      buildCaveTrollArenaArt(scene);
-    }else buildCryptCombatArenaArt(scene,bounds);
+    this.lightStage=trollStage?buildCaveTrollArenaArt(scene):buildCryptCombatArenaArt(scene,bounds);
     this.resetCamera();
-    this.hud=new CombatGroupWorldHud(
-      this.engine,this.canvas,this.panel,fight.actors,fight.frame.t);
-    const names=this.store?heroDisplayNames(this.store.state.adventurers):
+    const names=this.store?new Map(heroDisplayNames(this.store.state.adventurers)):
       new Map<string,string>();
-    this.partyRoster=new CombatPartyRoster(this.panel,fight.actors,
-      id=>names.get(id)??id.replace(/^adventurer-/,"Hero "),
+    for(const [index,hero] of view.heroes.entries()){
+      if(!names.has(hero.id))names.set(hero.id,hero.name||"Hero "+(index+1));
+    }
+    const displayName=(id:string)=>names.get(id)??"Adventurer";
+    this.hud=new CombatGroupWorldHud(
+      this.engine,this.canvas,this.panel,fight.actors,fight.frame.t,displayName);
+    this.partyRoster=new CombatPartyRoster(this.panel,fight.actors,displayName,
       id=>mode==="live"
         ?this.store?.state.adventurers.find(h=>h.id===id)??null:null,
       id=>this.focusHero(id),mode==="recorded",!this.store);
-    this.introHud=new GroupCombatIntroHud(this.panel,fight.actors);
+    // DungeonViewer owns the skip button and recorded intro. Mount the
+    // standalone title only for the Lab, never a second copy over a tape.
+    if(!this.store)this.introHud=new GroupCombatIntroHud(this.panel,fight.actors);
     this.focusIds=fight.actors.map(actor=>actor.id);
     const heroById=new Map(view.heroes.map(hero=>[hero.id,hero]));
     this.projectileMaterial=new StandardMaterial("live-fight-projectile",scene);
     this.projectileMaterial.diffuseColor=Color3.FromHexString("#efb861");
     this.projectileMaterial.emissiveColor=Color3.FromHexString("#b77b2c");
     for(const spec of fight.actors){
+      const span=spec.specialAbility==="grapple-throw"?6.35:spec.team==="heroes"?1.92:2.41;
+      this.contacts.set(spec.id,contact(scene,0,trollStage?-.008:-.028,0,span,span*.78));
       if(spec.team==="heroes"){
         const known=heroById.get(spec.id);
         const hero=createHeroVisual(scene,{

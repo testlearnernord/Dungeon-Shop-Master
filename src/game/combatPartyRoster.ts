@@ -137,12 +137,12 @@ export class CombatPartyRoster {
         slot.phaseGlyph.title=phaseCaption(phase);
         slot.phaseGlyph.setAttribute("aria-label",phaseCaption(phase));
       }
-      slot.phase.textContent=phaseCaption(phase);
+      if(slot.phase.textContent!==phaseCaption(phase))slot.phase.textContent=phaseCaption(phase);
       const ratio=slot.maxHealth>0?actor.hp/slot.maxHealth:0;
       slot.root.dataset.condition=actor.hp<=0?"fallen":
         ratio<=0.3?"critical":ratio<=0.6?"wounded":"healthy";
-      slot.status.textContent=(this.historical?"RECORDED":"LIVE")+
-        " · "+Math.round(actor.hp)+" HP";
+      const hp=Math.max(0,Math.round(actor.hp))+" HP";
+      if(slot.status.textContent!==hp)slot.status.textContent=hp;
       if(slot.stamina)slot.stamina.textContent=String(Math.round(actor.stamina));
       // The actual HP bar remains world anchored, not repeated here.
     }

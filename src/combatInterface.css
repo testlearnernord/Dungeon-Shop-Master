@@ -1,0 +1,361 @@
+/* A clear stage. The header, party and transport shade only the edges.
+   The map's own Observation / Intervention HUD keeps its original slots. */
+#arena-hud,#dungeon-hud:not(.live-dungeon-unified){
+ --battle-gap:clamp(12px,1.35vw,32px);
+ --battle-sun:#ffe4ae;
+ font:var(--shop-face);color:var(--ld-text);text-shadow:var(--ld-shade);
+ font-variant-numeric:tabular-nums
+}
+body.arena-active #world-event-feed{display:none}
+#arena-hud::before,#dungeon-hud:not(.live-dungeon-unified)::before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse 32em 26em at 0 0,#0e0a09b3,transparent),
+ linear-gradient(#090707cf,transparent 6em),linear-gradient(0deg,#09070791,transparent 7em)
+}
+#dungeon-hud.live-dungeon-unified .battle-title,
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-toolbar :is(#dungeon-floor-controls,#dungeon-whole-floor,#dungeon-seed,#dungeon-mode-description),
+#dungeon-hud:has(#dungeon-archive-controls:not([hidden])) #dungeon-open-archive,
+#dungeon-hud[data-live-combat-mode="arena"] :is(.dungeon-minimap-panel,#dungeon-archive-controls,#dungeon-open-archive,#dungeon-hero-strip,.dungeon-replay-picker,#dungeon-map-status),
+#dungeon-hud[data-live-combat-mode="arena"]:has(#dungeon-playback-controls[hidden]) .dungeon-bottom,
+#dungeon-hud[data-fight-intro="true"] .dungeon-bottom,
+#arena-hud[data-model-viewer="true"] :is(.battle-deck,#lab-setup),
+:is(#arena-hud,#dungeon-hud) :is(.battle-title,.battle-transport,.battle-top button,#dungeon-archive-controls button,.dungeon-actions button,.dungeon-fight-cinematic,.group-combat-cinematic)[hidden]{display:none!important}
+
+#arena-hud .battle-top,#dungeon-hud:not(.live-dungeon-unified) .dungeon-toolbar{
+ position:absolute;inset:.8em var(--battle-gap) auto;z-index:45;
+ display:flex;flex-flow:row wrap;align-items:flex-start;justify-content:space-between;
+ gap:.4em;max-height:none;overflow:visible;pointer-events:none;
+ background:none;border:0;box-shadow:none;padding:0;backdrop-filter:none
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-toolbar>div:first-child{
+ display:flex;align-items:center;gap:1em;flex-wrap:wrap;flex:0 1 auto
+}
+#arena-hud .battle-title,#dungeon-hud .battle-title{
+ display:grid;grid-template-columns:3em auto;column-gap:.8em;align-items:center;line-height:1.16
+}
+.battle-title>.ui-icon{
+ grid-row:1/3;color:var(--ld-gold);width:2.25em;height:2.25em;
+ border-right:var(--shop-seam);padding-right:.75em;box-sizing:content-box;filter:drop-shadow(0 1px 2px #000)
+}
+#dungeon-hud .battle-title strong,#arena-hud .battle-title strong{
+ font:600 1.48em/1.1 var(--ld-face);letter-spacing:.015em;color:var(--ld-text)
+}
+.battle-title small{
+ display:flex;align-items:center;gap:.7em;font-size:.81em;letter-spacing:.15em;
+ color:var(--battle-sun);text-transform:uppercase;padding-top:.28em;white-space:pre
+}
+.battle-title small::before{content:"";width:.55em;height:.55em;background:currentColor;transform:rotate(45deg)}
+.battle-title[data-source=live] small::before{background:#96d6a0;box-shadow:0 0 6px #9ede9580;border-radius:100%}
+.battle-title small::after{content:"";height:1px;background:linear-gradient(to right,var(--ld-line),transparent);flex:1}
+#arena-hud .battle-actions,#dungeon-hud:not(.live-dungeon-unified) .dungeon-actions{
+ display:flex;align-items:center;gap:.35em;pointer-events:none;margin-left:auto;justify-content:flex-end
+}
+
+/* Actions are the glyph and caption. A fine point appears on deliberate
+   focus, with pressed state distinct even on a still frame. */
+#arena-hud :is(.battle-top,.battle-deck,.arena-lab-panel) button,
+#dungeon-hud:not(.live-dungeon-unified) :is(.dungeon-actions,.battle-transport,#dungeon-archive-controls,.dungeon-fight-cinematic) button,
+#dungeon-hud:not(.live-dungeon-unified) #dungeon-open-archive,#archive-dialog button{
+ position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.47em;
+ min-height:38px;min-width:38px;margin:0;padding:.4em .65em;cursor:pointer;pointer-events:auto;
+ background:none;border:0;box-shadow:none;border-radius:0;text-shadow:var(--ld-shade);
+ font:600 1.04em/1.12 var(--ld-face);color:var(--ld-text);white-space:nowrap;isolation:isolate
+}
+#arena-hud :is(.battle-top,.battle-deck,.arena-lab-panel) button .ui-icon,
+#dungeon-hud:not(.live-dungeon-unified) button[data-action-art] .ui-icon,
+#dungeon-hud:not(.live-dungeon-unified) .live-audio-button .ui-icon,#archive-dialog button .ui-icon{
+ width:1.34em;height:1.34em;color:var(--ld-gold);filter:drop-shadow(0 1px 2px #000)
+}
+#arena-hud :is(.battle-top,.battle-deck,.arena-lab-panel) button::after,
+#dungeon-hud:not(.live-dungeon-unified) :is(.dungeon-actions,.battle-transport,.dungeon-fight-cinematic,#dungeon-archive-controls) button::after,
+#archive-dialog button::after{
+ content:"";position:absolute;bottom:0;left:2%;width:96%;height:1px;background:var(--shop-rule);
+ transform:scaleX(0);transition:transform .16s ease-out
+}
+:is(#arena-hud,#archive-dialog) :is(.battle-actions,.battle-deck,.arena-lab-panel,.archive-entry-actions) button:is(:hover,:focus-visible,[aria-expanded=true],[aria-pressed=true])::after,
+#dungeon-hud:not(.live-dungeon-unified) :is(.dungeon-actions,.battle-transport,.dungeon-fight-cinematic,#dungeon-archive-controls) button:is(:hover,:focus-visible,[aria-expanded=true])::after{transform:scaleX(1)}
+:is(#arena-hud,#archive-dialog) :is(.battle-actions,.battle-deck,.arena-lab-panel,.archive-entry-actions) button:is(:hover,:focus-visible,[aria-expanded=true],[aria-pressed=true]),
+#dungeon-hud:not(.live-dungeon-unified) :is(.dungeon-actions,.battle-transport,#dungeon-archive-controls) button:is(:hover,:focus-visible,[aria-expanded=true]){
+ color:white;background:var(--shop-halo)
+}
+:is(.battle-actions,.battle-transport,.arena-lab-actions,.archive-entry-actions) button:active{translate:0 1px}
+#arena-hud .battle-top :is(#close-arena,#arena-model-toggle),#dungeon-hud:not(.live-dungeon-unified) #close-dungeon{border-left:var(--shop-seam);padding-left:1em}
+
+/* The hero card owns the face, role and projected stats. Only one HP
+   bar exists, above the actor. Extra kit appears on hover or focus. */
+.hero-combat-roster{
+ position:absolute;z-index:24;top:5.2em;left:0;width:clamp(282px,19.5vw,348px);
+ max-height:calc(100dvh - 13rem);overflow:auto;overscroll-behavior:contain;
+ scrollbar-width:thin;scrollbar-color:var(--ld-line) transparent;pointer-events:auto;
+ padding:.35em 1.5em 1em var(--battle-gap);
+ background:linear-gradient(90deg,#0b080884,transparent);mask-image:linear-gradient(transparent,#000 .4em calc(100% - .8em),transparent)
+}
+.hero-combat-roster-heading{display:none}
+.hero-combat-roster .hero-card--combat{
+ display:grid;grid-template-columns:3.3em 1fr auto;grid-template-rows:auto auto;
+ gap:.12em .65em;align-items:center;padding:.5em 2.45em .5em .18em;
+ cursor:pointer;border:0;background:none;border-radius:0;box-shadow:none;
+ font:var(--shop-face);text-shadow:var(--ld-shade);color:var(--ld-text)
+}
+.hero-combat-roster .hero-card--combat:is(:hover,:focus-visible,[data-focused=true]){
+ background:linear-gradient(90deg,#edb95e29,transparent)
+}
+.hero-combat-roster .hero-card--combat[data-focused=true]::before{
+ content:"";position:absolute;left:-.53em;top:calc(50% - .23em);width:.46em;height:.46em;
+ transform:rotate(45deg);background:var(--ld-gold);box-shadow:0 0 5px #1a100d
+}
+.hero-combat-roster :is(.hero-card-identity,.hero-card-person){display:contents}
+.hero-combat-roster .hero-card-portrait.roster-portrait{
+ grid-area:1/1/3/2;width:3.2em;height:3.2em;box-sizing:border-box;font:inherit;
+ border-radius:50%;border:1px solid var(--ld-gold);box-shadow:0 0 0 2px #160e0a99,0 3px 7px #0007
+}
+.hero-combat-roster .hero-card-name{
+ grid-area:1/2/2/4;text-wrap:balance;font:600 1.09em/1.15 var(--ld-face);letter-spacing:0;
+ color:var(--ld-text);align-self:end
+}
+.hero-combat-roster .hero-card-status{
+ grid-area:2/3;align-self:start;color:var(--ld-muted);font:inherit;
+ font-size:.92em;white-space:nowrap;letter-spacing:0
+}
+.hero-combat-roster [data-condition=critical] .hero-card-status{color:#ff9980}
+.hero-combat-roster .hero-card-combat-phase{
+ grid-area:2/2;align-self:start;letter-spacing:0;color:var(--ld-muted);font:italic .92em/1.4 var(--ld-face)
+}
+.hero-combat-roster .hero-card-phase-value{font-weight:400;text-transform:lowercase}
+.hero-combat-roster .hero-card-phase-value::first-letter{text-transform:uppercase}
+.hero-combat-roster .hero-card-role{position:absolute;left:2.5em;top:2.58em;background:#110d0b;border-radius:50%;padding:2px}
+.hero-combat-roster :is(.hero-card-role-text,.hero-card-combat-info,.hero-card-equipment,.hero-trait-strip){display:none}
+.hero-combat-roster-item:is(:hover,:focus-within) :is(.hero-card-combat-info,.hero-card-equipment,.hero-trait-strip){
+ display:flex;gap:.5em;grid-column:1/-1;flex-wrap:wrap;justify-content:flex-start
+}
+.hero-combat-roster .hero-card-combat-info .hero-card-metric,
+.hero-combat-roster .hero-card-slot{font:inherit;background:none;border:none;padding:.15em;min-width:0}
+.hero-combat-roster .hero-card-item-art{width:1.55em;height:1.55em}
+.hero-combat-roster .hero-card-inspect{
+ top:.85em;right:0;color:var(--ld-gold);background:none;border:none;
+ filter:drop-shadow(0 1px 2px #000);cursor:pointer
+}
+.hero-combat-roster .hero-card-inspect:hover{color:white;background:var(--shop-halo)}
+.arena-actor-plate{
+ position:absolute;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;
+ width:clamp(142px,11vw,204px);
+ --vital:#8bd398;font:600 clamp(12px,.95vw,16px)/1.2 var(--ld-face);
+ color:var(--ld-text);text-shadow:0 1px 2px black,0 0 3px black,0 2px 6px #000;
+ filter:drop-shadow(0 1px 2px #000)
+}
+.arena-actor-label{display:block;overflow:hidden;text-overflow:ellipsis}
+.arena-actor-plate[data-boss]{width:clamp(164px,13vw,236px)}
+.arena-actor-plate[data-actor=boss]{--vital:#e78368}
+.arena-health-track{
+ display:block;width:clamp(78px,7vw,138px);height:4px;margin:.23em auto 0;
+ background:#211915;overflow:hidden;border:1px solid #080707;outline:1px solid #dfb6745e;
+ transform:skewX(-19deg)
+}
+.arena-actor-plate[data-boss] .arena-health-track{width:clamp(124px,12vw,225px);height:6px}
+.arena-health-fill{display:block;height:100%;background:var(--vital);box-shadow:inset 0 1px #fff5,inset 0 -1px #0004}
+.arena-damage-number{font-family:var(--ld-face)}
+
+/* Playback belongs to a tape or a disposable training session. */
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-bottom,.battle-deck{
+ position:absolute;inset:auto 0 .75em;transform:none;margin:auto;width:max-content;
+ max-height:none;max-width:calc(100vw - 20px);padding:0;pointer-events:none;
+ text-align:center;border:0;background:none;backdrop-filter:none;box-shadow:none;
+ overflow:visible;z-index:25
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-bottom:has(.battle-transport:not([hidden]))>:not(.battle-transport),
+#dungeon-hud[data-live-combat-mode=arena] #dungeon-playback-status{display:none}
+.battle-transport{
+ position:relative;display:flex;align-items:center;justify-content:center;
+ pointer-events:auto;gap:.8em;min-height:56px;padding:.2em 3.2em;box-sizing:border-box;
+ background:linear-gradient(90deg,transparent,#120e0dc7 12% 88%,transparent);flex-wrap:wrap
+}
+.battle-transport::before,.battle-transport::after{
+ content:"";width:3.2em;height:1px;position:absolute;left:0;top:50%;
+ background:linear-gradient(to right,transparent,var(--ld-gold))
+}
+.battle-transport::after{left:auto;right:0;transform:rotate(180deg)}
+#dungeon-hud #dungeon-play,#arena-hud #lab-pause{order:-2;margin-inline:.75em}
+#dungeon-hud #dungeon-play::before,#arena-hud #lab-pause::before{
+ content:"";position:absolute;z-index:-1;width:1.88em;height:1.88em;rotate:45deg;
+ background:linear-gradient(135deg,#60482e,#231911 54%);border:1px solid var(--ld-gold);
+ box-shadow:inset 0 0 0 2px #221715,0 1px 5px #000b
+}
+#dungeon-hud #dungeon-play:is(:hover,:focus-visible)::before,#arena-hud #lab-pause:is(:hover,:focus-visible)::before{
+ border-color:#fff5cb;box-shadow:0 0 10px #dfb36077,inset 0 0 0 2px #221715
+}
+.battle-transport :is(output,select){font:inherit;font-variant-numeric:tabular-nums;white-space:nowrap}
+#dungeon-hud #dungeon-clock{order:2}
+#dungeon-hud #dungeon-speed,#arena-hud #lab-speed{
+ order:3;min-height:36px;border:none;border-left:var(--shop-seam);border-radius:0;
+ background:none;color:var(--ld-gold);cursor:pointer;padding-left:.9em;
+ font:600 1.07em var(--ld-face);text-shadow:var(--ld-shade)
+}
+:is(#arena-hud,#dungeon-hud,#archive-dialog) select option{background:var(--ld-bg);color:var(--ld-text)}
+#dungeon-timeline{
+ --rail:linear-gradient(to right,var(--ld-gold) var(--elapsed,0%),#8e7757 var(--elapsed,0%));
+ appearance:none;cursor:pointer;width:clamp(128px,31vw,620px);height:34px;
+ background:var(--rail) center / 100% 2px no-repeat,
+ repeating-linear-gradient(to right,#cfaf728c 0 1px,transparent 1px 10%) center / 100% 7px no-repeat
+}
+#dungeon-timeline::-webkit-slider-thumb{
+ appearance:none;width:13px;height:13px;transform:rotate(45deg);background:#fff0c1;border:1px solid var(--ld-gold);
+ box-shadow:inset 0 0 0 3px #643f1c,0 0 7px #c38947
+}
+#dungeon-timeline::-moz-range-thumb{
+ width:12px;height:12px;transform:rotate(45deg);background:#fff0c1;border:1px solid var(--ld-gold);
+ border-radius:0;box-shadow:inset 0 0 0 3px #643f1c
+}
+#dungeon-hud #dungeon-playback-status{
+ position:absolute;bottom:100%;margin:0;color:var(--ld-muted);font:italic 1em var(--ld-face)
+}
+#dungeon-hud:not(.live-dungeon-unified) #dungeon-archive-controls{pointer-events:auto}
+#dungeon-hud:not(.live-dungeon-unified) #dungeon-archive-controls label{font-size:0;margin:0}
+#dungeon-hud #dungeon-replay-select{
+ max-width:min(280px,35vw);font:var(--shop-face);border:0;border-bottom:var(--shop-seam);
+ border-radius:0;color:var(--ld-text);background:var(--ld-wash)
+}
+/* The same measured rail holds companions and encounter status in document flow.
+   A recording opens with no modal covering its map. */
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-left-rail{
+ pointer-events:auto;left:0;padding-left:var(--battle-gap);gap:.45em
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-left-rail:has(> :not([hidden])){
+ background:linear-gradient(90deg,#0b0808ab,transparent)
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-left-rail > :is(.dungeon-temporary-party,.dungeon-live-combat-summary),
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-minimap-panel{
+ border:0;border-radius:0;box-shadow:none;background:none;backdrop-filter:none;
+ font:var(--shop-face);color:var(--ld-text);text-shadow:var(--ld-shade);padding:.5em 0
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-left-rail > .dungeon-live-combat-summary{
+ position:static;inset:auto;width:auto;flex:none
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-left-rail strong{
+ display:block;color:var(--ld-gold);font:600 1.15em var(--ld-face)
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-left-rail strong::after{
+ content:"";display:block;height:1px;background:var(--shop-rule);margin-top:.45em
+}
+#dungeon-hud:not(.live-dungeon-unified) #dungeon-live-combat-actors{
+ white-space:pre-wrap;line-height:1.75;color:var(--ld-text)
+}
+#dungeon-hud #dungeon-temporary-party-members{font:inherit;margin:0;padding:0;gap:0}
+#dungeon-hud #dungeon-temporary-party-members li{
+ padding:.2em 0;border:none;background:none;color:var(--ld-text)
+}
+#dungeon-hud #dungeon-temporary-party-members button{
+ background:none;border:0;color:inherit;padding:.25em;display:flex;align-items:center;
+ gap:.75em;width:100%;font:inherit;text-shadow:inherit;pointer-events:auto;cursor:pointer
+}
+#dungeon-hud #dungeon-temporary-party-members li[aria-current] button,
+#dungeon-hud #dungeon-temporary-party-members button:hover{
+ color:var(--ld-gold);background:linear-gradient(90deg,#ebba6f27,transparent)
+}
+#dungeon-temporary-party-members .hero-card-portrait.roster-portrait{
+ width:2.7em;height:2.7em;flex:none;border:1px solid var(--ld-gold);border-radius:50%
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-minimap-panel{
+ background:radial-gradient(closest-side,#0b0808bd,transparent);text-align:center
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-hero-detail{
+ background:var(--shop-paper);border:0;border-block:var(--shop-seam);border-radius:0;
+ box-shadow:var(--ld-shadow);font:var(--shop-face);text-shadow:var(--ld-shade)
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-hero-detail-header{background:none}
+#dungeon-hud:not(.live-dungeon-unified) #dungeon-hero-detail .hero-card{
+ background:none!important;box-shadow:none;border:0;font:inherit;padding:.55em
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-profile-source{display:none}
+
+/* One intro copy per scene. World vitals remain hidden until the camera lands. */
+.group-combat-cinematic,.dungeon-fight-cinematic{
+ position:absolute;inset:0;z-index:5;pointer-events:none;
+ display:flex;align-items:flex-end;justify-content:center;padding-bottom:clamp(85px,15vh,190px);
+ background:linear-gradient(#0505063b,transparent 36%,#05050642 62%,#020204be)
+}
+.arena-cinematic-copy{
+ text-align:center;max-width:min(680px,90vw);text-shadow:var(--ld-shade);
+ color:var(--ld-text);font:var(--shop-face)
+}
+.arena-cinematic-copy small,.arena-cinematic-copy>span{
+ display:block;color:var(--ld-gold);letter-spacing:.19em;font-size:.81em
+}
+.arena-cinematic-copy strong{
+ display:block;margin:.2em auto;letter-spacing:.05em;text-wrap:balance;
+ font:500 clamp(22px,2.4vw,47px)/1.15 var(--ld-face)
+}
+.arena-cinematic-copy p{font-style:italic;margin:.6em 0}
+.arena-cinematic-track{height:2px;margin:1em auto .4em;width:min(78vw,360px);background:#edd7a635}
+.arena-cinematic-track div{height:100%;background:var(--ld-gold)}
+
+/* Config, mix and model inspection are opt-in tools. */
+#arena-hud :is(.arena-lab-panel,#arena-sfx-debug,.arena-model-panel){
+ z-index:50;pointer-events:auto;overflow:auto;overscroll-behavior:contain;
+ box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--ld-line) transparent;
+ max-height:calc(100dvh - 12em);padding:1em 1.4em;background:var(--shop-paper);
+ border:0;border-block:1px solid var(--ld-line);border-radius:0;
+ box-shadow:var(--ld-shadow);color:var(--ld-text);font:var(--shop-face)
+}
+#arena-hud :is(.arena-lab-panel,#arena-sfx-debug){
+ position:absolute;inset:4.7em var(--battle-gap) auto auto;width:min(450px,calc(100vw - 24px))
+}
+#lab-status{margin:0;letter-spacing:.055em;font-size:.95em;color:var(--ld-muted)}
+#arena-hud #lab-cinematics-toggle[aria-pressed=false]{color:var(--ld-muted);opacity:.76;text-decoration:line-through}
+#arena-hud .arena-lab-panel header,.arena-lab-actions{display:flex;align-items:center;justify-content:space-between}
+#arena-hud .arena-lab-panel header strong{font-size:1.36em;color:var(--ld-gold)}
+.arena-lab-panel small{color:var(--ld-muted);font-size:.92em}
+.arena-lab-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8em 1.4em;margin:1em auto}
+.arena-lab-grid label{display:grid;min-width:0;color:var(--ld-gold);font-size:.93em}
+#arena-hud :is(.arena-lab-grid,.arena-model-panel) :is(select,input),#archive-dialog .archive-filters :is(select,input){
+ color:var(--ld-text);font:var(--shop-face);background:transparent;
+ border:0;border-radius:0;border-bottom:var(--shop-seam);padding:.34em .15em;
+ min-width:0;width:100%;box-sizing:border-box;min-height:34px;color-scheme:dark
+}
+#arena-hud .arena-lab-grid :disabled{opacity:.6;cursor:not-allowed}
+.arena-lab-actions{
+ position:sticky;bottom:-1.05em;padding:.6em 0;background:var(--ld-bg);
+ border-top:var(--shop-seam)
+}
+#arena-hud #lab-start,#archive-dialog .archive-entry-actions button:first-child{
+ background:linear-gradient(105deg,#95714352,#c3a05d19);color:#ffe3a8;
+ border-block:1px solid var(--ld-line);clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%);
+ padding-inline:1.35em
+}
+#arena-hud #lab-start:is(:hover,:focus-visible),#archive-dialog .archive-entry-actions button:first-child:is(:hover,:focus-visible){
+ box-shadow:inset 0 0 0 2px var(--ld-gold);color:white;background:#7d582e
+}
+:is(#arena-hud,#dungeon-hud,#archive-dialog) :is(button,input,select):focus-visible{outline:2px solid var(--ld-gold);outline-offset:2px}
+@media(max-width:980px){
+ #dungeon-hud:not(.live-dungeon-unified) :is(#dungeon-archive-controls,.dungeon-actions) .battle-label,
+ #arena-hud .battle-actions .battle-label{display:none}
+ #dungeon-hud:not(.live-dungeon-unified) #dungeon-archive-controls{order:2}
+ #arena-hud .battle-actions,#dungeon-hud:not(.live-dungeon-unified) .dungeon-actions{gap:0}
+ .battle-transport{padding:0 1em;gap:.35em}
+ .battle-transport::before,.battle-transport::after{display:none}
+}
+@media(max-width:650px),(max-height:510px){
+ #arena-hud .battle-top,#dungeon-hud:not(.live-dungeon-unified) .dungeon-toolbar{inset:.3em .6em auto;font-size:12px}
+ #arena-hud .battle-title strong,#dungeon-hud .battle-title strong{font-size:1.18em}
+ .battle-title>.ui-icon{width:1.8em;height:1.8em}
+ #arena-hud .battle-actions button,#dungeon-hud:not(.live-dungeon-unified) .dungeon-actions button{padding:.25em;min-width:32px}
+ .hero-combat-roster{top:4em;max-height:calc(100dvh - 9em);width:170px;padding-right:.3em}
+ .hero-combat-roster .hero-card--combat{font-size:12px;padding-right:2.4em;grid-template-columns:2.65em auto;gap:.12em .45em}
+ .hero-combat-roster .hero-card-status{grid-area:3/2}
+ .hero-combat-roster .hero-card-portrait.roster-portrait{width:2.6em;height:2.6em}
+ .hero-combat-roster .hero-card-role{display:none}
+ .battle-transport{font-size:13px;max-width:97vw;gap:.15em;padding:0}
+ .battle-transport .battle-label{display:none}
+ #dungeon-timeline{width:27vw;min-width:80px}
+ #arena-hud .arena-lab-panel{max-height:calc(100dvh - 10em);top:3.8em}
+ .arena-actor-plate{font-size:11px}
+}
+@media(max-width:425px){
+ .hero-combat-roster{top:6.4em}
+ #arena-hud :is(.arena-lab-panel,#arena-sfx-debug){top:6.5em}
+ #arena-hud .battle-title strong,#dungeon-hud .battle-title strong{font-size:1.12em}
+ .battle-title>.ui-icon{display:none}
+ #arena-hud .battle-title,#dungeon-hud .battle-title{grid-template-columns:auto}
+}
+@media(prefers-reduced-motion:reduce){
+ :is(#arena-hud,#dungeon-hud,#archive-dialog) button::after{transition:none!important}
+}

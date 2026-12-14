@@ -9,6 +9,8 @@
   </head>
   <body class="main-menu-active">
     <section id="main-menu" aria-labelledby="main-menu-title">
+      <div class="menu-dial" aria-hidden="true"><div class="menu-hours"></div></div>
+      <button id="menu-audio" type="button" aria-controls="music-panel" aria-expanded="false">Audio</button>
       <div class="main-menu-inner">
         <p class="main-menu-kicker">THE CURSED REALM · V.005 ALPHA</p>
         <h1 id="main-menu-title">Dungeon <span>Shop Master</span></h1>
@@ -22,7 +24,7 @@
           <input id="menu-save-file" type="file" accept=".json,application/json" hidden />
         </nav>
         <p id="menu-status" role="status">Checking saved campaign…</p>
-        <p class="main-menu-caption">CLICK OR PRESS A KEY TO HEAR THE TITLE THEME</p>
+        <p class="main-menu-caption">Click or press a key to hear the theme</p>
       </div>
     </section>
     <main id="game">
@@ -136,46 +138,48 @@
         <div class="crosshair" aria-hidden="true"></div>
       </section>
       <section id="arena-hud" hidden aria-label="Developer Combat Lab">
-        <header class="arena-toolbar">
-          <div>
-            <strong>DEVELOPER COMBAT LAB</strong>
-            <p id="arena-preview">Disposable combat tests · no saved gameplay changes.</p>
+        <header class="battle-top">
+          <div class="battle-title">
+            <strong>Combat Lab</strong>
+            <small id="arena-preview" title="Disposable combat tests · No campaign changes">Training</small>
           </div>
-          <div class="arena-actions">
-            <button id="restart-arena" type="button">Restart battle</button>
+          <div class="battle-actions">
+            <button type="button" id="lab-setup" aria-controls="arena-lab-panel" aria-expanded="false">Setup</button>
             <button id="arena-sfx-debug-toggle" type="button" aria-controls="arena-sfx-debug" aria-expanded="false" hidden>SFX Lab</button>
-            <button id="arena-model-toggle" type="button">Inspect Tripo GLB</button>
-            <button id="close-arena" type="button">Return to shop (V / Esc)</button>
+            <button id="arena-model-toggle" type="button">Models</button>
+            <button id="close-arena" type="button">Shop</button>
+            <button id="lab-audio" type="button" aria-expanded="false" aria-controls="music-panel">Audio</button>
           </div>
         </header>
         <aside id="arena-lab-panel" class="arena-lab-panel" hidden aria-label="Developer combat test configuration">
-          <header><strong>COMBAT LAB · V</strong><small>Disposable tests · GameStore and world time never changed</small></header>
+          <header><strong>Battle setup</strong><button type="button" id="lab-dismiss">Close</button></header>
+          <small>Training runs leave your campaign untouched.</small>
           <div class="arena-lab-grid">
             <label>Mode
               <select id="lab-mode"><option value="production">Production rules</option><option value="custom">Custom experiment</option></select>
             </label>
-            <label>Copy LIVE fight (initial state)
+            <label>Copy LIVE fight
               <select id="lab-capture"><option value="">No captured fight</option></select>
             </label>
             <label>Monster
-              <select id="lab-enemy"><option value="cave-troll">Cave Troll · Tripo</option><option value="ghoul">Ghoul · Tripo</option></select>
+              <select id="lab-enemy"><option value="cave-troll">Cave Troll</option><option value="ghoul">Ghoul</option></select>
             </label>
-            <label>Number of monsters
+            <label>Monsters
               <select id="lab-enemy-count"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
             </label>
-            <label>Ghoul strength (floor)
+            <label>Ghoul floor
               <select id="lab-ghoul-floor"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select>
             </label>
             <label>Arena stage
               <select id="lab-arena"><option value="cave-troll">Cave &amp; lava scenery</option><option value="crypt">Ghoul crypt</option></select>
             </label>
-            <label>Number of heroes
+            <label>Heroes
               <select id="lab-hero-count"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
             </label>
-            <label>Edit party member
+            <label>Edit hero
               <select id="lab-hero-slot"><option value="0">1. Training hero</option></select>
             </label>
-            <label>Import actual roster hero (snapshot)
+            <label>Import hero
               <select id="lab-roster"><option value="">Custom hero</option></select>
             </label>
             <label>Role
@@ -211,25 +215,22 @@
             <label>Test seed
               <input id="lab-seed" type="number" min="0" max="4294967295" value="17"/>
             </label>
-            <label>Simulation speed
-              <select id="lab-speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
-            </label>
           </div>
           <div class="arena-lab-actions">
-            <button id="lab-start" type="button">Start configured fight</button>
-            <button id="lab-cinematics-toggle" type="button" aria-pressed="true"
-              title="Enable or disable camera flyovers. Switching off skips the current intro; switching on applies to the next fight.">
-              Cinematic camera: ON
-            </button>
-            <button id="lab-random" type="button">Randomize heroes + fight</button>
-            <button id="lab-pause" type="button">Pause</button>
-            <button id="lab-step" type="button" title="Advance one genuine 60Hz combat tick">Step 1/60s</button>
-            <button id="lab-model" type="button">Inspect model animations</button>
+            <button id="lab-random" type="button">Randomize</button>
+            <button id="lab-start" type="button">Start fight</button>
           </div>
-          <p id="lab-status" role="status">Configure your test battle.</p>
-          <small>Production mode uses the real generated site or boss composer. Copying a LIVE encounter restarts its exact initial options locally. Custom mode permits deliberately overridden final attributes and arena rules.
-          Test observations and randomization never affect live fights, inventories or saved campaign replays.</small>
         </aside>
+        <footer class="battle-deck">
+          <p id="lab-status" aria-live="off"></p>
+          <div class="battle-transport">
+            <button id="restart-arena" type="button">Restart</button>
+            <button id="lab-pause" type="button">Pause</button>
+            <button id="lab-step" type="button">Step</button>
+            <select id="lab-speed" aria-label="Simulation speed" title="Simulation speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+            <button id="lab-cinematics-toggle" type="button" aria-pressed="true">Cinematics</button>
+          </div>
+        </footer>
         <aside id="arena-sfx-debug" hidden aria-label="Training-only sound effects debugger">
           <header class="sfx-debug-heading">
             <strong>SFX LAB · TRAINING PREVIEW</strong>
@@ -266,7 +267,10 @@
       <section id="dungeon-hud" hidden aria-label="Live dungeon spectator and historical expedition footage">
         <header class="dungeon-toolbar">
           <div>
-            <strong>THE LIVING DUNGEON · OBSERVATION</strong>
+            <div class="battle-title" hidden>
+              <strong>The Living Dungeon</strong>
+              <small>Live</small>
+            </div>
             <p id="dungeon-mode-description">Loading observation mode...</p>
             <label class="dungeon-replay-picker" for="dungeon-floor-select" hidden>LIVE Dungeon Floor
               <select id="dungeon-floor-select" aria-label="Select LIVE dungeon floor">
@@ -298,6 +302,8 @@
                   <option value="preview">Layout preview (full development map)</option>
                 </select>
               </label>
+              <button type="button" id="dungeon-replay-profile" aria-expanded="false"
+                aria-controls="dungeon-hero-detail" hidden>Profile</button>
               <button type="button" id="dungeon-back-live">Return to LIVE Floors</button>
             </div>
             <div id="dungeon-hero-strip" aria-label="Adventurers physically present on this LIVE floor" role="group" hidden></div>
@@ -310,35 +316,33 @@
             <button id="close-dungeon" type="button">Return to shop (G / Esc)</button>
           </div>
         </header>
-        <div class="dungeon-left-rail" id="dungeon-left-rail" aria-label="LIVE floor status and party summaries">
+        <div class="dungeon-left-rail" id="dungeon-left-rail" aria-label="Floor status and party summaries">
         <aside id="dungeon-temporary-party" class="dungeon-temporary-party"
           hidden aria-label="Recorded Temporary Party members">
           <strong id="dungeon-temporary-party-heading">Temporary Party</strong>
           <ul id="dungeon-temporary-party-members"></ul>
-          <small>Recorded expedition companions · not today's roster</small>
+        </aside>
+        <aside id="dungeon-live-combat-summary" class="dungeon-live-combat-summary"
+          hidden aria-labelledby="dungeon-combat-heading">
+          <strong id="dungeon-combat-heading">Encounter</strong>
+          <p id="dungeon-live-combat-actors"></p>
         </aside>
         </div>
         <div id="dungeon-hover-tooltip" class="dungeon-hover-tooltip" role="tooltip" hidden></div>
         <div id="dungeon-fight-cinematic" class="dungeon-fight-cinematic" hidden
           aria-label="Optional fight introduction" aria-live="off">
-          <div class="dungeon-fight-cinematic-copy">
+          <div class="arena-cinematic-copy">
             <small>THE LIVING DUNGEON · COMBAT</small>
             <strong id="dungeon-fight-intro-caption">THE ENCOUNTER</strong>
-            <p>Encounter in progress</p>
-            <div class="dungeon-fight-intro-track" aria-hidden="true">
+
+            <div class="arena-cinematic-track" aria-hidden="true">
               <div id="dungeon-fight-intro-progress"></div>
             </div>
             <button type="button" id="dungeon-skip-intro">
-              Skip intro (Space / Enter)
+              Skip intro
             </button>
           </div>
         </div>
-        <aside id="dungeon-live-combat-summary" class="dungeon-live-combat-summary"
-          hidden aria-label="Read-only live battle status">
-          <strong id="dungeon-combat-heading">⚔ ENGAGEMENT · ABSTRACT MAP</strong>
-          <p id="dungeon-live-combat-actors"></p>
-          <small>LIVE combat · shared world time</small>
-        </aside>
         <aside id="dungeon-hero-detail" class="dungeon-hero-detail" hidden
           aria-label="Selected LIVE dungeon hero">
           <div class="dungeon-hero-detail-header">
@@ -361,10 +365,10 @@
           <small id="dungeon-minimap-note">Green: entrance · Rust: Ghouls · Gold: chests · Red: traps</small>
         </aside>
         <footer class="dungeon-bottom">
-          <div id="dungeon-playback-controls" class="dungeon-playback-controls" hidden>
+          <div id="dungeon-playback-controls" class="battle-transport" hidden>
             <button type="button" id="dungeon-play">Pause (Space)</button>
             <button type="button" id="dungeon-restart">Replay from start</button>
-            <label for="dungeon-speed">Speed</label>
+            <output id="dungeon-elapsed" for="dungeon-timeline">0:00</output>
             <select id="dungeon-speed" aria-label="Replay speed">
               <option value="0.5">0.5×</option>
               <option value="1" selected>1×</option>
@@ -373,7 +377,7 @@
             </select>
             <input id="dungeon-timeline" type="range" min="0" max="1000" step="1" value="0"
               aria-label="Replay timeline" />
-            <output id="dungeon-clock">0.0 / 0.0 s</output>
+            <output id="dungeon-clock" for="dungeon-timeline">0:00</output>
             <p id="dungeon-playback-status" aria-live="off">Recorded expedition</p>
           </div>
           <p id="dungeon-focus">Camera focus: entrance</p>
@@ -434,7 +438,7 @@
           <header class="archive-header">
             <div><small>GALVIK'S HISTORICAL RECORDS</small>
               <h2 id="archive-title">Expedition Archive</h2>
-              <p>Last two completed days, plus today's highlights. Save selected recordings to keep them. World time is not replay time.</p>
+              <p>Today and the last two days. Saved recordings stay here.</p>
             </div>
             <button id="archive-close" type="button">Close (H / Esc)</button>
           </header>

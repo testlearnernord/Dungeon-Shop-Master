@@ -1194,6 +1194,36 @@ export function inspectRenderedShopStock(shelfId="shelf-1"){
   });
 }
 
+/** Inspect the opted-in spectator scene, never the active campaign. */
+export function inspectArenaDressing(){
+  const scene=currentTestScene()!;
+  const floor=scene.getMeshByName("live-fight-arena-floor")!;
+  const mat=floor.material as StandardMaterial;
+  const lava=scene.getMeshByName("group-troll-lethal-lava");
+  const staged=scene.meshes.filter(m=>m===floor||m===lava||
+    m.name.startsWith("crypt-")||m.name.startsWith("foundry-")||
+    m.name.startsWith("arena-contact")||m.name.startsWith("troll-cavern-wall-"));
+  return {
+    textured:!!mat.diffuseTexture&&!!mat.bumpTexture,
+    rockTextures:scene.textures.filter(t=>t.name.startsWith("arena-rock-")).map(t=>t.name),
+    interactive:staged.filter(m=>m.isPickable||m.checkCollisions).map(m=>m.name),
+    radius:lava?floor.getBoundingInfo().boundingBox.extendSize.x:null,
+    floorX:floor.position.x,floorZ:floor.position.z,
+    magma:(lava?.material as StandardMaterial|undefined)?.diffuseTexture?.name==="arena-magma",
+    inlaid:!!scene.getMeshByName("arena-compass"),
+  };
+}
+
+/** A second angle for art review, after the untouched opening view. */
+export function frameArenaDetail(){
+  const scene=currentTestScene()!;
+  const camera=scene.activeCamera as UniversalCamera;
+  const {cx,cz,trollStage}=scene.metadata;
+  if(trollStage)camera.position.set(6.6,4.2,-9.6);
+  else camera.position.set(cx-3.1,3.8,cz-7.7);
+  camera.setTarget(new Vector3(cx,trollStage?2.45:1.75,cz));
+}
+
 /** PR #218: the LIVE map is an abstract signal, while a NEW distinct
  * Babylon scene is only allocated for an explicitly requested arena.
  * Read-only inspection. Never advances combat or mutates the campaign.

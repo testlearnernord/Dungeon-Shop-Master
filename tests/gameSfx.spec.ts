@@ -49,7 +49,7 @@ test("SFX Lab is preview-only, supports independent solo/mute and cue audition",
   await expect(page.locator("#arena-sfx-debug-toggle")).toBeHidden();
   const originalGold=await page.locator("#merchant-gold").textContent();
   await page.keyboard.press("v");
-  await expect(page.locator("#arena-preview")).toContainText("Disposable combat tests");
+  await expect(page.locator("#arena-preview")).toContainText("Training");
   await expect(page.locator("#arena-sfx-debug-toggle")).toBeVisible();
   await expect(page.locator("#arena-sfx-debug")).toBeHidden();
   await page.locator("#arena-sfx-debug-toggle").click();

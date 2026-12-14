@@ -1,3 +1,5 @@
+import {galvikSprite} from "./galvikPowerSprites.ts";
+import {uiIcon} from "./uiIcons.ts";
 import {createGameState} from "./game/gameState.ts";
 import {parseSave} from "./game/campaignSave.ts";
 import type {loadCampaign} from "./campaignHud.ts";
@@ -21,11 +23,38 @@ export function chooseCampaign(campaign:Campaign):Promise<Campaign>{
   load.textContent=campaign.continued?"Load Game · Day "+campaign.state.day:"Load Game";
   status.textContent=campaign.error?campaign.error+" Start a new game, import a valid save, or recover the backup.":
     campaign.continued?"Your shop awaits. Saved Day "+campaign.state.day+".":"No saved campaign. Begin a new story.";
+  const dial=menu.querySelector<HTMLElement>(".menu-dial")!;
+  dial.prepend(galvikSprite("eye"));
+  // Ornament, independent of campaign time. The real shop clock exists
+  // only after choosing a campaign.
+  const scale=dial.querySelector(".menu-hours")!;
+  for(const [index,numeral] of ["XII","I","II","III","IV","V","VI","VII","VIII","IX","X","XI"].entries()){
+    const mark=document.createElement("span");
+    mark.style.transform="rotate("+index*30+"deg)";
+    mark.textContent=numeral;scale.append(mark);
+  }
+  load.prepend(uiIcon("book"));start.prepend(uiIcon("spark"));
+  importButton.prepend(uiIcon("arrow-down"));recover.prepend(uiIcon("rotate"));
+  const audio=menu.querySelector<HTMLButtonElement>("#menu-audio")!;
+  audio.prepend(uiIcon("speaker"));
+  const showAudio=(show:boolean)=>{
+    document.body.classList.toggle("menu-audio-open",show);
+    audio.setAttribute("aria-expanded",String(show));
+  };
+  const dismiss=(event:KeyboardEvent)=>{
+    if(event.code==="Escape"&&audio.getAttribute("aria-expanded")==="true"){
+      event.preventDefault();showAudio(false);audio.focus();
+    }
+  };
+  audio.addEventListener("click",()=>showAudio(audio.getAttribute("aria-expanded")!=="true"));
+  window.addEventListener("keydown",dismiss);
   return new Promise(resolve=>{
     let selected=false;
     const finish=(choice:Campaign)=>{
       if(selected)return;
       selected=true;
+      window.removeEventListener("keydown",dismiss);
+      showAudio(false);
       for(const button of [load,start,importButton,recover])button.disabled=true;
       hideMainMenu();
       resolve(choice);

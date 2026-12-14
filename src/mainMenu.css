@@ -1,51 +1,118 @@
-/* The title screen owns startup; the hidden shop cannot receive input. */
-body.main-menu-active #game > :not(#music-panel) { display:none !important; }
-#main-menu[hidden] { display:none !important; }
-#main-menu {
-  position:fixed; inset:0; z-index:1000; display:grid; place-items:center;
-  overflow:auto; padding:24px 24px 145px;
-  background:radial-gradient(ellipse at 50% 24%, #5b3e22 0%, transparent 48%),
-    radial-gradient(ellipse at 50% 80%, #251d17 0%, #100e0d 70%);
-  color:#e7d4b0; text-align:center;
+/* A campaign starts only after the title choice. The dial is ornamental. */
+body.main-menu-active #game > :not(#music-panel),
+body.main-menu-active:not(.menu-audio-open) #game #music-panel,
+#main-menu[hidden],.main-menu-actions button[hidden],#music-variant-row[hidden]{display:none!important}
+#main-menu{
+ position:fixed;inset:0;isolation:isolate;z-index:1000;overflow:auto;
+ display:grid;place-items:center start;padding:50px 0 70px;
+ background:radial-gradient(ellipse at 73% 49%,#3e2d38 0%,#20181c 27%,transparent 55%),
+ radial-gradient(ellipse at 20% 27%,#2b1d16,transparent 58%),#0c090a;
+ color:var(--ld-text);font:var(--shop-face)
 }
-#main-menu::before {
-  content:""; position:fixed; inset:16px; border:1px solid #8e6e3d66;
-  box-shadow:inset 0 0 60px #0008; pointer-events:none;
+#main-menu::before{
+ content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background:linear-gradient(115deg,#100b099c,transparent 62%),radial-gradient(ellipse,transparent 48%,#070708ae)
 }
-.main-menu-inner { width:min(600px,100%); position:relative; }
-.main-menu-kicker { color:#b79c72; letter-spacing:.36em; font-size:11px; }
-#main-menu h1 {
-  font:700 clamp(38px,7vw,76px)/.98 Georgia,serif; color:#f3dfb2;
-  letter-spacing:.035em; text-transform:uppercase; margin:18px 0 12px;
-  text-shadow:0 3px 4px #000,0 0 50px #c58f4240;
+.main-menu-inner{
+ position:relative;width:min(42vw,650px);margin-left:7vw;text-align:center;
+ text-shadow:0 2px 6px #000b
 }
-#main-menu h1 span { display:block; font-size:.72em; }
-.main-menu-rule { width:68%; height:1px; border:0; margin:22px auto; background:linear-gradient(90deg,transparent,#a78046,transparent); }
-.main-menu-subtitle { color:#c6ae86; font:italic 16px Georgia,serif; }
-.main-menu-actions { display:grid; gap:9px; width:min(290px,100%); margin:28px auto 16px; }
-.main-menu-actions button {
-  min-height:46px; border:1px solid #8c7049; border-radius:3px;
-  background:linear-gradient(#3c2c20,#261b15); color:#f1dfbd;
-  font:600 16px Georgia,serif; letter-spacing:.04em; cursor:pointer;
-  box-shadow:0 2px 6px #0008;
+.main-menu-kicker{color:var(--ld-gold);font-size:.87em;letter-spacing:.31em;margin:0}
+#main-menu h1{
+ font:400 clamp(36px,5.9vw,104px)/.98 var(--ld-face);
+ letter-spacing:.06em;text-transform:uppercase;margin:.24em 0 .22em;
+ background:linear-gradient(#fff9e6,#efce8c 62%,#ba9358);color:transparent;background-clip:text;
+ text-shadow:none;filter:drop-shadow(0 3px 4px #0009)
 }
-.main-menu-actions button:hover:not(:disabled), .main-menu-actions button:focus-visible {
-  border-color:#f1cd83; background:#4d3724; outline:2px solid #b18b52; outline-offset:2px;
+#main-menu h1 span{display:block;font-size:.67em;letter-spacing:.1em;margin-top:.09em}
+.main-menu-rule{width:82%;height:1px;border:0;margin:1.55em auto;background:var(--shop-rule);overflow:visible}
+.main-menu-rule::after{
+ content:"";display:block;width:.6em;height:.6em;background:#1a110c;outline:1px solid var(--ld-gold);
+ margin:auto;transform:translateY(-45%) rotate(45deg);box-shadow:inset 0 0 0 2px #24170f,inset 0 0 0 4px var(--ld-gold)
 }
-.main-menu-actions button:disabled { opacity:.45; cursor:default; }
-#menu-status { font-size:12px; line-height:1.55; color:#ccb899; max-width:490px; margin:0 auto; overflow-wrap:anywhere; }
-.main-menu-caption { color:#947f64; font-size:11px; letter-spacing:.13em; margin:18px 0 0; }
-body.main-menu-active #music-panel {
-  z-index:1001 !important; top:auto !important; bottom:20px; left:50% !important;
-  right:auto !important; transform:translateX(-50%) !important;
-  width:min(315px,calc(100vw - 48px));
+.main-menu-subtitle{font:italic 1.22em var(--ld-face);color:#e1c397;letter-spacing:.07em;margin:.4em 0}
+.main-menu-actions{display:grid;width:min(21em,100%);margin:2.55em auto 1.8em;gap:.24em}
+.main-menu-actions button,#menu-audio{
+ position:relative;display:flex;align-items:center;justify-content:center;gap:.7em;
+ min-height:2.65em;font:500 clamp(18px,1.55vw,28px)/1.2 var(--ld-face);letter-spacing:.035em;
+ border:0;background:none;color:var(--ld-text);cursor:pointer;text-shadow:var(--ld-shade)
 }
-#music-variant-row[hidden] { display:none !important; }
-#music-variant { min-width:0; flex:1; background:#241d15; color:#f2dfbd; border:1px solid #8c7049; padding:3px; }
-@media (max-height:620px) {
-  #main-menu { padding:18px 24px 125px; align-items:start; }
-  #main-menu h1 { font-size:clamp(34px,6vw,52px); margin:8px 0; }
-  .main-menu-rule { margin:12px auto; }
-  .main-menu-actions { margin:16px auto 10px; }
-  .main-menu-actions button { min-height:37px; }
+.main-menu-actions button::after,.main-menu-actions button::before{
+ content:"";position:absolute;inset:auto 0 0;height:1px;background:var(--shop-rule);
+ transform:scaleX(0);transition:transform .28s ease
+}
+.main-menu-actions button::before{inset:0 0 auto}
+.main-menu-actions button:is(:hover,:focus-visible):enabled,
+.main-menu-actions:not(:has(button:hover:enabled,button:focus-visible)) button:enabled:not(:enabled ~ button){
+ background:var(--shop-halo);color:var(--ld-gold)
+}
+.main-menu-actions button:is(:hover,:focus-visible):enabled::after,
+.main-menu-actions button:is(:hover,:focus-visible):enabled::before,
+.main-menu-actions:not(:has(button:hover:enabled,button:focus-visible)) button:enabled:not(:enabled ~ button)::after,
+.main-menu-actions:not(:has(button:hover:enabled,button:focus-visible)) button:enabled:not(:enabled ~ button)::before{transform:none}
+#main-menu button:focus-visible{outline:2px solid var(--ld-gold);outline-offset:3px}
+#main-menu button:active:enabled{translate:0 1px}
+#main-menu .ui-icon{width:1.17em;height:1.17em;color:var(--ld-gold)}
+.main-menu-actions button:disabled{opacity:.48;cursor:default}
+#menu-status{font-size:1em;line-height:1.45;color:var(--ld-muted);max-width:33em;margin:auto;overflow-wrap:anywhere}
+.main-menu-caption{color:#bb9e7a;font-size:.93em;margin:.4em 0}
+#menu-audio{position:fixed;z-index:2;right:1.2em;top:.7em;font-size:1.15em;color:var(--ld-gold)}
+#menu-audio:hover,#menu-audio[aria-expanded=true]{color:white;background:var(--shop-halo)}
+body.main-menu-active.menu-audio-open #game #music-panel{
+ z-index:1001!important;inset:4.5rem 1rem auto auto!important;transform:none!important;
+ width:min(300px,calc(100vw - 32px));box-sizing:border-box;background:var(--shop-paper);
+ border:0;border-block:1px solid var(--ld-line);border-radius:0;font:var(--shop-face);padding:16px
+}
+#music-variant{min-width:0;flex:1;background:var(--ld-bg);color:var(--ld-text);border:0;border-bottom:var(--shop-seam);padding:4px}
+
+/* Galvik's original seal, surrounded by the twelve engraved hour marks. */
+.menu-dial{
+ position:fixed;z-index:-1;top:50%;left:74%;width:min(43vw,74vh);aspect-ratio:1;
+ pointer-events:none;transform:translate(-50%,-50%);border-radius:50%;
+ border:1px solid #c2965575;outline:1px solid #be904647;outline-offset:1.2vw;
+ background:radial-gradient(circle,#7943854a 0%,transparent 47%,#08060766 63%,#7655311c 68%,#100c0ca6);
+ box-shadow:inset 0 0 0 .35vw #100c10,0 0 6vw #08050799,0 0 18vw #be7d4421
+}
+.menu-dial::before,.menu-dial::after,.menu-hours,.menu-hours::before{
+ content:"";position:absolute;inset:1.5%;border-radius:50%;border:1px solid #947046
+}
+.menu-dial::before{
+ background:repeating-conic-gradient(#daa86e99 0 .23deg,transparent .23deg 3deg);
+ mask:radial-gradient(closest-side,transparent 96%,#000 96.2%)
+}
+.menu-dial::after{
+ inset:17%;border:1px dashed #ddae7170;outline:1px solid #c8975450;outline-offset:.62vw;
+ animation:turn-seal 160s linear infinite
+}
+.menu-hours{inset:5%;border:1px solid #c9955d9c;box-shadow:inset 0 0 0 3px #241919,inset 0 0 0 4px #b4814745}
+.menu-hours::before{inset:9%;border-color:#b886527a}
+.menu-hours span{
+ position:absolute;inset:0;text-align:center;padding-top:1.75%;
+ font:400 min(1.74vw,3vh)/1 var(--ld-face);color:#d8b27f;text-shadow:0 1px 5px #000
+}
+.menu-dial .galvik-sprite{
+ position:absolute;inset:19%;width:62%;height:62%;
+ filter:drop-shadow(0 .4vw .5vw #080408) drop-shadow(0 0 2vw #c569e526)
+}
+@keyframes turn-seal{to{transform:rotate(360deg)}}
+@media(max-aspect-ratio:10/11),(max-width:700px){
+ #main-menu{place-items:center;padding:56px 10px 24px}
+ .menu-dial{position:relative;top:auto;left:auto;width:min(36vw,22vh);transform:none;align-self:end;margin-bottom:1.8em}
+ .menu-hours span{font-size:min(1.45vw,.92vh)}
+ .main-menu-inner{margin:0;width:min(92vw,490px);align-self:start}
+ #main-menu h1{font-size:clamp(34px,11vw,62px)}
+ .main-menu-actions{margin:1.4em auto}
+ .main-menu-kicker{letter-spacing:.18em}
+}
+@media(max-height:600px){
+ #main-menu{padding:18px 0}
+ #main-menu h1{font-size:clamp(32px,4vw,48px)}
+ .main-menu-actions{margin:.8em auto}
+ .main-menu-actions button{min-height:36px;font-size:17px}
+ .main-menu-rule{margin:.95em auto}
+ .main-menu-caption{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .menu-dial::after{animation:none}
+ .main-menu-actions button::before,.main-menu-actions button::after{transition:none}
 }

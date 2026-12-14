@@ -5,6 +5,8 @@
 The Cave Troll arena's framing, volumetric art, directional lighting, 3D character animations, focus/fly controls, world-space health plates and hit effects are the **reference for every opt-in fight**. Different enemies get different authored arenas and attacks; Temporary Parties add actors and bars without downgrading the presentation. The ordinary LIVE/replay dungeon map stays abstract. The common stage and world-projection implementation is `combatSpectatorStage.ts` and `combatHudProjection.ts`; the Crypt is a themed art variant, not an alternate combat engine. The Floor-10 Temporary Party boss uses the shared 60-Hz group motor; the former Level-6 solo arena remains a historical/training visual reference.
 
 
+The burial court and volcanic mine share one scene-local stone material pair per stage, contact shading and inlaid brass. Only the small deterministic CPU map buffers are reused across scene disposal. Static fittings are batched by finish. The mine platform follows the combat motor’s world-space lava radius. Its colour and rim never decide hazards. All decorative time samples come from the rendered combat frame. No animated surface advances the world. Review the initial camera and a low oblique angle in both stages, and keep the hit cues and plate text legible.
+
 > **Current implementation contract, reviewed 2026-11-18.** Read this
 > alongside [GAME_BIBLE](GAME_BIBLE.md), [ARCHITECTURE](ARCHITECTURE.md)
 > and [ROADMAP](ROADMAP.md). Implemented capabilities and future packages
@@ -89,7 +91,7 @@ This document is a maintainable implementation contract.
 | Blueprint / placement / mining | Context prompt and real-world ghost; not a permanent sidebar |
 | World nameplates / request bubbles | Portrait, level, role, gold and HP; individual icon-based restock/credit requests with real deadlines; one optional short role/item-aware customer remark above a visible NPC at a time, without intercepting world input |
 | Normal-floor / Troll spectator | Compact panels, optional controls legend, same focus style. The shared ordinary and Floor-10 stages support world-projected HP plates and cue-driven floating numbers: gold hero→boss, red boss→hero, orange lava, green healing. Numeric HP remains in the bottom HUD. |
-| Combat Lab model inspector | In the existing spectator toolbar, `Inspect Tripo GLB` opens an explicit read-only asset inspection panel with a browser-local GLB file input, accessible animation selector, drag-orbit/zoom camera and Escape-to-return behavior. No saved fighter or combat details are written. The regular battle HUD and cinematic are hidden while inspecting. |
+| Combat Lab model inspector | In the existing spectator toolbar, `Models` opens an explicit read-only asset inspection panel with a browser-local GLB file input, accessible animation selector, drag-orbit/zoom camera and Escape-to-return behavior. No saved fighter or combat details are written. The regular battle HUD and cinematic are hidden while inspecting. |
 | Audio / notifications / campaign | Consistent accessible controls; LIVE enters immediately, local playback can show cinematic titles. |
 
 ## Adventurer Board and roster
@@ -122,7 +124,7 @@ The nightly book has accounting, receipts and the missed World Echoes folio, not
 The worldwide Hero Cards, live event feed and shared 50-ms shop/dungeon world clock are **implemented**. Some in-world wall texture, notification styling, discoverability and timeline polish remain future UX work; this section is not evidence of a missing LIVE clock. The authority and observation boundary is defined in [LIVING_WORLD_CLOCK.md](LIVING_WORLD_CLOCK.md).
 
 ## Invariants and review gates
-- Never hide a campaign save **error** behind a collapsed panel. The Alpha 005 title screen is the normal campaign entry, with New Game, Load Game, validated import, recovery when required, and the same accessible audio controls. The in-world New Game control is replaced by Save & Main Menu. No world tick or autosave before title selection.
+- Never hide a campaign save **error** behind a collapsed panel. The Alpha 005 title screen keeps New Game, Load Game, validated import and recovery when required. Its ornamental dial uses the existing Galvik eye. It never indicates the current campaign time. The speaker opens the same music and effects controls as the shop, Lab and dungeon. Escape closes audio before leaving the current view. The in-world New Game control is replaced by Save & Main Menu. No world tick or autosave before title selection.
 - Never move purchase or movement authority into presentation helpers.
 - All five shelf-good item symbols remain distinguishable and share exact IDs.
 - HUD dimensions remain narrow at 390px, 800px, and desktop 1440px.
@@ -147,7 +149,7 @@ The worldwide Hero Cards, live event feed and shared 50-ms shop/dungeon world cl
   `shopHudLayout.spec.ts`, `controlsDisclosure.spec.ts` and the
   existing crowded-shop browser flow. This does not replace human
   assessment of legibility and repeated-action friction.
-- Shared combat HP plates and damage numbers hide during optional local intro only, remain noninteractive, respect camera projection and bounded screen placement, and never invent damage in saved replays. Floating numbers are decorative for assistive technology; the original numeric bottom HP/status remains readable. The new grab has a readable windup label and distinct grab/throw status cues. On the Tripo renderer a caught hero's existing model is visibly held between the actual animated left thumb, index and middle finger from successful contact until release, following the wrist's 3D motion; the airborne model then separates continuously from that hand and lands at the real motor location. The segmented legacy renderer remains a simpler fallback; the HUD uses only real recorded HP/lava cues and must not invent a hit for a missed grip.
+- Shared combat HP plates and damage numbers hide during optional local intro only, remain noninteractive, respect camera projection and bounded screen placement, and never invent damage in saved replays. Floating numbers are decorative for assistive technology; the portrait strip keeps each hero’s numeric HP readable. Reserve separate lines for projected names when fighters overlap. The new grab has a readable windup label and distinct grab/throw status cues. On the Tripo renderer a caught hero's existing model is visibly held between the actual animated left thumb, index and middle finger from successful contact until release, following the wrist's 3D motion; the airborne model then separates continuously from that hand and lands at the real motor location. The segmented legacy renderer remains a simpler fallback; the HUD uses only real recorded HP/lava cues and must not invent a hit for a missed grip.
 - The speaker opens the audio panel with **separate Music and Effects rows**. `#music-toggle`/`#music-volume` control the scene MP3 player; `#sfx-toggle`/`#sfx-volume` independently control synthesized effect feedback and the Troll arena ambience. Each range has a visible label and accessible name; toggles report `aria-pressed`. V arena opens with a temporary balanced mix of **Music 16% / SFX 40%**. The two sliders show these actual active levels; arena edits last for that arena visit only, while the prior persisted shop volumes are restored on exit. Mute buttons keep their usual persistent behavior. The scene track selector offers the prior authored track for each gameplay scene; preferences are independent of campaign saves. The title menu uses its own theme. No new arena toolbar is introduced.
 - **Training SFX Lab:** The opt-in `SFX Lab` toolbar control is visible only for the unsaved V training preview. Its small, scrollable overlay exposes accessible independent Solo/Mute buttons by source and type, Reset mix, an optional collapsible 19-cue audition library and a bounded read-only activity feed. `aria-pressed` reflects active filtering. It never replaces the separate global music/SFX controls, never opens for saved footage or while inspecting models, and must not steal Space/Enter intro skips when focused.
 - LIVE entry from World Echoes, map or hero view goes directly to the current committed fight with HUD and camera available. The world continues. Local recorded playback and Combat Lab retain optional cinematics (ordinary 5.2 s, boss 13.5 s); Dungeon Viewer LIVE music starts the default V10 fight track at its measured louder section (20 s); prior selectable scores retain their authored 5.2 s/13.5 s cues. Combat entry fades over 450 ms and return over 1.4 s, retaining the exploration playhead. Manual skip supports selected scores. Acoustic and visual acceptance of the final changes remains open. Space/Enter skips an active local intro. V/Escape closes the Lab; Escape returns from the LIVE arena.
@@ -173,7 +175,7 @@ Entry points:
   its filters, LIVE observation and last known contact reports.
 - **LIVE Dungeon:** hero hover uses the global Mini, selected hero uses
   Expanded, with personally visible fog information and route preview.
-- **Dungeon archive:** historical Expanded profile uses only recorded
+- **Dungeon archive:** the optional Profile button reveals an expanded card using only recorded
   role, gear, HP, day/position/action; missing historical stats are unknown.
 - **LIVE fights, saved Group Combat and V Lab:** `CombatPartyRoster` shows
   Combat Compact for every participating hero. Role, equipment, phase,
@@ -226,7 +228,15 @@ plates or hit feedback when cleaning obsolete HTML inspectors.
   review portrait cropping, target spacing, mobile device feel and audio
   against the deployed Pages build separately.
 
+## Arena, recordings and training
+
+The shared battle header identifies the source and floor. Only actual LIVE observation gets a green signal. A historical map retains its own saved hero and fog. In the arena the minimap and historical sidebar give way to the same party portraits in both modes. Focus a portrait for camera follow or use its magnifier for the inspector. Hover or keyboard focus reveals its equipment and attributes. Each fighter has one world-anchored vitality bar. The name projection uses the same identities as the party strip.
+
+LIVE never presents an intro, transport, speed setting or clock control. Historical expeditions and the Floor 10 party boss tape share the local seek rail, speed, restart and play/pause controls. The latter closes directly to the shop. The archive uses a compact portrait chronology and exposes highlights only on demand. A saved replay and its day filter keep their existing retention behavior.
+
 ## Combat Lab configuration
+
+Use Setup to open the training drawer. Starting a fight closes the drawer. Pause, single-step, restart, speed and the cinematic toggle remain on the stage. Hover the local clock for the fixture breakdown. The model inspector and sound debugger remain separate tools. Inspecting a model suspends this local fight, and returning restarts its configured fixture.
 
 Production rules expose role, level, starting HP and role-specific T1/T2 weapon/armor, with derived damage/armor/max HP read-only. Custom experiments expose manual final values. A captured LIVE encounter locks configuration while its exact initial options are replayed locally. Keep the configuration panel above actor plates; party cards belong on the opposite side on desktop. No hover overlay may block settings. Compact party cards are hidden in the narrow Lab layout rather than covering its controls. Both modes share the combat motor and renderer.
 
@@ -265,7 +275,7 @@ In the shared 3D combat HUD, recorded successful heal cues now identify actual H
 
 ## LIVE dungeon owner playtest #445 (implemented by #446/#462, visual acceptance in #294)
 
-Use a compact row of styled numbered floor buttons and the existing grouped hero portraits as the visible selectors. Whole floor is an explicit neutral camera button. The internal selected-floor value remains shared with Galvik's Table and archive return. Remove the duplicate LIVE party rail and unreferenced symbol legend; retain recorded companion identities for historical/legacy footage. Actual active counts appear in a compact footer with the existing interface icon atlas and accessible labels. A separate noninteractive north-up minimap SVG projects the spectator camera's ground footprint; it is not hero LOS, gameplay state or a minimap click target. Hidden knowledge remains governed by the existing personal-fog projection. Existing encounter, replay, combat and keyboard controls remain available. The implementation issue is closed; outstanding visual acceptance is consolidated in #294. No actual browser visual acceptance is claimed by this documentation update.
+Use a compact row of styled numbered floor buttons and the existing grouped hero portraits as the visible selectors. Whole floor is an explicit neutral camera button. The internal selected-floor value remains shared with Galvik's Table and archive return. Remove the duplicate LIVE party rail and unreferenced symbol legend; use recorded party portraits to follow companions on the historical map. Stack the encounter under those portraits so that neither covers the other. Actual active counts appear in a compact footer with the existing interface icon atlas and accessible labels. A separate noninteractive north-up minimap SVG projects the spectator camera's ground footprint; it is not hero LOS, gameplay state or a minimap click target. Hidden knowledge remains governed by the existing personal-fog projection. Existing encounter, replay, combat and keyboard controls remain available. The implementation issue is closed; outstanding visual acceptance is consolidated in #294. No actual browser visual acceptance is claimed by this documentation update.
 
 ## Shared personality sprites (Trait 2.0)
 
