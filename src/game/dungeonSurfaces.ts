@@ -25,6 +25,12 @@ export function getDungeonSurfaces(scene: Scene): DungeonSurfaces {
   const rock=reliefPair(scene,"dungeon-stone",arenaStone("ashlar"));
   const flags=reliefPair(scene,"dungeon-floor",arenaStone("flags"));
   const oak=reliefPair(scene,"dungeon-wood",arenaStone("oak"));
+  // Anisotropy is useful on the colour layer at grazing angles. Sampling
+  // the normal map at 4x as well multiplies cost across the entire floor.
+  for(const pair of [rock,flags,oak]){
+    pair.surface.anisotropicFilteringLevel=2;
+    pair.relief.anisotropicFilteringLevel=1;
+  }
   function finish(name:string,maps:typeof rock,tint:Color3,shine:number){
     const material=new StandardMaterial("dungeon-surface-"+name,scene);
     material.diffuseTexture=maps.surface;
