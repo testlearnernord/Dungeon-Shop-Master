@@ -17,6 +17,13 @@ test("the shared room art is deterministic, varied and never alters the canonica
     assert(workshop.length<=1);
     assert.equal(new Set(plan.map(p=>p.theme)).size,4+workshop.length);
     if(floor<5)assert.equal(workshop.length,0);
+    if(map.pilot){
+      assert.deepEqual(plan.map(p=>[p.room.id,p.theme]),[
+        ["pilot-entrance","hall"],["pilot-crypt","crypt"],["pilot-guardroom","guardroom"],
+        ["pilot-treasury","vault"],["pilot-descent","hall"],
+      ]);
+      continue;
+    }
     assert.equal(plan.filter(p=>p.theme==="hall").length,1);
     assert.equal(plan.filter(p=>p.theme==="vault").length,1);
     assert.equal(dungeonRoomCells(map,plan.find(p=>p.theme==="hall")!.room).length,
@@ -92,4 +99,32 @@ test("full-floor room colors and descriptions identify actual room purposes with
   }
   assert.match(dungeonOverviewRoomLabel("vault"),/2–3/);
   assert.match(dungeonOverviewRoomLabel("workshop"),/forge material/);
+});
+
+test("inlaid edges follow the carved footprint, including both Wallbreaker routes",()=>{
+  for(const seed of [0,42,7351,9321,2026]){
+    const maps=[generateExpeditionLayout(seed,1),generateExpeditionLayout(seed,1,["crypt-shortcut"]),
+      generateExpeditionLayout(seed,1,["relic-seal"]),
+      generateExpeditionLayout(seed,1,["relic-seal","crypt-shortcut"]),
+      ...Array.from({length:8},(_,i)=>generateExpeditionLayout(seed,i+2))];
+    for(const map of maps){
+      const seen=new Set<number>();
+      const plans=dungeonRoomArtPlan(map);
+      for(const {tiles,room} of plans){
+        assert.equal(tiles.length,dungeonRoomCells(map,room).length);
+        for(const tile of tiles){
+          const x=room.x+tile.x/2.5,z=room.z+tile.z/2.5;
+          assert.equal(tile.index,z*map.width+x);
+          assert.equal(map.tiles[tile.index],"room");
+          assert(!seen.has(tile.index));
+          seen.add(tile.index);
+          assert.deepEqual(tile.edges,[[1,0],[0,1],[-1,0],[0,-1]].flatMap(([dx,dz],i)=>
+            tileAt(map,x+dx,z+dz)==="wall"?[i]:[]));
+        }
+      }
+      assert.equal(seen.size,map.tiles.filter(t=>t==="room").length);
+      if(map.pilot)assert.equal(plans.some(p=>p.room.id==="pilot-secret"),
+        map.features.some(f=>f.id==="relic-forgotten-crystal"));
+    }
+  }
 });

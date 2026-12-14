@@ -418,8 +418,9 @@ void main(void){
     // Same tile coordinates as the LIVE viewer; fit controls only the
     // physical art adapter, not saved topology or hero movement.
     const fit=tableDioramaFit(layout);
+    const artScaleY=.034,roomThickness=.009;
     this.miniatureWorldRoot.scaling.set(
-      fit.coreWidth/(layout.width*2.5),.034,
+      fit.coreWidth/(layout.width*2.5),artScaleY,
       fit.coreDepth/(layout.height*2.5));
 
     this.actorRoot=new TransformNode("cellar-table-diorama-actors",this.scene);
@@ -464,7 +465,7 @@ void main(void){
     for(const theme of ROOM_THEMES)
       thin(theme==="hall"?"cellar-table-diorama-rooms":"cellar-table-diorama-rooms-"+theme,
         (x,z,tile)=>tile==="room"&&(roomThemes.get(z*layout.width+x)??"hall")===theme,
-        TABLE_DIORAMA_WELL.floorY,.009,this.roomPalette.get(theme)!);
+        TABLE_DIORAMA_WELL.floorY,roomThickness,this.roomPalette.get(theme)!);
     // After the documented 180° table observation alignment, the LOCAL
     // front (+Z) sees the original grid -Z edge, not its +Z edge.
     thin("cellar-table-diorama-front-cutaway",(_,z,tile)=>
@@ -481,12 +482,11 @@ void main(void){
     // Only now is the include-list populated: enable the scoped light.
     this.tabletopLight.setEnabled(true);
 
-    // Same room-art plan and meshes as the full viewer. Dispose the full
-    // scale lights, which must not spill out into the physical shop.
+    // Seat inlays on the actual miniature floor, with only the scoped table light.
     for(const plan of roomArt){
       const materialStart=this.scene.materials.length;
-      const art=createDungeonRoomArt(this.scene,plan,this.worldPoint(plan.room));
-      art.light?.dispose();
+      const art=createDungeonRoomArt(this.scene,plan,this.worldPoint(plan.room),
+        roomThickness/(2*artScaleY),true);
       art.mesh.parent=this.miniatureWorldRoot;
       art.mesh.name="cellar-table-diorama-room-art-"+plan.room.id;
       this.tabletopLight.includedOnlyMeshes.push(...art.mesh.getChildMeshes());

@@ -63,6 +63,7 @@ export interface DungeonMarkerMesh {
 export interface DungeonRoomDecoration {
   readonly x:number;readonly z:number;
   readonly mesh:AbstractMesh;readonly light?:Light;
+  readonly revealCells?:(known:ReadonlySet<number>|undefined,width:number)=>void;
 }
 
 /**
@@ -254,6 +255,7 @@ export class DungeonReplayScene {
       for(const decoration of this.decorations){
         decoration.light?.setEnabled(true);
         decoration.mesh.setEnabled(true);
+        decoration.revealCells?.(undefined,this.layout.width);
       }
       this.drawDevelopmentMap();
     }
@@ -439,6 +441,7 @@ export class DungeonReplayScene {
       const lit=visible.has(decoration.z*this.layout.width+decoration.x);
       decoration.light?.setEnabled(lit);
       decoration.mesh.setEnabled(lit);
+      if(lit)decoration.revealCells?.(visible,this.layout.width);
     }
     this.drawFogMap(snapshot,visible);
   }
@@ -796,7 +799,9 @@ export class DungeonReplayScene {
     }
     for(const decoration of this.decorations){
       const cell=decoration.z*this.layout.width+decoration.x;
-      decoration.mesh.setEnabled(!explored||explored.has(cell));
+      const known=!explored||explored.has(cell);
+      decoration.mesh.setEnabled(known);
+      if(known)decoration.revealCells?.(explored,this.layout.width);
       decoration.light?.setEnabled(!visible||visible.has(cell));
     }
     for(const body of frame.fallen??[])

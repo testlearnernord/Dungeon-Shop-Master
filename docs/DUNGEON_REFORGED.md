@@ -1,11 +1,11 @@
 # Dungeon Reforged — current geometry and content contract
 
-V.005 ALPHA, strict campaign schema v54. The room-first generator is implemented, not a future candidate. The original implementation phases and matched historical evidence are preserved in [History](HISTORY.md).
+V.005 ALPHA, strict campaign schema v55. The room-first generator is implemented, not a future candidate. The original implementation phases and matched historical evidence are preserved in [History](HISTORY.md).
 
 ## One seeded geometry
 
 - `dungeonTopology.ts` defines ordinary Floors 1–9, a unique Floor-10 party boss and the unnumbered cursed shop.
-- `dungeonLayout.ts` derives one deterministic tile grid: four or six variable chambers connected by a perimeter cycle and optional cross-link. Selected chambers have clipped corners or cruciform footprints; straight corridors can gain passing bays. Both stairs are reserved before feature placement. The existing 8/4/4 site budget is preserved. Room bounds are bounding boxes; use `dungeonRoomContains` and `dungeonRoomCells` for actual footprints.
+- `dungeonLayout.ts` derives one deterministic tile grid. The authored first floor has two halls, a crypt, a guardroom and a vault. Opening the relic seal exposes its second vault. Generated ordinary floors have four or six variable chambers connected by a perimeter cycle and optional cross-link. Selected chambers have clipped corners or cruciform footprints; straight corridors can gain passing bays. Both stairs are reserved before feature placement. The existing 8/4/4 site budget is preserved. Room bounds are bounding boxes; use `dungeonRoomContains` and `dungeonRoomCells` for actual footprints.
 - The same grid owns movement, collision, LOS, encounter geometry, feature identity, minimap, Table, LIVE viewer and replay. No separate maze overlay, observer-provided map knowledge or second navigation graph.
 - `spatialDungeonExploration.ts` uses known routes and adjacent frontier steps; `dungeonThreatDecisions.ts`, `dungeonMonsterWorld.ts`, `heroPerception.ts` and `liveDungeonRuntime.ts` share that geometry and real scheduled movement. Co-located willing groups share actual route knowledge, not omniscient map data.
 - Real contact composes combat from the local walkable geometry and authored pack generation; shared 60-Hz motor. No bypass of walls or free retreat.
@@ -13,11 +13,11 @@ V.005 ALPHA, strict campaign schema v54. The room-first generator is implemented
 
 ## Room purposes and shared presentation
 
-`dungeonRoomPurpose.ts` classifies actual chambers deterministically: largest open footprint becomes the Pillared Hall, a remaining treasure-rich chamber becomes the Vault, an eligible deep floor (5+) can have a Forgotten Workshop, remaining rooms alternate Crypt and Guardroom. Classification is shared by the real loot settlement and art, not independent loot generation.
+`dungeonRoomPurpose.ts` uses the authored purposes on Floor 1. On generated floors the largest open footprint becomes the Pillared Hall, a remaining treasure-rich chamber becomes the Vault, an eligible deep floor (5+) can have a Forgotten Workshop, remaining rooms alternate Crypt and Guardroom. Classification is shared by the real loot settlement and art, not independent loot generation.
 
 Vault chests yield two or three ordinary goods; an eligible workshop guarantees one existing forge material within its ordinary drop count. Guardrooms replace otherwise unusable mana slots with T1 gear; crypts replace them with herbs. All normal weapon slots select from the three starter class weapons. No extra drop slots, T2 chest gear from these rules or free gold. Halls are landmarks.
 
-`dungeonRoomArtPlan.ts`, `ghoulCryptArt.ts` and the shared feature props use actual room tiles and committed site state. The Table and full-size views share local geometry; the Table disposes full-size lights. Room relief, banners, inlays and bounded lanterns are cosmetic. Full-floor overview uses room-purpose colors/hover; personal/historical maps retain fog. Spent chests and traps remain visible in their resolved pose where known; monsters disappear when defeated. Renewal and rewind read the appropriate committed state.
+`dungeonRoomArtPlan.ts`, `ghoulCryptArt.ts` and the shared feature props use actual room tiles and committed site state. The Table and full-size views share local geometry. The Table uses its own scoped lamp. Halls have cream columns and compass stars, crypts have turquoise stelae and rosettes, vaults have gilded lanterns and lock dials, guardrooms have red chevrons and shields, and deep workshops have twin flues and copper cogs. Actual chests retain the single interactive chest silhouette. Room relief, inlays and corridor lanterns are cosmetic and cannot intercept a pick. The floor overlay follows the same carved tiles and known cells as the map. Wall borders stop at openings. Full-floor overview uses room-purpose colors/hover; personal/historical maps retain fog. Spent chests and traps remain visible in their resolved pose where known; monsters disappear when defeated. Renewal and rewind read the appropriate committed state.
 
 ## Unique discovery and fallen heroes
 
