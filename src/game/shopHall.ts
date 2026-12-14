@@ -48,7 +48,7 @@ export function dressShopHall(scene:Scene){
       const strut=beams.drum(iron,x+.145*Math.sin(a),3.1,z+.145*Math.cos(a),.018,.31,.021,5);
       strut.rotation.y=a;strut.rotation.x=.16;
     }
-    aura(scene,x,3.086,z,"#ff8b31",1.77,.6);
+    aura(scene,x,3.086,z,"#ff8420",2.18,.79);
   }
   beams.finish();
   // Local receivers keep these lamps out of the NPC, stock and cellar shaders.
@@ -57,8 +57,8 @@ export function dressShopHall(scene:Scene){
   for(const mat of [stone,floor,wood,woodEdge,bronze,iron])mat.maxSimultaneousLights=6;
   for(const x of [-6,6]){
     const lamp=new PointLight("shop-hanging-lamp-"+x,new Vector3(x,3.084,5.77),scene);
-    lamp.diffuse=new Color3(1,.55,.24);lamp.specular=new Color3(1,.58,.35);
-    lamp.range=6.7;lamp.intensity=2.21;
+    lamp.diffuse=new Color3(1,.418,.14);lamp.specular=new Color3(1,.45,.17);
+    lamp.range=6.7;lamp.intensity=1.87;
     lamp.includedOnlyMeshes=receivers.slice();
     lamp.renderPriority=1;
   }

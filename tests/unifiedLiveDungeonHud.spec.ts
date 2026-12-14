@@ -434,9 +434,10 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     await excavatePond(page);
     await page.reload();
     await expect(page.locator("#save-status")).toContainText("Continued saved Day 1",{timeout:35000});
+    await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectShopAngle("forge"));
+    await capture("hearth");
     await page.evaluate(async()=>(
       await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtCellarForge());
-    await capture("hearth");
     await page.keyboard.press("e");
     const forge=page.locator("#cellar-forge-dialog");
     await expect(forge).toBeVisible({timeout:10000});

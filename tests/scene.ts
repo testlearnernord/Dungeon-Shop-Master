@@ -1892,12 +1892,17 @@ export function inspectShopDressing(){
   };
 }
 
-export function inspectShopAngle(angle:"till"|"shelves"|"entrance"){
+export function inspectShopAngle(angle:"till"|"shelves"|"entrance"|"forge"){
   const scene=currentTestScene()!;
   const camera=scene.activeCamera as UniversalCamera;
   const register=scene.getMeshByName("cash-register")!;
   register.computeWorldMatrix(true);
-  if(angle==="shelves"){
+  if(angle==="forge"){
+    const anvil=scene.getMeshByName("cellar-forge-anvil")!;
+    const center=anvil.getAbsolutePosition();
+    camera.position.copyFrom(center.add(new Vector3(1.38,.71,-1.27)));
+    camera.setTarget(center.add(new Vector3(0,-.067,-.25)));
+  }else if(angle==="shelves"){
     camera.position.set(-3.65,1.52,-.72);
     camera.setTarget(new Vector3(-6.64,1.22,0));
   }else if(angle==="entrance"){

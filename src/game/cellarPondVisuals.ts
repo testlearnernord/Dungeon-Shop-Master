@@ -43,11 +43,11 @@ export function setupCellarPondVisuals(scene:Scene,store:GameStore):Mesh{
         vec2 bank=vec2(1.,1.5)-abs(p);
         float edge=min(bank.x,bank.y);
         float depth=smoothstep(.0,.73,edge);
-        float d=distance(p,vec2(-.19,.24));
+        float d=distance(p,vec2(-.19,.24))+.009*sin(18.*p.y+time);
         float r=fract(.21*time);
         float swell=d-r*.91;
         float ripples=cos(68.*swell)*exp(-25.*abs(swell))*sin(3.14159*r);
-        vec2 wave=sin(p.yx*vec2(17.,8.)+vec2(.91,-.73)*time+sin(11.*p));
+        vec2 wave=sin(p.yx*vec2(21.,14.)+vec2(.91,-.73)*time+sin(11.*p));
         wave+=.45*cos(p*27.+.84*time+wave.yx)+ripples;
         vec3 rock=texture2D(bed,p*.57+.017*wave).rgb;
         vec2 q=10.*p+wave*.74;
@@ -55,7 +55,7 @@ export function setupCellarPondVisuals(scene:Scene,store:GameStore):Mesh{
         vec3 water=mix(vec3(.037,.26,.25),vec3(.008,.066,.115),depth);
         water+=rock*vec3(.21,.56,.58)*(1.-.78*depth);
         water+=vec3(.12,.45,.43)*pow(max(0.,1.-lace*.65),7.)*(.46-.31*depth);
-        water+=vec3(.37,.83,.94)*(.44*max(0.,ripples)+.56*smoothstep(1.05,1.66,wave.x+.34*wave.y));
+        water+=vec3(.37,.83,.94)*(.44*max(0.,ripples)+.34*smoothstep(1.25,1.79,wave.x+.34*wave.y));
         water+=vec3(.89,.46,.19)*exp(-15.*abs(p.x+.42+.12*wave.x)-2.5*abs(p.y-.7));
         gl_FragColor=vec4(water*(.34+.66*smoothstep(.0,.126,edge)),1.);
       }`

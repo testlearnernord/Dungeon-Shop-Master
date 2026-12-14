@@ -22,8 +22,13 @@ export function createShopRoomVisuals(scene:Scene,scope:"shop"|"cellar"="shop") 
   const surfaces=getDungeonSurfaces(scene);
   // The damp blue-green seam marks pond rock on the existing mineable
   // wall faces. It has no separate collision, mining or saving logic.
-  const dampStone=cellar?surfaces.stone.clone("cellar-pond-damp-stone") as StandardMaterial:null;
+  const dampStone=cellar?new StandardMaterial("cellar-pond-damp-stone",scene):null;
   if(dampStone){
+    // Cloning a StandardMaterial would duplicate both DynamicTextures.
+    dampStone.diffuseTexture=surfaces.stone.diffuseTexture;
+    dampStone.bumpTexture=surfaces.stone.bumpTexture;
+    dampStone.specularColor=surfaces.stone.specularColor.clone();
+    dampStone.specularPower=surfaces.stone.specularPower;
     dampStone.diffuseColor=new Color3(.12,.29,.29);
     dampStone.emissiveColor=new Color3(.018,.075,.085);
   }
