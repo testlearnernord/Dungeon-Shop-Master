@@ -156,3 +156,67 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await hud.locator("#close-dungeon").click();
   await expect(hud).toBeHidden();
 });
+
+// Explicit preview runs share the existing artifact upload, with no extra boot on ordinary CI.
+import {stampAtMarker} from "./stampAtMarker";
+if(process.env.DSM_LIVE_PREVIEWS==="1"){
+  test("shop, stock, people and register use one interface",async({page},testInfo)=>{
+    test.setTimeout(180000);
+    const errors:string[]=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    const capture=async (name:string)=>{
+      await page.mouse.move(1010,630);
+      await page.screenshot({path:testInfo.outputPath("live-shop-"+name+".jpg"),quality:90});
+    };
+    await page.setViewportSize({width:1440,height:810});
+    await page.goto("./?e2e-pause-world");
+    await expect(page.locator("#day")).toHaveText("Day 1",{timeout:35000});
+    await expect(page.locator(".inventory-row")).toHaveCount(6);
+    await expect(page.locator("#music-panel")).toBeHidden();
+    await capture("floor");
+    await page.locator("#shop-audio").click();
+    await expect(page.locator("#music-panel")).toBeVisible();
+    await page.locator("#open-wholesale").click();
+    await expect(page.locator("#wholesale")).toBeVisible();
+    await expect(page.locator("#wholesale-catalog button")).toHaveCount(7);
+    await page.locator('[data-units="5"]').click();
+    await capture("market");
+    const balance=Number(await page.locator("#wholesale-gold").textContent());
+    await page.locator("#market-buy").dblclick();
+    await expect(page.locator("#wholesale-message")).toContainText("Bought 5 Waybread");
+    await expect(page.locator("#wholesale-gold")).toHaveText(String(balance-10));
+    await page.locator('[data-trade="inventory-dialog"]').click();
+    await page.locator('[data-bag-item="bread"] button').click();
+    await capture("bag");
+    await page.locator('[data-bind-slot="2"]').click();
+    await expect(page.locator('[data-quickbar-slot="2"]')).toHaveAttribute("data-item-id","bread");
+    await page.locator('[data-trade="hero-buyback-hud"]').click();
+    await expect(page.locator(".hero-buyback-budget")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.locator("#open-employees").click();
+    await expect(page.locator("#employee-list")).toBeVisible();
+    await capture("staff");
+    await page.locator("#close-employees").click();
+    await page.locator("#open-roster").click();
+    await page.locator(".roster-card summary").first().click();
+    await expect(page.locator(".roster-card[open] .hero-card--expanded")).toBeVisible();
+    await capture("board");
+    await page.locator("#close-roster").click();
+    await page.setViewportSize({width:390,height:844});
+    await capture("mobile");
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#inventory-dialog")).toBeVisible();
+    await capture("compact");
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#trade")).toBeHidden();
+    await page.setViewportSize({width:1440,height:810});
+    await page.evaluate(async()=>(
+      await import("/Dungeon-Shop-Master/tests/cashierHarness.ts")).openCashierHarness("staff",1,true));
+    await expect(page.locator(".cashier-meter")).toBeVisible();
+    await capture("register");
+    expect(await stampAtMarker(page)).toBe(true);
+    expect(await stampAtMarker(page)).toBe(true);
+    await expect(page.locator(".cashier-settlement")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}

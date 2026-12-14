@@ -41,7 +41,7 @@ export function setupDayHud(
     const atShop=active.filter(hero=>hero.status==="at-shop"||hero.status==="departing");
     const fallen=state.adventurers.filter(h=>h.status==="dead").length;
     population.textContent="Adventurers: "+active.length+" active · "+fallen+" fallen";
-    population.dataset.short=active.length+" active";
+    population.dataset.short=String(active.length);
     population.setAttribute("aria-label",population.textContent);
     visitors.textContent="Shop visitors ("+atShop.length+"): "+
       (atShop.map(hero=>hero.name).join(", ")||"none");

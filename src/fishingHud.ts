@@ -1,3 +1,4 @@
+import {uiIcon} from "./uiIcons.ts";
 import type {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
 import type {Scene} from "@babylonjs/core/scene";
 import type {GameStore} from "./game/gameStore.ts";
@@ -33,51 +34,39 @@ export function setupFishingHud(
       <span id="fishing-arrow" class="fishing-aim-target">➶</span>
       <span class="fishing-aim-goal"></span>
       <span id="fishing-motion-ray" class="fishing-aim-motion"></span>
-      <span class="fishing-aim-label">BRASS = COUNTER · CYAN = YOUR PULL</span>
       <span id="fishing-fish-direction" class="fishing-fish-direction"></span>
     </div>
     <div class="fishing-frame">
-      <div class="fishing-titlebar">
-        <span class="fishing-eyebrow">✦ GALVIK'S UNDERGROUND POND ✦</span>
-        <strong>THE DEEP CATCH</strong>
-      </div>
       <div class="fishing-instrument">
         <div class="fishing-reel" id="fishing-reel" aria-label="Fish-catching balance challenge">
-          <div class="fishing-reel-cap">✦ TENSION ✦</div>
           <div class="fishing-reel-body">
             <div class="fishing-reel-rail" aria-label="Green catching zone and fish position">
-              <span class="fishing-reel-watermark"></span>
               <span id="fishing-reel-green" class="fishing-reel-green"></span>
               <span id="fishing-reel-fish" class="fishing-reel-fish">
-                <svg viewBox="0 0 36 22" width="32" height="20" aria-hidden="true">
-                  <path d="M9 11 1 4v14l8-7c7-10 18-11 26 0-8 11-19 10-26 0Z" fill="currentColor"/>
-                  <circle cx="29" cy="9.5" r="1.5" fill="#e1f1df"/>
-                </svg>
               </span>
             </div>
             <div class="fishing-reel-progress" aria-label="Catch progress">
               <span id="fishing-reel-progress-fill"></span>
             </div>
           </div>
-          <div class="fishing-reel-base">L ↔ R</div>
+          <div class="fishing-mouse" aria-hidden="true"><i>L</i><i>R</i></div>
         </div>
-        <div class="fishing-seal" aria-hidden="true">♜</div>
         <div class="fishing-reading">
           <div id="fishing-phase" role="status" aria-live="polite">Ready to cast</div>
-          <div id="fishing-hint">Cast your line, then alternate left and right clicks to reel.</div>
+          <div id="fishing-hint" class="sr-only">Cast your line, then alternate left and right clicks to reel.</div>
           <div class="fishing-progress">
             <span id="fishing-count">0 / 3 counters</span>
             <span id="fishing-errors">0 / 3 misses</span>
           </div>
-          <div id="fishing-click-cue" class="fishing-click-cue">ALTERNATE LEFT / RIGHT CLICK</div>
-          <div class="fishing-pull-head">
+          <div id="fishing-click-cue" class="sr-only">ALTERNATE LEFT / RIGHT CLICK</div>
+          <div class="sr-only">
             <span id="fishing-pull-stage">PULL DISTANCE · I</span>
             <strong id="fishing-pull-distance">0 / 540 px</strong>
           </div>
-          <div class="fishing-pull-track" aria-label="Counter pull toward target">
+          <div class="sr-only" aria-label="Counter pull toward target">
             <div id="fishing-pull-fill"></div>
           </div>
-          <div class="fishing-meter" aria-label="Counter time remaining">
+          <div class="sr-only" aria-label="Counter time remaining">
             <div id="fishing-timer-fill"></div>
           </div>
         </div>
@@ -86,7 +75,6 @@ export function setupFishingHud(
         <button id="fishing-cast" type="button">Cast line</button>
         <button id="fishing-close" type="button">Leave pond <kbd>Esc</kbd></button>
       </div>
-      <small>Alternate L/R to lift the green zone · Keep the fish inside · Counter its escape with three flicks</small>
     </div>`;
   document.body.append(panel);
   const arrow=panel.querySelector<HTMLElement>("#fishing-arrow")!;
@@ -98,6 +86,9 @@ export function setupFishingHud(
   const pullFill=panel.querySelector<HTMLElement>("#fishing-pull-fill")!;
   const reelGreen=panel.querySelector<HTMLElement>("#fishing-reel-green")!;
   const reelFish=panel.querySelector<HTMLElement>("#fishing-reel-fish")!;
+  reelFish.append(uiIcon("fish"));
+  reelGreen.style.height=(REEL_BAR_HALF_HEIGHT*200)+"%";
+  const mouse=panel.querySelector<HTMLElement>(".fishing-mouse")!;
   const reelProgress=panel.querySelector<HTMLElement>("#fishing-reel-progress-fill")!;
   const clickCue=panel.querySelector<HTMLElement>("#fishing-click-cue")!;
   const rod=setupFishingRodVisuals(scene,camera,()=>cellarPondPose(store.state));
@@ -115,7 +106,7 @@ export function setupFishingHud(
   let sampleStarted=0,sampleLast=0,dx=0,dy=0;
   let target:FishingFlick=fishingDirectionFor(0,0);
   let requiredDistance=fishingFlickDistanceFor(0);
-  let note="Ready to cast";
+  let note="";
   let tip="Cast your line, then alternate left and right clicks to reel.";
   const pullVisualScale=102/fishingFlickDistanceFor(REQUIRED_FLICKS-1);
 
@@ -137,7 +128,10 @@ export function setupFishingHud(
     reelProgress.style.height=(reel.progress*100).toFixed(1)+"%";
     const next=reel.lastButton===null?"LEFT OR RIGHT":
       reel.lastButton==="left"?"RIGHT CLICK":"LEFT CLICK";
-    clickCue.textContent="PUMP · "+next;
+    if(clickCue.textContent!==next){
+      clickCue.textContent=next;
+      mouse.dataset.next=reel.lastButton===null?"both":reel.lastButton==="left"?"right":"left";
+    }
     rod.trackFish(reel.fishY);
   };
   const render=()=>{
@@ -145,6 +139,8 @@ export function setupFishingHud(
     panel.dataset.phase=phase;
     phaseText.textContent=note;
     hint.textContent=tip;
+    count.dataset.marks="◆".repeat(correct)+"◇".repeat(Math.max(0,REQUIRED_FLICKS-correct));
+    errors.dataset.marks="●".repeat(misses)+"○".repeat(Math.max(0,MAX_MISSES-misses));
     count.textContent=correct+" / "+REQUIRED_FLICKS+" counters";
     errors.textContent=misses+" / "+MAX_MISSES+" misses";
     pullStage.textContent="PULL DISTANCE · "+
@@ -160,6 +156,7 @@ export function setupFishingHud(
     cast.hidden=phase!=="ready";
     timer.style.width=phase==="flick"
       ?Math.max(0,(waitUntil-performance.now())/FLICK_WINDOW_MS*100)+"%":"0%";
+    aim.style.setProperty("--time",timer.style.width);
     if(phase==="tracking")showReel();
   };
 
@@ -186,7 +183,7 @@ export function setupFishingHud(
       tip="The fish is landed. Another may bite within 10 seconds.";
       sfx.play("fishing-catch");
     }else{
-      note="The fish got away!";
+      note="Got away!";
       tip="The water settles. Another fish may bite within 10 seconds.";
       sfx.play("fishing-miss");
     }
@@ -197,7 +194,7 @@ export function setupFishingHud(
     reel=createFishingReel(Math.random);
     phase="tracking";
     correct=0;misses=0;round=0;
-    note="A fish is hooked! Keep it inside the green zone.";
+    note="Alternate clicks · Keep the fish in green";
     tip="Alternate LEFT and RIGHT mouse clicks to lift the green bar. Let it fall to follow the fish.";
     sfx.play("fishing-bite");
     render();
@@ -216,7 +213,7 @@ export function setupFishingHud(
     showPull(0,0);
     waitUntil=now+FLICK_WINDOW_MS;
     dx=0;dy=0;sampleStarted=0;sampleLast=0;
-    note="ESCAPE! Flick "+target.label+" · "+requiredDistance+" px!";
+    note="Flick "+target.label+"";
     tip="The fish tears "+(escaping?.label.toLowerCase()??"away")+
       ". Counter with the mouse ("+target.glyph+").";
     sfx.play("fishing-bite");
@@ -238,7 +235,7 @@ export function setupFishingHud(
     }
     round++;
     phase="recover";waitUntil=now+300;
-    note="Counter missed! The fish pulls harder.";
+    note="Missed";
     tip="Prepare for the next directional flick.";
     render();
   };
@@ -251,15 +248,15 @@ export function setupFishingHud(
       if(reel){
         reel=resumeFishingReel(reel,true,Math.random);
         phase="tracking";
-        note="Breakout stopped! Keep the fish in the green zone.";
+        note="Keep the fish in green";
         tip="Resume alternating mouse clicks to reel it in.";
         render();
       }
       return;
     }
     phase="recover";waitUntil=now+320;
-    note=grade==="perfect"?"PERFECT COUNTER!":"Good counter!";
-    tip="Two more quick pulls might stop this escape.";
+    note=grade==="perfect"?"Perfect!":"Good!";
+    tip="Follow the next arrow.";
     render();
   };
   const move=(event:MouseEvent)=>{
@@ -306,7 +303,7 @@ export function setupFishingHud(
     rod.setCast(true);
     waitUntil=performance.now()+1100;
     lastFrame=performance.now();
-    note="Line cast. Watch the water…";
+    note="Line cast…";
     tip="The first bite is near. Alternate left/right to reel when the fish appears.";
     sfx.play("fishing-cast");
     render();
@@ -360,8 +357,10 @@ export function setupFishingHud(
       nextFlick(now);
     }else if(phase==="flick"){
       if(now>=waitUntil)miss(now);
-      else timer.style.width=((waitUntil-now)/FLICK_WINDOW_MS*100)
-        .toFixed(1)+"%";
+      else{
+        timer.style.width=((waitUntil-now)/FLICK_WINDOW_MS*100).toFixed(1)+"%";
+        aim.style.setProperty("--time",timer.style.width);
+      }
     }
   });
 
@@ -377,7 +376,7 @@ export function setupFishingHud(
       showPull(0,0);
       rod.setActive(true);
       rod.setCast(false);
-      note="Ready to cast";
+      note="";
       tip="Cast your line, then alternate left and right clicks to reel.";
       lastFrame=performance.now();
       camera.detachControl();

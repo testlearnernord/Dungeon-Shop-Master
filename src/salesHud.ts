@@ -4,7 +4,6 @@ import {itemIcon,goldIcon} from "./uiIcons.ts";
 
 /** Live receipt projection of actual committed payments, never phantom bedtime trades. */
 export function setupSalesHud(store: GameStore): void {
-  const banner = document.querySelector<HTMLElement>("#sales-banner")!;
   const summary = document.querySelector<HTMLElement>("#sales-ledger-summary")!;
   const list = document.querySelector<HTMLOListElement>("#sales-receipts")!;
 
@@ -13,11 +12,6 @@ export function setupSalesHud(store: GameStore): void {
     const receipts = currentDayReceipts(state);
     const { units, revenue } = state.shopEconomy.dailySales;
     summary.textContent = "Sales receipts · " + units + " sold / +" + revenue + "g";
-    banner.dataset.hasSales = String(units > 0);
-    banner.textContent = units > 0
-      ? "Sales completed: " + units + " items sold · +" + revenue + "g received"
-      : "No sales today. Stock food, healing, swords or armor for visiting heroes.";
-
     list.replaceChildren(...receipts.slice(-20).map((receipt) => {
       const row = document.createElement("li");
       row.className = "sales-receipt";

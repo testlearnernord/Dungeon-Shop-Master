@@ -1,6 +1,6 @@
 /** Shared semantic UI symbol set. Product artwork continues to use the
  * same existing sprite atlas in the hotbar, wish bubbles and trade UI. */
-export type InterfaceIcon="calendar"|"coin"|"shop"|"build"|"grid"|"users"|"shield"|"swords"|"map"|"book"|"bag"|"speaker"|"mute"|"close"|"rotate"|"check"|"warning"|"heart"|"food"|"play"|"pause"|"chevron"|"info"|"moon"|"pickaxe"|"receipt"|"search"|"settings"|"arrow-left"|"arrow-right"|"spark"|"skull"|"lock"|"treasure"|"arrow-up"|"arrow-down";
+export type InterfaceIcon="trash"|"fish"|"calendar"|"coin"|"shop"|"build"|"grid"|"users"|"shield"|"swords"|"map"|"book"|"bag"|"speaker"|"mute"|"close"|"rotate"|"check"|"warning"|"heart"|"food"|"play"|"pause"|"chevron"|"info"|"moon"|"pickaxe"|"receipt"|"search"|"settings"|"arrow-left"|"arrow-right"|"spark"|"skull"|"lock"|"treasure"|"arrow-up"|"arrow-down";
 const NS="http://www.w3.org/2000/svg";
 function symbol(src:string,name:string,className:string,viewBox:string):SVGSVGElement{
   const svg=document.createElementNS(NS,"svg");
@@ -45,23 +45,26 @@ export function setIconButtonLabel(button:HTMLButtonElement,text:string):void{
   else button.textContent=text;
 }
 const controls:readonly [string,InterfaceIcon,boolean][]=[
-  ["#toggle-shop-status","book",true],
-  ["#open-wholesale","bag",true],
+  ["#toggle-shop-status","settings",true],
+  ["#open-wholesale","shop",true],
+  ["#open-buyback-log","treasure",true],
+  ["#open-archive","book",true],
+  ["#build-shelf","grid",true],
+  ["#open-employees","receipt",true],
+  ["#shop-audio","speaker",true],
+  ["#close-employees","close",true],
   ["#open-blueprint","build",true],
-  ["#open-placement","grid",true],
   ["#toggle-adventurer-details","chevron",true],
   ["#open-roster","users",true],
   ["#open-arena","swords",true],
-  ["#open-dungeon","map",true],
-  ["#close-roster","close",false],
-  ["#close-wholesale","close",false],
-  ["#placement-cancel","close",false],
-  ["#placement-rotate","rotate",false],
-  ["#placement-save","check",false],
+  ["#open-dungeon","map",false],
+  ["#open-archive-roster","book",false],
+  ["#close-roster","close",true],
+  ["#close-wholesale","close",true],
   ["#export-save","book",false],
   ["#import-save","arrow-left",false],
   ["#return-main-menu","arrow-left",false],
-  ["#debt-book-close","close",false],
+  ["#debt-book-close","close",true],
   ["#beggar-refuse","close",false],
   ["#beggar-close","chevron",false],
   ["#beggar-credit","receipt",false],

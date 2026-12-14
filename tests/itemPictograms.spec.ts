@@ -1,10 +1,11 @@
+import {SHELF_GOODS} from "../src/game/economy.ts";
 import { expect, test } from "@playwright/test";
 
 test("hotbar renders distinct item pictograms with accessible labels", async ({ page }) => {
   await page.goto("./");
   await page.keyboard.press("Tab");
   const bag=page.locator("#inventory-dialog");
-  await expect(bag.locator("[data-bag-item]")).toHaveCount(3);
+  await expect(bag.locator("[data-bag-item]")).toHaveCount(SHELF_GOODS.length);
   for(const id of ["healing-herb","mana-potion","bread"]){
     await expect(bag.locator('[data-bag-item="'+id+'"] svg use')).toHaveAttribute("href",
       new RegExp("assets/ui-item-icons\\.svg#"+id+"$"));

@@ -212,15 +212,14 @@ test("the cashier timer is drawn as an anchored bottom-screen brass ring",async(
     const panel=document.querySelector<HTMLDialogElement>("#cashier-overlay")!;
     const meter=panel.querySelector<HTMLElement>(".cashier-meter")!;
     const p=panel.getBoundingClientRect(),m=meter.getBoundingClientRect();
-    return {radius:getComputedStyle(meter).borderRadius,width:m.width,height:m.height,
+    const target=meter.querySelector<HTMLElement>(".cashier-target")!.getBoundingClientRect();
+    return {width:m.width,height:m.height,
       panelBottom:p.bottom,viewportHeight:window.innerHeight,
-      start:meter.style.getPropertyValue("--success-start"),
-      end:meter.style.getPropertyValue("--success-end")};
+      start:target.left-m.left,end:target.right-m.left};
   });
-  expect(geometry.radius).toBe("50%");
-  expect(geometry.width).toBeGreaterThan(75);
-  expect(Math.abs(geometry.width-geometry.height)).toBeLessThan(3);
-  expect(geometry.start).toContain("deg");
-  expect(geometry.end).toContain("deg");
+  expect(geometry.width).toBeGreaterThan(geometry.height*5);
+  expect(geometry.start).toBeGreaterThan(0);
+  expect(geometry.end).toBeGreaterThan(geometry.start);
+  expect(geometry.end).toBeLessThan(geometry.width);
   expect(geometry.panelBottom).toBeGreaterThan(geometry.viewportHeight*.5);
 });

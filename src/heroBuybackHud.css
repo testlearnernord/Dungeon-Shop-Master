@@ -1,35 +1,8 @@
-#hero-buyback-hud{
-  box-sizing:border-box;width:min(720px,calc(100vw - 24px));
-  max-height:min(82vh,780px);overflow-y:auto;margin:auto;
-  border:1px solid #ad8a59;border-radius:15px;padding:19px 22px;
-  color:#e9dfcc;background:
-    radial-gradient(ellipse at 18% -18%,#4a5a3b42,transparent 65%),
-    linear-gradient(155deg,#182428,#10181c);
-  box-shadow:0 23px 95px #000d,0 0 0 1px #2b3432;
-  text-shadow:none;font:13px/1.55 system-ui,sans-serif;
-}
-#hero-buyback-hud::backdrop{background:rgba(4,9,12,.72);backdrop-filter:blur(5px)}
-#hero-buyback-hud header{display:flex;justify-content:space-between;gap:14px;
-  border-bottom:1px solid #8f7a575f;padding-bottom:13px}
-#hero-buyback-hud h2{margin:4px 0;font:700 25px Georgia,serif;color:#e3c98f}
-#hero-buyback-hud header p{margin:4px 0;color:#b5c6bd}
-#hero-buyback-hud button{border:1px solid #a48c68;border-radius:7px;
-  padding:8px 11px;color:#f4e5cb;background:#31403b;font:600 12px system-ui,sans-serif;cursor:pointer}
-#hero-buyback-hud button:hover{background:#46624d}
-#hero-buyback-hud button:focus-visible{outline:2px solid #aee0b4;outline-offset:2px}
-#hero-buyback-hud .hero-buyback-budget{margin:13px 0;color:#d7c49b;
-  font:600 12px system-ui,sans-serif}
-#hero-buyback-hud .buyback-receipts{display:grid;gap:8px}
-#hero-buyback-hud .buyback-receipt{padding:10px 11px;background:#263434ab;
-  color:#e9e5da;border:1px solid #7d8b755f;border-radius:9px}
-#hero-buyback-hud .hero-buyback-empty{padding:22px 6px;color:#b9c7bf;text-align:center}
-@media(max-width:600px){
-  #hero-buyback-hud{padding:12px}
-  #hero-buyback-hud h2{font-size:20px}
-}
-
-#hero-buyback-hud .buyback-token-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
-#hero-buyback-hud .buyback-token{display:inline-flex;align-items:center;gap:4px;
-  color:#efd9a8;font-weight:700;font-variant-numeric:tabular-nums}
-#hero-buyback-hud .buyback-token :is(svg,img){width:29px;height:29px}
-#hero-buyback-hud .buyback-receipt small{color:#c1cbc0}
+#hero-buyback-hud :is(.hero-buyback-budget,.buyback-token,.buyback-receipt,.buyback-token-row){display:flex;align-items:center;gap:10px}
+#hero-buyback-hud .hero-buyback-budget{color:var(--ld-muted);padding:8px}
+#hero-buyback-hud summary{color:var(--ld-gold)}
+.buyback-receipt{padding:10px;border-top:var(--shop-seam)}
+.buyback-receipt .hero-card-portrait{width:40px;height:40px;border-radius:50%;border:1px solid var(--ld-line)}
+.buyback-token-row{margin-left:auto;flex-wrap:wrap}
+.buyback-token{color:var(--ld-gold)}
+.buyback-token svg{width:32px;height:32px}

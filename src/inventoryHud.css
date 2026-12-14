@@ -1,46 +1,86 @@
-#hud #inventory .inventory-row{font:inherit;color:inherit;cursor:pointer}
-#hud #inventory .empty-slot-mark{font-size:22px;color:#b5a48a;opacity:.65}
-#hud #inventory .capacity{cursor:pointer;min-width:40px}
-#hud #inventory .capacity kbd{font-size:9px;color:#ddc69c}
-#inventory-dialog{width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;
-  border:1px solid #92764c;border-radius:12px;background:#181d1e;color:#f1e3ce;
-  padding:20px;box-shadow:0 20px 80px #000b;font:14px system-ui,sans-serif}
-#inventory-dialog::backdrop{background:#070a0ab8;backdrop-filter:blur(3px)}
-#inventory-dialog button{font:inherit;color:inherit;background:#252a29;border:1px solid #67583e;border-radius:7px;cursor:pointer}
-#inventory-dialog button:hover,#inventory-dialog button:focus-visible{border-color:#e3bc7b;outline:1px solid #e3bc7b}
-.bag-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.bag-header h2{margin:0;color:#f3ce90}
-.bag-close{padding:8px 12px}
-.bag-capacity{color:#e3bc7b;font-weight:650}
-.bag-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;min-height:120px;
-  border:1px solid #4a4437;border-radius:8px;padding:10px;background:#111616}
-.bag-item{display:flex;flex-direction:column;gap:6px;min-width:0}
-.bag-item-pick{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:5px;min-height:64px;padding:8px;text-align:left}
-.bag-item-pick[aria-pressed=true]{outline:2px solid #d3a55d;background:#493c27!important}
-.bag-item-pick svg,.bag-bind-slot svg{width:42px;height:42px}
-.bag-item-pick span{font-size:12px;overflow-wrap:anywhere}
-.bag-item-pick strong{color:#ffdfab}
-#inventory-dialog .bag-discard{font-size:11px;padding:4px;color:#e1a69b;background:#2b2020}
-.bag-reserve{display:flex;flex-wrap:wrap;gap:7px 16px;align-items:center;padding:12px 0;color:#cfbea4}
-.bag-reserve h3{width:100%;margin:0 0 2px;font-size:14px;color:#e3bc7b}
-.bag-quickbar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
-#inventory-dialog .bag-bind-slot{position:relative;min-height:66px;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:8px 3px}
-.bag-bind-slot .hotbar-key{position:absolute;left:5px;top:3px;font-size:10px}
-.bag-bind-slot .item-name{font-size:10px;text-align:center;overflow-wrap:anywhere}
-.bag-bind-slot strong{position:absolute;right:5px;bottom:4px;font-size:11px}
-#inventory-dialog .bag-bind-slot.selected{border-color:#efc580}
-#inventory-dialog .bag-bind-slot.drop-target{border-color:#f9d69b;background:#51432b}
-.bag-bind-slot .empty-slot-mark{font-size:24px;color:#a79a83}
-.bag-help,.bag-message{font-size:12px;color:#cbbba3}
-.bag-message{color:#f1cc8e;min-height:1.2em}
-.forge-recipe-value{font-size:11px;color:#dfc28d}
-@media(max-width:480px){
- #hud #inventory.inventory{gap:3px}
- #hud #inventory .inventory-row{flex-basis:clamp(32px,11vw,46px);width:clamp(32px,11vw,46px);height:47px;min-height:47px}
- #hud #inventory .inventory-row .item-pictogram{width:29px;height:29px}
- #hud #inventory .capacity{min-width:32px}
- #inventory-dialog{padding:12px}
- .bag-quickbar{gap:4px}
- .bag-bind-slot .item-name{display:none}
- .bag-bind-slot svg{width:30px;height:30px}
+/* One quickbar in the world and the binding editor. */
+#inventory,.bag-quickbar{display:flex;align-items:center;justify-content:center;gap:clamp(4px,.75vw,16px)}
+#inventory{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);white-space:nowrap;isolation:isolate}
+#inventory:before{content:"";position:absolute;z-index:-1;inset:-26px -15% -22px;background:radial-gradient(ellipse at 50% 70%,#080502ea,transparent 71%)}
+#inventory button,#trade .bag-bind-slot{
+ position:relative;display:grid;place-items:center;gap:1px;width:clamp(40px,3.8vw,68px);height:clamp(66px,5.3vw,89px);
+ color:var(--ld-text);padding:3px 0;font:var(--shop-face);line-height:1;text-align:center
+}
+#inventory button .item-pictogram,.bag-bind-slot .item-pictogram{
+ width:68%;height:auto;max-height:42px;filter:drop-shadow(0 2px 3px #000)
+}
+#inventory kbd,.bag-bind-slot kbd{font:inherit;color:var(--ld-gold);font-size:.87em}
+#inventory .empty :is(svg,strong),.bag-bind-slot.empty :is(svg,strong),.bag-item[data-empty=true] .item-pictogram{opacity:.55}
+#inventory button.selected,#trade .bag-bind-slot:is(.selected,.drop-target),#trade .bag-item-pick[aria-pressed=true]{
+ --corner:linear-gradient(var(--ld-gold),var(--ld-gold));
+ background:var(--corner) left top/10px 1px,var(--corner) left top/1px 10px,var(--corner) right top/10px 1px,var(--corner) right top/1px 10px,
+ var(--corner) left bottom/10px 1px,var(--corner) left bottom/1px 10px,var(--corner) right bottom/10px 1px,var(--corner) right bottom/1px 10px,
+ radial-gradient(ellipse,#d1a15340,transparent 85%);background-repeat:no-repeat;color:var(--ld-gold)
+}
+#inventory button.capacity{border-left:var(--shop-seam);padding-left:12px;width:auto;color:var(--ld-gold)}
+#inventory .capacity svg{width:26px;height:26px}
+#inventory .capacity span{color:var(--ld-text)}
+#inventory button:first-child:before,#inventory button.capacity:after{content:"";position:absolute;top:50%;width:4vw;height:1px;background:var(--shop-rule)}
+#inventory button:first-child:before{right:100%}
+#inventory button.capacity:after{left:100%}
+#trade{--sheet:850px;min-height:min(480px,89dvh)}
+.trade-heading,.trade-heading nav,.trade-heading strong,.wholesale-filters,.market-quantity,.bag-reserve,.bag-reserve span,#trade .bag-assign{
+ display:flex;align-items:center;gap:10px
+}
+.trade-heading{padding-bottom:12px;margin-bottom:15px;border-bottom:var(--shop-seam)}
+.trade-heading nav{margin-right:auto;font-size:1.16em}
+.trade-heading strong{color:var(--ld-gold);gap:6px;white-space:nowrap}
+#inventory-dialog,#wholesale{display:grid;grid-template-columns:1.28fr 1fr;gap:14px}
+.bag-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#trade .bag-item-pick{display:grid;place-items:center;position:relative;width:100%;height:100%;min-height:70px;padding:8px 0;border-bottom:var(--shop-seam)}
+.bag-item-pick .item-pictogram{width:clamp(36px,3.4vw,60px);height:auto}
+.bag-item-pick span{font-size:.78em}
+.bag-item-pick strong{position:absolute;right:5px;top:4px;font-size:.85em}
+.bag-item[data-empty=true] :is(span,strong){color:#baad98}
+.bag-focus,#market-item,.market-focus{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center}
+.bag-focus,#market-item{border-left:var(--shop-seam);padding:8px;position:relative}
+.bag-focus{grid-row:span 2}
+.bag-focus>.item-pictogram,.market-focus>svg{width:clamp(90px,9vw,144px);height:auto;background:var(--shop-halo);filter:drop-shadow(0 4px 3px #000)}
+#trade h2{margin:0;font-size:1.4em}
+#trade .bag-assign{margin-top:8px;justify-content:center}
+#trade .bag-discard{position:absolute;right:0;bottom:0;color:#e2957b}
+#trade small{color:var(--ld-muted);font-size:.95em}
+.bag-reserve{gap:16px;flex-wrap:wrap}
+.bag-reserve h3{font-size:1em;font-weight:400;color:var(--ld-gold)}
+.bag-reserve svg{width:29px;height:29px}
+.bag-quickbar{grid-column:1/-1;padding-top:12px;border-top:var(--shop-seam)}
+#trade .bag-bind-slot.drop-target{outline:2px solid #8ccca7}
+#trade .bag-message,#wholesale-message{grid-column:1/-1;color:var(--ld-gold);margin:0;text-align:center;min-height:1.4em;padding:0 35px}
+#trade .bag-help{position:absolute;right:8px;bottom:12px;color:var(--ld-gold)}
+.wholesale-filters{display:grid;grid-template-columns:1fr auto;margin-bottom:8px}
+.wholesale-filters label{min-width:0}
+#trade #wholesale-search{width:100%;cursor:text}
+#wholesale-count{grid-column:1/-1}
+#wholesale-count:empty{display:none}
+#trade .catalog-row{display:grid;grid-template-columns:auto 1fr auto 2ch;align-items:center;gap:10px;width:100%;text-align:left;border-bottom:var(--shop-seam)}
+#trade .catalog-row svg{width:32px;height:32px}
+#trade .catalog-row[aria-pressed=true]{border-left:2px solid var(--ld-gold);background:linear-gradient(90deg,#ba873439,transparent)}
+.market-focus b{color:#a7d6a8}
+.market-quantity{margin:9px 0}
+#trade .market-quantity button{min-width:46px;border-bottom:1px solid var(--ld-line)}
+#trade #market-buy{width:min(234px,100%)}
+@media(max-width:720px){
+ #inventory{gap:2px;bottom:5px}
+ #inventory button{width:11.5vw}
+ .trade-heading{flex-wrap:wrap;gap:4px}
+ .trade-heading nav{order:1;width:100%;justify-content:space-between;font-size:1em;gap:0}
+ #trade .trade-heading nav button{padding-inline:6px}
+ #close-wholesale{margin-left:auto}
+ #inventory-dialog,#wholesale{grid-template-columns:1fr;gap:9px}
+ #trade .bag-item-pick{min-height:51px}
+ .bag-item-pick span{font-size:.67em}
+ .bag-focus,#market-item{border-left:0;border-top:var(--shop-seam);grid-row:auto;flex-direction:row;flex-wrap:wrap;gap:6px}
+ .bag-focus>.item-pictogram,.market-focus>svg{width:40px}
+ #trade h2{font-size:1.1em}
+ #trade .bag-discard{position:static}
+ .market-focus{flex-flow:row wrap}
+ #trade .catalog-row{padding-block:3px}
+ #trade .market-quantity{margin:0}
+ #trade #market-buy{width:auto;padding-inline:12px}
+ #trade .bag-reserve{gap:8px}
 }

@@ -9,10 +9,10 @@ test("equipment appears in wholesale, can be bought, and autosaves its stock", a
   await page.locator("#open-wholesale").click();
   const sword = ITEMS.find(x=>x.id==="iron-sword")!;
   const vest = ITEMS.find(x=>x.id==="leather-vest")!;
-  await expect(page.getByRole("button",{name:"Buy 1 T1 Sword & Shield"})).toBeVisible();
-  await expect(page.getByRole("button",{name:"Buy 1 T1 Leather Vest"})).toBeVisible();
-  await page.getByRole("button",{name:"Buy 1 T1 Sword & Shield"}).click();
-  await page.getByRole("button",{name:"Buy 1 T1 Leather Vest"}).click();
+  for(const item of [sword,vest]){
+    await page.locator('#wholesale-catalog [data-item-id="'+item.id+'"]').click();
+    await page.getByRole("button",{name:"Buy 1 "+item.name}).click();
+  }
   await expect(page.locator("#merchant-gold")).toHaveText("Merchant gold: "+(20-sword.wholesaleCost-vest.wholesaleCost)+"g");
   await page.locator("#close-wholesale").click();
   await page.keyboard.press("Tab");

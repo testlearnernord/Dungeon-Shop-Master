@@ -1,15 +1,11 @@
-#graveyard-interact{position:fixed;bottom:17vh;left:50%;transform:translateX(-50%);z-index:1400;background:#182120;color:#f0d7a5;border:1px solid #b78b53;padding:.6em 1em;border-radius:5px;font:700 15px Georgia,serif;pointer-events:auto}
-#graveyard-interact[hidden]{display:none}
-#graveyard-dialog{max-width:min(660px,94vw);width:660px}
-.graveyard-list{display:grid;gap:.6em;max-height:55vh;overflow:auto}
-.graveyard-row{display:flex;align-items:center;gap:.65em;padding:.5em;border:1px solid #a48b5e;background:#151e1c;border-radius:4px}
-.graveyard-row>.roster-portrait{width:46px;height:46px;flex:none}
-.graveyard-body{flex:1;display:grid;gap:.2em;min-width:0}.graveyard-body small{color:#c6b89a}.graveyard-loot{display:flex;gap:.3em;align-items:center;flex-wrap:wrap;font-size:.8em}.graveyard-loot svg,.graveyard-loot img{width:24px;height:24px}
-
-#graveyard-dialog{background:linear-gradient(145deg,#222724,#151c1c);border:1px solid #a3895c;color:#eedfc6;box-shadow:0 18px 55px #000b;padding:1.1em}
-#graveyard-dialog h2{font:700 1.6em Georgia,serif;color:#e3c48b;letter-spacing:.04em}
-.graveyard-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:.4em;margin:.7em 0}
-.graveyard-tabs button[aria-pressed="true"]{background:#5b4830;border-color:#e1c28a}
-.graveyard-row{background:linear-gradient(110deg,#282c26,#17201e)}
-.graveyard-row button{border:1px solid #b09869;border-radius:4px;color:#f2deb9;background:#3e3426;padding:.4em .6em;cursor:pointer}
-.graveyard-row button:disabled{opacity:.5;cursor:default}
+#graveyard-interact{position:fixed;bottom:18vh;left:50%;transform:translateX(-50%);z-index:18;background:var(--ld-edge);color:var(--ld-gold);border:var(--shop-seam);padding:.6em 1em;font:var(--shop-face);pointer-events:auto}
+#graveyard-dialog{--sheet:655px}
+.graveyard-tabs{display:flex;gap:.45em;margin:.7em 0;flex-wrap:wrap}
+.graveyard-row,.graveyard-body strong,.graveyard-loot{display:flex;align-items:center;gap:.55em}
+.graveyard-row{padding:.8em .4em;border-top:var(--shop-seam)}
+.graveyard-row>.roster-portrait{width:54px;height:54px;flex:none;border-radius:50%;border:1px solid var(--ld-line);filter:saturate(.6)}
+.graveyard-body{flex:1;display:grid;gap:.2em;min-width:0}
+.graveyard-body small{color:var(--ld-muted)}
+.graveyard-loot{gap:.3em;flex-wrap:wrap;font-size:.94em}
+.graveyard-loot svg,.graveyard-loot img{width:26px;height:26px}
+@media(max-width:520px){.graveyard-row{flex-wrap:wrap}.graveyard-row button{width:100%}}

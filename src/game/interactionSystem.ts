@@ -1,3 +1,4 @@
+import {itemIcon} from "../uiIcons.ts";
 import type { MerchantAction } from "./merchantActions.ts";
 import type { GameStore } from "./gameStore.ts";
 import { Camera } from "@babylonjs/core/Cameras/camera";
@@ -241,9 +242,20 @@ export class InteractionSystem {
     const bag=selected?{...this.store.state.shopEconomy.bag,
       [selected]:availableBagUnits(this.store.state,selected)}:this.store.state.shopEconomy.bag;
     const hint=describeShelfFocus(current,selected,bag,locked,this.quickbar.slots);
-    if(heading.textContent!==hint.title)heading.textContent=hint.title;
-    if(action.textContent!==hint.instruction)
-      action.textContent=hint.instruction;
+    const illustrated=current.itemId??selected;
+    if(heading.textContent!==hint.title||heading.dataset.product!==(illustrated??"")){
+      heading.textContent=hint.title;
+      heading.dataset.product=illustrated??"";
+      if(illustrated)heading.prepend(itemIcon(illustrated));
+    }
+    const short=locked?"Reserved":hint.tone==="ready"?
+      "LMB Stock · Shift + LMB Fill"+(current.quantity?" · RMB Remove":current.itemId?" · MMB Clear":" · MMB Assign"):
+      hint.instruction.split(" · Shift+right-click")[0].replace("Right-click: remove one","RMB Remove");
+    if(action.textContent!==short)action.textContent=short;
+    if(panel.title!==hint.instruction){
+      panel.title=hint.instruction;
+      action.setAttribute("aria-label",hint.instruction);
+    }
     panel.dataset.tone=hint.tone;
     panel.dataset.slotId=current.id;
     panel.hidden=false;

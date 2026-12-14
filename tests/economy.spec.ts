@@ -25,7 +25,7 @@ test("wholesale and physical stocking preserve stock and gold without modal inpu
   const bread = ITEMS.find((item) => item.id === "bread")!;
   await expect(page.locator("#merchant-gold")).toHaveText(`Merchant gold: ${20 - bread.wholesaleCost}g`);
   await expect(page.locator("#wholesale-message")).toContainText("Bought 1 Waybread");
-  await expect(page.locator('#wholesale-catalog [data-item-id="bread"] .catalog-bag-amount')).toHaveText("Bag: 3");
+  await expect(page.locator('.market-focus .catalog-bag-amount')).toContainText("Bag: 3");
   // Holding a native activation key must not place repeat orders.
   await buy.focus();
   await page.keyboard.down("Enter");
@@ -77,6 +77,7 @@ test("wholesale and physical stocking preserve stock and gold without modal inpu
   await expect(page.locator("#wholesale")).toBeInViewport();
   await page.locator("#close-wholesale").click();
   await page.keyboard.press("Tab");
+  await page.locator('#inventory-dialog [data-bag-item="bread"] button').click();
   await page.getByRole("button",{name:"Discard 1 Waybread",exact:true}).click();
   await expect(page.locator("#inventory-dialog .bag-message")).toContainText("Discarded");
   await page.keyboard.press("Tab");

@@ -3,16 +3,17 @@ import type {Camera} from "@babylonjs/core/Cameras/camera";
 import {cellarGraveyardPose} from "./game/cellarRoom.ts";
 import {CELLAR_FLOOR_Y} from "./game/cellarRoom.ts";
 import {renderHeroPortrait} from "./heroCard.ts";
-import {goldIcon,itemIcon} from "./uiIcons.ts";
+import {GEAR_BY_ITEM} from "./game/gearCatalog.ts";
+import {goldIcon,itemIcon,uiIcon,setIconButton} from "./uiIcons.ts";
 import {relicChip,renderRelicLedger} from "./relicLedger.ts";
 import "./graveyardHud.css";
 export function setupGraveyardHud(store:GameStore,camera:Camera,shopActive:()=>boolean){
  const entry=document.createElement("button");entry.id="graveyard-interact";entry.type="button";entry.textContent="E · Graveyard";entry.hidden=true;
- const dialog=document.createElement("dialog");dialog.id="graveyard-dialog";dialog.className="cellar-forge-dialog";dialog.setAttribute("aria-label","Graveyard");
- const title=document.createElement("h2");title.textContent="GALVIK'S GRAVEYARD";
+ const dialog=document.createElement("dialog");dialog.id="graveyard-dialog";dialog.setAttribute("aria-label","Graveyard");
+ const title=document.createElement("h2");title.textContent="Graveyard";
  const status=document.createElement("p");const list=document.createElement("div");list.className="graveyard-list";
  const message=document.createElement("p");message.setAttribute("role","status");
- const close=document.createElement("button");close.textContent="Close (Esc)";close.type="button";close.onclick=()=>dialog.close();
+ const close=document.createElement("button");close.textContent="Close (Esc)";close.type="button";setIconButton(close,"close",true);close.onclick=()=>dialog.close();
  const tabs=document.createElement("nav");tabs.className="graveyard-tabs";tabs.setAttribute("aria-label","Graveyard sections");
  let page:"fallen"|"stored"|"relics"="fallen";
  const buttons=(["fallen","stored","relics"] as const).map(id=>{const b=document.createElement("button");b.type="button";b.dataset.page=id;b.onclick=()=>{page=id;signature="";render();};tabs.append(b);return b;});
@@ -23,7 +24,7 @@ export function setupGraveyardHud(store:GameStore,camera:Camera,shopActive:()=>b
   const sig=JSON.stringify([s.fallenHeroes,s.graveyard,r?.phase,r?.heroId,r?.floor,s.employees[0]?.restock?.stage,s.uniqueRelics]);
   if(sig===signature)return;signature=sig;
   const phases:Record<string,string>={"to-portal":"Walking to portal","cross-out":"Entering dungeon",search:"Searching for body",pickup:"Lifting body",carry:"Returning with body","cross-in":"Returning to shop","to-cellar":"Descending to cellar",deposit:"Laying body to rest"};
-  status.textContent=busy?"Tettel · "+(phases[r!.phase]??r!.phase)+" · Floor "+r!.floor:"Tettel available · recover one body at a time";
+  status.textContent=busy?"Tettel · "+(phases[r!.phase]??r!.phase)+" · Floor "+r!.floor:"Tettel available";
   buttons[0].textContent="Fallen ("+(s.fallenHeroes.length+(busy&&r&&!s.fallenHeroes.some(b=>b.heroId===r.heroId)?1:0))+")";
   buttons[1].textContent="Interred ("+(s.graveyard?.length??0)+")";buttons[2].textContent="Relics";
   buttons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.page===page)));
@@ -41,9 +42,15 @@ export function setupGraveyardHud(store:GameStore,camera:Camera,shopActive:()=>b
    for(const [id,n] of [["bread",hero.inventory.bread],["healing-herb",hero.inventory.healing]] as const)if(n){const icon=itemIcon(id);icon.setAttribute("aria-label",id+" ×"+n);loot.append(icon,document.createTextNode("×"+n));}
    for(const [id,n] of Object.entries(hero.inventory.finds??{}))if(n){const icon=itemIcon(id);icon.setAttribute("aria-label",id+" ×"+n);loot.append(icon,document.createTextNode("×"+n));}
    const relics=(s.uniqueRelics??[]).filter(v=>v.heroId===row.heroId&&v.status!=="purchased");
-   const info=document.createElement("small");info.textContent=[hero.equipment.weapon,hero.equipment.armor].filter(Boolean).join(" · ")||"No equipment";
-   body.append(name,desc,loot,info,...relics.map(v=>relicChip(v.id)));card.append(renderHeroPortrait(hero),body);
-   if(!row.stored){const b=document.createElement("button");b.type="button";b.textContent=busy&&r?.heroId===row.heroId?"Assigned":"Send Tettel";b.disabled=busy;b.onclick=()=>{message.textContent=store.dispatchCorpseRecovery(row.heroId);render();};card.append(b);}
+   const equipment=[hero.equipment.weapon,hero.equipment.armor];
+   for(const [id,gear] of Object.entries(GEAR_BY_ITEM)){
+     if(!equipment.includes(gear.name))continue;
+     const icon=itemIcon(id);icon.setAttribute("aria-label",gear.name);
+     const slot=document.createElement("span");slot.title=gear.name;slot.append(icon);loot.append(slot);
+   }
+   name.prepend(uiIcon("skull"));
+   body.append(name,desc,loot,...relics.map(v=>relicChip(v.id)));card.append(renderHeroPortrait(hero),body);
+   if(!row.stored){const b=document.createElement("button");b.type="button";b.className="merchant-primary";b.textContent=busy&&r?.heroId===row.heroId?"Assigned":"Send Tettel";b.disabled=busy;b.onclick=()=>{message.textContent=store.dispatchCorpseRecovery(row.heroId);render();};card.append(b);}
    list.append(card);
   }
   if(!list.children.length)list.textContent=page==="stored"?"No bodies interred yet.":"No adventurers awaiting recovery.";

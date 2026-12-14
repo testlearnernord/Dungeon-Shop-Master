@@ -8,7 +8,7 @@ test("manual checkout receipts are real and bedtime cannot sell stock by itself 
   page.on("pageerror",error=>errors.push(error.message));
   await page.goto("./");
   await expect(page.locator("#day")).toHaveText("Day 1");
-  await expect(page.locator("#sales-banner")).toContainText("No sales today.");
+  await expect(page.locator("#sales-ledger-summary")).toContainText("0 sold / +0g");
   await expect(page.locator("#sales-receipts")).toContainText("No purchases on this day.");
 
   // Seed a transaction through the SAME pure cashier commit used by the
@@ -48,8 +48,8 @@ test("manual checkout receipts are real and bedtime cannot sell stock by itself 
   }) as GameState;
   const receipts=currentDayReceipts(state);
   expect(receipts.length).toBeGreaterThan(0);
-  await expect(page.locator("#sales-banner")).toContainText(
-    state.shopEconomy.dailySales.units+" items sold · +"+state.shopEconomy.dailySales.revenue+"g");
+  await expect(page.locator("#sales-ledger-summary")).toContainText(
+    state.shopEconomy.dailySales.units+" sold / +"+state.shopEconomy.dailySales.revenue+"g");
   await expect(page.locator("#merchant-gold")).toHaveText(
     "Merchant gold: "+state.shopEconomy.balance+"g");
   // The complete shop disclosure is hidden behind the compact HUD toggle.
@@ -70,7 +70,7 @@ test("manual checkout receipts are real and bedtime cannot sell stock by itself 
   // Paid receipts survive as history but no second checkout is invented.
   await advanceTestDay(page);
   await expect(page.locator("#day")).toHaveText("Day 2");
-  await expect(page.locator("#sales-banner")).toContainText("No sales today.");
+  await expect(page.locator("#sales-ledger-summary")).toContainText("0 sold / +0g");
   await expect(page.locator("#merchant-gold")).toHaveText(
     "Merchant gold: "+state.shopEconomy.balance+"g");
   const after=await page.evaluate(async()=>{
@@ -82,7 +82,7 @@ test("manual checkout receipts are real and bedtime cannot sell stock by itself 
   await expect(page.locator("#save-status")).toHaveText("Saved Day 2.");
   await page.reload();
   await expect(page.locator("#day")).toHaveText("Day 2");
-  await expect(page.locator("#sales-banner")).toContainText("No sales today.");
+  await expect(page.locator("#sales-ledger-summary")).toContainText("0 sold / +0g");
   const restored=await page.evaluate(async()=>{
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
     return new CampaignStorage().loadGame();

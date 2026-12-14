@@ -98,10 +98,10 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
     const priority=(h:typeof active[number])=>h.status==="at-shop"?0:critical(h)?1:h.status==="combat"?2:3;
     active.sort((a,b)=>priority(a)-priority(b)||(b.floor??0)-(a.floor??0)||a.id.localeCompare(b.id,undefined,{numeric:true}));
     const background=ctx.createLinearGradient(0,0,1536,960);
-    background.addColorStop(0,"#182b2a");background.addColorStop(1,"#101c1e");
+    background.addColorStop(0,"#242321");background.addColorStop(1,"#111011");
     ctx.fillStyle=background;ctx.fillRect(0,0,1536,960);
     const text=(value:string,x:number,y:number,size:number,color="#e9e1cc",bold=false,max?:number)=>{
-      ctx.fillStyle=color;ctx.font=(bold?"bold ":"")+size+"px sans-serif";
+      ctx.fillStyle=color;ctx.font=(bold?"bold ":"")+size+"px Georgia, serif";
       if(max===undefined)ctx.fillText(value,x,y);else ctx.fillText(value,x,y,max);
     };
     text("ADVENTURERS",44,66,54,"#f5d6a0",true);
@@ -113,7 +113,7 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
       [fallen+" FALLEN","#e8a496"],
     ];
     stats.forEach(([label,color],i)=>{
-      ctx.fillStyle="#233737";ctx.fillRect(44+i*365,91,343,55);
+      ctx.fillStyle="#201e1c";ctx.fillRect(44+i*365,91,343,55);
       text(label,62+i*365,128,27,color,true,305);
     });
     ctx.fillStyle="#a48758";ctx.fillRect(44,164,1448,3);
@@ -122,16 +122,16 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
       const x=44+(i%2)*734,y=186+Math.floor(i/2)*141;
       const hp=hero.health??0,max=hero.maxHealth??1,ratio=Math.max(0,Math.min(1,hp/max));
       const accent=hero.role==="tank"?"#a8c6e8":hero.role==="healer"?"#9bd4b2":"#ecc98e";
-      ctx.fillStyle="#253535";ctx.fillRect(x,y,cardW,cardH);
+      ctx.fillStyle="#2b2926";ctx.fillRect(x,y,cardW,cardH);
       ctx.fillStyle=critical(hero)?"#de7762":accent;ctx.fillRect(x,y,5,cardH);
       const index=availablePortraitIndex(portraits,portraitIndex(hero.id,hero.name),
         legacyHeroPortraitIndex(hero.id,hero.name));
       const portrait=portraitAtlasImage(portraits,index);
       if(portrait.complete&&portrait.naturalWidth>0){
         const rect=portraitSourceRect(portrait,index);
-        ctx.save();ctx.beginPath();ctx.rect(x+14,y+14,84,84);ctx.clip();
+        ctx.save();ctx.beginPath();ctx.arc(x+56,y+56,42,0,Math.PI*2);ctx.clip();
         ctx.drawImage(portrait,rect.sx,rect.sy,rect.sw,rect.sh,x+14,y+14,84,84);ctx.restore();
-        ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.strokeRect(x+14,y+14,84,84);
+        ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.stroke();
       }
       text(hero.name,x+112,y+31,29,"#f4e7ca",true,300);
       text("Lv "+hero.level+" · "+hero.role.toUpperCase(),x+112,y+60,23,accent,true,170);
@@ -150,7 +150,7 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
           GEAR_BY_ITEM[key].name===hero.equipment[slot]);
         const gear=id?GEAR_BY_ITEM[id]:null;
         const icon=equipmentIcons.get(id??empty);
-        ctx.fillStyle="#182727";ctx.fillRect(left,y+69,50,59);
+        ctx.fillStyle="#1c1917";ctx.fillRect(left,y+69,50,59);
         ctx.strokeStyle=gear?.tier===2?"#d2b27d":gear?"#7c938d":"#4d5955";
         ctx.lineWidth=1;ctx.strokeRect(left+.5,y+69.5,49,58);
         if(icon)ctx.drawImage(icon,left+4,y+71,42,42);
@@ -165,8 +165,8 @@ export function createRosterBoard(scene: Scene, store: GameStore,profiler?:Store
       // percentages. Share the same XP projection as the expanded cards.
       const meter=(label:string,value:string,fill:number,top:number,color:string,valueColor:string)=>{
         text(label,x+240,y+top+12,20,"#c4d2cb",true,45);
-        ctx.fillStyle="#111b1b";ctx.fillRect(x+291,y+top,262,12);
-        ctx.fillStyle=color;ctx.fillRect(x+291,y+top,262*fill,12);
+        ctx.fillStyle="#111b1b";ctx.fillRect(x+291,y+top,262,8);
+        ctx.fillStyle=color;ctx.fillRect(x+291,y+top,262*fill,8);
         text(value,x+565,y+top+13,21,valueColor,true,127);
       };
       meter("HP",Math.round(hp)+"/"+max,ratio,77,
