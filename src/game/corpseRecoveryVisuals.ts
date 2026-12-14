@@ -14,15 +14,28 @@ import {recoveryInDungeon,recoveryCarrying,recoveryGestureProgress} from "./corp
 import {relicDefinition} from "./uniqueRelics.ts";
 import {CELLAR_FLOOR_Y,GRAVEYARD_POSITION,cellarGraveyardPose,graveyardPoint} from "./cellarRoom.ts";
 import {TransformNode as FixtureRoot} from "@babylonjs/core/Meshes/transformNode";
+import {HqDungeonDetail,type HqDungeonDetailTarget} from "./hqDungeonDetail.ts";
+import {Texture} from "@babylonjs/core/Materials/Textures/texture";
+import {Mesh as BillboardMesh} from "@babylonjs/core/Meshes/mesh";
 /** A full identity/equipment-bearing hero body, not the generic skeleton marker.
  * Presentation only: ownership remains in the dead roster and recovery checkpoint. */
 export function tutorialBody(scene:Scene,state:GameState,heroId:string):HeroVisual|null{
  const hero=state.adventurers.find(h=>h.id===heroId);
  if(!hero)return null;
  const body=createHeroVisual(scene,{id:hero.id,role:hero.role,equipment:hero.equipment},"tutorial-body-"+hero.id);
+ // No block-character corpse while HQ loads: the skull marker remains visible.
+ for(const mesh of body.root.getChildMeshes()){mesh.isVisible=false;mesh.isPickable=false;}
  body.root.metadata={fallenHeroId:hero.id,visualKind:"complete-tutorial-corpse"};
  body.root.rotation.x=Math.PI/2;
  return body;
+}
+function corpseDetail(scene:Scene){
+ const detail=new HqDungeonDetail(scene,async target=>{const {createHqShopPreviewOwner}=await import("./hqShopPreviewBootstrap.ts");return target.isDisposed?undefined:createHqShopPreviewOwner(target,import.meta.env.BASE_URL);});
+ scene.onDisposeObservable.addOnce(()=>detail.dispose());return detail;
+}
+function corpseTarget(state:GameState,body:HeroVisual|null,id:string):HqDungeonDetailTarget[]{
+ const h=state.adventurers.find(h=>h.id===id);
+ return body&&h&&body.root.isEnabled()?[{model:body,identity:{id:h.id,name:h.name,role:h.role,equipment:h.equipment},walking:false,gait:0,floorPick:false,corpseMounted:true,replayTime:0}]:[];
 }
 const smooth=(t:number)=>{const n=Math.max(0,Math.min(1,t));return n*n*(3-2*n);};
 const shoulderPoint=new Vector3(-.33,1.30,-1.03);
@@ -48,6 +61,7 @@ function depositPose(body:HeroVisual,parent:TransformNode,at:Vector3,progress:nu
 }
 export function setupTutorialShopBody(scene:Scene){
  let body:HeroVisual|null=null;let id="";
+ const detail=corpseDetail(scene);
  let resting:HeroVisual|null=null,restingId="";
  const restingPoint=new Vector3(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.39,GRAVEYARD_POSITION.z-.92);
  const graves=new Map<string,Mesh>();
@@ -93,11 +107,12 @@ export function setupTutorialShopBody(scene:Scene){
   if((latest?.heroId??"")!==restingId){resting?.root.dispose(false,true);resting=latest?tutorialBody(scene,state,latest.heroId):null;restingId=latest?.heroId??"";}
   if(resting){laidBody(resting,restingPoint);resting.root.rotationQuaternion=Quaternion.RotationYawPitchRoll(pose.rotation*Math.PI/2,Math.PI/2,0);resting.root.setEnabled(r?.phase!=="deposit");}
   const shown=r?.phase==="cross-in"||r?.phase==="to-cellar"||r?.phase==="deposit";
-  if(!shown||!r){body?.root.dispose(false,true);body=null;id="";return;}
+  if(!shown||!r){body?.root.dispose(false,true);body=null;id="";detail.setTargets(corpseTarget(state,resting,restingId),restingId);return;}
   if(id!==r.heroId){body?.root.dispose(false,true);body=tutorialBody(scene,state,r.heroId);id=r.heroId;}
   if(!body)return;
   if(r.phase==="deposit")depositPose(body,tettel,restingPoint,recoveryGestureProgress(r,state.worldClock.tick));
   else attachBody(body,tettel);
+  detail.setTargets([...corpseTarget(state,body,id),...corpseTarget(state,resting,restingId)],id);
  };
 }
 /** A one-shot, short, world-positioned magical impact. No render-driven death. */
@@ -130,6 +145,9 @@ function makeLightning(scene:Scene,at:Vector3){
 export function setupTutorialDungeonVisuals(scene:Scene,floor:number,world:(p:DungeonPoint)=>Vector3,onStrike:()=>void){
  let body:HeroVisual|null=null,bodyId="",worker:TettelVisual|null=null,workerReady=false;
  let lastRelic="",effect:ReturnType<typeof makeLightning>|null=null;
+ const detail=corpseDetail(scene),otherBodies=new Map<string,HeroVisual>(),markers=new Map<string,Mesh>();
+ const markerMat=new StandardMaterial("fallen-skull-marker",scene);markerMat.disableLighting=true;markerMat.emissiveColor=Color3.White();markerMat.backFaceCulling=false;
+ const tex=new Texture(import.meta.env.BASE_URL+"assets/ui/fallen-skull.svg",scene);tex.hasAlpha=true;markerMat.diffuseTexture=tex;markerMat.useAlphaFromDiffuseTexture=true;
  let previousTarget:Vector3|null=null,lastTarget:Vector3|null=null,progress=1,gait=0;
  return {update(state:GameState,dt:number,visible:(p:DungeonPoint)=>boolean,active:boolean,frozen:boolean){
    const relic=state.uniqueRelics?.find(r=>{const d=relicDefinition(r.id);return d?.onPickup==="fatal-lightning"&&d.floor===floor;});
@@ -167,6 +185,20 @@ export function setupTutorialDungeonVisuals(scene:Scene,floor:number,world:(p:Du
        }else laidBody(body,at);
      }
    }
+   const visibleBodies=active?state.fallenHeroes.filter(b=>b.floor===floor&&visible(b)):[];
+   for(const [id,m] of markers)if(!visibleBodies.some(b=>b.heroId===id)){m.dispose();markers.delete(id);}
+   for(const [id,b] of otherBodies)if(!visibleBodies.some(v=>v.heroId===id)||id===victimId){b.root.dispose(false,true);otherBodies.delete(id);}
+   for(const corpse of visibleBodies){
+     let marker=markers.get(corpse.heroId);
+     if(!marker){marker=MeshBuilder.CreatePlane("fallen-marker-"+corpse.heroId,{size:.85},scene);marker.billboardMode=BillboardMesh.BILLBOARDMODE_ALL;marker.material=markerMat;marker.isPickable=true;marker.checkCollisions=false;marker.metadata={fallenHeroId:corpse.heroId};markers.set(corpse.heroId,marker);}
+     marker.position.copyFrom(world(corpse));marker.position.y=1.5;
+     scene.getMeshByName("fallen-remains-"+corpse.heroId)?.setEnabled(false);
+     if(corpse.heroId!==victimId){
+       let model=otherBodies.get(corpse.heroId);if(!model){model=tutorialBody(scene,state,corpse.heroId)??undefined;if(model)otherBodies.set(corpse.heroId,model);}
+       if(model){const at=world(corpse);at.y=.24;laidBody(model,at);model.root.setEnabled(true);}
+     }
+   }
+   detail.setTargets([...corpseTarget(state,body,bodyId),...[...otherBodies].flatMap(([id,b])=>corpseTarget(state,b,id))],bodyId||null);
    const key=relic?.heroId??"";
    if(active&&key&&key!==lastRelic){
      lastRelic=key;

@@ -18,6 +18,8 @@ export interface HqDungeonDetailTarget {
   /** Absolute recorded presentation time, never the live acting clock. */
   readonly replayTime?:number;
   readonly replayDead?:boolean;
+  /** Static HQ actor mounted to the existing corpse/transport anchor. */
+  readonly corpseMounted?:boolean;
 }
 type OwnerLoader=(scene:Scene)=>Promise<HqHeroPresentationScene|undefined>;
 interface ActiveDetail {
@@ -174,6 +176,19 @@ export class HqDungeonDetail{
       // Paused archive frames do not repeat expensive skin/morph/gear work.
       const recordedKey=target.replayTime===undefined?undefined:JSON.stringify([target.replayTime,target.replayDead,target.walking,root.position.asArray(),root.rotation.y]);
       if(recordedKey!==undefined&&active.recordedPoseKey===recordedKey&&actor.anchor.isEnabled())return;
+      if(target.corpseMounted){
+        // Parent to the same horizontal transform used by pickup, carry and
+        // deposit, including Tettel's movement. No independent actor position.
+        actor.anchor.parent=root;actor.anchor.position.setAll(0);
+        actor.anchor.rotationQuaternion=null;actor.anchor.rotation.setAll(0);
+        actor.mesh.isPickable=false;actor.mesh.checkCollisions=false;
+        if(active.recordedPoseKey!=="corpse"||!actor.anchor.isEnabled()){
+          request.setOccupiedHands(["Left","Right"]);
+          const result=request.pose("hero.idle",.25,0,1,undefined,{time:0});
+          active.recordedPoseKey="corpse";this.visibility(active,result.status==="selected");
+        }
+        return;
+      }
       actor.anchor.position.copyFrom(root.position);
       // Legacy remains pose lowers its root by .17; HQ has its own crouch.
       if(target.lootProgress!==undefined)actor.anchor.position.y+=.17;

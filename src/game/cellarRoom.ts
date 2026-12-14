@@ -9,7 +9,7 @@ export const CELLAR_ENTRY_X=-.85;
 export interface CellarGraveyardPlacement{readonly id:"cellar-graveyard";readonly x:number;readonly z:number;readonly rotation:0|1|2|3}
 export const DEFAULT_CELLAR_GRAVEYARD:CellarGraveyardPlacement={id:"cellar-graveyard",x:5.5,z:-32,rotation:0};
 export const cellarGraveyardPose=(state:{readonly cellarGraveyard?:CellarGraveyardPlacement})=>state.cellarGraveyard??DEFAULT_CELLAR_GRAVEYARD;
-export const GRAVEYARD_POSITION=DEFAULT_CELLAR_GRAVEYARD;
+export const GRAVEYARD_POSITION={x:DEFAULT_CELLAR_GRAVEYARD.x,z:DEFAULT_CELLAR_GRAVEYARD.z} as const;
 export function graveyardPoint(p:CellarGraveyardPlacement,x:number,z:number){const q=turnShopOffset(x,z,p.rotation);return {x:p.x+q.x,z:p.z+q.z};}
 export function graveyardBodyBounds(p:CellarGraveyardPlacement=DEFAULT_CELLAR_GRAVEYARD):FurnitureBounds{return furnitureBounds(p);}
 export function graveyardClearance(p:CellarGraveyardPlacement=DEFAULT_CELLAR_GRAVEYARD):FurnitureBounds{
