@@ -20,7 +20,7 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   }
   await page.setViewportSize({width:1600,height:900});
   await page.goto("./?e2e-pause-world");
-  await expect(page.locator("#day")).toHaveText("Day 1");
+  await expect(page.locator("#day")).toHaveText("Day 1",{timeout:15000});
   await expect.poll(()=>page.evaluate(()=>typeof (window as any).__shopTestAdvanceDungeonTick),{timeout:30000}).toBe("function");
   await page.evaluate(()=>{(window as any).__shopTestAdvanceDungeonTick();});
   await page.locator("#open-dungeon").click();

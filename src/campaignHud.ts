@@ -1,4 +1,4 @@
-import { CampaignStorage, createSave, parseSave } from "./game/campaignSave";
+import { CampaignOpenTimeout, CampaignStorage, createSave, parseSave } from "./game/campaignSave";
 import { createGameState, type GameState } from "./game/gameState";
 import { GameStore } from "./game/gameStore";
 import {shouldQueueCampaignSave} from "./game/campaignSaveCadence.ts";
@@ -7,7 +7,12 @@ import {createLatestSaveQueue} from "./game/latestSaveQueue.ts";
 export async function loadCampaign() {
   const storage = new CampaignStorage();
   try {
-    const state = await storage.loadGame();
+    // A cold browser can miss the first IndexedDB open deadline. Retry the
+    // initial read once, before enabling any menu action or autosave.
+    const state = await storage.loadGame().catch((error:unknown)=>{
+      if(!(error instanceof CampaignOpenTimeout))throw error;
+      return storage.loadGame();
+    });
     return { storage, state: state ?? createGameState(), continued: state !== null, error: "" };
   } catch (error) {
     return { storage, state: createGameState(), continued: false, error: describe(error) };
