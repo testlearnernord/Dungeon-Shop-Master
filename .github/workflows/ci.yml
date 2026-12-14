@@ -50,6 +50,9 @@ jobs:
         if: always() && !cancelled()
         run: |
           if git diff --name-only HEAD^ HEAD | grep -Eq '^(src/(liveDungeonHud\.ts|liveDungeonInterface\.css|galvikInterventionHud\.css|worldEventFeedHud\.ts|profileDeck\.ts|corpseCard\.ts)|tests/unifiedLiveDungeonHud\.spec\.ts)$'; then
+            if git log -1 --format=%s HEAD^2 | grep -Fq '[hud-preview]'; then
+              export DSM_LIVE_PREVIEWS=1
+            fi
             xvfb-run -a npx playwright test tests/unifiedLiveDungeonHud.spec.ts
           fi
       - name: Save LIVE interface previews

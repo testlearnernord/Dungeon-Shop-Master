@@ -204,6 +204,7 @@ export function setupLiveDungeonHud(
   let watchLabelBeforeMount="";
   const wallTargets=node("div","galvik-wall-targets");interventionContext.append(wallTargets);
   let selectedPower:GalvikSprite="freeze";let wallSignature="";
+  let powerInspected=false;
   function castWall(id:PilotWallId){
     if(!session.isActive||viewer.liveMapFloor!==1||selectedPower!=="wall")return;
     detailStatus.textContent=store.castWallbreaker(1,id);wallSignature="";syncWalls();
@@ -238,20 +239,24 @@ export function setupLiveDungeonHud(
     heroTab.setAttribute("aria-pressed",String(showHero));
     powerTab.setAttribute("aria-pressed",String(!showHero));
     heroContext.hidden=!showHero;
-    context.hidden=!active&&!showHero;
-    interventionContext.hidden=!active||showHero;
+    // The toolbar already announces frozen time. Open the explanation on demand.
+    const showPower=active&&!showHero&&(powerInspected||hasHero);
+    context.hidden=!showPower&&!showHero;
+    interventionContext.hidden=!showPower;
   }
-  function inspectPower(button:HTMLButtonElement,name:string,sprite:GalvikSprite,description:string,active:boolean){
+  function inspectPower(button:HTMLButtonElement,name:string,sprite:GalvikSprite,description:string){
+    powerInspected=true;
     for(const entry of powerButtons)entry.setAttribute("aria-pressed",String(entry===button));
     detailArt.replaceChildren(galvikSprite(sprite));detailTitle.textContent=name;detailDescription.textContent=description;
     selectedPower=sprite;wallSignature="";
-    detailStatus.textContent=sprite==="wall"?"Choose a seal · no mana cost yet":active?"Active · shared world clock":"Concept only · not available";
+    detailStatus.textContent=sprite==="wall"?"Choose a seal · no mana cost yet":"Active";
+    detailStatus.hidden=sprite==="freeze";
     syncWalls();
     contextChoice="power";syncContext();
   }
-  const inspectFreeze=()=>inspectPower(freeze,"Time frozen","freeze","Leave Galvik's Power to resume time.",true);
+  const inspectFreeze=()=>inspectPower(freeze,"Time frozen","freeze","Return to observation to resume time.");
   const freeze=action("Time freeze","freeze","Time is stopped",inspectFreeze);
-  const wall=action("Wallbreaker","wall","Break a sealed wall",()=>inspectPower(wall,"Wallbreaker","wall","Shatter a sealed wall.",false));
+  const wall=action("Wallbreaker","wall","Break a sealed wall",()=>inspectPower(wall,"Wallbreaker","wall","Shatter a sealed wall."));
   powerButtons.push(freeze,wall);interventionBar.append(freeze,wall);
 
   let mounted=false,mode:LiveDungeonMode="observation",encounterSignature="";
@@ -282,7 +287,10 @@ export function setupLiveDungeonHud(
     if(mode===next)return;
     mode=next;
     const active=mode==="intervention";
-    if(active){inspectFreeze();contextChoice=heroDetail.el.hidden?"power":"hero";}
+    if(active){
+      inspectFreeze();powerInspected=false;
+      contextChoice=heroDetail.el.hidden?"power":"hero";
+    }
     else contextChoice="hero";
     controlSlot.hidden=true;help.setAttribute("aria-expanded","false");
     headline.textContent=active?"The Power of Galvik":"The Living Dungeon";

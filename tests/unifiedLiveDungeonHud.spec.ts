@@ -2,7 +2,9 @@ import {expect,test} from "@playwright/test";
 
 test("LIVE Dungeon shares its roster, map and context across Observation and Galvik",async({page},testInfo)=>{
   // Keep the images outside the repository. No baseline comparison of the moving world.
+  const previews=process.env.DSM_LIVE_PREVIEWS==="1";
   async function capture(mode:string){
+    if(!previews)return;
     await page.mouse.move(660,380);
     await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
     const bounds=await page.locator("#dungeon-hud").evaluate(root=>{
@@ -34,15 +36,43 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await expect(hud.locator("#dungeon-map-counts")).toBeVisible();
   await expect(hud.locator(".live-floor-info #dungeon-map-counts span")).toHaveCount(6);
   await expect(hud.locator(".live-observation-context")).toHaveCount(0);
-  await capture("observation");
-  // Exercise the overlay against bright floor tiles, not just the black space around a distant map.
-  await page.mouse.wheel(0,-600);
-  for(const [width,height] of [[1280,720],[2560,1440],[1600,900]]){
-    await page.setViewportSize({width,height});
-    await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
-    await capture("close-"+width);
+  await expect(page.locator("body")).not.toHaveClass(/observation-transitioning/);
+  const layout=await hud.evaluate(root=>{
+    const box=(selector:string)=>root.querySelector(selector)!.getBoundingClientRect();
+    const toolbar=box(".dungeon-toolbar"),roster=box(".galvik-roster"),rail=box(".galvik-right-rail");
+    return {
+      clearCenter:document.elementFromPoint(innerWidth/2,toolbar.top+toolbar.height/2)?.id,
+      panelsBelowHeader:Math.min(roster.top,rail.top)>=toolbar.bottom,
+      openWidth:(rail.left-roster.right)/innerWidth,
+      dockHeight:box(".galvik-powers").height,
+      mapCountersInteractive:getComputedStyle(root.querySelector("#dungeon-map-counts span")!).pointerEvents!=="none"
+    };
+  });
+  expect(layout.clearCenter).toBe("renderCanvas");
+  expect(layout.panelsBelowHeader).toBe(true);
+  expect(layout.openWidth).toBeGreaterThan(.65);
+  expect(layout.dockHeight).toBeLessThan(64);
+  expect(layout.mapCountersInteractive).toBe(true);
+
+  if(previews){
+    await capture("observation");
+    // Exercise the overlay against bright floor tiles, not just the black space around a distant map.
+    await page.mouse.wheel(0,-600);
+    for(const [width,height] of [[1280,720],[2560,1440],[1600,900]]){
+      await page.setViewportSize({width,height});
+      await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      await capture("close-"+width);
+    }
+    await toggle.click();
+    await expect(hud).toHaveClass(/galvik-intervention/);
+    await expect(hud.locator(".live-dungeon-context")).toBeHidden();
+    await capture("galvik");
+    await hud.getByRole("button",{name:"Time freeze",exact:true}).click();
+    await expect(hud.locator(".live-intervention-context")).toBeVisible();
+    await toggle.click();
+    await expect(hud).not.toHaveClass(/galvik-intervention/);
+    await hud.locator("#dungeon-reset-camera").click();
   }
-  await hud.locator("#dungeon-reset-camera").click();
   const fold=page.locator(".world-feed-fold");
   await fold.click();await expect(fold).toHaveAttribute("aria-expanded","false");
   await fold.click();await expect(fold).toHaveAttribute("aria-expanded","true");

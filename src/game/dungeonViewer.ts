@@ -166,6 +166,7 @@ export class DungeonViewer {
       const card=render();if(!card)return false;
       this.hoverSignature=key;this.hoverTooltip.replaceChildren(card);
     }
+    this.hoverTooltip.classList.remove("live-room-caption");
     this.hoverTooltip.classList.add("monster-tooltip");this.hoverTooltip.hidden=false;this.placeMapHover(x,y);return true;
   }
   private showMonsterCardHover(card:MonsterCardView,x:number,y:number){
@@ -1018,18 +1019,20 @@ export class DungeonViewer {
       const terrain=this.scene.pick(clientX-rect.left,clientY-rect.top,mesh=>
         mesh.isVisible&&mesh.isEnabled()&&mesh.metadata?.overviewRoomTile===true);
       const cell=terrain?.pickedMesh?.metadata?.roomCell as DungeonPoint|undefined;
-      if(cell)label=roomLabel(cell);
+      if(cell){this.showMapTooltip(roomLabel(cell),clientX,clientY,true);return;}
     }
     this.showMapTooltip(label,clientX,clientY);
   }
 
-  private showMapTooltip(label:string,clientX:number,clientY:number):void{
+  private showMapTooltip(label:string,clientX:number,clientY:number,terrain=false):void{
+    // Bare tiles use a stable caption above the dock so they never cover actors under the cursor.
+    this.hoverTooltip.classList.toggle("live-room-caption",terrain);
     this.hoverTooltip.classList.remove("monster-tooltip");
     hideHeroHover();
     this.hoverTooltip.hidden=!label;
     if(!label)return;
     if(this.hoverTooltip.textContent!==label)this.hoverTooltip.textContent=label;
-    this.placeMapHover(clientX,clientY);
+    if(!terrain)this.placeMapHover(clientX,clientY);
   }
 
   private createScene(layout: DungeonLayout): void {
@@ -1559,7 +1562,7 @@ export class DungeonViewer {
         // Same stable selector serves both LIVE modules and the compact arena fallback.
         const dot=document.createElement("span");dot.className="live-roster-dot";
         const info=document.createElement("span");info.className="live-roster-info";
-        const name=document.createElement("strong");name.className="live-roster-name";name.textContent=hero.name+" · Lv "+hero.level;
+        const name=document.createElement("strong");name.className="live-roster-name";name.textContent=hero.name;
         const activity=document.createElement("small");activity.className="live-roster-activity";
         const role=uiIcon(hero.role==="tank"?"shield":hero.role==="healer"?"heart":"swords");role.setAttribute("aria-label",hero.role);role.setAttribute("role","img");role.removeAttribute("aria-hidden");
         activity.append(role,document.createElement("span"));
