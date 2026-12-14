@@ -74,7 +74,7 @@ test("Galvik assigns an unowned product to a real empty shelf and explicitly cle
   await expect(inventory).toBeVisible();
   await inventory.locator('[data-bag-item="forged-spear"] .bag-item-pick').click();
   await inventory.locator('[data-bind-slot="1"]').click();
-  await inventory.getByRole("button",{name:"Close (TAB / Esc)"}).click();
+  await page.locator("#close-wholesale").click();
   await page.keyboard.press("1");
   const middleClick=async()=>{
     const bounds=await page.locator("#renderCanvas").boundingBox();

@@ -40,9 +40,16 @@ export function setupDebtBookHud(
   const filter=dialog.querySelector<HTMLSelectElement>("#debt-book-filter")!;
   const close=():void=>{if(dialog.open)dialog.close();};
   const money=(value:number)=>new Intl.NumberFormat("en-US").format(value)+"g";
+  let previous="";
   const render=():void=>{
     if(!dialog.open)return;
     const state=store.state;
+    const key=JSON.stringify([filter.value,state.shopDebts,state.events.length,
+      state.adventurers.map(h=>[h.id,h.name,h.status==="dead"])]);
+    if(previous===key)return;
+    previous=key;
+    const expanded=new Set([...entries.querySelectorAll<HTMLDetailsElement>("details[open]")].map(el=>el.dataset.heroId));
+    const focused=document.activeElement?.closest("details")?.dataset.heroId;
     const heroes=new Map(state.adventurers.map(hero=>[hero.id,hero]));
     const displayNames=heroDisplayNames(state.adventurers);
     const total=state.shopDebts.reduce((sum,debt)=>sum+debt.outstandingGold,0);
@@ -82,7 +89,8 @@ export function setupDebtBookHud(
     for(const debt of filtered){
       const hero=heroes.get(debt.heroId);
       const section=document.createElement("details");
-      section.className="debt-book-account";
+      section.className="debt-book-account";section.dataset.heroId=debt.heroId;
+      section.open=expanded.has(debt.heroId);
       const heading=document.createElement("summary");
       const identity=document.createElement("span");
       const display=document.createElement("strong");
@@ -117,13 +125,14 @@ export function setupDebtBookHud(
         history.append(note);
       }
       section.append(history);entries.append(section);
+      if(debt.heroId===focused)heading.focus({preventScroll:true});
     }
   };
   const open=():void=>{
     if(dialog.open||document.querySelector("dialog[open]"))return;
     if(document.pointerLockElement===canvas)document.exitPointerLock();
     camera.detachControl();
-    dialog.showModal();render();
+    previous="";dialog.showModal();render();
   };
   filter.addEventListener("change",render);
   dialog.querySelector<HTMLButtonElement>("#debt-book-close")!.addEventListener("click",close);

@@ -30,15 +30,17 @@ This document is a maintainable implementation contract.
    focused overlays are appropriate when readable records require space.
 
 ## Foundations
-- `src/immersiveUi.css` overrides the old CSS last. New UI should prefer the
-  shared tokens `--ui-bg`, `--ui-glass`, `--ui-glass-strong`,
-  `--ui-border`, `--ui-text`, `--ui-muted`, `--ui-gold`,
-  `--ui-focus`, `--ui-danger`, `--ui-success` and `--ui-radius`.
+- Shop and LIVE share the `--ld-*` face, ink, gold, line, edge and shadow
+  tokens from `src/liveDungeonInterface.css`. `src/shopInterface.css` owns
+  the shop frame and sheets. Keep scene-specific rules scoped and reuse
+  `uiIcon`, `itemIcon`, `renderHeroPortrait` and `echoIcon` across surfaces.
+- A soft edge shade protects world-facing text. Use brass for actions,
+  ivory for values and violet for Galvik. Keep explanatory copy in a
+  titled control or a help disclosure. Preserve focus and short key cues.
 - Sizes follow a 4px-based rhythm, with 32–44px interactive targets where
   space permits. Borders are subordinate to content, not the design itself.
-- Headings use restrained fantasy serif; operations, metrics, numbers and
-  microcopy use a clear sans serif. Maintain accessible contrast on bright
-  floor tiles, lava and near-white combat effects.
+- Shop and LIVE use a shared serif face and tabular figures. Test contrast
+  against torchlight, dark rooms and bright effects.
 - Core controls have stable DOM IDs, keyboard access, visible focus, semantic
   button text and shortcuts. `prefers-reduced-motion` must be respected.
 - Tooltips may reveal text, but essential state must never be **icon-only**:
@@ -73,14 +75,16 @@ This document is a maintainable implementation contract.
 | Experience | Contract |
 | --- | --- |
 | Shop header / day / gold | Tiny top-left glance; extra details behind disclosure |
-| Hotbar | Five ~54px translucent saleable slots, no whole-bar background; quantities visible, item label on focus |
+| Hotbar | Six floating bindings with quantity and bag capacity. Manual fill preserves occupied slots and prefers available goods |
 | Live service strip | Conditional small top-center chips for ready-to-pay customers, live expiring restock and credit requests; **F/click selects stock**, no automatic merchant action |
 | Physical shelf focus | The wooden slot remains the only pick/collision target; each stocked unit is a real GLB-derived 3D mesh sharing its loaded geometry, not a billboard or UI sprite. Aimed slot shows item/count/capacity, left/right one-unit clicks, Shift+click fills/empties physical stock, not the assignment; held-cart/bag warnings. Middle-click assigns/toggles the selected quickbar product; a small physical paper label on the shelf lip persists at zero stock. No assignment dialog |
 | Controls | Collapsed by default, expandable above the measured dock |
 | Visitors / roster | Small glance cluster, full cards and tactical details on demand |
-| Wholesale | Item symbols, search, gold, stock, actionable costs and limits |
+| Trade window | Inventory, Market and Recovered share one wallet, capacity and exit. Search the catalog, select an item and quantity, then confirm one quoted purchase |
+| Forge | Four recipes, one selected output, material needs and one craft action |
+| Fishing | The pond stays visible. Alternate the indicated mouse buttons while tracking. Match the gold direction with the cyan pull during an escape |
 | Debt Book / begging | Shared icons and controls, ledger-like typography and readable debt |
-| Merchant ledger | Cinematic day-end chapter experience, consistent tokens and metrics |
+| Merchant ledger | At rest, overnight change and dawn balances alongside four priority World Echoes. Separate receipt and chronological recording chapters |
 | Cashier | Two-stage timed receipt overlay opened from the real staff socket; item pictograms, real collected gold and tip, paid receipt remains visible; **E** explicitly takes the next physically-ready customer's cart without a modal/pointer-lock roundtrip, **Esc** exits; the GameStore is the only payment authority |
 | Blueprint / placement / mining | Context prompt and real-world ghost; not a permanent sidebar |
 | World nameplates / request bubbles | Portrait, level, role, gold and HP; individual icon-based restock/credit requests with real deadlines; one optional short role/item-aware customer remark above a visible NPC at a time, without intercepting world input |
@@ -144,7 +148,7 @@ The worldwide Hero Cards, live event feed and shared 50-ms shop/dungeon world cl
   existing crowded-shop browser flow. This does not replace human
   assessment of legibility and repeated-action friction.
 - Shared combat HP plates and damage numbers hide during optional local intro only, remain noninteractive, respect camera projection and bounded screen placement, and never invent damage in saved replays. Floating numbers are decorative for assistive technology; the original numeric bottom HP/status remains readable. The new grab has a readable windup label and distinct grab/throw status cues. On the Tripo renderer a caught hero's existing model is visibly held between the actual animated left thumb, index and middle finger from successful contact until release, following the wrist's 3D motion; the airborne model then separates continuously from that hand and lands at the real motor location. The segmented legacy renderer remains a simpler fallback; the HUD uses only real recorded HP/lava cues and must not invent a hit for a missed grip.
-- The compact persistent audio panel exposes **separate Music and Effects rows**. `#music-toggle`/`#music-volume` control the scene MP3 player; `#sfx-toggle`/`#sfx-volume` independently control synthesized effect feedback and the Troll arena ambience. Each range has a visible label and accessible name; toggles report `aria-pressed`. V arena opens with a temporary balanced mix of **Music 16% / SFX 40%**. The two sliders show these actual active levels; arena edits last for that arena visit only, while the prior persisted shop volumes are restored on exit. Mute buttons keep their usual persistent behavior. The scene track selector offers the prior authored track for each gameplay scene; preferences are independent of campaign saves. The title menu uses its own theme. No new arena toolbar is introduced.
+- The speaker opens the audio panel with **separate Music and Effects rows**. `#music-toggle`/`#music-volume` control the scene MP3 player; `#sfx-toggle`/`#sfx-volume` independently control synthesized effect feedback and the Troll arena ambience. Each range has a visible label and accessible name; toggles report `aria-pressed`. V arena opens with a temporary balanced mix of **Music 16% / SFX 40%**. The two sliders show these actual active levels; arena edits last for that arena visit only, while the prior persisted shop volumes are restored on exit. Mute buttons keep their usual persistent behavior. The scene track selector offers the prior authored track for each gameplay scene; preferences are independent of campaign saves. The title menu uses its own theme. No new arena toolbar is introduced.
 - **Training SFX Lab:** The opt-in `SFX Lab` toolbar control is visible only for the unsaved V training preview. Its small, scrollable overlay exposes accessible independent Solo/Mute buttons by source and type, Reset mix, an optional collapsible 19-cue audition library and a bounded read-only activity feed. `aria-pressed` reflects active filtering. It never replaces the separate global music/SFX controls, never opens for saved footage or while inspecting models, and must not steal Space/Enter intro skips when focused.
 - LIVE entry from World Echoes, map or hero view goes directly to the current committed fight with HUD and camera available. The world continues. Local recorded playback and Combat Lab retain optional cinematics (ordinary 5.2 s, boss 13.5 s); Dungeon Viewer LIVE music starts the default V10 fight track at its measured louder section (20 s); prior selectable scores retain their authored 5.2 s/13.5 s cues. Combat entry fades over 450 ms and return over 1.4 s, retaining the exploration playhead. Manual skip supports selected scores. Acoustic and visual acceptance of the final changes remains open. Space/Enter skips an active local intro. V/Escape closes the Lab; Escape returns from the LIVE arena.
 - Batch shelf fill/clear is implemented through `GameStore.transfer`. Customer remarks use the same read-only world projection as request bubbles, but never replace their item icon or timer. One speaker is rendered at a time; the rate limit and short lifetime prevent dialogue walls. Additional narrative reactions and cashier polish remain subject to [ROADMAP](ROADMAP.md).

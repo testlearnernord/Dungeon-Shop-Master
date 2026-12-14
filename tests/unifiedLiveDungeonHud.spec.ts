@@ -1,4 +1,6 @@
 import {expect,test} from "@playwright/test";
+import {stampAtMarker} from "./stampAtMarker";
+import {excavatePond} from "./excavatePond";
 
 test("LIVE Dungeon shares its roster, map and context across Observation and Galvik",async({page},testInfo)=>{
   // Keep the images outside the repository. No baseline comparison of the moving world.
@@ -158,7 +160,6 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
 });
 
 // Explicit preview runs share the existing artifact upload, with no extra boot on ordinary CI.
-import {stampAtMarker} from "./stampAtMarker";
 if(process.env.DSM_LIVE_PREVIEWS==="1"){
   test("shop, stock, people and register use one interface",async({page},testInfo)=>{
     test.setTimeout(180000);
@@ -190,9 +191,13 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     await capture("bag");
     await page.locator('[data-bind-slot="2"]').click();
     await expect(page.locator('[data-quickbar-slot="2"]')).toHaveAttribute("data-item-id","bread");
+    await page.locator(".bag-fill").click();
+    await expect(page.locator("[data-bind-slot][data-item-id]")).toHaveCount(6);
+    await expect(page.locator('[data-bind-slot="2"]')).toHaveAttribute("data-item-id","bread");
     await page.locator('[data-trade="hero-buyback-hud"]').click();
     await expect(page.locator(".hero-buyback-budget")).toBeVisible();
     await page.keyboard.press("Escape");
+    await capture("stocked");
     await page.locator("#open-employees").click();
     await expect(page.locator("#employee-list")).toBeVisible();
     await capture("staff");
@@ -201,6 +206,9 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     await page.locator(".roster-card summary").first().click();
     await expect(page.locator(".roster-card[open] .hero-card--expanded")).toBeVisible();
     await capture("board");
+    await page.locator(".roster-card summary").last().click();
+    await expect(page.locator(".roster-card[open]")).toHaveCount(1);
+    await expect(page.locator(".roster-card[open] .hero-card--expanded")).toBeInViewport();
     await page.locator("#close-roster").click();
     await page.setViewportSize({width:390,height:844});
     await capture("mobile");
@@ -217,6 +225,72 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     expect(await stampAtMarker(page)).toBe(true);
     expect(await stampAtMarker(page)).toBe(true);
     await expect(page.locator(".cashier-settlement")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("cellar tools, fishing cues and night book preview",async({page},testInfo)=>{
+    test.setTimeout(150000);
+    const errors:string[]=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    const capture=(name:string)=>page.screenshot({path:testInfo.outputPath("live-shop-"+name+".jpg"),quality:90});
+    await page.setViewportSize({width:1440,height:810});
+    await page.goto("./?e2e-pause-world");
+    await expect(page.locator("#save-status")).toHaveText(/Saved Day 1|Continued saved Day 1/,{timeout:35000});
+    await excavatePond(page);
+    await page.reload();
+    await expect(page.locator("#save-status")).toContainText("Continued saved Day 1",{timeout:35000});
+    await page.evaluate(async()=>(
+      await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtCellarForge());
+    await page.keyboard.press("e");
+    const forge=page.locator("#cellar-forge-dialog");
+    await expect(forge).toBeVisible({timeout:10000});
+    await expect(forge.locator(".forge-recipe")).toHaveCount(4);
+    await forge.locator(".forge-recipe").filter({hasText:"T2 Spear"}).click();
+    await expect(forge.locator("h3")).toContainText("T2 Spear");
+    await capture("forge");
+    await page.keyboard.press("Escape");
+    await expect(forge).toBeHidden();
+    await page.locator("#renderCanvas").focus();
+    await page.evaluate(async()=>(
+      await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtFishingPond());
+    await page.keyboard.press("e");
+    await expect(page.locator("#fishing-hud")).toBeVisible();
+    await page.locator("#fishing-cast").click();
+    await expect(page.locator("#fishing-reel")).toBeVisible({timeout:12000});
+    await page.mouse.click(420,340,{button:"left"});
+    await expect(page.locator(".fishing-mouse")).toHaveAttribute("data-next","right");
+    await capture("fishing");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#fishing-hud")).toBeHidden();
+
+    // Separate presentation from the full-day timing audit. This preview
+    // does not advance the campaign or post a transaction.
+    await page.evaluate(async()=>{
+      const {setupMerchantLedger}=await import("/Dungeon-Shop-Master/src/merchantLedger.ts");
+      const {firstWorldTickOfDay}=await import("/Dungeon-Shop-Master/src/game/worldClock.ts");
+      const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+      const state=await new CampaignStorage().loadGame();
+      if(!state)throw Error("Missing campaign");
+      document.querySelector("#merchant-ledger:not([open])")?.remove();
+      const book=setupMerchantLedger(()=>{},()=>false,()=>false);
+      const day=state.day+1,endTick=firstWorldTickOfDay(day);
+      const heroes=state.adventurers.slice(0,2);
+      book.open(state,{...state,day},{completed:true,startTick:endTick-1000,endTick,
+        echoes:heroes.map((hero,index)=>({
+          observedTick:endTick-(2-index)*400,
+          entry:{id:"preview"+index,category:"travel",priority:1,title:hero.name+" returned to the shop.",
+            detail:"Floor 1",target:{kind:"hero",heroId:hero.id}},
+        }))});
+    });
+    await expect(page.locator(".ledger-metric")).toHaveCount(3);
+    await expect(page.locator(".ledger-highlights .ledger-echo")).toHaveCount(2);
+    await capture("ledger");
+    await page.locator("#ledger-next").click();
+    await expect(page.locator("#ledger-heading")).toHaveText("Goods & Receipts");
+    await page.locator("#ledger-next").click();
+    await expect(page.locator(".ledger-echo-detail")).toHaveCount(2);
+    await page.locator("#ledger-begin").click();
+    await expect(page.locator("#merchant-ledger")).toBeHidden();
     expect(errors).toEqual([]);
   });
 }

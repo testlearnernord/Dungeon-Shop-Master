@@ -51,7 +51,11 @@
 .bag-quickbar{grid-column:1/-1;padding-top:12px;border-top:var(--shop-seam)}
 #trade .bag-bind-slot.drop-target{outline:2px solid #8ccca7}
 #trade .bag-message,#wholesale-message{grid-column:1/-1;color:var(--ld-gold);margin:0;text-align:center;min-height:1.4em;padding:0 35px}
-#trade .bag-help{position:absolute;right:8px;bottom:12px;color:var(--ld-gold)}
+.bag-tools{grid-column:1/-1;display:flex;align-items:center;gap:6px}
+#trade .bag-tools .bag-message{flex:1;padding:0}
+#trade .bag-help,#trade .bag-fill{color:var(--ld-gold)}
+#trade .bag-fill{border-bottom:var(--shop-seam);font-size:.92em}
+@media(max-width:540px){.bag-tools{flex-wrap:wrap}#trade .bag-tools .bag-message{order:1;flex-basis:100%}#trade .bag-help{margin-left:auto}}
 .wholesale-filters{display:grid;grid-template-columns:1fr auto;margin-bottom:8px}
 .wholesale-filters label{min-width:0}
 #trade #wholesale-search{width:100%;cursor:text}

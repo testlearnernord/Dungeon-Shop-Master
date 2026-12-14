@@ -17,6 +17,18 @@ export function setupRosterBoardHud(
   const filter=document.querySelector<HTMLSelectElement>("#roster-filter")!;
   const close=document.querySelector<HTMLButtonElement>("#close-roster")!;
   const openButton=document.querySelector<HTMLButtonElement>("#open-roster")!;
+  // The detail pane belongs to its native disclosure. Keep it alongside
+  // the visible rows even when the last hero is far below the fold.
+  const alignProfile=()=>{
+    const profile=list.querySelector<HTMLElement>("details[open] .roster-card-extended");
+    if(!profile)return;
+    const offset=dialog.getBoundingClientRect().top+16-list.getBoundingClientRect().top;
+    const room=list.clientHeight-profile.offsetHeight;
+    list.style.setProperty("--profile-inset",Math.max(0,Math.min(offset,room))+"px");
+  };
+  list.addEventListener("toggle",alignProfile,true);
+  dialog.addEventListener("scroll",alignProfile,{passive:true});
+  new ResizeObserver(alignProfile).observe(list);
   let filterValue:"active"|"fallen"="active";
   const cardSignatures=new WeakMap<HTMLDetailsElement,string>();
   function render():void {

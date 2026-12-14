@@ -1,3 +1,4 @@
+import {CATEGORY_ICONS,echoIcon} from "./echoIcons.ts";
 import type {GameStore} from "./game/gameStore.ts";
 import {uiIcon,itemIcon,goldIcon,type InterfaceIcon} from "./uiIcons.ts";
 import {rewardTokenAmount,rewardTokenName,type RewardToken} from "./game/rewardTokens.ts";
@@ -13,14 +14,6 @@ export type WorldFeedLevel="minimal"|"standard"|"detailed";
 export type WorldFeedSeconds=5|7|10;
 interface FeedSettings {level:WorldFeedLevel;seconds:WorldFeedSeconds;enabled:WorldFeedCategory[]}
 const SETTING_KEY="dsm-world-feed-preferences-v1";
-const CATEGORY_ICONS:Record<WorldFeedCategory,InterfaceIcon>={
-  death:"skull",boss:"shield",combat:"swords",levelup:"spark",party:"users",
-  treasure:"treasure",trap:"warning",depth:"map",travel:"shop",
-};
-function echoIcon(entry:WorldFeedEntry):InterfaceIcon{
-  if(entry.category==="depth")return entry.title.endsWith("DESCENDED")?"arrow-down":"arrow-up";
-  return CATEGORY_ICONS[entry.category];
-}
 function rewardPictogram(token:RewardToken):HTMLElement{
   const result=document.createElement("span");
   result.className="world-feed-reward";

@@ -2,6 +2,15 @@
 
 Strict campaign schema: v55. Verified baseline on 2026-12-06 at main 5a04bb55 after #521 shop timing and body continuity. This candidate extends combat presentation; its CI and visual acceptance are not yet verified. This is the current work index, not a feature announcement or chronological PR log. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) links prior evidence.
 
+## Shop interface review
+
+[Shop interface #586](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/586)
+continues the [shared LIVE design](UI_DESIGN_SYSTEM.md) after #585.
+Review the shop at desktop and narrow widths, occupied quickbar slots,
+checkout timing, fishing cues, crew priorities and the three ledger chapters.
+The opt-in HUD preview test saves runtime captures with the CI run.
+Owner visual review remains open. The campaign schema is unchanged.
+
 ## Active epic — HQ Hero Visuals 2.0 (#487)
 
 Owner-approved visual modernization, not a gameplay rewrite. **Provisionally live on the existing single Pages site** since #519 (main `0afc2ec`; required CI 47575651957, manual gate 47576781447, deployment 47577798558 all successful). No save or schema changes. See [HQ release status and issue ledger](HQ_HERO_RELEASE_STATUS.md) for exact evidence, current surface matrix and outstanding acceptance criteria.

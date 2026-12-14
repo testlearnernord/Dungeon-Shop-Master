@@ -201,7 +201,7 @@ test("checkout stays non-modal and the authoritative shop traffic tick continues
   await expect(overlay).toBeHidden();
 });
 
-test("the cashier timer is drawn as an anchored bottom-screen brass ring",async({page})=>{
+test("the cashier timer is drawn as an anchored bottom-screen brass rail",async({page})=>{
   await page.goto("./");
   await expect(page.locator("#day")).toHaveText("Day 1");
   await page.evaluate(async()=>(

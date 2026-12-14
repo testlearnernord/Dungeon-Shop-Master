@@ -1,3 +1,6 @@
+import {echoIcon} from "./echoIcons.ts";
+import {heroDisplayNames} from "./game/heroIdentity.ts";
+import {renderHeroPortrait} from "./heroCard.ts";
 import {goldIcon,itemIcon,uiIcon,setIconButtonLabel} from "./uiIcons.ts";
 import {restoreLedgerView} from "./ledgerViewState.ts";
 import type {SleepEchoRecap} from "./game/sleepEchoCapture.ts";
@@ -48,7 +51,7 @@ export function summarizeLedger(before: GameState, after: GameState): LedgerSumm
   const buybacks=closingEvents.filter(e=>e.type==="hero-buyback"||e.type==="discovery-buyback"||e.type==="relic-buyback");
   const outstandingCreditGold=after.shopDebts.reduce(
     (sum,debt)=>sum+debt.outstandingGold,0);
-  const names = new Map(after.adventurers.map(h => [h.id,h.name]));
+  const names=heroDisplayNames(after.adventurers);
   const receipts = sales.flatMap((event): SaleReceipt[] => {
     if (!event.itemId || !event.adventurerId || event.quantity === undefined ||
         event.revenue === undefined) return [];
@@ -56,7 +59,7 @@ export function summarizeLedger(before: GameState, after: GameState): LedgerSumm
     if (!item) return [];
     return [{
       id:event.id,day:event.day,heroId:event.adventurerId,
-      heroName:names.get(event.adventurerId) ?? event.adventurerId,
+      heroName:names.get(event.adventurerId) ?? "Adventurer",
       itemId:item.id,itemName:item.name,
       quantity:event.quantity,revenue:event.revenue,
     }];
@@ -136,23 +139,21 @@ export function setupMerchantLedger(
   dialog.innerHTML=`
     <div class="ledger-shell">
       <header class="ledger-top">
-        <span class="ledger-brand"><span class="ledger-brand-mark">✦</span> GALVIK'S PRIVATE ACCOUNTS <small>THE FIFTH DESCENT</small></span>
+        <span class="ledger-brand"><span class="ledger-brand-mark">✦</span> GALVIK'S PRIVATE ACCOUNTS</span>
         <span class="ledger-volume" id="ledger-volume"></span>
         <button type="button" class="ledger-skip" id="ledger-skip"
           aria-pressed="false" title="Turn ledger page animations on or off">Skip animations</button>
       </header>
       <div class="ledger-interior">
         <nav class="ledger-index" aria-label="Ledger chapters">
-          <div class="ledger-stamp">G<br>V</div>
-          <div class="ledger-index-label">THE BOOK OF DEBTS</div>
           <div class="ledger-chapters" id="ledger-chapters"></div>
-          <span class="ledger-index-foot">ALL DEBTS ARE REMEMBERED.</span>
+
         </nav>
         <div class="ledger-paper">
           <div class="ledger-paper-inner">
             <div class="ledger-page-overline" id="ledger-overline"></div>
             <h2 id="ledger-heading" tabindex="-1"></h2>
-            <div class="ledger-ornament">✦ <span>❧</span> ✦</div>
+
             <div id="ledger-page-content" class="ledger-page-content" role="region" aria-labelledby="ledger-heading"></div>
             <div class="ledger-paper-foot"><span>GALVIK'S LEDGER</span><span id="ledger-folio"></span></div>
           </div>
@@ -160,11 +161,11 @@ export function setupMerchantLedger(
       </div>
       <footer class="ledger-bottom">
         <div class="ledger-navigation">
-          <button type="button" id="ledger-previous">← Previous page</button>
+          <button type="button" id="ledger-previous">Previous</button>
           <span id="ledger-pages" aria-live="polite">01 / 02</span>
-          <button type="button" id="ledger-next">Next page →</button>
+          <button type="button" id="ledger-next">Next</button>
         </div>
-        <button type="button" id="ledger-begin" class="ledger-begin">☀ Begin Next Day <span>→</span></button>
+        <button type="button" id="ledger-begin" class="ledger-begin">Begin Next Day</button>
       </footer>
     </div>`;
   document.body.append(dialog);
@@ -184,6 +185,8 @@ export function setupMerchantLedger(
   const begin=find<HTMLButtonElement>("#ledger-begin");
   const skip=find<HTMLButtonElement>("#ledger-skip");
   let summary:LedgerSummary|null=null;
+  let identities:GameState["adventurers"]=[];
+  let names:ReadonlyMap<string,string>=new Map();
   let sleepRecap:SleepEchoRecap|null=null;
   let replayFocus:HTMLButtonElement|null=null;
   let page=0;
@@ -244,8 +247,8 @@ export function setupMerchantLedger(
     const tile=node("div","ledger-metric");
     const valueNode=node("strong","ledger-metric-value",value);
     if(/g$/.test(value))valueNode.prepend(goldIcon());
-    tile.append(node("span","ledger-metric-label",label),
-      valueNode,node("small","ledger-metric-sub",sub));
+    tile.title=sub;
+    tile.append(node("span","ledger-metric-label",label),valueNode);
     return tile;
   }
   function line(label:string,value:string,tag=""):HTMLElement{
@@ -254,7 +257,7 @@ export function setupMerchantLedger(
     if(/g$/.test(value))money.prepend(goldIcon());
     row.append(node("span","ledger-line-label",label),node("span","ledger-line-dots"),
       money);
-    if(tag)row.append(node("small","ledger-line-tag",tag));
+    if(tag)row.title=tag;
     return row;
   }
   function itemLedgerLine(itemId:string,label:string,value:string,tag=""):HTMLElement{
@@ -289,6 +292,32 @@ export function setupMerchantLedger(
     const minutes=Math.floor((tick%WORLD_TICKS_PER_DAY)/WORLD_TICKS_PER_GAME_MINUTE);
     return String(Math.floor(minutes/60)).padStart(2,"0")+":"+String(minutes%60).padStart(2,"0");
   }
+  function echoRow(echo:SleepEchoRecap["echoes"][number],compact=false):HTMLElement{
+    const entry=echo.entry,target=entry.target;
+    const row=node("article","ledger-echo");row.dataset.echoId=entry.id;
+    const hero="heroId" in target?identities.find(person=>person.id===target.heroId):undefined;
+    row.append(hero?renderHeroPortrait(hero):uiIcon(echoIcon(entry)));
+    const copy=node("div","ledger-echo-copy");
+    copy.append(node("small","ledger-echo-meta",clock(echo.observedTick)+" · "+entry.category.toUpperCase()),
+      node("strong","ledger-echo-title",entry.title));
+    if(compact)row.title=entry.detail;
+    else copy.append(node("p","ledger-echo-detail",entry.detail));
+    row.append(copy);
+    if(canWatch(target)){
+      const button=document.createElement("button");
+      button.type="button";button.className="ledger-echo-watch";
+      button.title="Watch recording";button.setAttribute("aria-label","Watch recording");
+      button.append(uiIcon("play"));button.addEventListener("click",()=>watch(target,button));
+      row.append(button);
+    }
+    return row;
+  }
+  function jump(label:string,to:number):HTMLButtonElement{
+    const button=document.createElement("button");
+    button.type="button";button.className="ledger-jump";
+    button.append(label,uiIcon("arrow-right"));button.onclick=()=>changePage(to);
+    return button;
+  }
   function renderPage():void{
     if(!summary)return;
     pages.textContent=String(page+1).padStart(2,"0")+" / "+String(labels.length).padStart(2,"0");
@@ -296,7 +325,7 @@ export function setupMerchantLedger(
     next.disabled=page===labels.length-1;
     heading.textContent=labels[page];
     syncAnimationToggle();
-    overline.textContent=`NIGHT ${summary.closingDay}  /  LEAVING DAY ${summary.morningDay}`;
+    overline.textContent=`NIGHT ${summary.closingDay}    ◇    DAWN OF DAY ${summary.morningDay}`;
     folio.textContent="FOLIO "+String(page+1).padStart(3,"0");
     chapters.replaceChildren(...labels.map((label,index)=>{
       const button=document.createElement("button");
@@ -308,30 +337,35 @@ export function setupMerchantLedger(
       return button;
     }));
     content.replaceChildren();
+    dialog.dataset.chapter=String(page);
     if(page===0){
-      content.append(node("p","ledger-page-intro",
-        "The candles burn low. Every coin has a story. Most have an owner who will never return."));
+      const account=node("section","ledger-account");
+      const highlights=node("section","ledger-highlights");
+      content.append(account,highlights);
       const metrics=node("div","ledger-metrics");
       metrics.append(
-        metric("GOLD BEFORE REST",gold(summary.beforeGold),"Before accelerated world time"),
-        metric("GOLD AT DAWN",gold(summary.afterGold),"Before new-day physical services"),
-        metric("OVERNIGHT CHANGE",(summary.overnightChange>=0?"+":"")+gold(summary.overnightChange),
-          "Excludes sales paid earlier in the day"));
-      content.append(metrics);
-      content.append(node("h3","ledger-subhead","THE FINAL TALLY"));
-      content.append(line("Receipts entered",String(summary.receipts.length)));
-      content.append(line("Goods sold",String(summary.soldUnits)+" units"));
-      content.append(line("Recorded sales",gold(summary.bookedRevenue),"Includes daytime manual sales"));
-      content.append(line("Dungeon goods bought",gold(summary.buybackCost),"Gold paid to returning adventurers"));
-      content.append(line("New goods issued on credit",gold(summary.newCreditGold),"No gold received"));
-      content.append(line("Principal repaid",gold(summary.repaidCreditGold),"Cash received, not sales"));
-      content.append(line("Total outstanding hero debt",gold(summary.outstandingCreditGold),"Unpaid receivables"));
-      content.append(line("Visitors at closing",String(summary.visited)));
-      content.append(node("p","ledger-footnote",
-        "Gold at dawn includes only transactions posted during the night. Daytime cashier payments were already in the closing balance. No coin is counted twice."));
+        metric("At rest",gold(summary.beforeGold),"Before accelerated world time"),
+        metric("Overnight",(summary.overnightChange>=0?"+":"")+gold(summary.overnightChange),"Transactions during rest"),
+        metric("At dawn",gold(summary.afterGold),"Before new-day physical services"));
+      account.append(metrics);
+      account.append(node("h3","ledger-subhead","THE FINAL TALLY"));
+      account.append(line("Receipts entered",String(summary.receipts.length)));
+      account.append(line("Goods sold",String(summary.soldUnits)+" units"));
+      account.append(line("Recorded sales",gold(summary.bookedRevenue),"Includes daytime manual sales"));
+      account.append(line("Dungeon goods bought",gold(summary.buybackCost),"Gold paid to returning adventurers"));
+      account.append(line("New goods issued on credit",gold(summary.newCreditGold),"No gold received"));
+      account.append(line("Principal repaid",gold(summary.repaidCreditGold),"Cash received, not sales"));
+      account.append(line("Total outstanding hero debt",gold(summary.outstandingCreditGold),"Unpaid receivables"));
+      account.append(line("Visitors at closing",String(summary.visited)));
+      account.append(jump("Goods & Receipts",1));
+      highlights.append(node("h3","ledger-subhead","Night World Echoes"));
+      const echoes=sleepRecap?.echoes??[];
+      if(!echoes.length)highlights.append(empty("No echoes recorded."));
+      for(const echo of [...echoes].sort((a,b)=>b.entry.priority-a.entry.priority||b.observedTick-a.observedTick).slice(0,4))
+        highlights.append(echoRow(echo,true));
+      if(echoes.length)highlights.append(jump("All echoes · "+echoes.length,2));
       sound("coin");
     }else if(page===1){
-      content.append(node("p","ledger-page-intro","What was taken, what was paid. The ledger remembers."));
       if(!summary.receipts.length)content.append(empty("No receipts were posted during this closing cycle."));
       else{
         const grouped=new Map<string,{name:string;units:number;revenue:number}>();
@@ -347,20 +381,18 @@ export function setupMerchantLedger(
             `${value.units} ×   ${gold(value.revenue)}`));
         content.append(node("h3","ledger-subhead","CUSTOMER RECEIPTS"));
         const scroll=node("div","ledger-receipts");
-        for(const receipt of summary.receipts.slice(-40))
+        for(const receipt of summary.receipts)
           scroll.append(itemLedgerLine(receipt.itemId,
             `${receipt.heroName} · ${receipt.itemName} ×${receipt.quantity}`,
             "+"+gold(receipt.revenue)));
         content.append(scroll);
-        if(summary.receipts.length>40)
-          content.append(node("small","ledger-footnote","Showing the latest 40 receipts."));
       }
       if(summary.buybacks.length){
         content.append(node("h3","ledger-subhead","ADVENTURER BUYBACK · PAID GOODS"));
         const purchaseRows=node("div","ledger-receipts");
-        for(const event of summary.buybacks.slice(-30)){
+        for(const event of summary.buybacks){
           const item=ITEMS.find(entry=>entry.id===event.itemId);
-          const description=event.adventurerId??"Unknown adventurer";
+          const description=names.get(event.adventurerId??"")??"Adventurer";
           purchaseRows.append(item&&event.itemId?itemLedgerLine(
             event.itemId,description+" · "+item.name,
             "-"+gold(event.cost??0),"PURCHASED"):line(
@@ -371,48 +403,34 @@ export function setupMerchantLedger(
       if(summary.repayments.length){
         content.append(node("h3","ledger-subhead","DEBT REPAYMENTS · PRINCIPAL RECEIVED"));
         const rows=node("div","ledger-receipts");
-        for(const event of summary.repayments.slice(-30))
+        for(const event of summary.repayments)
           rows.append(line(event.message,"+"+gold(event.repaidGold??0),"REPAID"));
         content.append(rows);
       }
       if(summary.credits.length){
         content.append(node("h3","ledger-subhead","ITEMS LOANED · GALVIK'S DEBT BOOK"));
         const creditRows=node("div","ledger-receipts");
-        for(const event of summary.credits.slice(-30)){
+        for(const event of summary.credits){
           const item=ITEMS.find(entry=>entry.id===event.itemId);
           creditRows.append(item&&event.itemId?itemLedgerLine(
             event.itemId,
-            (event.message || event.adventurerId || "Unknown")+" · "+item.name,
+            (names.get(event.adventurerId??"")??"Adventurer")+" · "+item.name,
             gold(event.debtGold??0),"UNPAID"):line(
-            event.message || event.adventurerId || "Unknown",
+            names.get(event.adventurerId??"")??"Adventurer",
             gold(event.debtGold??0),"UNPAID"));
         }
         content.append(creditRows);
       }
     }else if(page===2){
-      content.append(node("p","ledger-page-intro","The dungeon never sleeps. These echoes reached the world while Galvik rested."));
       if(!sleepRecap){
         content.append(empty("No captured sleep report is available for this folio."));
       }else{
         content.append(node("p","ledger-footnote",
           "Rest interval · "+clock(sleepRecap.startTick)+" – dawn · "+
-          sleepRecap.echoes.length+" echoes. Times mark committed observations."));
+          sleepRecap.echoes.length+" echoes"));
         if(!sleepRecap.echoes.length)content.append(empty("No World Echoes were recorded during this rest."));
         const list=node("div","ledger-echoes");
-        for(const echo of sleepRecap.echoes){
-          const entry=echo.entry,row=node("article","ledger-echo");
-          row.dataset.echoId=entry.id;
-          row.append(node("small","ledger-echo-meta",clock(echo.observedTick)+" · "+entry.category.toUpperCase()),
-            node("strong","ledger-echo-title",entry.title),node("p","ledger-echo-detail",entry.detail));
-          if(canWatch(entry.target)){
-            const button=document.createElement("button");
-            button.type="button";button.className="ledger-echo-watch";
-            button.textContent="Watch recording";
-            button.addEventListener("click",()=>watch(entry.target,button));
-            row.append(button);
-          }else row.append(node("small","ledger-footnote","No exact recording available."));
-          list.append(row);
-        }
+        for(const echo of sleepRecap.echoes)list.append(echoRow(echo));
         content.append(list);
       }
     }
@@ -468,6 +486,8 @@ export function setupMerchantLedger(
   });
   return {
     open(before,after,recap){
+      dialog.scrollTop=0;
+      identities=after.adventurers;names=heroDisplayNames(identities);
       summary=summarizeLedger(before,after);
       sleepRecap=restoreSleepEchoRecap(recap,after.day);
       replayFocus=null;
@@ -508,6 +528,7 @@ export function setupMerchantLedger(
       const pending=data as LedgerBoundary&{page?:unknown;animationSkipped?:unknown;sleepRecap?:unknown};
       const rebuilt=restoreLedgerSummary(pending,current);
       if(!rebuilt){clearPending();return false;}
+      identities=current.adventurers;names=heroDisplayNames(identities);
       summary=rebuilt;
       sleepRecap=restoreSleepEchoRecap(pending.sleepRecap,current.day);
       replayFocus=null;

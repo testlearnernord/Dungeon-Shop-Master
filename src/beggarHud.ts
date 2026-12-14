@@ -56,7 +56,10 @@ export function setupBeggarHud(
       response.textContent="This request is no longer available.";
       return;
     }
-    heading.replaceChildren(renderHeroPortrait({id:selectedHeroId,name:offer.heroName}),offer.heroName);
+    if(heading.dataset.heroId!==selectedHeroId||heading.textContent!==offer.heroName){
+      heading.dataset.heroId=selectedHeroId;
+      heading.replaceChildren(renderHeroPortrait({id:selectedHeroId,name:offer.heroName}),offer.heroName);
+    }
     itemName.textContent=offer.itemName+" · "+offer.price+"g";
     symbol.setAttribute("href",import.meta.env.BASE_URL+"assets/ui-item-icons.svg#"+offer.itemId);
     request.textContent="\"I have "+offer.gold+" gold. Please, I need this to survive.\"";
