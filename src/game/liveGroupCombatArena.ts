@@ -183,9 +183,8 @@ export class LiveGroupCombatArena{
   }
 
   /** Show a different immutable committed pose without executing combat AI.
-   * The optional timestamp is exclusively the local V-lab render clock:
-   * interpolate committed 10Hz snapshots at the actual screen refresh rate.
-   * LIVE and archived fight consumers retain their existing presentation.
+   * The optional timestamp belongs to the Lab or a saved party boss tape.
+   * LIVE has its own committed presentation buffer.
    */
   show(view:CombatArenaView,localTime?:number):void {
     const fight=view.combat;
@@ -516,14 +515,20 @@ export class LiveGroupCombatArena{
     const camera=this.camera;
     if(!camera||!this.scene)return;
     const bounds=this.scene.metadata as {
-      cx:number;cz:number;width:number;depth:number;
+      cx:number;cz:number;width:number;depth:number;trollStage:boolean;
     };
     this.focusedId=null;
     this.partyRoster?.markFocus(null);
-    camera.position.set(bounds.cx+Math.min(9,bounds.width*.35),
-      Math.max(7,bounds.width*.64),
-      bounds.cz-Math.max(14,bounds.depth*1.25));
-    camera.setTarget(new Vector3(bounds.cx,1.5,bounds.cz));
+    // The cavern's rock ring begins near radius 19. A camera distance
+    // based on the padded party bounds can land behind solid rock.
+    if(bounds.trollStage){
+      camera.position.set(10,9,-11.5);
+      camera.setTarget(new Vector3(bounds.cx,2.4,bounds.cz));
+    }else{
+      camera.position.set(bounds.cx+Math.min(7,bounds.width*.33),
+        Math.max(6,bounds.width*.43),bounds.cz-Math.max(10,bounds.depth*.77));
+      camera.setTarget(new Vector3(bounds.cx,1.35,bounds.cz));
+    }
   }
 
   dispose():void{
@@ -570,7 +575,7 @@ export class LiveGroupCombatArena{
       trollStage?"cave-troll":"crypt",bounds);
     this.scene=scene;
     this.fightId=fight.id;
-    scene.metadata=bounds;
+    scene.metadata={...bounds,trollStage};
     this.camera=camera;
     if(trollStage){
       const stone=new StandardMaterial("group-troll-floor-mat",scene);

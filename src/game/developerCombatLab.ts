@@ -125,7 +125,7 @@ export class DeveloperCombatLab {
     battleAction(get("#lab-step"),"arrow-right","Step","Advance one tick (1/60 s)");
     battleAction(get("#restart-arena"),"rotate","Restart","Restart battle",true);
     battleAction(get("#close-arena"),"shop","Shop","Return to shop (V / Esc)");
-    this.setup.addEventListener("click",()=>this.showSetup(this.panel.hidden));
+    this.setup.addEventListener("click",()=>this.showSetup(!!this.panel.hidden));
     get("#lab-dismiss").addEventListener("click",()=>this.showSetup(false));
     this.opponent=get("#lab-enemy");
     this.enemyCount=get("#lab-enemy-count");

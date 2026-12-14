@@ -1,3 +1,4 @@
+import {battleAction} from "./combatInterface.ts";
 import {
   SFX_CATALOG, SFX_OWNERS, SFX_FAMILIES,passesSfxDebugFilter,
   type SfxAxis,type SfxOwner,type SfxFamily,
@@ -117,7 +118,7 @@ export class CombatLabSfxDebugPanel {
     this.panel.hidden=!this.opened;
     this.toggle.setAttribute("aria-expanded",String(this.opened));
     this.toggle.setAttribute("aria-pressed",String(this.opened));
-    this.toggle.textContent=this.opened?"Close SFX Lab":"SFX Lab";
+    battleAction(this.toggle,this.opened?"close":"speaker","SFX",this.opened?"Close SFX Lab":"SFX Lab");
     if(this.opened)this.render();
   }
 

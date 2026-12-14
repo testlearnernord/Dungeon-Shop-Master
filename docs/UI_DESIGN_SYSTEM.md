@@ -122,7 +122,7 @@ The nightly book has accounting, receipts and the missed World Echoes folio, not
 The worldwide Hero Cards, live event feed and shared 50-ms shop/dungeon world clock are **implemented**. Some in-world wall texture, notification styling, discoverability and timeline polish remain future UX work; this section is not evidence of a missing LIVE clock. The authority and observation boundary is defined in [LIVING_WORLD_CLOCK.md](LIVING_WORLD_CLOCK.md).
 
 ## Invariants and review gates
-- Never hide a campaign save **error** behind a collapsed panel. The Alpha 005 title screen is the normal campaign entry, with New Game, Load Game, validated import, recovery when required, and the same accessible audio controls. The in-world New Game control is replaced by Save & Main Menu. No world tick or autosave before title selection.
+- Never hide a campaign save **error** behind a collapsed panel. The Alpha 005 title screen keeps New Game, Load Game, validated import and recovery when required. Its ornamental dial uses the existing Galvik eye. It never indicates the current campaign time. The speaker opens the same music and effects controls as the shop, Lab and dungeon. Escape closes audio before leaving the current view. The in-world New Game control is replaced by Save & Main Menu. No world tick or autosave before title selection.
 - Never move purchase or movement authority into presentation helpers.
 - All five shelf-good item symbols remain distinguishable and share exact IDs.
 - HUD dimensions remain narrow at 390px, 800px, and desktop 1440px.

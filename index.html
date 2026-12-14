@@ -9,6 +9,8 @@
   </head>
   <body class="main-menu-active">
     <section id="main-menu" aria-labelledby="main-menu-title">
+      <div class="menu-dial" aria-hidden="true"><div class="menu-hours"></div></div>
+      <button id="menu-audio" type="button" aria-controls="music-panel" aria-expanded="false">Audio</button>
       <div class="main-menu-inner">
         <p class="main-menu-kicker">THE CURSED REALM · V.005 ALPHA</p>
         <h1 id="main-menu-title">Dungeon <span>Shop Master</span></h1>
@@ -22,7 +24,7 @@
           <input id="menu-save-file" type="file" accept=".json,application/json" hidden />
         </nav>
         <p id="menu-status" role="status">Checking saved campaign…</p>
-        <p class="main-menu-caption">CLICK OR PRESS A KEY TO HEAR THE TITLE THEME</p>
+        <p class="main-menu-caption">Click or press a key to hear the theme</p>
       </div>
     </section>
     <main id="game">
@@ -156,28 +158,28 @@
             <label>Mode
               <select id="lab-mode"><option value="production">Production rules</option><option value="custom">Custom experiment</option></select>
             </label>
-            <label>Copy LIVE fight (initial state)
+            <label>Copy LIVE fight
               <select id="lab-capture"><option value="">No captured fight</option></select>
             </label>
             <label>Monster
-              <select id="lab-enemy"><option value="cave-troll">Cave Troll · Tripo</option><option value="ghoul">Ghoul · Tripo</option></select>
+              <select id="lab-enemy"><option value="cave-troll">Cave Troll</option><option value="ghoul">Ghoul</option></select>
             </label>
-            <label>Number of monsters
+            <label>Monsters
               <select id="lab-enemy-count"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
             </label>
-            <label>Ghoul strength (floor)
+            <label>Ghoul floor
               <select id="lab-ghoul-floor"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option></select>
             </label>
             <label>Arena stage
               <select id="lab-arena"><option value="cave-troll">Cave &amp; lava scenery</option><option value="crypt">Ghoul crypt</option></select>
             </label>
-            <label>Number of heroes
+            <label>Heroes
               <select id="lab-hero-count"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
             </label>
-            <label>Edit party member
+            <label>Edit hero
               <select id="lab-hero-slot"><option value="0">1. Training hero</option></select>
             </label>
-            <label>Import actual roster hero (snapshot)
+            <label>Import hero
               <select id="lab-roster"><option value="">Custom hero</option></select>
             </label>
             <label>Role

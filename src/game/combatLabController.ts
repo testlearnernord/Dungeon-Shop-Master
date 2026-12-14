@@ -38,7 +38,6 @@ export class CombatLabController {
     battleAction(this.audio,"speaker","Audio","Audio settings (M)",true);
     this.audio.addEventListener("click",()=>this.setAudio(this.audio.getAttribute("aria-expanded")!=="true"));
     const sfxToggle=this.panel.querySelector<HTMLButtonElement>("#arena-sfx-debug-toggle")!;
-    battleAction(sfxToggle,"speaker","SFX","Sound effects lab");
     sfxToggle.addEventListener("click",()=>{this.lab.showSetup(false);this.setAudio(false);});
     this.panel.querySelector("#lab-setup")!.addEventListener("click",()=>{
       if(sfxToggle.getAttribute("aria-expanded")==="true"){
@@ -67,6 +66,9 @@ export class CombatLabController {
           if(event.code==="Escape")this.toggleModelLab();else this.close();
         }
         return;
+      }
+      if(event.code==="Escape"&&sfxToggle.getAttribute("aria-expanded")==="true"){
+        event.preventDefault();event.stopImmediatePropagation();sfxToggle.click();sfxToggle.focus();return;
       }
       if(event.code==="Escape"&&!this.panel.querySelector<HTMLElement>("#arena-lab-panel")!.hidden){
         event.preventDefault();event.stopImmediatePropagation();this.lab.showSetup(false);return;

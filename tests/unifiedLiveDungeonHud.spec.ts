@@ -163,7 +163,7 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
 // Explicit preview runs share the existing artifact upload, with no extra boot on ordinary CI.
 if(process.env.DSM_LIVE_PREVIEWS==="1"){
   test("stage controls separate training, LIVE and recorded frames",async({page},testInfo)=>{
-    test.setTimeout(180000);
+    test.setTimeout(255000);
     const errors:string[]=[];
     page.on("pageerror",error=>errors.push(error.message));
     const capture=async (name:string)=>{
@@ -218,7 +218,9 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
       const state=await storage.loadGame();
       if(!state)throw Error("Missing world state");
       const store=new GameStore(state);
-      store.advanceWorldTime(7200);
+      store.enableLiveDungeon();
+      for(let i=0;i<30&&!store.state.events.some(e=>e.dungeonReplay);i++)store.advanceWorldTime(600);
+      if(!store.state.events.some(e=>e.dungeonReplay))throw Error("No recorded expedition");
       await storage.saveGame(store.state);
     });
     await page.reload();
@@ -230,7 +232,7 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     await page.locator("#open-dungeon").click();
     await hud.locator("#dungeon-open-archive").click();
     await expect(hud.locator("#dungeon-playback-controls")).toBeVisible();
-    await hud.locator("#dungeon-play").click();
+    if(await hud.locator("#dungeon-play").getAttribute("aria-label")==="Pause (Space)")await hud.locator("#dungeon-play").click();
     await expect(hud.locator("#dungeon-play")).toHaveAccessibleName("Play (Space)");
     await hud.locator("#dungeon-speed").selectOption("2");
     await hud.locator("#dungeon-timeline").evaluate((el:HTMLInputElement)=>{
@@ -238,10 +240,41 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     });
     await expect(hud.locator("#dungeon-timeline")).toHaveValue("375");
     await capture("replay");
+    const mark=await page.evaluate(async()=>{
+      const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+      const {buildDungeonPlayback}=await import("/Dungeon-Shop-Master/src/game/dungeonReplayPlayback.ts");
+      const state=await new CampaignStorage().loadGame();
+      const id=(document.querySelector("#dungeon-replay-select") as HTMLSelectElement).value;
+      const record=state?.events.find(e=>e.id===id)?.dungeonReplay;
+      if(!record)return null;
+      const tape=buildDungeonPlayback(record);
+      const fight=tape.segments.find(seg=>seg.kind==="combat");
+      return fight?Math.round(500*(fight.start+fight.end)/tape.duration):null;
+    });
+    if(mark!==null){
+      await hud.locator("#dungeon-timeline").evaluate((el:HTMLInputElement,value)=>{
+        el.value=String(value);el.dispatchEvent(new Event("input",{bubbles:true}));
+      },mark);
+      await hud.locator("#dungeon-watch-live-combat").click();
+      await expect(hud.locator(".battle-title")).toHaveAttribute("data-source","recorded");
+      await page.keyboard.press("Space");
+      await expect(hud.locator("#dungeon-playback-controls")).toBeVisible();
+      await capture("recorded");
+      await hud.locator("#dungeon-return-from-combat").click();
+    }
     await hud.locator("#dungeon-restart").click();
     await expect(hud.locator("#dungeon-play")).toHaveAccessibleName("Pause (Space)");
     await hud.locator("#dungeon-back-live").click();
     await expect(hud.locator("#dungeon-playback-controls")).toBeHidden();
+    await page.goto("./?e2e-main-menu&e2e-pause-world");
+    await expect(page.locator("#menu-load")).toBeEnabled({timeout:30000});
+    await capture("title");
+    await page.locator("#menu-audio").click();
+    await expect(page.locator("#music-panel")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#music-panel")).toBeHidden();
+    await page.setViewportSize({width:390,height:844});
+    await capture("title-compact");
     expect(errors).toEqual([]);
   });
 

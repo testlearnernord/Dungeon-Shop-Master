@@ -6,6 +6,7 @@
  font:var(--shop-face);color:var(--ld-text);text-shadow:var(--ld-shade);
  font-variant-numeric:tabular-nums
 }
+body.arena-active #world-event-feed{display:none}
 #arena-hud::before,#dungeon-hud:not(.live-dungeon-unified)::before{
  content:"";position:absolute;inset:0;pointer-events:none;
  background:radial-gradient(ellipse 32em 26em at 0 0,#0e0a09b3,transparent),
