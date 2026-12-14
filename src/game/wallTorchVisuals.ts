@@ -1,3 +1,4 @@
+import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {PointLight} from "@babylonjs/core/Lights/pointLight";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
