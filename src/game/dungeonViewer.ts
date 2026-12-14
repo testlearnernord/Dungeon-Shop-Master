@@ -1,4 +1,5 @@
 import {battleAction,battleClock,paintBattleTitle} from "../combatInterface.ts";
+import {VertexBuffer} from "@babylonjs/core/Buffers/buffer";
 import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
@@ -606,7 +607,7 @@ export class DungeonViewer {
     const from=this.mapPose();
     if(this.liveMapFloor===null||!this.layout||!from)return;
     this.selectFloorHero(null);
-    const distance=Math.min(115,Math.max(86,Math.max(this.layout.width,this.layout.height)*TILE_SIZE*1.52));
+    const distance=Math.min(115,Math.max(this.layout.width,this.layout.height)*TILE_SIZE*1.39);
     this.setMapPose({x:0,z:0,yaw:DUNGEON_NORTH_YAW,pitch:DUNGEON_DEFAULT_PITCH,distance});
   }
   /** Locate a committed encounter without opening a new arena or issuing orders. */
@@ -1131,6 +1132,14 @@ export class DungeonViewer {
     const wallPrefab=MeshBuilder.CreateBox("dungeon-wall-template",{
       width:TILE_SIZE-0.025,height:WALL_HEIGHT,depth:TILE_SIZE-0.025,
     },scene);
+    // Recede the cut surface into shadow. Colour only the upward face of
+    // the instanced source so the exposed wall keeps its shared stone relief.
+    const normals=wallPrefab.getVerticesData(VertexBuffer.NormalKind)!;
+    const colours:number[]=[];
+    for(let i=1;i<normals.length;i+=3)
+      if(normals[i]>.9)colours.push(.32,.33,.40,1);
+      else colours.push(1,1,1,1);
+    wallPrefab.setVerticesData(VertexBuffer.ColorKind,colours);
     wallPrefab.material=rock;
     wallPrefab.isPickable=false;
     const floorPrefab=MeshBuilder.CreateBox("dungeon-floor-template",{
@@ -1394,6 +1403,9 @@ export class DungeonViewer {
     this.minimapNote.textContent=
       "All confirmed adventurers on this floor. Hero-specific fog is separate.";
     this.paintFloor(view);
+    // Initial setup targets the entry stair. Frame the whole floor when
+    // opening an overview. Table handoff and explicit focus then set their pose.
+    if(!focusHeroId)this.fitLiveMap();
     return true;
   }
 

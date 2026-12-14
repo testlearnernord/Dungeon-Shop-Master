@@ -1,3 +1,4 @@
+import type {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import {EngineStore} from "@babylonjs/core/Engines/engineStore";
 import type { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
@@ -1741,6 +1742,44 @@ export function inspectShelfAssignmentNote(slotId:string){
   return note?{itemId:note.metadata?.itemId,parent:note.parent?.name,
     pickable:note.isPickable,collisions:note.checkCollisions,
     enabled:note.isEnabled(),textureReady:note.material?.getActiveTextures().some(t=>t.isReady())??false}:null;
+}
+
+/** Pose only the real map camera for repeatable close-ups of generated rooms. */
+export function frameChamber(theme:string,detail=false){
+  const scene=currentTestScene()!;
+  const camera=scene.activeCamera as UniversalCamera;
+  const room=scene.meshes.find(m=>m.metadata?.dungeonRoomArt&&m.metadata.roomTheme===theme);
+  if(!room)return false;
+  const {x,z}=room.position;
+  if(detail){
+    const piers=room.getChildren().filter(n=>n.name.includes("-pier-"));
+    const fixture=(piers.find(n=>n.name.endsWith("-pier-3"))??piers[0]) as TransformNode|undefined;
+    if(!fixture)return false;
+    const target=room.position.add(fixture.position.scale(.68));
+    camera.position.copyFrom(target.add(new Vector3(9,9.5,-9.5)));
+    camera.setTarget(target);
+  }else{
+    const distance=theme==="workshop"?24:17;
+    camera.position.set(x+distance*.21,distance*.79,z-distance*.58);
+    camera.setTarget(new Vector3(x,0,z));
+  }
+  return true;
+}
+
+export function inspectChamberLighting(){
+  const scene=currentTestScene()!;
+  const roots=scene.meshes.filter(m=>m.metadata?.dungeonRoomArt);
+  const lights=scene.lights.filter(l=>l.name.startsWith("dungeon-torchlight-"));
+  const inlays=roots.map(r=>r.getChildMeshes().find(m=>m.name.endsWith("-inlay")));
+  return {
+    themes:roots.map(r=>r.metadata.roomTheme),
+    tiles:inlays.reduce((total,m)=>total+(m?.getTotalIndices()??0)/6,0),
+    lit:lights.filter(l=>l.isEnabled()).length,
+    scoped:lights.every(l=>l.includedOnlyMeshes.length>0&&l.includedOnlyMeshes.every(m=>
+      m.isDescendantOf(roots.find(r=>"dungeon-torchlight-"+r.metadata.roomId===l.name)!))),
+    visible:roots.filter(r=>r.isEnabled()).length,
+    unpickable:roots.every(r=>r.getChildMeshes().every(m=>!m.isPickable&&!m.checkCollisions)),
+  };
 }
 
 /** Compare actual room meshes in both observation scenes, not just plans. */

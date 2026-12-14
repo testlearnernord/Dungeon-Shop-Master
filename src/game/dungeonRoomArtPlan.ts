@@ -11,7 +11,13 @@ export interface DungeonWallDetail extends DungeonPoint {
   readonly cell:DungeonPoint;
   readonly dx:number;readonly dz:number;
 }
+export interface ChamberTile extends DungeonPoint {
+  readonly index:number;
+  /** Clockwise from east in the X/Z plane. Gaps are actual openings. */
+  readonly edges:readonly number[];
+}
 export interface DungeonRoomArtPlan {
+  readonly tiles:readonly ChamberTile[];
   readonly room:DungeonRoom;
   readonly theme:DungeonRoomTheme;
   readonly anchors:readonly DungeonRoomArtAnchor[];
@@ -64,7 +70,11 @@ export function dungeonRoomArtPlan(layout:DungeonLayout):readonly DungeonRoomArt
       tileAt(layout,p.x+dx,p.z+dz)==="room")).sort((a,b)=>
       Math.abs(a.x-room.x)+Math.abs(a.z-room.z)-Math.abs(b.x-room.x)-Math.abs(b.z-room.z))[0];
     const floorAccent=accent?{x:(accent.x-room.x)*TILE,z:(accent.z-room.z)*TILE}:null;
-    return {room,theme,anchors,wallDetails,floorAccent};
+    const tiles=footprints.get(room.id)!.map(({x,z})=>({
+      x:(x-room.x)*TILE,z:(z-room.z)*TILE,index:z*layout.width+x,
+      edges:cardinal.flatMap(([dx,dz],edge)=>tileAt(layout,x+dx,z+dz)==="wall"?[edge]:[]),
+    }));
+    return {room,theme,anchors,wallDetails,floorAccent,tiles};
   });
 }
 
