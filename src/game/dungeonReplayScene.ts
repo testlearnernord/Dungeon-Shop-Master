@@ -1,3 +1,4 @@
+import type {createChamberAtmosphere} from "./chamberAtmosphere.ts";
 import {setDungeonSiteSpent,createDungeonRemains} from "./dungeonFeatureProps.ts";
 import {dungeonSiteDisplay,dungeonSiteMapColor} from "./liveFloorFeatureIdentity.ts";
 import {dungeonOverviewTileColor,type DungeonRoomTheme} from "./dungeonRoomArtPlan.ts";
@@ -121,6 +122,7 @@ export class DungeonReplayScene {
     private readonly ghoulMap?:GhoulMapInstances,
     private readonly roomThemes:ReadonlyMap<number,DungeonRoomTheme>=new Map(),
     enableHqDetail=false,
+    readonly atmosphere?:ReturnType<typeof createChamberAtmosphere>,
   ){
     this.heroPreview=heroPreview;
     this.indicator=minimap;
@@ -257,6 +259,7 @@ export class DungeonReplayScene {
         decoration.mesh.setEnabled(true);
         decoration.revealCells?.(undefined,this.layout.width);
       }
+      this.atmosphere?.reveal();
       this.drawDevelopmentMap();
     }
   }
@@ -427,6 +430,7 @@ export class DungeonReplayScene {
       return;
     }
     this.lastVisibility=key;
+    this.atmosphere?.reveal(visible);
     for(const tile of this.tiles) {
       tile.mesh.isVisible=visible.has(tile.z*this.layout.width+tile.x);
     }
@@ -781,6 +785,7 @@ export class DungeonReplayScene {
       ?selectHeroFloorPerception(this.layout,frame,this.selectedFloorHero)
       :null;
     const visible=perspective?.visible;
+    this.atmosphere?.reveal(visible);
     const explored=perspective?.explored;
     const resolved=new Set(frame.resolved);
     for(const tile of this.tiles){

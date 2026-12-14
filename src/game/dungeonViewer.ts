@@ -31,6 +31,8 @@ import {LiveGroupCombatArena,type CombatArenaView} from "./liveGroupCombatArena.
 import { heroDisplayNames } from "./heroIdentity.ts";
 import {selectHeroFloorPerception} from "./heroPerception.ts";
 import {getDungeonSurfaces} from "./dungeonSurfaces.ts";
+import {WORLD_TICK_SECONDS} from "./worldClock.ts";
+import {createChamberAtmosphere} from "./chamberAtmosphere.ts";
 import {createDungeonRoomArt,createDungeonPassageArt} from "./ghoulCryptArt.ts";
 import {dungeonRoomArtPlan,dungeonPassageArtPlan,dungeonRoomTileThemes,ROOM_SURFACE_TINTS,ROOM_THEMES,ROOM_THEME_NAMES,dungeonOverviewTileColor,dungeonOverviewRoomLabel,type DungeonRoomTheme} from "./dungeonRoomArtPlan.ts";
 import {projectMonsterCards,type MonsterCardView} from "./monsterCardView.ts";
@@ -1276,7 +1278,8 @@ export class DungeonViewer {
       layout.features.filter(f=>f.kind==="trap").length+" traps";
     this.replayScene=new DungeonReplayScene(scene,camera,layout,
       replayTiles,replayMarkers,replayDecorations,reference,this.minimap,
-      ghoulMap,roomThemes,import.meta.env.VITE_HQ_SHOP_PREVIEW==="1");
+      ghoulMap,roomThemes,import.meta.env.VITE_HQ_SHOP_PREVIEW==="1",
+      createChamberAtmosphere(scene,layout,roomArt));
     this.drawMinimap(layout);
     this.centerOn(0);
   }
@@ -2240,7 +2243,7 @@ export class DungeonViewer {
       ctx.fillRect(stair.x*cell+2,stair.z*cell+2,Math.max(1,cell-4),Math.max(1,cell-4));
     }
   }
-  update(deltaSeconds:number):void {
+  update(deltaSeconds:number,worldFraction=0):void {
     if(!this.active||!this.camera||!this.layout)return;
     const dt=Math.min(0.1,Math.max(0,deltaSeconds));
     this.wallbreakerEffects=this.wallbreakerEffects.filter(fx=>{if(fx.update(dt))return true;fx.dispose();return false;});
@@ -2339,6 +2342,10 @@ export class DungeonViewer {
         if(this.playbackTime>=this.replayScene.duration)this.playing=false;
       }
       this.paintPlayback();
+    }
+    if(!this.liveArena.isActive){
+      const seconds=(this.store.state.worldClock.tick+worldFraction)*WORLD_TICK_SECONDS;
+      this.replayScene?.atmosphere?.sample(seconds,this.replayScene.currentReplay?this.playbackTime:null);
     }
   }
 }

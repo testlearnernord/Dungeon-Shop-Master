@@ -11,7 +11,7 @@ import {getDungeonSurfaces} from "./dungeonSurfaces.ts";
 import type {DungeonPassageArtPlan,DungeonRoomArtPlan,DungeonRoomTheme} from "./dungeonRoomArtPlan.ts";
 import type {DungeonRoomDecoration} from "./dungeonReplayScene.ts";
 
-const palette={
+export const chamberPalette={
   hall:{trim:"#e6c894",field:"#344562",light:"#ffa252",core:"#ffdf9a"},
   crypt:{trim:"#81c6b6",field:"#263b3b",light:"#22c1b2",core:"#94fff3"},
   vault:{trim:"#f8c451",field:"#502849",light:"#ffb32a",core:"#fff2a1"},
@@ -23,7 +23,7 @@ const turn=Math.PI*2;
 /** Names are shared within the current scene. The table owns the newly
  * allocated finishes and releases them on floor change. Its cave maps stay live. */
 function finishes(scene:Scene,theme:DungeonRoomTheme){
-  const paint=palette[theme],cave=getDungeonSurfaces(scene);
+  const paint=chamberPalette[theme],cave=getDungeonSurfaces(scene);
   function finish(id:string,colour:string,shine:number,glow=0,source?:StandardMaterial){
     const name="chamber-"+id;
     const existing=scene.getMaterialByName(name);
@@ -201,7 +201,7 @@ export function createDungeonRoomArt(scene:Scene,plan:DungeonRoomArtPlan,world:V
   const id="dungeon-room-art-"+room.id;
   const root=artRoot(scene,id,world);
   root.metadata={dungeonRoomArt:true,roomId:room.id,roomTheme:theme};
-  const paint=palette[theme],m=finishes(scene,theme);
+  const paint=chamberPalette[theme],m=finishes(scene,theme);
   const reveal=chamberInlay(root,plan,paint.trim,paint.light,floorTop+.017);
   const groups:{node:TransformNode;cell:{x:number;z:number}}[]=[];
   function mount(name:string,p:(typeof anchors)[number]|(typeof wallDetails)[number],
