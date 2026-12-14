@@ -28,28 +28,28 @@ const vertexSource=`
     vec3 p=position;
     local=uv;
     float opacity=1.;
-    if(kind==3.){
+    if(kind>2.5){
       p.xz+=size*uv;
       // The four low bits mark edges next to bare stone. Only the corners
       // need to decode them, without another texture or a grid of seams.
       vec4 bits=mod(floor(phase/vec4(1.,2.,4.,8.)),2.);
       local=uv*mix(bits.yw,bits.xz,step(vec2(0.),uv));
-    }else if(kind==0.){
+    }else if(kind<.5){
       float t=time+47.*phase;
       opacity=.90+.11*sin(t*5.7)+.07*sin(t*10.4)+.04*sin(t*16.1);
     }else{
-      float rise=fract(phase+time*(kind==2.?.41:.107));
-      float a=phase*41.+time*(kind==2.?2.7:1.04);
-      p.y+=rise*(kind==2.?2.32:1.36);
+      float rise=fract(phase+time*(kind>1.5 ? .41:.107));
+      float a=phase*41.+time*(kind>1.5 ? 2.7:1.04);
+      p.y+=rise*(kind>1.5 ? 2.32:1.36);
       p.xz+=.17*vec2(sin(a),cos(a*.77));
       opacity=sin(rise*3.141593)*(.77+.23*sin(a*2.35));
     }
     ground=p.xz;
     vec4 eye=view*vec4(p,1.);
-    if(kind!=3.){
+    if(kind<2.5){
       eye.xy+=uv*size;
-      if(kind==0.)eye.z-=.46;
-      if(kind==1.||kind==2.)opacity*=1.-smoothstep(24.,51.,eye.z);
+      if(kind<.5)eye.z-=.46;
+      if(kind>.5)opacity*=1.-smoothstep(24.,51.,eye.z);
     }
     tint=vec4(color.rgb,opacity);
     gl_Position=projection*eye;
@@ -74,18 +74,20 @@ const fragmentSource=`
   }
   void main(){
     float opacity;
-    if(kind==3.){
+    // The rasterizer interpolates this varying even when all corners agree.
+    // Equality can send adjacent mist fragments down the bright spark path.
+    if(kind>2.5){
       vec2 p=ground*vec2(.48,.81);
       vec2 drift=time*vec2(.092,.042);
       float billow=grain(p+drift);
       float curl=grain(p*2.6-drift+billow);
       float detail=grain(p*5.9+curl+drift);
-      float edge=1.-smoothstep(.56,1.,max(abs(local.x),abs(local.y)));
-      opacity=edge*.31*smoothstep(.35,.82,billow*.57+curl*.3+detail*.13);
+      float edge=1.-smoothstep(.28,1.,max(abs(local.x),abs(local.y)));
+      opacity=edge*.27*smoothstep(.36,.84,billow*.57+curl*.3+detail*.13);
     }else{
       float r=length(local);
       float soft=max(0.,1.-r);
-      opacity=kind==0.?.57*soft*soft:soft*soft+.72*(1.-smoothstep(.12,.43,r));
+      opacity=kind<.5 ? .57*soft*soft:soft*soft+.72*(1.-smoothstep(.12,.43,r));
     }
     gl_FragColor=vec4(tint.rgb,min(1.,opacity*tint.a));
   }`;

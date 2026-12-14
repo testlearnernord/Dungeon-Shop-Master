@@ -205,6 +205,11 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
         (await import("/Dungeon-Shop-Master/tests/scene.ts")).frameChamber(theme,detail),{theme,detail})).toBe(true);
       await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
       await capture("chamber-"+theme+(detail?"-detail":""));
+      if(theme==="crypt"&&!detail){
+        const contrast=await page.evaluate(async()=>
+          (await import("/Dungeon-Shop-Master/tests/scene.ts")).cryptFloorContrast());
+        expect(contrast).toBeLessThan(.04);
+      }
     };
     await hud.locator('#dungeon-floor-controls [data-floor="1"]').click();
     expect(await chambers()).toEqual(whole);

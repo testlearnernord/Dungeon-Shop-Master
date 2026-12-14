@@ -1775,6 +1775,26 @@ export function chamberFrame(){
   }));
 }
 
+/** In the fixed 1360x765 crypt portrait, sample stone away from luminous
+ * props and actors. A broken mist branch produced ~30% high contrast edges. */
+export function cryptFloorContrast(){
+  const scene=currentTestScene()!;
+  return new Promise<number>(resolve=>scene.onAfterRenderObservable.addOnce(()=>{
+    const source=scene.getEngine().getRenderingCanvas()!;
+    const sample=document.createElement("canvas");
+    sample.width=225;sample.height=170;
+    const c=sample.getContext("2d")!;
+    c.drawImage(source,365*source.width/1360,251*source.height/765,
+      225*source.width/1360,170*source.height/765,0,0,225,170);
+    const {data}=c.getImageData(0,0,225,170);
+    let edges=0;
+    for(let i=5;i<data.length;i+=4){
+      if(Math.abs(data[i]-data[i-4])>42)edges++;
+    }
+    resolve(edges/(data.length/4));
+  }));
+}
+
 export function inspectAtmosphere(){
   const scene=currentTestScene()!;
   const batches=scene.meshes.filter(m=>m.name==="chamber-atmosphere");
