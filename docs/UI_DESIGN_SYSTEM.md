@@ -5,6 +5,8 @@
 The Cave Troll arena's framing, volumetric art, directional lighting, 3D character animations, focus/fly controls, world-space health plates and hit effects are the **reference for every opt-in fight**. Different enemies get different authored arenas and attacks; Temporary Parties add actors and bars without downgrading the presentation. The ordinary LIVE/replay dungeon map stays abstract. The common stage and world-projection implementation is `combatSpectatorStage.ts` and `combatHudProjection.ts`; the Crypt is a themed art variant, not an alternate combat engine. The Floor-10 Temporary Party boss uses the shared 60-Hz group motor; the former Level-6 solo arena remains a historical/training visual reference.
 
 
+The burial court and volcanic mine share one scene-local stone material pair per stage, contact shading and inlaid brass. Only the small deterministic CPU map buffers are reused across scene disposal. Static fittings are batched by finish. The mine platform follows the combat motor’s world-space lava radius. Its colour and rim never decide hazards. All decorative time samples come from the rendered combat frame. No animated surface advances the world. Review the initial camera and a low oblique angle in both stages, and keep the hit cues and plate text legible.
+
 > **Current implementation contract, reviewed 2026-11-18.** Read this
 > alongside [GAME_BIBLE](GAME_BIBLE.md), [ARCHITECTURE](ARCHITECTURE.md)
 > and [ROADMAP](ROADMAP.md). Implemented capabilities and future packages

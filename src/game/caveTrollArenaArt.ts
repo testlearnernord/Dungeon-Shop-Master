@@ -1,141 +1,134 @@
-import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { PointLight } from "@babylonjs/core/Lights/pointLight";
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
-import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
-import { Scene } from "@babylonjs/core/scene";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import {Color3} from "@babylonjs/core/Maths/math.color";
+import {VertexBuffer} from "@babylonjs/core/Buffers/buffer";
+import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
+import {Texture} from "@babylonjs/core/Materials/Textures/texture";
+import {Scene} from "@babylonjs/core/scene";
+import {aura,brazier,inlay,masonry,metal,scenic,Stonework} from "./arenaDressing.ts";
+import {CAVE_LAVA_RADIUS} from "./groupCombat.ts";
 
-/** Non-pickable, deterministic mine dressing. Kept separate from the duel motor
- * so the walkable radius, impact arcs and saved combat outcome never change.
- * All pieces are visual-only; no collisions, triggers or rewards.
- */
-/** A painted cracked-rock texture on the old platform, rather than a featureless
- * dark disc. Procedural and seeded: no asset network fetch or sim randomness. */
-export function paintCaveTrollFloor(scene:Scene,material:StandardMaterial):void {
-  const texture=new DynamicTexture("mauler-arena-chipped-stone",
-    {width:512,height:512},scene,false);
-  const ctx=texture.getContext() as CanvasRenderingContext2D;
-  const img=ctx.createImageData(512,512);
-  let seed=401;
-  const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-  for(let y=0;y<512;y++)for(let x=0;x<512;x++){
-    const strata=Math.sin(x*.035+Math.sin(y*.012)*3)*8+
-      Math.sin((x+y)*.017)*6;
-    const noise=(rand()-.5)*26;
-    const v=Math.max(34,Math.min(110,72+strata+noise));
-    const at=(y*512+x)*4;
-    img.data[at]=v+3;img.data[at+1]=v;img.data[at+2]=v-4;
-    img.data[at+3]=255;
+/** The motor measures lava from the world origin, even for asymmetric
+ * parties. Both the glowing lip and the rock use that same radius. */
+export function buildCaveTrollArenaArt(scene:Scene){
+  const {stone,heat}=masonry(scene,true);
+  const work=new Stonework(scene,"foundry");
+  const floor=scenic(MeshBuilder.CreateCylinder("live-fight-arena-floor",
+    {diameter:CAVE_LAVA_RADIUS*2,height:.65,tessellation:96},scene),
+    stone("group-troll-floor-mat","#b7adb2",3.9,3.9));
+  floor.position.y=-.35;
+  inlay(scene,0,-.017,0,17,true);
+  const lava=metal(scene,"group-troll-lava-mat","#000000",0);
+  lava.disableLighting=true;lava.emissiveColor=Color3.White();
+  if(heat){
+    heat.wrapU=heat.wrapV=Texture.WRAP_ADDRESSMODE;
+    heat.uScale=6;heat.vScale=6;
+    lava.emissiveTexture=heat;
   }
-  ctx.putImageData(img,0,0);
-  for(let i=0;i<58;i++){
-    const x=rand()*512,y=rand()*512;
-    ctx.strokeStyle=i%3===0?"rgba(17,14,14,.73)":"rgba(20,18,17,.52)";
-    ctx.lineWidth=.7+rand()*2.0;
-    ctx.beginPath();ctx.moveTo(x,y);
-    ctx.lineTo(x+(rand()-.5)*65,y+(rand()-.5)*46);
-    ctx.lineTo(x+(rand()-.5)*125,y+(rand()-.5)*95);
-    ctx.stroke();
-  }
-  texture.update();
-  material.diffuseColor=Color3.White();
-  material.diffuseTexture=texture;
-  material.specularColor=new Color3(.09,.07,.07);
-}
+  const molten=scenic(MeshBuilder.CreateGround("group-troll-lethal-lava",
+    {width:53,height:53},scene),lava);
+  molten.position.y=-.53;
+  const rock=stone("cavern-wall","#686276",1.3,1.58);
+  const basalt=stone("basalt","#7d7575",1.06,1.23);
+  const rubble=stone("shale","#9c8b7f",.37,.36);
+  const iron=metal(scene,"hammered-iron","#211f23");
+  const copper=metal(scene,"forge-bronze","#8d4a2d",.35);
+  const soot=metal(scene,"shaft-shadow","#100d0e",0);
+  const flag=metal(scene,"oxblood","#722421",.03);
+  const gilt=metal(scene,"gold-leaf","#cc9453",.34);
+  const ember=metal(scene,"furnace","#ed6f18",0);
+  ember.emissiveColor=Color3.FromHexString("#fd510c");
 
-export function buildCaveTrollArenaArt(scene:Scene):void {
-  const material=(name:string,hex:string,glow=false):StandardMaterial=>{
-    const m=new StandardMaterial("troll-set-"+name,scene);
-    m.diffuseColor=Color3.FromHexString(hex);
-    m.specularColor=new Color3(.09,.08,.06);
-    if(glow)m.emissiveColor=Color3.FromHexString(hex).scale(.8);
-    return m;
-  };
-  const rock=material("cavern-rock","#3e3b38");
-  const shale=material("shale","#514842");
-  const deep=material("cave-inner-darkness","#161819");
-  const lumber=material("mine-beams","#483124");
-  const band=material("rusted-braces","#6a4e3b");
-  const red=material("torn-banner","#65312c");
-  const symbol=material("miner-crest","#a89375");
-  const embers=material("brazier","#dc6128",true);
-  const soot=material("smoke-metal","#302c29");
-  const all=(mesh:ReturnType<typeof MeshBuilder.CreateBox>,mat:StandardMaterial)=>{
-    mesh.material=mat;
-    mesh.isPickable=false;
-    mesh.checkCollisions=false;
-    return mesh;
-  };
-  const cuboid=(name:string,x:number,y:number,z:number,w:number,h:number,d:number,mat:StandardMaterial)=>{
-    const m=all(MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene),mat);
-    m.position.set(x,y,z);return m;
-  };
-  // Tall rough rock backdrop: the fight no longer takes place in black space.
-  // Leave the front wide enough for a spectator camera to fly through.
-  for(let i=0;i<46;i++){
-    const theta=i*Math.PI*2/46;
-    const radius=22.5+(i%4)*.47;
-    const high=7.4+(i*7%9)*.82;
-    const b=all(MeshBuilder.CreatePolyhedron("troll-cavern-wall-"+i,
-      {type:2,size:1},scene),i%3===0?shale:rock);
-    b.scaling.set(3.9,high,3.1);
-    b.position.set(Math.cos(theta)*radius,high/2-1.0,Math.sin(theta)*radius);
-    b.rotation.y=theta*.53;
+  // Six-sided volcanic columns. Vary taper, break height, tilt and colour
+  // with height. A single shared material covers each stratum.
+  for(let i=0;i<48;i++){
+    const a=2*Math.PI*i/48,dx=Math.sin(a),dz=Math.cos(a);
+    const radius=22.2+Math.sin(i*17)*.72;
+    const h=10.4+3.4*Math.cos(23*i)+2*Math.sin(i*7);
+    const cliff=scenic(MeshBuilder.CreateCylinder("troll-cavern-wall-"+i,
+      {height:h+4,diameterTop:3.85+.9*Math.sin(i*2),diameterBottom:5.7,
+        subdivisions:5,tessellation:7},scene),i%3?rock:basalt);
+    cliff.position.set(dx*radius,h/2-2,dz*radius);
+    cliff.rotation.set(.11*Math.sin(i*13),a+i*.45,.09*Math.cos(i));
+    const positions=cliff.getVerticesData(VertexBuffer.PositionKind)!;
+    const colours=[];
+    for(let k=0;k<positions.length;k+=3){
+      const height=positions[k+1]+cliff.position.y;
+      const fire=Math.max(0,1-height/5);
+      const shade=.64+.18*Math.cos(2*i+height);
+      colours.push(shade+1.65*fire,shade+.12*fire,shade+.04*fire,1);
+    }
+    cliff.setVerticesData(VertexBuffer.ColorKind,colours);
+    cliff.freezeWorldMatrix();
+    // Fractured ledges on the far bank leave the lava ring unobstructed.
+    const plinth=work.drum(i%2?rock:basalt,dx*19.86,.46,dz*19.86,2.1,2.5+i%5*.42,1.58,6);
+    plinth.rotation.set(dx*.23,i,dz*.15);
+    if(i%3===0)aura(scene,17.92*dx,.42,17.92*dz,"#ff4c0c",6,.48);
+    const b=work.drum(rubble,dx*18.81,-.31,dz*18.81,1.52,.62+i%4*.11,.58,5);
+    b.rotation.set(.34,i,.7);
   }
-  // A rear mineshaft silhouette and giant timber scaffolds are visible behind
-  // the boss even with the default training-preview camera.
+  for(const [y,t] of [[-.19,.105],[-.42,.19]]){
+    const lip=scenic(MeshBuilder.CreateTorus("troll-molten-lip",
+      {diameter:CAVE_LAVA_RADIUS*2,thickness:t,tessellation:96},scene),ember);
+    lip.position.y=y;
+  }
+
+  // The deep hoist gallery faces the initial camera, behind the actual rim.
+  const yaw=-.73,s=Math.sin(yaw),c=Math.cos(yaw);
+  const world=(x:number,z:number)=>({x:c*x+s*z,z:c*z-s*x});
+  const beam=(m:typeof iron,x:number,y:number,z:number,w:number,h:number,d:number,tilt=0)=>{
+    const at=world(x,z);
+    const piece=work.block(m,at.x,y,at.z,w,h,d);
+    piece.rotation.set(0,yaw,tilt);
+  };
+  beam(soot,0,5.1,19.1,15,12,1.1);
+  beam(iron,0,8.35,17.85,18.75,1,1.23);
+  beam(copper,0,7.88,17.15,18.9,.13,.1);
+  beam(copper,0,8.89,17.22,18.9,.12,.1);
+  for(let i=-6;i<=6;i++){
+    beam(iron,i,3.4,18.03,.22,8,.35);
+    // Long, incandescent fissures behind the portcullis.
+    beam(ember,i+.35,1.25,18.22,.11,3.9+.9*Math.cos(i*7),.09);
+  }
+  const lamps=[];
   for(const side of [-1,1]){
-    cuboid("troll-shaft-pillar-"+side,side*8.7,4.4,14,1.2,8.8,1.3,lumber);
-    cuboid("troll-shaft-brace-"+side,side*8.2,7.1,14.2,.23,4.4,.36,band)
-      .rotation.z=side*.48;
-    for(let h=1;h<8;h+=2.3){
-      cuboid("troll-shaft-iron-"+side+"-"+h,side*8.7,h,14,.17,.21,1.6,band);
+    for(const x of [side*4.85,side*8.15]){
+      beam(iron,x,4.14,17.6,.89,9.5,1.16);
+      for(const h of [.65,2.4,6.65,7.68,9.15]){
+        beam(copper,x,h,17.55,1.12,.23,1.38);
+        for(const k of [-1,1])beam(gilt,x+k*.32,h,16.81,.1,.1,.12);
+      }
     }
-  }
-  cuboid("troll-shaft-lintel",0,8.25,14,18.6,1.0,1.25,lumber);
-  cuboid("troll-shaft-arch",0,10.0,14,.75,3.4,.7,deep);
-  for(const x of [-5,5]){
-    cuboid("troll-shaft-rail-"+x,x,2.8,15.2,.55,5.1,.65,lumber);
-  }
-  // Mining camp banner with intentionally frayed staggered hems.
-  for(let i=0;i<5;i++){
-    const strip=cuboid("troll-red-miner-banner-"+i,-9.8+i*.37,4.3-i%3*.17,13.7,
-      .38,3.0-(i%3)*.32,.15,red);
-    strip.rotation.z=(i-2)*.026;
-  }
-  const pick1=cuboid("troll-miner-crest-a",-9.07,4.5,13.52,.16,1.75,.09,symbol);
-  pick1.rotation.z=.68;
-  const pick2=cuboid("troll-miner-crest-b",-9.07,4.5,13.51,.16,1.75,.09,symbol);
-  pick2.rotation.z=-.68;
-  // Uneven rock rubble at the edge, far away from the scripted hit geometry.
-  for(let i=0;i<34;i++){
-    const theta=i*2.399963229728653;
-    const radius=14.6+((i*13)%9)*.25;
-    const b=all(MeshBuilder.CreatePolyhedron("troll-rubble-"+i,{type:0,size:1},scene),
-      i%2?rock:shale);
-    const s=.32+((i*7)%5)*.14;
-    b.scaling.set(s*1.7,s*.65,s);
-    b.rotation.set(i*.1,theta,i*.14);
-    b.position.set(Math.sin(theta)*radius,.06,Math.cos(theta)*radius);
-  }
-  // 3 iron cages, each with real local fire illumination and no fake UI sprite.
-  for(const [i,x,z] of [[0,-12.1,10.8],[1,12.4,11.4],[2,-14.5,-6.9]] as const){
-    cuboid("troll-brazier-pole-"+i,x,1.45,z,.26,2.8,.26,soot);
-    const cradle=all(MeshBuilder.CreateCylinder("troll-brazier-bowl-"+i,
-      {diameterTop:1.05,diameterBottom:.6,height:.45,tessellation:12},scene),soot);
-    cradle.position.set(x,2.92,z);
-    for(let k=0;k<5;k++){
-      const a=k*Math.PI*2/5;
-      cuboid("troll-brazier-prong-"+i+"-"+k,
-        x+Math.sin(a)*.43,3.13,z+Math.cos(a)*.43,.08,.54,.08,band);
+    beam(iron,side*3.59,6.33,17.58,.5,4.31,.76,-side*.8);
+    const hanging=side*6.46;
+    beam(flag,hanging,5.12,17.01,2.03,5.23,.12);
+    for(const dir of [-1,1]){
+      beam(gilt,hanging+dir*.94,5.12,16.9,.075,5.2,.06);
+      beam(gilt,hanging,5.32,16.88,.113,2.03,.05,dir*.68);
+      beam(gilt,hanging+dir*.41,6.17,16.88,.73,.11,.08,-dir*.62);
+      beam(flag,hanging+dir*.52,2.44,17.01,.71,.71,.11,Math.PI/4);
     }
-    const flame=all(MeshBuilder.CreateCylinder("troll-brazier-flame-"+i,
-      {diameterTop:0,diameterBottom:.53,height:1.28,tessellation:7},scene),embers);
-    flame.position.set(x,3.69,z);
-    const light=new PointLight("troll-brazier-light-"+i,new Vector3(x,3.2,z),scene);
-    light.diffuse=Color3.FromHexString("#e17d41");
-    light.intensity=.74;
-    light.range=13;
+    // Suspended chain follows a single sagging curve into the rock.
+    for(let i=0;i<31;i++){
+      const u=i/30;
+      const at=world(side*(5.1+11.5*u),16.6-6.7*u);
+      const link=work.ring(iron,at.x,8.4-3.1*u-1.6*Math.sin(Math.PI*u),at.z,.57,.093);
+      link.rotation.y=yaw+side*.51;
+      link.rotation.x=i%2?0:Math.PI/2;
+    }
+    for(const [x,z] of [[side*11.54,13.37],[side*17.53,-2.61]]){
+      const at=world(x,z);
+      work.drum(basalt,at.x,.71,at.z,1.26,2.67,.75,8);
+      for(const h of [.18,1.72,2.04])work.drum(copper,at.x,h,at.z,1.19,.16,1.22,8);
+      lamps.push(brazier(scene,work,iron,at.x,2.5,at.z));
+
+    }
+    const hot=world(side*3.2,17.48);
+    aura(scene,hot.x,1.16,hot.z,"#ff5216",9,.66);
   }
+  work.finish();
+  scene.fogMode=Scene.FOGMODE_EXP2;
+  scene.fogDensity=.018;scene.fogColor=Color3.FromHexString("#321d22");
+  return (time:number)=>{
+    for(const flame of lamps)flame(time);
+    if(heat)heat.uOffset=.009*Math.sin(time*.49);
+  };
 }

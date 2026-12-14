@@ -38,25 +38,27 @@ export function createCombatSpectatorStage(
   scene.activeCamera=camera;
   const ambient=new HemisphericLight(troll?"arena-ambient":"crypt-ambient",
     new Vector3(0,1,0),scene);
-  ambient.intensity=troll?.53:.60;
+  ambient.intensity=troll?.34:.32;
+  ambient.diffuse=Color3.FromHexString(troll?"#cec0c3":"#9ebcd8");
   ambient.groundColor=Color3.FromHexString(troll?"#423e3b":"#2c3839");
 
-  // Keep the Troll's authored light values exactly. Crypts only switch art
-  // and light palette; both remain a scene with one camera and three key lights.
+  // One ambient and three practical lights fit the material light budget.
+  // Flame sprites use local additive spill, with no shadow-map passes.
   const pos=(x:number,y:number,z:number):Vector3=>
     troll?new Vector3(x,y,z):new Vector3(bounds.cx+x,y,bounds.cz+z);
   const lights=troll?[
-    {name:"lava-glow",pos:pos(0,2,0),hex:"#da7152",power:.9,range:38},
-    {name:"troll-ember-rim",pos:pos(-7,10,7),hex:"#f08b54",power:1.10,range:26},
-    {name:"troll-face-fill",pos:pos(5,8,-10),hex:"#c9d7e7",power:1.27,range:31},
+    {name:"lava-glow",pos:pos(-7,4,8),hex:"#ff6929",power:2.15,range:21},
+    {name:"troll-ember-rim",pos:pos(-12,3,-7),hex:"#ff8d49",power:1.55,range:21},
+    {name:"troll-face-fill",pos:pos(6,9,-7),hex:"#bed5fa",power:1.25,range:27},
   ]:[
-    {name:"crypt-witchlight",pos:pos(-5,5,2),hex:"#8cbda5",power:1.05,range:26},
-    {name:"crypt-rim",pos:pos(6,8,6),hex:"#aec1ca",power:1.02,range:26},
-    {name:"crypt-face-fill",pos:pos(2,7,-8),hex:"#c8d8d7",power:1.17,range:31},
+    {name:"crypt-witchlight",pos:pos(0,4,bounds.depth/2-.1),hex:"#52e5dc",power:1.85,range:15},
+    {name:"crypt-rim",pos:pos(-bounds.width/2+1,3.5,2),hex:"#ff9a4f",power:1.95,range:14},
+    {name:"crypt-face-fill",pos:pos(4,7,-5),hex:"#e5d7bd",power:1.24,range:20},
   ];
   for(const entry of lights){
     const light=new PointLight(entry.name,entry.pos,scene);
     light.diffuse=Color3.FromHexString(entry.hex);
+    light.specular=light.diffuse.scale(.7);
     light.intensity=entry.power;
     light.range=entry.range;
   }

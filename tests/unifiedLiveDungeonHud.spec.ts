@@ -187,7 +187,25 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     await page.locator("#lab-start").click();
     await expect(page.locator("#arena-lab-panel")).toBeHidden();
     await expect(page.locator("#arena-hero-party-roster .hero-card").first()).toBeVisible();
+    const verifyArt=async(lava:boolean)=>{
+      const art=await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectArenaDressing());
+      expect(art).toMatchObject({textured:true,interactive:[],inlaid:true,magma:lava});
+      if(lava){
+        expect(art.radius).toBeCloseTo(16.8,3);
+        expect([art.floorX,art.floorZ]).toEqual([0,0]);
+      }
+    };
+    const detail=async(name:string)=>{
+      if(process.env.DSM_LIVE_PREVIEWS!=="1")return;
+      await page.evaluate(async()=>{
+        (await import("/Dungeon-Shop-Master/tests/scene.ts")).frameArenaDetail();
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+      });
+      await capture(name);
+    };
     await capture("training");
+    await verifyArt(true);
+    await detail("foundry");
     await page.locator("#close-arena").click();
     await seedLiveBattle(page);
     await page.reload();
@@ -215,6 +233,8 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     };
     await waitForCast();
     await capture("live");
+    await verifyArt(false);
+    await detail("crypt");
     await hud.locator(".hero-card-inspect").first().click();
     await expect(page.locator("#world-hero-card")).toBeVisible();
     await page.locator("#world-hero-card-close").click();
@@ -281,6 +301,7 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
       await expect(hud.locator("#dungeon-playback-controls")).toBeVisible();
       await waitForCast();
       await capture("recorded");
+      await verifyArt(false);
       await hud.locator("#dungeon-return-from-combat").click();
     }
     await hud.locator("#dungeon-restart").click();
