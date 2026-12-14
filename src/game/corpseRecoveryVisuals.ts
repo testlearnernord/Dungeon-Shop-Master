@@ -10,9 +10,10 @@ import {createHeroVisual,type HeroVisual} from "./heroVisual.ts";
 import {createTettelVisual,type TettelVisual} from "./tettelVisual.ts";
 import type {GameState} from "./gameState.ts";
 import type {DungeonPoint} from "./dungeonLayout.ts";
-import {recoveryInDungeon,recoveryCarrying,recoveryGestureProgress,GRAVEYARD_POSITION} from "./corpseRecovery.ts";
+import {recoveryInDungeon,recoveryCarrying,recoveryGestureProgress} from "./corpseRecovery.ts";
 import {relicDefinition} from "./uniqueRelics.ts";
-import {CELLAR_FLOOR_Y} from "./cellarRoom.ts";
+import {CELLAR_FLOOR_Y,GRAVEYARD_POSITION,cellarGraveyardPose,graveyardPoint} from "./cellarRoom.ts";
+import {TransformNode as FixtureRoot} from "@babylonjs/core/Meshes/transformNode";
 /** A full identity/equipment-bearing hero body, not the generic skeleton marker.
  * Presentation only: ownership remains in the dead roster and recovery checkpoint. */
 export function tutorialBody(scene:Scene,state:GameState,heroId:string):HeroVisual|null{
@@ -50,6 +51,7 @@ export function setupTutorialShopBody(scene:Scene){
  let resting:HeroVisual|null=null,restingId="";
  const restingPoint=new Vector3(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.39,GRAVEYARD_POSITION.z-.92);
  const graves=new Map<string,Mesh>();
+ const fixture=new FixtureRoot("cellar-graveyard-root",scene);
  const paint=new StandardMaterial("graveyard-stone",scene);paint.diffuseColor=new Color3(.28,.29,.32);
  const gold=new StandardMaterial("graveyard-runes",scene);gold.emissiveColor=new Color3(.49,.32,.13);
  const monument=MeshBuilder.CreateBox("graveyard-monument",{width:1.55,height:.32,depth:2.08},scene);
@@ -70,8 +72,13 @@ export function setupTutorialShopBody(scene:Scene){
    const fire=MeshBuilder.CreateSphere("graveyard-flame"+side+"-"+i,{diameter:.075,segments:5},scene);fire.position.set(candle.position.x,candle.position.y+.12+i*.03,candle.position.z);fire.scaling.y=1.6;fire.material=flame;fire.isPickable=false;
   }
  }
+ for(const m of scene.meshes.filter(m=>m.name.startsWith("graveyard-")&&!m.parent)){m.parent=fixture;m.position.x-=GRAVEYARD_POSITION.x;m.position.z-=GRAVEYARD_POSITION.z;}
+ monument.isPickable=head.isPickable=trim.isPickable=true;
  const vigil=new PointLight("graveyard-vigil",new Vector3(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+1.15,GRAVEYARD_POSITION.z-.65),scene);vigil.diffuse=new Color3(1,.55,.24);vigil.intensity=.48;vigil.range=3.2;
  return (state:GameState,tettel:TransformNode)=>{
+  const pose=cellarGraveyardPose(state);fixture.position.set(pose.x,0,pose.z);fixture.rotation.y=pose.rotation*Math.PI/2;
+  const rest=graveyardPoint(pose,0,-.92);restingPoint.set(rest.x,CELLAR_FLOOR_Y+.39,rest.z);
+  const lamp=graveyardPoint(pose,0,-.65);vigil.position.set(lamp.x,CELLAR_FLOOR_Y+1.15,lamp.z);
   const records=state.graveyard??[];
   for(const [key,mesh] of graves)if(!records.some(v=>v.heroId===key)){mesh.dispose();graves.delete(key);}
   // A persistent marker for each deposited body. Detailed ownership lives
@@ -79,12 +86,12 @@ export function setupTutorialShopBody(scene:Scene){
   for(const [index,record] of records.entries())if(!graves.has(record.heroId)){
     const marker=MeshBuilder.CreateBox("graveyard-token-"+record.heroId,{width:.13,height:.22,depth:.11},scene);
     const slot=index%24;marker.position.set(GRAVEYARD_POSITION.x-.64+(slot%12)*.115,CELLAR_FLOOR_Y+.4+Math.floor(slot/12)*.24,GRAVEYARD_POSITION.z-1.00);
-    marker.material=gold;marker.isPickable=false;marker.metadata={heroId:record.heroId,graveyard:true};graves.set(record.heroId,marker);
+    marker.parent=fixture;marker.position.x-=GRAVEYARD_POSITION.x;marker.position.z-=GRAVEYARD_POSITION.z;marker.material=gold;marker.isPickable=false;marker.metadata={heroId:record.heroId,graveyard:true};graves.set(record.heroId,marker);
   }
   monument.metadata={graveyard:true,storedBodies:records.length};
   const latest=records.at(-1),r=state.corpseRecovery;
   if((latest?.heroId??"")!==restingId){resting?.root.dispose(false,true);resting=latest?tutorialBody(scene,state,latest.heroId):null;restingId=latest?.heroId??"";}
-  if(resting){laidBody(resting,restingPoint);resting.root.setEnabled(r?.phase!=="deposit");}
+  if(resting){laidBody(resting,restingPoint);resting.root.rotationQuaternion=Quaternion.RotationYawPitchRoll(pose.rotation*Math.PI/2,Math.PI/2,0);resting.root.setEnabled(r?.phase!=="deposit");}
   const shown=r?.phase==="cross-in"||r?.phase==="to-cellar"||r?.phase==="deposit";
   if(!shown||!r){body?.root.dispose(false,true);body=null;id="";return;}
   if(id!==r.heroId){body?.root.dispose(false,true);body=tutorialBody(scene,state,r.heroId);id=r.heroId;}

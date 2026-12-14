@@ -4,8 +4,8 @@ import { BASE_ROOM_HALF_EXTENT, isValidShopRoomGeometry } from "./shopRoomGeomet
 import {heroLevel,heroProgression} from "./heroProgression.ts";
 import {livePartyBossCheckpointProblem,partyBossReplayProblem}
   from "./livePartyBossSave.ts";
-import {isValidCellarRoom,cellarChestProblem,cellarTableProblem,cellarForgeProblem,cellarPondProblem,
-  type CellarChestPlacement,type CellarTablePlacement,type CellarForgePlacement,type CellarPondPlacement} from "./cellarRoom.ts";
+import {isValidCellarRoom,cellarChestProblem,cellarTableProblem,cellarForgeProblem,cellarPondProblem,cellarGraveyardProblem,
+  type CellarChestPlacement,type CellarTablePlacement,type CellarForgePlacement,type CellarPondPlacement,type CellarGraveyardPlacement} from "./cellarRoom.ts";
 import {dungeonBuybackPrice,usedGearPrice} from "./dungeonBuyback.ts";
 import {SURVEYOR_PLAN_PRICE} from "./dungeonDiscovery.ts";
 import {MONSTER_XP_PER_KILL} from "./monsterProgression.ts";
@@ -1042,13 +1042,19 @@ function validateState(value: unknown): asserts value is GameState {
     "dungeonWorlds", "shopLayout", "shopCarts", "shopDebts",
     "shopRoom","bedroomFurniture","rosterBoard","wallClock",
     "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","buybackChestOpen","fallenHeroes",
-  ], ["wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics","caveTrollXp","corpseRecovery","graveyard"]);
+  ], ["wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics","caveTrollXp","corpseRecovery","graveyard","cellarGraveyard"]);
   if(state.caveTrollXp!==undefined){const xp=integer(state.caveTrollXp,"payload.caveTrollXp",0,100000000);if(xp%MONSTER_XP_PER_KILL)fail("payload.caveTrollXp","must be whole kill awards");}
   const room=state.shopRoom;
   if (!isValidShopRoomGeometry(room))
     fail("payload.shopRoom", "has invalid excavation geometry");
   if(!isValidCellarRoom(state.cellarRoom))
     fail("payload.cellarRoom","has invalid cellar excavation geometry");
+  let graveyard:CellarGraveyardPlacement|undefined;
+  if(state.cellarGraveyard!==undefined){
+    const raw=object(state.cellarGraveyard,"payload.cellarGraveyard",["id","x","z","rotation"]);
+    if(raw.id!=="cellar-graveyard")fail("payload.cellarGraveyard.id","is invalid");
+    graveyard={id:"cellar-graveyard",x:validNumber(raw.x,"payload.cellarGraveyard.x",-14,14),z:validNumber(raw.z,"payload.cellarGraveyard.z",-41,-13),rotation:integer(raw.rotation,"payload.cellarGraveyard.rotation",0,3) as 0|1|2|3};
+  }
   let forge:CellarForgePlacement|undefined;
   if(state.cellarForge!==undefined){
     const raw=object(state.cellarForge,"payload.cellarForge",["id","x","z","rotation"]);
@@ -1079,7 +1085,7 @@ function validateState(value: unknown): asserts value is GameState {
       z:validNumber(raw.z,"payload.cellarChest.z",-41,-13),
       rotation:integer(raw.rotation,"payload.cellarChest.rotation",0,3) as 0|1|2|3,
     };
-    const problem=cellarChestProblem(chest,state.cellarRoom,forge,pond);
+    const problem=cellarChestProblem(chest,state.cellarRoom,forge,pond,graveyard);
     if(problem)fail("payload.cellarChest",problem);
   }
   {
@@ -1093,19 +1099,20 @@ function validateState(value: unknown): asserts value is GameState {
     };
     // The cellar chest was strictly parsed and validated immediately above.
     const problem=cellarTableProblem(table,state.cellarRoom,
-      state.cellarChest as CellarChestPlacement,forge,pond);
+      state.cellarChest as CellarChestPlacement,forge,pond,graveyard);
     if(problem)fail("payload.cellarTable",problem);
   }
   if(forge){
     const problem=cellarForgeProblem(forge,state.cellarRoom,
-      state.cellarChest as CellarChestPlacement,state.cellarTable as CellarTablePlacement,pond);
+      state.cellarChest as CellarChestPlacement,state.cellarTable as CellarTablePlacement,pond,graveyard);
     if(problem)fail("payload.cellarForge",problem);
   }
   if(pond){
     const problem=cellarPondProblem(pond,state.cellarRoom,state.cellarChest as CellarChestPlacement,
-      state.cellarTable as CellarTablePlacement,forge);
+      state.cellarTable as CellarTablePlacement,forge,graveyard);
     if(problem)fail("payload.cellarPond",problem);
   }
+  if(graveyard){const problem=cellarGraveyardProblem(graveyard,state.cellarRoom,state.cellarChest as CellarChestPlacement,state.cellarTable as CellarTablePlacement,forge,pond);if(problem)fail("payload.cellarGraveyard",problem);}
   if(state.wallTorches!==undefined){
     const values=array(state.wallTorches,"payload.wallTorches");
     if(values.length>7)fail("payload.wallTorches","contains too many torches");

@@ -3,7 +3,7 @@ import {liveExpeditionLayout,dungeonDownStair,dungeonShortestPath,tileAt,type Du
 import {employeeRoute,employeeSegmentClear,employeeCustomerSegmentClear,employeeWalkable} from "./employeeNavigation.ts";
 import {shopPortalServicePoint,SHOP_PORTAL_OUTER_Z} from "./shopPortal.ts";
 import {secretDoorFurnitureProblem} from "./bedroomFurniture.ts";
-import {isCellarFloor,GRAVEYARD_POSITION,GRAVEYARD_APPROACHES} from "./cellarRoom.ts";
+import {isCellarFloor,cellarGraveyardPose,graveyardApproaches} from "./cellarRoom.ts";
 export {GRAVEYARD_POSITION} from "./cellarRoom.ts";
 import {WORLD_TICK_SECONDS} from "./worldClock.ts";
 import {DUNGEON_STEP_INTERVAL_TICKS} from "./dungeonPacing.ts";
@@ -39,7 +39,7 @@ export function startCorpseRecovery(state:GameState,heroId:string):{state:GameSt
  if(!state.cellarDoorOpen&&secretDoorFurnitureProblem(state.bedroomFurniture))
   return {state,message:"Clear the secret cellar door before sending Tettel."};
  const opened={...state,cellarDoorOpen:true};
- const drop=GRAVEYARD_APPROACHES.find(p=>employeeWalkable(opened,p)&&employeeRoute(opened,arrival,p));
+ const drop=graveyardApproaches(cellarGraveyardPose(state)).find(p=>employeeWalkable(opened,p)&&employeeRoute(opened,arrival,p));
  if(!drop||!employeeRoute(opened,worker,portal))
   return {state,message:"Clear a connected route from the cellar to the shop portal."};
  return {state:{...opened,corpseRecovery:{heroId:body.heroId,sourceFloor:body.floor,floor:body.floor,phase:"to-portal",x:body.x,z:body.z,startedTick:state.worldClock.tick,dropX:drop.x,dropZ:drop.z},
@@ -95,7 +95,7 @@ export function advanceRecoveryShop(state:GameState):GameState{
      employees:next.employees.map(w=>w.id===e.id?{...w,...portal}:w)};
  }
  return {...next,corpseRecovery:{...r,phase:"deposit",gestureTick:tick},
-  employees:next.employees.map(w=>w.id===e.id?{...w,yaw:Math.atan2(GRAVEYARD_POSITION.x-w.x,GRAVEYARD_POSITION.z-w.z)}:w)};
+  employees:next.employees.map(w=>w.id===e.id?{...w,yaw:Math.atan2(cellarGraveyardPose(state).x-w.x,cellarGraveyardPose(state).z-w.z)}:w)};
 }
 /** Same scheduled floor movement as heroes. One adjacent tile per map tick.
  * Tettel is peaceful, invulnerable and never joins an encounter. */

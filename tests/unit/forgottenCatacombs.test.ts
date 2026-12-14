@@ -238,3 +238,13 @@ test("Graveyard reserves the receiving slab and at least one reachable approach"
  assert.equal(cellarChestProblem(DEFAULT_CELLAR_CHEST,state.cellarRoom,state.cellarForge,state.cellarPond),null);
  assert.match(cellarChestProblem({...DEFAULT_CELLAR_CHEST,...GRAVEYARD_POSITION},state.cellarRoom,state.cellarForge,state.cellarPond)??"",/Graveyard/);
 });
+
+import {resolveFurniturePlacement} from "../../src/game/furniturePlacement.ts";
+import {cellarGraveyardPose,graveyardApproaches} from "../../src/game/cellarRoom.ts";
+test("Graveyard is a movable saved cellar fixture",()=>{
+ const state=createGameState(seed);
+ const result=resolveFurniturePlacement(state,{id:"cellar-graveyard",x:5.5,z:-30,rotation:0});
+ assert.equal(result.problem,null);assert.equal(cellarGraveyardPose(result.state).z,-30);
+ assert.deepEqual(cellarGraveyardPose(parseSave(serializeSave(result.state))),cellarGraveyardPose(result.state));
+ assert(graveyardApproaches(cellarGraveyardPose(result.state)).some(p=>employeeWalkable(result.state,p)));
+});
