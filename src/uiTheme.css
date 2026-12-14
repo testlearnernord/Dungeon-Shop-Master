@@ -1,97 +1,5 @@
-/* Shared shop interface skin. Loaded after legacy layout CSS.
-   Visual changes only: keep every existing layout, action and state binding. */
-#hud #inventory.inventory {
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  background: var(--ui-bg);
-  box-shadow: var(--ui-shadow);
-  color: var(--ui-text);
-}
-#hud #inventory .inventory-row {
-  border: 1px solid transparent;
-  border-radius: 7px;
-  color: var(--ui-muted);
-  background: var(--ui-bg-raised);
-  transition: border-color .16s ease, background-color .16s ease;
-}
-#hud #inventory .inventory-row.selected {
-  border-color: var(--ui-border-strong);
-  color: var(--ui-text);
-  background: #433728;
-}
-#hud #inventory .inventory-row strong,
-#hud #inventory .hotbar-hint { color: var(--ui-gold); }
-#hud #inventory .capacity { color: var(--ui-muted); }
-#hud #inventory .inventory-row:focus-visible {
-  outline: 2px solid var(--ui-focus);
-  outline-offset: 2px;
-}
-#wholesale, #roster-dialog {
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  background: #171b1b;
-  color: var(--ui-text);
-  box-shadow: var(--ui-shadow);
-  scrollbar-color: #8e714c transparent;
-  scrollbar-width: thin;
-  line-height: 1.5;
-}
-#wholesale::backdrop, #roster-dialog::backdrop {
-  background: rgb(0 0 0 / 72%);
-}
-#wholesale button, #roster-dialog button, #roster-dialog select {
-  min-height: 36px;
-  border: 1px solid var(--ui-border);
-  border-radius: 7px;
-  background: var(--ui-bg-raised);
-  color: var(--ui-text);
-  font: inherit;
-  cursor: pointer;
-  transition: border-color .16s ease, background-color .16s ease;
-}
-#wholesale button:hover:not(:disabled),
-#roster-dialog button:hover:not(:disabled),
-#roster-dialog select:hover:not(:disabled) {
-  border-color: var(--ui-border-strong);
-  background: #35332b;
-}
-#wholesale :focus-visible, #roster-dialog :focus-visible {
-  outline: 2px solid var(--ui-focus);
-  outline-offset: 3px;
-}
-#wholesale button:disabled, #roster-dialog button:disabled {
-  opacity: .5;
-  cursor: not-allowed;
-}
-#wholesale .catalog-row {
-  border: 1px solid var(--ui-border);
-  border-radius: 8px;
-  background: var(--ui-bg-raised);
-  color: var(--ui-text);
-}
-#wholesale .catalog-actions button { min-height: 42px; }
-#roster-dialog .roster-heading h2 { color: var(--ui-gold); }
-#roster-dialog .roster-heading p,
-#roster-dialog .roster-toolbar > span { color: var(--ui-muted); }
-#roster-dialog .roster-card {
-  border: 1px solid var(--ui-border);
-  border-radius: 8px;
-  background: var(--ui-bg-raised);
-  color: var(--ui-text);
-}
-#roster-dialog .roster-portrait { border-color: var(--ui-border-strong); }
-#roster-dialog .roster-card[data-status="at-shop"] { border-color: #6c9a73; }
-#roster-dialog .roster-card[data-status="expedition"] { border-color: var(--ui-border-strong); }
-#roster-dialog .roster-card[data-status="dead"] { opacity: .65; }
-@media (prefers-reduced-motion: reduce) {
-  #hud #inventory .inventory-row,
-  #wholesale button, #roster-dialog button, #roster-dialog select { transition: none; }
-}
-
-
 /* Finish the shared theme across checkout and spectator views.
    Preserve the established spatial layout and semantic combat status colors. */
-#cashier-overlay .cashier-panel,
 #arena-hud .arena-toolbar,
 #arena-hud .arena-bottom,
 #dungeon-hud .dungeon-toolbar,
@@ -103,7 +11,6 @@
   color: var(--ui-text);
   box-shadow: var(--ui-shadow);
 }
-#cashier-overlay h2,
 #arena-hud .arena-toolbar strong,
 #dungeon-hud .dungeon-toolbar strong,
 #dungeon-hud .dungeon-minimap-panel strong {
@@ -114,7 +21,6 @@
 #arena-hud .arena-toolbar p {
   color: var(--ui-muted);
 }
-#cashier-overlay button,
 #arena-hud .arena-actions button,
 #dungeon-hud .dungeon-actions button,
 #dungeon-hud select {
@@ -127,26 +33,20 @@
   cursor: pointer;
   transition: border-color .16s ease, background-color .16s ease;
 }
-#cashier-overlay button:hover:not(:disabled),
 #arena-hud .arena-actions button:hover:not(:disabled),
 #dungeon-hud .dungeon-actions button:hover:not(:disabled) {
   border-color: var(--ui-border-strong);
   background: #35332b;
 }
-#cashier-overlay :focus-visible,
 #arena-hud button:focus-visible,
 #dungeon-hud button:focus-visible,
 #dungeon-hud select:focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 3px;
 }
-#cashier-overlay button:disabled,
 #arena-hud button:disabled,
 #dungeon-hud button:disabled { opacity: .5; cursor: not-allowed; }
-#cashier-overlay .cashier-meter {
-  border-color: var(--ui-border);
-  background: var(--ui-bg-raised);
-}
+
 #arena-hud .arena-toolbar,
 #dungeon-hud .dungeon-toolbar {
   max-height: min(40dvh, 260px);
@@ -170,321 +70,12 @@
   #dungeon-hud #dungeon-minimap { width: 148px; height: 148px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #cashier-overlay button,
   #arena-hud .arena-actions button,
   #dungeon-hud .dungeon-actions button { transition: none; }
 }
 
 
-/* Progressive disclosure for the long keyboard legend.
-   The hotbar remains in its original position and fully interactive. */
-#hud details.controls {
-  position: absolute;
-  bottom: 10px;
-  left: 50%;
-  width: max-content;
-  max-width: calc(100vw - 24px);
-  padding: 0;
-  transform: translateX(-50%);
-  pointer-events: auto;
-  overflow: visible;
-  text-align: center;
-}
-#hud details.controls > summary {
-  display: block;
-  padding: 7px 14px;
-  color: var(--ui-gold);
-  cursor: pointer;
-  list-style: none;
-  font-size: 12px;
-  font-weight: 650;
-}
-#hud details.controls > summary::-webkit-details-marker { display: none; }
-#hud details.controls > summary span {
-  display: inline-grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  margin-left: 6px;
-  border: 1px solid var(--ui-border);
-  border-radius: 50%;
-}
-#hud details.controls > summary:focus-visible {
-  outline: 2px solid var(--ui-focus);
-  outline-offset: 2px;
-}
-#hud details.controls .controls-keys {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  width: min(740px, calc(100vw - 24px));
-  padding: 12px 16px;
-  transform: translateX(-50%);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
-  background: var(--ui-bg);
-  box-shadow: var(--ui-shadow);
-  line-height: 1.9;
-  white-space: normal;
-}
-@media (max-width: 740px) {
-  #hud .mobile-hud-stack details.controls {
-    position: relative;
-    bottom: auto;
-    left: auto;
-    width: max-content;
-    transform: none;
-  }
-  #hud .mobile-hud-stack details.controls .controls-keys {
-    width: min(500px, calc(100vw - 24px));
-  }
-}
 
-
-/* Compact adventurer overview: show actionable information first. */
-#hud .adventurer-panel { top: 224px; }
-#hud .adventurer-overview-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-#hud .adventurer-overview-heading strong {
-  color: var(--ui-gold);
-  font-size: 14px;
-  line-height: 1.4;
-}
-#hud .adventurer-overview-heading button {
-  flex-shrink: 0;
-  padding: 6px 9px;
-  border: 1px solid var(--ui-border);
-  border-radius: 6px;
-  background: var(--ui-bg-raised);
-  color: var(--ui-text);
-  cursor: pointer;
-}
-#hud #shop-visitors { margin: 10px 0; color: var(--ui-text); }
-#hud .adventurer-quick-actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
-}
-#hud .adventurer-quick-actions button {
-  min-width: 0;
-  min-height: 36px;
-  padding: 6px 3px;
-  border: 1px solid var(--ui-border);
-  border-radius: 6px;
-  background: var(--ui-bg-raised);
-  color: var(--ui-text);
-  font: inherit;
-  cursor: pointer;
-}
-#hud .adventurer-quick-actions button:hover,
-#hud .adventurer-overview-heading button:hover {
-  border-color: var(--ui-border-strong);
-  background: #35332b;
-}
-#hud #adventurer-details[hidden] { display: none; }
-#hud #adventurer-details {
-  margin-top: 12px;
-  padding-top: 9px;
-  border-top: 1px solid var(--ui-border);
-}
-#hud #adventurer-details #adventurer-roster { max-height: min(30dvh, 300px); overflow: auto; }
-@media (max-width: 760px) {
-  #hud .adventurer-panel { top: 220px; }
-  #hud .adventurer-quick-actions { grid-template-columns: 1fr; }
-}
-
-
-/* Shop management: primary daily actions visible, secondary records on demand. */
-#hud .shop-management-details {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--ui-border);
-}
-#hud .shop-management-details > summary {
-  padding: 8px 4px;
-  color: var(--ui-gold);
-  font-weight: 650;
-  cursor: pointer;
-}
-#hud .shop-management-details > summary:focus-visible {
-  outline: 2px solid var(--ui-focus);
-  outline-offset: 3px;
-}
-#hud .shop-management-content {
-  display: grid;
-  gap: 8px;
-  padding: 6px 0 10px;
-}
-#hud .shop-management-content h3 {
-  margin: 8px 0 0;
-  color: var(--ui-text);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-
-#hud .shop-management-content details {
-  margin: 0;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--ui-border);
-}
-#hud .shop-management-content details > summary {
-  color: var(--ui-muted);
-  cursor: pointer;
-}
-#hud .shop-management-content details > summary:hover {
-  color: var(--ui-gold);
-}
-
-
-/* First real pictogram pass: recognizable item silhouettes, not color-only dots. */
-#hud #inventory .item-pictogram {
-  display: block;
-  width: 38px;
-  height: 38px;
-  flex: none;
-  overflow: visible;
-  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 55%));
-}
-#hud #inventory .inventory-row {
-  min-width: 76px;
-  gap: 3px;
-  padding-top: 8px;
-}
-#hud #inventory .inventory-row .item-name {
-  max-width: 76px;
-  font-size: 10px;
-  line-height: 1.15;
-}
-#hud #inventory .inventory-row strong {
-  font-variant-numeric: tabular-nums;
-}
-@media (max-width: 740px) {
-  #hud #inventory .item-pictogram { width: 30px; height: 30px; }
-  #hud #inventory .inventory-row { min-width: 62px; }
-}
-
-/* HUD root intentionally ignores pointer input, so every interactive disclosure
-   must explicitly opt in; otherwise summaries appear clickable but never receive clicks. */
-#hud .shop-management-details,
-#hud .shop-management-details > summary,
-#hud .shop-management-content,
-#hud .shop-management-content details,
-#hud .shop-management-content details > summary,
-#hud .adventurer-panel,
-#hud .adventurer-panel button,
-#hud .day-panel,
-#hud .day-panel summary {
-  pointer-events: auto;
-}
-#hud .shop-management-details > summary:hover,
-#hud .day-panel summary:hover { color: var(--ui-focus); }
-
-#wholesale { width: min(660px, calc(100vw - 32px)); }
-#wholesale #wholesale-catalog { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; }
-#wholesale .catalog-row { margin: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px; }
-#wholesale .catalog-item-header { display: flex; align-items: center; gap: 12px; min-height: 52px; }
-#wholesale .catalog-item-icon { flex: 0 0 48px; width: 48px; height: 48px; filter: drop-shadow(0 3px 4px rgb(0 0 0 / 55%)); }
-#wholesale .catalog-item-description { line-height: 1.45; font-size: 12px; }
-#wholesale .catalog-actions { margin-top: auto; gap: 5px; }
-#wholesale .catalog-actions button { min-height: 36px; padding: 6px 4px; font-size: 11px; }
-/* Expanded keyboard help must clear the bottom inventory hotbar.
-   The collapsed Controls button stays below it. */
-#hud details.controls[open] .controls-keys {
-  bottom: calc(100% + 108px);
-  z-index: 20;
-}
-@media (max-width: 740px) {
-  #hud .mobile-hud-stack details.controls[open] .controls-keys {
-    bottom: calc(100% + 108px);
-  }
-}
-
-
-/* Merchant purchasing, readable at the shop's regular game resolutions. */
-#wholesale {width:min(890px,calc(100vw - 28px));max-height:min(90dvh,920px);padding:clamp(12px,2vw,22px);border-radius:14px;}
-#wholesale .wholesale-heading {display:flex;justify-content:space-between;gap:16px;align-items:start;padding-bottom:14px;border-bottom:1px solid var(--ui-border);}
-#wholesale .wholesale-heading h2 {margin:4px 0 5px;font:700 clamp(21px,2.8vw,29px)/1.15 Georgia,serif;color:var(--ui-text);}
-#wholesale .wholesale-heading small,#wholesale .wholesale-overview small {color:var(--ui-gold);font-size:10px;font-weight:750;letter-spacing:.11em;}
-#wholesale .wholesale-heading p {max-width:600px;margin:0;color:var(--ui-muted);font-size:12px;}
-#wholesale #close-wholesale {flex:none;white-space:nowrap;}
-#wholesale .wholesale-overview {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0;}
-#wholesale .wholesale-overview>div {display:grid;gap:5px;padding:11px 14px;border-radius:9px;border:1px solid var(--ui-border);background:linear-gradient(145deg,#302a21,#1e211f);}
-#wholesale .wholesale-overview strong {font-size:20px;font-variant-numeric:tabular-nums;color:#f2deb4;}
-#wholesale #wholesale-bag-fill[data-full="true"] {color:#ffa894;}
-#wholesale .wholesale-filters {display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:0 0 14px;}
-#wholesale .wholesale-filters label {display:grid;gap:5px;color:var(--ui-muted);font-size:11px;font-weight:650;}
-#wholesale .wholesale-filters label:first-child {flex:1 1 220px;}
-#wholesale .wholesale-filters input,#wholesale .wholesale-filters select {min-height:40px;padding:8px 11px;color:var(--ui-text);border:1px solid var(--ui-border);border-radius:7px;background:#272923;font:inherit;font-size:13px;}
-#wholesale #wholesale-count {margin-left:auto;padding-bottom:11px;color:var(--ui-gold);white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;}
-#wholesale #wholesale-catalog {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));align-items:stretch;gap:12px;}
-#wholesale .catalog-row {margin:0;padding:13px;display:flex;flex-direction:column;gap:10px;min-width:0;border-radius:10px;background:linear-gradient(145deg,#292b26,#1f211f);}
-#wholesale .catalog-row[hidden] {display:none!important;}
-#wholesale .catalog-item-header {display:flex;align-items:center;gap:12px;min-height:60px;}
-#wholesale .catalog-icon-frame {flex:0 0 58px;width:58px;height:58px;display:grid;place-items:center;border:1px solid #776044;border-radius:10px;background:radial-gradient(circle at 50% 30%,#55422b,#26221d 75%);}
-#wholesale .catalog-item-icon {width:44px;height:44px;flex:none;}
-#wholesale .catalog-item-identity {min-width:0;display:grid;gap:5px;}
-#wholesale .catalog-product-name {font-size:15px;line-height:1.3;color:#f4e4c5;}
-#wholesale .catalog-product-type {color:#bda981;letter-spacing:.11em;font-size:10px;font-weight:750;}
-#wholesale .catalog-item-description {margin:0;min-height:30px;font-size:12px;line-height:1.4;color:var(--ui-muted);}
-#wholesale .catalog-prices,#wholesale .catalog-stocks {display:flex;gap:7px;flex-wrap:wrap;align-items:center;font-size:11px;font-variant-numeric:tabular-nums;}
-#wholesale .catalog-prices span {padding:4px 7px;border-radius:5px;background:#1c1e1c;}
-#wholesale .catalog-price-buy {color:#f5d296;}
-#wholesale .catalog-price-sell {color:#c6dbcc;}
-#wholesale .catalog-price-margin {color:#a5d79e;}
-#wholesale .catalog-stocks {border-top:1px solid #514737;padding-top:9px;justify-content:space-between;color:#d0c7b6;}
-#wholesale .catalog-actions {margin-top:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
-#wholesale .catalog-actions button {min-width:0;min-height:39px;padding:6px 5px;font-size:11px;}
-#wholesale .catalog-actions button:first-child {border-color:#9f7844;background:#53402a;}
-#wholesale #wholesale-message {position:sticky;bottom:-1px;margin:14px 0;padding:10px 12px;border:1px solid #886941;border-radius:8px;background:#28251e;color:#f0d9a6;z-index:2;}
-#wholesale #discard-catalog {display:flex;gap:7px;flex-wrap:wrap;margin-top:10px;}
-@media(max-width:740px){
-  #wholesale .wholesale-heading {flex-wrap:wrap;}
-  #wholesale .wholesale-overview strong {font-size:15px;}
-  #wholesale .wholesale-filters label {flex:1 1 100%;}
-  #wholesale #wholesale-count {padding:0;}
-}
-
-
-/* HUD inventory state and contextual action live together at the bottom. */
-#hud #inventory .hotbar-selected {
-  flex:1 1 100%;order:10;text-align:center;
-  color:#f0cf92;font-size:11px;font-weight:750;
-  letter-spacing:.035em;padding:6px 8px 0;
-  border-top:1px solid #67503a;font-variant-numeric:tabular-nums;
-}
-#hud #inventory .hotbar-selected[data-empty="true"] {color:#e4a095;}
-#hud #inventory .hotbar-hint {order:11;}
-/* Controls must clear the actual measured top of the potentially wrapped
-   hotbar, not a hard-coded value that only works at one viewport size. */
-#hud details.controls[open] .controls-keys {
-  bottom:calc(100% + var(--hotbar-clearance,170px));
-  max-height:min(48dvh,310px);overflow-y:auto;z-index:20;
-}
-@media(max-width:740px){
-  #hud #inventory .hotbar-selected {font-size:10px;}
-}
-
-/* The mobile stack previously had a more specific 108px override. Keep the
-   same specificity so responsive wrapping cannot defeat measured clearance. */
-@media(max-width:740px){
-  #hud .mobile-hud-stack details.controls[open] .controls-keys{
-    bottom:calc(100% + var(--hotbar-clearance,170px));
-  }
-}
-
-/* One expanded row, with compact internal columns and the dialog as its only scroll owner. */
-#roster-detail-list{align-items:start}
-#roster-dialog .roster-card[data-status]{opacity:1}
-#roster-dialog .roster-card[data-status="dead"]{opacity:.68}
-#roster-dialog .roster-card[open]{grid-column:1/-1}
-#roster-dialog .roster-collapse-label{display:none}
-#roster-dialog .roster-card[open]>summary>.hero-card{display:none}
-#roster-dialog .roster-card[open]>summary>.roster-collapse-label{display:block;color:var(--ui-gold);font-size:12px;padding:4px}
 #roster-dialog .roster-card .hero-card-slot{max-width:none;min-width:0}
 #roster-dialog .hero-card-slot-label{overflow-wrap:anywhere}
 #roster-dialog .roster-card[open] .roster-card-extended{padding:6px 0 0}

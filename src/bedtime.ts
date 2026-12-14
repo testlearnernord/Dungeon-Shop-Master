@@ -1,3 +1,4 @@
+import {uiIcon} from "./uiIcons.ts";
 import type { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import type { Scene } from "@babylonjs/core/scene";
@@ -41,7 +42,7 @@ export function setupBedtime(
   prompt.id="sleep-bed-prompt";
   prompt.hidden=true;
   prompt.setAttribute("aria-live","off");
-  prompt.innerHTML=`<strong>✦ GALVIK'S BED ✦</strong>
+  prompt.innerHTML=`<strong>Galvik’s bed</strong>
     <span id="sleep-hint">Hold E to rest until morning</span>
     <div id="sleep-progress-track" role="progressbar" aria-label="Rest interaction"
       aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -60,6 +61,7 @@ export function setupBedtime(
     <progress id="sleep-night-progress" max="1" value="0" aria-label="Time until dawn"></progress>
     <small>The dungeon never sleeps.</small>
   </div>`;
+  fade.querySelector(".sleep-night")!.prepend(uiIcon("moon"));
   const nightClock=fade.querySelector<HTMLElement>("#sleep-clock")!;
   const nightProgress=fade.querySelector<HTMLProgressElement>("#sleep-night-progress")!;
   const updateNight=(tick:number,start:number,target:number)=>{

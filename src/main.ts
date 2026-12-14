@@ -46,7 +46,7 @@ import {setupCellarTableVisuals} from "./game/cellarTableVisuals.ts";
 import {setupWorldClockVisuals} from "./game/worldClockVisuals.ts";
 import {setupCellarPondVisuals} from "./game/cellarPondVisuals.ts";
 import {setupFishingHud} from "./fishingHud.ts";
-import {setupHeroBuybackHud} from "./heroBuybackHud.ts";
+
 import {setupEmployeeHud} from "./employeeHud.ts";
 import {setupEmployeeVisuals} from "./game/employeeVisuals.ts";
 import "./employeeHud.css";
@@ -73,7 +73,7 @@ import "./mainMenu.css";
 import { setupCashierHud } from "./cashierHud.ts";
 import { setupBeggarHud } from "./beggarHud.ts";
 import { setupDebtBookHud } from "./debtBookHud.ts";
-import { setupShopStatusToggle,setupControlsHotbarClearance,
+import { setupShopStatusToggle,
   setupTransientStatus,setupShopServiceBrief } from "./shopHudLayout";
 import { setupAdventurerOverview } from "./adventurerOverview";
 import { setupHudMouseMode } from "./hudMouseMode";
@@ -96,6 +96,7 @@ import "./forgeHud.css";
 import "./heroCard.css";
 import "./inventoryHud.css";
 import "./liveDungeonInterface.css";
+import "./shopInterface.css";
 
 async function startGame(): Promise<void> {
 // Existing E2E fixtures explicitly use the test build's direct boot; dedicated
@@ -150,7 +151,7 @@ const heroCards = new WorldHeroCards(store,visible=>{
     camera.attachControl(canvas,true);
   }
 });
-setupHeroBuybackHud(store);
+
 // Live time is the exclusive owner in real gameplay. Unit fixtures that
 // directly advance a legacy day do not run simultaneous spatial motors.
 store.enableLiveDungeon();
@@ -248,9 +249,9 @@ const employeeHud=setupEmployeeHud(canvas,camera,store,()=>isShopActive());
 // The physical customer motor reports exits after removing its outgoing mesh.
 // The store commits the event only after saving that motor's new checkpoint.
 setupNpcTrafficDebug(npcVisuals);
-const toggleCatalog = setupEconomyHud(canvas, store, (open) => {
-  if (open) camera.detachControl();
-  else camera.attachControl(canvas, true);
+const trade=setupEconomyHud(canvas,store,()=>isShopActive(),open=>{
+  if(open)camera.detachControl();
+  else if(isShopActive()&&!document.querySelector("dialog[open]"))camera.attachControl(canvas,true);
 });
 let currentVisitorSnapshots:readonly VisitorSnapshot[]=[];
 const dayClock=setupDayHud(
@@ -465,7 +466,6 @@ setupCampaignHud(store, campaign, () => {
   cashier?.close();
   forgeHud.close();
   employeeHud.close();
-  inventoryView?.close();
   beggarHud?.close();
   blueprint.close();
   debtBook.close();
@@ -474,8 +474,7 @@ setupCampaignHud(store, campaign, () => {
   camera.rotation.setAll(0);
   camera.cameraDirection.setAll(0);
   camera.cameraRotation.setAll(0);
-  const catalog = document.querySelector<HTMLDialogElement>("#wholesale")!;
-  if (catalog.open) catalog.close();
+  trade.close();
   statusHud.textContent = "Campaign ready. Click to enter the shop.";
 },restoreTrafficCheckpoint,ms=>runtimePerf.recordSave(ms),
   paused=>worldClockPacer.setPaused("main-menu",paused));
@@ -489,21 +488,17 @@ const merchantActions=createMerchantActions(scene,camera,()=>sfx.soundEnabled,()
 const interactions = new InteractionSystem(scene, canvas, camera, shop, worldItems, (message) => {
   statusHud.textContent = message;
   inventoryView?.refreshSelection();
-}, toggleCatalog, 3, openRoster, () => cashier?.open()??"Register unavailable.",
+}, trade.toggleMarket, 3, openRoster, () => cashier?.open()??"Register unavailable.",
   () => isShopActive(), () => bedtime?.isNearBed()??false,
   () => beggarHud?.openNearest()??false,
   debtBook.open,store,(action,itemId)=>merchantActions.play(action,itemId),
   ()=>fishing?.open()??false,()=>observeTable(),()=>forgeHud.open(),quickbar);
-inventoryView=setupInventoryHud(inventoryElement,canvas,store,quickbar,{
-  isShopActive:()=>isShopActive(),
-  onMenuChanged:open=>{
-    if(open)camera.detachControl();
-    else if(isShopActive()&&!document.querySelector("dialog[open]"))camera.attachControl(canvas,true);
-  },
+inventoryView=setupInventoryHud(inventoryElement,store,quickbar,{
+  trade,
   onSelection:index=>interactions.selectSlot(index),
   onBindingsChanged:()=>interactions.refreshQuickbarSelection(),
 });
-setupControlsHotbarClearance();
+
 setupShopServiceBrief(scene,store,npcVisuals,()=>isShopActive(),itemId=>{
   if(!interactions.selectItem(itemId))inventoryView?.open(itemId);
 });

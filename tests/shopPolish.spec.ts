@@ -38,25 +38,24 @@ test("bulk wholesale purchases, always-readable roster and bed-based day advance
   await page.locator("#open-wholesale").click();
   await expect(page.locator("#wholesale")).toBeVisible();
   const bread=page.locator('.catalog-row').filter({hasText:"Waybread"});
-  await bread.getByRole("button",{name:"Buy 5"}).click();
+  await bread.click();
+  await page.locator('[data-units="5"]').click();
+  await page.locator("#market-buy").click();
   await expect(page.locator("#merchant-gold")).toHaveText("Merchant gold: 10g");
   await expect(page.locator("#wholesale-message")).toContainText("Bought 5 Waybread");
-  await bread.getByRole("button",{name:"Buy max"}).click();
+  await page.locator('[data-units="max"]').click();
+  await page.locator("#market-buy").click();
   await expect(page.locator("#merchant-gold")).toHaveText("Merchant gold: 0g");
   await expect(page.locator("#wholesale-message")).toContainText("Bought 5 Waybread");
-  await bread.getByRole("button",{name:"Buy max"}).click();
-  await expect(page.locator("#wholesale-message")).toContainText("Your inventory is full.");
+  await expect(page.locator("#market-buy")).toBeDisabled();
+  await expect(page.locator("#market-buy")).toContainText("Not enough gold");
   await page.locator("#close-wholesale").click();
   await page.locator("#open-roster").click();
   const first=page.locator('.roster-card[data-hero-id="adventurer-1"]');
-  await expect(first.locator("summary")).toContainText("Gold");
-  await expect(first.locator("summary")).toContainText("Hunger");
-  await expect(first.locator("summary")).toContainText("Food");
-  await expect(first.locator("summary")).toContainText("No weapon");
-  await expect(first.locator("summary")).toContainText("XP");
-  // Mouse-hover intentionally highlights dimmed cards. Check the resting state.
-  await page.mouse.move(2,2);
-  await expect(page.locator('.roster-card[data-status="exploring"]').first()).toHaveCSS("opacity","0.62");
+  await expect(first.locator("summary .hero-card-portrait")).toBeVisible();
+  await first.locator("summary").click();
+  await expect(first.locator(".roster-card-extended")).toBeVisible();
+  await expect(first.locator(".hero-card--expanded .hero-card-equipment")).toBeVisible();
   await page.locator("#close-roster").click();
   await page.keyboard.press("n");
   await page.keyboard.press("z");
@@ -92,12 +91,12 @@ test("hotbar shortcuts respect modifiers and keyboard activation keeps focus", a
   )).toBe(itemId);
 });
 
-test("mobile sales banner, hotbar and controls occupy separate vertical space", async ({ page }) => {
+test("mobile day, hotbar and controls occupy separate vertical space", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("./");
   await expect(page.locator("#day")).toHaveText("Day 1");
   const bounds = await page.evaluate(() =>
-    ["#sales-banner", "#inventory", ".controls"].map(selector => {
+    [".day-panel", ".controls", "#inventory"].map(selector => {
       const { top, bottom } = document.querySelector(selector)!.getBoundingClientRect();
       return { top, bottom };
     }),

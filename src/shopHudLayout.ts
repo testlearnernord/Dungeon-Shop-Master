@@ -1,4 +1,5 @@
-import {setIconButtonLabel} from "./uiIcons.ts";
+import {galvikSprite} from "./galvikPowerSprites.ts";
+import {uiIcon,setIconButtonLabel} from "./uiIcons.ts";
 import {ITEMS,isWholesaleGood,type ItemId} from "./game/economy.ts";
 import {prioritizeShopService} from "./game/shopServiceFocus.ts";
 import type {GameStore} from "./game/gameStore.ts";
@@ -29,29 +30,34 @@ export function setupShopStatusToggle():void {
     }
     setIconButtonLabel(button,open?"Hide shop details":"Show shop details");
   };
+  document.querySelector(".shop-title")!.prepend(galvikSprite("eye"));
+  document.querySelector("#hud .controls summary")!.prepend(galvikSprite("controls"));
+  document.querySelector("#service-ready-checkout")!.prepend(uiIcon("receipt"));
+  const audio=document.querySelector<HTMLButtonElement>("#shop-audio")!;
+  const mixer=document.querySelector("#music-panel")!;
+  const controls=document.querySelector<HTMLDetailsElement>("#hud .controls")!;
+  const people=document.querySelector<HTMLButtonElement>("#toggle-adventurer-details")!;
+  const toggleAudio=(open:boolean)=>{
+    document.body.classList.toggle("shop-audio-open",open);
+    audio.setAttribute("aria-expanded",String(open));
+  };
+  audio.addEventListener("click",()=>toggleAudio(audio.getAttribute("aria-expanded")!=="true"));
+  const dismiss=(target:EventTarget|null)=>{
+    const inside=(el:Element)=>target instanceof Node&&el.contains(target);
+    if(!inside(mixer)&&!inside(audio))toggleAudio(false);
+    if(!inside(button)&&!inside(content)&&!content.hidden)show(false);
+    if(!inside(controls))controls.open=false;
+    if(!inside(people)&&!inside(document.querySelector("#adventurer-details")!)&&
+       people.getAttribute("aria-expanded")==="true")people.click();
+  };
+  document.addEventListener("pointerdown",e=>dismiss(e.target));
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&!document.querySelector("dialog[open]"))dismiss(null);
+  });
+  document.addEventListener("pointerlockchange",()=>{if(document.pointerLockElement)dismiss(null);});
   show(false);
   button.addEventListener("click",()=>show(button.getAttribute("aria-expanded")!=="true"));
 }
-/** Measure the dock's actual upper edge. This is kept for the compact
- * controls disclosure and retains correct placement after viewport changes. */
-export function setupControlsHotbarClearance():void{
-  const inventory=document.querySelector<HTMLElement>("#inventory");
-  const legend=document.querySelector<HTMLDetailsElement>("#hud details.controls");
-  if(!inventory||!legend)return;
-  const refresh=()=>{
-    const dock=inventory.getBoundingClientRect();
-    const controls=legend.getBoundingClientRect();
-    const clearance=Math.max(8,Math.ceil(controls.top-dock.top+12));
-    legend.style.setProperty("--hotbar-clearance",clearance+"px");
-  };
-  const observer=new ResizeObserver(refresh);
-  observer.observe(inventory);
-  observer.observe(legend);
-  legend.addEventListener("toggle",refresh);
-  window.addEventListener("resize",refresh);
-  refresh();
-}
-
 /** World interaction prompts have a short lifetime. The full message remains
  * in the DOM for assistive tech and existing action status assertions. */
 export function setupTransientStatus(status:HTMLElement):void{
@@ -102,13 +108,13 @@ export function setupShopServiceBrief(
     credit.hidden=summary.creditCount===0;
     restock.hidden=!summary.restock;
     if(summary.creditCount)
-      credit.textContent="CREDIT "+summary.creditCount+" · E near customer";
+      credit.textContent="Credit · "+summary.creditCount;
     if(summary.restock){
       const wanted=ITEMS.find(item=>item.id===summary.restock!.itemId)!;
       const count=store.state.shopEconomy.bag[wanted.id];
       const seconds=Math.ceil(summary.restock.secondsRemaining);
-      const text="RESTOCK "+summary.restockCount+" · "+wanted.name+
-        " · "+seconds+"s · "+count+" in bag";
+      const text=wanted.name+
+        " · "+seconds+"s";
       if(text!==lastText){
         label.textContent=text;
         lastText=text;

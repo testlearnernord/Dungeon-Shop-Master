@@ -1,6 +1,6 @@
 /* LIVE floor: bronze ornaments and readable type on edge shadows. The same
    geometry serves both modes. Amethyst denotes power, focus and frozen time. */
-body.dungeon-active{
+:root{
  --ld-bg:#181718;--ld-raised:#282525;--ld-hover:#453524;--ld-line:#96774a;
  --ld-divider:#c0995859;--ld-text:#fff1cf;--ld-muted:#e0d5bf;--ld-gold:#edc47d;
  --ld-focus:var(--ld-gold);--ld-active:#694d29;--ld-radius:4px;--ld-shadow:0 5px 16px #0007;
@@ -254,49 +254,49 @@ body.dungeon-active #dungeon-hud .dungeon-playback-controls :is(button,select),b
 body.dungeon-active #dungeon-hud .dungeon-fight-cinematic-copy{border-color:var(--ld-line);background:var(--ld-bg);color:var(--ld-text)}
 body.live-dungeon-unified-active:not(.live-audio-open) #music-panel{display:none!important}
 body.live-dungeon-unified-active.live-audio-open #music-panel{display:flex!important;position:fixed;bottom:15px!important;right:15px!important;top:auto!important;left:auto!important;opacity:1;z-index:1010;background:var(--ld-bg);border:1px solid var(--ld-line);box-shadow:var(--ld-shadow);width:min(260px,90vw);border-radius:5px;padding:10px}
-body.dungeon-active #world-event-feed{font:var(--ld-font)/1.35 system-ui,sans-serif}
-body.live-dungeon-unified-active #world-event-feed{width:clamp(284px,23vw,435px);max-height:26vh;left:var(--ld-inset);bottom:10px}
-body.dungeon-active #world-event-feed .world-feed-toast{background:linear-gradient(90deg,var(--ld-edge),rgb(var(--ld-ink) / .71));border:0;border-left:2px solid var(--echo-accent);border-radius:0;box-shadow:none;text-shadow:var(--ld-shade)}
-body.dungeon-active #world-event-feed .world-feed-body strong{color:var(--echo-accent);font:650 .9em system-ui,sans-serif;letter-spacing:0}
-body.dungeon-active #world-event-feed .world-feed-detail{font-size:.84em;color:var(--ld-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-body.dungeon-active #world-event-feed .world-feed-prompt{margin-top:2px;color:var(--ld-gold);font-size:.75em}
-body.dungeon-active #world-event-feed .world-feed-prompt .ui-icon{width:14px;height:14px}
-body.dungeon-active #world-event-feed #world-feed-settings{
+body:not(.arena-active) #world-event-feed{font:var(--ld-font)/1.35 system-ui,sans-serif}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed{width:clamp(284px,23vw,435px);max-height:26vh;left:var(--ld-inset);bottom:10px}
+body:not(.arena-active) #world-event-feed .world-feed-toast{background:linear-gradient(90deg,var(--ld-edge),rgb(var(--ld-ink) / .71));border:0;border-left:2px solid var(--echo-accent);border-radius:0;box-shadow:none;text-shadow:var(--ld-shade)}
+body:not(.arena-active) #world-event-feed .world-feed-body strong{color:var(--echo-accent);font:650 .9em system-ui,sans-serif;letter-spacing:0}
+body:not(.arena-active) #world-event-feed .world-feed-detail{font-size:.84em;color:var(--ld-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body:not(.arena-active) #world-event-feed .world-feed-prompt{margin-top:2px;color:var(--ld-gold);font-size:.75em}
+body:not(.arena-active) #world-event-feed .world-feed-prompt .ui-icon{width:14px;height:14px}
+body:not(.arena-active) #world-event-feed #world-feed-settings{
  background:var(--ld-bg);border-color:var(--ld-line);color:var(--ld-text);box-shadow:var(--ld-shadow)
 }
-body.live-dungeon-unified-active #world-event-feed :is(#world-feed-toggle,.world-feed-fold){
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed :is(#world-feed-toggle,.world-feed-fold){
  background:none;color:var(--ld-gold);border:0;box-shadow:none;
  font:700 1em var(--ld-face);text-shadow:var(--ld-shade)
 }
-body.live-dungeon-unified-active #world-event-feed #world-feed-toggle .ui-icon:first-child{width:1.6em;height:1.6em}
-body.live-dungeon-unified-active #world-event-feed #world-feed-toggle .ui-icon:last-child{display:none}
-body.live-dungeon-unified-active #world-event-feed .world-feed-fold svg{transform:none}
-body.live-dungeon-unified-active #world-event-feed.world-feed-folded .world-feed-fold svg{transform:rotate(-90deg)}
-body.live-dungeon-unified-active #world-event-feed .world-feed-lane{background:linear-gradient(to right,var(--ld-edge),transparent)}
-body.live-dungeon-unified-active #world-event-feed .world-feed-toast{
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed #world-feed-toggle .ui-icon:first-child{width:1.6em;height:1.6em}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed #world-feed-toggle .ui-icon:last-child{display:none}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-fold svg{transform:none}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed.world-feed-folded .world-feed-fold svg{transform:rotate(-90deg)}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-lane{background:linear-gradient(to right,var(--ld-edge),transparent)}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-toast{
  border-left:0;background:linear-gradient(to right,var(--ld-edge),var(--ld-wash) 86%,transparent);align-items:center;
  border-bottom:1px solid var(--ld-divider);grid-template-columns:minmax(0,1fr) 25px 24px
 }
-body.live-dungeon-unified-active #world-event-feed .world-feed-toast[data-category=death]{border-left:2px solid var(--echo-accent)}
-body.live-dungeon-unified-active #world-event-feed .world-feed-jump{align-items:center;padding:5px 0 5px 4px}
-body.live-dungeon-unified-active #world-event-feed .world-feed-portraits .hero-card-portrait.roster-portrait{border-radius:50%;box-shadow:none;border:none}
-body.live-dungeon-unified-active #world-event-feed .world-feed-body{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2px}
-body.live-dungeon-unified-active #world-event-feed .world-feed-toast:is([data-category=travel],[data-category=death]) .world-feed-body{grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:.35em}
-body.live-dungeon-unified-active #world-event-feed .world-feed-body strong{color:var(--echo-accent)}
-body.live-dungeon-unified-active #world-event-feed .world-feed-toast:is([data-category=travel],[data-category=death]) .world-feed-body strong>span:last-child{display:none}
-body.live-dungeon-unified-active #world-event-feed .world-feed-detail{font:600 .91em/1.26 var(--ld-face);color:var(--ld-text);text-shadow:var(--ld-shade)}
-body.live-dungeon-unified-active #world-event-feed .world-feed-reward-lines,body.live-dungeon-unified-active #world-event-feed .world-feed-prompt{grid-column:1/-1}
-body.live-dungeon-unified-active #world-event-feed .world-feed-toast:not(:hover,:focus-within) .world-feed-prompt:not(.world-feed-unavailable){display:none}
-body.live-dungeon-unified-active #world-event-feed .world-feed-toast .world-feed-dismiss{grid-column:3;grid-row:1;margin:0}
-body.live-dungeon-unified-active #world-event-feed .world-feed-disclosure:not([open]){position:static;grid-column:2;grid-row:1;margin:0}
-body.live-dungeon-unified-active #world-event-feed .world-feed-disclosure[open]{margin-left:8px;font-size:max(12px,.83em)}
-body.live-dungeon-unified-active #world-event-feed .world-feed-disclosure summary{display:grid;place-items:center;min-height:24px;min-width:24px;color:var(--ld-gold)}
-body.dungeon-active #world-event-feed .world-feed-disclosure summary{list-style:none}
-body.dungeon-active #world-event-feed .world-feed-disclosure summary::-webkit-details-marker{display:none}
-body.dungeon-active #world-event-feed .world-feed-disclosure summary svg{width:15px;height:15px}
-body.dungeon-active #world-event-feed .world-feed-toast:has(.world-feed-disclosure:not([open])) .world-feed-prompt{padding-right:22px}
-body.dungeon-active #world-event-feed .world-feed-toast:has(.world-feed-jump:hover){background:linear-gradient(90deg,var(--ld-bg),var(--ld-wash))}
-#dungeon-hud :is(button,[tabindex="0"]):focus-visible,body.dungeon-active #world-event-feed button:focus-visible{outline:2px solid var(--ld-gold);outline-offset:2px}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-toast[data-category=death]{border-left:2px solid var(--echo-accent)}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-jump{align-items:center;padding:5px 0 5px 4px}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-portraits .hero-card-portrait.roster-portrait{border-radius:50%;box-shadow:none;border:none}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-body{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2px}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-toast:is([data-category=travel],[data-category=death]) .world-feed-body{grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:.35em}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-body strong{color:var(--echo-accent)}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-toast:is([data-category=travel],[data-category=death]) .world-feed-body strong>span:last-child{display:none}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-detail{font:600 .91em/1.26 var(--ld-face);color:var(--ld-text);text-shadow:var(--ld-shade)}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-reward-lines,body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-prompt{grid-column:1/-1}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-toast:not(:hover,:focus-within) .world-feed-prompt:not(.world-feed-unavailable){display:none}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-toast .world-feed-dismiss{grid-column:3;grid-row:1;margin:0}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-disclosure:not([open]){position:static;grid-column:2;grid-row:1;margin:0}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-disclosure[open]{margin-left:8px;font-size:max(12px,.83em)}
+body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed .world-feed-disclosure summary{display:grid;place-items:center;min-height:24px;min-width:24px;color:var(--ld-gold)}
+body:not(.arena-active) #world-event-feed .world-feed-disclosure summary{list-style:none}
+body:not(.arena-active) #world-event-feed .world-feed-disclosure summary::-webkit-details-marker{display:none}
+body:not(.arena-active) #world-event-feed .world-feed-disclosure summary svg{width:15px;height:15px}
+body:not(.arena-active) #world-event-feed .world-feed-toast:has(.world-feed-disclosure:not([open])) .world-feed-prompt{padding-right:22px}
+body:not(.arena-active) #world-event-feed .world-feed-toast:has(.world-feed-jump:hover){background:linear-gradient(90deg,var(--ld-bg),var(--ld-wash))}
+#dungeon-hud :is(button,[tabindex="0"]):focus-visible,body:not(.arena-active) #world-event-feed button:focus-visible{outline:2px solid var(--ld-gold);outline-offset:2px}
 @media(max-width:1400px){
  #dungeon-hud.live-dungeon-unified .dungeon-actions{padding-left:1em}
  #dungeon-hud.live-dungeon-unified .dungeon-toolbar>div:first-child{padding-right:1em}
@@ -319,7 +319,7 @@ body.dungeon-active #world-event-feed .world-feed-toast:has(.world-feed-jump:hov
  #dungeon-hud.live-dungeon-unified .galvik-power strong{font-size:.87em}
  #dungeon-hud.live-dungeon-unified .galvik-roster{max-height:calc(100dvh - var(--dungeon-panels-top,100px) - 32vh)}
  #dungeon-hud.live-dungeon-unified .galvik-right-rail{max-height:calc(100dvh - var(--dungeon-panels-top,100px) - 85px)}
- body.live-dungeon-unified-active #world-event-feed{width:clamp(174px,21vw,230px);bottom:80px;max-height:23vh}
+ body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed{width:clamp(174px,21vw,230px);bottom:80px;max-height:23vh}
  #dungeon-hud.live-dungeon-unified #dungeon-map-counts{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:1000px){
@@ -331,7 +331,7 @@ body.dungeon-active #world-event-feed .world-feed-toast:has(.world-feed-jump:hov
  #dungeon-hud.live-dungeon-unified .galvik-title{min-width:0}
 }
 @media(max-height:650px){#dungeon-hud.live-dungeon-unified .galvik-roster{max-height:34vh}#dungeon-hud.live-dungeon-unified .galvik-right-rail{max-height:calc(100dvh - var(--dungeon-panels-top,100px) - 75px)}}
-@media(prefers-reduced-motion:reduce){body.dungeon-active #dungeon-hud *,body.dungeon-active #world-event-feed *{transition:none!important}}
+@media(prefers-reduced-motion:reduce){body.dungeon-active #dungeon-hud *,body:not(.arena-active) #world-event-feed *{transition:none!important}}
 body.dungeon-active .hero-card-role-text{display:none}
 body.live-dungeon-unified-active{--dossier-font:var(--ld-font);--dossier-bg:var(--ld-bg);--dossier-slot:var(--ld-raised);--dossier-line:var(--ld-divider);--dossier-accent:var(--ld-gold);--dossier-glow:transparent}
 body.live-dungeon-unified-active.galvik-power-active{--dossier-bg:var(--ld-bg);--dossier-slot:var(--ld-raised);--dossier-line:var(--ld-divider);--dossier-accent:var(--ld-gold);--dossier-glow:transparent}
@@ -365,4 +365,4 @@ body.dungeon-active .relic-ledger-row small{color:var(--ld-muted)}
 #dungeon-hud.live-dungeon-unified .live-roster-heading h3{white-space:nowrap;font-size:max(12px,1em)}
 #dungeon-hud.live-dungeon-unified .galvik-encounters{overflow:visible;max-height:none}
 #dungeon-hud.live-dungeon-unified #dungeon-map-counts span:focus-visible{outline:2px solid var(--ld-gold);border-radius:4px}
-body.dungeon-active .world-feed-disclosure[open] p{white-space:normal;line-height:1.45}
+body:not(.arena-active) .world-feed-disclosure[open] p{white-space:normal;line-height:1.45}

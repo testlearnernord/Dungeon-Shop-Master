@@ -1,3 +1,4 @@
+import {uiIcon} from "./uiIcons.ts";
 import type {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
 import type {GameStore} from "./game/gameStore.ts";
 import {EMPLOYEE_DEFINITIONS,EMPLOYEE_TASKS,type EmployeeTask,type EmployeeState} from "./game/employees.ts";
@@ -7,7 +8,7 @@ export function setupEmployeeHud(canvas:HTMLCanvasElement,camera:UniversalCamera
   const list=document.querySelector<HTMLElement>("#employee-list")!;
   const describe=(e:EmployeeState)=>{
     if(!e.restock&&!e.job&&EMPLOYEE_TASKS.every(t=>e.priorities[t]===0))
-      return e.status==="walking"?"Returning to cellar · work disabled":"Off duty · enable work or set priorities";
+      return e.status==="walking"?"Returning to cellar · work disabled":"Off duty";
     if(!store.state.cellarDoorOpen&&e.z<-12.1&&EMPLOYEE_TASKS.some(t=>e.priorities[t]>0))
       return "Cellar passage closed · open the portrait to let Tettel work";
     return e.restock?
@@ -20,7 +21,9 @@ export function setupEmployeeHud(canvas:HTMLCanvasElement,camera:UniversalCamera
       const def=EMPLOYEE_DEFINITIONS.find(d=>d.id===e.id)!;
       const card=document.createElement("section");card.className="employee-card";
       const title=document.createElement("h3");title.textContent=def.name;
-      const traits=document.createElement("p");traits.textContent="Undead shop assistant · Reliable · No tips";
+      const portrait=document.createElement("img");portrait.alt="";
+      portrait.src=import.meta.env.BASE_URL+"assets/ui/tettel-roster.svg";
+      title.prepend(portrait);title.title="Undead shop assistant · Reliable · No tips";
       const status=document.createElement("p");status.className="employee-status";status.dataset.employeeId=e.id;
       status.textContent=describe(e);
       const tasks=document.createElement("div");tasks.className="employee-priorities";
@@ -31,6 +34,7 @@ export function setupEmployeeHud(canvas:HTMLCanvasElement,camera:UniversalCamera
         for(let i=0;i<=9;i++)input.add(new Option(i===0?"Off":String(i),String(i)));
         input.value=String(e.priorities[task]);
         input.addEventListener("change",()=>store.setEmployeePriority(e.id,task,Number(input.value)));
+        label.prepend(uiIcon(task==="cashier"?"receipt":task==="restocking"?"grid":"heart"));
         label.append(input);tasks.append(label);
       }
       const presets=document.createElement("div");presets.className="employee-presets";
@@ -43,10 +47,10 @@ export function setupEmployeeHud(canvas:HTMLCanvasElement,camera:UniversalCamera
       });
       const stop=document.createElement("button");stop.type="button";stop.textContent="Off duty";
       stop.addEventListener("click",()=>{for(const task of EMPLOYEE_TASKS)store.setEmployeePriority(e.id,task,0);render();});
-      const hint=document.createElement("p");hint.className="employee-note";
-      hint.textContent="Open the portrait passage. Restocking requires an assigned shelf and owned bag stock.";
+      tasks.title="Restocking needs an assigned shelf and stock in the bag.";
+      enable.className="merchant-primary";
       presets.append(enable,stop);
-      card.append(title,traits,status,presets,tasks,hint);return card;
+      card.append(title,status,tasks,presets);return card;
     }));
   };
   store.subscribe(()=>{

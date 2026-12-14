@@ -60,10 +60,10 @@ test("a single buyer can reach and request service at a rotated register @ci-smo
   await page.keyboard.press("Tab");
   await page.keyboard.press("1");
   await expect(page.locator("#shelf-focus-action"))
-    .toContainText("Left-click: stock Healing Herb");
+    .toHaveAttribute("aria-label",/Left-click: stock Healing Herb/);
   await page.keyboard.press("4");
   await expect(page.locator("#shelf-focus-action"))
-    .toContainText("Left-click: stock Waybread");
+    .toHaveAttribute("aria-label",/Left-click: stock Waybread/);
   expect(errors).toEqual([]);
 });
 
@@ -163,7 +163,7 @@ test("eight incoming customers return unpaid carts at bed-close without phantom 
   await expect(page.locator("#service-restock")).toBeVisible();
   const urgent=await page.locator("#service-restock").getAttribute("data-item-id");
   expect(urgent).toBeTruthy();
-  await expect(page.locator("#service-restock-label")).toContainText("RESTOCK");
+  await expect(page.locator("#service-restock-label")).toHaveText(/· \d+s/);
   const beforePick=await page.evaluate(async()=>{
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
     const state=await new CampaignStorage().loadGame();

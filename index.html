@@ -28,9 +28,10 @@
     <main id="game">
       <canvas id="renderCanvas" tabindex="0" aria-label="Dungeon shop game scene"></canvas>
       <section id="hud" aria-live="polite">
-        <div class="shop-title">GALVIK'S SHOP <span>· THE CURSED REALM · V.005 ALPHA</span></div>
+
         <section class="day-panel" aria-label="Day clock">
           <div class="shop-hud-glance" aria-label="Shop status">
+            <div class="shop-title">Galvik’s Shop</div>
             <strong id="day">Loading…</strong>
             <p id="merchant-gold"></p>
             <button id="toggle-shop-status" class="shop-panel-toggle" type="button" aria-expanded="false" aria-controls="shop-status-content">Show shop details</button>
@@ -42,18 +43,18 @@
              <button id="open-archive" type="button">Expedition Archive (H)</button>
             <button id="open-blueprint" type="button">Move looked-at furniture (P)</button>
              <button id="build-shelf" type="button">Build 4-slot shelf (N)</button>
-             
+
           </nav>
           <div id="shop-status-content" hidden>
-          <p id="daily-sales"></p>
-          <p class="bedtime-tip">✦ To end the day, visit Galvik's sleeping room behind the shop and hold <kbd>E</kbd> at his bed.</p>
+
+          <p class="bedtime-tip">Hold <kbd>E</kbd> at your bed to end the day.</p>
           <details class="shop-management-details">
             <summary>Management &amp; reports</summary>
             <div class="shop-management-content">
           <details id="sales-ledger" class="sales-ledger" name="shop-reports">
             <summary id="sales-ledger-summary">Sales receipts</summary>
             <ol id="sales-receipts" aria-label="Customer purchase receipts"></ol>
-            <p class="sales-hint">Heroes reserve goods when they physically reach a shelf. Held goods can be paid only at the register. Unpaid carts survive dawn; cancellation or expiry returns their goods to the original shelves.</p>
+            <p class="sales-hint">Unpaid goods stay reserved until checkout or cancellation.</p>
           </details>
           <details class="campaign-panel">
             <summary>Campaign</summary>
@@ -72,19 +73,19 @@
           <small>Left-click rock · U / Esc / right-click to exit</small>
         </div>
         <div class="mobile-hud-stack">
-          <p id="sales-banner" class="sales-banner" role="status"></p>
+
           <aside id="shop-service-brief" class="shop-service-brief" aria-label="Current customer service" hidden>
-            <span id="service-ready-checkout" class="service-ready-checkout" hidden>REGISTER READY · E at the counter</span>
+            <span id="service-ready-checkout" class="service-ready-checkout" hidden>Register ready</span>
             <button id="service-restock" class="service-restock" type="button" hidden
               aria-label="Select the urgently requested stock item">
               <svg viewBox="0 0 48 48" aria-hidden="true"><use id="service-restock-icon"></use></svg>
               <span id="service-restock-label"></span>
               <kbd>F</kbd>
             </button>
-            <span id="service-credit" class="service-credit" hidden>CREDIT REQUEST · E near customer</span>
+            <span id="service-credit" class="service-credit" hidden>Credit</span>
           </aside>
           <div id="inventory" class="inventory" aria-label="Custom stocking quickbar"></div>
-          <details class="controls" aria-label="Keyboard controls"><summary>Controls <span aria-hidden="true">?</span></summary><div class="controls-keys">
+          <details class="controls" aria-label="Keyboard controls"><summary><span class="sr-only">Controls</span></summary><div class="controls-keys">
             <strong>WASD</strong> move <span>·</span> <strong>Shift</strong> sprint <span>·</span> <strong>Mouse</strong> look
             <span>·</span> <strong>1–6 / Wheel</strong> select <span>·</span> <strong>Tab</strong> inventory / assign quickbar
             <span>·</span> <strong>Left-click</strong> stock
@@ -96,7 +97,7 @@
             <span>·</span> <strong>B</strong> wholesale
             <span>·</span> <strong>P</strong> move looked-at furniture
              <span>·</span> <strong>N</strong> build a new shelf
-             <span>·</span> <strong>E</strong> open Galvik\u0027s secret portrait passage
+             <span>·</span> <strong>E</strong> open Galvik’s secret portrait passage
              <span>·</span> <strong>R</strong> rotate in build mode
             <span>·</span> <strong>R</strong> roster board
             <span>·</span> <strong>J</strong> employees
@@ -112,15 +113,16 @@
             <strong id="population-summary">Adventurers</strong>
             <button id="toggle-adventurer-details" type="button" aria-expanded="false" aria-controls="adventurer-details">Details</button>
           </header>
-          <p id="shop-visitors" aria-label="Shop visitors"></p>
+
           <div class="adventurer-quick-actions">
             <button type="button" id="open-roster">Roster (R)</button>
             <button type="button" id="open-employees">Employees (J)</button>
             <button type="button" id="open-arena">Combat Lab (V)</button>
-            <button type="button" id="open-dungeon" title="Dungeon viewer: LIVE observation, saved expedition footage and layout preview">Dungeon (G)</button>
+            <button type="button" id="open-dungeon" title="Dungeon viewer: LIVE observation, saved expedition footage and layout preview">Dungeon</button>
+            <button type="button" id="shop-audio" aria-expanded="false" aria-controls="music-panel">Audio settings</button>
           </div>
           <div id="adventurer-details" hidden>
-            <p class="simulation-note">The Cave Troll awaits on Floor 10. Only a prepared Temporary Party can challenge it.</p>
+            <p id="shop-visitors" aria-label="Shop visitors"></p>
             <ul id="adventurer-roster" aria-label="Active adventurers"></ul>
             <p id="shelf-supplies" class="simulation-note"></p>
              <p id="material-reserve" class="simulation-note" aria-label="Workshop material reserve"></p>
@@ -402,11 +404,10 @@
         </div>
       </aside>
       <dialog id="employee-dialog" aria-labelledby="employee-title">
-        <header class="employee-heading"><div><small>GALVIK'S STAFF</small><h2 id="employee-title">Employees</h2></div>
+        <header class="employee-heading"><div><h2 id="employee-title">Employees</h2></div>
           <button type="button" id="close-employees">Close (J / Esc)</button></header>
-        <p class="employee-intro">1 is highest, 9 lowest. Off disables a task. Restocking and cashier work are active. Galvik can take over the register at any time. Charity is planned for later.</p>
+        <p class="employee-intro">Priority 1 is highest · Off pauses a task</p>
         <div id="employee-list"></div>
-        <p class="employee-note">Tettel is hidden in the cellar. Open the secret portrait passage to allow him to reach the shop.</p>
       </dialog>
       <dialog id="roster-dialog" aria-labelledby="roster-title">
         <header class="roster-heading">
@@ -415,17 +416,17 @@
             <p id="roster-totals"></p>
           </div>
           <div class="roster-heading-actions">
-              <button type="button" id="open-archive-roster">Expedition Archive (H)</button>
+              <button type="button" id="open-archive-roster">Archive</button>
               <button type="button" id="close-roster">Close (R / Esc)</button>
             </div>
         </header>
         <div class="roster-toolbar">
-          <label for="roster-filter">Show:</label>
+          <label for="roster-filter">Show</label>
           <select id="roster-filter">
             <option value="active">Active heroes</option>
             <option value="fallen">Fallen heroes</option>
           </select>
-          <span>Current committed hero status · Select a hero for details or Watch LIVE.</span>
+
         </div>
         <div id="roster-detail-list" aria-label="Hero roster"></div>
       </dialog>
@@ -451,32 +452,46 @@
           <p id="archive-summary" role="status"></p>
           <div id="archive-entries" aria-label="Chronological expedition and event library"></div>
         </dialog>
-        <dialog id="wholesale" aria-labelledby="wholesale-title">
-        <header class="wholesale-heading">
-          <div><small>GALVIK'S SUPPLIER LEDGER</small><h2 id="wholesale-title">Wholesale market</h2>
-            <p>Purchase goods into your bag, then stock the shop. Adventurers pay when they check out.</p></div>
-          <button id="close-wholesale" type="button">Close (B / Esc)</button>
-        </header>
-        <div class="wholesale-overview" aria-label="Current purchasing power">
-          <div><small>AVAILABLE GOLD</small><strong id="wholesale-gold">0g</strong></div>
-          <div><small>STORAGE</small><strong id="wholesale-bag-fill">0 / 24 bag slots</strong></div>
-        </div>
-        <div class="wholesale-filters">
-          <label for="wholesale-search">Find an item
-            <input id="wholesale-search" type="search" placeholder="Search stock…" autocomplete="off" /></label>
-          <label for="wholesale-category">Category
-            <select id="wholesale-category">
+        <dialog id="trade" aria-label="Goods">
+          <header class="trade-heading">
+            <nav aria-label="Goods">
+              <button type="button" data-trade="inventory-dialog">Inventory</button>
+              <button type="button" data-trade="wholesale">Market</button>
+              <button type="button" data-trade="hero-buyback-hud">Recovered</button>
+            </nav>
+            <strong id="wholesale-gold"></strong>
+            <strong id="wholesale-bag-fill"></strong>
+            <button type="button" id="close-wholesale" aria-label="Close goods">Close</button>
+          </header>
+          <section id="inventory-dialog" hidden aria-label="Inventory"></section>
+          <section id="hero-buyback-hud" hidden aria-label="Recovered goods receipts"></section>
+          <section id="wholesale" hidden aria-label="Wholesale market">
+          <div class="market-list">
+          <div class="wholesale-filters">
+          <label for="wholesale-search">
+            <input id="wholesale-search" type="search" aria-label="Find an item" placeholder="Search…" autocomplete="off" /></label>
+          <label for="wholesale-category">
+            <select id="wholesale-category" aria-label="Category">
               <option value="all">All goods</option>
-              <option value="supplies">Supplies &amp; provisions</option>
+              <option value="supplies">Supplies</option>
               <option value="equipment">Equipment</option>
             </select></label>
           <output id="wholesale-count" aria-live="polite">7 / 7 items</output>
         </div>
-        <p class="simulation-note">Only supplier goods are listed here. T2 equipment is made in the cellar forge; salvage belongs in the workshop reserve. TAB opens your inventory.</p>
         <div id="wholesale-catalog" aria-label="Supplier goods"></div>
-        <p id="wholesale-message" role="status">Bulk orders buy multiple units immediately. Prices are fixed.</p>
-
-      </dialog>
+          </div>
+          <aside id="market-item">
+            <div class="market-focus"></div>
+            <div class="market-quantity" role="group" aria-label="Quantity">
+              <button type="button" data-units="1">1</button>
+              <button type="button" data-units="5">5</button>
+              <button type="button" data-units="max">Max</button>
+            </div>
+            <button type="button" id="market-buy" class="merchant-primary"></button>
+          </aside>
+          <p id="wholesale-message" role="status"></p>
+          </section>
+        </dialog>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

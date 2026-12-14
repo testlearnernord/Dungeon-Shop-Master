@@ -35,16 +35,12 @@ export function setupBlueprintHud(
   const scene=camera.getScene();
   const openButton=document.querySelector<HTMLButtonElement>("#open-blueprint")!;
   const buildShelfButton=document.querySelector<HTMLButtonElement>("#build-shelf");
-  const buildPortraitButton=document.querySelector<HTMLButtonElement>("#build-portrait");
-  if(buildPortraitButton)buildPortraitButton.hidden=true;
   const panel=document.createElement("aside");
   panel.id="blueprint-panel";
   panel.hidden=true;
   panel.setAttribute("aria-label","Furniture blueprint placement");
   const title=document.createElement("h2");
   title.textContent="MOVE FURNITURE";
-  const hint=document.createElement("p");
-  hint.textContent="Aim at a new floor or wall position. Left click places the object; right click cancels.";
   const status=document.createElement("p");
   status.className="blueprint-status";
   status.setAttribute("role","status");
@@ -53,13 +49,13 @@ export function setupBlueprintHud(
   facingReadout.setAttribute("aria-live","polite");
   const controls=document.createElement("p");
   controls.className="blueprint-controls";
-  controls.textContent="Mouse Look 360° · Q / R Rotate · LMB Place · RMB / Esc Cancel";
+  controls.textContent="Q / R Rotate   ·   LMB Place";
   controls.prepend(uiIcon("rotate"));
   const cancel=document.createElement("button");
   cancel.type="button";
-  cancel.textContent="Exit placement";
+  cancel.textContent="RMB / Esc Cancel";
   setIconButton(cancel,"close");
-  panel.append(title,hint,facingReadout,status,controls,cancel);
+  panel.append(title,facingReadout,status,controls,cancel);
   document.body.append(panel);
 
   const validMaterial=new StandardMaterial("blueprint-valid",scene);

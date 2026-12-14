@@ -2,7 +2,8 @@ import type { CashierCue } from "./cashierSfx.ts";
 import type { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import { cartTotal } from "./game/shopCarts.ts";
 import { ITEMS } from "./game/economy.ts";
-import {itemIcon,goldIcon} from "./uiIcons.ts";
+import {renderHeroPortrait} from "./heroCard.ts";
+import {itemIcon,goldIcon,uiIcon} from "./uiIcons.ts";
 import {counterDockPoint,isAtCounterStaffDock} from "./game/shopLayout.ts";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import { CASHIER_STAGES, CASHIER_TIMING_TOLERANCE, evaluateCashierTiming, cashierNeedlePosition, CASHIER_NEEDLE_PERIOD_MS } from "./game/cashierChallenge.ts";
@@ -28,37 +29,29 @@ export function setupCashierHud(
   root.tabIndex=-1;
   root.setAttribute("aria-labelledby","cashier-title");
   root.innerHTML=`<section class="cashier-panel">
-    <header class="cashier-panel-header">
-      <span class="cashier-eyebrow">GALVIK'S SHOP · CURSED REALM</span>
-      <span class="cashier-serial">COUNTER / 01</span>
-    </header>
-    <div class="cashier-heading">
-      <p class="cashier-kicker">THE CUSTOMER IS WAITING</p>
-      <h2 id="cashier-title">THE REGISTER</h2>
-      <p class="cashier-customer"></p>
-    </div>
+    <h2 class="sr-only" id="cashier-title">Register</h2>
     <section class="cashier-receipt" aria-label="Customer receipt">
-      <div class="cashier-receipt-heading"><strong>RECEIPT</strong><span>Goods carried to counter</span></div>
+      <p class="cashier-customer"></p>
       <div class="cashier-lines"></div>
       <p class="cashier-total"></p>
-      <p class="cashier-tip-note"></p>
+      <p class="cashier-tip-note sr-only"></p>
     </section>
     <section class="cashier-challenge" aria-label="Register timing challenge">
       <div class="cashier-stage-header">
-        <span class="cashier-stage-count">01 / 02</span>
+        <span class="cashier-stage-count sr-only">01 / 02</span>
         <strong class="cashier-stage-name">Verify the goods</strong>
       </div>
-      <p class="cashier-stage-detail"></p>
+      <p class="cashier-stage-detail sr-only"></p>
       <div class="cashier-meter" role="img" aria-label="Moving stamp marker and success zone">
         <div class="cashier-target"></div><div class="cashier-needle"></div>
       </div>
       <div class="cashier-progress" aria-label="Checkout progress">
-        <span data-stage="0">01 · GOODS</span><span data-stage="1">02 · RECEIPT</span>
+        <span data-stage="0"></span><span data-stage="1"></span>
       </div>
       <p class="cashier-hint" aria-live="polite"></p>
       <div class="cashier-actions">
-        <button type="button" class="cashier-stamp">STAMP <kbd>R</kbd></button>
-        <button type="button" class="cashier-cancel">Cancel <kbd>Esc</kbd></button>
+        <button type="button" class="cashier-stamp"><kbd>R</kbd> Stamp</button>
+        <button type="button" class="cashier-cancel">Esc · Cancel</button>
       </div>
     </section>
     <section class="cashier-settlement" aria-label="Completed checkout" hidden>
@@ -121,6 +114,7 @@ export function setupCashierHud(
     canvas.focus();
   });
   const phase=()=>cashierNeedlePosition(performance.now()-started);
+  stamps[0].append(uiIcon("bag"));stamps[1].append(uiIcon("receipt"));
   const showStage=()=>{
     const stage=CASHIER_STAGES[hits]??CASHIER_STAGES[0];
     stageCount.textContent=String(hits+1).padStart(2,"0")+" / 02";
@@ -128,18 +122,11 @@ export function setupCashierHud(
     stageDetail.textContent=stage.detail;
     target.style.left=((stage.target-CASHIER_TIMING_TOLERANCE)*100)+"%";
     target.style.width=(CASHIER_TIMING_TOLERANCE*200)+"%";
-    // Presentation only: grading keeps the original normalized linear value.
-    meter.style.setProperty("--success-start",
-      (stage.target-CASHIER_TIMING_TOLERANCE)*360+"deg");
-    meter.style.setProperty("--success-end",
-      (stage.target+CASHIER_TIMING_TOLERANCE)*360+"deg");
     for(let index=0;index<stamps.length;index++){
       stamps[index].classList.toggle("is-complete",index<hits);
       stamps[index].classList.toggle("is-active",index===hits);
     }
-    hint.textContent=hits===0
-      ?"Press R (or STAMP) as the needle crosses the green mark."
-      :"Goods verified. Seal the receipt at the new mark.";
+    hint.textContent="";
   };
   // Only the physically admitted front customer, with a saved real
   // unpaid cart, can enter a new checkout. No hypothetical queue shortcut.
@@ -157,7 +144,7 @@ export function setupCashierHud(
     nextButton.disabled=!next;
     nextHint.textContent=next
       ?next.hero.name+" is ready with "+cartTotal(next.cart)+"g of goods."
-      :"Waiting for the next customer to reach the counter.";
+      :"Waiting for a customer…";
   };
   const beginCustomer=(buyer:NonNullable<ReturnType<typeof payableAtRegister>>)=>{
     heroId=buyer.id;
@@ -170,7 +157,8 @@ export function setupCashierHud(
     needle.style.left="0%";
     challenge.hidden=false;
     settlement.hidden=true;
-    customer.textContent=buyer.hero.name+" · Lv"+buyer.hero.level+" "+buyer.hero.role;
+    customer.replaceChildren(renderHeroPortrait(buyer.hero),buyer.hero.name);
+    customer.title="Lv"+buyer.hero.level+" "+buyer.hero.role;
     lines.replaceChildren();
     for(const line of buyer.cart.lines){
       const item=ITEMS.find(entry=>entry.id===line.itemId);
@@ -178,21 +166,22 @@ export function setupCashierHud(
       p.className="cashier-line";
       const name=document.createElement("span");
       name.className="cashier-item-name";
-      name.append(itemIcon(line.itemId,"cashier-item-icon"),
-        document.createTextNode(line.quantity+" × "+(item?.name??line.itemId)));
-      const price=document.createElement("strong");
-      price.textContent=line.subtotal+"g";
-      p.append(name,price);
+      const label=document.createElement("span");label.className="sr-only";
+      label.textContent=item?.name??line.itemId;
+      p.title=label.textContent+" · "+line.subtotal+"g";
+      name.append(itemIcon(line.itemId,"cashier-item-icon"),"×"+line.quantity,label);
+      p.append(name);
       lines.append(p);
     }
     const basket=cartTotal(buyer.cart);
-    total.replaceChildren(document.createTextNode("TOTAL DUE  ·  "),
+    total.replaceChildren(
       goldIcon("cashier-gold-icon"),
       document.createTextNode(basket+"g"));
     const possibleTip=Math.floor(basket/10);
     tipNote.textContent=possibleTip>0&&buyer.hero.gold>=basket+possibleTip
       ?"Flawless stamps may earn "+possibleTip+"g extra from this customer."
       :"No extra tip available for this basket.";
+    total.title=tipNote.textContent;
     showStage();
     root.dataset.phase="stamping";
   };
@@ -204,7 +193,7 @@ export function setupCashierHud(
       }
       paintedPosition=phase();
       needle.style.left=(paintedPosition*100)+"%";
-      meter.style.setProperty("--needle-angle",paintedPosition*360+"deg");
+
       pulse(Math.floor((performance.now()-started)/(Math.PI*CASHIER_NEEDLE_PERIOD_MS)));
     }else if(settled){
       if(!shopActive()){close();return;}
@@ -230,8 +219,9 @@ export function setupCashierHud(
     const result=evaluateCashierTiming(hits,paintedPosition);
     if(!result.accepted){
       misses++;
-      hint.textContent=(result.direction==="early"?"Left of the mark. ":"Right of the mark. ")+
-        "Try again. Flawless-service tip forfeited.";
+      hint.textContent=(result.direction==="early"?"Too early":"Too late")+" · Try again";
+      if(misses===1&&tipNote.textContent?.startsWith("Flawless"))hint.textContent+=" · tip forfeited";
+      total.title="No bonus";
       sound("miss");
       return;
     }

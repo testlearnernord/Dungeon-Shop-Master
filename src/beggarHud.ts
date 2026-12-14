@@ -1,3 +1,4 @@
+import {renderHeroPortrait} from "./heroCard.ts";
 import type { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import type { GameStore } from "./game/gameStore.ts";
 import type { NpcVisualSystem } from "./game/npcVisualSystem.ts";
@@ -14,7 +15,7 @@ export function setupBeggarHud(
   dialog.id="beggar-dialog";
   dialog.setAttribute("aria-labelledby","beggar-heading");
   dialog.innerHTML=`<section class="beggar-sheet">
-    <header><small>GALVIK'S PRIVATE ACCOUNTS · CREDIT REQUEST</small>
+    <header><small>CREDIT REQUEST</small>
       <h2 id="beggar-heading">A desperate adventurer</h2></header>
     <div class="beggar-item">
       <svg viewBox="0 0 48 48" aria-hidden="true"><use id="beggar-item-symbol"></use></svg>
@@ -27,7 +28,7 @@ export function setupBeggarHud(
     <footer>
       <button type="button" id="beggar-refuse">Refuse</button>
       <button type="button" id="beggar-close">Not now</button>
-      <button type="button" id="beggar-credit">Write debt & give item</button>
+      <button type="button" id="beggar-credit" class="merchant-primary">Give on credit</button>
     </footer></section>`;
   document.body.append(dialog);
 
@@ -55,15 +56,15 @@ export function setupBeggarHud(
       response.textContent="This request is no longer available.";
       return;
     }
-    heading.textContent=offer.heroName+" asks for help";
+    if(heading.dataset.heroId!==selectedHeroId||heading.textContent!==offer.heroName){
+      heading.dataset.heroId=selectedHeroId;
+      heading.replaceChildren(renderHeroPortrait({id:selectedHeroId,name:offer.heroName}),offer.heroName);
+    }
     itemName.textContent=offer.itemName+" · "+offer.price+"g";
     symbol.setAttribute("href",import.meta.env.BASE_URL+"assets/ui-item-icons.svg#"+offer.itemId);
     request.textContent="\"I have "+offer.gold+" gold. Please, I need this to survive.\"";
-    balance.textContent="Already owed to Galvik: "+offer.previousDebt+"g · After this favor: "+
-      (offer.previousDebt+offer.price)+"g";
-    stock.textContent=offer.available
-      ?"Stock available. The item will be given now, and no cash will be earned."
-      :"Out of stock. Restock the shelf or Galvik's bag before offering credit.";
+    balance.textContent="Debt   "+offer.previousDebt+"g   →   "+(offer.previousDebt+offer.price)+"g";
+    stock.textContent=offer.available?"":"Out of stock · Restock the shelf or bag.";
     credit.disabled=!offer.available;
   };
 

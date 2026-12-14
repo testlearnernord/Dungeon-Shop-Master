@@ -1,7 +1,8 @@
-import {ECONOMY,SHELF_GOODS,MATERIAL_ITEMS,isShelfGood,availableBagUnits,reservedBagUnits,type ItemId} from "./game/economy.ts";
+import {ECONOMY,SHELF_GOODS,WHOLESALE_GOODS,MATERIAL_ITEMS,isShelfGood,availableBagUnits,reservedBagUnits,type ItemId} from "./game/economy.ts";
 import {Quickbar,QUICKBAR_SIZE,QUICKBAR_STORAGE_KEY} from "./game/quickbar.ts";
 import type {GameStore} from "./game/gameStore.ts";
-import {uiIcon} from "./uiIcons.ts";
+import type {TradeWindow} from "./economyHud.ts";
+import {uiIcon,itemIcon} from "./uiIcons.ts";
 export function loadQuickbar():unknown{
   try{return JSON.parse(localStorage.getItem(QUICKBAR_STORAGE_KEY)??"[]");}
   catch{return [];}
@@ -10,14 +11,7 @@ function persist(bar:Quickbar):void{
   try{localStorage.setItem(QUICKBAR_STORAGE_KEY,JSON.stringify(bar.slots));}
   catch{/* Optional local preference; bag remains authoritative. */}
 }
-function art(id:ItemId):SVGSVGElement{
-  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-  svg.classList.add("item-pictogram");svg.setAttribute("viewBox","0 0 64 64");
-  svg.setAttribute("aria-hidden","true");
-  const use=document.createElementNS("http://www.w3.org/2000/svg","use");
-  use.setAttribute("href",import.meta.env.BASE_URL+"assets/ui-item-icons.svg#"+id);
-  svg.append(use);return svg;
-}
+const art=(id:ItemId)=>itemIcon(id,"item-pictogram");
 const itemName=(id:ItemId)=>SHELF_GOODS.find(item=>item.id===id)!.name;
 const element=<K extends keyof HTMLElementTagNameMap>(tag:K,cls:string,text?:string)=>{
   const el=document.createElement(tag);el.className=cls;
@@ -29,33 +23,48 @@ const button=(cls:string,text:string)=>{
 };
 type Drag={kind:"bag";item:ItemId}|{kind:"slot";index:number};
 interface InventoryOptions {
-  isShopActive:()=>boolean;
-  onMenuChanged:(open:boolean)=>void;
+  trade:TradeWindow;
   onSelection:(index:number)=>void;
   onBindingsChanged:()=>void;
 }
 /** Two views of one bar; native modal releases FPS mouse capture. */
-export function setupInventoryHud(dock:HTMLElement,canvas:HTMLCanvasElement,
+export function setupInventoryHud(dock:HTMLElement,
   store:GameStore,bar:Quickbar,options:InventoryOptions){
-  const dialog=document.createElement("dialog");
-  dialog.id="inventory-dialog";dialog.setAttribute("aria-labelledby","inventory-title");
-  const header=element("header","bag-header");
-  const title=element("h2","","Inventory");title.id="inventory-title";
-  const close=button("bag-close","Close (TAB / Esc)");
-  header.append(title,close);
-  const summary=element("p","bag-capacity");
+  const dialog=document.querySelector<HTMLDialogElement>("#trade")!;
+  const bag=document.querySelector<HTMLElement>("#inventory-dialog")!;
+  const focus=element("aside","bag-focus");
   const grid=element("div","bag-grid");
   const reserve=element("section","bag-reserve");
   const editor=element("div","bag-quickbar");
-  const help=element("p","bag-help","Drag a product onto a slot, even at zero stock. Drag slots to swap; right-click a slot or drag it back to the bag to unbind. You can also select an item and click a slot.");
   const message=element("p","bag-message");message.setAttribute("role","status");
-  dialog.append(header,summary,grid,reserve,element("h3","","Quickbar"),editor,help,message);
-  document.body.append(dialog);
+  const help=element("button","bag-help");help.type="button";help.append(uiIcon("info"));
+  help.title="Pick or drag any product to bind it. Swap slots by dragging. Right-click or Delete clears a slot.";
+  help.setAttribute("aria-label",help.title);
+  help.onclick=()=>{message.textContent=message.textContent===help.title?"":help.title;};
+  const tools=element("div","bag-tools");
+  const fill=button("bag-fill","Fill empty slots");
+  fill.title="Bind available goods first, then common supplies. Keeps your current slots.";
+  fill.onclick=()=>{
+    const slots=bar.slots;
+    const stocked=SHELF_GOODS.filter(item=>availableBagUnits(store.state,item.id)>0);
+    const suggestions=[...new Set([...stocked,...WHOLESALE_GOODS].map(item=>item.id))]
+      .filter(id=>!slots.includes(id));
+    for(const [index,bound] of slots.entries()){
+      if(bound)continue;
+      const id=suggestions.shift();
+      if(id)bar.bind(index,id);
+    }
+    message.textContent="Quickbar filled.";
+    changed();
+    editor.querySelector("button")?.focus({preventScroll:true});
+  };
+  tools.append(fill,message,help);
+  bag.append(grid,focus,reserve,editor,tools);
   let picked:ItemId|null=null,drag:Drag|null=null,discardSequence=0;
   let previousEconomy=store.state.shopEconomy;
   let previousReservations=store.state.employees.map(e=>e.restock);
   const changed=()=>{
-    persist(bar);picked=null;options.onBindingsChanged();
+    persist(bar);picked=null;options.onBindingsChanged();render();
   };
   const bind=(index:number,id:ItemId)=>{
     if(bar.bind(index,id)){message.textContent=itemName(id)+" assigned to slot "+(index+1)+".";changed();}
@@ -107,7 +116,7 @@ export function setupInventoryHud(dock:HTMLElement,canvas:HTMLCanvasElement,
   function render(){
     const economy=store.state.shopEconomy;
     const used=Object.values(economy.bag).reduce((sum,count)=>sum+count,0);
-    const focus=document.activeElement instanceof HTMLElement&&dock.contains(document.activeElement)
+    const focusedSlot=document.activeElement instanceof HTMLElement&&dock.contains(document.activeElement)
       ?document.activeElement.dataset.quickbarSlot:undefined;
     dock.replaceChildren(...Array.from({length:QUICKBAR_SIZE},(_,i)=>slot(i,false)));
     const capacity=button("capacity","");capacity.setAttribute("aria-label","Open inventory, "+used+" of "+ECONOMY.bagCapacity+" bag slots used");
@@ -116,37 +125,56 @@ export function setupInventoryHud(dock:HTMLElement,canvas:HTMLCanvasElement,
     const selected=bar.selected;
     const selectedStatus=element("div","hotbar-selected",selected?itemName(selected)+" · "+availableBagUnits(store.state,selected)+" available"+(reservedBagUnits(store.state,selected)?" · "+reservedBagUnits(store.state,selected)+" reserved":""):"Empty slot · TAB inventory");
     selectedStatus.dataset.empty=String(!selected||economy.bag[selected]===0);dock.append(selectedStatus);
-    if(focus&&!dialog.open)dock.querySelector<HTMLElement>('[data-quickbar-slot="'+focus+'"]')?.focus({preventScroll:true});
-    if(!dialog.open)return;
-    summary.textContent=used+" / "+ECONOMY.bagCapacity+" bag spaces used";
+    if(focusedSlot&&!dialog.open)dock.querySelector<HTMLElement>('[data-quickbar-slot="'+focusedSlot+'"]')?.focus({preventScroll:true});
+    if(!dialog.open||bag.hidden)return;
+    const active=document.activeElement instanceof HTMLElement&&bag.contains(document.activeElement)?
+      document.activeElement.closest<HTMLElement>("[data-bag-item],[data-bind-slot]")?.dataset:undefined;
+    const current=picked??bar.selected??SHELF_GOODS[0].id;
     grid.replaceChildren();
     for(const item of SHELF_GOODS){
       const card=element("article","bag-item");card.dataset.bagItem=item.id;card.dataset.empty=String(economy.bag[item.id]===0);
       const choose=button("bag-item-pick","");choose.draggable=true;
-      choose.setAttribute("aria-pressed",String(picked===item.id));
+      choose.title=item.name;
+      choose.setAttribute("aria-pressed",String(current===item.id));
       choose.append(art(item.id),element("span","",item.name),element("strong","",String(economy.bag[item.id])));
       choose.addEventListener("dragstart",event=>dragStart(event,{kind:"bag",item:item.id}));
       choose.addEventListener("dragend",()=>{drag=null;});
       choose.addEventListener("click",()=>{
-        picked=picked===item.id?null:item.id;
-        message.textContent=picked?"Choose a quickbar slot for "+item.name+".":"";
+        picked=item.id;
+        message.textContent="Choose a quickbar slot for "+item.name+".";
         render();
       });
-      const discard=button("bag-discard","Discard 1");
-      discard.setAttribute("aria-label","Discard 1 "+item.name);
-      discard.title="Permanently discard one item, no refund";
-      discard.disabled=availableBagUnits(store.state,item.id)===0;
-      discard.addEventListener("click",event=>{
-        if(event.detail>1)return;
-        // Negative request IDs are disjoint from supplier order IDs.
-        message.textContent=store.discard(item.id,--discardSequence);
-      });
-      card.append(choose,discard);grid.append(card);
+      card.append(choose);grid.append(card);
     }
-    if(!grid.childElementCount)grid.append(element("p","bag-empty","Your bag is empty."));
-    reserve.replaceChildren(element("h3","","Workshop reserve"),
-      ...MATERIAL_ITEMS.map(item=>element("span","",item.name+" "+economy.materialStorage[item.id])));
+    const available=availableBagUnits(store.state,current);
+    const held=reservedBagUnits(store.state,current);
+    const assign=button("bag-assign","Assign");
+    assign.prepend(uiIcon("grid"));
+    assign.onclick=()=>{
+      picked=current;message.textContent="Choose a slot for "+itemName(current)+".";
+      editor.querySelector("button")?.focus();
+    };
+    const discard=button("bag-discard","");
+    discard.append(uiIcon("trash"));
+    discard.setAttribute("aria-label","Discard 1 "+itemName(current));
+    discard.title="Discard one "+itemName(current)+" without refund";
+    discard.disabled=!available;
+    discard.onclick=event=>{
+      if(event.detail>1)return;
+      message.textContent=store.discard(current,--discardSequence);
+    };
+    focus.replaceChildren(art(current),element("h2","",itemName(current)),
+      element("small","",available+" available"+(held?" · "+held+" reserved":"")),assign,discard);
+    reserve.replaceChildren(element("h3","","Workshop"),
+      ...MATERIAL_ITEMS.map(item=>{
+        const chip=element("span","",String(economy.materialStorage[item.id]));
+        chip.prepend(art(item.id));chip.title=item.name;chip.setAttribute("aria-label",item.name+" "+chip.textContent);
+        return chip;
+      }));
+    fill.hidden=!bar.slots.includes(null);
     editor.replaceChildren(...Array.from({length:QUICKBAR_SIZE},(_,i)=>slot(i,true)));
+    if(active?.bagItem)grid.querySelector<HTMLButtonElement>('[data-bag-item="'+active.bagItem+'"] button')?.focus({preventScroll:true});
+    if(active?.bindSlot)editor.querySelector<HTMLButtonElement>('[data-bind-slot="'+active.bindSlot+'"]')?.focus({preventScroll:true});
   }
   grid.addEventListener("dragover",event=>{if(drag?.kind==="slot")event.preventDefault();});
   grid.addEventListener("drop",event=>{
@@ -154,23 +182,17 @@ export function setupInventoryHud(dock:HTMLElement,canvas:HTMLCanvasElement,
     event.preventDefault();bar.clear(drag.index);drag=null;changed();
   });
   function open(requested?:ItemId):boolean{
-    if(dialog.open)return true;
-    if(!options.isShopActive()||document.querySelector("dialog[open]")||
-      document.body.classList.contains("blueprint-active"))return false;
-    if(document.pointerLockElement)void document.exitPointerLock();
-    options.onMenuChanged(true);picked=null;drag=null;
-    message.textContent="";
-    if(requested&&isShelfGood(requested)){
-      picked=requested;message.textContent="Choose a quickbar slot for "+itemName(requested)+".";
-    }
-    dialog.showModal();render();close.focus();return true;
+    picked=requested&&isShelfGood(requested)?requested:null;
+    message.textContent=picked?"Choose a slot for "+itemName(picked)+".":"";
+    return options.trade.open("inventory-dialog");
   }
-  close.addEventListener("click",()=>dialog.close());
-  dialog.addEventListener("close",()=>{picked=null;drag=null;options.onMenuChanged(false);canvas.focus();});
+  options.trade.onInventory(render);
+  dialog.addEventListener("close",()=>{picked=null;drag=null;message.textContent="";});
   window.addEventListener("keydown",event=>{
     if(event.code!=="Tab"||event.defaultPrevented||event.repeat||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
-    if(dialog.open){event.preventDefault();dialog.close();}
-    else if(open())event.preventDefault();
+    if(dialog.open){
+      if(!bag.hidden){event.preventDefault();options.trade.close();}
+    }else if(open())event.preventDefault();
   });
   store.subscribe(()=>{
     const reservations=store.state.employees.map(e=>e.restock);
@@ -180,5 +202,5 @@ export function setupInventoryHud(dock:HTMLElement,canvas:HTMLCanvasElement,
     if(changedReservations||old.bag!==previousEconomy.bag||dialog.open&&old.materialStorage!==previousEconomy.materialStorage)render();
   });
   render();
-  return {open,close:()=>{if(dialog.open)dialog.close();},refreshSelection:render};
+  return {open,refreshSelection:render};
 }

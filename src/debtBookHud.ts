@@ -1,3 +1,4 @@
+import {renderHeroPortrait} from "./heroCard.ts";
 import type { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import type { GameStore } from "./game/gameStore.ts";
 import { ITEMS } from "./game/economy.ts";
@@ -18,9 +19,9 @@ export function setupDebtBookHud(
     <header class="debt-book-heading">
       <div><small>GALVIK'S PRIVATE ACCOUNTS</small>
         <h2 id="debt-book-title">Book of Debts</h2>
-        <p>Every favor has a price. Some debtors no longer have a pulse.</p>
+        <p>Every favor has a price.</p>
       </div>
-      <button type="button" id="debt-book-close" aria-label="Close the book">✕</button>
+      <button type="button" id="debt-book-close" aria-label="Close the book">Close</button>
     </header>
     <div class="debt-book-totals" id="debt-book-totals"></div>
     <div class="debt-book-tools"><label for="debt-book-filter">Accounts</label>
@@ -31,7 +32,7 @@ export function setupDebtBookHud(
         <option value="dead">Fallen debtors</option>
       </select></div>
     <div id="debt-book-entries" class="debt-book-entries"></div>
-    <p class="debt-book-footnote">Credit is not payment. Gold enters the till only when a debt is actually settled. Living debtors may repay principal after a paid basket while keeping a supply reserve.</p>
+    <p class="debt-book-footnote">Debtors can repay after checkout.</p>
   </div>`;
   document.body.append(dialog);
   const totals=dialog.querySelector<HTMLElement>("#debt-book-totals")!;
@@ -39,9 +40,16 @@ export function setupDebtBookHud(
   const filter=dialog.querySelector<HTMLSelectElement>("#debt-book-filter")!;
   const close=():void=>{if(dialog.open)dialog.close();};
   const money=(value:number)=>new Intl.NumberFormat("en-US").format(value)+"g";
+  let previous="";
   const render=():void=>{
     if(!dialog.open)return;
     const state=store.state;
+    const key=JSON.stringify([filter.value,state.shopDebts,state.events.length,
+      state.adventurers.map(h=>[h.id,h.name,h.status==="dead"])]);
+    if(previous===key)return;
+    previous=key;
+    const expanded=new Set([...entries.querySelectorAll<HTMLDetailsElement>("details[open]")].map(el=>el.dataset.heroId));
+    const focused=document.activeElement?.closest("details")?.dataset.heroId;
     const heroes=new Map(state.adventurers.map(hero=>[hero.id,hero]));
     const displayNames=heroDisplayNames(state.adventurers);
     const total=state.shopDebts.reduce((sum,debt)=>sum+debt.outstandingGold,0);
@@ -51,8 +59,8 @@ export function setupDebtBookHud(
       const block=document.createElement("div");
       const label=document.createElement("span");label.textContent=name;
       const amount=document.createElement("strong");amount.textContent=value;if(value.endsWith("g"))amount.prepend(goldIcon());
-      const detail=document.createElement("small");detail.textContent=caption;
-      block.append(label,amount,detail);return block;
+      block.title=caption;
+      block.append(label,amount);return block;
     };
     const accountHistory=state.events.filter(e=>e.type==="shop-credit"||e.type==="debt-repayment");
     const recovered=accountHistory.reduce((sum,e)=>sum+(e.repaidGold??0),0);
@@ -62,7 +70,7 @@ export function setupDebtBookHud(
       summary("Fallen",money(badDebt),dead.length+" uncollectable for now"),
       summary("Repaid",money(recovered),"Principal actually received"),
     );
-    const accounts=[...new Set(accountHistory.map(e=>e.adventurerId!))].map(heroId=>
+    const accounts=[...new Set([...state.shopDebts.map(d=>d.heroId),...accountHistory.map(e=>e.adventurerId!)])].map(heroId=>
       ({heroId,outstandingGold:state.shopDebts.find(d=>d.heroId===heroId)?.outstandingGold??0}));
     const filtered=accounts
       .filter(debt=>filter.value==="settled"?debt.outstandingGold===0:
@@ -81,11 +89,12 @@ export function setupDebtBookHud(
     for(const debt of filtered){
       const hero=heroes.get(debt.heroId);
       const section=document.createElement("details");
-      section.className="debt-book-account";
+      section.className="debt-book-account";section.dataset.heroId=debt.heroId;
+      section.open=expanded.has(debt.heroId);
       const heading=document.createElement("summary");
       const identity=document.createElement("span");
       const display=document.createElement("strong");
-      display.textContent=displayNames.get(debt.heroId)??hero?.name??debt.heroId;
+      display.textContent=displayNames.get(debt.heroId)??hero?.name??"Unknown adventurer";
       const condition=document.createElement("small");
       const isDead=hero?.status==="dead";
       condition.textContent=debt.outstandingGold===0?"SETTLED":
@@ -93,6 +102,8 @@ export function setupDebtBookHud(
       condition.className=isDead&&debt.outstandingGold>0?"debt-book-dead":"";
       identity.append(display,condition);
       const balance=document.createElement("b");balance.textContent=money(debt.outstandingGold);balance.prepend(goldIcon());
+      if(hero)heading.append(renderHeroPortrait(hero));
+      if(isDead)display.prepend(uiIcon("skull"));
       heading.append(identity,balance);
       section.append(heading);
       const history=document.createElement("ol");
@@ -114,13 +125,14 @@ export function setupDebtBookHud(
         history.append(note);
       }
       section.append(history);entries.append(section);
+      if(debt.heroId===focused)heading.focus({preventScroll:true});
     }
   };
   const open=():void=>{
     if(dialog.open||document.querySelector("dialog[open]"))return;
     if(document.pointerLockElement===canvas)document.exitPointerLock();
     camera.detachControl();
-    dialog.showModal();render();
+    previous="";dialog.showModal();render();
   };
   filter.addEventListener("change",render);
   dialog.querySelector<HTMLButtonElement>("#debt-book-close")!.addEventListener("click",close);

@@ -1,229 +1,162 @@
 import {ECONOMY,SHELF_GOODS,WHOLESALE_GOODS} from "./game/economy";
 import {gearForItem} from "./game/gearCatalog.ts";
-import { GameStore } from "./game/gameStore";
-import {goldIcon} from "./uiIcons.ts";
+import type {GameStore} from "./game/gameStore.ts";
+import {goldIcon,itemIcon,uiIcon} from "./uiIcons.ts";
+import {setupHeroBuybackHud} from "./heroBuybackHud.ts";
 
-export function setupEconomyHud(
-  canvas: HTMLCanvasElement,
-  store: GameStore,
-  onMenuChanged: (open: boolean) => void,
-): () => void {
-  const gold = document.querySelector<HTMLElement>("#merchant-gold")!;
-  const supplies = document.querySelector<HTMLElement>("#shelf-supplies")!;
-  const materialReserve=document.querySelector<HTMLElement>("#material-reserve")!;
-  const sales = document.querySelector<HTMLElement>("#daily-sales")!;
-  const dialog = document.querySelector<HTMLDialogElement>("#wholesale")!;
-  const catalog = document.querySelector<HTMLElement>("#wholesale-catalog")!;
-  const message = document.querySelector<HTMLElement>("#wholesale-message")!;
-  let orderId = 0;
+type Page="inventory-dialog"|"wholesale"|"hero-buyback-hud";
+export interface TradeWindow {
+  open:(page:Page)=>boolean;
+  close:()=>void;
+  toggleMarket:()=>void;
+  onInventory:(render:()=>void)=>void;
+}
+
+/** One modal owns pointer lock, keyboard routing and focus for all three pages. */
+export function setupEconomyHud(canvas:HTMLCanvasElement,store:GameStore,
+  isShopActive:()=>boolean,onMenuChanged:(open:boolean)=>void):TradeWindow{
+  const dialog=document.querySelector<HTMLDialogElement>("#trade")!;
+  const tabs=Array.from(dialog.querySelectorAll<HTMLButtonElement>("[data-trade]"));
+  const catalog=document.querySelector<HTMLElement>("#wholesale-catalog")!;
   const search=document.querySelector<HTMLInputElement>("#wholesale-search")!;
   const filter=document.querySelector<HTMLSelectElement>("#wholesale-category")!;
-  const resultCount=document.querySelector<HTMLElement>("#wholesale-count")!;
+  const count=document.querySelector<HTMLElement>("#wholesale-count")!;
+  const message=document.querySelector<HTMLElement>("#wholesale-message")!;
+  const focus=dialog.querySelector<HTMLElement>(".market-focus")!;
+  const buy=dialog.querySelector<HTMLButtonElement>("#market-buy")!;
+  const presets=Array.from(dialog.querySelectorAll<HTMLButtonElement>("[data-units]"));
+  const gold=document.querySelector<HTMLElement>("#merchant-gold")!;
   const balance=document.querySelector<HTMLElement>("#wholesale-gold")!;
   const capacity=document.querySelector<HTMLElement>("#wholesale-bag-fill")!;
-  const cards:{row:HTMLElement;id:(typeof SHELF_GOODS)[number]["id"];
-    bag:HTMLElement;shelf:HTMLElement;
-    buyOne:HTMLButtonElement;buyFive:HTMLButtonElement;
-    max:HTMLButtonElement}[]=[];
-  const groupFor=(kind:string)=>kind==="weapon"||kind==="armor"?"equipment":
-    kind==="material"?"materials":"supplies";
-  const purposeFor=(kind:string,id:string)=>id==="bread"?"Restores 8 HP. Budget first aid for adventurers.":
-    kind==="healing"?"Restores health for wounded adventurers.":
-    kind==="weapon"?"Improves dungeon combat performance.":
-    kind==="armor"?"Reduces incoming dungeon damage.":
-    kind==="material"?"Raw material for future crafting.":
-    "Alchemical supplies for later use.";
-
-  const toggle = (): void => {
-    if (dialog.open) {
-      dialog.close();
-    } else {
-      if (document.querySelector("dialog[open]")) return;
+  const supplies=document.querySelector<HTMLElement>("#shelf-supplies")!;
+  const reserve=document.querySelector<HTMLElement>("#material-reserve")!;
+  const recovered=setupHeroBuybackHud(store);
+  let inventory=()=>{};
+  let orderId=0,preset="1";
+  type Product=typeof WHOLESALE_GOODS[number];
+  let selected:Product|undefined=WHOLESALE_GOODS.find(item=>item.id==="bread");
+  const category=(item:Product)=>item.kind==="weapon"||item.kind==="armor"?"equipment":"supplies";
+  const shelfUnits=(id:string)=>store.state.shopEconomy.slots.reduce((sum,slot)=>sum+(slot.itemId===id?slot.quantity:0),0);
+  const used=()=>Object.values(store.state.shopEconomy.bag).reduce((sum,n)=>sum+n,0);
+  const quote=(item:Product)=>{
+    const free=ECONOMY.bagCapacity-used();
+    const affordable=Math.floor(store.state.shopEconomy.balance/item.wholesaleCost);
+    const units=preset==="max"?Math.min(free,affordable):Number(preset);
+    const limit=free<Math.max(1,units)?"Not enough bag space.":affordable<Math.max(1,units)?"Not enough gold.":"";
+    return {units,limit};
+  };
+  const rows=WHOLESALE_GOODS.map(item=>{
+    const row=document.createElement("button");
+    row.type="button";row.className="catalog-row";row.dataset.itemId=item.id;
+    row.append(itemIcon(item.id),document.createTextNode(item.name),goldIcon(),String(item.wholesaleCost));
+    row.addEventListener("click",()=>{
+      selected=item;preset="1";message.textContent="";renderMarket();
+    });
+    catalog.append(row);
+    return {item,row};
+  });
+  function renderMarket(){
+    const term=search.value.toLowerCase().trim();
+    const visible=rows.filter(({row,item})=>{
+      row.hidden=(filter.value!=="all"&&category(item)!==filter.value)||
+        !(item.name+" "+item.kind).toLowerCase().includes(term);
+      return !row.hidden;
+    });
+    if(!visible.some(entry=>entry.item===selected)){
+      selected=visible[0]?.item;preset="1";
+    }
+    count.textContent=visible.length?"":"No matching goods";
+    for(const entry of rows)entry.row.setAttribute("aria-pressed",String(entry.item===selected));
+    const item=selected;
+    buy.hidden=presets[0].parentElement!.hidden=!item;
+    focus.replaceChildren();
+    if(!item)return;
+    const gear=gearForItem(item.id);
+    const title=document.createElement("h2");title.textContent=item.name;
+    const price=document.createElement("span");
+    const margin=document.createElement("b");margin.textContent=" +"+(item.salePrice-item.wholesaleCost)+"g";
+    margin.title="Margin per item";
+    price.append("Sell "+item.salePrice+"g · ",margin);
+    const stock=document.createElement("small");
+    stock.className="catalog-bag-amount";
+    stock.textContent="Bag: "+store.state.shopEconomy.bag[item.id]+" · Shelf: "+shelfUnits(item.id);
+    const art=itemIcon(item.id);
+    focus.append(art,title,price,stock);
+    const purpose=gear?(gear.role==="all"?"All classes":gear.role.toUpperCase())+" · T"+gear.tier:
+      item.healing?"Restores "+item.healing+" HP":"Mana supply";
+    title.title=purpose;
+    const {units,limit}=quote(item);
+    for(const option of presets)option.setAttribute("aria-pressed",String(preset===option.dataset.units));
+    buy.disabled=!!limit;
+    buy.textContent=limit||"Buy "+units+"  ·  "+units*item.wholesaleCost+"g";
+    buy.setAttribute("aria-label",limit||"Buy "+units+" "+item.name);
+  }
+  for(const option of presets)option.onclick=()=>{
+    preset=option.dataset.units!;message.textContent="";renderMarket();
+  };
+  buy.onclick=event=>{
+    if(event.detail>1||!selected)return;
+    const {units,limit}=quote(selected);
+    if(limit){renderMarket();return;}
+    message.textContent=store.purchase(selected.id,units,++orderId);
+  };
+  filter.onchange=search.oninput=()=>{message.textContent="";renderMarket();};
+  let previous:typeof store.state.shopEconomy|undefined;
+  function refresh(){
+    const e=store.state.shopEconomy;
+    if(previous===e)return;
+    previous=e;
+    gold.replaceChildren(goldIcon(),"Merchant gold: "+e.balance+"g");
+    gold.dataset.amount=e.balance+"g";
+    gold.setAttribute("aria-label","Merchant gold: "+e.balance+"g");
+    balance.replaceChildren(goldIcon(),String(e.balance));
+    capacity.replaceChildren(uiIcon("bag"),used()+"/"+ECONOMY.bagCapacity);
+    supplies.textContent=SHELF_GOODS.map(item=>item.name+" "+shelfUnits(item.id)).join(" · ");
+    const r=e.materialStorage;
+    reserve.textContent="Iron Ore "+r["iron-ore"]+" · Coal "+r.coal+" · Ghoul Leather "+r["ghoul-leather"];
+    if(dialog.open&&dialog.dataset.page==="wholesale")renderMarket();
+  }
+  const close=()=>{if(dialog.open)dialog.close();};
+  const open=(page:Page)=>{
+    if(!dialog.open){
+      if(!isShopActive()||document.querySelector("dialog[open]")||
+          document.body.matches(".blueprint-active,.main-menu-active"))return false;
       if(document.pointerLockElement)void document.exitPointerLock();
       onMenuChanged(true);
-      dialog.showModal();
-      search.focus();
     }
+    dialog.dataset.page=page;
+    const target=tabs.find(tab=>tab.dataset.trade===page)!;
+    for(const tab of tabs){
+      tab.setAttribute("aria-pressed",String(tab===target));
+      document.getElementById(tab.dataset.trade!)!.hidden=tab!==target;
+    }
+    if(!dialog.open)dialog.showModal();
+    if(page==="inventory-dialog")inventory();
+    if(page==="hero-buyback-hud")recovered();
+    if(page==="wholesale"){preset="1";message.textContent="";renderMarket();}
+    target.focus();
+    return true;
   };
-  document.querySelector("#open-wholesale")!.addEventListener("click", toggle);
-  document.querySelector("#close-wholesale")!.addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", () => {
-    onMenuChanged(false);
-    canvas.focus();
+  for(const tab of tabs)tab.onclick=()=>open(tab.dataset.trade as Page);
+  const toggleMarket=()=>{
+    if(dialog.open&&dialog.dataset.page==="wholesale")close();
+    else open("wholesale");
+  };
+  document.querySelector("#open-wholesale")!.addEventListener("click",toggleMarket);
+  document.querySelector("#open-buyback-log")!.addEventListener("click",()=>open("hero-buyback-hud"));
+  document.querySelector("#close-wholesale")!.addEventListener("click",close);
+  dialog.addEventListener("close",()=>{
+    if(dialog.open)return;
+    onMenuChanged(false);canvas.focus();
   });
-  // Native buttons otherwise repeat purchases while Enter or Space is held.
-  dialog.addEventListener("keydown", (event) => {
-    if (event.repeat && (event.code === "Enter" || event.code === "Space")) event.preventDefault();
+  dialog.addEventListener("keydown",event=>{
+    if(event.repeat&&["Enter","Space"].includes(event.code))event.preventDefault();
   });
-  window.addEventListener("keydown", (event) => {
-    if (event.code !== "KeyB" || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
-    if (event.target instanceof HTMLElement &&
-        event.target.closest("input, textarea, select, [contenteditable]")) return;
-    event.preventDefault();
-    toggle();
+  window.addEventListener("keydown",event=>{
+    if(event.code!=="KeyB"||event.defaultPrevented||event.repeat||event.ctrlKey||event.altKey||event.metaKey||
+       event.target instanceof HTMLElement&&event.target.closest("input,textarea,select,[contenteditable]"))return;
+    event.preventDefault();toggleMarket();
   });
-
-  for (const item of WHOLESALE_GOODS) {
-    const row = document.createElement("div");
-    row.className = "catalog-row";
-    row.dataset.itemId=item.id;
-    row.dataset.category=groupFor(item.kind);
-    const header = document.createElement("div");
-    header.className = "catalog-item-header";
-    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    icon.classList.add("catalog-item-icon");
-    icon.setAttribute("viewBox", "0 0 64 64");
-    icon.setAttribute("aria-hidden", "true");
-    const symbol = document.createElementNS("http://www.w3.org/2000/svg", "use");
-    symbol.setAttribute("href", import.meta.env.BASE_URL + "assets/ui-item-icons.svg#" + item.id);
-    icon.append(symbol);
-    const description = document.createElement("span");
-    description.className = "catalog-item-description";
-    const gear=gearForItem(item.id);
-
-    const identity=document.createElement("div");
-    identity.className="catalog-item-identity";
-    const name=document.createElement("strong");
-    name.className="catalog-product-name";
-    name.textContent=item.name;
-    const type=document.createElement("small");
-    type.className="catalog-product-type";
-    type.textContent=groupFor(item.kind).toUpperCase();
-    description.textContent=gear
-      ?purposeFor(item.kind,item.id)+" · "+
-        (gear.role==="all"?"ALL CLASSES":gear.role.toUpperCase())+
-        " · T"+gear.tier+" · "+
-        ("Wholesale "+item.wholesaleCost+"g")+
-        " / sell "+item.salePrice+"g"
-      :purposeFor(item.kind,item.id);
-    identity.append(name,type);
-    const iconFrame=document.createElement("div");
-    iconFrame.className="catalog-icon-frame";
-    iconFrame.append(icon);
-    header.append(iconFrame,identity);
-    const prices=document.createElement("div");
-    prices.className="catalog-prices";
-    const unitCost=item.wholesaleCost;
-    for(const [label,kind] of [
-      [unitCost+"g buy","buy"],
-      [item.salePrice+"g sell","sell"],
-      ["+"+(item.salePrice-unitCost)+"g margin","margin"],
-    ] as const){
-      const pill=document.createElement("span");
-      pill.className="catalog-price-"+kind;
-      pill.textContent=label;
-      prices.append(pill);
-    }
-    const stocks=document.createElement("div");
-    stocks.className="catalog-stocks";
-    const bag=document.createElement("span");
-    bag.className="catalog-bag-amount";
-    const shelf=document.createElement("span");
-    shelf.className="catalog-shelf-amount";
-    stocks.append(bag,shelf);
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = `Buy 1 ${item.name}`;
-    button.dataset.itemId = item.id;
-    button.addEventListener("click", (event) => {
-      if (event.detail > 1) return;
-      message.textContent = store.purchase(item.id, 1, ++orderId);
-    });
-    const actions = document.createElement("div");
-    actions.className = "catalog-actions";
-    const buyQuantity = (quantity: number): void => {
-      message.textContent = store.purchase(item.id, quantity, ++orderId);
-    };
-    const five = document.createElement("button");
-    five.type = "button";
-    five.textContent = "Buy 5";
-    five.dataset.itemId = item.id;
-    five.addEventListener("click", (event) => {
-      if (event.detail > 1) return;
-      buyQuantity(5);
-    });
-    const max = document.createElement("button");
-    max.type = "button";
-    max.textContent = "Buy max";
-    max.dataset.itemId = item.id;
-    max.addEventListener("click", (event) => {
-      if (event.detail > 1) return;
-      const economy = store.state.shopEconomy;
-      const used = Object.values(economy.bag).reduce((sum, n) => sum + n, 0);
-      const free = ECONOMY.bagCapacity - used;
-      const affordable = Math.floor(economy.balance / item.wholesaleCost);
-      const quantity = Math.min(free, affordable);
-      if (quantity < 1) {
-        message.textContent = free < 1 ? "Your inventory is full." : "Not enough gold.";
-        return;
-      }
-      buyQuantity(quantity);
-    });
-    actions.append(button, five, max);
-    row.append(header,description,prices,stocks,actions);
-    catalog.append(row);
-    cards.push({row,id:item.id,bag,shelf,buyOne:button,buyFive:five,max});
-  }
-
-  const updateFilter=():void=>{
-    const term=search.value.trim().toLowerCase();
-    let shown=0;
-    for(const card of cards){
-      const item=SHELF_GOODS.find(entry=>entry.id===card.id)!;
-      const visible=(filter.value==="all"||groupFor(item.kind)===filter.value)&&
-        (item.name.toLowerCase().includes(term)||item.kind.toLowerCase().includes(term));
-      card.row.hidden=!visible;
-      if(visible)shown++;
-    }
-    resultCount.textContent=shown+" / "+WHOLESALE_GOODS.length+" items";
-  };
-  search.addEventListener("input",updateFilter);
-  filter.addEventListener("change",updateFilter);
-
-  const render = (): void => {
-    const economy = store.state.shopEconomy;
-    const used=Object.values(economy.bag).reduce((sum,n)=>sum+n,0);
-    const free=ECONOMY.bagCapacity-used;
-    balance.replaceChildren(goldIcon(),document.createTextNode(economy.balance+"g"));
-    capacity.textContent=used+" / "+ECONOMY.bagCapacity+" bag slots";
-    capacity.dataset.full=String(free===0);
-    for(const card of cards){
-      const item=SHELF_GOODS.find(entry=>entry.id===card.id)!;
-      const count=economy.slots.filter(slot=>slot.itemId===item.id)
-        .reduce((sum,slot)=>sum+slot.quantity,0);
-      const possible=Math.min(free,Math.floor(economy.balance/item.wholesaleCost));
-      card.bag.textContent="Bag: "+economy.bag[item.id];
-      card.shelf.textContent="On shelves: "+count;
-      card.buyOne.disabled=possible<1;
-      card.buyFive.disabled=possible<5;
-      // Keep Buy max active at zero so the original explicit error feedback
-      // distinguishes no funds from no storage.
-      card.max.title=possible>0?"Buy "+possible+" for "+(possible*item.wholesaleCost)+"g"
-        :(free===0?"Bag full":"Insufficient gold");
-    }
-    gold.textContent = `Merchant gold: ${economy.balance}g`;
-    gold.dataset.amount=economy.balance+"g";
-    gold.setAttribute("aria-label","Merchant gold: "+economy.balance+"g");
-    gold.prepend(goldIcon());
-    materialReserve.textContent="Workshop reserve · Iron Ore "+
-      economy.materialStorage["iron-ore"]+" · Coal "+economy.materialStorage.coal+
-      " · Ghoul Leather "+economy.materialStorage["ghoul-leather"]+
-      " · Forge in the cellar";
-    supplies.textContent = `Shelves: ${SHELF_GOODS.map((item) =>
-      `${item.name} ${economy.slots.filter((slot) => slot.itemId === item.id)
-        .reduce((sum, slot) => sum + slot.quantity, 0)}`).join(" · ")}`;
-    const summary = economy.dailySales;
-    sales.textContent = `Last End Day: ${summary.units} sold · earned ${summary.revenue}g`;
-  };
-  let priorEconomy:typeof store.state.shopEconomy|null=null;
-  const updateEconomy=()=>{
-    const economy=store.state.shopEconomy;
-    if(economy===priorEconomy)return;
-    priorEconomy=economy;
-    render();
-  };
-  store.subscribe(updateEconomy);
-  updateFilter();
-  updateEconomy();
-  return toggle;
+  store.subscribe(refresh);refresh();
+  return {open,close,toggleMarket,onInventory:render=>{inventory=render;}};
 }

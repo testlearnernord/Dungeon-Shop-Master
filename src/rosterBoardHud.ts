@@ -17,6 +17,18 @@ export function setupRosterBoardHud(
   const filter=document.querySelector<HTMLSelectElement>("#roster-filter")!;
   const close=document.querySelector<HTMLButtonElement>("#close-roster")!;
   const openButton=document.querySelector<HTMLButtonElement>("#open-roster")!;
+  // The detail pane belongs to its native disclosure. Keep it alongside
+  // the visible rows even when the last hero is far below the fold.
+  const alignProfile=()=>{
+    const profile=list.querySelector<HTMLElement>("details[open] .roster-card-extended");
+    if(!profile)return;
+    const offset=dialog.getBoundingClientRect().top+16-list.getBoundingClientRect().top;
+    const room=list.clientHeight-profile.offsetHeight;
+    list.style.setProperty("--profile-inset",Math.max(0,Math.min(offset,room))+"px");
+  };
+  list.addEventListener("toggle",alignProfile,true);
+  dialog.addEventListener("scroll",alignProfile,{passive:true});
+  new ResizeObserver(alignProfile).observe(list);
   let filterValue:"active"|"fallen"="active";
   const cardSignatures=new WeakMap<HTMLDetailsElement,string>();
   function render():void {
@@ -37,13 +49,11 @@ export function setupRosterBoardHud(
       const signature=JSON.stringify(view);
       if(existing&&cardSignatures.get(existing)===signature)return existing;
       const card=existing??document.createElement("details");
-      card.className="roster-card";card.dataset.heroId=hero.id;
+      card.name="shop-hero";card.className="roster-card";card.dataset.heroId=hero.id;
       card.dataset.status=view.status;
       cardSignatures.set(card,signature);
       const summary=document.createElement("summary");
       summary.append(renderHeroCard(view,"mini"));
-      const collapse=document.createElement("span");collapse.className="roster-collapse-label";
-      collapse.textContent="Hide details · "+view.name;summary.append(collapse);
       // The summary ALREADY renders our Mini card. A second floating
       // copy on hover was redundant (and obscured by the native dialog).
       const extended=document.createElement("div");
@@ -55,8 +65,8 @@ export function setupRosterBoardHud(
       extended.append(report);
       if(current.status==="exploring"||current.status==="expedition"){
         const watch=document.createElement("button");
-        watch.type="button";watch.className="roster-watch-live";
-        watch.textContent="Watch LIVE (opt in)";
+        watch.type="button";watch.className="roster-watch-live merchant-primary";
+        watch.textContent="Watch LIVE";
         watch.setAttribute("aria-label","Watch "+hero.name+" in real time");
         watch.addEventListener("click",()=>{
           closeRoster();

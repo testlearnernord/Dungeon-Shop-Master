@@ -77,7 +77,7 @@ test("adventurer sells salvage at the chest before the player forges and persist
   expect(afterTrade.balance).toContain("Iron Ore 1");
   expect(afterTrade.balance).toContain("Coal 1");
   expect(afterTrade.hasSaveApi).toBe(true);
-  await modal.getByRole("button",{name:/Close/}).click();
+  await page.locator("#close-wholesale").click();
   await page.evaluate(async()=>{
     const probe=await import("/Dungeon-Shop-Master/tests/scene.ts");
     const forge=probe.inspectCellarForge();
@@ -94,18 +94,20 @@ test("adventurer sells salvage at the chest before the player forges and persist
   await expect(forge.locator(".forge-reserve")).toContainText("Coal 1");
   await expect(forge.locator(".forge-reserve")).toContainText("Ghoul Leather 2");
   const spear=forge.locator(".forge-recipe").filter({hasText:"T2 Spear"});
-  await spear.getByRole("button",{name:"Forge 1"}).click();
+  await spear.click();
+  await forge.getByRole("button",{name:"Forge 1"}).click();
   await expect(forge.locator(".forge-result")).toContainText("Forged 1 T2 Spear");
   await expect(forge.locator(".forge-reserve")).toContainText("Iron Ore 0");
   await expect(forge.locator(".forge-reserve")).toContainText("Coal 0");
-  await expect(spear.getByRole("button",{name:"Forge 1"})).toBeDisabled();
+  await expect(forge.getByRole("button",{name:"Forge 1"})).toBeDisabled();
   await expect(spear).toHaveAttribute("data-ready","false");
   const armor=forge.locator(".forge-recipe").filter({hasText:"T2 Ghoul Leather Vest"});
-  await armor.getByRole("button",{name:"Forge 1"}).click();
+  await armor.click();
+  await forge.getByRole("button",{name:"Forge 1"}).click();
   await expect(forge.locator(".forge-result"))
     .toContainText("Forged 1 T2 Ghoul Leather Vest");
   await expect(forge.locator(".forge-reserve")).toContainText("Ghoul Leather 0");
-  await expect(armor.getByRole("button",{name:"Forge 1"})).toBeDisabled();
+  await expect(forge.getByRole("button",{name:"Forge 1"})).toBeDisabled();
   await forge.getByRole("button",{name:/Close/}).click();
   await page.keyboard.press("Tab");
   const bag=page.locator("#inventory-dialog");
