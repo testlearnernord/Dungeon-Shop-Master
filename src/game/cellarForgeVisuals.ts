@@ -1,9 +1,12 @@
+import {DynamicTexture} from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import {shopFinish} from "./shopJoinery.ts";
+import {aura,contact,fireMaterial,Stonework} from "./arenaDressing.ts";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {PointLight} from "@babylonjs/core/Lights/pointLight";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
-import type {Mesh} from "@babylonjs/core/Meshes/mesh";
+import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import type {Scene} from "@babylonjs/core/scene";
 import {CELLAR_FLOOR_Y,cellarForgePose} from "./cellarRoom.ts";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
@@ -33,13 +36,30 @@ export function setupCellarForgeVisuals(scene:Scene,store:GameStore){
     if(glow)value.emissiveColor=glow;
     return value;
   };
-  const steel=mat("steel",new Color3(.29,.32,.35));
+  const steel=mat("steel",new Color3(.38,.39,.43));
+  const brushed=new DynamicTexture("cellar-worn-steel",{width:256,height:256},scene,true);
+  const c=brushed.getContext() as CanvasRenderingContext2D;
+  const stain=c.createLinearGradient(0,0,38,256);
+  stain.addColorStop(0,"#ecdfce");stain.addColorStop(.26,"#a3abb3");
+  stain.addColorStop(.83,"#6e717a");stain.addColorStop(1,"#b6ad98");
+  c.fillStyle=stain;c.fillRect(0,0,256,256);
+  for(let i=1;i<960;i++){
+    const x=(i*163)%256,y=(i*71+i*i)%257;
+    c.strokeStyle=i%3?"#080c1919":"#fff7dd2b";c.lineWidth=.85;
+    c.beginPath();c.moveTo(x,y);c.lineTo(x+2+(i*29)%40,y+Math.sin(i*3.1)*8);c.stroke();
+  }
+  brushed.update();steel.diffuseTexture=brushed;
+  steel.emissiveColor=new Color3(.054,.047,.051);
   steel.specularColor=new Color3(.52,.5,.43);
   const edge=mat("worn-edge",new Color3(.43,.45,.46));
+  edge.diffuseTexture=brushed;
   const soot=mat("soot",new Color3(.095,.075,.065));
   const coal=mat("coals",new Color3(.14,.10,.08),new Color3(.31,.095,.025));
   const ember=mat("ember",new Color3(.45,.17,.035),new Color3(.78,.24,.025));
-  const flame=mat("flame",new Color3(.84,.32,.06),new Color3(1,.36,.035));
+  const fire=fireMaterial(scene);
+  contact(scene,0,.005,0,2.34,2,.94).parent=root;
+  const glow=aura(scene,0,1.022,-.36,"#fc5c15",1.33,.68);
+  glow.parent=root;
   const spark=mat("spark",new Color3(.94,.66,.18),new Color3(1,.73,.12));
   const lit:Mesh[]=[];
   const part=(mesh:Mesh,x:number,y:number,z:number,material:StandardMaterial,solid=false)=>{
@@ -66,6 +86,25 @@ export function setupCellarForgeVisuals(scene:Scene,store:GameStore){
   const horn=cylinder("anvil-horn",.42,.24,.025,-.65,1.14,.19,steel,true);
   horn.rotation.z=Math.PI/2;
 
+  // A banded base and riveted steel apron, all in forge-local coordinates.
+  const skirt=new Stonework(scene,"smith");
+  const {iron,bronze}=shopFinish(scene);
+  for(const s of [-1,1]){
+    for(const z of [-.47,.47]){
+      skirt.block(iron,.58*s,.354,z,.121,.684,.123);
+      for(const y of [.107,.562])
+        skirt.drum(bronze,.646*s,y,z,.052,.019,.036,7).rotation.z=s*Math.PI/2;
+    }
+    for(const y of [.052,.594]){
+      skirt.block(iron,0,y,.537*s,1.3,.085,.048);
+      skirt.block(iron,.633*s,y,0,.048,.085,1.08);
+    }
+    skirt.block(iron,0,1.168,.19+s*.246,1.021,.096,.018);
+    skirt.block(edge,0,1.237,.19+s*.246,1.032,.021,.029);
+    for(const x of [-.449,-.342,.342,.449])
+      skirt.drum(bronze,x,1.167,.19+s*.26,.044,.019,.031,7).rotation.x=s*Math.PI/2;
+  }
+  skirt.finish(root);
   // A recessed iron firepot and three visible refractory-brick courses.
   box("firepit",.95,.16,.64,0,.75,-.38,soot,true);
   for(const [id,w,d,x,z] of [
@@ -78,8 +117,12 @@ export function setupCellarForgeVisuals(scene:Scene,store:GameStore){
     const piece=box("ember-"+i,.105,.068,.10,x,.888,z,i%2===0?ember:coal);
     piece.rotation.y=i*.77;
   }
-  const flames=Array.from({length:3},(_,i)=>
-    cylinder("flame-"+i,.18+i*.035,.11,.012,-.22+i*.21,.98,-.37,flame));
+  const flames=Array.from({length:3},(_,i)=>{
+    const flame=part(MeshBuilder.CreatePlane("cellar-forge-flame-"+i,{
+      width:.33,height:i===1?.65:.52},scene),-.22+i*.21,1.106,-.37,fire);
+    flame.billboardMode=Mesh.BILLBOARDMODE_Y;
+    return flame;
+  });
   // Resting tools are visual-only and do not block the anvil ray.
   const handle=cylinder("hammer-handle",.29,.035,.035,.40,.765,.35,surfaces.wood);
   handle.rotation.z=Math.PI/2;
@@ -97,7 +140,7 @@ export function setupCellarForgeVisuals(scene:Scene,store:GameStore){
     new Vector3(0,1.12,-.38),scene);
   light.parent=root;
   light.diffuse=new Color3(1,.40,.13);light.range=1.75;
-  light.intensity=.65;light.includedOnlyMeshes=lit;
+  light.intensity=1.73;light.includedOnlyMeshes=lit;light.renderPriority=1;
   let flashed=-Infinity;
   scene.onBeforeRenderObservable.add(()=>{
     const camera=scene.activeCamera;
@@ -106,6 +149,7 @@ export function setupCellarForgeVisuals(scene:Scene,store:GameStore){
     const nearby=camera.position.y<CELLAR_FLOOR_Y+3&&
       Math.hypot(camera.position.x-pose.x,camera.position.z-pose.z)<10;
     if(nearby){
+      glow.visibility=.66+.08*Math.sin(now*.009);
       for(let i=0;i<flames.length;i++)
         flames[i].scaling.y=.8+.26*Math.sin(now*.008+i*2.1);
     }

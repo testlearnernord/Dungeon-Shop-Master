@@ -1,3 +1,5 @@
+import {PointLight} from "@babylonjs/core/Lights/pointLight";
+import {aura} from "./arenaDressing.ts";
 import {loadAssetContainerAsync} from "@babylonjs/core/Loading/sceneLoader";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
@@ -161,6 +163,9 @@ function buildClockHand(scene:Scene,mount:TransformNode,center:Vector3){
 export function setupWorldClockVisuals(scene:Scene,store:GameStore):void{
   const def=furnitureDefinition("world-clock");
   const mount=new TransformNode("world-clock-mount",scene);
+  // A soft violet bounce travels with the mount, including after relocation.
+  const wash=aura(scene,0,2,.014,"#9054f3",4.55,.47);
+  wash.parent=mount;wash.billboardMode=Mesh.BILLBOARDMODE_NONE;wash.rotation.y=Math.PI;
   let lastPlacement:typeof store.state.wallClock|null=null;
   const align=()=>{
     const pose=store.state.wallClock;
@@ -261,6 +266,10 @@ export function setupWorldClockVisuals(scene:Scene,store:GameStore):void{
       mesh.isPickable=true;
       mesh.checkCollisions=false;
     }
+    const light=new PointLight("world-clock-face-light",new Vector3(.35,2.54,1.53),scene);
+    light.parent=mount;light.includedOnlyMeshes=physicalMeshes;
+    light.diffuse=new Color3(1,.76,.58);light.range=3.85;
+    light.intensity=2.15;light.renderPriority=1;
     backupRoot.setEnabled(false);
   }).catch(error=>{
     console.warn("World Clock GLB unavailable. Keeping functional face.",error);

@@ -1,3 +1,4 @@
+import {dressShelf} from "./shopJoinery.ts";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -37,7 +38,8 @@ export class Shop {
     private readonly store: GameStore,
   ) {
     this.slotBaseMaterial = new StandardMaterial("shelf-slot-wood", scene);
-    this.slotBaseMaterial.diffuseColor = new Color3(0.33, 0.26, 0.19);
+    this.slotBaseMaterial.diffuseTexture=getDungeonSurfaces(scene).wood.diffuseTexture;
+    this.slotBaseMaterial.diffuseColor = new Color3(.68,.75,.73);
     this.slotBaseMaterial.specularColor = new Color3(0.07, 0.06, 0.04);
 
     this.createShelves();
@@ -160,6 +162,7 @@ export class Shop {
       plank.checkCollisions=true;
       plank.isPickable=true;
 
+      dressShelf(this.scene,root);
       this.shelves.set(shelfId,{root});
       for(let index=0;index<SHELF_SLOT_COUNT;index++){
         const slot=this.store.state.shopEconomy.slots.find(({id})=>
@@ -182,22 +185,27 @@ export class Shop {
   }
 
   private createSlotLabel(slot:Slot,root:TransformNode):void {
-    const label=MeshBuilder.CreatePlane(slot.id+"-number",{
-      width:0.24,height:0.2,
-    },this.scene);
+    const label=MeshBuilder.CreatePlane(slot.id+"-number",{width:.239,height:.128},this.scene);
     label.parent=root;
-    label.position.set(0.78,0.92,shelfSlotLocalZ(slot.index));
-    // The shelf front is local +X; the default plane front is -Z.
+    // The vacant slot carries a brass numeral on the shelf lip. An assigned
+    // slot replaces it with the existing sprite slip, leaving the goods clear.
+    label.position.set(.939,.515,shelfSlotLocalZ(slot.index));
     label.rotation.y=-Math.PI/2;
-    const texture=new DynamicTexture(slot.id+"-number-texture",{
-      width:128,height:128,
-    },this.scene,false);
-    texture.drawText(String(slot.index+1),null,94,"bold 92px monospace",
-      "#f2d69a","#292018",true);
-    const mat=new StandardMaterial(slot.id+"-number-material",this.scene);
-    mat.diffuseTexture=texture;
-    mat.emissiveColor=new Color3(0.25,0.18,0.08);
-    mat.backFaceCulling=true;
+    const name="shop-slot-brass-"+slot.index;
+    let mat=this.scene.getMaterialByName(name) as StandardMaterial|null;
+    if(!mat){
+      const texture=new DynamicTexture(name,{width:192,height:96},this.scene,true);
+      const ctx=texture.getContext() as CanvasRenderingContext2D;
+      ctx.fillStyle="#a3652f";ctx.fillRect(0,0,192,96);
+      ctx.fillStyle="#271b15";ctx.fillRect(5,5,182,86);
+      ctx.fillStyle="#ffda92";ctx.font="bold 80px Georgia";ctx.textAlign="center";
+      ctx.fillText(String(slot.index+1),96,75);
+      for(const x of [22,170]){ctx.beginPath();ctx.arc(x,48,6,0,Math.PI*2);ctx.fill();}
+      texture.update();
+      mat=new StandardMaterial(name,this.scene);
+      mat.diffuseTexture=texture;
+      mat.emissiveColor=new Color3(.36,.29,.19);
+    }
     label.material=mat;
     label.isPickable=false;
   }
@@ -211,6 +219,7 @@ export class Shop {
 
   /** A little paper slip on the front lip, not a stock mesh or pick target. */
   private syncAssignmentNote(slot:Slot):void{
+    this.scene.getMeshByName(slot.id+"-number")?.setEnabled(!slot.itemId);
     if(this.assignmentNotes.get(slot.id)?.itemId===slot.itemId)return;
     this.removeAssignmentNote(slot.id);
     if(!slot.itemId)return;

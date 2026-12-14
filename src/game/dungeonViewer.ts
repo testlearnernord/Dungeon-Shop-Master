@@ -1109,6 +1109,7 @@ export class DungeonViewer {
     const roomStone=new Map(ROOM_THEMES.map(theme=>{
       const mat=new StandardMaterial("dungeon-room-flagstone-"+theme,scene);
       mat.diffuseTexture=floor.diffuseTexture;
+      mat.bumpTexture=floor.bumpTexture;
       mat.diffuseColor=new Color3(...ROOM_SURFACE_TINTS[theme]);
       mat.specularColor=floor.specularColor.clone();
       mat.specularPower=floor.specularPower;

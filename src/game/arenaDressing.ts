@@ -7,6 +7,7 @@ import {Texture} from "@babylonjs/core/Materials/Textures/texture";
 import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {Constants} from "@babylonjs/core/Engines/constants";
+import type {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import type {Scene} from "@babylonjs/core/scene";
 import {arenaStone,stoneSize} from "./arenaStone.ts";
 
@@ -41,25 +42,31 @@ export function metal(scene:Scene,name:string,colour:string,shine=.18){
   return mat;
 }
 
-/** One shared stone pair per arena, with different UV scales for the floor,
- * walls and dress stones. Repeating the original tile preserves close detail. */
-export function masonry(scene:Scene,volcanic:boolean){
-  const maps=arenaStone(volcanic?"basalt":"ashlar");
-  const bake=(name:string,bytes:Uint8ClampedArray)=>painted(scene,name,stoneSize,c=>{
+/** Paint one colour and tangent-space pair per material set. */
+function bake(name:string,scene:Scene,bytes:Uint8ClampedArray){
+  return painted(scene,name,stoneSize,c=>{
     const pixels=c.createImageData(stoneSize,stoneSize);
     pixels.data.set(bytes);c.putImageData(pixels,0,0);
   });
-  const surface=bake("arena-rock-colour",maps.colour);
-  const relief=bake("arena-rock-relief",maps.normal);
+}
+export function reliefPair(scene:Scene,name:string,maps:ReturnType<typeof arenaStone>,suffix="diffuse"){
+  const surface=bake(name+"-"+suffix,scene,maps.colour);
+  const relief=bake(name+"-relief",scene,maps.normal);
   surface.wrapU=surface.wrapV=relief.wrapU=relief.wrapV=Texture.WRAP_ADDRESSMODE;
   relief.gammaSpace=false;relief.level=.72;
+  return {surface,relief};
+}
+
+export function masonry(scene:Scene,volcanic:boolean){
+  const maps=arenaStone(volcanic?"basalt":"ashlar");
+  const {surface,relief}=reliefPair(scene,"arena-rock",maps,"colour");
   const stone=(name:string,tint:string,u=1,v=1)=>{
     const mat=metal(scene,name,tint,.085);
     mat.diffuseTexture=surface;mat.bumpTexture=relief;
     mat.metadata={stoneScale:[u,v]};
     return mat;
   };
-  return {stone,heat:maps.heat?bake("arena-magma",maps.heat):null};
+  return {stone,heat:maps.heat?bake("arena-magma",scene,maps.heat):null};
 }
 
 /** Combine masonry, timber and jewellery while the scene is being built.
@@ -86,13 +93,14 @@ export class Stonework{
     mesh.rotation.x=Math.PI/2;
     return mesh;
   }
-  finish(){
+  finish(parent?:TransformNode){
     for(const [material,parts] of this.batches){
       const mesh=parts.length===1?parts[0]:Mesh.MergeMeshes(parts,true,true);
       if(!mesh)continue;
       mesh.isPickable=false;mesh.checkCollisions=false;
       mesh.name=this.prefix+"-"+material.name;
-      mesh.freezeWorldMatrix();
+      if(parent)mesh.parent=parent;
+      else mesh.freezeWorldMatrix();
     }
     this.batches.clear();
   }
@@ -138,16 +146,7 @@ export function aura(scene:Scene,x:number,y:number,z:number,colour:string,size:n
   return mesh;
 }
 
-/** Each fixture uses an opaque bowl, a single cut-out painted flame and an
- * additive pool. No per-flame point light or particles attached to the motor. */
-export function brazier(scene:Scene,work:Stonework,iron:StandardMaterial,
-  x:number,y:number,z:number,cold=false){
-  work.drum(iron,x,y-.3,z,.39,.45,.95,10);
-  work.drum(iron,x,y-.075,z,1.01,.12,1,10);
-  for(let i=0;i<6;i++){
-    const a=i*circle/6;
-    work.drum(iron,x+.43*Math.cos(a),y+.08,z+.43*Math.sin(a),.105,.47,.045,5);
-  }
+export function fireMaterial(scene:Scene,cold=false){
   const id=cold?"crypt-witchfire":"arena-fire";
   let mat=scene.getMaterialByName(id) as StandardMaterial|null;
   if(!mat){
@@ -165,6 +164,21 @@ export function brazier(scene:Scene,work:Stonework,iron:StandardMaterial,
       for(let i=1;i<=13;i++)c.fillRect(9+(i*17)%110,5+(i*23)%74,1.8,3);
     }));
   }
+  return mat;
+}
+
+/** Each fixture uses an opaque bowl, a single cut-out painted flame and an
+ * additive pool. No per-flame point light or particles attached to the motor. */
+export function brazier(scene:Scene,work:Stonework,iron:StandardMaterial,
+  x:number,y:number,z:number,cold=false){
+  work.drum(iron,x,y-.3,z,.39,.45,.95,10);
+  work.drum(iron,x,y-.075,z,1.01,.12,1,10);
+  for(let i=0;i<6;i++){
+    const a=i*circle/6;
+    work.drum(iron,x+.43*Math.cos(a),y+.08,z+.43*Math.sin(a),.105,.47,.045,5);
+  }
+  const mat=fireMaterial(scene,cold);
+  const id=mat.name;
   const flame=scenic(MeshBuilder.CreatePlane(id,{width:1.04,height:1.46},scene),mat);
   flame.position.set(x,y+.62,z);flame.billboardMode=Mesh.BILLBOARDMODE_Y;
   const glow=aura(scene,x,y+.48,z,cold?"#39dfde":"#ff7723",4.4,.62);

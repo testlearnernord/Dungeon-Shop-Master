@@ -1,3 +1,4 @@
+import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -201,16 +202,17 @@ export function setupBlueprintHud(
   facingMaterial.disableLighting=true;
   ghost.setEnabled(false);
 
-  // A distinct outline highlights an object under the crosshair before P.
-  // It is only a visual overlay: no collision or authoritative position change.
-  const focusMaterial=new StandardMaterial("furniture-focus",scene);
-  focusMaterial.diffuseColor=new Color3(0.9,0.69,0.3);
-  focusMaterial.emissiveColor=new Color3(0.65,0.42,0.17);
-  focusMaterial.alpha=0.5;
-  focusMaterial.wireframe=true;
-  focusMaterial.disableLighting=true;
-  const focusMesh=MeshBuilder.CreateBox("furniture-focus-outline",{size:1},scene);
-  focusMesh.material=focusMaterial;
+  // Three short strokes at each corner leave the checkout, stock and water
+  // clear of the face diagonals of a triangulated wireframe.
+  const strokes:Vector3[][]=[];
+  for(const x of [-.5,.5])for(const y of [-.5,.5])for(const z of [-.5,.5]){
+    const corner=new Vector3(x,y,z);
+    strokes.push([corner,new Vector3(x*.79,y,z)],[corner,new Vector3(x,y*.79,z)],
+      [corner,new Vector3(x,y,z*.79)]);
+  }
+  const focusMesh=MeshBuilder.CreateLineSystem("furniture-focus-outline",{lines:strokes},scene);
+  focusMesh.color=new Color3(1,.75,.35);
+  focusMesh.alpha=.86;
   focusMesh.isPickable=false;
   focusMesh.checkCollisions=false;
   focusMesh.setEnabled(false);

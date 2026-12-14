@@ -1,3 +1,5 @@
+import {dressShopHall} from "./shopHall.ts";
+import {dressCounter} from "./shopJoinery.ts";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { createWallTorch } from "./wallTorchVisuals.ts";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -52,7 +54,10 @@ export function buildWorld(scene: Scene): WorldInteractable[] {
   scene.fogColor = new Color3(0.055, 0.045, 0.04);
 
   const ambient = new HemisphericLight("cavern-ambient", new Vector3(0, 1, 0), scene);
-  ambient.intensity = 0.45;
+  ambient.intensity=.59;
+  ambient.diffuse=new Color3(.88,.9,1);
+  ambient.groundColor=new Color3(.22,.19,.25);
+  ambient.specular=new Color3(.21,.21,.24);
   for(const [index,side] of [[0,-1],[1,1]] as const){
     createWallTorch(scene,{light:`torch-${index}`,flame:`torch-flame-${index}`,
       bracket:`torch-bracket-${index}`,wallX:side*7.3,wallZ:.8,flameY:2.9,
@@ -67,6 +72,7 @@ export function buildWorld(scene: Scene): WorldInteractable[] {
   const floor = box(scene, "stone-floor", { width: 15, height: 0.4, depth: 25 }, new Vector3(0, -0.2, 0), new Color3(0.25, 0.22, 0.18), true, surfaces.floor);
   floor.checkCollisions = true;
   const ceiling = box(scene, "stone-ceiling", { width: 15, height: 0.35, depth: 25 }, new Vector3(0, 4.1, 0), rock, true, surfaces.stone);
+  ceiling.material=surfaces.wood;
   ceiling.checkCollisions = true;
 
   box(scene, "left-wall", { width: 0.4, height: 4, depth: 15 }, new Vector3(-7.5, 2, 0), rock, true, surfaces.stone);
@@ -99,18 +105,20 @@ export function buildWorld(scene: Scene): WorldInteractable[] {
   playerBarrier.visibility=0;
   playerBarrier.isPickable=false;
 
+  dressShopHall(scene);
   const counter=NEW_GAME_COUNTER_PLACEMENT;
   const counterDefinition=shopFurnitureDefinition("counter");
-  box(scene, "checkout-counter", { width: counterDefinition.body.width, height: 0.84, depth: counterDefinition.body.depth },
+  const desk=box(scene, "checkout-counter", { width: counterDefinition.body.width, height: 0.84, depth: counterDefinition.body.depth },
     new Vector3(counter.x, 0.42, counter.z), new Color3(0.32, 0.2, 0.12), true, surfaces.wood);
   box(scene, "counter-top", { width: counterDefinition.focus.width, height: 0.12, depth: counterDefinition.focus.depth },
     new Vector3(counter.x, 0.90, counter.z), new Color3(0.42, 0.29, 0.17), true, surfaces.woodEdge);
   box(scene, "register-base", { width: 0.49, height: 0.17, depth: 0.39 },
     new Vector3(counter.x+counterDefinition.register.x, 1.05, counter.z+counterDefinition.register.z),
-    new Color3(0.17, 0.2, 0.18), false);
+    rock, false, surfaces.wood);
   const register = box(scene, "cash-register", { width: 0.39, height: 0.26, depth: 0.18 },
     new Vector3(counter.x+counterDefinition.register.x, 1.22, counter.z+counterDefinition.register.z),
-    new Color3(0.3, 0.48, 0.36), false);
+    rock, false, surfaces.woodEdge);
+  dressCounter(scene,desk,register);
   register.metadata = { kind: "register" };
   const bookMeshNames=["bedroom-account-book","bedroom-account-pages","bedroom-account-spine"];
   const bookInteractables:WorldInteractable[]=bookMeshNames
