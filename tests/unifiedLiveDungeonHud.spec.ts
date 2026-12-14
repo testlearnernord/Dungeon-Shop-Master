@@ -1,6 +1,21 @@
 import {expect,test} from "@playwright/test";
 
-test("LIVE Dungeon shares its roster, map and context across Observation and Galvik",async({page})=>{
+test("LIVE Dungeon shares its roster, map and context across Observation and Galvik",async({page},testInfo)=>{
+  // Keep the images outside the repository. No baseline comparison of the moving world.
+  async function capture(mode:string){
+    await page.mouse.move(660,380);
+    await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
+    const bounds=await page.locator("#dungeon-hud").evaluate(root=>{
+      const panels=[".dungeon-toolbar",".galvik-roster",".galvik-right-rail",".galvik-powers"];
+      return panels.map(selector=>{
+        const el=root.querySelector<HTMLElement>(selector)!;
+        const {x,y,width,height}=el.getBoundingClientRect();
+        return [selector,...[x,y,width,height,el.scrollWidth-el.clientWidth].map(Math.round)];
+      });
+    });
+    console.log("LIVE panel bounds",mode,JSON.stringify(bounds));
+    await page.screenshot({path:testInfo.outputPath("live-"+mode+".jpg"),quality:90});
+  }
   await page.setViewportSize({width:1600,height:900});
   await page.goto("./?e2e-pause-world");
   await expect(page.locator("#day")).toHaveText("Day 1");
@@ -19,6 +34,7 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await expect(hud.locator("#dungeon-map-counts")).toBeVisible();
   await expect(hud.locator(".live-floor-info #dungeon-map-counts span")).toHaveCount(6);
   await expect(hud.locator(".live-observation-context")).toHaveCount(0);
+  await capture("observation");
   const fold=page.locator(".world-feed-fold");
   await fold.click();await expect(fold).toHaveAttribute("aria-expanded","false");
   await fold.click();await expect(fold).toHaveAttribute("aria-expanded","true");
@@ -56,8 +72,10 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await expect(profile).toBeVisible();
   await expect(profile.locator(".hero-card")).toHaveAttribute("data-hero-id",id!);
   await expect(profile.locator(".dossier-deck")).toHaveAttribute("data-page","inventory");
+  await capture("galvik-loot");
   await hud.locator(".live-intervention-actions").getByRole("button",{name:"Wallbreaker",exact:true}).click();
   await expect(hud.locator(".live-intervention-context")).toBeVisible();
+  await capture("wallbreaker");
   await hud.locator(".live-context-tabs").getByRole("button",{name:"Hero",exact:true}).click();
   await expect(profile).toBeVisible();
   await page.locator("#renderCanvas").focus();
