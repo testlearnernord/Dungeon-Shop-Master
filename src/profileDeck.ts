@@ -25,7 +25,8 @@ export function mountDossier(host:HTMLElement,card:HTMLElement,key:string){
  const active=pages.some(p=>p.id===selected)?selected:pages[0]?.id??"overview";
  const buttons:HTMLButtonElement[]=[];
  for(const page of pages){
-   const b=document.createElement("button");b.type="button";b.dataset.dossierPage=page.id;b.title=page.name;b.append(dossierSprite(page.icon,page.name),document.createTextNode(page.name));nav.append(b);buttons.push(b);
+   const b=document.createElement("button");b.type="button";b.dataset.dossierPage=page.id;b.title=page.name;b.setAttribute("aria-label",page.name);const label=document.createElement("span");label.textContent=page.name;
+   b.append(dossierSprite(page.icon,page.name),label);nav.append(b);buttons.push(b);
    const panel=document.createElement("section");panel.className="dossier-page";panel.dataset.page=page.id;panel.append(...page.items);deck.append(panel);
    b.addEventListener("click",()=>select(page.id));
  }

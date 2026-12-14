@@ -130,3 +130,11 @@
 @media(prefers-reduced-motion:reduce){#world-event-feed .world-feed-toast{animation:none!important}}
 /* Management remains above the notification lane when explicitly open. */
 #hud:has(#shop-status-content:not([hidden])){z-index:1007}
+
+/* Shared notification controls; collapse is voluntary, queued events stay intact. */
+#world-event-feed .world-feed-lane{display:flex;gap:4px;align-items:center}
+#world-event-feed .world-feed-fold{display:grid;place-items:center;width:27px;height:27px;border:1px solid var(--ui-border,#a58d5a99);border-radius:5px;background:#142124e8;color:var(--ui-gold,#f0c982);cursor:pointer}
+#world-event-feed .world-feed-fold svg{width:15px;height:15px;transform:rotate(90deg)}
+#world-event-feed.world-feed-folded .world-feed-stack{display:none}
+#world-event-feed.world-feed-folded .world-feed-fold svg{transform:rotate(-90deg)}
+#world-event-feed .world-feed-disclosure summary svg{width:14px;height:14px}

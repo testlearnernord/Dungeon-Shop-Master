@@ -154,15 +154,23 @@ export class DungeonViewer {
     this.focusLabel.textContent="TAB focus: "+card.name+" · Floor "+card.floor;
     return true;
   }
-  private monsterHoverSignature="";
-  private showMonsterCardHover(card:MonsterCardView,x:number,y:number){
-    hideHeroHover();const signature=JSON.stringify(card);
-    if(this.monsterHoverSignature!==signature||!this.hoverTooltip.classList.contains("monster-tooltip")){
-      this.monsterHoverSignature=signature;this.hoverTooltip.replaceChildren(renderMonsterCard(card,"mini"));
+  private hoverSignature="";
+  private placeMapHover(x:number,y:number){
+    const w=this.hoverTooltip.offsetWidth,h=this.hoverTooltip.offsetHeight;
+    this.hoverTooltip.style.left=Math.max(8,Math.min(innerWidth-w-8,x+w+15>innerWidth?x-w-12:x+15))+"px";
+    this.hoverTooltip.style.top=Math.max(8,Math.min(innerHeight-h-8,y+h+15>innerHeight?y-h-12:y+15))+"px";
+  }
+  private showInspectorHover(key:string,render:()=>HTMLElement|null,x:number,y:number):boolean{
+    hideHeroHover();
+    if(this.hoverSignature!==key||!this.hoverTooltip.classList.contains("monster-tooltip")){
+      const card=render();if(!card)return false;
+      this.hoverSignature=key;this.hoverTooltip.replaceChildren(card);
     }
-    this.hoverTooltip.classList.add("monster-tooltip");this.hoverTooltip.hidden=false;
-    this.hoverTooltip.style.left=Math.max(8,Math.min(window.innerWidth-this.hoverTooltip.offsetWidth-8,x+15))+"px";
-    this.hoverTooltip.style.top=Math.max(8,Math.min(window.innerHeight-this.hoverTooltip.offsetHeight-8,y+15))+"px";
+    this.hoverTooltip.classList.remove("live-room-caption");
+    this.hoverTooltip.classList.add("monster-tooltip");this.hoverTooltip.hidden=false;this.placeMapHover(x,y);return true;
+  }
+  private showMonsterCardHover(card:MonsterCardView,x:number,y:number){
+    this.showInspectorHover("monster:"+JSON.stringify(card),()=>renderMonsterCard(card,"mini"),x,y);
   }
   private liveFloorProjectionCache:null|{
     readonly floor:SpatialDungeonFloor;
@@ -394,7 +402,7 @@ export class DungeonViewer {
     window.addEventListener("keydown", event => {
       // Cinematic input belongs to ObservationTransitionDirector. This
       // listener was installed first, so it must not act on G / Escape.
-      if(document.body.classList.contains("observation-transitioning"))return;
+      if(document.body.classList.contains("observation-transitioning")||document.querySelector("dialog[open]"))return;
       // Give the shared hero inspector first refusal on Escape; do not
       // accidentally close the entire spectator arena behind its card.
       if(!document.querySelector<HTMLElement>("#world-hero-card")?.hidden)
@@ -408,6 +416,11 @@ export class DungeonViewer {
           this.open();
         }
         return;
+      }
+      // Dismiss optional UI before leaving the view or resuming world time.
+      if(event.code==="Escape"&&document.body.classList.contains("live-audio-open")){
+        event.preventDefault();event.stopImmediatePropagation();
+        this.panel.querySelector<HTMLButtonElement>(".live-audio-button")?.click();return;
       }
       if(event.code==="Escape"&&this.panel.classList.contains("galvik-intervention")){
         event.preventDefault();event.stopImmediatePropagation();
@@ -465,7 +478,11 @@ export class DungeonViewer {
       }
       else if (event.code === "KeyR" && !event.repeat) this.resetCamera();
       else if (event.code === "Space" && !event.repeat) this.togglePlayback();
-      else if (event.code === "KeyM" && !event.repeat) this.musicToggle.focus();
+      else if (event.code === "KeyM" && !event.repeat){
+        const button=this.panel.querySelector<HTMLButtonElement>(".live-audio-button");
+        if(button&&!button.hidden){if(!document.body.classList.contains("live-audio-open"))button.click();this.musicToggle.focus();}
+        else this.musicToggle.focus();
+      }
       else {
         this.keys.add(event.code);
         if(["KeyW","KeyA","KeyS","KeyD","KeyQ","KeyE"].includes(event.code))
@@ -474,9 +491,9 @@ export class DungeonViewer {
     }, true);
     window.addEventListener("keyup", event => {
       if (!this.active) return;
+      this.keys.delete(event.code);
       if(isInteractiveTarget(event.target))return;
       event.preventDefault(); event.stopImmediatePropagation();
-      this.keys.delete(event.code);
     }, true);
     window.addEventListener("blur", () => this.keys.clear());
     // Both mouse buttons can orbit and tilt the floor map by dragging.
@@ -943,14 +960,16 @@ export class DungeonViewer {
     const view=this.liveFloorProjectionCache?.view;
     let label="";
     if(typeof meta?.fallenHeroId==="string"){
-      const card=renderCorpseCard(this.store.state,meta.fallenHeroId);if(card){hideHeroHover();this.hoverTooltip.classList.add("monster-tooltip");this.hoverTooltip.replaceChildren(card);this.hoverTooltip.hidden=false;this.hoverTooltip.style.left=Math.max(8,Math.min(window.innerWidth-this.hoverTooltip.offsetWidth-8,clientX+15))+"px";this.hoverTooltip.style.top=Math.max(8,Math.min(window.innerHeight-this.hoverTooltip.offsetHeight-8,clientY+15))+"px";return;}
+      const id=meta.fallenHeroId as string,state=this.store.state;
+      const hero=state.adventurers.find(h=>h.id===id),body=state.fallenHeroes.find(b=>b.heroId===id);
+      if(body&&hero&&this.showInspectorHover("corpse:"+JSON.stringify([id,hero.gold,hero.inventory,hero.equipment,state.uniqueRelics,state.corpseRecovery?.heroId]),()=>renderCorpseCard(state,id),clientX,clientY))return;
     }else if(typeof meta?.floorHeroId==="string"){
       const hero=view?.heroes.find(h=>h.id===meta.floorHeroId);
       if(hero)hoverHeroId(hero.id,clientX,clientY);
       this.hoverTooltip.hidden=true;
       return;
     }else if(typeof meta?.dungeonStairwayId==="string"){
-      label=String(meta.label)+" · Tile "+meta.gridX+", "+meta.gridZ;
+      label=String(meta.label);
     }else if(typeof meta?.spectatorFeatureId==="string"&&this.layout){
       const feature=this.layout.features.find(f=>f.id===meta.spectatorFeatureId);
       const spent=view?.resolved.includes(feature?.id??"")??false;
@@ -1000,21 +1019,20 @@ export class DungeonViewer {
       const terrain=this.scene.pick(clientX-rect.left,clientY-rect.top,mesh=>
         mesh.isVisible&&mesh.isEnabled()&&mesh.metadata?.overviewRoomTile===true);
       const cell=terrain?.pickedMesh?.metadata?.roomCell as DungeonPoint|undefined;
-      if(cell)label=roomLabel(cell);
+      if(cell){this.showMapTooltip(roomLabel(cell),clientX,clientY,true);return;}
     }
     this.showMapTooltip(label,clientX,clientY);
   }
 
-  private showMapTooltip(label:string,clientX:number,clientY:number):void{
+  private showMapTooltip(label:string,clientX:number,clientY:number,terrain=false):void{
+    // Bare tiles use a stable caption above the dock so they never cover actors under the cursor.
+    this.hoverTooltip.classList.toggle("live-room-caption",terrain);
     this.hoverTooltip.classList.remove("monster-tooltip");
     hideHeroHover();
     this.hoverTooltip.hidden=!label;
     if(!label)return;
-    this.hoverTooltip.textContent=label;
-    this.hoverTooltip.style.left=Math.max(8,
-      Math.min(window.innerWidth-this.hoverTooltip.offsetWidth-8,clientX+15))+"px";
-    this.hoverTooltip.style.top=Math.max(8,
-      Math.min(window.innerHeight-this.hoverTooltip.offsetHeight-8,clientY+15))+"px";
+    if(this.hoverTooltip.textContent!==label)this.hoverTooltip.textContent=label;
+    if(!terrain)this.placeMapHover(clientX,clientY);
   }
 
   private createScene(layout: DungeonLayout): void {
@@ -1402,12 +1420,10 @@ export class DungeonViewer {
     const hero=view.heroes.find(h=>h.id===this.selectedFloorHeroId);
     this.minimap.tabIndex=this.liveArena.isActive?-1:0;
     this.minimapTitle.textContent=hero
-      ?"LIVE · "+hero.name+" · Personal Fog of War"
-      :"LIVE · Full Floor "+view.floor+" Overview";
-    this.minimapNote.textContent=(hero
-      ?"Bright: visible · Dim: explored · Black: unknown. Unexplored tiles cannot be focused."
-      :"Room colors identify chambers; hover for their names and rules. Select a hero for personal fog.")
-      +" Click a tile or use arrow keys to focus the camera.";
+      ?hero.name+" · Vision"
+      :"Floor "+String(view.floor).padStart(2,"0");
+    this.minimapNote.textContent=hero?"Visible · explored · unknown":"Click map to navigate";
+    this.minimapNote.title=hero?"Bright: visible · Dim: explored · Black: unknown. Unknown tiles cannot be focused.":"Room colors identify chambers. Hover a room for its name. Select a hero for personal fog. Click a tile or use arrow keys to focus the camera.";
   }
 
   private renderFloorHeroDetail(view:LiveFloorSpectatorFrame):void {
@@ -1546,8 +1562,10 @@ export class DungeonViewer {
         // Same stable selector serves both LIVE modules and the compact arena fallback.
         const dot=document.createElement("span");dot.className="live-roster-dot";
         const info=document.createElement("span");info.className="live-roster-info";
-        const name=document.createElement("strong");name.className="live-roster-name";name.textContent=hero.name+" · Lv "+hero.level;
+        const name=document.createElement("strong");name.className="live-roster-name";name.textContent=hero.name;
         const activity=document.createElement("small");activity.className="live-roster-activity";
+        const role=uiIcon(hero.role==="tank"?"shield":hero.role==="healer"?"heart":"swords");role.setAttribute("aria-label",hero.role);role.setAttribute("role","img");role.removeAttribute("aria-hidden");
+        activity.append(role,document.createElement("span"));
         const hp=document.createElement("progress");hp.className="live-roster-hp";hp.setAttribute("aria-label",hero.name+" health");
         const health=document.createElement("small");health.className="live-roster-health";
         info.append(name,activity,hp,health);button.prepend(dot);button.append(info);
@@ -1598,10 +1616,10 @@ export class DungeonViewer {
         const meter=button.querySelector<HTMLProgressElement>(".live-roster-hp")!;
         if(meter.max!==max)meter.max=max;if(meter.value!==hp)meter.value=hp;
         const activity=button.querySelector<HTMLElement>(".live-roster-activity")!;
-        const label=hero.role+" · "+hero.activity+(hero.partyId?" · Party":" · Solo");
-        if(activity.textContent!==label)activity.textContent=label;
+        const label=hero.activity;button.title=hero.name+" · Lv "+hero.level+" · "+hero.role+" · "+hero.activity+(hero.partyId?" · Party":" · Solo")+" · "+Math.ceil(hp)+"/"+max+" HP";
+        const activityText=activity.querySelector("span")!;if(activityText.textContent!==label)activityText.textContent=label;
         const health=button.querySelector<HTMLElement>(".live-roster-health")!;
-        const value=Math.ceil(hp)+" / "+max+" HP";if(health.textContent!==value)health.textContent=value;
+        const value=Math.ceil(hp)+"/"+max;if(health.textContent!==value)health.textContent=value;
       }
     }
   }
@@ -1666,15 +1684,15 @@ export class DungeonViewer {
       const livingGhouls=view.monsters?.reduce((sum,m)=>sum+(view.fights.find(f=>f.featureId===m.id)?.frame.actors.filter(a=>a.hp>0&&view.fights.find(f=>f.featureId===m.id)?.actors.some(spec=>spec.id===a.id&&spec.team==="monsters")).length??
           m.packHp?.filter(hp=>hp>0).length??observedGhoulPackSize(this.layout!,{x:m.homeX,z:m.homeZ},m.siteCycle)),0)??0;
       const counts:readonly [InterfaceIcon,string,number][]=[
-        ["users","Heroes",view.heroes.length],["shield","Parties",parties.size],
-        ["skull","Ghoul sites",count("monster")],["swords",view.floor===1?"Ghouls":"Ghouls (up to)",livingGhouls],
-        ["treasure","Chests",count("treasure")],["warning","Traps",count("trap")]];
+        ["users","Adventurers",view.heroes.length],["shield","Parties",parties.size],
+        ["swords","Living ghouls",livingGhouls],["skull","Fallen adventurers",this.store.state.fallenHeroes.filter(b=>b.floor===view.floor).length],
+        ["treasure","Unlooted chests",unresolved.filter(f=>f.kind==="treasure"&&f.subtype!=="unique-relic").length],["warning","Active traps",count("trap")]];
       const signature=JSON.stringify(counts);
       if(signature!==this.floorCountsSignature){
         this.floorCountsSignature=signature;
         this.mapCounts.replaceChildren(...counts.map(([icon,label,value])=>{
           const el=document.createElement("span");
-          el.title=label;el.setAttribute("aria-label",value+" "+label);
+          el.title=value+" "+label;el.setAttribute("aria-label",el.title);el.tabIndex=0;
           el.append(uiIcon(icon),document.createTextNode(String(value)));
           return el;
         }));
@@ -1714,10 +1732,10 @@ export class DungeonViewer {
     this.panel.dataset.liveCombatMode=this.liveArena.isActive?"arena":
       selected?"abstract":"none";
     document.querySelector<HTMLElement>("#dungeon-combat-heading")!.textContent=
-      "⚔ "+view.fights.length+" LIVE ENGAGEMENT(S) · ABSTRACT FLOOR";
+      view.fights.length+" active encounter"+(view.fights.length===1?"":"s");
     this.liveCombatDetails.textContent=view.fights.map(fight=>{
       const cast=new Map(fight.actors.map(actor=>[actor.id,actor]));
-      return fight.featureId+" · "+fight.frame.actors.map(actor=>{
+      return (fight.featureId==="cave-troll"?"Cave Troll":"Ghoul encounter")+" · "+fight.frame.actors.map(actor=>{
         const spec=cast.get(actor.id);
         const hero=this.store.state.adventurers.find(h=>h.id===actor.id);
         const name=hero?.name??(spec?.team==="monsters"?"Monster":"Adventurer");

@@ -9,7 +9,9 @@ test("title menu starts no campaign until New Game / Load Game and preserves cur
   const errors:string[]=[];
   page.on("pageerror",error=>{errors.push(error.message);console.error("Browser startup error:",error.message);});
   await page.goto("./?e2e-main-menu&e2e-pause-world");
-  await expect(page.locator("#new-game")).toBeEnabled();
+  // Covers both bounded open attempts. A recovery prompt is not a clean boot.
+  await expect(page.locator("#new-game")).toBeEnabled({timeout:15000});
+  await expect(page.locator("#menu-status")).toHaveText("No saved campaign. Begin a new story.");
   await expect(page.locator("#main-menu")).toBeVisible();
   await expect(page.locator("#menu-load")).toBeDisabled();
   await expect(page.locator("#renderCanvas")).toBeHidden();

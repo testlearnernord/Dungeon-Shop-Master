@@ -77,3 +77,13 @@
 .archive-bookmarks button:hover,.archive-bookmarks button:focus-visible {
   outline:2px solid #cbaa73;outline-offset:1px;
 }
+
+/* Same stone/bronze visual language as the LIVE viewer. */
+.archive-dialog{background:#171d1c;border-color:#75694c;border-radius:5px;color:#e7dfce;box-shadow:0 12px 40px #000b}
+.archive-header h2{font:700 1.5rem Georgia,serif;color:#d8bc82}
+.archive-entry{background:#202725;border-color:#71654b55;border-left-color:#ac9568;border-radius:4px;padding:.65rem .8rem}
+.archive-entry h3{font:700 1rem Georgia,serif;color:#e7dfce}
+.archive-entry .archive-recording-status{color:#b8b2a1;font-size:.75rem}
+.archive-entry-actions button{display:inline-flex;align-items:center;gap:.35em;background:#30382e;border:1px solid #75694c;color:#e7dfce;border-radius:4px;min-height:32px}
+.archive-entry-actions .ui-icon{width:16px;height:16px;color:#d8bc82}
+.archive-filters :is(select,input){background:#202725;border-color:#75694c}

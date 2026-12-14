@@ -86,8 +86,8 @@ function identity(hero:HeroCardView):HTMLElement{
   const row=make("header","hero-card-identity");
   const info=make("span","hero-card-person");
   const name=make("strong","hero-card-name",
-    hero.name+(hero.level!==null?" · Lv "+hero.level:"")+
-    " · "+hero.role.toUpperCase());
+    hero.name+(hero.level!==null?" · Lv "+hero.level:""));
+  name.append(make("span","hero-card-role-text"," · "+hero.role.toUpperCase()));
   const state=make("small","hero-card-status",hero.source==="recorded"?
     "RECORDED · "+hero.status.toUpperCase():
     hero.source==="training"?"TRAINING · "+hero.status.toUpperCase():
@@ -96,7 +96,7 @@ function identity(hero:HeroCardView):HTMLElement{
   info.append(name,state);
   const sigil=pict(hero.role==="tank"?"shield":
     hero.role==="healer"?"heart":"swords",hero.role);
-  sigil.classList.add("hero-card-role");
+  sigil.classList.add("hero-card-role");sigil.setAttribute("aria-label",hero.role);
   row.append(renderHeroPortrait(hero),info,sigil);
   return row;
 }

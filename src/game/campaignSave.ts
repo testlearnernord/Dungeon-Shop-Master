@@ -2013,6 +2013,9 @@ function validSave(text: string | null): boolean {
   }
 }
 
+/** Only a timed-out open can be retried on startup. A blocked or invalid save must stay visible. */
+export class CampaignOpenTimeout extends Error {}
+
 class IndexedDBAdapter implements CampaignStorageAdapter {
   private async open(): Promise<IDBDatabase> {
     if (!globalThis.indexedDB) throw new Error("IndexedDB is unavailable in this browser.");
@@ -2025,7 +2028,7 @@ class IndexedDBAdapter implements CampaignStorageAdapter {
         reject(error);
       };
       const timeout = setTimeout(() => {
-        rejectOpen(new Error("Opening campaign storage timed out. Continue playing in memory and try again later."));
+        rejectOpen(new CampaignOpenTimeout("Opening campaign storage timed out. Continue playing in memory and try again later."));
       }, 5000);
       request.onupgradeneeded = () => {
         if (settled) request.transaction?.abort();

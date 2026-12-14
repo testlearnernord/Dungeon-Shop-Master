@@ -4,6 +4,7 @@ import {archiveAvailableDays,archiveBookmarks,archiveRecordingDestination,
   selectExpeditionArchive,
   type ArchiveDay,type ExpeditionHighlight} from "./game/expeditionArchive.ts";
 import {MAX_SAVED_REPLAYS} from "./game/replayRetention.ts";
+import {uiIcon} from "./uiIcons.ts";
 
 /** One bounded timeline. Showing history or setting a UI bookmark cannot
  * simulate a fight, alter resources or advance the world event clock.
@@ -49,9 +50,9 @@ export function setupExpeditionArchiveHud(
       (heroFilter.value==="all"||entry.heroId===heroFilter.value)&&
       (!query||[entry.heroName,entry.clockLabel,entry.label,entry.id]
         .some(value=>value.toLocaleLowerCase().includes(query))));
-    summary.textContent=visible.length+" real highlights · "+
-      visible.filter(entry=>entry.hasReplay).length+" available recordings · "+
-      state.savedReplayIds.length+"/"+MAX_SAVED_REPLAYS+" permanently saved";
+    summary.textContent=visible.length+" events · "+
+      visible.filter(entry=>entry.hasReplay).length+" recordings · "+
+      state.savedReplayIds.length+"/"+MAX_SAVED_REPLAYS+" saved";
     // One day at a time; never materialize all recorded frames in the DOM.
     list.replaceChildren(...visible.map(makeEntry));
     if(!visible.length){
@@ -78,20 +79,20 @@ export function setupExpeditionArchiveHud(
     const note=document.createElement("p");
     note.className="archive-recording-status";
     note.textContent=entry.hasReplay
-      ?"Actual recorded footage · local replay clock is separate"
-      :"Committed timeline event · no fake video";
+      ?"Recording available"
+      :"Event only";
     section.append(heading,when,note);
     if(!entry.hasReplay)return section;
     const actions=document.createElement("div");
     actions.className="archive-entry-actions";
     const watch=document.createElement("button");
     watch.type="button";
-    watch.textContent="Watch recording";
+    watch.append(uiIcon("play"),document.createTextNode("Watch"));watch.title="Watch recording";
     watch.addEventListener("click",()=>watchFootage(entry,0));
     actions.append(watch);
     const save=document.createElement("button");
     save.type="button";
-    save.textContent=entry.saved?"Unsave recording":"Save recording";
+    save.append(uiIcon(entry.saved?"check":"book"),document.createTextNode(entry.saved?"Saved":"Save"));save.title=entry.saved?"Unsave recording":"Save recording";
     save.setAttribute("aria-pressed",String(entry.saved));
     save.addEventListener("click",()=>{
       const result=store.toggleSavedReplay(entry.id);
@@ -103,7 +104,7 @@ export function setupExpeditionArchiveHud(
     if(!entry.partyBoss){
       const jumps=document.createElement("button");
       jumps.type="button";
-      jumps.textContent="Highlights / Jump to…";
+      jumps.append(uiIcon("map"),document.createTextNode("Highlights"));jumps.title="Jump to recorded highlights";
       jumps.setAttribute("aria-expanded","false");
       const bookmarks=document.createElement("div");
       bookmarks.className="archive-bookmarks";
