@@ -154,7 +154,7 @@ function niche(w:Stonework,m:Paint,theme:DungeonRoomTheme){
   // Individually cut voussoirs follow a half arch.
   for(let i=0;i<9;i++){
     const angle=(i+.5)*Math.PI/9;
-    w.block(i===4?trim:stone,Math.cos(angle)*.9,2.32+Math.sin(angle)*.9,
+    w.block(i===4?trim:stone,Math.cos(angle)*.9,2.32+Math.sin(angle)*.9,0,
       .33,i===4?.5:.31,.37).rotation.z=angle-Math.PI/2;
   }
   w.block(field,0,1.59,-.035,1.15,1.97,.085);
