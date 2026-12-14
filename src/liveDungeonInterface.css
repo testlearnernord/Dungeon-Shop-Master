@@ -156,3 +156,10 @@ body.dungeon-active .relic-ledger-dialog{background:var(--ld-bg);border-color:va
 body.dungeon-active .relic-ledger-row{background:var(--ld-raised);border-color:var(--ld-divider);color:var(--ld-text)}
 body.dungeon-active .relic-ledger-row strong,body.dungeon-active .relic-ledger-dialog h2{color:var(--ld-gold)}
 body.dungeon-active .relic-ledger-row small{color:var(--ld-muted)}
+
+#dungeon-hud.live-dungeon-unified .live-roster-heading{flex-wrap:wrap}
+#dungeon-hud.live-dungeon-unified .live-roster-heading h3{white-space:nowrap}
+#dungeon-hud.live-dungeon-unified .galvik-encounters{overflow:visible;max-height:none}
+#dungeon-hud.live-dungeon-unified #dungeon-map-counts span:focus-visible{outline:2px solid var(--ld-gold);border-radius:4px}
+body.dungeon-active .world-feed-disclosure[open] p{white-space:normal;line-height:1.45}
+body.dungeon-active #world-event-feed .world-feed-detail{font-size:.84em}

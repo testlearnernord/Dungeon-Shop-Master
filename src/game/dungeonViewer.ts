@@ -401,7 +401,7 @@ export class DungeonViewer {
     window.addEventListener("keydown", event => {
       // Cinematic input belongs to ObservationTransitionDirector. This
       // listener was installed first, so it must not act on G / Escape.
-      if(document.body.classList.contains("observation-transitioning"))return;
+      if(document.body.classList.contains("observation-transitioning")||document.querySelector("dialog[open]"))return;
       // Give the shared hero inspector first refusal on Escape; do not
       // accidentally close the entire spectator arena behind its card.
       if(!document.querySelector<HTMLElement>("#world-hero-card")?.hidden)
@@ -415,6 +415,11 @@ export class DungeonViewer {
           this.open();
         }
         return;
+      }
+      // Dismiss optional UI before leaving the view or resuming world time.
+      if(event.code==="Escape"&&document.body.classList.contains("live-audio-open")){
+        event.preventDefault();event.stopImmediatePropagation();
+        this.panel.querySelector<HTMLButtonElement>(".live-audio-button")?.click();return;
       }
       if(event.code==="Escape"&&this.panel.classList.contains("galvik-intervention")){
         event.preventDefault();event.stopImmediatePropagation();
@@ -472,7 +477,11 @@ export class DungeonViewer {
       }
       else if (event.code === "KeyR" && !event.repeat) this.resetCamera();
       else if (event.code === "Space" && !event.repeat) this.togglePlayback();
-      else if (event.code === "KeyM" && !event.repeat) this.musicToggle.focus();
+      else if (event.code === "KeyM" && !event.repeat){
+        const button=this.panel.querySelector<HTMLButtonElement>(".live-audio-button");
+        if(button&&!button.hidden){if(!document.body.classList.contains("live-audio-open"))button.click();this.musicToggle.focus();}
+        else this.musicToggle.focus();
+      }
       else {
         this.keys.add(event.code);
         if(["KeyW","KeyA","KeyS","KeyD","KeyQ","KeyE"].includes(event.code))
@@ -481,9 +490,9 @@ export class DungeonViewer {
     }, true);
     window.addEventListener("keyup", event => {
       if (!this.active) return;
+      this.keys.delete(event.code);
       if(isInteractiveTarget(event.target))return;
       event.preventDefault(); event.stopImmediatePropagation();
-      this.keys.delete(event.code);
     }, true);
     window.addEventListener("blur", () => this.keys.clear());
     // Both mouse buttons can orbit and tilt the floor map by dragging.

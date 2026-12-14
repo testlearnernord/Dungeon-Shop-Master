@@ -25,7 +25,9 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await expect(page.locator("#music-panel")).toBeHidden();
   await hud.getByRole("button",{name:"Audio settings"}).click();
   await expect(page.locator("#music-panel")).toBeVisible();
-  await hud.getByRole("button",{name:"Audio settings"}).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#music-panel")).toBeHidden();
+  await expect(hud).toBeVisible();
   const map=await hud.locator("#dungeon-minimap").elementHandle();
   const roster=await hud.locator("#dungeon-hero-strip").elementHandle();
   const footprint=()=>hud.locator("#dungeon-camera-footprint polygon").getAttribute("points");
