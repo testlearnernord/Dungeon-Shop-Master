@@ -339,6 +339,11 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     await expect(page.locator("#day")).toHaveText("Day 1",{timeout:35000});
     await expect(page.locator(".inventory-row")).toHaveCount(6);
     await expect(page.locator("#music-panel")).toBeHidden();
+    const dressing=()=>page.evaluate(async()=>
+      (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectShopDressing());
+    await expect.poll(dressing,{timeout:30000}).toMatchObject({
+      clock:true,relief:3,inert:true,till:true,desk:true,shelf:false,
+    });
     await capture("floor");
     await page.locator("#shop-audio").click();
     await expect(page.locator("#music-panel")).toBeVisible();
@@ -363,6 +368,8 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     await expect(page.locator(".hero-buyback-budget")).toBeVisible();
     await page.keyboard.press("Escape");
     await capture("stocked");
+    await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectShopAngle("till"));
+    await capture("till");
     await page.locator("#open-employees").click();
     await expect(page.locator("#employee-list")).toBeVisible();
     await capture("staff");
@@ -390,6 +397,29 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     expect(await stampAtMarker(page)).toBe(true);
     expect(await stampAtMarker(page)).toBe(true);
     await expect(page.locator(".cashier-settlement")).toBeVisible();
+
+    // Load the existing saved two-product fixture. A fresh game must stay bare.
+    await page.evaluate(async()=>{
+      const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+      const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
+      const {withStockedSmallShelf}=await import("/Dungeon-Shop-Master/tests/browserShelfFixture.ts");
+      await new CampaignStorage().saveGame(withStockedSmallShelf(createGameState(97319)));
+    });
+    await page.reload();
+    await expect(page.locator("#save-status")).toContainText("Continued saved Day 1",{timeout:35000});
+    const stock=await page.evaluate(async()=>{
+      const scene=await import("/Dungeon-Shop-Master/tests/scene.ts");
+      await scene.waitForShelfSlotMesh();
+      await scene.waitForShopStockAssets();
+      scene.inspectShopAngle("shelves");
+      return scene.inspectRenderedShopStock();
+    });
+    expect(stock.map(item=>item.units)).toEqual([0,3,2,0]);
+    expect(stock.every(item=>item.padPickable&&item.padCollision&&!item.modelsPickable)).toBe(true);
+    expect(await dressing()).toMatchObject({shelf:true,inert:true,numbers:[true,false,false,true]});
+    await capture("shelves");
+    await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectShopAngle("entrance"));
+    await capture("entrance");
     expect(errors).toEqual([]);
   });
 
@@ -406,6 +436,7 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     await expect(page.locator("#save-status")).toContainText("Continued saved Day 1",{timeout:35000});
     await page.evaluate(async()=>(
       await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtCellarForge());
+    await capture("hearth");
     await page.keyboard.press("e");
     const forge=page.locator("#cellar-forge-dialog");
     await expect(forge).toBeVisible({timeout:10000});
@@ -418,6 +449,7 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     await page.locator("#renderCanvas").focus();
     await page.evaluate(async()=>(
       await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtFishingPond());
+    await capture("basin");
     await page.keyboard.press("e");
     await expect(page.locator("#fishing-hud")).toBeVisible();
     await page.locator("#fishing-cast").click();

@@ -1,7 +1,7 @@
-/** Seamless colour and relief maps in texture space. Only the two CPU tiles
- * survive an arena change. Nothing here consumes a campaign seed or a clock. */
+/** Seamless colour and relief maps in texture space. CPU tiles are reused
+ * across rooms and arenas. Nothing here consumes a campaign seed or a clock. */
 export const stoneSize=512;
-type Cut="ashlar"|"basalt";
+type Cut="ashlar"|"basalt"|"flags"|"oak";
 type Maps={colour:Uint8ClampedArray;normal:Uint8ClampedArray;heat?:Uint8ClampedArray};
 const tiles=new Map<Cut,Maps>();
 const side=stoneSize,mask=side-1;
@@ -34,6 +34,23 @@ export function arenaStone(cut:Cut):Maps{
     const broad=field(x,y,64),vein=field(x,y,16),chip=field(x,y,4);
     const dust=sample(x,y)-.5;
     const wear=vein*2+chip*2.7+dust*.85;
+    if(cut==="oak"){
+      // Long fibres bend around a knot. Warp, pores and board joints wrap at the edges.
+      const level=y+3.8*broad+vein;
+      const plank=Math.floor(level/128);
+      const gap=Math.abs(level-Math.round(level/128)*128);
+      const split=1-smooth(clamp((gap-.6)/3.2));
+      const dx=x-261,dy=y-187;
+      const knot=Math.exp(-dx*dx/5200-dy*dy/500);
+      const rings=(y+dy*knot*2+10*broad+2*vein+chip)*Math.PI/8;
+      const grain=Math.sin(rings)*.64+Math.sin(3*rings)*.21+Math.sin(7*rings)*.15;
+      const rays=field(x,y,2); // short, fine pores
+      const shade=(93+28*(sample(8,plank&3)-.5)+broad*44+vein*19+grain*15+
+        chip*12+rays*12+dust*14-knot*34)*(1-split*.71);
+      colour[j]=shade*1.14;colour[j+1]=shade*.69;colour[j+2]=shade*.43;colour[j+3]=255;
+      heights[i]=grain*.32+chip*.42+vein*.9+dust*.22-split*2.7;
+      continue;
+    }
     const u=x+wear+(cut==="basalt"?broad*15:0);
     const v=y+field(y,x,8)*2.8+dust+(cut==="basalt"?field(y,x,32)*13:0);
     let joint:number,stone:number;
@@ -44,6 +61,17 @@ export function arenaStone(cut:Cut):Maps{
       const dv=Math.abs(v-Math.round(v/64)*64);
       joint=Math.min(du,dv,(du+dv)*.72-1.6);
       stone=sample(Math.floor(column)&3,row&7);
+    }else if(cut==="flags"){
+      // Stagger half-metre flagstones, occasionally using two narrow infills.
+      const row=Math.floor(v/128);
+      const offset=(row&1)*64,cell=Math.floor((u+offset)/128);
+      const split=sample(cell&3,row&3)<.24;
+      const span=split?64:128;
+      const col=(u+offset)/span;
+      const du=span*Math.abs(col-Math.round(col));
+      const dv=Math.abs(v-Math.round(v/128)*128);
+      joint=Math.min(du,dv,(du+dv)*.62-2);
+      stone=sample(Math.floor(col)&(split?7:3),(row&3)+17);
     }else{
       // Two nearest fractured columns. Wrap their identity, not their distance.
       const col=Math.floor(u/64),row=Math.floor(v/64);

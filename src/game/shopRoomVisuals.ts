@@ -63,7 +63,7 @@ export function createShopRoomVisuals(scene:Scene,scope:"shop"|"cellar"="shop") 
           const ceiling=MeshBuilder.CreateBox(`${prefix}excavated-ceiling-${entry}`,
             {width:1,height:.35,depth:1},scene);
           ceiling.position.set(x,floorY+4.1,z+originZ);
-          ceiling.material=surfaces.stone;
+          ceiling.material=cellar?surfaces.stone:surfaces.wood;
           applyCaveWorldUV(ceiling);
           ceiling.checkCollisions=true;
           ceiling.isPickable=false;

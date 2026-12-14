@@ -1,7 +1,8 @@
 import {PointLight} from "@babylonjs/core/Lights/pointLight";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
-import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
+import {fireMaterial,Stonework,aura} from "./arenaDressing.ts";
+import {shopFinish} from "./shopJoinery.ts";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import type {Scene} from "@babylonjs/core/scene";
 import type {GameStore} from "./gameStore.ts";
@@ -17,23 +18,10 @@ interface TorchOptions{
 }
 const moving=new WeakMap<Scene,Array<{id:WallTorchId;mount:(pose:WallTorchPlacement)=>void}>>();
 const lightNames=["torch-0","torch-1","torch-2","bedroom-door-torch-light","cellar-torch-0","cellar-torch-1","cellar-torch-2"];
-const materials=new WeakMap<Scene,{iron:StandardMaterial;wood:StandardMaterial;fire:StandardMaterial}>();
-function torchMaterials(scene:Scene){
-  const existing=materials.get(scene);if(existing)return existing;
-  const iron=new StandardMaterial("wall-torch-iron",scene);
-  iron.diffuseColor=new Color3(.19,.14,.10);
-  const wood=new StandardMaterial("wall-torch-wood",scene);
-  wood.diffuseColor=new Color3(.35,.20,.09);
-  const fire=new StandardMaterial("wall-torch-fire",scene);
-  fire.diffuseColor=new Color3(1,.55,.12);
-  fire.emissiveColor=new Color3(1,.48,.12);
-  const result={iron,wood,fire};materials.set(scene,result);return result;
-}
-
 /** One mounted fixture for the shop, bedroom, stairs and cellar. Keep
  * lights and their flame meshes in lockstep; no extra lights or timers. */
 export function createWallTorch(scene:Scene,o:TorchOptions):PointLight{
-  const {iron,wood,fire}=torchMaterials(scene);
+  const {iron,wood,bronze,gold}=shopFinish(scene);
   const id=WALL_TORCH_IDS[lightNames.indexOf(o.light)]!;
   const plate=MeshBuilder.CreateBox(o.light+"-wall-plate",
     {width:.26,height:.32,depth:.08},scene);
@@ -43,10 +31,27 @@ export function createWallTorch(scene:Scene,o:TorchOptions):PointLight{
     {diameter:.14,height:.52,tessellation:8},scene);
   const collar=MeshBuilder.CreateCylinder(o.light+"-collar",
     {diameter:.23,height:.13,tessellation:8},scene);
-  const flame=MeshBuilder.CreateSphere(o.flame,{diameter:.18,segments:8},scene);
-  flame.scaling.y=1.65;
+  const flame=MeshBuilder.CreatePlane(o.flame,{width:.27,height:.39},scene);
+  flame.billboardMode=Mesh.BILLBOARDMODE_Y;
+  const pool=aura(scene,0,0,0,"#ff8627",1.17,.54);
+  const work=new Stonework(scene,o.light+"-scrollwork");
+  work.block(bronze,0,0,.045,.214,.274,.021);
+  work.block(iron,0,0,.06,.179,.24,.02);
+  for(const sign of [-1,1]){
+    work.block(gold,0,sign*.169,.02,.094,.094,.04).rotation.z=Math.PI/4;
+    work.drum(gold,.087*sign,.105,.061,.023,.013,.018,8).rotation.x=Math.PI/2;
+  }
+  work.block(bronze,0,-.116,.239,.052,.059,.434).rotation.x=-.57;
+  work.drum(bronze,0,.224,.425,.182,.098,.326,10);
+  work.drum(iron,0,.276,.425,.342,.032);
+  work.drum(gold,0,.296,.425,.354,.012);
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    work.drum(bronze,.151*Math.sin(a),.324,.425+.151*Math.cos(a),.036,.084,.013,5);
+  }
+  work.finish(plate);
   plate.material=bracket.material=collar.material=iron;
-  shaft.material=wood;flame.material=fire;
+  shaft.material=wood;flame.material=fireMaterial(scene);
   for(const mesh of [plate,bracket,shaft,collar,flame]){
     mesh.isPickable=mesh===plate||mesh===bracket||mesh===shaft;mesh.checkCollisions=false;
     if(mesh.isPickable)mesh.metadata={wallTorchId:id};
@@ -54,6 +59,14 @@ export function createWallTorch(scene:Scene,o:TorchOptions):PointLight{
   const lamp=new PointLight(o.light,Vector3.Zero(),scene);
   lamp.diffuse=new Color3(1,.53,.22);
   lamp.intensity=o.intensity;lamp.range=o.range;
+  const phase=lightNames.indexOf(o.light)*1.71;
+  scene.onBeforeRenderObservable.add(()=>{
+    const t=performance.now()*.001;
+    const wave=Math.sin(t*7+phase)+.55*Math.sin(t*17+2*phase);
+    flame.scaling.set(1-.055*wave,1+.095*wave,1);
+    pool.visibility=.51+.056*wave;
+    lamp.intensity=o.intensity*(1+.035*wave);
+  });
   const mount=(pose:WallTorchPlacement)=>{
     const at=(d:number,y:number)=>{
       const offset=turnShopOffset(0,d,pose.rotation);
@@ -66,6 +79,7 @@ export function createWallTorch(scene:Scene,o:TorchOptions):PointLight{
     collar.position.copyFrom(at(.45,-.12));
     flame.position.copyFrom(at(.45,0));
     lamp.position.copyFrom(flame.position);
+    pool.position.copyFrom(at(.45,.084));
   };
   mount({id,x:o.wallX,z:o.wallZ,rotation:o.inwardX===1?1:o.inwardX===-1?3:o.inwardZ===-1?2:0});
   const list=moving.get(scene)??[];

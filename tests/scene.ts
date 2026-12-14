@@ -1874,3 +1874,39 @@ export function inspectFloatingRewards(scene=currentTestScene()){
       corners,pickable:mesh.isPickable,collisions:mesh.checkCollisions}];
   });
 }
+
+/** Review the furnished shop through its actual FPS camera. */
+export function inspectShopDressing(){
+  const scene=currentTestScene()!;
+  const byName=(id:string)=>scene.getMeshByName(id);
+  const parts=scene.meshes.filter(m=>/^merchant-(hall|till|desk|rack)-/.test(m.name));
+  const owned=(prefix:string,parent:string)=>parts.some(m=>m.name.startsWith(prefix)&&m.parent?.name===parent);
+  return {
+    clock:!!byName("world-clock-model-0"),
+    relief:scene.textures.filter(t=>/^dungeon-(stone|floor|wood)-relief$/.test(t.name)).length,
+    inert:parts.every(m=>!m.isPickable&&!m.checkCollisions),
+    till:owned("merchant-till-","cash-register")&&byName("cash-register")?.isPickable,
+    desk:owned("merchant-desk-","checkout-counter"),
+    shelf:owned("merchant-rack-","shelf-1-root"),
+    numbers:[1,2,3,4].map(n=>byName("shelf-1-slot-"+n+"-number")?.isEnabled()),
+  };
+}
+
+export function inspectShopAngle(angle:"till"|"shelves"|"entrance"){
+  const scene=currentTestScene()!;
+  const camera=scene.activeCamera as UniversalCamera;
+  const register=scene.getMeshByName("cash-register")!;
+  register.computeWorldMatrix(true);
+  if(angle==="shelves"){
+    camera.position.set(-3.65,1.52,-.72);
+    camera.setTarget(new Vector3(-6.64,1.22,0));
+  }else if(angle==="entrance"){
+    camera.position.set(1.7,1.7,-4.76);
+    camera.setTarget(new Vector3(-2,1.78,4.4));
+  }else{
+    camera.position.copyFrom(Vector3.TransformCoordinates(new Vector3(.43,.34,.86),register.getWorldMatrix()));
+    camera.setTarget(register.getAbsolutePosition().add(new Vector3(0,-.076,0)));
+  }
+  camera.cameraDirection.setAll(0);
+  camera.cameraRotation.setAll(0);
+}
