@@ -372,7 +372,7 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   await expect(inspected).toContainText("Next two steps");
   await expect(inspected).toContainText("visible monsters");
   await expect(inspected).toContainText("heroes seen");
-  await expect(page.locator("#dungeon-minimap-heading")).toContainText("Personal Fog of War");
+  await expect(page.locator("#dungeon-minimap-heading")).toContainText("· Vision");
   const inspectFog=()=>page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectLiveFloorFog());
   const subjective=await inspectFog();
@@ -400,7 +400,7 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   await page.mouse.click(closeBounds!.x+closeBounds!.width/2,
     closeBounds!.y+closeBounds!.height/2);
   await expect(page.locator("#dungeon-hero-detail")).toBeHidden();
-  await expect(page.locator("#dungeon-minimap-heading")).toContainText("Full Floor");
+  await expect(page.locator("#dungeon-minimap-heading")).toHaveText("Floor 01");
   const neutral=await inspectFog();
   expect(neutral.hiddenTiles).toBe(0);
   expect(neutral.dimTiles).toBe(0);
