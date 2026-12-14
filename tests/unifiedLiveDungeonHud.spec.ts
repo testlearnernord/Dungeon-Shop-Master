@@ -202,6 +202,18 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     await expect(hud.locator(".dungeon-minimap-panel")).toBeHidden();
     await expect(hud.locator(".hero-card-combat-phase").first()).toBeVisible();
     await expect(hud.locator(".arena-actor-plate").first()).toBeAttached();
+    // GLBs can resolve after a paused frame. Check real rendering, including
+    // the two plates that projected on top of one another in this encounter.
+    const waitForCast=async()=>{
+      await expect.poll(()=>page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts"))
+        .inspectDungeonPlayback().ghoulActors.some(g=>g.visible)),{timeout:35000}).toBe(true);
+      const plates=hud.locator(".arena-actor-plate:visible");
+      await expect(plates.first()).toBeVisible();
+      const bounds=await plates.evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().toJSON()));
+      expect(bounds.length).toBeGreaterThan(1);
+      expect(bounds.some((a,i)=>bounds.slice(i+1).some(b=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top))).toBe(false);
+    };
+    await waitForCast();
     await capture("live");
     await hud.locator(".hero-card-inspect").first().click();
     await expect(page.locator("#world-hero-card")).toBeVisible();
@@ -239,6 +251,14 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
       el.value="375";el.dispatchEvent(new Event("input",{bubbles:true}));
     });
     await expect(hud.locator("#dungeon-timeline")).toHaveValue("375");
+    await expect(hud.locator("#dungeon-hero-detail")).toBeHidden();
+    await hud.locator("#dungeon-replay-profile").click();
+    await expect(hud.locator("#dungeon-hero-detail")).toBeVisible();
+    await hud.locator("#dungeon-clear-hero").click();
+    await expect(hud.locator("#dungeon-hero-detail")).toBeHidden();
+    const party=await hud.locator("#dungeon-temporary-party").boundingBox();
+    const summary=await hud.locator("#dungeon-live-combat-summary").boundingBox();
+    if(party&&summary)expect(party.y+party.height).toBeLessThanOrEqual(summary.y);
     await capture("replay");
     const mark=await page.evaluate(async()=>{
       const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
@@ -259,6 +279,7 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
       await expect(hud.locator(".battle-title")).toHaveAttribute("data-source","recorded");
       await page.keyboard.press("Space");
       await expect(hud.locator("#dungeon-playback-controls")).toBeVisible();
+      await waitForCast();
       await capture("recorded");
       await hud.locator("#dungeon-return-from-combat").click();
     }

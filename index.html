@@ -302,6 +302,8 @@
                   <option value="preview">Layout preview (full development map)</option>
                 </select>
               </label>
+              <button type="button" id="dungeon-replay-profile" aria-expanded="false"
+                aria-controls="dungeon-hero-detail" hidden>Profile</button>
               <button type="button" id="dungeon-back-live">Return to LIVE Floors</button>
             </div>
             <div id="dungeon-hero-strip" aria-label="Adventurers physically present on this LIVE floor" role="group" hidden></div>
@@ -314,12 +316,16 @@
             <button id="close-dungeon" type="button">Return to shop (G / Esc)</button>
           </div>
         </header>
-        <div class="dungeon-left-rail" id="dungeon-left-rail" aria-label="LIVE floor status and party summaries">
+        <div class="dungeon-left-rail" id="dungeon-left-rail" aria-label="Floor status and party summaries">
         <aside id="dungeon-temporary-party" class="dungeon-temporary-party"
           hidden aria-label="Recorded Temporary Party members">
           <strong id="dungeon-temporary-party-heading">Temporary Party</strong>
           <ul id="dungeon-temporary-party-members"></ul>
-          <small>Recorded expedition companions · not today's roster</small>
+        </aside>
+        <aside id="dungeon-live-combat-summary" class="dungeon-live-combat-summary"
+          hidden aria-labelledby="dungeon-combat-heading">
+          <strong id="dungeon-combat-heading">Encounter</strong>
+          <p id="dungeon-live-combat-actors"></p>
         </aside>
         </div>
         <div id="dungeon-hover-tooltip" class="dungeon-hover-tooltip" role="tooltip" hidden></div>
@@ -337,12 +343,6 @@
             </button>
           </div>
         </div>
-        <aside id="dungeon-live-combat-summary" class="dungeon-live-combat-summary"
-          hidden aria-label="Read-only live battle status">
-          <strong id="dungeon-combat-heading">⚔ ENGAGEMENT · ABSTRACT MAP</strong>
-          <p id="dungeon-live-combat-actors"></p>
-          <small>LIVE combat · shared world time</small>
-        </aside>
         <aside id="dungeon-hero-detail" class="dungeon-hero-detail" hidden
           aria-label="Selected LIVE dungeon hero">
           <div class="dungeon-hero-detail-header">

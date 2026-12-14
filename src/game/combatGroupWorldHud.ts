@@ -1,7 +1,7 @@
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import type {Engine} from "@babylonjs/core/Engines/engine";
 import type {Scene} from "@babylonjs/core/scene";
-import {CombatDamageNumbers,combatHudProjector,paintCombatHealthPlate}
+import {CombatDamageNumbers,combatHudProjector,paintCombatHealthPlate,type CombatHudPoint}
   from "./combatHudProjection.ts";
 import type {CombatantSpec,GroupCombatCue,GroupReplayFrame} from "./groupCombat.ts";
 import {combatHealUsesHerb} from "./rewardTokens.ts";
@@ -10,8 +10,7 @@ import {itemIcon} from "../uiIcons.ts";
 type HealthPlate={root:HTMLElement;fill:HTMLElement;label:HTMLElement};
 
 /**
- * Exactly the same world-anchored Level-6 health-bar and damage presentation,
- * extended to a list of actors. Multi-hero groups only change cardinality.
+ * Shared world labels for live, recorded and training arenas.
  * Neither HP differences nor floating numbers are written to GameState.
  */
 export class CombatGroupWorldHud{
@@ -123,6 +122,11 @@ export class CombatGroupWorldHud{
     if(!frame)return;
     const project=combatHudProjector(scene,this.engine,this.canvas);
     const actors=new Map(frame.actors.map(actor=>[actor.id,actor]));
+    // Plate boxes use the same clamp values as the stylesheet. Reserve lanes
+    // in cast order, without measuring text or forcing reflow each frame.
+    const placed:Array<CombatHudPoint & {width:number}>=[];
+    const vw=window.innerWidth;
+    const stride=36;
     for(const spec of this.specs){
       const slot=this.plates.get(spec.id)!;
       const actor=actors.get(spec.id);
@@ -130,10 +134,25 @@ export class CombatGroupWorldHud{
       const isBoss=spec.specialAbility==="grapple-throw";
       const name=isBoss?"Cave Troll":spec.team==="monsters"?"Ghoul":
         this.displayName?.(spec.id)??spec.role;
-      paintCombatHealthPlate(slot.root,slot.fill,slot.label,
-        project(new Vector3(actor.x,isBoss?7.4:
-          spec.team==="monsters"?2.85:3.25,actor.z)),
-        actor.hp,spec.maxHp,name);
+      const anchor=project(new Vector3(actor.x,isBoss?7.4:2.55,actor.z));
+      let point:CombatHudPoint|null=null;
+      if(anchor){
+        const width=isBoss?Math.max(164,Math.min(236,vw*.13)):Math.max(142,Math.min(204,vw*.11));
+        const x=Math.min(vw-width/2,Math.max(width/2,anchor.x));
+        const minY=80,maxY=window.innerHeight-84;
+        const y=Math.max(minY,Math.min(maxY,anchor.y));
+        const nearby=placed.filter(p=>Math.abs(p.x-x)<(p.width+width)/2+4);
+        for(let lane=0;lane<=Math.ceil((maxY-minY)/stride);lane++){
+          // Prefer the space above the head. Allow a lower lane at the header.
+          const candidate=y-lane*stride>=minY?y-lane*stride:
+            y+(lane-Math.floor((y-minY)/stride))*stride;
+          if(candidate>maxY||nearby.some(p=>Math.abs(p.y-candidate)<stride-1))continue;
+          point={x,y:candidate};
+          placed.push({...point,width});
+          break;
+        }
+      }
+      paintCombatHealthPlate(slot.root,slot.fill,slot.label,point,actor.hp,spec.maxHp,name);
     }
     this.numbers.render(project,frameDt);
   }

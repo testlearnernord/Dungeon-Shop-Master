@@ -19,7 +19,7 @@ body.arena-active #world-event-feed{display:none}
 #dungeon-hud[data-live-combat-mode="arena"]:has(#dungeon-playback-controls[hidden]) .dungeon-bottom,
 #dungeon-hud[data-fight-intro="true"] .dungeon-bottom,
 #arena-hud[data-model-viewer="true"] :is(.battle-deck,#lab-setup),
-:is(#arena-hud,#dungeon-hud) :is(.battle-title,.battle-transport,.battle-top button,.dungeon-actions button,.dungeon-fight-cinematic,.group-combat-cinematic)[hidden]{display:none!important}
+:is(#arena-hud,#dungeon-hud) :is(.battle-title,.battle-transport,.battle-top button,#dungeon-archive-controls button,.dungeon-actions button,.dungeon-fight-cinematic,.group-combat-cinematic)[hidden]{display:none!important}
 
 #arena-hud .battle-top,#dungeon-hud:not(.live-dungeon-unified) .dungeon-toolbar{
  position:absolute;inset:.8em var(--battle-gap) auto;z-index:45;
@@ -84,7 +84,7 @@ body.arena-active #world-event-feed{display:none}
 /* The hero card owns the face, role and projected stats. Only one HP
    bar exists, above the actor. Extra kit appears on hover or focus. */
 .hero-combat-roster{
- position:absolute;z-index:24;top:5.2em;left:0;width:clamp(224px,17vw,310px);
+ position:absolute;z-index:24;top:5.2em;left:0;width:clamp(282px,19.5vw,348px);
  max-height:calc(100dvh - 13rem);overflow:auto;overscroll-behavior:contain;
  scrollbar-width:thin;scrollbar-color:var(--ld-line) transparent;pointer-events:auto;
  padding:.35em 1.5em 1em var(--battle-gap);
@@ -110,7 +110,7 @@ body.arena-active #world-event-feed{display:none}
  border-radius:50%;border:1px solid var(--ld-gold);box-shadow:0 0 0 2px #160e0a99,0 3px 7px #0007
 }
 .hero-combat-roster .hero-card-name{
- grid-area:1/2/2/4;font:600 1.09em/1.15 var(--ld-face);letter-spacing:0;
+ grid-area:1/2/2/4;text-wrap:balance;font:600 1.09em/1.15 var(--ld-face);letter-spacing:0;
  color:var(--ld-text);align-self:end
 }
 .hero-combat-roster .hero-card-status{
@@ -138,10 +138,13 @@ body.arena-active #world-event-feed{display:none}
 .hero-combat-roster .hero-card-inspect:hover{color:white;background:var(--shop-halo)}
 .arena-actor-plate{
  position:absolute;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;
+ width:clamp(142px,11vw,204px);
  --vital:#8bd398;font:600 clamp(12px,.95vw,16px)/1.2 var(--ld-face);
  color:var(--ld-text);text-shadow:0 1px 2px black,0 0 3px black,0 2px 6px #000;
  filter:drop-shadow(0 1px 2px #000)
 }
+.arena-actor-label{display:block;overflow:hidden;text-overflow:ellipsis}
+.arena-actor-plate[data-boss]{width:clamp(164px,13vw,236px)}
 .arena-actor-plate[data-actor=boss]{--vital:#e78368}
 .arena-health-track{
  display:block;width:clamp(78px,7vw,138px);height:4px;margin:.23em auto 0;
@@ -211,10 +214,58 @@ body.arena-active #world-event-feed{display:none}
  max-width:min(280px,35vw);font:var(--shop-face);border:0;border-bottom:var(--shop-seam);
  border-radius:0;color:var(--ld-text);background:var(--ld-wash)
 }
-#dungeon-hud:not(.live-dungeon-unified) :is(.dungeon-minimap-panel,.dungeon-temporary-party,.dungeon-hero-detail,.dungeon-live-combat-summary){
- background:linear-gradient(90deg,#120f0ee6,#161210be);border:0;border-top:var(--shop-seam);
- border-radius:0;box-shadow:none;font:var(--shop-face);text-shadow:var(--ld-shade)
+/* The same measured rail holds companions and encounter status in document flow.
+   A recording opens with no modal covering its map. */
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-left-rail{
+ pointer-events:auto;left:0;padding-left:var(--battle-gap);gap:.45em
 }
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-left-rail:has(> :not([hidden])){
+ background:linear-gradient(90deg,#0b0808ab,transparent)
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-left-rail > :is(.dungeon-temporary-party,.dungeon-live-combat-summary),
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-minimap-panel{
+ border:0;border-radius:0;box-shadow:none;background:none;backdrop-filter:none;
+ font:var(--shop-face);color:var(--ld-text);text-shadow:var(--ld-shade);padding:.5em 0
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-left-rail > .dungeon-live-combat-summary{
+ position:static;inset:auto;width:auto;flex:none
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-left-rail strong{
+ display:block;color:var(--ld-gold);font:600 1.15em var(--ld-face)
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-left-rail strong::after{
+ content:"";display:block;height:1px;background:var(--shop-rule);margin-top:.45em
+}
+#dungeon-hud:not(.live-dungeon-unified) #dungeon-live-combat-actors{
+ white-space:pre-wrap;line-height:1.75;color:var(--ld-text)
+}
+#dungeon-hud #dungeon-temporary-party-members{font:inherit;margin:0;padding:0;gap:0}
+#dungeon-hud #dungeon-temporary-party-members li{
+ padding:.2em 0;border:none;background:none;color:var(--ld-text)
+}
+#dungeon-hud #dungeon-temporary-party-members button{
+ background:none;border:0;color:inherit;padding:.25em;display:flex;align-items:center;
+ gap:.75em;width:100%;font:inherit;text-shadow:inherit;pointer-events:auto;cursor:pointer
+}
+#dungeon-hud #dungeon-temporary-party-members li[aria-current] button,
+#dungeon-hud #dungeon-temporary-party-members button:hover{
+ color:var(--ld-gold);background:linear-gradient(90deg,#ebba6f27,transparent)
+}
+#dungeon-temporary-party-members .hero-card-portrait.roster-portrait{
+ width:2.7em;height:2.7em;flex:none;border:1px solid var(--ld-gold);border-radius:50%
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-minimap-panel{
+ background:radial-gradient(closest-side,#0b0808bd,transparent);text-align:center
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-hero-detail{
+ background:var(--shop-paper);border:0;border-block:var(--shop-seam);border-radius:0;
+ box-shadow:var(--ld-shadow);font:var(--shop-face);text-shadow:var(--ld-shade)
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-hero-detail-header{background:none}
+#dungeon-hud:not(.live-dungeon-unified) #dungeon-hero-detail .hero-card{
+ background:none!important;box-shadow:none;border:0;font:inherit;padding:.55em
+}
+#dungeon-hud:not(.live-dungeon-unified) .dungeon-profile-source{display:none}
 
 /* One intro copy per scene. World vitals remain hidden until the camera lands. */
 .group-combat-cinematic,.dungeon-fight-cinematic{
@@ -275,7 +326,7 @@ body.arena-active #world-event-feed{display:none}
 }
 :is(#arena-hud,#dungeon-hud,#archive-dialog) :is(button,input,select):focus-visible{outline:2px solid var(--ld-gold);outline-offset:2px}
 @media(max-width:980px){
- #dungeon-hud:not(.live-dungeon-unified) .dungeon-actions .battle-label,
+ #dungeon-hud:not(.live-dungeon-unified) :is(#dungeon-archive-controls,.dungeon-actions) .battle-label,
  #arena-hud .battle-actions .battle-label{display:none}
  #dungeon-hud:not(.live-dungeon-unified) #dungeon-archive-controls{order:2}
  #arena-hud .battle-actions,#dungeon-hud:not(.live-dungeon-unified) .dungeon-actions{gap:0}

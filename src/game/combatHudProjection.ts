@@ -5,7 +5,7 @@ import type {Scene} from "@babylonjs/core/scene";
 export type CombatHudPoint={readonly x:number;readonly y:number};
 export type CombatHudProjector=(position:Vector3)=>CombatHudPoint|null;
 
-/** Level-6 spectator HP/damage projection, now used by every arena variant.
+/** Spectator HP/damage projection for every arena variant.
  * Only Babylon's committed/rendered camera matrices are inspected. */
 export function combatHudProjector(
   scene:Scene,engine:Engine,canvas:HTMLCanvasElement,
@@ -36,7 +36,8 @@ export function paintCombatHealthPlate(
   const maximum=Math.max(1,maxHp);
   const health=Math.max(0,Math.min(maximum,hp));
   fill.style.width=(100*health/maximum).toFixed(1)+"%";
-  label.textContent=name+"  "+Math.round(health)+"/"+Math.round(maximum);
+  const text=name+"  "+Math.round(health)+"/"+Math.round(maximum);
+  if(label.textContent!==text)label.textContent=text;
   plate.dataset.hp=String(Math.round(health));
   plate.dataset.maxHp=String(Math.round(maximum));
   if(point){

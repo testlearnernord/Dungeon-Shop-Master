@@ -19,7 +19,6 @@ body.dungeon-active.galvik-power-active{
  --g-cream:var(--ld-gold);--g-text:var(--ld-text);--g-card:var(--ld-raised);
  --g-accent:var(--ld-focus);--g-selected:var(--ld-active);--g-glow:transparent
 }
-body.dungeon-active #dungeon-hud:not(.live-dungeon-unified) :is(.dungeon-toolbar,.dungeon-bottom,.dungeon-minimap-panel,.dungeon-hero-detail,.dungeon-temporary-party,.dungeon-live-combat-summary),
 #dungeon-hud.live-dungeon-unified .live-dungeon-help{background:var(--ld-bg);border:1px solid var(--ld-line);border-radius:var(--ld-radius);box-shadow:var(--ld-shadow);color:var(--ld-text);backdrop-filter:none}
 /* Keep the middle of the scene clear. Only the two groups of controls
    receive a shadow. The gap between them passes input through to the map. */

@@ -207,6 +207,7 @@ export class DungeonViewer {
   private readonly archiveButton=document.querySelector<HTMLButtonElement>("#dungeon-open-archive")!;
   private readonly heroDetailPanel=document.querySelector<HTMLElement>("#dungeon-hero-detail")!;
   private recordedCardSignature="";
+  private readonly profileToggle=document.querySelector<HTMLButtonElement>("#dungeon-replay-profile")!;
   private liveCardSignature="";
   private heroSelectionRevision=0;
   get liveHeroSelectionRevision():number{return this.heroSelectionRevision;}
@@ -258,6 +259,10 @@ export class DungeonViewer {
     battleAction(action("dungeon-restart"),"rotate","Restart","Replay from start",true);
     battleAction(action("dungeon-reset-camera"),"rotate","Reset","Reset camera (R)",true);
     battleAction(action("close-dungeon"),"shop","Shop","Return to shop (G / Esc)");
+    this.profileToggle.addEventListener("click",()=>{
+      this.profileToggle.setAttribute("aria-expanded",String(this.profileToggle.getAttribute("aria-expanded")!=="true"));
+      this.paintPlayback();
+    });
     battleAction(this.backLiveButton,"map","Live","Return to LIVE floors");
     battleAction(this.fightIntroSkipButton,"arrow-right","Skip intro","Skip intro (Space / Enter)");
     this.watchCombatButton.addEventListener("click",()=>{
@@ -269,6 +274,12 @@ export class DungeonViewer {
     this.fightIntroSkipButton.addEventListener("click",()=>
       this.skipFightIntro());
     this.clearHeroButton.addEventListener("click",()=>{
+      if(!this.archiveControls.hidden&&this.replayScene?.currentReplay){
+        this.profileToggle.setAttribute("aria-expanded","false");
+        this.heroDetailPanel.hidden=true;
+        this.profileToggle.focus();
+        return;
+      }
       this.selectFloorHero(null);
       this.canvas.focus();
     });
@@ -1309,6 +1320,12 @@ export class DungeonViewer {
     this.liveProjectionCache=null;
     const record=this.availableReplays().find(e=>e.id===id)?.record??null;
     this.replaySelector.value=record?id:"preview";
+    this.profileToggle.hidden=!record;
+    this.profileToggle.setAttribute("aria-expanded","false");
+    if(record){
+      const name=this.store.state.adventurers.find(h=>h.id===record.heroId)?.name??"hero";
+      battleAction(this.profileToggle,"search","Profile","Recorded profile of "+name);
+    }
     // A historical early-floor recording needs its own saved floor geometry,
     // never the Level 7 layout that the original viewer previewed.
     const requestedFloor=record?.floor??7;
@@ -1330,10 +1347,10 @@ export class DungeonViewer {
     this.modeDescription.textContent=record
       ?"Recorded Floor "+record.floor+" expedition · abstract map; combat arena only on request."
       :"Full development map preview · no replay selected.";
-    this.minimapTitle.textContent=record?"Hero knowledge · Fog of War":
+    this.minimapTitle.textContent=record?"Fog of War":
       "Dungeon layout · development preview";
     this.minimapNote.textContent=record
-      ?"Only this hero's discovered locations are visible. Rewind to inspect earlier knowledge."
+      ?"Discovered at this point in the recording."
       :"Green: entrance · Orange: monsters · Gold: chests · Red: traps";
     if(record){
       this.paintPlayback();
@@ -1957,7 +1974,7 @@ export class DungeonViewer {
     this.battleHeader("live",view.floor);
     this.watchCombatButton.textContent="Watch live fight";
     document.querySelector<HTMLElement>("#dungeon-combat-heading")!.textContent=
-      "⚔ LIVE ENGAGEMENT · ABSTRACT MAP";
+      "Live encounter";
     this.watchCombatButton.hidden=!view.combat||this.liveArena.isActive;
     this.returnCombatButton.hidden=!this.liveArena.isActive;
     this.panel.dataset.liveCombatMode=this.liveArena.isActive?"arena":
@@ -2005,12 +2022,21 @@ export class DungeonViewer {
     this.temporaryPartyMembers.replaceChildren();
     if(ids.length<2)return;
     this.temporaryPartyHeading.textContent=
-      "Temporary Party · "+ids.length+" adventurers · Day "+record!.day;
+      "Party · "+ids.length;
     const names=heroDisplayNames(this.store.state.adventurers);
     for(const id of ids){
       const item=document.createElement("li");
       item.dataset.heroId=id;
-      item.textContent=names.get(id)??id;
+      const name=names.get(id)??"Adventurer";
+      const focus=document.createElement("button");
+      focus.type="button";focus.title="Follow "+name;
+      focus.append(renderHeroPortrait({id,name}),name);
+      focus.addEventListener("click",()=>{
+        this.followActor=id;
+        this.updateTemporaryPartyFocus();
+        this.replayScene?.follow(id);
+      });
+      item.append(focus);
       this.temporaryPartyMembers.append(item);
     }
     this.updateTemporaryPartyFocus();
@@ -2093,7 +2119,7 @@ export class DungeonViewer {
     }
     this.liveCombatPanel.hidden=!fight;
     document.querySelector<HTMLElement>("#dungeon-combat-heading")!.textContent=
-      "⚔ RECORDED ENGAGEMENT · ABSTRACT MAP";
+      "Recorded encounter";
     battleAction(this.watchCombatButton,"swords","Watch fight","Watch recorded fight in arena");
     this.watchCombatButton.hidden=!fight||this.liveArena.isActive;
     this.returnCombatButton.hidden=!this.liveArena.isActive;
@@ -2101,19 +2127,21 @@ export class DungeonViewer {
       fight?"abstract":"none";
     if(fight?.combat){
       const roles=new Map(fight.combat.actors.map(actor=>[actor.id,actor]));
-      this.liveCombatDetails.textContent=fight.combat.frame.actors.map(actor=>{
+      const lines=fight.combat.frame.actors.map(actor=>{
         const spec=roles.get(actor.id);
         const hero=this.store.state.adventurers.find(h=>h.id===actor.id);
-        return (hero?.name??(spec?.team==="monsters"?"Monster":"Adventurer"))+
-          " "+Math.max(0,Math.round(actor.hp))+"/"+Math.round(spec?.maxHp??actor.hp)+" HP";
-      }).join(" · ");
+        const foe=spec?.specialAbility==="grapple-throw"?"Cave Troll":"Ghoul";
+        return (hero?.name??(spec?.team==="monsters"?foe:"Adventurer"))+
+          "    "+Math.max(0,Math.round(actor.hp))+"/"+Math.round(spec?.maxHp??actor.hp);
+      }).join("\n");
+      if(this.liveCombatDetails.textContent!==lines)this.liveCombatDetails.textContent=lines;
     }
     this.modeDescription.textContent="Recorded expedition · "+
       (this.liveArena.isActive?"3D fight arena (read-only)":"abstract dungeon map")+
       " · original committed results";
     this.paintTransport(frame.time,frame.duration);
     const record=scene.currentReplay;
-    if(this.liveArena.isActive)this.heroDetailPanel.hidden=true;
+    if(this.liveArena.isActive||this.profileToggle.getAttribute("aria-expanded")!=="true")this.heroDetailPanel.hidden=true;
     else{
       // The historical Hero Card reads the saved tape, never present-day
       // attributes. Rebuild only after HP/action/tile actually changes.
