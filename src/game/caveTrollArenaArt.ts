@@ -88,7 +88,7 @@ export function buildCaveTrollArenaArt(scene:Scene){
     // Long, incandescent fissures behind the portcullis.
     beam(ember,i+.35,1.25,18.22,.11,3.9+.9*Math.cos(i*7),.09);
   }
-  const lamps=[];
+  const lamps:ReturnType<typeof brazier>[]=[];
   for(const side of [-1,1]){
     for(const x of [side*4.85,side*8.15]){
       beam(iron,x,4.14,17.6,.89,9.5,1.16);

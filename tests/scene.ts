@@ -1205,6 +1205,7 @@ export function inspectArenaDressing(){
     m.name.startsWith("arena-contact")||m.name.startsWith("troll-cavern-wall-"));
   return {
     textured:!!mat.diffuseTexture&&!!mat.bumpTexture,
+    rockTextures:scene.textures.filter(t=>t.name.startsWith("arena-rock-")).map(t=>t.name),
     interactive:staged.filter(m=>m.isPickable||m.checkCollisions).map(m=>m.name),
     radius:lava?floor.getBoundingInfo().boundingBox.extendSize.x:null,
     floorX:floor.position.x,floorZ:floor.position.z,

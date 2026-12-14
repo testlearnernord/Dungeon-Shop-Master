@@ -190,6 +190,7 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     const verifyArt=async(lava:boolean)=>{
       const art=await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectArenaDressing());
       expect(art).toMatchObject({textured:true,interactive:[],inlaid:true,magma:lava});
+      expect(art.rockTextures.sort()).toEqual(["arena-rock-colour","arena-rock-relief"]);
       if(lava){
         expect(art.radius).toBeCloseTo(16.8,3);
         expect([art.floorX,art.floorZ]).toEqual([0,0]);

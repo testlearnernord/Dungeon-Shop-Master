@@ -24,7 +24,7 @@ export function buildCryptCombatArenaArt(scene:Scene,bounds:CombatStageBounds){
   crystal.emissiveColor=Color3.FromHexString("#0a3735");
   const glint=metal(scene,"witchlight","#398a88",0);
   glint.emissiveColor=Color3.FromHexString("#6ff8de");
-  const lamps=[];
+  const lamps:ReturnType<typeof brazier>[]=[];
   const floor=scenic(MeshBuilder.CreateGround("live-fight-arena-floor",
     {width:width+9,height:depth+9},scene),floorMat);
   floor.position.set(cx,-.06,cz);
