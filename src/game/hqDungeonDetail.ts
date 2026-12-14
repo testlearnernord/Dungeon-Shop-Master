@@ -1,5 +1,5 @@
 import type {Scene} from "@babylonjs/core/scene";
-import {Quaternion} from "@babylonjs/core/Maths/math.vector";
+import {Quaternion} from "@babylonjs/core/Maths/math.vector.js";
 import type {AbstractMesh} from "@babylonjs/core/Meshes/abstractMesh";
 import type {HeroVisual} from "./heroVisual.ts";
 import type {HqHeroPresentation,HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
