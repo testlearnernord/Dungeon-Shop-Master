@@ -589,16 +589,21 @@ export class LiveGroupCombatArena{
       buildCaveTrollArenaArt(scene);
     }else buildCryptCombatArenaArt(scene,bounds);
     this.resetCamera();
-    this.hud=new CombatGroupWorldHud(
-      this.engine,this.canvas,this.panel,fight.actors,fight.frame.t);
-    const names=this.store?heroDisplayNames(this.store.state.adventurers):
+    const names=this.store?new Map(heroDisplayNames(this.store.state.adventurers)):
       new Map<string,string>();
-    this.partyRoster=new CombatPartyRoster(this.panel,fight.actors,
-      id=>names.get(id)??id.replace(/^adventurer-/,"Hero "),
+    for(const [index,hero] of view.heroes.entries()){
+      if(!names.has(hero.id))names.set(hero.id,hero.name||"Hero "+(index+1));
+    }
+    const displayName=(id:string)=>names.get(id)??"Adventurer";
+    this.hud=new CombatGroupWorldHud(
+      this.engine,this.canvas,this.panel,fight.actors,fight.frame.t,displayName);
+    this.partyRoster=new CombatPartyRoster(this.panel,fight.actors,displayName,
       id=>mode==="live"
         ?this.store?.state.adventurers.find(h=>h.id===id)??null:null,
       id=>this.focusHero(id),mode==="recorded",!this.store);
-    this.introHud=new GroupCombatIntroHud(this.panel,fight.actors);
+    // DungeonViewer owns the skip button and recorded intro. Mount the
+    // standalone title only for the Lab, never a second copy over a tape.
+    if(!this.store)this.introHud=new GroupCombatIntroHud(this.panel,fight.actors);
     this.focusIds=fight.actors.map(actor=>actor.id);
     const heroById=new Map(view.heroes.map(hero=>[hero.id,hero]));
     this.projectileMaterial=new StandardMaterial("live-fight-projectile",scene);

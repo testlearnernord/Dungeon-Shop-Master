@@ -226,7 +226,15 @@ plates or hit feedback when cleaning obsolete HTML inspectors.
   review portrait cropping, target spacing, mobile device feel and audio
   against the deployed Pages build separately.
 
+## Arena, recordings and training
+
+The shared battle header identifies the source and floor. Only actual LIVE observation gets a green signal. A historical map retains its own saved hero and fog. In the arena the minimap and historical sidebar give way to the same party portraits in both modes. Focus a portrait for camera follow or use its magnifier for the inspector. Hover or keyboard focus reveals its equipment and attributes. Each fighter has one world-anchored vitality bar. The name projection uses the same identities as the party strip.
+
+LIVE never presents an intro, transport, speed setting or clock control. Historical expeditions and the Floor 10 party boss tape share the local seek rail, speed, restart and play/pause controls. The latter closes directly to the shop. The archive uses a compact portrait chronology and exposes highlights only on demand. A saved replay and its day filter keep their existing retention behavior.
+
 ## Combat Lab configuration
+
+Use Setup to open the training drawer. Starting a fight closes the drawer. Pause, single-step, restart, speed and the cinematic toggle remain on the stage. Hover the local clock for the fixture breakdown. The model inspector and sound debugger remain separate tools. Inspecting a model suspends this local fight, and returning restarts its configured fixture.
 
 Production rules expose role, level, starting HP and role-specific T1/T2 weapon/armor, with derived damage/armor/max HP read-only. Custom experiments expose manual final values. A captured LIVE encounter locks configuration while its exact initial options are replayed locally. Keep the configuration panel above actor plates; party cards belong on the opposite side on desktop. No hover overlay may block settings. Compact party cards are hidden in the narrow Lab layout rather than covering its controls. Both modes share the combat motor and renderer.
 

@@ -250,10 +250,8 @@ body.dungeon-active #dungeon-hud.live-dungeon-unified .live-room-caption{
 }
 #dungeon-hud:has(.live-dungeon-help:not([hidden])) .live-room-caption{display:none}
 body.dungeon-active #dungeon-hud .monster-tooltip .corpse-card{font-size:12px}
-body.dungeon-active #dungeon-hud .dungeon-playback-controls :is(button,select),body.dungeon-active #dungeon-hud #dungeon-archive-controls :is(button,select),body.dungeon-active #dungeon-hud #dungeon-return-from-combat{background:var(--ld-raised);border:1px solid var(--ld-line);border-radius:4px;color:var(--ld-text);font:600 12px system-ui,sans-serif}
-body.dungeon-active #dungeon-hud .dungeon-fight-cinematic-copy{border-color:var(--ld-line);background:var(--ld-bg);color:var(--ld-text)}
-body.live-dungeon-unified-active:not(.live-audio-open) #music-panel{display:none!important}
-body.live-dungeon-unified-active.live-audio-open #music-panel{display:flex!important;position:fixed;bottom:15px!important;right:15px!important;top:auto!important;left:auto!important;opacity:1;z-index:1010;background:var(--ld-bg);border:1px solid var(--ld-line);box-shadow:var(--ld-shadow);width:min(260px,90vw);border-radius:5px;padding:10px}
+body.dungeon-active:not(.live-audio-open) #music-panel,body.arena-active:not(.lab-audio-open) #music-panel{display:none!important}
+body.dungeon-active.live-audio-open #music-panel,body.arena-active.lab-audio-open #music-panel{display:flex!important;position:fixed;bottom:15px!important;right:15px!important;top:auto!important;left:auto!important;opacity:1;z-index:1010;background:var(--ld-bg);border:1px solid var(--ld-line);box-shadow:var(--ld-shadow);width:min(260px,90vw);border-radius:5px;padding:10px}
 body:not(.arena-active) #world-event-feed{font:var(--ld-font)/1.35 system-ui,sans-serif}
 body:is(.live-dungeon-unified-active,:not(.dungeon-active,.arena-active)) #world-event-feed{width:clamp(284px,23vw,435px);max-height:26vh;left:var(--ld-inset);bottom:10px}
 body:not(.arena-active) #world-event-feed .world-feed-toast{background:linear-gradient(90deg,var(--ld-edge),rgb(var(--ld-ink) / .71));border:0;border-left:2px solid var(--echo-accent);border-radius:0;box-shadow:none;text-shadow:var(--ld-shade)}
@@ -353,9 +351,6 @@ body.live-dungeon-unified-active #dungeon-hero-detail-values .hero-card-chip{bor
 #dungeon-hud .corpse-card .corpse-gear-chip{border-color:var(--ld-line)}
 body.dungeon-active #dungeon-hud .monster-tooltip .hero-card{box-shadow:var(--ld-shadow);background:var(--ld-bg)!important;border-color:var(--ld-line)!important;font:500 var(--ld-font)/1.35 system-ui,sans-serif}
 body.dungeon-active #dungeon-hud .monster-tooltip{width:min(290px,calc(100vw - 16px))!important}
-body.dungeon-active #dungeon-hud .arena-actor-label{color:var(--ld-text);font:650 12px system-ui,sans-serif;text-shadow:0 1px 3px #000}
-body.dungeon-active #dungeon-hud .arena-health-track{border-color:var(--ld-line);background:#151817}
-body.dungeon-active #dungeon-hud .arena-cinematic-copy{background:var(--ld-bg);border-color:var(--ld-line);color:var(--ld-text);box-shadow:var(--ld-shadow)}
 body.dungeon-active #dungeon-hud .group-combat-cinematic-caption{color:var(--ld-muted)}
 body.dungeon-active .relic-ledger-dialog{background:var(--ld-bg);border-color:var(--ld-line);color:var(--ld-text);box-shadow:var(--ld-shadow)}
 body.dungeon-active .relic-ledger-row{background:var(--ld-raised);border-color:var(--ld-divider);color:var(--ld-text)}

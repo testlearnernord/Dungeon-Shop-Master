@@ -123,20 +123,18 @@
   background:rgba(17,22,24,.89);
 }
 
-#arena-hud .arena-toolbar,#arena-hud .arena-bottom,
 #dungeon-hud .dungeon-toolbar,#dungeon-hud .dungeon-bottom,
 #dungeon-hud .dungeon-minimap-panel{
   border:1px solid var(--ui-border);
   border-radius:13px;background:rgba(13,18,21,.66);
   backdrop-filter:blur(10px);box-shadow:0 9px 24px #0005
 }
-#arena-hud .arena-toolbar,#dungeon-hud .dungeon-toolbar{
+#dungeon-hud .dungeon-toolbar{
   max-height:min(37dvh,250px);overflow:auto;padding:10px 14px
 }
-#arena-hud .arena-bottom,#dungeon-hud .dungeon-bottom{
+#dungeon-hud .dungeon-bottom{
   max-height:min(33dvh,250px);overflow:auto
 }
-#arena-hud .arena-bottom>p:last-child,
 #dungeon-hud .dungeon-bottom>p:last-of-type{
   color:var(--ui-muted);font-size:10px
 }
@@ -273,54 +271,6 @@
 #merchant-ledger .ledger-line-value .ui-gold-icon{width:15px;height:15px}
 .sales-receipt strong .ui-gold-icon{width:14px;height:14px}
 
-/* Level-6 music-led cinematic. The fighting HUD stays hidden until the first
- * active simulation tick, so saved outcomes are not exposed during the intro. */
-#arena-hud[data-intro="true"] .arena-bottom{display:none!important}
-#arena-cinematic[hidden]{display:none!important}
-#arena-cinematic{
-  position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(180deg,rgba(5,6,7,.12) 0%,transparent 38%,rgba(6,5,6,.28) 65%,rgba(2,2,4,.74) 100%);
-  display:flex;align-items:flex-end;justify-content:center;
-  padding:0 24px clamp(68px,10vh,110px);
-  text-align:center;
-}
-.arena-cinematic-copy{
-  display:flex;flex-direction:column;align-items:center;
-  gap:7px;max-width:min(720px,85vw);
-  filter:drop-shadow(0 3px 9px #000);
-}
-.arena-cinematic-copy small{
-  letter-spacing:.35em;font:700 11px/1.3 system-ui,sans-serif;
-  color:#e4b56a;
-}
-.arena-cinematic-copy strong{
-  letter-spacing:.115em;font:700 clamp(23px,3.6vw,48px)/1.06 Georgia,serif;
-  color:#f2d5ac;
-}
-#arena-cinematic-line{
-  letter-spacing:.13em;font:600 clamp(12px,1.3vw,16px)/1.4 system-ui,sans-serif;
-  color:#fff2d2;margin:0;
-}
-.arena-cinematic-copy>span{
-  margin-top:9px;color:#cebc9c;
-  font:500 10px/1.4 system-ui,sans-serif;letter-spacing:.12em;
-}
-.arena-cinematic-track{
-  height:2px;width:clamp(120px,26vw,240px);
-  background:rgba(222,180,117,.22);overflow:hidden;margin-top:6px;
-}
-#arena-cinematic-progress{
-  width:0;height:100%;
-  background:#e9bc7b;
-}
-@media(prefers-reduced-motion:reduce){
-  .arena-cinematic-copy{filter:none}
-}
-
-/* Level 6 fight: world-anchored vitals and cue-driven, noninteractive damage.
-   The recorded outcome remains hidden until the musical intro finishes. */
-#arena-hud[data-intro="true"] .arena-world-hud,
-#arena-world-hud[hidden],
 .arena-actor-plate[hidden],
 .arena-damage-number[hidden]{display:none!important}
 .arena-world-hud{
@@ -328,22 +278,6 @@
   pointer-events:none;font:700 12px/1.2 system-ui,sans-serif;
   font-variant-numeric:tabular-nums;
 }
-.arena-actor-plate{
-  position:absolute;transform:translate(-50%,-50%);width:clamp(110px,13vw,177px);
-  padding:4px 7px 6px;border:1px solid rgba(239,220,187,.45);
-  border-radius:7px;background:rgba(13,16,19,.79);
-  box-shadow:0 4px 12px #000a;text-align:center;
-  text-shadow:0 2px 4px #000;white-space:nowrap;
-}
-.arena-actor-plate[data-actor="boss"]{width:clamp(142px,17vw,204px);border-color:rgba(224,112,89,.65)}
-.arena-actor-label{display:block;font-size:clamp(9px,1.0vw,12px);letter-spacing:.025em;color:#fff1d5}
-.arena-health-track{
-  display:block;height:7px;margin-top:4px;border-radius:5px;
-  background:rgba(6,8,10,.9);overflow:hidden;
-  box-shadow:inset 0 0 0 1px #fff3;
-}
-.arena-health-fill{display:block;height:100%;width:100%;background:#88cba2;border-radius:5px}
-.arena-actor-plate[data-actor="boss"] .arena-health-fill{background:#d66d64}
 .arena-damage-numbers{position:absolute;inset:0;pointer-events:none}
 .arena-damage-number{
   position:absolute;transform:translate(-50%,-50%);font-weight:900;
@@ -355,10 +289,6 @@
 .arena-damage-number[data-tone="troll"]{color:#ff8178}
 .arena-damage-number[data-tone="lava"]{color:#ff9d4a}
 .arena-damage-number[data-tone="heal"]{color:#99e6b0}
-@media(max-width:640px){
-  .arena-actor-plate{padding:3px 5px 5px}
-  .arena-health-track{height:6px}
-}
 @media(prefers-reduced-motion:reduce){
   .arena-damage-number{will-change:auto}
 }
@@ -367,7 +297,6 @@
 /* The SFX Lab is an opt-in training-only overlay, never a combat HUD.
  * Independent source/type filter lanes and a scrollable per-cue audition list. */
 #arena-sfx-debug-toggle[hidden],#arena-sfx-debug[hidden]{display:none!important}
-#arena-sfx-debug-toggle{border-color:rgba(143,205,192,.68)!important}
 #arena-sfx-debug{
   position:absolute;top:102px;right:16px;z-index:12;
   width:min(390px,calc(100vw - 32px));
@@ -446,91 +375,6 @@
 
 .roster-known-report{color:var(--ui-warning);font-size:12px}
 .roster-card[data-status="lost"]{border-color:var(--ui-danger)}
-
-/* #227: opt-in group fight introduction. Exact saved actors only, and never
-   on the ordinary abstract floor map. Level-6 film grammar, new cast. */
-#dungeon-fight-cinematic[hidden]{display:none!important}
-#dungeon-hud .dungeon-fight-cinematic{
-  position:absolute;inset:0;z-index:14;
-  display:flex;align-items:center;justify-content:center;
-  pointer-events:none;
-  background:linear-gradient(180deg,rgba(5,8,11,.50),transparent 35%,
-    transparent 60%,rgba(5,8,11,.54))
-}
-#dungeon-hud .dungeon-fight-cinematic-copy{
-  position:absolute;bottom:17%;left:50%;transform:translateX(-50%);
-  width:min(620px,calc(100vw - 32px));padding:17px 22px;
-  text-align:center;pointer-events:none;
-  border:1px solid rgba(196,151,85,.58);border-radius:13px;
-  background:rgba(8,11,13,.84);
-  backdrop-filter:blur(10px);box-shadow:0 12px 48px #000b
-}
-#dungeon-hud .dungeon-fight-cinematic small{
-  display:block;letter-spacing:.19em;color:#ccac7d;font-size:11px
-}
-#dungeon-hud .dungeon-fight-cinematic strong{
-  display:block;margin:8px 0;font:700 clamp(20px,3vw,34px) Georgia,serif;
-  letter-spacing:.075em;color:#ffe4b0;text-shadow:0 3px 10px #000
-}
-#dungeon-hud .dungeon-fight-cinematic p{
-  margin:6px 0 13px;font-size:11px;color:#bdb3a3
-}
-#dungeon-hud .dungeon-fight-intro-track{
-  width:100%;height:4px;background:#2b2521;border-radius:5px;overflow:hidden
-}
-#dungeon-hud #dungeon-fight-intro-progress{
-  width:0;height:100%;background:#d9ad68;transition:none
-}
-#dungeon-hud #dungeon-skip-intro{
-  margin-top:12px;padding:9px 16px;pointer-events:auto;
-  color:#fae4c0;background:#27231e;border:1px solid #b08a57;
-  border-radius:6px;cursor:pointer
-}
-#dungeon-hud #dungeon-skip-intro:focus-visible{
-  outline:3px solid #f1c987;outline-offset:3px
-}
-@media(max-width:750px){
-  #dungeon-hud .dungeon-fight-cinematic-copy{
-    bottom:30%;padding:11px 14px
-  }
-}
-
-/* The shared group/LIVE/V spectator uses the ORIGINAL Level-6 title-card
- * language and timing. This overlay is opt-in and pointer-transparent: it
- * may not intercept lab controls or alter simulated combat. */
-.group-combat-cinematic[hidden]{display:none!important}
-.group-combat-cinematic{
-  position:fixed;inset:0;z-index:4;pointer-events:none;
-  background:linear-gradient(180deg,rgba(5,6,7,.12) 0%,
-    transparent 38%,rgba(6,5,6,.28) 65%,rgba(2,2,4,.74) 100%);
-  display:flex;align-items:flex-end;justify-content:center;
-  padding:0 24px clamp(68px,10vh,110px);
-  text-align:center;
-}
-.group-combat-cinematic-caption{
-  letter-spacing:.13em;
-  font:600 clamp(12px,1.3vw,16px)/1.4 system-ui,sans-serif;
-  color:#fff2d2;margin:0;
-}
-.group-combat-cinematic-progress{
-  width:0;height:100%;background:#e9bc7b;
-}
-
-/* Ordinary contacts are a fast tactical flyover, not a miniature boss film.
- * The boss retains the full authored-title treatment, and neither overlay
- * accepts pointer events from the active developer workbench. */
-.group-combat-cinematic[data-kind="normal"]{
-  background:linear-gradient(180deg,transparent 0%,
-    rgba(2,7,8,.08) 55%,rgba(2,7,8,.55) 100%);
-  padding-bottom:clamp(58px,8vh,90px);
-}
-.group-combat-cinematic[data-kind="normal"] .arena-cinematic-copy strong{
-  font-size:clamp(20px,2.4vw,31px);
-  letter-spacing:.075em;
-}
-.group-combat-cinematic[data-kind="boss"] .arena-cinematic-copy strong{
-  font-size:clamp(27px,4vw,50px);
-}
 
 #hud .day-panel:has(#save-status[data-error="true"]) #shop-status-content{
   max-height:min(39dvh,340px);

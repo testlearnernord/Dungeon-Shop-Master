@@ -1,3 +1,4 @@
+import {seedLiveBattle} from "./seedLiveBattle";
 import {expect,test} from "@playwright/test";
 import {stampAtMarker} from "./stampAtMarker";
 import {excavatePond} from "./excavatePond";
@@ -161,6 +162,89 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
 
 // Explicit preview runs share the existing artifact upload, with no extra boot on ordinary CI.
 if(process.env.DSM_LIVE_PREVIEWS==="1"){
+  test("stage controls separate training, LIVE and recorded frames",async({page},testInfo)=>{
+    test.setTimeout(180000);
+    const errors:string[]=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    const capture=async (name:string)=>{
+      await page.mouse.move(900,480);
+      await page.screenshot({path:testInfo.outputPath("live-battle-"+name+".jpg"),quality:90});
+    };
+    const ready=()=>expect(page.locator("#save-status")).toHaveText(/(?:Saved|Continued saved) Day [12]/,{timeout:35000});
+    await page.setViewportSize({width:1440,height:810});
+    await page.goto("./?e2e-pause-world");
+    await ready();
+    await page.locator("#open-arena").click();
+    await expect(page.locator("#arena-lab-panel")).toBeHidden();
+    await page.locator("#lab-pause").click();
+    await page.locator("#lab-cinematics-toggle").click();
+    await expect(page.locator(".group-combat-cinematic")).toBeHidden();
+    await page.locator("#lab-step").click();
+    await expect(page.locator("#lab-status")).toContainText("0.02s");
+    await page.locator("#lab-setup").click();
+    await expect(page.locator("#lab-mode")).toBeVisible();
+    await capture("setup");
+    await page.locator("#lab-start").click();
+    await expect(page.locator("#arena-lab-panel")).toBeHidden();
+    await expect(page.locator("#arena-hero-party-roster .hero-card").first()).toBeVisible();
+    await capture("training");
+    await page.locator("#close-arena").click();
+    await seedLiveBattle(page);
+    await page.reload();
+    await ready();
+    await page.locator("#open-dungeon").click();
+    await page.locator("#dungeon-watch-live-combat").click({timeout:20000});
+    const hud=page.locator("#dungeon-hud");
+    await expect(hud).toHaveAttribute("data-live-combat-mode","arena");
+    await expect(hud.locator(".battle-title")).toHaveAttribute("data-source","live");
+    await expect(hud.locator("#dungeon-playback-controls")).toBeHidden();
+    await expect(hud.locator("#dungeon-fight-cinematic")).toBeHidden();
+    await expect(hud.locator(".dungeon-minimap-panel")).toBeHidden();
+    await expect(hud.locator(".hero-card-combat-phase").first()).toBeVisible();
+    await expect(hud.locator(".arena-actor-plate").first()).toBeAttached();
+    await capture("live");
+    await hud.locator(".hero-card-inspect").first().click();
+    await expect(page.locator("#world-hero-card")).toBeVisible();
+    await page.locator("#world-hero-card-close").click();
+    await hud.locator("#dungeon-return-from-combat").click();
+    await expect(hud).toHaveClass(/live-dungeon-unified/);
+    await hud.locator("#close-dungeon").click();
+
+    // Complete a real simulation interval through the existing save boundary.
+    await page.evaluate(async()=>{
+      const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+      const {GameStore}=await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
+      const storage=new CampaignStorage();
+      const state=await storage.loadGame();
+      if(!state)throw Error("Missing world state");
+      const store=new GameStore(state);
+      store.advanceWorldTime(7200);
+      await storage.saveGame(store.state);
+    });
+    await page.reload();
+    await ready();
+    await page.locator("#open-archive").click();
+    await expect(page.locator("#archive-entries .archive-entry").first()).toBeVisible();
+    await capture("archive");
+    await page.locator("#archive-close").click();
+    await page.locator("#open-dungeon").click();
+    await hud.locator("#dungeon-open-archive").click();
+    await expect(hud.locator("#dungeon-playback-controls")).toBeVisible();
+    await hud.locator("#dungeon-play").click();
+    await expect(hud.locator("#dungeon-play")).toHaveAccessibleName("Play (Space)");
+    await hud.locator("#dungeon-speed").selectOption("2");
+    await hud.locator("#dungeon-timeline").evaluate((el:HTMLInputElement)=>{
+      el.value="375";el.dispatchEvent(new Event("input",{bubbles:true}));
+    });
+    await expect(hud.locator("#dungeon-timeline")).toHaveValue("375");
+    await capture("replay");
+    await hud.locator("#dungeon-restart").click();
+    await expect(hud.locator("#dungeon-play")).toHaveAccessibleName("Pause (Space)");
+    await hud.locator("#dungeon-back-live").click();
+    await expect(hud.locator("#dungeon-playback-controls")).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+
   test("shop, stock, people and register use one interface",async({page},testInfo)=>{
     test.setTimeout(180000);
     const errors:string[]=[];

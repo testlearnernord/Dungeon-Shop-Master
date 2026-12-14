@@ -96,10 +96,6 @@
 .hero-card--expanded{width:100%;max-width:455px;max-height:min(86dvh,810px);
   overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;
   scrollbar-color:#977e58 transparent}
-.hero-card--combat{gap:6px;padding:9px;width:100%;border-color:#87775c99}
-.hero-card--combat .hero-card-portrait{flex-basis:39px;width:39px;height:39px}
-.hero-card--combat .hero-card-name{font-size:11px}
-.hero-card--combat .hero-card-status{font-size:8px}
 .hero-card-combat-phase{display:flex;align-items:center;gap:4px;
   color:#bce2c6;font-size:10px;letter-spacing:.08em}
 .hero-card-combat-phase[data-phase="dead"],
@@ -107,13 +103,6 @@
 .hero-card-combat-phase[data-phase="parry"],
 .hero-card-combat-phase[data-phase="roll"]{color:#c9d9ec}
 .hero-card-combat-info .hero-card-metric{font-size:10px}
-.hero-card--combat .hero-card-slot{padding:2px 4px;min-width:0;flex:none}
-.hero-card--combat .hero-card-equipment{position:absolute;bottom:7px;right:8px;
-  gap:3px}
-.hero-card--combat .hero-card-combat-info{padding-right:75px;
-  justify-content:flex-start;gap:10px}
-.hero-card--combat .hero-card-item-art{width:21px;height:21px}
-.hero-card--combat .hero-card-item-count{display:none}
 /* The former LIVE dungeon dt/dd inspector is replaced by the SAME
  * reusable card. Its outer shell owns alignment, not content styling. */
 #dungeon-hud .dungeon-hero-detail{padding:8px;right:216px;
@@ -167,26 +156,10 @@
   font:700 15px/1 system-ui,sans-serif}
 .hero-card-inspect:is(:hover,:focus-visible){border-color:#e4ba7d;
   outline:1px solid #e4ba7d}
-.hero-card--combat .hero-card-role{margin-right:23px}
-#arena-hud[data-intro="true"] #arena-boss-hero-card,
-#arena-hud[data-dev-lab="true"] #arena-boss-hero-card,
-#arena-hud[data-model-viewer="true"] #arena-boss-hero-card{
-  display:none!important
-}
 @media(max-width:760px){
   #dungeon-hud .dungeon-hero-detail{right:6px;top:var(--dungeon-panels-top,172px);
     width:min(340px,calc(100vw - 14px));max-height:45dvh}
 }
-/* Side roster is tactical identification, NOT a duplicate world-space HP HUD. */
-.hero-combat-roster{position:absolute;z-index:42;left:14px;top:154px;
-  width:225px;max-height:calc(100dvh - 285px);display:grid;gap:5px;
-  overflow-y:auto;scrollbar-width:thin;pointer-events:auto}
-.hero-combat-roster-heading{padding:6px 8px;border-radius:7px;
-  color:#e0c9a3;background:#102024e0;border:1px solid #9e83565d;
-  font:700 10px/1.4 system-ui,sans-serif;letter-spacing:.1em}
-.hero-combat-roster .hero-card--combat{cursor:pointer}
-.hero-combat-roster .hero-card--combat[data-focused="true"]{
-  border-color:#f1c079;box-shadow:0 0 0 1px #d19c59b0,0 6px 22px #0008}
 /* Abstract engagement summaries are for the FLOOR map. They must vanish
  * when the player opts into the real 3D arena and its Combat Party Cards. */
 #dungeon-hud[data-live-combat-mode="arena"] .dungeon-live-combat-summary{
@@ -196,21 +169,9 @@
 #dungeon-hud[data-live-combat-mode="arena"] #dungeon-hero-detail{
   display:none!important;
 }
-@media(max-width:860px){
-  .hero-combat-roster{left:6px;top:136px;width:164px;max-height:45dvh}
-  .hero-card--combat .hero-card-combat-info{padding-right:0}
-  .hero-card--combat .hero-card-equipment{display:none}
-  .hero-card--combat .hero-card-portrait{flex-basis:34px;width:34px;height:34px}
-  .hero-combat-roster .hero-card-name{font-size:10px}
-}
 @media(max-width:560px){
   #world-hero-card{right:6px;top:55px;width:calc(100vw - 12px)}
   #world-hero-card>.hero-card{max-height:calc(100dvh - 65px)}
-  .hero-combat-roster{top:auto;bottom:115px;max-height:35dvh;
-    width:142px}
-  .hero-card--combat{padding:6px}
-  .hero-card--combat .hero-card-combat-info .hero-card-metric:nth-child(n+3){
-    display:none}
 }
 @media(prefers-reduced-motion:reduce){.hero-card *{animation:none!important;
   transition:none!important}}
@@ -244,10 +205,6 @@
   right:7px;top:7px;
 }
 .hero-card-inspect .ui-icon{width:17px;height:17px}
-.hero-card--combat[data-condition="critical"]{
-  border-color:#eb916e;box-shadow:0 0 0 1px #b55b4577,0 8px 20px #0007;
-}
-.hero-card--combat[data-condition="wounded"]{border-color:#bc995b}
 .hero-card--combat[data-condition="fallen"]{
   border-color:#783e44;opacity:.72;filter:saturate(.57);
 }
@@ -266,9 +223,6 @@
 /* The lab configuration owns pointer input and must not be obscured by actor overlays. */
 body.arena-active #world-hero-card-mini{display:none!important}
 
-/* The left-side compact party strip has a dedicated right-side position in V. */
-#arena-hud[data-dev-lab=true] .hero-combat-roster{left:auto;right:16px;top:154px}
-@media(max-width:740px){#arena-hud[data-dev-lab=true] .hero-combat-roster{display:none!important}}
 
 
 /* Trait 2.0: same owner-supplied heraldic sprites on all hero cards.

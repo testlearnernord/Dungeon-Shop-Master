@@ -1,3 +1,4 @@
+import {battleAction,paintBattleTitle} from "../combatInterface.ts";
 import type {Engine} from "@babylonjs/core/Engines/engine";
 import type {Scene} from "@babylonjs/core/scene";
 import type {GameStore} from "./gameStore.ts";
@@ -32,6 +33,7 @@ const option=(text:string,value:string)=>new Option(text,value);
  * A separate editable input panel allows real stat experiments.
  */
 export class DeveloperCombatLab {
+  private readonly setup:HTMLButtonElement;
   private readonly panel:HTMLElement;
   private readonly renderer:LiveGroupCombatArena;
   private readonly opponent:HTMLSelectElement;
@@ -113,7 +115,18 @@ export class DeveloperCombatLab {
         };
       }
     }
-    const get=<T extends Element>(selector:string)=>this.panel.querySelector<T>(selector)!;
+    const get=<T extends Element>(selector:string)=>host.querySelector<T>(selector)!;
+    paintBattleTitle(get(".battle-title"),"training");
+    this.setup=get("#lab-setup");
+    battleAction(this.setup,"settings","Setup","Battle setup");
+    battleAction(get("#lab-dismiss"),"close","Close","Close setup",true);
+    battleAction(get("#lab-random"),"spark","Randomize","Randomize heroes and start a fight");
+    battleAction(get("#lab-start"),"swords","Start fight","Start configured fight");
+    battleAction(get("#lab-step"),"arrow-right","Step","Advance one tick (1/60 s)");
+    battleAction(get("#restart-arena"),"rotate","Restart","Restart battle",true);
+    battleAction(get("#close-arena"),"shop","Shop","Return to shop (V / Esc)");
+    this.setup.addEventListener("click",()=>this.showSetup(this.panel.hidden));
+    get("#lab-dismiss").addEventListener("click",()=>this.showSetup(false));
     this.opponent=get("#lab-enemy");
     this.enemyCount=get("#lab-enemy-count");
     this.ghoulFloor=get("#lab-ghoul-floor");
@@ -194,8 +207,8 @@ export class DeveloperCombatLab {
   private paintCinematicsButton():void{
     this.cinematicsButton.setAttribute("aria-pressed",
       String(this.cinematicsEnabled));
-    this.cinematicsButton.textContent=
-      "Cinematic camera: "+(this.cinematicsEnabled?"ON":"OFF");
+    battleAction(this.cinematicsButton,"play","Intro",
+      this.cinematicsEnabled?"Disable cinematics and skip intro":"Enable cinematics for next fight");
   }
   get isActive():boolean{return this.active;}
   get currentScene():Scene|null{return this.active?this.renderer.currentScene:null;}
@@ -208,9 +221,15 @@ export class DeveloperCombatLab {
   nextFocus():void{this.renderer.nextFocus();}
   turnCamera(dx:number,dy:number):void{this.renderer.turnCamera(dx,dy);}
 
+  showSetup(open:boolean):void{
+    this.panel.hidden=!open;
+    this.setup.setAttribute("aria-expanded",String(open));
+    if(open)this.mode.focus();
+    else if(this.panel.contains(document.activeElement))this.setup.focus();
+  }
   open():void{
     this.active=true;
-    this.panel.hidden=false;
+    this.showSetup(false);
     this.refreshRoster();
     this.captured=captureLabEncounters(this.store.state);
     this.capture.replaceChildren(option("No captured fight",""),...this.captured.map(f=>option(f.label,f.id)));
@@ -382,6 +401,7 @@ export class DeveloperCombatLab {
       this.ticks=0;this.accumulated=0;this.paused=false;
       this.presentedTime=0;this.lastRenderedTime=-1;this.statusElapsed=0;
       this.renderer.watch(this.snapshot(),"recorded");
+      this.showSetup(false);
       this.paintStatus();
     }catch(error){
       this.paused=true;
@@ -453,8 +473,11 @@ export class DeveloperCombatLab {
     const heroes=state.actors.filter(a=>a.team==="heroes");
     const foes=state.actors.filter(a=>a.team==="monsters");
     const living=(arr:typeof heroes)=>arr.filter(a=>a.hp>0).length;
-    this.pauseButton.textContent=this.paused?"Resume":"Pause";
-    this.status.textContent=
+    const action=this.paused?"Resume":"Pause";
+    battleAction(this.pauseButton,this.paused?"play":"pause",action,action+" test",true);
+    this.status.textContent=state.time.toFixed(2)+"s   ·   "+(state.outcome==="fighting"
+      ?this.paused?"Paused":"Running":state.outcome.toUpperCase());
+    this.status.title=
       (this.capture.value?"CAPTURED LIVE · ":this.mode.value.toUpperCase()+" · ")+"Test #"+this.session+" · "+state.time.toFixed(2)+"s · "+
       "Heroes "+living(heroes)+"/"+heroes.length+" · Monsters "+
       living(foes)+"/"+foes.length+" · "+

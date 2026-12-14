@@ -112,46 +112,9 @@ body,
   color: #f4e2c3; text-shadow: 0 2px 5px #000;
 }
 body.arena-active #hud { display: none; }
-.arena-toolbar {
-  position: absolute; top: 16px; left: 16px; right: 16px;
-  display: flex; justify-content: space-between; gap: 12px;
-  align-items: start; padding: 12px 18px;
-  background: rgb(18 14 16 / 88%);
-  border: 1px solid #a55c38; border-radius: 6px;
-}
-.arena-toolbar strong { font-size: 21px; letter-spacing: 0.08em; color: #ffb472; }
-.arena-toolbar p { margin: 7px 0 0; color: #dbc0a7; font-size: 12px; }
-.arena-actions { display: flex; flex-wrap: wrap; gap: 8px; pointer-events: auto; }
-.arena-actions button {
-  background: #30211d; border: 1px solid #c78e63; border-radius: 5px;
-  color: #f4e2c3; padding: 9px 12px; cursor: pointer;
-}
-.arena-bottom {
-  position: absolute; bottom: 17px; left: 50%; transform: translateX(-50%);
-  width: min(760px, calc(100vw - 24px)); text-align: center;
-  background: rgb(18 14 16 / 90%); border: 1px solid #a55c38;
-  border-radius: 7px; padding: 12px;
-}
-.arena-bottom p { margin: 6px 0; }
-#arena-status { color: #ffbd85; font-weight: 700; font-size: 17px; }
-.arena-vitals { display: flex; justify-content: space-around; gap: 10px; color: #d6e5c7; }
-#arena-boss-health { color: #ff856d; }
-#arena-focus { color: #ffe1b3; font-weight: 650; }
-@media (max-width: 640px) {
-  .arena-toolbar { flex-direction: column; }
-  .arena-toolbar strong { font-size: 16px; }
-  .arena-bottom { font-size: 11px; }
-}
-
-#arena-stamina { color: #8fd2e8; }
-#arena-combat-info { color: #bce4d2; font-size: 12px; }
-
 /* Local model inspection shares the Babylon canvas but never advances combat. */
 #arena-model-panel[hidden]{display:none!important}
-#arena-hud[data-model-viewer="true"] .arena-bottom,
 #arena-hud[data-model-viewer="true"] .arena-world-hud,
-#arena-hud[data-model-viewer="true"] #arena-cinematic,
-#arena-hud[data-model-viewer="true"] #arena-source-toggle,
 #arena-hud[data-model-viewer="true"] #restart-arena{display:none!important}
 .arena-model-panel{
   position:absolute;bottom:18px;left:50%;transform:translateX(-50%);
@@ -169,10 +132,6 @@ body.arena-active #hud { display: none; }
 }
 .arena-model-panel small{color:#b6b6aa;font-size:11px}
 .arena-model-panel p{margin:0;color:#c6e0d1;overflow-wrap:anywhere}
-
-/* Fight source changes only the read-only spectator mode, never the day tick. */
-#arena-source-toggle[hidden] { display: none; }
-body.arena-active #arena-source-toggle { border-color: #73a5a3; }
 
 
 /* Persistent soundtrack control visible in both shop and spectator scenes. */
@@ -277,8 +236,7 @@ body.dungeon-active #music-panel { top: 119px; }
   display: flex; align-items: center; gap: 8px; margin-top: 9px;
   color: #f2d7a3; font-size: 12px; pointer-events: auto;
 }
-.dungeon-replay-picker select,
-.dungeon-playback-controls select {
+.dungeon-replay-picker select {
   color: #f5e1c0; background: #282a2d; border: 1px solid #927b52;
   border-radius: 4px; padding: 5px; max-width: min(350px,48vw);
 }
@@ -290,28 +248,12 @@ body.dungeon-active #music-panel { top: 119px; }
 }
 #dungeon-archive-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
 #dungeon-floor-select { color: #e7d5b7; background: #242b2c; padding: 4px; border-radius: 4px; }
-.dungeon-playback-controls {
-  display: flex; align-items: center; justify-content: center;
-  gap: 8px; flex-wrap: wrap; margin-bottom: 8px; pointer-events: auto;
-  border-bottom: 1px solid #5c5040; padding-bottom: 9px;
-}
-.dungeon-playback-controls button {
-  background: #2e2d2b; color: #f0d5a8; border: 1px solid #ac8961;
-  padding: 6px 10px; border-radius: 5px; cursor: pointer;
-}
-#dungeon-timeline { width: min(240px,32vw); accent-color: #d9af75; }
-#dungeon-clock { font-variant-numeric: tabular-nums; font-size: 11px; white-space: nowrap; }
-#dungeon-playback-status { flex-basis: 100%; font-weight: 700; color: #b4e6ce; }
-#dungeon-replay-select:focus-visible,
-.dungeon-playback-controls :focus-visible {
+#dungeon-replay-select:focus-visible {
   outline: 2px solid #e3b97f; outline-offset: 2px;
 }
 @media (max-width: 700px) {
   .dungeon-replay-picker { font-size: 10px; margin-top: 4px; }
   .dungeon-replay-picker select { max-width: 72vw; font-size: 10px; }
-  .dungeon-playback-controls { gap: 4px; }
-  #dungeon-timeline { width: min(200px,45vw); }
-  #dungeon-playback-status { font-size: 10px; }
 }
 
 /* UI rehaul foundation: one consistent visual language for the existing HUD.
@@ -388,59 +330,9 @@ body.dungeon-active #music-panel { top: 119px; }
 .dungeon-live-combat-summary strong { color:#ffc693; }
 .dungeon-live-combat-summary p { margin:6px 0; color:#f6d4bf; }
 .dungeon-live-combat-summary small { color:#c3b09e; }
-#dungeon-hud[data-live-combat-mode="arena"] .dungeon-live-combat-summary strong::after {
-  content:" · 3D ARENA";color:#c2e5c3;
-}
 @media(max-width:700px){
   .dungeon-live-combat-summary {
     top:166px;left:6px;width:min(220px,calc(100vw - 145px));
     font-size:10px;padding:6px;
   }
 }
-
-/* V Developer Combat Lab. Only visible during explicitly selected sandbox. */
-#arena-lab-panel[hidden]{display:none}
-.arena-lab-panel{
-  position:absolute;top:98px;left:16px;z-index:16;
-  max-height:min(74vh,750px);overflow-y:auto;
-  width:min(445px,calc(100vw - 32px));box-sizing:border-box;
-  border:1px solid #ac835b;border-radius:6px;
-  background:#151311f2;color:#f4dfc6;padding:14px;
-  pointer-events:auto;box-shadow:0 14px 40px #000b;
-  font:12px/1.45 system-ui,sans-serif;
-}
-.arena-lab-panel header{display:flex;justify-content:space-between;gap:8px;
-  flex-wrap:wrap;align-items:center;margin:0 0 12px}
-.arena-lab-panel header strong{font-size:14px;color:#ffbf8a}
-.arena-lab-panel header small,.arena-lab-panel>small{font-size:11px;color:#bfb1a2}
-.arena-lab-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.arena-lab-grid label{min-width:0;display:flex;flex-direction:column;gap:4px;
-  color:#dfd0ba;font-size:11px}
-.arena-lab-grid input:not([type=checkbox]),.arena-lab-grid select{
-  box-sizing:border-box;width:100%;min-height:32px;
-  padding:6px 8px;border:1px solid #826c55;border-radius:4px;
-  color:#f6dfbd;background:#29231e;font:12px system-ui,sans-serif;
-}
-.arena-lab-grid .arena-lab-check{flex-direction:row;align-items:center;gap:9px;
-  min-height:32px}
-.arena-lab-check input{accent-color:#ce975b}
-.arena-lab-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
-.arena-lab-actions button{padding:7px 10px;min-height:32px;
-  border:1px solid #92724c;border-radius:4px;color:#ffe3c2;
-  background:#423024;cursor:pointer}
-.arena-lab-actions button:hover{background:#603f2b}
-#lab-status{font:12px/1.5 ui-monospace,SFMono-Regular,monospace;
-  border-top:1px solid #6c5140;padding:9px 0 0;margin:10px 0 6px}
-#arena-hud[data-dev-lab=true] #arena-world-hud,
-#arena-hud[data-dev-lab=true] #arena-cinematic,
-#arena-hud[data-dev-lab=true] #arena-source-toggle,
-#arena-hud[data-dev-lab=true] #arena-tripo-toggle{display:none!important}
-#arena-hud[data-dev-lab=true] .arena-vitals{display:none}
-@media(max-width:740px){
-  .arena-lab-panel{top:143px;max-height:55vh}
-  .arena-lab-grid{gap:6px}
-  .arena-lab-panel header strong{font-size:12px}
-}
-
-#arena-hud[data-dev-lab=true] .arena-lab-panel{z-index:80;max-height:calc(100dvh - 120px)}
-#arena-hud[data-dev-lab=true] .arena-lab-grid :disabled{opacity:.55;cursor:not-allowed}

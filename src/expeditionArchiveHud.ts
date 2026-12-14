@@ -1,3 +1,5 @@
+import {renderHeroPortrait} from "./heroCard.ts";
+import {battleAction} from "./combatInterface.ts";
 import type {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
 import type {GameStore} from "./game/gameStore.ts";
 import {archiveAvailableDays,archiveBookmarks,archiveRecordingDestination,
@@ -18,6 +20,7 @@ export function setupExpeditionArchiveHud(
   const openButton=document.querySelector<HTMLButtonElement>("#open-archive")!;
   const boardButton=document.querySelector<HTMLButtonElement>("#open-archive-roster")!;
   const closeButton=document.querySelector<HTMLButtonElement>("#archive-close")!;
+  battleAction(closeButton,"close","Close","Close archive (H / Esc)",true);
   const list=document.querySelector<HTMLElement>("#archive-entries")!;
   const summary=document.querySelector<HTMLElement>("#archive-summary")!;
   const dayFilter=document.querySelector<HTMLSelectElement>("#archive-day-filter")!;
@@ -59,7 +62,7 @@ export function setupExpeditionArchiveHud(
       const empty=document.createElement("p");
       empty.textContent=selectedDay==="saved"
         ?"No saved recordings. Use Save on a recent fight."
-        :"No matching committed highlights on this day.";
+        :"No matching events on this day.";
       list.append(empty);
     }
   }
@@ -71,7 +74,12 @@ export function setupExpeditionArchiveHud(
     section.dataset.heroId=entry.heroId;
     section.dataset.kind=entry.kind;
     const heading=document.createElement("h3");
-    heading.textContent=entry.label+" · "+entry.heroName;
+    heading.textContent=entry.heroName;
+    const event=document.createElement("span");
+    event.className="archive-event";
+    event.textContent=entry.label;
+    heading.append(event);
+    const portrait=renderHeroPortrait({id:entry.heroId,name:entry.heroName});
     const when=document.createElement("p");
     when.className="archive-world-time";
     when.textContent=entry.clockLabel+(entry.floor===null?"":" · F"+entry.floor)+
@@ -81,7 +89,8 @@ export function setupExpeditionArchiveHud(
     note.textContent=entry.hasReplay
       ?"Recording available"
       :"Event only";
-    section.append(heading,when,note);
+    if(entry.hasReplay)note.className+=" sr-only";
+    section.append(portrait,heading,when,note);
     if(!entry.hasReplay)return section;
     const actions=document.createElement("div");
     actions.className="archive-entry-actions";

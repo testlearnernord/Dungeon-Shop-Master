@@ -29,6 +29,7 @@ export class CombatGroupWorldHud{
     host:HTMLElement,
     private readonly specs:readonly CombatantSpec[],
     cueStartTime=0,
+    private readonly displayName?:(id:string)=>string,
   ){
     this.cueTime=cueStartTime;
     this.root.id="group-combat-world-hud";
@@ -39,6 +40,7 @@ export class CombatGroupWorldHud{
       root.className="arena-actor-plate";
       root.dataset.actor=spec.team==="monsters"?"boss":"hero";
       root.dataset.actorId=spec.id;
+      if(spec.specialAbility==="grapple-throw")root.dataset.boss="true";
       const label=document.createElement("span");
       label.className="arena-actor-label";
       const track=document.createElement("span");
@@ -126,9 +128,8 @@ export class CombatGroupWorldHud{
       const actor=actors.get(spec.id);
       if(!actor){slot.root.hidden=true;continue;}
       const isBoss=spec.specialAbility==="grapple-throw";
-      const name=isBoss?"CAVE TROLL":
-        spec.team==="monsters"?"GHOUL":
-          "HERO · "+spec.role.toUpperCase();
+      const name=isBoss?"Cave Troll":spec.team==="monsters"?"Ghoul":
+        this.displayName?.(spec.id)??spec.role;
       paintCombatHealthPlate(slot.root,slot.fill,slot.label,
         project(new Vector3(actor.x,isBoss?7.4:
           spec.team==="monsters"?2.85:3.25,actor.z)),
