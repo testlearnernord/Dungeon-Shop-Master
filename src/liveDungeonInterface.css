@@ -280,9 +280,10 @@ body.live-dungeon-unified-active #world-event-feed .world-feed-toast{
 body.live-dungeon-unified-active #world-event-feed .world-feed-toast[data-category=death]{border-left:2px solid var(--echo-accent)}
 body.live-dungeon-unified-active #world-event-feed .world-feed-jump{align-items:center;padding:5px 0 5px 4px}
 body.live-dungeon-unified-active #world-event-feed .world-feed-portraits .hero-card-portrait.roster-portrait{border-radius:50%;box-shadow:none;border:none}
-body.live-dungeon-unified-active #world-event-feed .world-feed-body{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:.35em}
+body.live-dungeon-unified-active #world-event-feed .world-feed-body{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2px}
+body.live-dungeon-unified-active #world-event-feed .world-feed-toast:is([data-category=travel],[data-category=death]) .world-feed-body{grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:.35em}
 body.live-dungeon-unified-active #world-event-feed .world-feed-body strong{color:var(--echo-accent)}
-body.live-dungeon-unified-active #world-event-feed .world-feed-body strong>span:last-child{display:none}
+body.live-dungeon-unified-active #world-event-feed .world-feed-toast:is([data-category=travel],[data-category=death]) .world-feed-body strong>span:last-child{display:none}
 body.live-dungeon-unified-active #world-event-feed .world-feed-detail{font:600 .91em/1.26 var(--ld-face);color:var(--ld-text);text-shadow:var(--ld-shade)}
 body.live-dungeon-unified-active #world-event-feed .world-feed-reward-lines,body.live-dungeon-unified-active #world-event-feed .world-feed-prompt{grid-column:1/-1}
 body.live-dungeon-unified-active #world-event-feed .world-feed-toast:not(:hover,:focus-within) .world-feed-prompt:not(.world-feed-unavailable){display:none}
