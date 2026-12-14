@@ -16,7 +16,8 @@ function meter(label:string,value:number,max:number,cls:string,detail:string){
 export function renderMonsterCard(card:MonsterCardView,variant:"expanded"|"mini"="expanded"):HTMLElement{
  const root=el("article","hero-card hero-card--"+variant+" monster-card");root.dataset.monsterKey=card.key;root.dataset.level=String(card.level);
  const identity=el("div","monster-card-identity"),info=el("div","monster-card-identity-info");
- info.append(el("small","monster-eyebrow",card.species==="ghoul"?"Undead":"Boss"),el("strong","monster-card-name",card.name),el("span","monster-card-status","Level "+card.level+" · "+card.activity));
+ const kind=card.species==="ghoul"?"Undead":"Boss";
+ info.append(el("strong","monster-card-name",card.name),el("span","monster-card-status",kind+" · Lv "+card.level+" · "+card.activity));
  identity.append(renderMonsterPortrait(card),info);root.append(identity,
    meter("HP",card.health,card.maxHealth,"monster-hp",Math.ceil(card.health)+" / "+card.maxHealth),
    meter("XP",card.progress,100,"monster-xp",card.xp+" XP"+(card.progress===100?" · MAX":"")));

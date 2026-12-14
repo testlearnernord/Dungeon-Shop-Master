@@ -63,8 +63,8 @@ export function setupLiveDungeonHud(
   const fill=node("div","galvik-mana-fill");fill.style.width="100%";manaTrack.append(fill);manaCopy.append(manaLabel,manaTrack);mana.append(galvikSprite("crystal"),manaCopy);
   const veil=node("div","galvik-veil");veil.setAttribute("aria-hidden","true");veil.append(node("div","galvik-veil-ring"),node("div","galvik-veil-pulse"));root.prepend(veil);
   const toggle=node("button","galvik-enter live-dungeon-mode-toggle");toggle.type="button";
-  const toggleArt=galvikSprite("eye"),toggleText=node("span","","The Power of Galvik");
-  toggle.append(toggleArt,toggleText);toggle.setAttribute("aria-pressed","false");
+  const toggleText=node("span","","The Power of Galvik");
+  toggle.append(galvikSprite("eye"),toggleText);toggle.setAttribute("aria-pressed","false");
   const relicDialog=setupRelicLedgerDialog(()=>store.state);
   const relicButton=node("button","galvik-relic-button");relicButton.type="button";relicButton.title="Relic collection";relicButton.setAttribute("aria-label","Relic collection");
   const relicCount=node("span","","Relics");relicButton.append(galvikSprite("crystal"),relicCount);
@@ -78,7 +78,7 @@ export function setupLiveDungeonHud(
   const rosterHeading=node("header","live-roster-heading");rosterHeading.append(rosterTitle,filterBar);
   const rosterSlot=node("div","live-roster-slot");
   const monsterSection=node("details","live-monster-section");monsterSection.open=true;
-  const monsterTitle=node("summary","","Monsters on floor"),monsterList=node("div","live-monster-list");
+  const monsterTitle=node("summary","","Hostiles"),monsterList=node("div","live-monster-list");
   monsterSection.append(monsterTitle,monsterList);
   const recoverySection=node("section","live-recovery-section"),recoveryTitle=node("h3","","Recovery");
   const recoveryRow=node("button","live-monster-row live-tettel-row");recoveryRow.type="button";
@@ -164,7 +164,7 @@ export function setupLiveDungeonHud(
   const tutorial=node("aside","galvik-panel tutorial-recovery-panel");
   const tutorialTitle=node("h3","","The Forgotten Crystal");
   const tutorialText=node("p","","");
-  tutorial.append(tutorialTitle,tutorialText);
+  tutorial.append(galvikSprite("crystal"),tutorialTitle,tutorialText);
   rail.append(context,encounters,tutorial);
   function syncTutorial(){
     const s=store.state,rel=s.uniqueRelics?.find(r=>r.id==="forgotten-crystal");
@@ -296,7 +296,8 @@ export function setupLiveDungeonHud(
     headline.textContent=active?"The Power of Galvik":"The Living Dungeon";
     subtitle.textContent=active?"Divine intervention":"Observation";
     statusText.textContent=active?"Time frozen":"Time flowing";
-    statusArt.replaceChildren(uiIcon(active?"pause":"play"));
+    statusArt.replaceChildren(active?galvikSprite("freeze"):uiIcon("play"));
+    toggle.replaceChildren(galvikSprite(active?"observe":"eye"),toggleText);
     toggleText.textContent=active?"Return to observation":"The Power of Galvik";
     toggle.setAttribute("aria-pressed",String(active));onModeChanged(active);
   }
@@ -311,8 +312,8 @@ export function setupLiveDungeonHud(
     document.body.classList.toggle("galvik-power-active",active);
     title.hidden=mana.hidden=relicButton.hidden=status.hidden=toggle.hidden=roster.hidden=rail.hidden=bar.hidden=audioButton.hidden=!live;
     if(!live)relicDialog.close();else{
-      const count="Relics "+UNIQUE_RELICS.filter(d=>ownsRelic(store.state,d.id)).length+"/"+UNIQUE_RELICS.length;
-      if(relicCount.textContent!==count)relicCount.textContent=count;relicDialog.sync();
+      const count=UNIQUE_RELICS.filter(d=>ownsRelic(store.state,d.id)).length+"/"+UNIQUE_RELICS.length;
+      if(relicCount.textContent!==count){relicCount.textContent=count;relicButton.title="Relic collection · "+count;}relicDialog.sync();
     }
     toggle.disabled=!active&&!canEnter();
     observationBar.hidden=active;

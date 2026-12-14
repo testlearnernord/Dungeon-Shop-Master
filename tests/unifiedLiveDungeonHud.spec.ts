@@ -73,6 +73,28 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
     await expect(hud).not.toHaveClass(/galvik-intervention/);
     await hud.locator("#dungeon-reset-camera").click();
   }
+  const focus=()=>page.evaluate(async()=>{
+    const probe=await import("/Dungeon-Shop-Master/tests/scene.ts");
+    return probe.inspectFloorFocus();
+  });
+  const ghoul=hud.locator(".live-monster-row[data-monster-key]").first();
+  await ghoul.click();
+  await expect(ghoul).toHaveAttribute("aria-pressed","true");
+  await expect(hud.locator("#dungeon-hero-detail .monster-card")).toBeVisible();
+  await expect.poll(focus).toEqual({count:1,pickable:false});
+  await toggle.click();
+  await expect(hud.locator(".live-context-tabs")).toBeVisible();
+  await expect(hud.locator(".live-context-tabs button").first()).toHaveText("Monster");
+  await expect(hud.locator(".live-dungeon-status .galvik-sprite")).toBeVisible();
+  if(previews){
+    await page.mouse.move(800,450);
+    await page.mouse.wheel(0,-600);
+    await capture("galvik-monster");
+  }
+  await hud.locator("#dungeon-clear-hero").click();
+  await expect.poll(focus).toEqual({count:0,pickable:false});
+  await toggle.click();
+  await hud.locator("#dungeon-reset-camera").click();
   const fold=page.locator(".world-feed-fold");
   await fold.click();await expect(fold).toHaveAttribute("aria-expanded","false");
   await fold.click();await expect(fold).toHaveAttribute("aria-expanded","true");
@@ -90,6 +112,7 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await hero.hover();
   await expect(page.locator("#world-hero-card-mini")).toBeVisible();
   await hero.click();
+  await expect.poll(focus).toEqual({count:1,pickable:false});
   const profile=hud.locator("#dungeon-hero-detail");
   await expect(profile).toBeVisible();
   await expect(profile.locator(".dossier-tabs")).toBeVisible();
