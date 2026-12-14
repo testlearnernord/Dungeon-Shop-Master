@@ -53,14 +53,16 @@ jobs:
             if git log -1 --format=%s HEAD^2 | grep -Fq '[hud-preview]'; then
               export DSM_LIVE_PREVIEWS=1
             fi
-            xvfb-run -a npx playwright test tests/unifiedLiveDungeonHud.spec.ts
+            # Keep boot diagnostics intact if the menu check failed. Playwright
+            # clears its output and report directories at the start of each run.
+            PLAYWRIGHT_HTML_OUTPUT_DIR=live-report xvfb-run -a npx playwright test tests/unifiedLiveDungeonHud.spec.ts --output=live-results
           fi
       - name: Save LIVE interface previews
-        if: success() && hashFiles('test-results/**/live-*.jpg') != ''
+        if: success() && hashFiles('live-results/**/live-*.jpg') != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: live-hud-${{ github.run_id }}-${{ github.run_attempt }}
-          path: test-results/**/live-*.jpg
+          path: live-results/**/live-*.jpg
           retention-days: 7
       - name: Upload browser failure diagnostics
         if: failure()
@@ -70,5 +72,7 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            live-report/
+            live-results/
           if-no-files-found: ignore
           retention-days: 7
