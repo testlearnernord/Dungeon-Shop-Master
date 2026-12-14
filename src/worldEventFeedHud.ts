@@ -152,9 +152,11 @@ export function setupWorldEventFeed(
     categories.append(label);categoryInputs.set(category,checkbox);
   }
   const help=document.createElement("small");
-  help.textContent="One saved world event source · Click to observe. Death warnings stay until dismissed.";
+  help.textContent="Death alerts stay until acknowledged.";
   panel.append(panelTitle,levelLabel,durationLabel,categories,help);
-  footer.append(settingsButton,panel);
+  const fold=document.createElement("button");fold.type="button";fold.className="world-feed-fold";fold.setAttribute("aria-label","Collapse World Echoes");fold.setAttribute("aria-expanded","true");fold.append(uiIcon("chevron"));
+  const lane=document.createElement("div");lane.className="world-feed-lane";lane.append(settingsButton,fold);footer.append(lane,panel);
+  fold.addEventListener("click",()=>{const folded=root.classList.toggle("world-feed-folded");fold.setAttribute("aria-expanded",String(!folded));fold.setAttribute("aria-label",folded?"Expand World Echoes":"Collapse World Echoes");fold.title=folded?"Expand World Echoes":"Collapse World Echoes";});
   root.append(stack,footer);
   document.body.append(root);
 
@@ -162,6 +164,7 @@ export function setupWorldEventFeed(
   const active=new Map<string,{node:HTMLElement;clear:()=>void;arm:()=>void}>();
   const capture=createSleepEchoCapture();
   let resting=false;
+  const updateCount=()=>{const n=active.size+pending.length;settingsCaption.textContent=n?"World Echoes · "+n:"World Echoes";};
   const saveSettings=()=>{
     settings={level:level.value as WorldFeedLevel,
       seconds:Number(duration.value) as WorldFeedSeconds,
@@ -175,7 +178,7 @@ export function setupWorldEventFeed(
       item.clear();active.delete(id);item.node.remove();
     }
     for(let i=pending.length-1;i>=0;i--)if(!settings.enabled.includes(pending[i].category))pending.splice(i,1);
-    drain();
+    drain();updateCount();
   };
   level.addEventListener("change",()=>{
     for(const category of WORLD_FEED_CATEGORIES)
@@ -216,10 +219,11 @@ export function setupWorldEventFeed(
       const body=document.createElement("span");
       body.className="world-feed-body";
       const title=document.createElement("strong");
-      title.append(emblem,document.createTextNode(item.title));
+      const compactTitle=item.category==="death"?"Life signal lost":item.title.toLowerCase().replace(/^./,c=>c.toUpperCase());
+      title.append(emblem,document.createTextNode(compactTitle));title.title=item.title;
       const detail=document.createElement("span");
       detail.className="world-feed-detail";
-      detail.textContent=item.card?.summary??item.detail;
+      detail.textContent=item.card?.summary??(item.category==="death"?(item.participants?.map(p=>p.name).join(" · ")||"Adventurer")+" · Fate unconfirmed":item.detail);detail.title=item.detail;
       body.append(title,detail);
       const rewardLines=document.createElement("span");
       rewardLines.className="world-feed-reward-lines";
@@ -239,7 +243,7 @@ export function setupWorldEventFeed(
       const replay=item.target.kind==="recorded-fight"||item.target.kind==="party-boss-recording";
       const promptText=document.createElement("span");
       promptText.textContent=replay?"Replay":item.target.kind==="hero-profile"?"View hero":"Observe";
-      prompt.append(uiIcon(replay?"play":item.target.kind==="hero-profile"?"users":"map"),promptText);
+      prompt.title=promptText.textContent;prompt.setAttribute("aria-label",promptText.textContent);prompt.append(uiIcon(replay?"play":item.target.kind==="hero-profile"?"users":"map"),promptText);
       body.append(prompt);
       if(portraits.childElementCount)action.append(portraits);
       else action.classList.add("world-feed-jump--no-portrait");
@@ -250,11 +254,11 @@ export function setupWorldEventFeed(
       close.setAttribute("aria-label","Dismiss "+item.title);
       close.append(uiIcon("close"));
       toast.append(action,close);
-      if(item.card){
+      if(item.card||item.category==="death"||item.detail!==detail.textContent){
         const disclosure=document.createElement("details");
         disclosure.className="world-feed-disclosure";
         const summary=document.createElement("summary");
-        summary.textContent="Details";
+        summary.append(uiIcon("info"));summary.title="Full event report";
         summary.setAttribute("aria-label","Full event report");
         const report=document.createElement("p");report.textContent=item.detail;
         disclosure.append(summary,report);toast.append(disclosure);
@@ -263,7 +267,7 @@ export function setupWorldEventFeed(
       const stop=()=>{if(timer!==undefined)clearTimeout(timer);};
       const dispose=()=>{
         stop();active.delete(item.id);toast.remove();
-        drain();
+        drain();updateCount();
       };
       const arm=()=>{
         stop();
@@ -303,6 +307,7 @@ export function setupWorldEventFeed(
       active.set(item.id,{node:toast,clear:stop,arm});
       arm();
     }
+    updateCount();
   }
   function enqueue(entries:readonly WorldFeedEntry[]):void{
     for(const item of entries){
@@ -315,13 +320,13 @@ export function setupWorldEventFeed(
       const selected=pending.slice(-10);
       pending.splice(0,pending.length,...selected);
     }
-    drain();
+    drain();updateCount();
   }
   const collection=createWorldFeedCollection(store.state);
   function present(batch:WorldFeedBatch):void{
     if(batch.reset){
       for(const item of active.values()){item.clear();item.node.remove();}
-      active.clear();pending.length=0;
+      active.clear();pending.length=0;updateCount();
     }
     const live=capture.route(batch);
     if(live.length){

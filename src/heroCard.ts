@@ -86,8 +86,7 @@ function identity(hero:HeroCardView):HTMLElement{
   const row=make("header","hero-card-identity");
   const info=make("span","hero-card-person");
   const name=make("strong","hero-card-name",
-    hero.name+(hero.level!==null?" · Lv "+hero.level:"")+
-    " · "+hero.role.toUpperCase());
+    hero.name+(hero.level!==null?" · Lv "+hero.level:""));
   const state=make("small","hero-card-status",hero.source==="recorded"?
     "RECORDED · "+hero.status.toUpperCase():
     hero.source==="training"?"TRAINING · "+hero.status.toUpperCase():
@@ -96,7 +95,7 @@ function identity(hero:HeroCardView):HTMLElement{
   info.append(name,state);
   const sigil=pict(hero.role==="tank"?"shield":
     hero.role==="healer"?"heart":"swords",hero.role);
-  sigil.classList.add("hero-card-role");
+  sigil.classList.add("hero-card-role");sigil.setAttribute("aria-label",hero.role);
   row.append(renderHeroPortrait(hero),info,sigil);
   return row;
 }
@@ -185,7 +184,7 @@ function stats(hero:HeroCardView):HTMLElement{
 }
 function situation(hero:HeroCardView):HTMLElement{
   const zone=make("section","hero-card-situation");
-  zone.append(label("CURRENT ACTIVITY"));
+  zone.append(label("ACTIVITY"));
   const chips=make("div","hero-card-chips");
   const entries:[InterfaceIcon,string][]=[];
   if(hero.activity)entries.push(["map",hero.activity]);
@@ -210,7 +209,7 @@ function situation(hero:HeroCardView):HTMLElement{
 }
 function inventory(hero:HeroCardView):HTMLElement{
   const zone=make("section","hero-card-inventory");
-  zone.append(label("CARRIED GOODS"));
+  zone.append(label("INVENTORY"));
   if(!hero.inventory){
     zone.append(make("small","hero-card-unknown",
       "Items were not saved in this recording"));return zone;
@@ -244,7 +243,7 @@ function combat(hero:HeroCardView):HTMLElement{
 }
 function actions(hero:HeroCardView):HTMLElement{
   const zone=make("section","hero-card-events");
-  zone.append(label("LATEST ECHOES"));
+  zone.append(label("ECHOES"));
   if(!hero.recent.length)zone.append(make("small","hero-card-unknown",
     hero.source==="recorded"?"Historical events not present in tape":
       "No recent signals"));
