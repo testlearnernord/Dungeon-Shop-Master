@@ -1766,6 +1766,25 @@ export function frameChamber(theme:string,detail=false){
   return true;
 }
 
+/** Read the real colour buffer at the end of the next render. Only used
+ * for explicitly requested motion previews. No test hooks in the game. */
+export function chamberFrame(){
+  const scene=currentTestScene()!;
+  return new Promise<string>(resolve=>scene.onAfterRenderObservable.addOnce(()=>{
+    resolve(scene.getEngine().getRenderingCanvas()!.toDataURL("image/jpeg",.92).split(",")[1]);
+  }));
+}
+
+export function inspectAtmosphere(){
+  const scene=currentTestScene()!;
+  const batches=scene.meshes.filter(m=>m.name==="chamber-atmosphere");
+  const mesh=batches[0];
+  return {count:batches.length,indices:mesh?.isEnabled()?mesh.getTotalIndices():0,
+    ready:!!(mesh?.subMeshes?.[0]?.effect??mesh?.material?.getEffect())?.isReady(),
+    passive:!!mesh&&!mesh.isPickable&&!mesh.checkCollisions,
+    light:scene.lights.find(l=>l.name.startsWith("dungeon-torchlight-"))?.intensity};
+}
+
 export function inspectChamberLighting(){
   const scene=currentTestScene()!;
   const roots=scene.meshes.filter(m=>m.metadata?.dungeonRoomArt);

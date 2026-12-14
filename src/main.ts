@@ -830,7 +830,7 @@ engine.runRenderLoop(() => {
   const renderStarted=performance.now();
   if (dungeon.isActive) {
     tableVisuals.suspendHq();
-    dungeon.update(engine.getDeltaTime() / 1000);
+    dungeon.update(engine.getDeltaTime() / 1000,worldClockPacer.presentationAlpha);
     liveDungeonHud.sync();
     dungeon.currentScene?.render();
   } else if (arena.isActive) {

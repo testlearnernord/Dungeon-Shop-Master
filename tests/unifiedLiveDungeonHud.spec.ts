@@ -1,3 +1,4 @@
+import {writeFile} from "node:fs/promises";
 import {spawnSync} from "node:child_process";
 import {seedLiveBattle} from "./seedLiveBattle";
 import {expect,test} from "@playwright/test";
@@ -9,10 +10,23 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   const previews=process.env.DSM_LIVE_PREVIEWS==="1";
   // Like the HUD preview, this is an explicit opt-in on the PR head.
   // Keep the five room shots independent of the shop and combat galleries.
-  const roomShots=process.env.DSM_CHAMBER_PREVIEWS==="1"||
-    (process.env.GITHUB_EVENT_NAME==="pull_request"&&
-      spawnSync("git",["log","-1","--format=%s","HEAD^2"],{encoding:"utf8"})
-        .stdout?.includes("[chamber-preview]"));
+  const subject=process.env.GITHUB_EVENT_NAME==="pull_request"?
+    spawnSync("git",["log","-1","--format=%s","HEAD^2"],{encoding:"utf8"}).stdout??"":"";
+  const motion=process.env.DSM_CHAMBER_MOTION==="1"||subject.includes("[chamber-motion]");
+  const roomShots=motion||process.env.DSM_CHAMBER_PREVIEWS==="1"||subject.includes("[chamber-preview]");
+  if(motion)test.setTimeout(330000);
+  async function film(theme:string){
+    if(!motion)return;
+    for(let i=0;i<60;i++){
+      const data=await page.evaluate(async()=>{
+        const {chamberFrame}=await import("/Dungeon-Shop-Master/tests/scene.ts");
+        (window as any).__shopTestAdvanceWorldTicks(1);
+        return chamberFrame();
+      });
+      const name="live-motion-"+theme+"-"+String(i).padStart(3,"0")+".jpg";
+      await writeFile(testInfo.outputPath(name),Buffer.from(data,"base64"));
+    }
+  }
   async function capture(mode:string){
     if(!previews&&!roomShots)return;
     if(mode.startsWith("chamber-")){
@@ -70,6 +84,11 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
 
   const chambers=()=>page.evaluate(async()=>
     (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectChamberLighting());
+  const effects=()=>page.evaluate(async()=>
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectAtmosphere());
+  await expect.poll(effects).toMatchObject({count:1,passive:true,ready:true});
+  const all=await effects();
+  expect(all.indices).toBeGreaterThan(0);
   const whole=await chambers();
   expect(whole).toMatchObject({themes:["hall","crypt","guardroom","vault","hall"],
     tiles:145,lit:5,visible:5,scoped:true,unpickable:true});
@@ -133,6 +152,7 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await hero.click();
   await expect.poll(focus).toEqual({count:1,pickable:false});
   const personal=await chambers();
+  expect((await effects()).indices).toBeLessThan(all.indices);
   expect(personal.visible).toBeLessThan(whole.visible);
   expect(personal.lit).toBeLessThan(whole.lit);
   const profile=hud.locator("#dungeon-hero-detail");
@@ -155,7 +175,10 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await expect(profile).toBeVisible();
   await expect(profile.locator(".hero-card")).toHaveAttribute("data-hero-id",id!);
   await expect(profile.locator(".dossier-deck")).toHaveAttribute("data-page","inventory");
+  const frozen=(await effects()).light;
   await capture("galvik-loot");
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  expect((await effects()).light).toBe(frozen);
   await hud.locator(".live-intervention-actions").getByRole("button",{name:"Wallbreaker",exact:true}).click();
   await expect(hud.locator(".live-intervention-context")).toBeVisible();
   await capture("wallbreaker");
@@ -185,13 +208,30 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
     };
     await hud.locator('#dungeon-floor-controls [data-floor="1"]').click();
     expect(await chambers()).toEqual(whole);
+    expect((await effects()).indices).toBe(all.indices);
     for(const theme of ["hall","crypt","vault","guardroom"])await portrait(theme);
+    await portrait("crypt",true);
+    await film("crypt");
+    const tick=()=>page.evaluate(()=>(window as any).__shopTestAdvanceWorldTicks(4));
+    const intensity=async()=>(await effects()).light;
+    const initial=await intensity();
+    await tick();
+    await expect.poll(intensity).not.toBe(initial);
+    const moving=await intensity();
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await expect.poll(intensity).not.toBe(moving);
+    const still=await intensity();
+    await tick();
+    await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    expect(await intensity()).toBe(still);
+    await page.emulateMedia({reducedMotion:"no-preference"});
     // Only show a workshop on a deep floor that actually contains one.
     for(let floor=5;floor<=9;floor++){
       await hud.locator('#dungeon-floor-controls [data-floor="'+floor+'"]').click();
       if((await chambers()).themes.includes("workshop")){
         await portrait("workshop");
         await portrait("workshop",true);
+        await film("workshop");
         break;
       }
     }

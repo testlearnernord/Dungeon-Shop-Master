@@ -13,10 +13,12 @@ export interface DungeonWallDetail extends DungeonPoint {
 }
 export interface ChamberTile extends DungeonPoint {
   readonly index:number;
+  readonly reserved:boolean;
   /** Clockwise from east in the X/Z plane. Gaps are actual openings. */
   readonly edges:readonly number[];
 }
 export interface DungeonRoomArtPlan {
+  readonly wearSeed:number;
   readonly tiles:readonly ChamberTile[];
   readonly room:DungeonRoom;
   readonly theme:DungeonRoomTheme;
@@ -35,6 +37,15 @@ function reservedArtCells(layout:DungeonLayout){
 function artRank(seed:number,p:DungeonPoint){
   return Math.imul(seed^Math.imul(p.x+1,73856093)^Math.imul(p.z+1,19349663),1597334677)>>>0;
 }
+/** Private to a single surface or fixture. Never consume a campaign RNG. */
+export function chamberNoise(seed:number,cell:number){
+  let state=(seed^Math.imul(cell+1,0x9e3779b1))>>>0;
+  return ()=>{
+    state=(Math.imul(1664525,state)+1013904223)>>>0;
+    return state/4294967296;
+  };
+}
+
 export function dungeonRoomArtPlan(layout:DungeonLayout):readonly DungeonRoomArtPlan[]{
   const footprints=new Map(layout.rooms.map(r=>[r.id,dungeonRoomCells(layout,r)]));
   const reserved=reservedArtCells(layout);
@@ -71,10 +82,10 @@ export function dungeonRoomArtPlan(layout:DungeonLayout):readonly DungeonRoomArt
       Math.abs(a.x-room.x)+Math.abs(a.z-room.z)-Math.abs(b.x-room.x)-Math.abs(b.z-room.z))[0];
     const floorAccent=accent?{x:(accent.x-room.x)*TILE,z:(accent.z-room.z)*TILE}:null;
     const tiles=footprints.get(room.id)!.map(({x,z})=>({
-      x:(x-room.x)*TILE,z:(z-room.z)*TILE,index:z*layout.width+x,
+      x:(x-room.x)*TILE,z:(z-room.z)*TILE,index:z*layout.width+x,reserved:reserved.has(key({x,z})),
       edges:cardinal.flatMap(([dx,dz],edge)=>tileAt(layout,x+dx,z+dz)==="wall"?[edge]:[]),
     }));
-    return {room,theme,anchors,wallDetails,floorAccent,tiles};
+    return {room,theme,wearSeed:artRank(layout.seed,room),anchors,wallDetails,floorAccent,tiles};
   });
 }
 

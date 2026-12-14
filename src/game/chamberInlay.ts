@@ -5,7 +5,7 @@ import {Texture} from "@babylonjs/core/Materials/Textures/texture";
 import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {VertexData} from "@babylonjs/core/Meshes/mesh.vertexData";
 import {DUNGEON_WORLD_TILE_SIZE as TILE} from "./dungeonObservationOrientation.ts";
-import type {DungeonRoomArtPlan,DungeonRoomTheme} from "./dungeonRoomArtPlan.ts";
+import {chamberNoise,type DungeonRoomArtPlan,type DungeonRoomTheme} from "./dungeonRoomArtPlan.ts";
 
 const turn=2*Math.PI;
 type Canvas=CanvasRenderingContext2D;
@@ -64,6 +64,59 @@ function seal(c:Canvas,theme:DungeonRoomTheme,trim:string){
   }
 }
 
+/** Cut a dark fissure with a fine, light-catching lip and a smaller fork.
+ * The existing inlay bakes these marks once, in local stone coordinates. */
+function fissure(c:Canvas,noise:()=>number,steps:number,width:number){
+  let x=0,y=0;
+  for(let i=0;i<steps;i++){
+    const dx=.09+noise()*.15,dy=(noise()-.5)*.32;
+    c.lineWidth=width*(1-.65*i/steps);
+    for(const offset of [.034,0]){
+      c.strokeStyle=offset?"#e1c49b63":"#0c090dd4";
+      c.beginPath();c.moveTo(x,y+offset);c.lineTo(x+dx,y+dy+offset);c.stroke();
+    }
+    x+=dx;y+=dy;
+    if(steps>4&&i===2){
+      c.save();c.translate(x,y);c.rotate(noise()>.5?1.05:-1.05);
+      fissure(c,noise,3,width*.64);c.restore();
+    }
+  }
+}
+
+function weathering(c:Canvas,plan:DungeonRoomArtPlan){
+  const damp=plan.theme==="crypt",ash=plan.theme==="workshop";
+  for(const tile of plan.tiles){
+    if(tile.reserved||tile.x===plan.floorAccent?.x&&tile.z===plan.floorAccent.z)continue;
+    const noise=chamberNoise(plan.wearSeed,tile.index);
+    c.save();c.translate(tile.x,tile.z);
+    c.beginPath();c.rect(-TILE/2,-TILE/2,TILE,TILE);c.clip();
+    if(noise()<(damp?.48:.24)){
+      c.save();c.rotate(noise()*turn);c.translate(-.78,noise()-.5);
+      fissure(c,noise,7+Math.floor(noise()*4),.065);c.restore();
+    }
+    for(const edge of tile.edges){
+      if(noise()>(damp?.96:ash?.8:.48))continue;
+      c.save();c.rotate(edge*turn/4);
+      // Moss creeps out of damp joints. Kiln corners collect clinker and ash.
+      const centre=noise()*1.5-.75;
+      const depth=damp?.74:ash?.58:.35;
+      for(let j=0;j<7;j++){
+        const x=1.14-noise()*depth,y=centre+(noise()-.5)*1.25;
+        pool(c,x,y,.21+noise()*.38,ash?"#201615":damp?"#26371e":"#302817");
+        for(let i=0;i<16;i++){
+          const u=x+(noise()-.5)*.46,v=y+(noise()-.5)*.54,r=.028+noise()*.089;
+          c.fillStyle=ash?"#171217be":damp?"#48642ad6":"#504d28ab";
+          c.fillRect(u,v,r,r*.75);
+          c.fillStyle=ash?"#b3876366":damp?"#aac462a8":"#b9a56575";
+          c.fillRect(u,v,r*.7,.031);
+        }
+      }
+      c.restore();
+    }
+    c.restore();
+  }
+}
+
 function paint(c:Canvas,plan:DungeonRoomArtPlan,trim:string,light:string){
   // Borders stop at doors. Each strip runs along the inner face of a real wall.
   for(const tile of plan.tiles)for(const edge of tile.edges){
@@ -78,6 +131,7 @@ function paint(c:Canvas,plan:DungeonRoomArtPlan,trim:string,light:string){
     c.translate(.865,0);c.rotate(turn/8);c.fillRect(-.076,-.076,.152,.152);
     c.restore();
   }
+  weathering(c,plan);
   for(const p of plan.anchors){
     pool(c,p.x,p.z,1.56,"#040409");
     pool(c,p.x,p.z,4.8,light);
