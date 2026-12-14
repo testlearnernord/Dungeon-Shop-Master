@@ -17,14 +17,22 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   if(motion)test.setTimeout(330000);
   async function film(theme:string){
     if(!motion)return;
-    for(let i=0;i<60;i++){
-      const data=await page.evaluate(async()=>{
+    // Batch the GPU readbacks in the browser so that transport and trace
+    // overhead do not cost a second software render for every single frame.
+    for(let first=0;first<50;first+=10){
+      const frames=await page.evaluate(async()=>{
         const {chamberFrame}=await import("/Dungeon-Shop-Master/tests/scene.ts");
-        (window as any).__shopTestAdvanceWorldTicks(1);
-        return chamberFrame();
+        const frames:string[]=[];
+        for(let i=0;i<10;i++){
+          (window as any).__shopTestAdvanceWorldTicks(1);
+          frames.push(await chamberFrame());
+        }
+        return frames;
       });
-      const name="live-motion-"+theme+"-"+String(i).padStart(3,"0")+".jpg";
-      await writeFile(testInfo.outputPath(name),Buffer.from(data,"base64"));
+      for(const [offset,data] of frames.entries()){
+        const name="live-motion-"+theme+"-"+String(first+offset).padStart(3,"0")+".jpg";
+        await writeFile(testInfo.outputPath(name),Buffer.from(data,"base64"));
+      }
     }
   }
   async function capture(mode:string){
