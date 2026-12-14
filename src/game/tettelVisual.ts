@@ -89,12 +89,13 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
     // guided to the physical carried item after each authored pose sample.
     // Blend in/out without resetting the gait on every task switch.
     ambientSeconds+=dt;
-    const carryStyle=carryingBody?"two-hand":tettelCarryStyle(cargoItemId);
+    const carryStyle=carryingBody?"shoulder":tettelCarryStyle(cargoItemId);
     if(carryStyle!=="none")lastCarryStyle=carryStyle;
     // Small merchandise rides in one hand. Big equipment uses two separated
     // grips; never place both wrists on top of a tiny healing herb or loaf.
-    const requestedCarry=carryStyle!=="none"&&
-      !(phase==="stock"&&sample.workGesture)?1:0;
+    const requestedCarry=phase==="corpse-pickup"?Math.max(0,Math.min(1,(time-.45)*2)):
+      phase==="corpse-deposit"?Math.max(0,1-time):
+      carryStyle!=="none"&&!(phase==="stock"&&sample.workGesture)?1:0;
     carryBlend+=(requestedCarry-carryBlend)*Math.min(1,dt*7);
     const ambient=sampleTettelAmbient(ambientSeconds);
     const requestedScratch=phase==="idle"&&carryStyle==="none"
@@ -119,7 +120,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
     const cashier=phase==="cashier"&&carryStyle==="none"
       ?sampleTettelCashierGesture(cashierServiceAgeSeconds)
       :sampleTettelCashierGesture(Infinity);
-    const activeStyle=carryStyle!=="none"?carryStyle:lastCarryStyle;
+    const activeStyle=phase==="corpse-pickup"||phase==="corpse-deposit"?"shoulder":carryStyle!=="none"?carryStyle:lastCarryStyle;
     const handError=armPose?.apply({
       carryStyle:activeStyle,carryWeight:carryBlend,
       receiveWeight:cashier.receiveWeight,offerWeight:cashier.offerWeight,

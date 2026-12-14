@@ -27,7 +27,7 @@ export const WALL_TORCH_IDS=["wall-torch-0","wall-torch-1","wall-torch-2","wall-
 export type WallTorchId=typeof WALL_TORCH_IDS[number];
 export const isWallTorchId=(id:unknown):id is WallTorchId=>typeof id==="string"&&WALL_TORCH_IDS.some(x=>x===id);
 export type FurnitureKind=WallTorchId|`shelf-${number}`|"counter"|
-  "desk"|"chest"|"candle"|"bed"|"adventurer-board"|"galvik-portrait"|"cellar-chest"|"cellar-table"|"cellar-forge"|"cellar-pond"|"recovered-goods-chest"|"world-clock";
+  "desk"|"chest"|"candle"|"bed"|"adventurer-board"|"galvik-portrait"|"cellar-chest"|"cellar-table"|"cellar-forge"|"cellar-pond"|"cellar-graveyard"|"recovered-goods-chest"|"world-clock";
 export type FurnitureMount="shop-floor"|"private-floor"|"shop-wall";
 export type FurniturePurpose="stock"|"checkout"|"sleep"|"debt"|"storage"|
   "light"|"roster"|"decoration"|"observation"|"crafting";
@@ -96,6 +96,7 @@ export const FURNITURE_REGISTRY={
     surfaces:["floor"],width:2.7,depth:1.75,height:1.4,focusY:.7,collides:true},
   "recovered-goods-chest":{label:"Recovered Goods Chest",mount:"shop-floor",purpose:"storage",
     surfaces:["floor"],width:1.65,depth:1.05,height:.95,focusY:.475,collides:true},
+  "cellar-graveyard":{label:"Graveyard",mount:"private-floor",purpose:"storage",surfaces:["floor"],width:1.62,depth:2.44,height:1.1,focusY:.55,collides:true,interaction:{reach:3,label:"Graveyard"}},
   "cellar-pond":{label:"Fishing pond",mount:"private-floor",purpose:"observation",
     surfaces:["floor"],width:2,depth:3,height:.24,focusY:.12,collides:true},
   "cellar-forge":{label:"Cellar forge",mount:"private-floor",purpose:"crafting",

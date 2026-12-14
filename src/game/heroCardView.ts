@@ -12,9 +12,9 @@ import {rosterEntries,type RosterFilter} from "./rosterView.ts";
  * recorded fights and the V combat laboratory. No RNG, movement or save writes.
  * Historical data absent from a recording remains absent, never borrowed
  * from a modern version of the same hero. */
-import {UNIQUE_RELICS} from "./uniqueRelics.ts";
+import type {UniqueRelicId} from "./uniqueRelics.ts";
 export interface HeroCardView {
-  readonly relics?:readonly string[];
+  readonly relics?:readonly UniqueRelicId[];
   readonly id:string;readonly name:string;readonly role:AdventurerRole;
   readonly source:"live"|"recorded"|"training";
   readonly level:number|null;readonly health:number|null;
@@ -64,7 +64,7 @@ export function liveHeroCard(
     action:context.action??plan?.action??null,
     party:group?.memberIds??[],stats:displayedHeroStats(hero),traits:hero.traits,
     equipment:hero.equipment,inventory:hero.inventory,recent,observations:[],
-    relics:(state.uniqueRelics??[]).filter(r=>r.status==="carried"&&r.heroId===hero.id).map(r=>UNIQUE_RELICS.find(d=>d.id===r.id)?.name??r.id),
+    relics:(state.uniqueRelics??[]).filter(r=>r.status==="carried"&&r.heroId===hero.id).map(r=>r.id),
     combat:null,
   };
 }

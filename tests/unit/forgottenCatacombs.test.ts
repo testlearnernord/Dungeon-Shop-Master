@@ -140,10 +140,14 @@ test("Tutorial crystal kills exactly one collector and remains unique even for a
     moving={...moving,worldClock:{...moving.worldClock,tick:n}};
     if(n%50===0)moving=advanceRecoveryDungeon(moving);
     moving=advanceRecoveryShop(moving);
-    if(moving.corpseRecovery)phases.add(moving.corpseRecovery.phase);
+    if(moving.corpseRecovery){
+      phases.add(moving.corpseRecovery.phase);
+      if(moving.corpseRecovery.phase==="pickup"){assert.equal(moving.fallenHeroes.length,1);assert.equal(galvikManaCapacity(moving),100);}
+      if(moving.corpseRecovery.phase==="deposit"){assert.equal(moving.graveyard?.length,0);assert.equal(galvikManaCapacity(moving),100);}
+    }
   }
   assert.equal(moving.corpseRecovery?.phase,"delivered",JSON.stringify(moving.corpseRecovery));
-  assert(phases.has("cross-out")&&phases.has("search")&&phases.has("carry")&&phases.has("cross-in")&&phases.has("to-cellar"));
+  assert(phases.has("cross-out")&&phases.has("search")&&phases.has("pickup")&&phases.has("carry")&&phases.has("cross-in")&&phases.has("to-cellar")&&phases.has("deposit"));
   assert.equal(moving.fallenHeroes.length,0);
   assert.equal(moving.graveyard?.[0].heroId,dead[0].adventurer.id);
   assert.equal(moving.adventurers.find(h=>h.id===dead[0].adventurer.id)?.inventory,dead[0].adventurer.inventory);
@@ -213,4 +217,34 @@ test("Surveyor is one canonical catalogue relic with paid or Graveyard acquisiti
  assert.equal(store.unlockShopExpansion(1),"Shop expansion unlocked.");
  assert.equal(store.unlockShopExpansion(2),"Shop expansion unlocked.");
  assert.equal(store.unlockShopExpansion(3),"Shop expansion unlocked.");
+});
+
+import {recoveryGestureProgress,RECOVERY_PICKUP_TICKS,RECOVERY_DEPOSIT_TICKS} from "../../src/game/corpseRecovery.ts";
+test("Corpse handling uses committed time, not render time",()=>{
+ const r={heroId:"hero",sourceFloor:1 as const,floor:1 as const,phase:"pickup" as const,x:1,z:1,startedTick:0,gestureTick:100,dropX:1.75,dropZ:-24};
+ assert.equal(recoveryGestureProgress(r,100),0);
+ assert.equal(recoveryGestureProgress(r,100+RECOVERY_PICKUP_TICKS/2),.5);
+ assert.equal(recoveryGestureProgress(r,100+RECOVERY_PICKUP_TICKS),1);
+ assert.equal(recoveryGestureProgress({...r,phase:"deposit"},100+RECOVERY_DEPOSIT_TICKS/2),.5);
+ assert.equal(recoveryGestureProgress(r,100),0);
+});
+
+import {GRAVEYARD_POSITION,GRAVEYARD_APPROACHES,cellarChestProblem,DEFAULT_CELLAR_CHEST} from "../../src/game/cellarRoom.ts";
+import {employeeWalkable} from "../../src/game/employeeNavigation.ts";
+test("Graveyard reserves the receiving slab and at least one reachable approach",()=>{
+ const state=createGameState(seed);
+ assert.equal(employeeWalkable(state,GRAVEYARD_POSITION),false);
+ assert(GRAVEYARD_APPROACHES.some(p=>employeeWalkable(state,p)));
+ assert.equal(cellarChestProblem(DEFAULT_CELLAR_CHEST,state.cellarRoom,state.cellarForge,state.cellarPond),null);
+ assert.match(cellarChestProblem({...DEFAULT_CELLAR_CHEST,...GRAVEYARD_POSITION},state.cellarRoom,state.cellarForge,state.cellarPond)??"",/Graveyard/);
+});
+
+import {resolveFurniturePlacement} from "../../src/game/furniturePlacement.ts";
+import {cellarGraveyardPose,graveyardApproaches} from "../../src/game/cellarRoom.ts";
+test("Graveyard is a movable saved cellar fixture",()=>{
+ const state=createGameState(seed);
+ const result=resolveFurniturePlacement(state,{id:"cellar-graveyard",x:5.5,z:-30,rotation:0});
+ assert.equal(result.problem,null);assert.equal(cellarGraveyardPose(result.state).z,-30);
+ assert.deepEqual(cellarGraveyardPose(parseSave(serializeSave(result.state))),cellarGraveyardPose(result.state));
+ assert(graveyardApproaches(cellarGraveyardPose(result.state)).some(p=>employeeWalkable(result.state,p)));
 });

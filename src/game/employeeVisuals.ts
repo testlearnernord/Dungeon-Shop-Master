@@ -1,6 +1,6 @@
 import type {Scene} from "@babylonjs/core/scene";
 import {setupTutorialShopBody} from "./corpseRecoveryVisuals.ts";
-import {recoveryInDungeon,recoveryCarrying} from "./corpseRecovery.ts";
+import {recoveryInDungeon,recoveryCarrying,recoveryGestureProgress} from "./corpseRecovery.ts";
 import type {GameStore} from "./gameStore.ts";
 import {EMPLOYEE_DEFINITIONS} from "./employees.ts";
 import {createDungeonGhoulVisual} from "./dungeonGhoulVisual.ts";
@@ -99,7 +99,8 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
         e.cashierReadySince!==null?
         tettelServiceAgeSeconds(store.state.worldClock.tick,e.cashierReadySince,alpha)
         :Infinity;
-      const phase:TettelPhase=e.status==="walking"&&model.walkGrace>0?"move":
+      const recovery=store.state.corpseRecovery;
+      const phase:TettelPhase=def.id==="tettel"&&recovery?.phase==="deposit"?"corpse-deposit":e.status==="walking"&&model.walkGrace>0?"move":
         working&&restock?.stage==="collect"?"collect":
         working&&restock?.stage==="deliver"?"stock":
         Number.isFinite(cashierAge)?"cashier":"idle";
@@ -129,7 +130,7 @@ export function setupEmployeeVisuals(scene:Scene,store:GameStore){
           x:actor.x,z:actor.z,phase:actor.phase,
           y:employeeFloorY(actor.z)+1.45,
         })),camera?{x:camera.x,y:camera.y,z:camera.z}:null);
-        (visual as TettelVisual).animate(phase,model.phaseTime,
+        (visual as TettelVisual).animate(phase,phase==="corpse-deposit"?recoveryGestureProgress(recovery,store.state.worldClock.tick):model.phaseTime,
           model.walkDistance,cargoId,cashierAge,
           attention.yaw,attention.pitch,attention.kind,recoveryCarrying(store.state.corpseRecovery));
       }else (visual as GhoulVisual).animate(phase==="move"?"move":"idle",model.phaseTime);

@@ -1,4 +1,5 @@
 import {UNIQUE_RELICS,ownsRelic} from "./game/uniqueRelics.ts";
+import {renderRelicLedger} from "./relicLedger.ts";
 import type {GameStore} from "./game/gameStore.ts";
 import {itemIcon,goldIcon,uiIcon} from "./uiIcons.ts";
 import {buybackRewardTokens,rewardTokenLabel,rewardAmount,type RewardToken} from "./game/rewardTokens.ts";
@@ -20,7 +21,8 @@ export function setupHeroBuybackHud(store:GameStore):void{
   title.append(h,note);close.textContent="Close";close.onclick=()=>modal.close();header.append(title,close);
   const budget=document.createElement("div");budget.className="hero-buyback-budget";
   const receipts=document.createElement("div");receipts.className="buyback-receipts";
-  modal.append(header,budget,receipts);document.body.append(modal);
+  const relics=document.createElement("details");const relicTitle=document.createElement("summary");relicTitle.textContent="Relic collection";const relicContent=document.createElement("div");relics.append(relicTitle,relicContent);
+  modal.append(header,budget,relics,receipts);document.body.append(modal);
   let previousEvents:typeof store.state.events|null=null;
   const render=(force=false)=>{
     const s=store.state,r=s.shopEconomy.materialStorage;
@@ -29,6 +31,7 @@ export function setupHeroBuybackHud(store:GameStore):void{
     }
     if(!modal.open)return;
     budget.textContent=(s.buybackChestOpen?"Open":"Closed")+" · Galvik: "+s.shopEconomy.balance+"g · Workshop reserve: Iron Ore "+r["iron-ore"]+" · Coal "+r.coal+" · Ghoul Leather "+r["ghoul-leather"]+" · "+UNIQUE_RELICS.map(d=>d.name+": "+(ownsRelic(s,d.id)?"Owned":"Not recovered")).join(" · ");
+    relicContent.replaceChildren(renderRelicLedger(s));
     receipts.replaceChildren();
     for(const e of s.events.filter(e=>(e.type==="hero-buyback"||e.type==="discovery-buyback"||e.type==="relic-buyback")).slice(-30).reverse()){
       const row=document.createElement("article");row.className="buyback-receipt";

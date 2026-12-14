@@ -5,3 +5,11 @@
 .graveyard-row{display:flex;align-items:center;gap:.65em;padding:.5em;border:1px solid #a48b5e;background:#151e1c;border-radius:4px}
 .graveyard-row>.roster-portrait{width:46px;height:46px;flex:none}
 .graveyard-body{flex:1;display:grid;gap:.2em;min-width:0}.graveyard-body small{color:#c6b89a}.graveyard-loot{display:flex;gap:.3em;align-items:center;flex-wrap:wrap;font-size:.8em}.graveyard-loot svg,.graveyard-loot img{width:24px;height:24px}
+
+#graveyard-dialog{background:linear-gradient(145deg,#222724,#151c1c);border:1px solid #a3895c;color:#eedfc6;box-shadow:0 18px 55px #000b;padding:1.1em}
+#graveyard-dialog h2{font:700 1.6em Georgia,serif;color:#e3c48b;letter-spacing:.04em}
+.graveyard-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:.4em;margin:.7em 0}
+.graveyard-tabs button[aria-pressed="true"]{background:#5b4830;border-color:#e1c28a}
+.graveyard-row{background:linear-gradient(110deg,#282c26,#17201e)}
+.graveyard-row button{border:1px solid #b09869;border-radius:4px;color:#f2deb9;background:#3e3426;padding:.4em .6em;cursor:pointer}
+.graveyard-row button:disabled{opacity:.5;cursor:default}

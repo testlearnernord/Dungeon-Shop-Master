@@ -13,6 +13,8 @@ import type {GameState} from "./gameState.ts";
 import { createHeroVisual } from "./heroVisual.ts";
 import {setupTutorialDungeonVisuals} from "./corpseRecoveryVisuals.ts";
 import {mountDossier} from "../profileDeck.ts";
+import {renderCorpseCard} from "../corpseCard.ts";
+import {recoveryInDungeon} from "./corpseRecovery.ts";
 import {spawnWallbreakerEffect,type WallbreakerEffect} from "./wallbreakerFx.ts";
 import type { HeroVisual } from "./heroVisual.ts";
 import { DungeonReplayScene, type DungeonTileMesh, type DungeonMarkerMesh, type DungeonRoomDecoration } from "./dungeonReplayScene.ts";
@@ -125,6 +127,13 @@ export class DungeonViewer {
   private liveFloorFightId:string|null=null;
   private selectedFloorHeroId:string|null=null;
   private selectedFloorMonsterKey:string|null=null;
+  private selectedCorpseId:string|null=null;
+  focusLiveRecovery():boolean{
+    const r=this.store.state.corpseRecovery;if(!r||!recoveryInDungeon(r)||this.liveMapFloor===null)return false;
+    if(this.liveMapFloor!==r.floor&&!this.startFloor(r.floor))return false;
+    if(!this.layout)return false;const pose=this.mapPose();if(!pose)return false;
+    this.selectFloorHero(null);const at=getWorld(this.layout,r);this.setMapPose({...pose,x:at.x,z:at.z});return true;
+  }
   private monsterCardFrame:LiveFloorSpectatorFrame|null=null;
   private monsterCardsCache:MonsterCardView[]=[];
   get liveMonsterSelection(){return this.selectedFloorMonsterKey;}
@@ -276,6 +285,9 @@ export class DungeonViewer {
         const heroPick=this.scene.pick(event.clientX-rect.left,
           event.clientY-rect.top,mesh=>typeof mesh.metadata?.floorHeroId==="string");
         if(heroPick?.hit){this.selectFloorHero(heroPick.pickedMesh?.metadata?.floorHeroId as string);return;}
+        const corpsePick=this.scene.pick(event.clientX-rect.left,event.clientY-rect.top,mesh=>mesh.isEnabled()&&mesh.isVisible&&mesh.isPickable&&typeof mesh.metadata?.fallenHeroId==="string");
+        if(corpsePick?.hit){const id=corpsePick.pickedMesh?.metadata?.fallenHeroId;const body=this.store.state.fallenHeroes.find(b=>b.heroId===id&&b.floor===this.liveMapFloor);
+          if(body){this.selectFloorHero(null);this.selectedCorpseId=id;this.heroSelectionRevision++;const view=this.liveMapFrame;if(view)this.renderFloorHeroDetail(view);return;}}
         const monsterPick=this.scene.pick(event.clientX-rect.left,event.clientY-rect.top,mesh=>
           mesh.isEnabled()&&mesh.isVisible&&mesh.isPickable&&typeof mesh.metadata?.spectatorFeatureId==="string");
         const card=this.liveMonsterCards.find(c=>c.siteId===monsterPick?.pickedMesh?.metadata?.spectatorFeatureId);
@@ -923,13 +935,16 @@ export class DungeonViewer {
     const hit=this.scene.pick(clientX-rect.left,clientY-rect.top,mesh=>
       mesh.isEnabled()&&mesh.isVisible&&mesh.isPickable&&(
         typeof mesh.metadata?.floorHeroId==="string"||
+        typeof mesh.metadata?.fallenHeroId==="string"||
         typeof mesh.metadata?.spectatorFeatureId==="string"||
         typeof mesh.metadata?.dungeonStairwayId==="string"||
         mesh.metadata?.abstractBattle===true));
     const meta=hit?.pickedMesh?.metadata;
     const view=this.liveFloorProjectionCache?.view;
     let label="";
-    if(typeof meta?.floorHeroId==="string"){
+    if(typeof meta?.fallenHeroId==="string"){
+      const card=renderCorpseCard(this.store.state,meta.fallenHeroId);if(card){hideHeroHover();this.hoverTooltip.classList.add("monster-tooltip");this.hoverTooltip.replaceChildren(card);this.hoverTooltip.hidden=false;this.hoverTooltip.style.left=Math.max(8,Math.min(window.innerWidth-this.hoverTooltip.offsetWidth-8,clientX+15))+"px";this.hoverTooltip.style.top=Math.max(8,Math.min(window.innerHeight-this.hoverTooltip.offsetHeight-8,clientY+15))+"px";return;}
+    }else if(typeof meta?.floorHeroId==="string"){
       const hero=view?.heroes.find(h=>h.id===meta.floorHeroId);
       if(hero)hoverHeroId(hero.id,clientX,clientY);
       this.hoverTooltip.hidden=true;
@@ -1361,7 +1376,7 @@ export class DungeonViewer {
     if(this.liveFloor===null)return;
     const view=selectLiveFloorSpectatorFrame(this.store.state,this.liveFloor);
     if(!view)return;
-    this.selectedFloorMonsterKey=null;
+    this.selectedFloorMonsterKey=null;this.selectedCorpseId=null;
     const confirmed=heroId&&view.heroes.some(h=>h.id===heroId)?heroId:null;
     // Floor selection always uses the contextual, live dungeon profile.
     // The global inspector belongs to explicit arena/shop inspection.
@@ -1396,6 +1411,15 @@ export class DungeonViewer {
   }
 
   private renderFloorHeroDetail(view:LiveFloorSpectatorFrame):void {
+    if(this.selectedCorpseId){
+      const corpse=this.store.state.fallenHeroes.find(b=>b.heroId===this.selectedCorpseId&&b.floor===view.floor);
+      if(corpse&&!this.liveArena.isActive){
+        this.heroDetailPanel.hidden=false;this.heroDetailTitle.textContent="FALLEN ADVENTURER";
+        const key="corpse:"+corpse.heroId+":"+this.store.state.corpseRecovery?.phase;
+        if(this.liveCardSignature!==key){const card=renderCorpseCard(this.store.state,corpse.heroId);if(card){this.heroDetailValues.replaceChildren(card);this.liveCardSignature=key;}}
+        return;
+      }this.selectedCorpseId=null;this.heroSelectionRevision++;
+    }
     if(this.selectedFloorMonsterKey){
       const card=this.monsterCards(view).find(c=>c.key===this.selectedFloorMonsterKey);
       if(card&&!this.liveArena.isActive){
@@ -1483,7 +1507,7 @@ export class DungeonViewer {
   }
 
   private clearHeroStrip():void{
-    this.selectedFloorMonsterKey=null;this.monsterCardFrame=null;this.monsterCardsCache=[];
+    this.selectedFloorMonsterKey=null;this.selectedCorpseId=null;this.monsterCardFrame=null;this.monsterCardsCache=[];
     this.rewardFeedback?.clear();
     if(this.stripInspectedHero)closeInspectedHero(this.stripInspectedHero);
     this.stripInspectedHero=null;this.stripSignature="";

@@ -2,12 +2,14 @@ import "./galvikInterventionHud.css";
 import type {DungeonViewer} from "./game/dungeonViewer.ts";
 import type {GameStore} from "./game/gameStore.ts";
 import type {WorldClockPacer} from "./game/worldClockPacer.ts";
-import {galvikManaCapacity} from "./game/uniqueRelics.ts";
+import {galvikManaCapacity,UNIQUE_RELICS,ownsRelic} from "./game/uniqueRelics.ts";
+import {setupRelicLedgerDialog} from "./relicLedger.ts";
 import {liveExpeditionLayout,tileAt,type PilotWallId} from "./game/dungeonLayout.ts";
 import {GalvikInterventionSession} from "./game/galvikInterventionSession.ts";
 import {renderMonsterPortrait} from "./monsterCard.ts";
 import {renderHeroPortrait} from "./heroCard.ts";
 import {galvikSprite,type GalvikSprite} from "./galvikPowerSprites.ts";
+import {recoveryInDungeon} from "./game/corpseRecovery.ts";
 
 type LiveDungeonMode="observation"|"intervention";
 type RosterFilter="all"|"party"|"combat";
@@ -69,7 +71,11 @@ export function setupLiveDungeonHud(
   const toggle=node("button","galvik-enter live-dungeon-mode-toggle");toggle.type="button";
   const toggleArt=galvikSprite("eye"),toggleText=node("span","","The Power of Galvik");
   toggle.append(toggleArt,toggleText);toggle.setAttribute("aria-pressed","false");
-  toolbar.firstElementChild!.prepend(title);actions.prepend(mana,status,toggle);
+  const relicDialog=setupRelicLedgerDialog(()=>store.state);
+  const relicButton=node("button","galvik-relic-button");relicButton.type="button";relicButton.title="Relic collection";relicButton.setAttribute("aria-label","Relic collection");
+  const relicCount=node("span","","Relics");relicButton.append(galvikSprite("crystal"),relicCount);
+  relicButton.addEventListener("click",()=>relicDialog.open());
+  toolbar.firstElementChild!.prepend(title);actions.prepend(mana,relicButton,status,toggle);
 
   // The actual existing hero strip becomes the roster in BOTH modules.
   const roster=node("aside","galvik-panel galvik-roster");
@@ -78,7 +84,23 @@ export function setupLiveDungeonHud(
   const rosterSlot=node("div","live-roster-slot");
   const monsterSection=node("details","live-monster-section");monsterSection.open=true;
   const monsterTitle=node("summary","","Monsters on floor"),monsterList=node("div","live-monster-list");
-  monsterSection.append(monsterTitle,monsterList);roster.append(rosterTitle,rosterFilterLabel,rosterSlot,monsterSection);
+  monsterSection.append(monsterTitle,monsterList);
+  const recoverySection=node("section","live-recovery-section"),recoveryTitle=node("h3","","Recovery");
+  const recoveryRow=node("button","live-monster-row live-tettel-row");recoveryRow.type="button";
+  const portrait=node("img","live-tettel-portrait");portrait.src=import.meta.env.BASE_URL+"assets/ui/tettel-roster.svg";portrait.alt="Tettel";
+  const recoveryInfo=node("span","live-monster-row-info"),recoveryStatus=node("small","",""),recoveryTarget=node("small","","");
+  recoveryInfo.append(node("strong","","Tettel · Recovery"),recoveryStatus,recoveryTarget);recoveryRow.append(portrait,recoveryInfo);
+  recoveryRow.addEventListener("click",()=>viewer.focusLiveRecovery());
+  recoverySection.append(recoveryTitle,recoveryRow);roster.append(rosterTitle,rosterFilterLabel,recoverySection,rosterSlot,monsterSection);
+  function syncRecovery(){
+    const r=store.state.corpseRecovery;
+    recoverySection.hidden=!r||r.phase==="delivered";if(recoverySection.hidden||!r)return;
+    const here=recoveryInDungeon(r),phase:Record<string,string>={"to-portal":"Walking to portal","cross-out":"Entering dungeon",search:"Searching for body",pickup:"Lifting body",carry:"Carrying body","cross-in":"Returning to shop","to-cellar":"Descending to cellar",deposit:"Laying body to rest"};
+    const status=(phase[r.phase]??r.phase)+(here?" · Floor "+r.floor:" · Shop / portal");
+    const target=(store.state.adventurers.find(h=>h.id===r.heroId)?.name??r.heroId)+" · Target floor "+r.sourceFloor;
+    if(recoveryStatus.textContent!==status)recoveryStatus.textContent=status;if(recoveryTarget.textContent!==target)recoveryTarget.textContent=target;
+    recoveryRow.disabled=!here;recoveryRow.title=here?"Locate Tettel on floor "+r.floor:"Tettel has not entered the dungeon yet";
+  }
   let monsterSignature="";let lastMonsterCards:typeof viewer.liveMonsterCards|null=null,lastMonsterSelection:string|null=null;
   function syncMonsters(){
     const cards=viewer.liveMonsterCards,selected=viewer.liveMonsterSelection;
@@ -281,14 +303,18 @@ export function setupLiveDungeonHud(
     root.classList.toggle("galvik-intervention",active);
     document.body.classList.toggle("live-dungeon-unified-active",live);
     document.body.classList.toggle("galvik-power-active",active);
-    title.hidden=mana.hidden=status.hidden=toggle.hidden=roster.hidden=rail.hidden=bar.hidden=!live;
+    title.hidden=mana.hidden=relicButton.hidden=status.hidden=toggle.hidden=roster.hidden=rail.hidden=bar.hidden=!live;
+    if(!live)relicDialog.close();else{
+      const count="Relics "+UNIQUE_RELICS.filter(d=>ownsRelic(store.state,d.id)).length+"/"+UNIQUE_RELICS.length;
+      if(relicCount.textContent!==count)relicCount.textContent=count;relicDialog.sync();
+    }
     toggle.disabled=!active&&!canEnter();
     observationBar.hidden=active;
     interventionBar.hidden=!active;
     if(live){syncContext();syncWalls();const max=galvikManaCapacity(store.state);const text=max+" / "+max;const value=manaLabel.querySelector("small")!;if(value.textContent!==text)value.textContent=text;manaTrack.setAttribute("aria-valuemax",String(max));manaTrack.setAttribute("aria-valuenow",String(max));}
     syncTutorial();
     if(!live||floor===null)return;
-    syncMonsters();
+    syncRecovery();syncMonsters();
     const frame=viewer.liveMapFrame;
     if(frame&&(lastRosterFloor!==floor||lastRosterCount!==frame.heroes.length)){
       lastRosterFloor=floor;lastRosterCount=frame.heroes.length;

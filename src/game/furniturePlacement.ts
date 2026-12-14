@@ -12,7 +12,7 @@ import {shopServiceReachabilityProblem} from "./shopServiceReachability.ts";
 import {createEmptyShelfSlots} from "./economy.ts";
 import {wallPortraitProblem} from "./wallPortraitPlacement.ts";
 import {wallClockProblem} from "./wallClockPlacement.ts";
-import {cellarChestProblem,cellarTableProblem,cellarForgeProblem,cellarForgePose,cellarPondPose,cellarPondProblem,CELLAR_ENTRY_X} from "./cellarRoom.ts";
+import {cellarChestProblem,cellarTableProblem,cellarForgeProblem,cellarForgePose,cellarPondPose,cellarPondProblem,CELLAR_ENTRY_X,cellarGraveyardProblem,cellarGraveyardPose,graveyardApproaches} from "./cellarRoom.ts";
 import {employeeRoute,employeeStoragePoint,employeeWalkable} from "./employeeNavigation.ts";
 
 export type FurniturePlacementResult={
@@ -59,11 +59,22 @@ export function resolveFurniturePlacement(
       return unchanged("Keep the new chest and dock clear of actors.","Keep the new chest and dock clear of actors.");
     return {state:{...state,shopLayout:layout},problem:null,message:"Recovered Goods Chest placed."};
   }
+  if(draft.id==="cellar-graveyard"){
+    const old=cellarGraveyardPose(state);
+    if(old.x===draft.x&&old.z===draft.z&&old.rotation===draft.rotation)return {state,problem:null,message:"Graveyard placed."};
+    if(state.corpseRecovery&&state.corpseRecovery.phase!=="delivered")return unchanged("Finish the current recovery first.","Finish the current recovery first.");
+    const problem=cellarGraveyardProblem(draft,state.cellarRoom,state.cellarChest,state.cellarTable,state.cellarForge,state.cellarPond);
+    if(problem)return unchanged(problem,problem);
+    const candidate={...state,cellarGraveyard:{...draft}},landing={x:CELLAR_ENTRY_X,z:-20.8};
+    const dock=employeeStoragePoint(candidate);
+    if(!dock||!employeeRoute(candidate,dock,landing)||!graveyardApproaches(draft).some(p=>employeeWalkable(candidate,p)&&employeeRoute(candidate,landing,p))||state.employees.some(e=>e.z< -20.1&&(!employeeWalkable(candidate,e)||!employeeRoute(candidate,e,landing))))return unchanged("Keep the Graveyard and cellar service routes clear.","Keep the Graveyard and cellar service routes clear.");
+    return {state:candidate,problem:null,message:"Graveyard placed."};
+  }
   if(draft.id==="cellar-pond"){
     const old=cellarPondPose(state);
     if(old.x===draft.x&&old.z===draft.z&&old.rotation===draft.rotation)
       return {state,problem:null,message:"Fishing pond placed."};
-    const problem=cellarPondProblem(draft,state.cellarRoom,state.cellarChest,state.cellarTable,state.cellarForge);
+    const problem=cellarPondProblem(draft,state.cellarRoom,state.cellarChest,state.cellarTable,state.cellarForge,state.cellarGraveyard);
     if(problem)return unchanged(problem,problem);
     const candidate={...state,cellarPond:{...draft}};
     const landing={x:CELLAR_ENTRY_X,z:-20.8};
@@ -74,7 +85,7 @@ export function resolveFurniturePlacement(
     return {state:candidate,problem:null,message:"Fishing pond placed."};
   }
   if(draft.id==="cellar-forge"){
-    const problem=cellarForgeProblem(draft,state.cellarRoom,state.cellarChest,state.cellarTable,state.cellarPond);
+    const problem=cellarForgeProblem(draft,state.cellarRoom,state.cellarChest,state.cellarTable,state.cellarPond,state.cellarGraveyard);
     if(problem)return unchanged(problem,problem);
     const old=cellarForgePose(state);
     if(old.x===draft.x&&old.z===draft.z&&old.rotation===draft.rotation)
@@ -92,8 +103,8 @@ export function resolveFurniturePlacement(
     return {state:candidate,problem:null,message:"Cellar forge placed."};
   }
   if(draft.id==="cellar-chest"){
-    const problem=cellarChestProblem(draft,state.cellarRoom,state.cellarForge,state.cellarPond) ??
-      cellarTableProblem(state.cellarTable,state.cellarRoom,draft,state.cellarForge,state.cellarPond);
+    const problem=cellarChestProblem(draft,state.cellarRoom,state.cellarForge,state.cellarPond,state.cellarGraveyard) ??
+      cellarTableProblem(state.cellarTable,state.cellarRoom,draft,state.cellarForge,state.cellarPond,state.cellarGraveyard);
     if(problem)return unchanged(problem,problem);
     const old=state.cellarChest;
     if(old.x===draft.x&&old.z===draft.z&&old.rotation===draft.rotation)
@@ -101,7 +112,7 @@ export function resolveFurniturePlacement(
     return {state:{...state,cellarChest:{...draft}},problem:null,message:"Cellar chest placed."};
   }
   if(draft.id==="cellar-table"){
-    const problem=cellarTableProblem(draft,state.cellarRoom,state.cellarChest,state.cellarForge,state.cellarPond);
+    const problem=cellarTableProblem(draft,state.cellarRoom,state.cellarChest,state.cellarForge,state.cellarPond,state.cellarGraveyard);
     if(problem)return unchanged(problem,problem);
     const old=state.cellarTable;
     if(old.x===draft.x&&old.z===draft.z&&old.rotation===draft.rotation)
