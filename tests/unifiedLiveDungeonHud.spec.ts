@@ -35,6 +35,14 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await expect(hud.locator(".live-floor-info #dungeon-map-counts span")).toHaveCount(6);
   await expect(hud.locator(".live-observation-context")).toHaveCount(0);
   await capture("observation");
+  // Exercise the overlay against bright floor tiles, not just the black space around a distant map.
+  await page.mouse.wheel(0,-600);
+  for(const [width,height] of [[1280,720],[2560,1440],[1600,900]]){
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    await capture("close-"+width);
+  }
+  await hud.locator("#dungeon-reset-camera").click();
   const fold=page.locator(".world-feed-fold");
   await fold.click();await expect(fold).toHaveAttribute("aria-expanded","false");
   await fold.click();await expect(fold).toHaveAttribute("aria-expanded","true");
