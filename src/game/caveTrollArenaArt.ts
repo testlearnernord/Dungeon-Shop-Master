@@ -16,16 +16,18 @@ export function buildCaveTrollArenaArt(scene:Scene){
     stone("group-troll-floor-mat","#b7adb2",3.9,3.9));
   floor.position.y=-.35;
   inlay(scene,0,-.017,0,17,true);
-  const lava=metal(scene,"group-troll-lava-mat","#000000",0);
+  // StandardMaterial adds the emissive map to the emissive colour. Modulate
+  // a white unlit surface with the colour tile to keep the dark crust visible.
+  const lava=metal(scene,"group-troll-lava-mat","#ffffff",0);
   lava.disableLighting=true;lava.emissiveColor=Color3.White();
   if(heat){
     heat.wrapU=heat.wrapV=Texture.WRAP_ADDRESSMODE;
     heat.uScale=6;heat.vScale=6;
-    lava.emissiveTexture=heat;
+    lava.diffuseTexture=heat;
   }
   const molten=scenic(MeshBuilder.CreateGround("group-troll-lethal-lava",
     {width:53,height:53},scene),lava);
-  molten.position.y=-.53;
+  molten.position.y=-.29;
   const rock=stone("cavern-wall","#686276",1.3,1.58);
   const basalt=stone("basalt","#7d7575",1.06,1.23);
   const rubble=stone("shale","#9c8b7f",.37,.36);
@@ -59,13 +61,13 @@ export function buildCaveTrollArenaArt(scene:Scene){
     cliff.setVerticesData(VertexBuffer.ColorKind,colours);
     cliff.freezeWorldMatrix();
     // Fractured ledges on the far bank leave the lava ring unobstructed.
-    const plinth=work.drum(i%2?rock:basalt,dx*19.86,.46,dz*19.86,2.1,2.5+i%5*.42,1.58,6);
+    const plinth=work.drum(i%2?rock:basalt,dx*20.1,.46,dz*20.1,1.97,2.5+i%5*.42,1.58,6);
     plinth.rotation.set(dx*.23,i,dz*.15);
-    if(i%3===0)aura(scene,17.92*dx,.42,17.92*dz,"#ff4c0c",6,.48);
+    if(i%4===0)aura(scene,17.98*dx,.3,17.98*dz,"#ff4c0c",6.4,.51);
     const b=work.drum(rubble,dx*18.81,-.31,dz*18.81,1.52,.62+i%4*.11,.58,5);
     b.rotation.set(.34,i,.7);
   }
-  for(const [y,t] of [[-.19,.105],[-.42,.19]]){
+  for(const [y,t] of [[-.12,.105],[-.23,.14]]){
     const lip=scenic(MeshBuilder.CreateTorus("troll-molten-lip",
       {diameter:CAVE_LAVA_RADIUS*2,thickness:t,tessellation:96},scene),ember);
     lip.position.y=y;
@@ -87,6 +89,14 @@ export function buildCaveTrollArenaArt(scene:Scene){
     beam(iron,i,3.4,18.03,.22,8,.35);
     // Long, incandescent fissures behind the portcullis.
     beam(ember,i+.35,1.25,18.22,.11,3.9+.9*Math.cos(i*7),.09);
+  }
+  // Bright seams down the face of the spillway. Their lower ends meet
+  // the lava plane, beyond the range of the combatants.
+  for(const side of [-1,1]){
+    for(let i=0;i<5;i++){
+      const high=2.3+Math.sin(i*9.5+side)*.39;
+      beam(ember,side*(3.25+.103*i),high/2-.31,17.67,.077,high,.115);
+    }
   }
   const lamps:ReturnType<typeof brazier>[]=[];
   for(const side of [-1,1]){

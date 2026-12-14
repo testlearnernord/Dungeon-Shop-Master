@@ -49,7 +49,7 @@ export function createCombatSpectatorStage(
   const lights=troll?[
     {name:"lava-glow",pos:pos(-7,4,8),hex:"#ff6929",power:2.15,range:21},
     {name:"troll-ember-rim",pos:pos(-12,3,-7),hex:"#ff8d49",power:1.55,range:21},
-    {name:"troll-face-fill",pos:pos(6,9,-7),hex:"#bed5fa",power:1.25,range:27},
+    {name:"troll-face-fill",pos:pos(6,9,-7),hex:"#cddafa",power:1.52,range:27},
   ]:[
     {name:"crypt-witchlight",pos:pos(0,4,bounds.depth/2-.1),hex:"#52e5dc",power:1.85,range:15},
     {name:"crypt-rim",pos:pos(-bounds.width/2+1,3.5,2),hex:"#ff9a4f",power:1.95,range:14},

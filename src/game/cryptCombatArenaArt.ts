@@ -20,8 +20,8 @@ export function buildCryptCombatArenaArt(scene:Scene,bounds:CombatStageBounds){
   const bronze=metal(scene,"burnished-bronze","#8d6236",.41);
   const iron=metal(scene,"old-iron","#302929",.13);
   const hollow=metal(scene,"vault-dark","#080e15",0);
-  const crystal=metal(scene,"sealed-glass","#0e1e21",.47);
-  crystal.emissiveColor=Color3.FromHexString("#0a3735");
+  const crystal=metal(scene,"sealed-glass","#0b151a",.13);
+  crystal.emissiveColor=Color3.FromHexString("#071e23");
   const glint=metal(scene,"witchlight","#398a88",0);
   glint.emissiveColor=Color3.FromHexString("#6ff8de");
   const lamps:ReturnType<typeof brazier>[]=[];
@@ -66,7 +66,7 @@ export function buildCryptCombatArenaArt(scene:Scene,bounds:CombatStageBounds){
     work.block(glint,cx+.31*side,py+.233*dir,pz-.31,.82,.078,.09).rotation.z=-side*dir*.65;
   }
   work.drum(glint,cx,py,pz-.36,.36,.83,.36,4).scaling.z=.34;
-  aura(scene,cx,py,pz-.58,"#46dfca",6,.34);
+  aura(scene,cx,py,pz-.58,"#46dfca",5.5,.23);
   work.block(slate,cx,.12,rear-.66,6.12,.33,1.8);
   work.block(trim,cx,.37,rear-.5,5.55,.18,1.23);
   work.block(bronze,cx,.42,rear-1.11,5.49,.07,.07);
@@ -94,12 +94,23 @@ export function buildCryptCombatArenaArt(scene:Scene,bounds:CombatStageBounds){
       if(i===count)continue;
       const mid=z+.5*pitch;
       work.block(hollow,x-s*.77,2.55,mid,.28,3.8,2.35);
-      for(const h of [.7,2.05,3.21]){
+      for(const [row,h] of [.7,2.05,3.21].entries()){
         work.block(trim,x-s*1.03,h,mid,.89,.16,2.35);
-        const urn=work.drum(slate,x-s*1.05,h+.42,mid,.46,.66,.82,8);
-        urn.rotation.z=.026*(i%3);
-        work.drum(bronze,x-s*1.05,h+.8,mid,.87,.15,.4);
-        work.drum(iron,x-s*1.05,h+.93,mid,.18,.17,.23);
+        const variant=(i*3+row*2+s+7)%7;
+        if(variant===0){
+          // A broken recess. Keep the stones inside its shelf.
+          for(let k=0;k<3;k++)work.block(slate,x-s*1.05,h+.16,mid-.32+k*.34,.45,.17,.31).rotation.x=.12*k;
+        }else if(variant===1||variant===4){
+          work.block(trim,x-s*1.05,h+.52,mid,.39,.86,1.13);
+          work.block(iron,x-s*1.27,h+.54,mid,.08,.51,.51).rotation.x=Math.PI/4;
+          work.block(bronze,x-s*1.315,h+.54,mid,.06,.33,.33).rotation.x=Math.PI/4;
+        }else{
+          const centre=mid+.11*(variant-4);
+          const urn=work.drum(slate,x-s*1.05,h+.42,centre,.46,.66,.82,8);
+          urn.rotation.z=.026*(i%3);
+          work.drum(variant===3?iron:bronze,x-s*1.05,h+.8,centre,.87,.15,.4);
+          work.drum(iron,x-s*1.05,h+.93,centre,.18,.17,.23);
+        }
       }
       const slab=work.block(slate,x-s*1.91,.54,mid,.37,1.22,.84);
       slab.rotation.z=s*(.11+i%3*.13);slab.rotation.x=.15*(i%3-1);

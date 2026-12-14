@@ -204,6 +204,11 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
       });
       await capture(name);
     };
+    // Hold the opening pose while the rig streams in. Capturing the proxy
+    // gives a misleading view of both the lighting and the hero framing.
+    await page.locator("#lab-pause").click();
+    await expect.poll(()=>page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts"))
+      .inspectBossArena().tripoStatus),{timeout:35000}).toBe("ready");
     await capture("training");
     await verifyArt(true);
     await detail("foundry");

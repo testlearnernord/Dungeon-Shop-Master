@@ -1209,7 +1209,7 @@ export function inspectArenaDressing(){
     interactive:staged.filter(m=>m.isPickable||m.checkCollisions).map(m=>m.name),
     radius:lava?floor.getBoundingInfo().boundingBox.extendSize.x:null,
     floorX:floor.position.x,floorZ:floor.position.z,
-    magma:!!(lava?.material as StandardMaterial|undefined)?.emissiveTexture,
+    magma:(lava?.material as StandardMaterial|undefined)?.diffuseTexture?.name==="arena-magma",
     inlaid:!!scene.getMeshByName("arena-compass"),
   };
 }

@@ -72,8 +72,8 @@ export function arenaStone(cut:Cut):Maps{
     colour[j+3]=255;
     if(heat){
       // A black crust, a soft warm rim, then white-hot fissures.
-      const t=clamp(1-joint*.083+.8*broad+.48*vein+.16*chip+.09*dust);
-      heat[j]=44+282*t;heat[j+1]=9+192*t*t;heat[j+2]=6+66*t**5;heat[j+3]=255;
+      const t=clamp(1.04-joint*.064+.65*broad+.43*vein+.16*chip+.09*dust);
+      heat[j]=62+283*t;heat[j+1]=9+164*t*t;heat[j+2]=6+55*t**5;heat[j+3]=255;
     }
   }
   for(let y=0;y<side;y++)for(let x=0;x<side;x++){
