@@ -5,3 +5,8 @@
 - Tests: phase timing, existing full tutorial and floor 3 retrieval, no reward until deposit. Visual acceptance of shoulder carry, animation, lighting, profile sizing and actual UI flow remains necessary; no claim that these are pixel-approved. 
 
 - Fixed fixture reserves its body footprint and receiving approaches in the existing cellar placement/navigation contracts. A recovery cannot silently deliver at the old employee-home fallback. Existing movable furniture that occupies the new reserved area may need repositioning; alpha build, new campaign recommended.
+
+## Ingame feedback follow-up
+- Graveyard registered as cellar-graveyard in the ordinary furniture/blueprint system, with a corner default, rotation, saved pose, collision, shared route checks and rotated receiving approaches. Moving it is blocked during an active recovery. Existing alpha campaign checkpoints should be restarted if testing changed layout.
+- Full HQ character presentation for fallen and carried bodies, with the same identity and equipment, attached to the committed corpse transform. The skull marker remains visible during HQ load/failure instead of showing the old block model. Static mounted pose is initial implementation, still needs in-game acceptance.
+- Every visible registered corpse has a pickable skull sprite; hover/click shows actual portrait, gold, supplies, inventory finds, equipment and attached relic. Tettel has a separate recovery roster row during the whole assignment, with phase, victim and target floor; click locates him once he is in the dungeon. Arrival delay is expected physical travel, not a confirmed bug.

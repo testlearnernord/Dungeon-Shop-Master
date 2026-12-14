@@ -113,7 +113,7 @@ export function blueprintAtSurface(
     const x=snapQuarter(hit.x),z=snapQuarter(hit.z);
     return {id,x,z,rotation} as FurnitureDraft;
   }
-  if(id==="counter"||isBedroomFurnitureId(id))return null;
+  if(!isShelfId(id))return null;
   const wallAnchor:{[K in Exclude<BlueprintSurface,"floor"|"ceiling"|"rock-wall">]:
     {x:number;z:number;rotation:0|1|2|3}}={
     "left-wall":{x:-7,z:snapQuarter(hit.z),rotation:0},

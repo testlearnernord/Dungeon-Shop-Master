@@ -1,4 +1,5 @@
 import type {Scene} from "@babylonjs/core/scene";
+import {Quaternion} from "@babylonjs/core/Maths/math.vector";
 import type {AbstractMesh} from "@babylonjs/core/Meshes/abstractMesh";
 import type {HeroVisual} from "./heroVisual.ts";
 import type {HqHeroPresentation,HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
@@ -177,10 +178,11 @@ export class HqDungeonDetail{
       const recordedKey=target.replayTime===undefined?undefined:JSON.stringify([target.replayTime,target.replayDead,target.walking,root.position.asArray(),root.rotation.y]);
       if(recordedKey!==undefined&&active.recordedPoseKey===recordedKey&&actor.anchor.isEnabled())return;
       if(target.corpseMounted){
-        // Parent to the same horizontal transform used by pickup, carry and
-        // deposit, including Tettel's movement. No independent actor position.
-        actor.anchor.parent=root;actor.anchor.position.setAll(0);
-        actor.anchor.rotationQuaternion=null;actor.anchor.rotation.setAll(0);
+        // Copy the same horizontal world transform (including Tettel's
+        // parent), without parenting shared HQ assets to a disposable proxy.
+        const rotation=actor.anchor.rotationQuaternion??Quaternion.Identity();
+        root.computeWorldMatrix(true).decompose(actor.anchor.scaling,rotation,actor.anchor.position);
+        actor.anchor.rotationQuaternion=rotation;
         actor.mesh.isPickable=false;actor.mesh.checkCollisions=false;
         if(active.recordedPoseKey!=="corpse"||!actor.anchor.isEnabled()){
           request.setOccupiedHands(["Left","Right"]);
