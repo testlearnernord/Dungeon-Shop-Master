@@ -223,7 +223,7 @@ export function setupWorldEventFeed(
       title.append(emblem,document.createTextNode(compactTitle));title.title=item.title;
       const detail=document.createElement("span");
       detail.className="world-feed-detail";
-      detail.textContent=item.card?.summary??(item.category==="death"?(item.participants?.map(p=>p.name).join(" · ")||"Adventurer")+" · Fate unconfirmed":item.detail);detail.title=item.detail;
+      detail.textContent=item.card?.summary??(item.category==="death"?(item.participants?.map(p=>p.name).join(" · ")||"Adventurer")+" · Life signal lost":item.detail);detail.title=item.detail;
       body.append(title,detail);
       const rewardLines=document.createElement("span");
       rewardLines.className="world-feed-reward-lines";
@@ -254,7 +254,7 @@ export function setupWorldEventFeed(
       close.setAttribute("aria-label","Dismiss "+item.title);
       close.append(uiIcon("close"));
       toast.append(action,close);
-      if(item.card||item.category==="death"||item.detail!==detail.textContent){
+      {
         const disclosure=document.createElement("details");
         disclosure.className="world-feed-disclosure";
         const summary=document.createElement("summary");

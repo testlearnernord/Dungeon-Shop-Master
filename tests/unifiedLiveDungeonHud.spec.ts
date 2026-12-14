@@ -17,6 +17,11 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await expect(hud.locator(".live-observation-actions").getByRole("button",{name:"Controls"})).toBeVisible();
   await expect(hud.locator(".live-observation-actions").getByRole("button",{name:"Parties"})).toHaveCount(0);
   await expect(hud.locator("#dungeon-map-counts")).toBeVisible();
+  await expect(hud.locator(".live-floor-info #dungeon-map-counts span")).toHaveCount(6);
+  await expect(hud.locator(".live-observation-context")).toHaveCount(0);
+  const fold=page.locator(".world-feed-fold");
+  await fold.click();await expect(fold).toHaveAttribute("aria-expanded","false");
+  await fold.click();await expect(fold).toHaveAttribute("aria-expanded","true");
   await expect(page.locator("#music-panel")).toBeHidden();
   await hud.getByRole("button",{name:"Audio settings"}).click();
   await expect(page.locator("#music-panel")).toBeVisible();
@@ -31,6 +36,9 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await hero.click();
   const profile=hud.locator("#dungeon-hero-detail");
   await expect(profile).toBeVisible();
+  await expect(profile.locator(".dossier-tabs")).toBeVisible();
+  await profile.getByRole("button",{name:"Loot",exact:true}).click();
+  await expect(profile.locator(".dossier-deck")).toHaveAttribute("data-page","inventory");
   const id=await profile.locator(".hero-card").getAttribute("data-hero-id");
   const before=await footprint();
   await toggle.click();
@@ -45,6 +53,7 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   expect(await footprint()).toBe(before);
   await expect(profile).toBeVisible();
   await expect(profile.locator(".hero-card")).toHaveAttribute("data-hero-id",id!);
+  await expect(profile.locator(".dossier-deck")).toHaveAttribute("data-page","inventory");
   await hud.locator(".live-intervention-actions").getByRole("button",{name:"Wallbreaker",exact:true}).click();
   await expect(hud.locator(".live-intervention-context")).toBeVisible();
   await hud.locator(".live-context-tabs").getByRole("button",{name:"Hero",exact:true}).click();

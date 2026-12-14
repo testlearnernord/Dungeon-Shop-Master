@@ -95,6 +95,7 @@ import "./worldEventFeed.css";
 import "./forgeHud.css";
 import "./heroCard.css";
 import "./inventoryHud.css";
+import "./liveDungeonInterface.css";
 
 async function startGame(): Promise<void> {
 // Existing E2E fixtures explicitly use the test build's direct boot; dedicated

@@ -87,6 +87,7 @@ function identity(hero:HeroCardView):HTMLElement{
   const info=make("span","hero-card-person");
   const name=make("strong","hero-card-name",
     hero.name+(hero.level!==null?" · Lv "+hero.level:""));
+  name.append(make("span","hero-card-role-text"," · "+hero.role.toUpperCase()));
   const state=make("small","hero-card-status",hero.source==="recorded"?
     "RECORDED · "+hero.status.toUpperCase():
     hero.source==="training"?"TRAINING · "+hero.status.toUpperCase():
@@ -184,7 +185,7 @@ function stats(hero:HeroCardView):HTMLElement{
 }
 function situation(hero:HeroCardView):HTMLElement{
   const zone=make("section","hero-card-situation");
-  zone.append(label("ACTIVITY"));
+  zone.append(label("CURRENT ACTIVITY"));
   const chips=make("div","hero-card-chips");
   const entries:[InterfaceIcon,string][]=[];
   if(hero.activity)entries.push(["map",hero.activity]);
@@ -209,7 +210,7 @@ function situation(hero:HeroCardView):HTMLElement{
 }
 function inventory(hero:HeroCardView):HTMLElement{
   const zone=make("section","hero-card-inventory");
-  zone.append(label("INVENTORY"));
+  zone.append(label("CARRIED GOODS"));
   if(!hero.inventory){
     zone.append(make("small","hero-card-unknown",
       "Items were not saved in this recording"));return zone;
@@ -243,7 +244,7 @@ function combat(hero:HeroCardView):HTMLElement{
 }
 function actions(hero:HeroCardView):HTMLElement{
   const zone=make("section","hero-card-events");
-  zone.append(label("ECHOES"));
+  zone.append(label("LATEST ECHOES"));
   if(!hero.recent.length)zone.append(make("small","hero-card-unknown",
     hero.source==="recorded"?"Historical events not present in tape":
       "No recent signals"));

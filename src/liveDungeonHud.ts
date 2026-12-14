@@ -1,5 +1,4 @@
 import "./galvikInterventionHud.css";
-import "./liveDungeonInterface.css";
 import {uiIcon,type InterfaceIcon} from "./uiIcons.ts";
 import type {DungeonViewer} from "./game/dungeonViewer.ts";
 import type {GameStore} from "./game/gameStore.ts";
@@ -85,7 +84,7 @@ export function setupLiveDungeonHud(
   const recoveryRow=node("button","live-monster-row live-tettel-row");recoveryRow.type="button";
   const portrait=node("img","live-tettel-portrait");portrait.src=import.meta.env.BASE_URL+"assets/ui/tettel-roster.svg";portrait.alt="Tettel";
   const recoveryInfo=node("span","live-monster-row-info"),recoveryStatus=node("small","",""),recoveryTarget=node("small","","");
-  recoveryInfo.append(node("strong","","Tettel · Recovery"),recoveryStatus,recoveryTarget);recoveryRow.append(portrait,recoveryInfo);
+  recoveryInfo.append(node("strong","","Tettel"),recoveryStatus,recoveryTarget);recoveryRow.append(portrait,recoveryInfo);
   recoveryRow.addEventListener("click",()=>viewer.focusLiveRecovery());
   recoverySection.append(recoveryTitle,recoveryRow);roster.append(rosterHeading,recoverySection,rosterSlot,monsterSection);
   function syncRecovery(){
@@ -141,7 +140,7 @@ export function setupLiveDungeonHud(
   const nativeLabels=nativeActions.map(a=>({title:a.el.getAttribute("title"),aria:a.el.getAttribute("aria-label")}));
   function decorateNative(live:boolean){
     nativeActions.forEach((a,i)=>{
-      if(live){a.el.replaceChildren(uiIcon(a.icon),node("span","live-native-label",a===nativeActions[2]?"Shop":""));a.el.title=a.label;a.el.setAttribute("aria-label",a.label);a.el.classList.add("live-icon-action");}
+      if(live){a.el.replaceChildren(uiIcon(a.icon));if(a===nativeActions[2])a.el.append(node("span","live-native-label","Shop"));a.el.title=a.label;a.el.setAttribute("aria-label",a.label);a.el.classList.add("live-icon-action");}
       else{a.el.replaceChildren(...nativeOriginal[i]);a.el.classList.remove("live-icon-action");for(const [attr,value] of [["title",nativeLabels[i].title],["aria-label",nativeLabels[i].aria]] as const){if(value===null)a.el.removeAttribute(attr);else a.el.setAttribute(attr,value);}}
     });
   }
@@ -156,13 +155,12 @@ export function setupLiveDungeonHud(
   const powerTab=node("button","live-context-tab","Power");powerTab.type="button";
   contextTabs.append(heroTab,powerTab);
   const heroContext=node("div","live-hero-context");
-  const observationContext=node("div","live-observation-context");
   const floorInfo=node("div","live-floor-info");
   const interventionContext=node("div","live-intervention-context");
   const detailTitle=node("h3","","Time freeze"),detailDescription=node("p","",""),detailStatus=node("small","galvik-detail-status","");
   const detailArt=node("div","galvik-detail-art");detailArt.append(galvikSprite("freeze"));
   interventionContext.append(detailArt,detailTitle,detailDescription,detailStatus);
-  context.append(contextTabs,observationContext,heroContext,interventionContext);
+  context.append(contextTabs,heroContext,interventionContext);
   const tutorial=node("aside","galvik-panel tutorial-recovery-panel");
   const tutorialTitle=node("h3","","The Forgotten Crystal");
   const tutorialText=node("p","","");
@@ -204,7 +202,6 @@ export function setupLiveDungeonHud(
   observationBar.append(help);
   const watchSlot=node("div","live-watch-slot");observationBar.append(watchSlot);
   let watchLabelBeforeMount="";
-  const watchCaption=node("small","","3D arena");watchCaption.hidden=true;
   const wallTargets=node("div","galvik-wall-targets");interventionContext.append(wallTargets);
   let selectedPower:GalvikSprite="freeze";let wallSignature="";
   function castWall(id:PilotWallId){
@@ -241,7 +238,7 @@ export function setupLiveDungeonHud(
     heroTab.setAttribute("aria-pressed",String(showHero));
     powerTab.setAttribute("aria-pressed",String(!showHero));
     heroContext.hidden=!showHero;
-    observationContext.hidden=true;context.hidden=!active&&!showHero;
+    context.hidden=!active&&!showHero;
     interventionContext.hidden=!active||showHero;
   }
   function inspectPower(button:HTMLButtonElement,name:string,sprite:GalvikSprite,description:string,active:boolean){
@@ -269,10 +266,10 @@ export function setupLiveDungeonHud(
       archive.move(observationBar);observationBar.insertBefore(history,help);
       history.classList.add("galvik-power","live-native-action");history.replaceChildren(galvikSprite("archive"),node("strong","","Archive"));
       watchLabelBeforeMount=watchOriginal();watch.move(watchSlot);watch.el.classList.add("galvik-power","live-native-action");
-      watch.el.replaceChildren(galvikSprite("combat"),node("strong","","Watch fight"),watchCaption);
+      watch.el.replaceChildren(galvikSprite("combat"),node("strong","","Watch fight"));
       controls.move(controlSlot);
     }else{
-      strip.restore();minimap.restore();counts.restore();heroDetail.restore();
+      strip.restore();counts.restore();floorInfo.remove();minimap.restore();heroDetail.restore();
       history.classList.remove("galvik-power","live-native-action");history.replaceChildren(...archiveOriginal);archive.restore();
       const restoredWatch=watch.el.querySelector("strong")?(watch.el.getAttribute("aria-label")??watchLabelBeforeMount):watch.el.textContent??watchLabelBeforeMount;
       watch.el.classList.remove("galvik-power","live-native-action");watch.el.removeAttribute("aria-label");watch.el.textContent=restoredWatch;watch.restore();controls.restore();

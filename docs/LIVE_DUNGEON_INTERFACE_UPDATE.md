@@ -11,3 +11,5 @@
 ## Validation
 - Updated shared viewer browser regression: live controls, audio toggle, implemented powers only, shared map/roster identity, preserved selection, archive return. Browser visual acceptance at 1280x720, 1600x900, 2560x1440 remains required.
 - No simulation version change; no changes to gameplay, timing, loot or saves.
+
+- Follow-up: typed-key map hover presenter replaces separate ad hoc positioning paths; corpse hover retains identity, item catalogue names and actual equipment art. Final stylesheet loads after legacy skin layers. Removed empty observation context and watch-caption nodes and restore minimap slots cleanly on archive return. Combat actor plates, cinematic and shared relic dialogue use the palette. Scope: global shop card headings retained. Core CI on initial commit passed; boot smoke failed at existing New Game timeout, no new dungeon code reached.
