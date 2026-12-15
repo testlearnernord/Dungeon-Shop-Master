@@ -7,6 +7,10 @@ Ordinary chambers have deterministic presentation themes: pillared hall, burial 
 
 **Combat contract:** All live encounters and the isolated Combat Lab use the same 60-Hz group motor, hero attributes, gear, tactics, defense and physical retreat policy. Enemy abilities and terrain may differ; hero rules do not. There is no elapsed-time fight cap. After 30 seconds without an effective HP cue or measurable retreat advance, the shared progress policy requests retreat; persistent blockage can resolve as a recorded stalemate. Combat can cross day boundaries. Stored positions are capped at 2,401 frames, preserving the initial frame and latest minute at 10 Hz; older positions are thinned, not the combat events.
 
+## Hero voices and remembered traps
+
+Heroes can express an actual need, purchase, debt repayment, item gain, retreat or request for help. Focus a customer with the crosshair or select an explorer to see private thoughts. Companions can answer one another while together. Survivors remember the location of a trap that hurt them on that floor. A travelling party can use a member’s experience to take a known detour. The warning reveals nothing about a reset. If there is no safe route, crossing still risks normal damage.
+
 ## 1. Identity and player experience — LOCKED
 
 **Dungeon Shop Master** is a dark-fantasy first-person shopkeeping game. The player is **Galvik**, a greedy, sharp-tongued merchant bound to his cursed shop. Galvik's dark humor belongs in character and atmosphere; the player UI must remain legible and fair.

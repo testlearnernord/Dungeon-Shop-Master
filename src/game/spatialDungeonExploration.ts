@@ -40,6 +40,8 @@ export interface SpatialDungeonHeroProgress {
   readonly z: number;
   /** Canonical grid indices, in the order the hero first visited them. */
   readonly visited: readonly number[];
+  /** Personal trap contacts survived on THIS floor, never the active state of a plate. */
+  readonly knownTraps?:readonly number[];
 }
 export interface SpatialDungeonWorld {
   readonly resolvedFeatureIds: readonly string[];
@@ -348,7 +350,9 @@ export interface SpatialDungeonTick {
   readonly defeatedMonsters: number;
 }
 /** One committed world and one replay viewpoint per real participant. */
+export interface TrapWarning {readonly heroId:string;readonly cell:number;readonly detour:boolean}
 export interface SpatialDungeonPartyTick {
+  readonly trapWarning?:TrapWarning;
   readonly ticks: readonly SpatialDungeonTick[];
   readonly world: SpatialDungeonWorld;
   /** A reserved, not-yet-resolved monster: combat advances via the world clock. */
@@ -519,6 +523,33 @@ export interface SpatialDungeonAdvanceOptions {
  * forecast. Only the scheduler commits its result. */
 export function chooseDungeonTravelStep(
   layout:DungeonLayout,progress:readonly SpatialDungeonHeroProgress[],
+  resolved:ReadonlySet<string>,options:SpatialDungeonAdvanceOptions={},
+  report?:(warning:TrapWarning)=>void,
+):DungeonPoint|null {
+  const ordinary=ordinaryTravelStep(layout,progress,resolved,options);
+  // A tactical escape/contact outranks caution. Never use hidden hazard state.
+  if(!ordinary||options.tacticalStep||!progress.some(h=>h.knownTraps?.length))return ordinary;
+  const here=progress[0];
+  const party=progress.filter(h=>h.x===here.x&&h.z===here.z);
+  const known=new Set(party.flatMap(h=>h.knownTraps??[]));
+  const observed=observedDungeonCells(layout,party);
+  const target=options.returnToEntrance?layout.entrance:options.routeToKnownTarget??options.routeToResource;
+  const via=(to:DungeonPoint)=>chooseKnownRouteStep(layout,{...here,visited:[...observed]},to,known);
+  // Keep the entire alternative connected to the same goal, even after
+  // stepping away from the plate. Avoiding only the next tile causes loops.
+  let safer:DungeonPoint|null;
+  if(target&&observed.has(tileIndex(layout,target)))safer=via(target);
+  else safer=chooseSightFrontier(layout,here,observed,known)??
+    (options.surveyTarget?via(options.surveyTarget):null);
+  const cell=tileIndex(layout,ordinary);
+  const witness=party.find(h=>h.knownTraps?.includes(cell));
+  if(witness&&party.length>1)report?.({heroId:witness.heroId,cell,detour:!!safer});
+  // A single-exit corridor stays usable even when the remembered site resets.
+  return safer??ordinary;
+}
+
+function ordinaryTravelStep(
+  layout:DungeonLayout,progress:readonly SpatialDungeonHeroProgress[],
   resolved:ReadonlySet<string>,options:Pick<SpatialDungeonAdvanceOptions,
     "returnToEntrance"|"routeToKnownTarget"|"routeToResource"|"tacticalStep"|"waitForCompanion"|"deferCombat"|"surveyTarget">={},
 ):DungeonPoint|null{
@@ -601,6 +632,7 @@ export function simulateSpatialDungeonPartyDay(
     hero,progress:progress[index],
     visited:new Set(progress[index].visited),
     visitedOrder:[...progress[index].visited],
+    traps:new Set(progress[index].knownTraps),
     hp:hero.health,healing:hero.inventory.healing,
     xp:0,gold:0,loot:0,kills:0,
     steps:[{x:entry.x,z:entry.z,t:0,action:"enter" as SpatialDungeonAction,
@@ -634,14 +666,16 @@ export function simulateSpatialDungeonPartyDay(
     eligible.forEach((m,index)=>{m.gold+=each+(index<extra?1:0);});
   };
 
+  let trapWarning:TrapWarning|undefined;
+  const learned=(m:typeof members[number])=>m.traps.size?{knownTraps:[...m.traps]}:{};
   for(let t=1;t<=maxSteps;t++){
     const sharedProgress=members.map(member=>({
-      heroId:member.hero.id,...current,visited:member.visitedOrder,
+      heroId:member.hero.id,...current,visited:member.visitedOrder,...learned(member),
     }));
     const tactical=options.tacticalStep&&t===1?options.tacticalStep:undefined;
     if(options.waitForCompanion&&!tactical)break;
     const next=chooseDungeonTravelStep(layout,sharedProgress,resolved,
-      {...options,tacticalStep:tactical});
+      {...options,tacticalStep:tactical},warning=>{trapWarning=warning;});
     if(!next){
       outcome="completed";
       step(t,"complete");
@@ -712,6 +746,7 @@ export function simulateSpatialDungeonPartyDay(
         equipmentEffects(m.hero.role,m.hero.equipment).trapProtection));
       resolved.add(feature.id);
       siteCycles=resolveDungeonSite(siteCycles,feature.id,day,options.worldTick);
+      for(const m of members)if(m.hp>0)m.traps.add(idx);
       step(t+0.1,"trap",feature.id);
       if(members.some(m=>m.hp===0)){
         outcome="retreat";
@@ -803,7 +838,7 @@ export function simulateSpatialDungeonPartyDay(
       inventory:{...m.hero.inventory,healing:m.healing},
     };
     if(!dead&&!returning)survivors.push({
-      heroId:m.hero.id,...current,visited:m.visitedOrder,
+      heroId:m.hero.id,...current,visited:m.visitedOrder,...learned(m),
     });
     const replay:SpatialDungeonReplay={
       version:1,day,heroId:m.hero.id,floor:floor as SpatialDungeonFloor,
@@ -832,7 +867,7 @@ export function simulateSpatialDungeonPartyDay(
   };
   // Every viewpoint references the SAME settled world, not separate copies
   // that could independently claim the chest or revive the encounter.
-  return {world:updatedWorld,
+  return {world:updatedWorld,...(trapWarning?{trapWarning}:{}),
     ticks:outcomes.map(tick=>({...tick,world:updatedWorld})),
     ...(pendingCombat?{pendingCombat}:{})};
 }
@@ -997,7 +1032,7 @@ export function settleSpatialDungeonCombat(
         const idx=tileIndex(layout,retreatDestination);
         survivors.push({...oldProgress,...retreatDestination,visited:oldProgress.visited.includes(idx)?
           oldProgress.visited:[...oldProgress.visited,idx]});
-      }else survivors.push(oldProgress);
+      }else survivors.push({...oldProgress});
     }
     const arrival=arrivals[index];
     const t=arrival.steps[arrival.steps.length-1]?.t??1.1;

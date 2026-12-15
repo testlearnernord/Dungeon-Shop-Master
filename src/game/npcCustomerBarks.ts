@@ -1,12 +1,29 @@
 import { ITEMS, type ItemId } from "./economy.ts";
-import type { VisitorRole } from "./npcVisitors.ts";
+import {isAtCounterStaffDock} from "./shopLayout.ts";
+import type {GameState} from "./gameState.ts";
+import {currentShopVisitEvents,type VisitorRole} from "./npcVisitors.ts";
+import type { TraitId } from "./traitCatalog.ts";
+import {phrasing} from "./heroVoice.ts";
 
-/** Short, cosmetic lines from things the NPC has already experienced.
- * Never inspect a forecast of combat or consume simulation RNG here.
- */
 export type CustomerBarkKind =
   "restock" | "credit-request" | "pickup" | "paid" |
-  "credit-granted" | "unserved" | "refused" | "no-need";
+  "credit-granted" | "unserved" | "refused" | "no-need" |
+  "used-gear" | "buyback" | "partial-sale" | "repayment" | "settled" | "checkout-wait" |
+  "queue-question" | "queue-answer" | "queue-moved" | "just-enough" | "spent-all";
+
+export function unattendedCheckout(state:Pick<GameState,"shopLayout"|"employees">,
+  position:{x:number;z:number}):boolean{
+  return !isAtCounterStaffDock(state.shopLayout,position)&&
+    !state.employees.some(e=>e.job?.task==="cashier"&&e.status==="ready");
+}
+
+/** Invoked only for the transition into the existing paid visitor set. */
+export function paymentLine(state:GameState,id:string):CustomerBarkKind{
+  const receipt=currentShopVisitEvents(state.events,state.day,id);
+  if(receipt.some(e=>e.type==="debt-repayment"&&(e.repaidGold??0)>0))
+    return state.shopDebts.some(d=>d.heroId===id&&d.outstandingGold>0)?"repayment":"settled";
+  return state.adventurers.some(h=>h.id===id&&h.gold===0)?"spent-all":"paid";
+}
 
 export interface CustomerBarkContext {
   readonly heroId: string;
@@ -14,65 +31,56 @@ export interface CustomerBarkContext {
   readonly kind: CustomerBarkKind;
   readonly itemId?: ItemId | null;
   readonly gold?: number;
+  readonly visit?:number;
+  readonly traits?:readonly TraitId[];
+  readonly repeatCredit?:boolean;
 }
 
-/** Stable across frames and reloads without consuming a gameplay random roll. */
-function variant(heroId: string, kind: CustomerBarkKind): number {
-  let hash = 2166136261;
-  for (const character of heroId + ":" + kind) {
-    hash ^= character.charCodeAt(0);
-    hash = Math.imul(hash, 16777619);
+export function customerThought(kind:CustomerBarkKind):boolean{
+  return kind==="queue-moved"||kind==="just-enough"||kind==="partial-sale"||kind==="no-need";
+}
+
+export function customerBark(context:CustomerBarkContext):string {
+  const {kind,role,traits=[],itemId}=context;
+  const item=ITEMS.find(i=>i.id===itemId)?.name??"supplies";
+  const price=ITEMS.find(i=>i.id===itemId)?.salePrice;
+  const choose=(...choices:string[])=>phrasing({id:context.heroId,traits},kind,context.visit??0,choices);
+  const quiet=traits.includes("quiet");
+  switch(kind){
+    case "restock":return choose("Any "+item+" left back there?","I can pay. Just need "+item+".");
+    case "credit-request":return itemId==="bread"?choose("Could you put a loaf on my tab?","I’m short. Just the bread?"):
+      choose("Could you put "+item+" on my tab?","I’m a little short. Any chance of credit?");
+    case "pickup":return quiet?item+". Good.":choose(
+      role==="healer"?"Good. "+item+" might keep someone standing.":role==="tank"?
+        "I can use that "+item+" on the front line.":"This "+item+" had better be worth carrying.",
+      "Got the "+item+". Better pay before the merchant bites.");
+    case "paid":return quiet?"Thank you.":choose("There’s your gold. Try not to count it twice.","Pleasure doing business.");
+    case "credit-granted":return context.repeatCredit?choose("That’s another line under my name.","I know what I already owe you."):
+      choose("Thanks for trusting me.","Put it under my name.");
+    case "unserved":return choose("No "+item+"? I’ll take my chances.","Still no "+item+". I’m done waiting.");
+    case "refused":return choose("No credit. Understood.","Keep your ledger. I’m leaving.");
+    case "no-need":return choose("Packed and ready. Good.","For once, I get to keep my money.");
+    case "used-gear":return itemId==="staff"||itemId==="forged-staff"?
+      choose("Interested in a secondhand staff?","What’ll you give me for the staff?"):"Want to buy my "+item+"?";
+    case "buyback":return itemId==="iron-ore"?choose("Buying iron today?","I’ve got ore. Got any coin?"):
+      itemId==="coal"?choose("What’s coal worth today?","Got some coal to sell.") :
+      choose("I’ve got something to sell.","What’ll you give me for this?");
+    case "partial-sale":return choose("Still a fair bit to carry.","Well, the bag’s a little lighter.");
+    case "repayment":return choose("A little off the old debt, too.","There’s some for the tab.");
+    case "settled":return choose("Go on. Cross my name out.","There. We’re square.");
+    case "checkout-wait":return quiet?"Hello?":choose("Hello? Anyone taking money today?","Is there a bell I’m supposed to ring?");
+    case "queue-question":return "Have you been waiting long?";
+    case "queue-answer":return quiet?"Long enough.":choose("I was young when I got here.","I’ve lost count.");
+    case "queue-moved":return choose("Progress. A whole step.","One place closer.");
+    case "just-enough":return price+" gold. Just enough.";
+    case "spent-all":return choose("There goes every coin I had.","Well, that’s my purse empty.");
   }
-  return (hash >>> 0) % 2;
 }
 
-export function customerBark(context: CustomerBarkContext): string {
-  const item = ITEMS.find(entry => entry.id === context.itemId)?.name ?? "supplies";
-  const coins = Number.isSafeInteger(context.gold) && (context.gold ?? -1) >= 0
-    ? String(context.gold) + "g" : "not enough gold";
-  const {kind, role} = context;
-  const lines: Record<CustomerBarkKind, readonly [string, string]> = {
-    restock: [
-      "Any " + item + " left? The shelf says otherwise.",
-      "I need " + item + ". I'll wait, but not forever.",
-    ],
-    "credit-request": [
-      "Could you put " + item + " on my tab?",
-      "I have " + coins + ". How much faith will that buy?",
-    ],
-    pickup: [
-      role === "tank" ? "I can use that " + item + " on the front line."
-        : role === "healer" ? "Good. " + item + " might keep someone standing."
-        : "This " + item + " had better be worth carrying.",
-      "Got the " + item + ". Better pay before the merchant bites.",
-    ],
-    paid: [
-      "There's your gold. Try not to count it twice.",
-      "Paid in full. No promises about coming back.",
-    ],
-    "credit-granted": [
-      "Put " + item + " in your debt book. I'll remember.",
-      "Another debt to Galvik. At least I have " + item + ".",
-    ],
-    unserved: [
-      "No " + item + "? I'll have to take my chances.",
-      "Still no " + item + ". I'm done waiting.",
-    ],
-    refused: [
-      "No credit. Understood. I'll find another way.",
-      "Keep your ledger, Galvik. I'm leaving.",
-    ],
-    "no-need": [
-      "Nothing I need today. Keep the shelves.",
-      "Just looking. Even adventurers have budgets.",
-    ],
-  };
-  return lines[kind][variant(context.heroId, kind)];
-}
-
-/** Only one speaker on screen. Prioritize completed transactions over chatter. */
 export function customerBarkPriority(kind:CustomerBarkKind):number {
-  if(kind==="paid" || kind==="credit-granted")return 3;
-  if(kind==="pickup" || kind==="unserved" || kind==="refused")return 2;
-  return 1;
+  if(kind==="settled"||kind==="repayment"||kind==="queue-answer")return 5;
+  if(["paid","spent-all","credit-granted","checkout-wait","queue-question","buyback"].includes(kind))return 4;
+  if(["partial-sale","just-enough","unserved","refused"].includes(kind))return 3;
+  if(kind==="credit-request"||kind==="restock"||kind==="used-gear")return 3;
+  return kind==="pickup"?2:1;
 }

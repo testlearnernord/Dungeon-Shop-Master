@@ -609,6 +609,7 @@ const centeredShopHeroId=()=>{
   const rect=canvas.getBoundingClientRect();
   return shopHeroIdAt(rect.left+rect.width/2,rect.top+rect.height/2);
 };
+npcVisuals.setVoiceSource(()=>store.state,centeredShopHeroId);
 const canInspectShopHero=()=>isShopActive()&&
   !heroCards.isExpandedOpen&&
   !document.querySelector("dialog[open]")&&

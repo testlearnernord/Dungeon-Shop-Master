@@ -2,6 +2,10 @@
 
 Strict campaign schema: v55. Verified baseline on 2026-12-06 at main 5a04bb55 after #521 shop timing and body continuity. This candidate extends combat presentation; its CI and visual acceptance are not yet verified. This is the current work index, not a feature announcement or chronological PR log. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) links prior evidence.
 
+## Hero voices
+
+Shop, LIVE floor and live combat reactions now use existing receipts, choices and observed events. Remembered trap locations affect movement. Long-term social memory remains on hold. Savings targets, forge commissions and mentor roles still need gameplay rules before heroes can claim them.
+
 ## Shop interface review
 
 [Shop interface #586](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/586)

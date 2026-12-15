@@ -359,3 +359,6 @@ body.dungeon-active .relic-ledger-row small{color:var(--ld-muted)}
 #dungeon-hud.live-dungeon-unified .galvik-encounters{overflow:visible;max-height:none}
 #dungeon-hud.live-dungeon-unified #dungeon-map-counts span:focus-visible{outline:2px solid var(--ld-gold);border-radius:4px}
 body:not(.arena-active) .world-feed-disclosure[open] p{white-space:normal;line-height:1.45}
+
+/* Projected onto the speaking actor. Leave movement and targeting unobstructed. */
+#dungeon-hero-voice{z-index:90;max-width:min(256px,60vw);pointer-events:none}

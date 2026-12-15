@@ -1,3 +1,5 @@
+import {CombatVoices} from "./dungeonVoices.ts";
+import {DungeonSpeechBubble} from "./dungeonSpeechBubble.ts";
 import {Engine} from "@babylonjs/core/Engines/engine";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Matrix,Quaternion,Vector3} from "@babylonjs/core/Maths/math.vector";
@@ -88,6 +90,8 @@ export class LiveGroupCombatArena{
   private lastPoseTime=-1;
   private liveBuffered=false;
   private presentationTime=0;
+  private voices=new CombatVoices();
+  private readonly bubble=new DungeonSpeechBubble();
   private lastCommittedView:CombatArenaView|null=null;
   /** Optional render-only time for the V lab. Never used for LIVE authority. */
   private localPresentationTime:number|null=null;
@@ -217,6 +221,16 @@ export class LiveGroupCombatArena{
     // A seek/reopen never creates sounds or a catch-up burst of footsteps.
     const continuous=fromTime>=0&&frame.t>fromTime&&frame.t-fromTime<=.25;
     this.lastPoseTime=frame.t;
+    const visible=(id:string)=>{
+      const actor=frame.actors.find(a=>a.id===id);
+      return !!actor&&!!this.scene&&this.bubble.visible(this.scene,new Vector3(actor.x,.1,actor.z),2.25);
+    };
+    const line=this.liveBuffered?this.voices.sample(frame,fight.cues??[],fight.actors,visible):null;
+    const speaker=line&&view.heroes.find(h=>h.id===line.heroId);
+    const turn=line&&speaker&&visible(speaker.id)?
+      {heroId:speaker.id,elapsed:frame.t-line.start,duration:line.end-line.start}:null;
+    if(line&&speaker&&turn)this.bubble.show(line,speaker.name??speaker.role);
+    else this.bubble.hide();
     for(const [id,model] of this.actors){
       const actor=frame.actors.find(candidate=>candidate.id===id);
       if(!actor){
@@ -289,7 +303,7 @@ export class LiveGroupCombatArena{
           hp:actor.hp,combatPhase:actor.phase,liveArenaOnly:true};
         const age=ghoulRecordedPhaseAge(fight.frames,id,frame.t);
         animateHero(model.hero,actor.phase,frame.t,age);
-        model.hq?.update(model.spec,actor,frame.t,age,fight.frames,fight.cues??[],fight.actors,fight.id,fight.outcome);
+        model.hq?.update(model.spec,actor,frame.t,age,fight.frames,fight.cues??[],fight.actors,fight.id,fight.outcome,turn);
       }
       if(model.ghoul){
         // Never display the superseded anonymous monster sphere. The actual
@@ -547,6 +561,7 @@ export class LiveGroupCombatArena{
   }
 
   dispose():void{
+    this.bubble.dispose();this.voices=new CombatVoices();
     this.audioCursor=null;
     this.sfx?.endArena();
     this.sfx?.stopCombatSamples();

@@ -7,7 +7,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
-import { reconcileVisitors, shouldLeaveShopVisual, type GateSide, type VisitorRole, type VisitorSnapshot } from "./npcVisitors";
+import { currentShopVisitEvents, reconcileVisitors, shouldLeaveShopVisual, type GateSide, type VisitorRole, type VisitorSnapshot } from "./npcVisitors";
 import {SHOP_PORTAL_GATE,SHOP_PORTAL_X,SHOP_PORTAL_INNER_Z,
   SHOP_PORTAL_OUTER_Z} from "./shopPortal.ts";
 import { salesByHero, type SaleReceipt } from "./saleView.ts";
@@ -22,14 +22,14 @@ import type {ShopTrafficCheckpoint,ShopTrafficActor} from "./shopTraffic.ts";
 import { createNpcWishBubble, setNpcWishItem, updateNpcWishBubble,
   createNpcCustomerBubble, positionNpcBubble,
   type NpcWishBubble, type NpcCustomerBubble } from "./npcWishBubble.ts";
-import {customerBark, customerBarkPriority,
+import {paymentLine,unattendedCheckout,customerBark, customerThought, customerBarkPriority,
   type CustomerBarkKind} from "./npcCustomerBarks.ts";
 import type { ItemId } from "./economy.ts";
 import type {UsedGearOffer} from "./dungeonBuyback.ts";
 import type {LiveServiceRequest} from "./shopServiceFocus.ts";
 import { ITEMS } from "./economy.ts";
 import {getShopStockTemplates,cloneShopStockModel} from "./shopStockAssets.ts";
-import type { ShopCart } from "./shopCarts.ts";
+import { cartTotal,type ShopCart } from "./shopCarts.ts";
 import {checkoutQueueIndex,checkoutQueuePoints,frontCheckoutPoint,checkoutWaitAlreadyAtSlot} from "./checkoutQueue.ts";
 import { NPC_CENTER_CLEARANCE, NPC_FINAL_WAYPOINT_RADIUS, NPC_SOFT_PASS_AFTER_SECONDS, NPC_GATE_SOFT_PASS_AFTER_SECONDS, inGateTrafficThroat, canFinishShopWaypoint, shopCrowdStep, entranceApproachRoute, gateFlowDirection, mustYieldAtGate, canShareGateLanes, gateTravelLane, isInExitCorridor, idleShopperBlocksRoute, nextEntranceSpawnZ, crowdStallSeconds, trackWaypointProgress, canYieldShopperSpot, type WaypointProgress, type GateTrafficActor } from "./npcTraffic.ts";
 import { isObstructed, pathToShopGoal, shopSegmentClear, type ShopperRoute, type ShopPoint } from "./shopperNavigation.ts";
@@ -40,7 +40,7 @@ import {npcShopPose,type ConfirmedVisualAction,type NpcShopGestureInput} from ".
 import type {HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
 import {HqShopVisualAdapter} from "./hqShopVisualAdapter.ts";
 import {HqShopActingFacts,hqDisplayedLineDuration,hqDisplayedSpeech,hqHeadingAttention} from "./hqHeroLivingActing.ts";
-import type {WorldEvent} from "./gameState.ts";
+import type {GameState,WorldEvent} from "./gameState.ts";
 import type {AdventurerState} from "./adventurers.ts";
 import type {HqRuntimeFaceContext} from "./hqHeroRuntimeFace.ts";
 import {getCounterPlacement} from "./shopLayout.ts";
@@ -97,6 +97,9 @@ interface NpcVisual {
   wishBubble:NpcWishBubble|null;
   /** Short lines already delivered this visit. Not saved to the campaign. */
   barkedEvents:Set<string>;
+  queueSince?:number;
+  frontSince?:number;
+  previousPlace?:number;
   gateSide: GateSide;
   readonly labelTexture: DynamicTexture;
   readonly labelMesh: Mesh;
@@ -108,6 +111,8 @@ interface NpcVisual {
 interface PendingCustomerBark {
   readonly heroId:string;
   readonly kind:CustomerBarkKind;
+  readonly itemId:ItemId|null;
+  readonly peer?:string;
   readonly message:string;
   readonly priority:number;
   readonly expiresAt:number;
@@ -532,8 +537,11 @@ export class NpcVisualSystem {
   }
   private actingContext(npc:NpcVisual,time:number,target:readonly [number,number,number]|undefined,modal=false):HqRuntimeFaceContext{
     const id=npc.visitor.id,now=performance.now(),bark=this.activeCustomerBark;
-    const turn=modal?this.modalSpeech:!this.customerBubble.root.hidden&&bark&&now<bark.until?{heroId:bark.entry.heroId,elapsed:Math.max(0,(now-(bark.until-2600))/1000),duration:2.6}:null;
-    return {time,live:true,worldTarget:target,...this.actingFacts.read(id,this.actingTick()),...hqDisplayedSpeech(id,turn,id===this.engagedBeggarId)};
+    const turn=modal?this.modalSpeech:!this.customerBubble.root.hidden&&bark&&!customerThought(bark.entry.kind)&&now<bark.until?{heroId:bark.entry.heroId,elapsed:Math.max(0,(now-(bark.until-2600))/1000),duration:2.6}:null;
+    const peer=turn&&bark?.entry.peer&&!modal?bark.entry.peer:null;
+    const other=peer&&(id===peer||turn?.heroId===id)?this.npcs.get(id===peer?turn!.heroId:peer)?.root.position:null;
+    if(other)target=[other.x,1.58,other.z];
+    return {time,live:true,worldTarget:target,...this.actingFacts.read(id,this.actingTick()),...hqDisplayedSpeech(id,turn,id===this.engagedBeggarId||peer===id)};
   }
   /** Only the actual open credit dialogue receives a cosmetic clock while
    * gameplay is paused. Never call animate(), move(), or advanceWorldTicks. */
@@ -704,7 +712,7 @@ export class NpcVisualSystem {
       // at-shop for simulation but the customer must physically exit NOW.
       const manuallyPaid=paidHeroIds.has(npc.visitor.id);
       if(wasInitialized&&manuallyPaid&&!priorPaid.has(npc.visitor.id))
-        this.queueCustomerBark(npc,"paid");
+        this.queueCustomerBark(npc,this.voiceSource?paymentLine(this.voiceSource(),npc.visitor.id):"paid");
       const isShopping=!shouldLeaveShopVisual(npc.visitor.status)&&!manuallyPaid;
       const held=isShopping?(cartByHero.get(npc.visitor.id)?.lines??[]):[];
       const changed=this.syncCarriedProducts(npc,held);
@@ -776,18 +784,87 @@ export class NpcVisualSystem {
 
   /** Event-driven and cosmetic only. Bound per hero/visit, with no RNG, save
    * writes, route changes or automatic shop actions. */
+  private voiceSource?:()=>GameState;
+  private voiceFocus?:()=>string|null;
+  setVoiceSource(read:()=>GameState,focus:()=>string|null):void{
+    this.voiceSource=read;this.voiceFocus=focus;
+  }
+  private unattended():boolean{
+    const state=this.voiceSource?.(),camera=this.scene.activeCamera?.globalPosition;
+    return !!state&&!!camera&&unattendedCheckout(state,camera);
+  }
+  private queueChatter():void{
+    const state=this.voiceSource?.();
+    if(!state)return;
+    const tick=state.worldClock.tick;
+    let first:NpcVisual|undefined,second:NpcVisual|undefined;
+    for(const n of this.npcs.values()){
+      const slot=n.root.metadata.checkoutQueueIndex;
+      if(n.root.metadata.shoppingPhase!=="awaiting-checkout"||n.root.metadata.cartPaid||slot<0){
+        n.frontSince=undefined;
+        if(!n.toQueue){n.queueSince=undefined;n.previousPlace=undefined;}
+        continue;
+      }
+      n.queueSince??=tick;
+      if(n.previousPlace!==undefined&&slot<n.previousPlace&&tick-n.queueSince>=100)
+        this.queueCustomerBark(n,"queue-moved");
+      n.previousPlace=slot;
+      if(slot===0){first=n;n.frontSince??=tick;}
+      else {n.frontSince=undefined;if(slot===1)second=n;}
+    }
+    if(!first||first.frontSince===undefined||tick-first.frontSince<160||!this.unattended())return;
+    if(first.barkedEvents.has("checkout-wait:")||first.barkedEvents.has("queue-answer:"))return;
+    if(second&&!second.barkedEvents.has("queue-question:")&&
+      Vector3.Distance(first.root.position,second.root.position)<2.6){
+      this.queueCustomerBark(second,"queue-question",null,first.visitor.id);
+    }else if(!this.customerBarkQueue.some(e=>e.kind==="queue-question"&&e.peer===first!.visitor.id)&&
+      this.activeCustomerBark?.entry.kind!=="queue-question")
+      this.queueCustomerBark(first,"checkout-wait");
+  }
+  private currentLine(entry:PendingCustomerBark,n:NpcVisual):boolean{
+    const phase=n.root.metadata.shoppingPhase;
+    switch(entry.kind){
+      case "queue-question":case "queue-answer":case "checkout-wait":case "queue-moved":{
+        if(phase!=="awaiting-checkout"||n.root.metadata.cartPaid)return false;
+        if(entry.kind==="queue-moved")return true;
+        const slot=entry.kind==="queue-question"?1:0;
+        if(n.root.metadata.checkoutQueueIndex!==slot||!this.unattended())return false;
+        const peer=entry.peer?this.npcs.get(entry.peer):null;
+        return !entry.peer||!!peer&&peer.root.metadata.shoppingPhase==="awaiting-checkout"&&
+          peer.root.metadata.checkoutQueueIndex===1-slot&&Vector3.Distance(n.root.position,peer.root.position)<2.6;
+      }
+      case "buyback":return phase==="selling-loot";
+      case "used-gear":return phase==="used-gear-offer"&&this.usedOfferTarget===entry.heroId&&
+        this.usedOfferItem===entry.itemId;
+      case "credit-request":case "restock":return n.requestActive&&n.wishItem===entry.itemId;
+      case "pickup":case "just-enough":return !n.root.metadata.cartPaid&&this.carts.some(cart=>
+        cart.heroId===n.visitor.id&&cart.lines.some(l=>l.itemId===entry.itemId));
+      default:return true;
+    }
+  }
+
   private queueCustomerBark(
-    npc:NpcVisual,kind:CustomerBarkKind,itemId:ItemId|null=null,
+    npc:NpcVisual,kind:CustomerBarkKind,itemId:ItemId|null=null,peer?:string,
   ):void {
     const key=kind+":"+(itemId??"");
     if(npc.barkedEvents.has(key))return;
     npc.barkedEvents.add(key);
+    const state=this.voiceSource?.(),id=npc.visitor.id;
+    const hero=state?.adventurers.find(h=>h.id===id);
+    const visit=state?currentShopVisitEvents(state.events,state.day,id):[];
+    const serial=state?.events.filter(e=>e.adventurerId===id&&e.type==="shop-arrival").length??0;
+    const debt=state?.shopDebts.find(d=>d.heroId===id)?.outstandingGold??0;
+    const issued=visit.find(e=>e.type==="shop-credit")?.debtGold;
+    if(hero?.traits.includes("quiet")&&["pickup","queue-moved","no-need"].includes(kind))return;
+    if(kind==="credit-granted"||kind==="refused")this.customerBarkQueue.splice(0,
+      this.customerBarkQueue.length,...this.customerBarkQueue.filter(e=>e.heroId!==id));
     const entry:PendingCustomerBark={
-      heroId:npc.visitor.id,kind,
+      heroId:id,kind,itemId,peer,
       message:customerBark({heroId:npc.visitor.id,role:npc.visitor.role,
-        gold:npc.visitor.gold,itemId,kind}),
+        traits:hero?.traits,visit:serial,
+        repeatCredit:issued!==undefined&&debt>issued,gold:hero?.gold??npc.visitor.gold,itemId,kind}),
       priority:customerBarkPriority(kind),
-      expiresAt:performance.now()+14000,
+      expiresAt:performance.now()+5000,
     };
     this.customerBarkQueue.push(entry);
     this.customerBarkQueue.sort((a,b)=>b.priority-a.priority);
@@ -811,6 +888,7 @@ export class NpcVisualSystem {
       " · "+offer.price+"g each · "+offer.count+" available · "+Math.ceil(npc.wait)+"s";
     if(!positionNpcBubble(bubble.root,this.scene,npc.root.position,3.65))return;
     this.usedOfferTarget=npc.visitor.id;this.usedOfferItem=offer.itemId;
+    this.queueCustomerBark(npc,"used-gear",offer.itemId);
   }
 
   /** Only the actual visible waiting actor can settle an offer; the store
@@ -849,12 +927,17 @@ export class NpcVisualSystem {
     if(this.activeCustomerBark){
       const {entry,until}=this.activeCustomerBark;
       const npc=this.npcs.get(entry.heroId);
-      if(npc&&now<until){
+      const current=npc&&this.currentLine(entry,npc)&&
+        (!this.usedOfferTarget||entry.kind==="used-gear")&&
+        !this.customerBarkQueue.some(q=>q.priority>entry.priority&&q.heroId===entry.heroId&&q.expiresAt>=now);
+      if(current&&now<until&&(!customerThought(entry.kind)||this.voiceFocus?.()===entry.heroId)){
         positionNpcBubble(bubble.root,this.scene,npc.root.position,3.65);
         return;
       }
       this.activeCustomerBark=null;
-      this.nextCustomerBarkAt=now+1600;
+      const other=current&&entry.kind==="queue-question"&&entry.peer&&!bubble.root.hidden?this.npcs.get(entry.peer):null;
+      if(other)this.queueCustomerBark(other,"queue-answer",null,entry.heroId);
+      this.nextCustomerBarkAt=now+(other?120:current?1100:0);
     }
     bubble.root.hidden=true;
     if(now<this.nextCustomerBarkAt)return;
@@ -863,13 +946,17 @@ export class NpcVisualSystem {
     for(let index=0;index<this.customerBarkQueue.length;index++){
       const entry=this.customerBarkQueue[index]!;
       const npc=this.npcs.get(entry.heroId);
-      if(!npc||entry.expiresAt<now){
+      if(!npc||entry.expiresAt<now||!this.currentLine(entry,npc)){
         this.customerBarkQueue.splice(index--,1);continue;
       }
+      if(this.usedOfferTarget&&entry.kind!=="used-gear")continue;
       if(Vector3.Distance(camera,npc.root.getAbsolutePosition())>9)continue;
+      if(customerThought(entry.kind)&&this.voiceFocus?.()!==entry.heroId)continue;
       bubble.speaker.textContent=npc.visitor.displayName??npc.visitor.name;
       bubble.line.textContent=entry.message;
       bubble.root.dataset.kind=entry.kind;
+      bubble.root.classList.toggle("hero-thought",customerThought(entry.kind));
+      bubble.root.classList.toggle("above-offer",entry.kind==="used-gear");
       if(!positionNpcBubble(bubble.root,this.scene,npc.root.position,3.65))
         continue;
       this.customerBarkQueue.splice(index,1);
@@ -1210,6 +1297,8 @@ export class NpcVisualSystem {
          npc.restockSeconds!==null){
         if(!npc.requestActive){
           npc.requestActive=true;
+          if(npc.wishItem)this.queueCustomerBark(npc,
+            npc.intent?.reason==="cannot-afford"?"credit-request":"restock",npc.wishItem);
           npc.wait=5.0+(npc.slot%4)*0.7;
         }
         npc.wait-=delta;
@@ -1234,7 +1323,10 @@ export class NpcVisualSystem {
         npc.wait-=delta;
         if(npc.wait<=0){
           if(npc.root.metadata.shoppingPhase==="selling-loot"){
-            this.onBuyback?.(npc.visitor.id,{x:npc.root.position.x,z:npc.root.position.z});
+            const sold=this.onBuyback?.(npc.visitor.id,{x:npc.root.position.x,z:npc.root.position.z});
+            const after=this.voiceSource?.().adventurers.find(h=>h.id===npc.visitor.id);
+            if(sold&&after&&(["iron-ore","coal","ghoul-leather"] as const).some(id=>(after.inventory.finds?.[id]??0)>0))
+              this.queueCustomerBark(npc,"partial-sale");
             if(npc.root.metadata.shoppingPhase==="selling-loot"){
               if(this.usedOffer?.(npc.visitor.id)){
                 npc.root.metadata.shoppingPhase="used-gear-offer";
@@ -1260,7 +1352,11 @@ export class NpcVisualSystem {
             npc.confirmedSeconds=1.15;
             npc.root.metadata.confirmedPickups=
               Number(npc.root.metadata.confirmedPickups??0)+1;
-            this.queueCustomerBark(npc,"pickup",item.itemId);
+            const funds=this.voiceSource?.().adventurers.find(h=>h.id===npc.visitor.id)?.gold;
+            const cart=this.carts.find(c=>c.heroId===npc.visitor.id);
+            const exact=cart&&cart.lines.length===1&&cartTotal(cart)===funds&&
+              ITEMS.some(i=>i.id===item.itemId&&i.salePrice===funds);
+            this.queueCustomerBark(npc,exact?"just-enough":"pickup",item.itemId);
           }else{
             npc.targetIndex++;
             this.beginBrowsing(npc);
@@ -1297,6 +1393,7 @@ export class NpcVisualSystem {
       this.doorY[gate] += Math.sign(target - y) * Math.min(Math.abs(target - y), delta * 4);
       if (this.doors[gate]) this.doors[gate]!.position.y = this.doorY[gate];
     }
+    this.queueChatter();
     this.showUsedGearOffer();
     this.showNextCustomerBark();
   }
@@ -1378,13 +1475,10 @@ export class NpcVisualSystem {
   /** Each unsatisfied customer owns a single, world-anchored request bubble.
    * Its SVG symbol matches the stocking hotbar and wholesale UI. */
   private showWish(npc:NpcVisual,itemId:ItemId,begging=false):void {
-    const fresh=npc.wishItem!==itemId||
-      !npc.wishBubble||npc.wishBubble.root.classList.contains("is-begging")!==begging;
     if(!npc.wishBubble)npc.wishBubble=createNpcWishBubble(itemId);
     setNpcWishItem(npc.wishBubble,itemId,begging);
     npc.wishItem=itemId;
     npc.root.metadata.wantedItemId=itemId;
-    if(fresh)this.queueCustomerBark(npc,begging?"credit-request":"restock",itemId);
   }
 
   private clearWish(npc:NpcVisual):void {
@@ -1736,6 +1830,9 @@ export class NpcVisualSystem {
         if(npc.root.metadata.shoppingPhase==="walking-to-buyback"){
           npc.phase="considering";npc.wait=.9;
           npc.root.metadata.phase=npc.phase;npc.root.metadata.shoppingPhase="selling-loot";
+          const finds=this.voiceSource?.().adventurers.find(h=>h.id===npc.visitor.id)?.inventory.finds;
+          const material=(["iron-ore","coal","ghoul-leather"] as const).find(id=>(finds?.[id]??0)>0);
+          this.queueCustomerBark(npc,"buyback",material??null);
           return;
         }
         if(npc.toQueue){
@@ -1951,7 +2048,13 @@ export class NpcVisualSystem {
     // an E-dialog face the player; neither rotation modifies movement goals.
     let lookAt:{x:number;z:number}|null=null;
     let facialTarget:readonly [number,number,number]|undefined;
-    if(conversing){
+    const line=!this.customerBubble.root.hidden?this.activeCustomerBark?.entry:null;
+    const peer=line?.peer?this.npcs.get(line.heroId===npc.visitor.id?line.peer:
+      line.peer===npc.visitor.id?line.heroId:""):undefined;
+    if(peer&&!conversing){
+      const p=peer.root.position;
+      facialTarget=[p.x,p.y+1.65,p.z];
+    }else if(conversing){
       const camera=this.scene.activeCamera?.globalPosition;
       if(camera){lookAt={x:camera.x,z:camera.z};facialTarget=[camera.x,camera.y,camera.z];}
     }else if(!motion.moving&&npc.phase==="considering"&&
@@ -2021,7 +2124,10 @@ export class NpcVisualSystem {
     npc.root.metadata.shopGesture=pose.gesture;
     if(npc.hq){
       if(!facialTarget&&motion.moving){const next=npc.route[npc.waypoint];facialTarget=next?[next.x,2.1,next.z]:hqHeadingAttention(npc.root.position.x,2.1,npc.root.position.z,npc.root.rotation.y);}
-      if(!facialTarget&&!this.customerBubble.root.hidden&&this.activeCustomerBark?.entry.heroId===npc.visitor.id){const camera=this.scene.activeCamera?.globalPosition;if(camera)facialTarget=[camera.x,camera.y,camera.z];}
+      if(!facialTarget&&line?.heroId===npc.visitor.id&&!customerThought(line.kind)&&!line.peer){
+        const camera=this.scene.activeCamera?.globalPosition;
+        if(camera)facialTarget=[camera.x,camera.y,camera.z];
+      }
       npc.hq.update(hqIdentity(npc.visitor),gestureInput,npc.animationTime,npc.heldMeshes,this.actingContext(npc,npc.performanceTime,facialTarget));
     }
   }

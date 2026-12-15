@@ -1,3 +1,4 @@
+import {hqDisplayedSpeech,type HqSpeechTurn} from "./hqHeroLivingActing.ts";
 import type {Scene} from "@babylonjs/core/scene";
 import {Quaternion} from "@babylonjs/core/Maths/math.vector.js";
 import type {AbstractMesh} from "@babylonjs/core/Meshes/abstractMesh";
@@ -51,6 +52,7 @@ export function hqDungeonAdmission<T extends {identity:{id:string;name:string|nu
  * inexpensive actors remain authoritative for positions, fog and fallback.
  * Unopted runtime retains the old selected-only behavior. */
 export class HqDungeonDetail{
+  speech:(HqSpeechTurn&{peer?:string})|null=null;
   private owner:HqHeroPresentationScene|null=null;
   private actingClock=0;
   private observations=new Map<string,{readonly traits?:readonly TraitId[];readonly acting?:HqEmotionReading}>();
@@ -155,7 +157,8 @@ export class HqDungeonDetail{
     const root=target.model.root;
     const recorded=target.replayTime!==undefined;
     const observation=recorded?undefined:this.observations.get(target.identity.id);
-    return {time:target.replayTime??this.actingClock,phase:hqIdentityFacePhase(target.identity.id),live:!recorded,traits:recorded?target.identity.traits:observation?.traits,emotion:observation?.acting,
+    return {...hqDisplayedSpeech(target.identity.id,recorded?null:this.speech,
+      !recorded&&target.identity.id===this.speech?.peer),time:target.replayTime??this.actingClock,phase:hqIdentityFacePhase(target.identity.id),live:!recorded,traits:recorded?target.identity.traits:observation?.traits,emotion:observation?.acting,
       worldTarget:target.attention??(target.walking?hqHeadingAttention(root.position.x,root.position.y+1.2,root.position.z,root.rotation.y):undefined)};
   }
   /** Only admitted, visible ready actors; idle face clock is not gait time. */

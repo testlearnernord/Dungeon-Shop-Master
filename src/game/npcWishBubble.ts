@@ -44,7 +44,7 @@ export function setNpcWishItem(bubble:NpcWishBubble,itemId:ItemId,begging=false)
  * Keep dialogue and existing item-request bubbles attached to the real NPC.
  */
 export function positionNpcBubble(
-  root:HTMLElement,scene:Scene,position:Vector3,height:number,
+  root:HTMLElement,scene:Scene,position:Vector3,height:number,dungeon=false,
 ):boolean {
   const camera=scene.activeCamera;
   const canvas=scene.getEngine().getRenderingCanvas();
@@ -59,9 +59,18 @@ export function positionNpcBubble(
     clip.x>rect.width||clip.y>rect.height){
     root.hidden=true;return false;
   }
+  // Reserve the toolbar, the bottom action dock and the speaker's head.
+  // Hide a line if its anchor is outside the playable area.
+  const rail=dungeon?Math.min(250,rect.width*.18):0;
+  if(dungeon&&(clip.x<rail||clip.x>rect.width-rail||clip.y<145)){
+    root.hidden=true;return false;
+  }
+  const gutter=dungeon?Math.min(rail+132,rect.width/2):0;
+  const x=Math.max(gutter,Math.min(rect.width-gutter,clip.x));
+  const y=dungeon?Math.min(clip.y-16,rect.height-88):clip.y;
   root.hidden=false;
-  root.style.transform=`translate(${Math.round(rect.left+clip.x)}px,
-    ${Math.round(rect.top+clip.y)}px) translate(-50%,-100%)`;
+  root.style.transform=`translate(${Math.round(rect.left+x)}px,
+    ${Math.round(rect.top+y)}px) translate(-50%,-100%)`;
   return true;
 }
 
@@ -81,9 +90,9 @@ export interface NpcCustomerBubble {
 }
 
 /** One quiet shared speech bubble, never a dialogue panel or new NPC AI. */
-export function createNpcCustomerBubble():NpcCustomerBubble {
+export function createNpcCustomerBubble(id="npc-customer-bark"):NpcCustomerBubble {
   const root=document.createElement("div");
-  root.id="npc-customer-bark";
+  root.id=id;
   root.className="npc-customer-bark";
   root.hidden=true;
   root.setAttribute("role","note");

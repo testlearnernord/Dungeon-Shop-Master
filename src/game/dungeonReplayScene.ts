@@ -1,3 +1,6 @@
+import {FloorVoices} from "./dungeonVoices.ts";
+import {DungeonSpeechBubble} from "./dungeonSpeechBubble.ts";
+import {WORLD_TICK_SECONDS} from "./worldClock.ts";
 import type {createChamberAtmosphere} from "./chamberAtmosphere.ts";
 import {setDungeonSiteSpent,createDungeonRemains} from "./dungeonFeatureProps.ts";
 import {dungeonSiteDisplay,dungeonSiteMapColor} from "./liveFloorFeatureIdentity.ts";
@@ -108,6 +111,8 @@ export class DungeonReplayScene {
   private readonly heroPreview:HeroVisual|null;
   private readonly hqDetail:HqDungeonDetail|null;
   private hqDetailSuspended=false;
+  private readonly voices=new FloorVoices();
+  private readonly bubble=new DungeonSpeechBubble();
   private replayHqCast:ReturnType<typeof recordedHqExplorationCast>=[];
 
   constructor(
@@ -145,6 +150,7 @@ export class DungeonReplayScene {
   }
 
   private clearCombatModels():void {
+    this.hideSpeech();
     this.hqDetail?.setTarget(null);
     this.battleMarker?.dispose(false,true);
     this.battleMarker=null;
@@ -937,7 +943,10 @@ export class DungeonReplayScene {
         .map(h=>({h,root:this.floorModels.get(h.id)?.root}))
         .filter(c=>!!c.root&&c.root.isEnabled()&&Math.hypot(c.root.position.x-model.root.position.x,c.root.position.z-model.root.position.z)>.35)
         .sort((a,b)=>Math.hypot(a.h.x-hero.x,a.h.z-hero.z)-Math.hypot(b.h.x-hero.x,b.h.z-hero.z)||a.h.id.localeCompare(b.h.id))[0]:undefined;
-      const point=monster?toWorld(this.layout,monster):contact?.root?.position;
+      const turn=this.hqDetail?.speech;
+      const listener=turn?.heroId===hero.id?turn.peer:turn?.peer===hero.id?turn.heroId:undefined;
+      const partner=listener?this.floorModels.get(listener)?.root:undefined;
+      const point=partner?.isEnabled()?partner.position:monster?toWorld(this.layout,monster):contact?.root?.position;
       const attention=point?[point.x,1.3,point.z] as const:undefined;
       return [{model,identity:{id:hero.id,name:hero.name,role:hero.role,equipment:hero.equipment},
         walking,gait:this.floorTravel.get(hero.id)?.gait??0,floorPick:true,attention,
@@ -1031,7 +1040,33 @@ export class DungeonReplayScene {
     corners.scaling.setAll(this.selectedFloorHero ? .64 : 1);
   }
 
-  advanceLiveFloorPresentation(dt:number):void {
+  private hideSpeech(){
+    this.voices.cancel();
+    this.bubble.hide();
+    if(this.hqDetail)this.hqDetail.speech=null;
+  }
+  private presentSpeech(tick?:number){
+    const view=this.floorFrame;
+    if(!view||this.hqDetailSuspended){this.hideSpeech();return;}
+    const visible=(hero:{id:string})=>{
+      const root=this.floorModels.get(hero.id)?.root;
+      return !!root&&root.isEnabled()&&this.bubble.visible(this.scene,root.position,2.1);
+    };
+    const line=this.voices.sample(view,this.selectedFloorHero,visible,tick);
+    const speaker=line&&view.heroes.find(h=>h.id===line.heroId);
+    const last=this.hqDetail?.speech?.heroId;
+    if(!line||!speaker||!visible(speaker))this.hideSpeech();
+    else{
+      this.bubble.show(line,speaker.name);
+      if(this.hqDetail)this.hqDetail.speech=line.thought?null:{
+        heroId:line.heroId,peer:line.peer,
+        elapsed:((tick??view.worldTick)-line.start)*WORLD_TICK_SECONDS,
+        duration:(line.end-line.start)*WORLD_TICK_SECONDS};
+    }
+    if(this.hqDetail?.speech?.heroId!==last)this.refreshHqFloorDetail();
+  }
+  advanceLiveFloorPresentation(dt:number,tick?:number):void {
+    this.presentSpeech(tick);
     this.hqDetail?.advanceFaces(dt);
     if(this.floorTravel.size||this.floorFrame?.heroes.some(h=>h.activity==="looting"))this.poseLiveFloor(dt);
     if(this.floorMonsterTravel.size)this.poseLiveMonsters(dt);
@@ -1220,7 +1255,7 @@ export class DungeonReplayScene {
   setHqDetailSuspended(suspended:boolean):void{
     if(this.hqDetailSuspended===suspended)return;
     this.hqDetailSuspended=suspended;
-    if(suspended)this.hqDetail?.setTarget(null);
+    if(suspended){this.hideSpeech();this.hqDetail?.setTarget(null);}
     else if(this.floorFrame)this.refreshHqFloorDetail();
     else if(this.liveFrame)this.poseLiveParty();
     else if(this.replay&&this.lastSnapshot)this.refreshHqReplay(this.lastSnapshot);
@@ -1228,6 +1263,7 @@ export class DungeonReplayScene {
   inspectHqDetail(){return this.hqDetail?.snapshot()??null;}
   inspectHqFloorCandidates(){return this.floorFrame?.heroes.filter(h=>!h.inCombat&&h.activity!=="portal").map(h=>({id:h.id,name:h.name}))??[];}
   dispose():void {
+    this.bubble.dispose();
     this.hqDetail?.dispose();
     this.ghoulMap?.dispose();
     this.clearCombatModels();

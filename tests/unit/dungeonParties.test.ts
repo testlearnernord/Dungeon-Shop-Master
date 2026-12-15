@@ -13,7 +13,7 @@ import {
 import type { AdventurerState } from "../../src/game/adventurers.ts";
 
 const SEED=7351;
-function party(floor:1|7=7):AdventurerState[]{
+function party(floor:1|2|7=7):AdventurerState[]{
   return createGameState(SEED).adventurers.slice(0,3).map((hero,index)=>({
     ...hero,floor,status:"exploring" as const,
     role:(["tank","healer","DPS"] as const)[index],
@@ -197,7 +197,7 @@ test("co-located heroes resolve one real shared monster, not two seeded duels",(
 });
 
 test("a real triggered trap can kill one party member while companions survive",()=>{
-  const regular=party(1),heroes=[
+  const regular=party(2),heroes=[
     {...regular[0],health:1},regular[1],regular[2],
   ];
   const {world,featureId}=atUnresolvedSite(heroes,"trap");
