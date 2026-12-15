@@ -1,3 +1,4 @@
+import type {QualityMap} from "./gearQuality.ts";
 import { createShopRoomGeometry, type ShopRoomGeometry } from "./shopRoomGeometry.ts";
 import {createCellarRoom,DEFAULT_CELLAR_CHEST,DEFAULT_CELLAR_TABLE,
   type CellarChestPlacement,type CellarTablePlacement,type CellarForgePlacement,type CellarPondPlacement,type CellarGraveyardPlacement,type CellarRoom} from "./cellarRoom.ts";
@@ -33,6 +34,7 @@ export const SIMULATION_VERSION = 58;
 
 export interface ShopEconomyState {
   readonly balance: number;
+  readonly grades?:QualityMap;
   readonly bag: Record<ItemId, number>;
   /** Separate forge-input reserve. Not a bag slot, shelf, wholesale good or hotbar item. */
   readonly materialStorage:Record<MaterialItemId,number>;

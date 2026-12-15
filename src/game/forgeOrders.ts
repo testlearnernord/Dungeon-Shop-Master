@@ -1,3 +1,4 @@
+import type {Quality} from "./gearQuality.ts";
 import {craftAtCellarForge,isForgeOutput,type ForgeOutput} from "./cellarForge.ts";
 import {ITEMS,unclaimedStock} from "./economy.ts";
 import type {GameState} from "./gameState.ts";
@@ -35,12 +36,12 @@ export function availableForgeOrders(state:GameState):ForgeOrder[]{
   return orders.sort((a,b)=>a.dueTick-b.dueTick);
 }
 
-export function serveForgeOrder(state:GameState,eventId:string,output:ForgeOutput,action:ForgeOrderAction){
+export function serveForgeOrder(state:GameState,eventId:string,output:ForgeOutput,action:ForgeOrderAction,quality?:Quality){
   const order=availableForgeOrders(state).find(o=>o.eventId===eventId&&o.output===output&&o.action===action);
   if(!order)return {state,message:"This order has changed. Check the current requests."};
   let next=state;
   if(action==="craft"){
-    const result=craftAtCellarForge(state,output);
+    const result=craftAtCellarForge(state,output,quality);
     if(result.state===state)return result;
     next=result.state;
   }

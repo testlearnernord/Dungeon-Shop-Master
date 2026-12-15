@@ -1,3 +1,4 @@
+import {slotGrades,removeGrade,gradedLabel} from "./gearQuality.ts";
 import {currentShopVisitEvents,shopVisitSuffix} from "./npcVisitors.ts";
 import { ITEMS, type ItemId } from "./economy.ts";
 import {equipOwnedGear} from "./gearCatalog.ts";
@@ -73,7 +74,7 @@ export function pickUpShopItem(
       shopEconomy: {
         ...state.shopEconomy,
         slots: state.shopEconomy.slots.map(entry => entry.id === slotId
-          ? { ...entry, quantity: remaining }
+          ? slotGrades({...entry,quantity:remaining},removeGrade(entry.qualities,line.quality))
           : entry),
       },
     },
@@ -94,7 +95,8 @@ export function returnShopCart(
     if ((slot.itemId !== null && slot.itemId !== line.itemId) ||
         slot.quantity + line.quantity > slot.capacity)
       return null;
-    return { ...slot, itemId: line.itemId, quantity: slot.quantity + line.quantity };
+    return slotGrades({...slot,itemId:line.itemId,quantity:slot.quantity+line.quantity},
+      [...(slot.qualities??[]),...(line.quality?[line.quality]:[])]);
   });
   if (nextSlots.some(slot => slot === null))
     return failed(state, "There is no room to return the reserved items.");
@@ -147,7 +149,7 @@ export function settleHeldShopCarts(
       if (item.id === "bread") bread += line.quantity;
       else if (item.id === "healing-herb") healing += line.quantity;
       else if (item.kind === "weapon" || item.kind === "armor") {
-        const upgraded=equipOwnedGear(gearOwner,item.id);
+        const upgraded=equipOwnedGear(gearOwner,item.id,line.quality);
         if(line.quantity!==1||!upgraded)
           throw new Error("Reserved equipment cannot be equipped while retaining actual ownership.");
         gearOwner=upgraded;
@@ -158,7 +160,7 @@ export function settleHeldShopCarts(
         type: "sale", saleChannel: "reserved",
         day: nextDay, adventurerId: hero.id,
         itemId: line.itemId, quantity: line.quantity, revenue: line.subtotal,
-        message: hero.name + " bought " + line.quantity + " " + item.name +
+        message: hero.name + " bought " + line.quantity + " " + gradedLabel(item.name,line.quality) +
           " for " + line.subtotal + " gold.",
       });
     }

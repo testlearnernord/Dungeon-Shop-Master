@@ -1,3 +1,4 @@
+import {qualityTag,type Quality} from "./gearQuality.ts";
 import {isForgeOutput} from "./cellarForge.ts";
 import {manuallyPaidVisitors} from "./npcVisitors.ts";
 import { ECONOMY, ITEMS, preferredShopItemOrder, type ItemId, type Slot } from "./economy.ts";
@@ -12,6 +13,7 @@ export interface ShoppingInterest {
   readonly slotId: string;
   readonly quantity: number;
   readonly subtotal: number;
+  readonly quality?:Quality;
 }
 export type ShoppingReason = "interested" | "cannot-afford" | "unavailable" | "no-need";
 export interface ShoppingIntent {
@@ -51,9 +53,10 @@ function planShelfChoices(heroes:readonly AdventurerState[],slots:readonly Slot[
   for(const [heroId,itemId] of orders){
     const slot=slots.find(s=>s.itemId===itemId&&(remaining.get(s.id)??0)>0);
     if(!slot)continue;
+    const quality=slot.qualities?.[slot.quantity-remaining.get(slot.id)!];
     remaining.set(slot.id,remaining.get(slot.id)!-1);
     const subtotal=ITEMS.find(i=>i.id===itemId)!.salePrice;
-    choices.set(heroId,[{slotId:slot.id,itemId,quantity:1,subtotal}]);
+    choices.set(heroId,[{slotId:slot.id,itemId,quantity:1,subtotal,...qualityTag(quality)}]);
   }
   for(const hero of heroes){
     if(orders.has(hero.id))continue;
@@ -70,7 +73,8 @@ function planShelfChoices(heroes:readonly AdventurerState[],slots:readonly Slot[
       const item=ITEMS.find(i=>i.id===slot.itemId);
       const available=remaining.get(slot.id)??0;
       if(!item||available<1)continue;
-      const upgrade=equipOwnedGear(gearOwner,item.id);
+      const quality=slot.qualities?.[slot.quantity-available];
+      const upgrade=equipOwnedGear(gearOwner,item.id,quality);
       const need=item.id==="bread"?Math.max(0,ECONOMY.breadTarget-bread):
         item.id==="healing-herb"?Math.max(0,ECONOMY.healingTarget-healing):upgrade?1:0;
       const quantity=Math.min(need,available,Math.floor(gold/item.salePrice));
@@ -81,7 +85,7 @@ function planShelfChoices(heroes:readonly AdventurerState[],slots:readonly Slot[
       if(item.id==="healing-herb")healing+=quantity;
       if(upgrade)gearOwner=upgrade;
       remaining.set(slot.id,available-quantity);
-      items.push({slotId:slot.id,itemId:item.id,quantity,subtotal});
+      items.push({slotId:slot.id,itemId:item.id,quantity,subtotal,...qualityTag(quality)});
     }
     if(items.length)choices.set(hero.id,items);
   }
@@ -110,7 +114,7 @@ export function forecastShoppingIntents(state: GameState): ReadonlyMap<string, S
       reservedGold += line.subtotal;
       if (item.id === "bread") bread += line.quantity;
       if (item.id === "healing-herb") healing += line.quantity;
-      gearOwner=equipOwnedGear(gearOwner,item.id)??gearOwner;
+      gearOwner=equipOwnedGear(gearOwner,item.id,line.quality)??gearOwner;
     }
     return { ...gearOwner, gold: hero.gold - reservedGold,
       inventory: {...gearOwner.inventory, bread, healing} };

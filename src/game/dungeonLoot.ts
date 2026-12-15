@@ -1,6 +1,7 @@
+import {changeGrades} from "./gearQuality.ts";
 import {monsterLevel} from "./monsterProgression.ts";
 import {ECONOMY,type ItemId} from "./economy.ts";
-import {equipOwnedGear} from "./gearCatalog.ts";
+import {equipOwnedGear,isGearItemId} from "./gearCatalog.ts";
 import {heroProgression} from "./heroProgression.ts";
 import {SeededRandom} from "./random.ts";
 import type {DungeonLayout,DungeonFeature} from "./dungeonLayout.ts";
@@ -97,7 +98,10 @@ export function distributeDungeonFinds(
     const offset=(start+index)%alive.length;
     const rotation=Array.from({length:alive.length},(_,i)=>
       assigned.get(alive[(offset+i)%alive.length].id)!);
-    const upgrade=rotation.map(h=>equipOwnedGear(h,item)).find(h=>h!==null);
+    // Stable per physical drop, independent of observer, party and global RNG.
+    const roll=hash([siteId,cycle,index,item].join("/"))%100;
+    const quality=!isGearItemId(item)?undefined:roll<2?"Masterwork":roll<9?"Superior":roll<27?"Fine":undefined;
+    const upgrade=rotation.map(h=>equipOwnedGear(h,item,quality)).find(h=>h!==null);
     if(upgrade){
       assigned.set(upgrade.id,upgrade);
       return;
@@ -119,14 +123,15 @@ export function distributeDungeonFinds(
     // A site may resolve without taking an item when every survivor is full.
     if(!current)return;
     const finds=current.inventory.finds??{};
-    assigned.set(current.id,{...current,inventory:{...current.inventory,
+    const inventory=quality?changeGrades(current.inventory,item,
+      [...(current.inventory.grades?.[item]??[]),quality]):current.inventory;
+    assigned.set(current.id,{...current,inventory:{...inventory,
       finds:{...finds,[item]:(finds[item]??0)+1}}});
   });
   return party.map(hero=>assigned.get(hero.id)??hero);
 }
 
-/** Extra physical rewards per defeated fighter slot. No new item-quality
- * system: existing T1 and T2 gear is the actual quality ladder. */
+/** Extra physical rewards per defeated fighter slot. Distribution assigns quality. */
 export function rollProgressionBonusLoot(seed:number,siteId:string,cycle:number,actorXp:readonly number[]):readonly ItemId[]{
   const result:ItemId[]=[];
   const low:readonly ItemId[]=["iron-ore","coal","ghoul-leather","healing-herb"];

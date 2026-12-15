@@ -1,3 +1,4 @@
+import {finishWork,type SmithInput} from "./smithing.ts";
 import {relicExpansionTier} from "./uniqueRelics.ts";
 import { excavateShopRoomCell, isValidShopRoomGeometry, type RoomCell } from "./shopRoomGeometry.ts";
 import {openPilotWall} from "./pilotIntervention.ts";
@@ -185,6 +186,17 @@ export class GameStore {
   }
 
   /** Real cellar UI calls this once per deliberate recipe selection. */
+  finishSmithing(output:ForgeOutput,events:readonly SmithInput[],orderId?:string){
+    const grade=finishWork(output,events);
+    if(!grade)return {grade:null,message:"Finish both sides first."};
+    const quality=grade==="Common"?undefined:grade;
+    const result=orderId?serveForgeOrder(this.current,orderId,output,"craft",quality):
+      craftAtCellarForge(this.current,output,quality);
+    if(result.state===this.current)return {grade:null,message:result.message};
+    this.replace(result.state,"forge");
+    return {grade,message:result.message};
+  }
+
   fulfilForgeOrder(eventId:string,output:ForgeOutput,action:ForgeOrderAction):string{
     const result=serveForgeOrder(this.current,eventId,output,action);
     if(result.state!==this.current)this.replace(result.state,"forge");

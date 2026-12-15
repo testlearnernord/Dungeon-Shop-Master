@@ -1,3 +1,4 @@
+import {gradedLabel} from "./gearQuality.ts";
 import {ITEMS,isWholesaleGood,type ItemId,type Slot} from "./economy.ts";
 
 /** Live visual customer requests. Never inferred from long-term forecast:
@@ -45,7 +46,7 @@ export function describeShelfFocus(
   const selectedItem=ITEMS.find(item=>item.id===selected);
   const item=ITEMS.find(entry=>entry.id===slot.itemId);
   const title=item
-    ?item.name+" · "+slot.quantity+"/"+slot.capacity
+    ?gradedLabel(item.name,slot.qualities?.[0])+" · "+slot.quantity+"/"+slot.capacity
     :"Empty shelf slot · 0/"+slot.capacity;
   if(heldByCustomer)
     return {title,instruction:"Reserved stock · wait for checkout before changing this slot",

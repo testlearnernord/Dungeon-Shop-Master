@@ -1,3 +1,4 @@
+import {gradedLabel} from "./game/gearQuality.ts";
 import {uiIcon,itemIcon,goldIcon,type InterfaceIcon} from "./uiIcons.ts";
 import {dossierSprite} from "./profileDeck.ts";
 import {relicChip} from "./relicLedger.ts";
@@ -158,7 +159,8 @@ function equipment(hero:HeroCardView,compact=false):HTMLElement{
     ["weapon",Object.entries(GEAR_BY_ITEM).find(([,g])=>g.slot==="weapon"&&g.role===hero.role&&g.tier===1)?.[0]??"iron-sword","Unarmed"],["armor","leather-vest","No armor"],
   ] as const){
     const value=hero.equipment[key];
-    const display=displayEquipment(value)??empty;
+    const grade=hero.equipment[key==="weapon"?"weaponQuality":"armorQuality"];
+    const display=gradedLabel(displayEquipment(value)??empty,grade);
     const itemIcon=Object.entries(GEAR_BY_ITEM).find(([,gear])=>
       gear.name===value)?.[0]??icon;
     const slot=make("div","hero-card-slot");

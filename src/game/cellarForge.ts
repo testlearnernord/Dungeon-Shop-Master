@@ -1,3 +1,4 @@
+import {changeGrades,gradedLabel,type Quality} from "./gearQuality.ts";
 import type {GameState} from "./gameState.ts";
 import {ECONOMY,ITEMS,type ItemId,type MaterialItemId} from "./economy.ts";
 
@@ -16,7 +17,7 @@ export const isForgeOutput=(id:string):id is ForgeOutput=>
   Object.hasOwn(FORGE_RECIPES,id);
 
 export function craftAtCellarForge(
-  state:GameState,output:ForgeOutput,
+  state:GameState,output:ForgeOutput,quality?:Quality,
 ):{state:GameState;message:string}{
   if(!isForgeOutput(output))
     return {state,message:"That recipe is not available at the cellar forge."};
@@ -37,9 +38,10 @@ export function craftAtCellarForge(
   const nextStorage={...reserve};
   for(const key of Object.keys(recipe) as MaterialItemId[])
     nextStorage[key]-=recipe[key];
-  return {state:{...state,shopEconomy:{...state.shopEconomy,
+  const stock=quality?changeGrades(state.shopEconomy,output,[...(state.shopEconomy.grades?.[output]??[]),quality]):state.shopEconomy;
+  return {state:{...state,shopEconomy:{...stock,
     materialStorage:nextStorage,
     bag:{...state.shopEconomy.bag,[output]:
       state.shopEconomy.bag[output]+1} as Record<ItemId,number>}},
-    message:"Forged 1 "+item.name+". Materials consumed; stock it on a real shelf."};
+    message:"Forged 1 "+gradedLabel(item.name,quality)+". Materials consumed; stock it on a real shelf."};
 }

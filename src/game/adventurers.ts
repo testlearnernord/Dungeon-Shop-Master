@@ -1,3 +1,4 @@
+import type {EquipmentQuality,QualityMap} from "./gearQuality.ts";
 import { SeededRandom } from "./random.ts";
 import {generateHeroTraits,type TraitId} from "./traitCatalog.ts";
 import { ECONOMY, ITEMS,type ItemId } from "./economy.ts";
@@ -24,10 +25,11 @@ export interface AdventurerState {
   readonly xp: number;
   readonly health: number;
   readonly gold: number;
-  readonly equipment: { readonly weapon: string | null; readonly armor: string | null };
+  readonly equipment: EquipmentQuality & { readonly weapon: string | null; readonly armor: string | null };
   readonly inventory: { readonly bread: number;
     readonly healing: number;
     /** Real generated goods owned by this individual; not Galvik's stock. */
+    readonly grades?:QualityMap;
     readonly finds?:Partial<Record<ItemId,number>>;
   };
   /** Numbered depth ONLY while in the dungeon; the cursed shop and off-duty

@@ -1,3 +1,4 @@
+import {gradedLabel} from "./gearQuality.ts";
 import type { ShopRoomGeometry } from "./shopRoomGeometry.ts";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Matrix,Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -888,7 +889,7 @@ export class NpcVisualSystem {
     const camera=this.scene.activeCamera?.globalPosition;
     if(!offer||!camera||Vector3.Distance(camera,npc.root.getAbsolutePosition())>5)return;
     bubble.speaker.textContent=npc.visitor.displayName??npc.visitor.name;
-    bubble.line.textContent="Selling "+ITEMS.find(i=>i.id===offer.itemId)!.name+
+    bubble.line.textContent="Selling "+gradedLabel(ITEMS.find(i=>i.id===offer.itemId)!.name,offer.quality)+
       " · "+offer.price+"g each · "+offer.count+" available · "+Math.ceil(npc.wait)+"s";
     if(!positionNpcBubble(bubble.root,this.scene,npc.root.position,3.65))return;
     this.usedOfferTarget=npc.visitor.id;this.usedOfferItem=offer.itemId;

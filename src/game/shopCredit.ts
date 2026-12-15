@@ -1,3 +1,4 @@
+import {changeGrades,slotGrades} from "./gearQuality.ts";
 import {currentShopVisitEvents,shopVisitSuffix} from "./npcVisitors.ts";
 import { ECONOMY, ITEMS, unclaimedStock, type ItemId } from "./economy.ts";
 import type { GameState } from "./gameState.ts";
@@ -57,18 +58,20 @@ export function issueShopCredit(state:GameState,heroId:string,servedBy?:string):
 
   const item=ITEMS.find(entry=>entry.id===quote.itemId)!;
   const hero=state.adventurers.find(entry=>entry.id===heroId)!;
-  const upgraded=equipOwnedGear(hero,item.id);
+  const stockSlot=unclaimedStock(state,item.id).freeShelf>0?[...state.shopEconomy.slots].reverse().find(slot=>
+    slot.itemId===item.id&&slot.quantity>0):undefined;
+  const grades=stockSlot?stockSlot.qualities:state.shopEconomy.grades?.[item.id];
+  const count=stockSlot?.quantity??state.shopEconomy.bag[item.id];
+  const quality=grades?.[count-1];
+  const upgraded=equipOwnedGear(hero,item.id,quality);
   if((item.kind==="weapon"||item.kind==="armor")&&!upgraded)
     return {state,message:"This equipment cannot be equipped while retaining ownership."};
   const gearOwner=upgraded??hero;
-  const stockSlot=unclaimedStock(state,item.id).freeShelf>0&&state.shopEconomy.slots.find(slot=>
-    slot.itemId===item.id&&slot.quantity>0);
   const economy=stockSlot
     ? {...state.shopEconomy,slots:state.shopEconomy.slots.map(slot=>
-        slot.id!==stockSlot.id?slot:{
-          ...slot,quantity:slot.quantity-1,
-        })}
-    : {...state.shopEconomy,bag:{
+        slot.id!==stockSlot.id?slot:slotGrades({...slot,quantity:slot.quantity-1},
+          grades?.slice(0,count-1)??[]))}
+    : {...changeGrades(state.shopEconomy,item.id,grades?.slice(0,count-1)??[]),bag:{
         ...state.shopEconomy.bag,
         [item.id]:state.shopEconomy.bag[item.id]-1,
       }};

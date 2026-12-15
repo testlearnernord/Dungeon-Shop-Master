@@ -1,3 +1,4 @@
+import {validEquipmentQuality} from "./gearQuality.ts";
 import type {GameState} from "./gameState.ts";
 import type {LivePartyBossCombat} from "./liveDungeonRuntime.ts";
 import {MAX_MONSTER_LEVEL,MONSTER_XP_PER_KILL} from "./monsterProgression.ts";
@@ -175,7 +176,7 @@ export function livePartyBossCheckpointProblem(
 /** Historical gear uses the same catalog as actual combat, not today's roster.
  * Null slots are legal, but foreign-class weapons and wrong-slot items are not. */
 function validRecordedGear(role:unknown,raw:unknown):boolean{
-  if(!record(raw))return false;
+  if(!record(raw)||!validEquipmentQuality(raw))return false;
   const weapon=typeof raw.weapon==="string"?gearFromName(raw.weapon):null;
   const armor=typeof raw.armor==="string"?gearFromName(raw.armor):null;
   return (raw.weapon===null||(weapon?.slot==="weapon"&&weapon.role===role))&&
@@ -209,7 +210,7 @@ export function partyBossReplayProblem(raw:unknown,leaderId:string):string|null{
      heroes.some(a=>typeof a.id!=="string"||
        !/^adventurer-[1-9]\d*$/.test(a.id)||
        !["tank","DPS","healer"].includes(String(a.role))||
-       !exactly(a.equipment,["weapon","armor"])||
+       !exactly(a.equipment,["weapon","armor"],["weaponQuality","armorQuality"])||
        !validRecordedGear(a.role,a.equipment))||
      heroIds.size!==heroes.length||!heroIds.has(leaderId)||
      monsters.length!==1||

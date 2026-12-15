@@ -1,3 +1,4 @@
+import {changeGrades,slotGrades,type Quality} from "./gearQuality.ts";
 import type { AdventurerState } from "./adventurers.ts";
 import { HEALING_HERB_HP, WAYBREAD_HP } from "./combatVitality.ts";
 import {heroProgression} from "./heroProgression.ts";
@@ -42,6 +43,7 @@ export interface Slot {
   index: number;
   /** Owner assignment; persists at zero stock until explicitly cleared. */
   itemId: ItemId | null;
+  qualities?:readonly Quality[];
   quantity: number;
   capacity: number;
 }
@@ -176,7 +178,8 @@ export function discardBag(state: GameState, itemId: ItemId): { state: GameState
   return {
     state: {
       ...state,
-      shopEconomy: { ...economy, bag: { ...economy.bag, [itemId]: economy.bag[itemId] - 1 } },
+      shopEconomy:changeGrades({...economy,bag:{...economy.bag,[itemId]:economy.bag[itemId]-1}},
+        itemId,economy.grades?.[itemId]?.slice(0,economy.bag[itemId]-1)??[]),
     },
     message: `Discarded ${item.name}. No gold refunded.`,
   };
@@ -234,11 +237,15 @@ export function transferShelf(
     : Math.min(requestedUnits, slot.quantity, ECONOMY.bagCapacity - bagTotal(economy));
   const delta = direction === "stock" ? units : -units;
   const quantity = slot.quantity + delta;
+  const bag=economy.grades?.[itemId]??[],shelf=slot.qualities??[];
+  const toShelf=direction==="stock";
+  const bagGrades=toShelf?bag.slice(units):[...bag,...shelf.slice(0,units)];
+  const shelfGrades=toShelf?[...shelf,...bag.slice(0,units)]:shelf.slice(units);
   return {
     state: { ...state, shopEconomy: {
-      ...economy,
+      ...changeGrades(economy,itemId,bagGrades),
       bag: { ...economy.bag, [itemId]: economy.bag[itemId] - delta },
-      slots: economy.slots.map((entry) => entry === slot ? { ...entry, quantity, itemId } : entry),
+      slots: economy.slots.map((entry) => entry === slot ? slotGrades({...entry,quantity,itemId},shelfGrades) : entry),
     } },
     message: direction === "stock"
       ? units === 1 ? `Placed ${item.name}.` : `Placed ${units} ${item.name}.`

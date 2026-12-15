@@ -1,3 +1,4 @@
+import {rank,changeGrades,type EquipmentQuality,type Quality} from "./gearQuality.ts";
 import type {AdventurerRole,AdventurerState} from "./adventurers.ts";
 
 /** A single source for true class restrictions, upgrade tiers and 60-Hz combat
@@ -35,8 +36,8 @@ export const displayEquipment=(name:string|null):string|null=>
 /** No class can equip another class's weapon. Both v1 starter entries are
  * treated as T1, and a bought lower tier may never replace real T2 gear. */
 export function needsGearUpgrade(
-  role:AdventurerRole,equipment:Readonly<{weapon:string|null;armor:string|null}>,
-  itemId:string,
+  role:AdventurerRole,equipment:EquipmentQuality & Readonly<{weapon:string|null;armor:string|null}>,
+  itemId:string,quality?:Quality,
 ):boolean{
   const item=gearForItem(itemId);
   if(!item||(item.role!=="all"&&item.role!==role))return false;
@@ -44,20 +45,22 @@ export function needsGearUpgrade(
   const current=saved?.slot===item.slot&&
     (saved.role==="all"||saved.role===role)?saved:null;
   // An invalid inherited off-class weapon is NOT a usable T1/T2 upgrade.
-  return !current||item.tier>current.tier;
+  return !current||item.tier>current.tier||(item.tier===current.tier&&
+    rank(quality)>rank(equipment[`${item.slot}Quality`]));
 }
 
 /** Data is also consumed by dungeon combat, traps and rendered equipment. */
 export function equipmentEffects(
-  role:AdventurerRole,equipment:Readonly<{weapon:string|null;armor:string|null}>,
+  role:AdventurerRole,equipment:EquipmentQuality & Readonly<{weapon:string|null;armor:string|null}>,
 ){
   const weapon=gearFromName(equipment.weapon);
   const armor=gearFromName(equipment.armor);
   const validWeapon=weapon?.slot==="weapon"&&weapon.role===role?weapon:null;
   const validArmor=armor?.slot==="armor"?armor:null;
+  const finish=validWeapon?rank(equipment.weaponQuality):0;
   return {
-    damage:validWeapon?.damage??0,
-    armor:(validWeapon?.armor??0)+(validArmor?.armor??0),
+    damage:(validWeapon?.damage??0)+Math.ceil(finish/2),
+    armor:(validWeapon?.armor??0)+(validArmor?.armor??0)+(validArmor?rank(equipment.armorQuality):0)+(finish>=2?1:0),
     reach:validWeapon?.reach??1.75,
     magicHeals:role==="healer"?(validWeapon?.magicHeals??0):0,
     trapProtection:validArmor?.trapProtection??0,
@@ -71,10 +74,11 @@ export function equipmentEffects(
  * A replaced item is retained in the same hero's carried finds, not
  * destroyed or silently transferred to Galvik. A full bag or unknown old
  * equipment makes replacement ineligible rather than losing ownership. */
-export function equipOwnedGear(hero:AdventurerState,itemId:string):AdventurerState|null{
+export function equipOwnedGear(hero:AdventurerState,itemId:string,quality?:Quality):AdventurerState|null{
   const gear=gearForItem(itemId);
-  if(!gear||!needsGearUpgrade(hero.role,hero.equipment,itemId))return null;
+  if(!gear||!needsGearUpgrade(hero.role,hero.equipment,itemId,quality))return null;
   const previous=hero.equipment[gear.slot];
+  const key=gear.slot==="weapon"?"weaponQuality":"armorQuality";
   let inventory=hero.inventory;
   if(previous!==null){
     const displaced=(Object.keys(GEAR_BY_ITEM) as GearItemId[])
@@ -82,7 +86,12 @@ export function equipOwnedGear(hero:AdventurerState,itemId:string):AdventurerSta
     if(!displaced)return null;
     const finds=inventory.finds??{};
     if(Object.values(finds).reduce((sum,n)=>sum+(n??0),0)>=1000)return null;
+    const old=hero.equipment[key];
+    if(old)inventory=changeGrades(inventory,displaced,[...(inventory.grades?.[displaced]??[]),old]);
     inventory={...inventory,finds:{...finds,[displaced]:(finds[displaced]??0)+1}};
   }
-  return {...hero,inventory,equipment:{...hero.equipment,[gear.slot]:gear.name}};
+  const equipment={...hero.equipment,[gear.slot]:gear.name};
+  if(quality)equipment[key]=quality;
+  else delete equipment[key];
+  return {...hero,inventory,equipment};
 }
