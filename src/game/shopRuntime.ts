@@ -1,3 +1,4 @@
+import type {Grade} from "./gearQuality.ts";
 import type {GameState} from "./gameState.ts";
 import {walkOutWithoutPurchase} from "./shopWalkout.ts";
 import {forecastShoppingIntents,RESTOCK_WAIT_SECONDS,type ShoppingIntent,type ShoppingReason} from "./shopperIntents.ts";
@@ -16,7 +17,7 @@ export interface ShopRequest {
   readonly dueTick:number;
   readonly eventId:string;
   /** A real unit in bag or shelf, held until pickup or the original deadline. */
-  readonly forgeOrder?:true;
+  readonly forgeOrder?:Grade;
 }
 export const SHOP_REQUEST_TICKS=RESTOCK_WAIT_SECONDS*WORLD_TICKS_PER_GAME_MINUTE;
 
@@ -73,7 +74,7 @@ export function shortenShopRequestForTest(state:GameState,heroId:string,remainin
 }
 
 export function matchesShopRequest(entry:ShopRequest,plan:ShoppingIntent|undefined):boolean{
-  if(!plan||entry.forgeOrder!==plan.forgeOrder)return false;
+  if(!plan||!!entry.forgeOrder!==!!plan.forgeOrder)return false;
   if(entry.forgeOrder&&plan.items.some(i=>i.itemId===entry.itemId))return true;
   return plan.reason===entry.reason&&plan.wantedItemId===entry.itemId;
 }

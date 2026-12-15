@@ -21,6 +21,31 @@
 5. The hero equips only their **class-compatible** new gear, and the existing
    60Hz `groupCombat.ts` uses the same tier data as the UI and floor 10.
 
+## Workmanship and hand forging
+
+T1/T2 is the equipment tier. Each physical piece also has one grade.
+Wholesale and Quick forge supply Common. Dungeon equipment rolls independently
+for each actual drop from site, cycle, drop index and item ID without advancing
+the combat RNG. The initial weights are 73/18/7/2. Better quality can replace
+equipment of the same tier. Role restrictions and tier priority still apply.
+Prices stay fixed so the buyer can always afford the quoted order.
+
+| Grade | Score | Extra damage on weapon | Extra armor on weapon | Extra armor on vest |
+| --- | ---: | ---: | ---: | ---: |
+| Common | 0–47 | 0 | 0 | 0 |
+| Fine | 48–71 | 1 | 0 | 1 |
+| Superior | 72–89 | 1 | 1 | 2 |
+| Masterwork | 90–100 | 2 | 1 | 3 |
+
+Hold W or the bellows button to reach the gold band. Click each mark as its
+ring closes, or aim with A/D and strike with Space. R turns the workpiece
+after three contacts. The reverse requires three more. The vest uses tension
+and rivets. Each recipe has its own beat and target sequence. A misplaced
+blow lowers the score. Under 30% the piece needs attention before the next hit.
+The modal pauses world time. Closing early spends nothing. The sixth contact
+commits one recipe after replaying the inputs in the store and checking bag
+space, supplies and the optional customer request. No partial work is saved.
+
 ## Customer orders
 
 A real visitor who reaches a waiting spot with an affordable, missing forge
@@ -30,7 +55,7 @@ Release frees the unit without refunding materials. The original visitor
 deadline also frees an uncollected order. Stock the item on any appropriate
 shelf so its buyer can physically pick it up before the deadline.
 
-An outstanding order protects one unit from discard, credit and competing
+An outstanding order protects one unit of the promised grade from discard, credit and competing
 buyers. Stock stays transferable. Pickup ends the hold and starts the normal
 unpaid cart. Only checkout equips the buyer and pays Galvik. Save validation
 requires a real eligible buyer, a matching scheduled request and enough stock

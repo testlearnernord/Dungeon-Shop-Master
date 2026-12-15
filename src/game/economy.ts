@@ -1,4 +1,4 @@
-import {changeGrades,slotGrades,type Quality} from "./gearQuality.ts";
+import {changeGrades,slotGrades,premium,removeGrade,type Grade,type Quality} from "./gearQuality.ts";
 import type { AdventurerState } from "./adventurers.ts";
 import { HEALING_HERB_HP, WAYBREAD_HP } from "./combatVitality.ts";
 import {heroProgression} from "./heroProgression.ts";
@@ -158,14 +158,39 @@ export function availableBagUnits(state:GameState,itemId:ItemId):number{
   return Math.max(0,state.shopEconomy.bag[itemId]-reservedBagUnits(state,itemId));
 }
 
-/** Orders follow units from the bag to the shelf. Employee restock
- * cargo is still in the bag and can carry an ordered unit. */
+export interface StockHold {heroId:string;itemId:ItemId;forgeOrder?:Grade}
+/** One allocation for the shopping forecast, employee charity, discard and
+ * save checks. An equivalent grade can move freely between bag and shelf. */
+export function allocateOrders(slots:readonly Slot[],requests:Iterable<StockHold>){
+  const free=new Map(slots.map(s=>[s.id,s]));
+  const held=new Map<string,Slot>();
+  for(const order of requests){
+    if(!order.forgeOrder)continue;
+    const quality=premium(order.forgeOrder);
+    for(const slot of free.values()){
+      if(slot.itemId!==order.itemId||!slot.quantity)continue;
+      if(quality?!slot.qualities?.includes(quality):slot.quantity===(slot.qualities?.length??0))continue;
+      held.set(order.heroId,slot);
+      free.set(slot.id,slotGrades({...slot,quantity:slot.quantity-1},removeGrade(slot.qualities,quality)));
+      break;
+    }
+  }
+  return {free,held};
+}
 export function unclaimedStock(state:GameState,itemId:ItemId){
-  const orders=state.shopRequests.filter(r=>r.forgeOrder&&r.itemId===itemId).length;
-  const shelf=state.shopEconomy.slots.reduce((n,s)=>n+(s.itemId===itemId?s.quantity:0),0);
-  const balance=state.shopEconomy.bag[itemId]+shelf-orders;
-  return {balance,freeShelf:Math.max(0,shelf-orders),
-    freeBag:Math.max(0,Math.min(availableBagUnits(state,itemId),balance))};
+  const orders=state.shopRequests.filter(r=>r.forgeOrder&&r.itemId===itemId);
+  const {free,held}=allocateOrders(state.shopEconomy.slots.filter(s=>s.itemId===itemId),orders);
+  const grades=state.shopEconomy.grades?.[itemId];
+  const bag=Array.from({length:state.shopEconomy.bag[itemId]},(_,i)=>grades?.[i]);
+  let missing=false;
+  for(const order of orders){
+    if(held.has(order.heroId))continue;
+    const index=bag.indexOf(premium(order.forgeOrder));
+    if(index<0)missing=true;
+    else bag.splice(index,1);
+  }
+  const shelf=[...free.values()].find(s=>s.quantity>0);
+  return {missing,shelf,bag,freeBag:Math.min(availableBagUnits(state,itemId),bag.length)};
 }
 
 export function discardBag(state: GameState, itemId: ItemId): { state: GameState; message: string } {
@@ -174,12 +199,13 @@ export function discardBag(state: GameState, itemId: ItemId): { state: GameState
   if(isMaterial(itemId))return {state,message:"Raw materials are held in the workshop reserve, not the shop bag."};
   const economy = state.shopEconomy;
   if (availableBagUnits(state,itemId)<1) return {state,message:economy.bag[itemId]===0?"You're out of the selected item.":"That stock is reserved by an employee."};
-  if(unclaimedStock(state,itemId).freeBag<1)return {state,message:"That stock is reserved for a forge customer."};
+  const spare=unclaimedStock(state,itemId);
+  if(spare.freeBag<1)return {state,message:"That stock is reserved for a forge customer."};
   return {
     state: {
       ...state,
       shopEconomy:changeGrades({...economy,bag:{...economy.bag,[itemId]:economy.bag[itemId]-1}},
-        itemId,economy.grades?.[itemId]?.slice(0,economy.bag[itemId]-1)??[]),
+        itemId,removeGrade(economy.grades?.[itemId],spare.bag.at(-1))),
     },
     message: `Discarded ${item.name}. No gold refunded.`,
   };

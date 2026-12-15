@@ -10,9 +10,16 @@ export interface EquipmentQuality {
 }
 export const isQuality=(value:unknown):value is Quality=>
   value==="Fine"||value==="Superior"||value==="Masterwork";
+export const premium=(grade?:Grade):Quality|undefined=>grade==="Common"?undefined:grade;
 export const rank=(grade?:Quality)=>grade?WORKMANSHIP.indexOf(grade):0;
 export const qualityTag=(quality?:Quality)=>quality?{quality}:{};
 export const gradedLabel=(name:string,grade?:Quality)=>grade?name+" · "+grade:name;
+
+export function qualityBonus(slot:"weapon"|"armor",grade?:Quality){
+  const level=rank(grade);
+  return slot==="armor"?{damage:0,armor:level}:
+    {damage:Math.ceil(level/2),armor:level>=2?1:0};
+}
 
 export function sortedGrades(grades:readonly Quality[]){
   return [...grades].sort((a,b)=>rank(b)-rank(a));

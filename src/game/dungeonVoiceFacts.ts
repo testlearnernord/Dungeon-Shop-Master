@@ -33,13 +33,17 @@ export function stepObservation(site:SpatialDungeonHeroProgress,tick:number):Ste
 /** Party chest counters and shared gold cannot identify the item recipient. */
 export function receivedTreasure(before:AdventurerState,after:AdventurerState){
   const gear=after.equipment.weapon;
-  if(gear&&gear!==before.equipment.weapon){
+  const newWeapon=gear!==before.equipment.weapon||after.equipment.weaponQuality!==before.equipment.weaponQuality;
+  const newVest=after.equipment.armor!==before.equipment.armor||after.equipment.armorQuality!==before.equipment.armorQuality;
+  if((newWeapon&&after.equipment.weaponQuality==="Masterwork")||
+     (newVest&&after.equipment.armorQuality==="Masterwork"))return "masterwork";
+  if(gear&&newWeapon){
     if(gear.endsWith("Staff"))return "staff";
     if(gear.endsWith("Spear"))return "spear";
     return "sword";
   }
   if(!before.inventory.healing&&after.inventory.healing&&before.health<before.stats.maxHealth)return "herb";
-  if(after.equipment.armor!==before.equipment.armor)return "vest";
+  if(newVest)return "vest";
   const {finds={}}=after.inventory;
   const gained=(Object.keys(finds) as (keyof typeof finds)[]).filter(key=>
     (finds[key]??0)>(before.inventory.finds?.[key]??0));

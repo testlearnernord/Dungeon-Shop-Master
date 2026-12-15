@@ -1,4 +1,4 @@
-import {changeGrades,qualityTag,type Quality} from "./gearQuality.ts";
+import {gradedLabel,changeGrades,qualityTag,type Quality} from "./gearQuality.ts";
 import {buybackDock} from "./buybackChestPlacement.ts";
 import {currentShopVisitEvents} from "./npcVisitors.ts";
 import type {GameState,WorldEvent} from "./gameState.ts";
@@ -126,7 +126,7 @@ export function acceptUsedGearAtChest(state:GameState,heroId:string,itemId:ItemI
   const serial=state.events.filter(e=>e.id.startsWith(prefix)).length+1;
   const receipt:WorldEvent={id:prefix+serial,type:"hero-buyback",day:state.day,
     adventurerId:heroId,itemId,quantity:1,cost:offer.price,
-    message:hero.name+" sold used "+ITEMS.find(i=>i.id===itemId)!.name+" for "+offer.price+" gold."};
+    message:hero.name+" sold used "+gradedLabel(ITEMS.find(i=>i.id===itemId)!.name,offer.quality)+" for "+offer.price+" gold."};
   return {...state,adventurers:state.adventurers.map(h=>h.id===heroId?
     {...h,gold:h.gold+offer.price,inventory:{...inventory,finds}}:h),
     shopEconomy:{...stock,balance:state.shopEconomy.balance-offer.price,

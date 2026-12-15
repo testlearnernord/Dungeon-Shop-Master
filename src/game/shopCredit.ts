@@ -1,4 +1,4 @@
-import {changeGrades,slotGrades} from "./gearQuality.ts";
+import {changeGrades,slotGrades,removeGrade} from "./gearQuality.ts";
 import {currentShopVisitEvents,shopVisitSuffix} from "./npcVisitors.ts";
 import { ECONOMY, ITEMS, unclaimedStock, type ItemId } from "./economy.ts";
 import type { GameState } from "./gameState.ts";
@@ -33,7 +33,7 @@ export function quoteBeggingRequest(state:GameState,heroId:string):BeggingQuote|
   const item=ITEMS.find(entry=>entry.id===request.wantedItemId);
   if(!item||hero.gold>=item.salePrice)return null;
   const stock=unclaimedStock(state,item.id);
-  const available=stock.freeShelf>0||stock.freeBag>0;
+  const available=!!stock.shelf||stock.freeBag>0;
   return {
     heroId,heroName:hero.name,itemId:item.id,itemName:item.name,
     price:item.salePrice,gold:hero.gold,available,
@@ -58,11 +58,8 @@ export function issueShopCredit(state:GameState,heroId:string,servedBy?:string):
 
   const item=ITEMS.find(entry=>entry.id===quote.itemId)!;
   const hero=state.adventurers.find(entry=>entry.id===heroId)!;
-  const stockSlot=unclaimedStock(state,item.id).freeShelf>0?[...state.shopEconomy.slots].reverse().find(slot=>
-    slot.itemId===item.id&&slot.quantity>0):undefined;
-  const grades=stockSlot?stockSlot.qualities:state.shopEconomy.grades?.[item.id];
-  const count=stockSlot?.quantity??state.shopEconomy.bag[item.id];
-  const quality=grades?.[count-1];
+  const {shelf:stockSlot,bag}=unclaimedStock(state,item.id);
+  const quality=stockSlot?stockSlot.qualities?.[stockSlot.quantity-1]:bag.at(-1);
   const upgraded=equipOwnedGear(hero,item.id,quality);
   if((item.kind==="weapon"||item.kind==="armor")&&!upgraded)
     return {state,message:"This equipment cannot be equipped while retaining ownership."};
@@ -70,8 +67,8 @@ export function issueShopCredit(state:GameState,heroId:string,servedBy?:string):
   const economy=stockSlot
     ? {...state.shopEconomy,slots:state.shopEconomy.slots.map(slot=>
         slot.id!==stockSlot.id?slot:slotGrades({...slot,quantity:slot.quantity-1},
-          grades?.slice(0,count-1)??[]))}
-    : {...changeGrades(state.shopEconomy,item.id,grades?.slice(0,count-1)??[]),bag:{
+          removeGrade(slot.qualities,quality)))}
+    : {...changeGrades(state.shopEconomy,item.id,removeGrade(state.shopEconomy.grades?.[item.id],quality)),bag:{
         ...state.shopEconomy.bag,
         [item.id]:state.shopEconomy.bag[item.id]-1,
       }};

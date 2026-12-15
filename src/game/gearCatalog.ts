@@ -1,4 +1,4 @@
-import {rank,changeGrades,type EquipmentQuality,type Quality} from "./gearQuality.ts";
+import {rank,qualityBonus,changeGrades,type EquipmentQuality,type Quality} from "./gearQuality.ts";
 import type {AdventurerRole,AdventurerState} from "./adventurers.ts";
 
 /** A single source for true class restrictions, upgrade tiers and 60-Hz combat
@@ -57,10 +57,11 @@ export function equipmentEffects(
   const armor=gearFromName(equipment.armor);
   const validWeapon=weapon?.slot==="weapon"&&weapon.role===role?weapon:null;
   const validArmor=armor?.slot==="armor"?armor:null;
-  const finish=validWeapon?rank(equipment.weaponQuality):0;
+  const finish=qualityBonus("weapon",validWeapon?equipment.weaponQuality:undefined);
+  const lining=qualityBonus("armor",validArmor?equipment.armorQuality:undefined);
   return {
-    damage:(validWeapon?.damage??0)+Math.ceil(finish/2),
-    armor:(validWeapon?.armor??0)+(validArmor?.armor??0)+(validArmor?rank(equipment.armorQuality):0)+(finish>=2?1:0),
+    damage:(validWeapon?.damage??0)+finish.damage,
+    armor:(validWeapon?.armor??0)+(validArmor?.armor??0)+lining.armor+finish.armor,
     reach:validWeapon?.reach??1.75,
     magicHeals:role==="healer"?(validWeapon?.magicHeals??0):0,
     trapProtection:validArmor?.trapProtection??0,

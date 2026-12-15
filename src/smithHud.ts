@@ -1,3 +1,5 @@
+import {premium,qualityBonus} from "./game/gearQuality.ts";
+import {itemIcon} from "./uiIcons.ts";
 import {applySmithInput,beginWork,mark,mustTurn,workGrade,workHeat,workScore,type SmithInput} from "./game/smithing.ts";
 import {ITEMS} from "./game/economy.ts";
 import type {ForgeOutput} from "./game/cellarForge.ts";
@@ -14,7 +16,7 @@ export function mountSmithing(dialog:HTMLDialogElement,store:GameStore,
     <div class="smith-instruments">
       <label></label><div class="smith-track"><span></span></div><output></output>
     </div>
-    <canvas tabindex="0" aria-label="Strike the marked spot as the ring closes. A and D aim, Space strikes."></canvas>
+    <div class="smith-stage"><canvas tabindex="0" aria-label="Strike the marked spot as the ring closes. A and D aim, Space strikes."></canvas><div class="smith-reward" hidden></div></div>
     <div class="smith-score"><div></div><span></span></div>
     <p class="smith-cue" role="status"></p>
     <footer>
@@ -31,6 +33,7 @@ export function mountSmithing(dialog:HTMLDialogElement,store:GameStore,
   const turn=el<HTMLButtonElement>(".smith-turn"),strike=el<HTMLButtonElement>(".smith-strike");
   const needle=el(".smith-track span"),reading=el("output"),cue=el(".smith-cue");
   const help=el(".smith-help"),result=el("header strong"),rating=el(".smith-score span");
+  const reward=el(".smith-reward");
   const pips=Array.from({length:6},()=>el(".smith-score div").appendChild(document.createElement("i")));
   let stop=()=>{};
   dialog.addEventListener("close",()=>stop());
@@ -49,6 +52,7 @@ export function mountSmithing(dialog:HTMLDialogElement,store:GameStore,
     back.textContent="Back";
     heat.textContent=leather?"Hold W · Tighten":"Hold W · Bellows";
     help.textContent="Hold W in short bursts to stay in gold. Click the mark as the ring closes, or aim with A / D and strike with Space.";
+    reward.hidden=true;reward.replaceChildren();
     panel.hidden=false;dialog.classList.add("smithing");dialog.scrollTop=0;canvas.focus({preventScroll:true});
     stop=()=>{
       if(signal.aborted)return;
@@ -60,7 +64,7 @@ export function mountSmithing(dialog:HTMLDialogElement,store:GameStore,
     dialog.addEventListener("cancel",e=>{e.preventDefault();stop();},{signal});
     function advance(){
       const now=performance.now();
-      if(!document.hidden)time+=Math.min(.15,(now-last)/1000);
+      if(!document.hidden)time+=(now-last)/1000;
       last=now;
     }
     function send(event:SmithInput){
@@ -84,6 +88,13 @@ export function mountSmithing(dialog:HTMLDialogElement,store:GameStore,
         result.dataset.grade=outcome.grade??"";
         cue.textContent=outcome.grade?title+" · "+workScore(work)+" / 100":outcome.message;
         help.textContent=outcome.grade?message:"No materials spent.";
+        if(outcome.grade){
+          const bonus=qualityBonus(leather?"armor":"weapon",premium(outcome.grade));
+          const gain=[bonus.damage?"+"+bonus.damage+" damage":"",bonus.armor?"+"+bonus.armor+" armor":""].filter(Boolean);
+          reward.dataset.grade=outcome.grade;
+          reward.append(itemIcon(output),gain.join("  ·  ")||"Standard stats");
+          reward.hidden=false;
+        }
         back.textContent="Done";
         back.focus({preventScroll:true});
       }
@@ -100,6 +111,7 @@ export function mountSmithing(dialog:HTMLDialogElement,store:GameStore,
     heat.onpointerdown=e=>{if(e.button===0){heat.setPointerCapture(e.pointerId);pump(true);}};
     heat.onlostpointercapture=()=>pump(false);
     heat.onpointerup=()=>pump(false);
+    heat.onpointercancel=()=>pump(false);
     canvas.onpointermove=e=>{const r=canvas.getBoundingClientRect();aim=aimAt((e.clientX-r.left)/r.width);};
     canvas.onpointerdown=e=>{
       if(e.button!==0)return;
@@ -131,11 +143,12 @@ export function mountSmithing(dialog:HTMLDialogElement,store:GameStore,
       strike.disabled=turnNow||settled||value<30;
       heat.disabled=settled;
       const total=work.hits.length;
-      rating.textContent=total+" / 6   ·   "+(work.turned?"Reverse":"Front");
+      const count=total+" / 6   ·   "+(work.turned?"Reverse":"Front");
+      if(rating.textContent!==count)rating.textContent=count;
       pips.forEach((p,i)=>p.dataset.grade=i<total?workGrade(work.hits[i]):"");
       if(!settled){
         const grade=workGrade(workScore(work));
-        result.textContent=total?grade:"";
+        if(result.textContent!==(total?grade:""))result.textContent=total?grade:"";
         result.dataset.grade=total?grade:"";
         const tip=turnNow?"Turn the piece · R":value<58?
           (leather?"Tighten into the gold band":"Heat into the gold band"):
@@ -145,7 +158,7 @@ export function mountSmithing(dialog:HTMLDialogElement,store:GameStore,
         if(cue.textContent!==text)cue.textContent=text;
       }
       draw(work,time,aim,turnAt,lastX);
-      if(!settled||time-work.lastHit<.8)frame=requestAnimationFrame(paint);
+      if(!settled||time-work.lastHit<1.6)frame=requestAnimationFrame(paint);
     }
     paint();
   };

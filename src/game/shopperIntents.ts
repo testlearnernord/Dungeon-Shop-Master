@@ -1,7 +1,7 @@
-import {qualityTag,type Quality} from "./gearQuality.ts";
+import {rank as rankQuality,premium,qualityTag,type Quality} from "./gearQuality.ts";
 import {isForgeOutput} from "./cellarForge.ts";
 import {manuallyPaidVisitors} from "./npcVisitors.ts";
-import { ECONOMY, ITEMS, preferredShopItemOrder, type ItemId, type Slot } from "./economy.ts";
+import { allocateOrders,type StockHold,ECONOMY, ITEMS, preferredShopItemOrder, type ItemId, type Slot } from "./economy.ts";
 import {equipOwnedGear} from "./gearCatalog.ts";
 import type { GameState } from "./gameState.ts";
 import type { AdventurerState } from "./adventurers.ts";
@@ -45,18 +45,16 @@ function missingNeed(hero:AdventurerState,reason:"unavailable"|"cannot-afford"){
  * quantity budget. No fabricated day, economy, revenue or sale events.
  * Gear ownership and gold are projected locally only to bound the plan. */
 function planShelfChoices(heroes:readonly AdventurerState[],slots:readonly Slot[],
-  orders:ReadonlyMap<string,ItemId>):Map<string,ShoppingInterest[]>{
-  const remaining=new Map(slots.map(s=>[s.id,s.quantity]));
+  orders:ReadonlyMap<string,StockHold>):Map<string,ShoppingInterest[]>{
+  const {free,held}=allocateOrders(slots,orders.values());
+  const availableSlots=[...free.values()];
+  const remaining=new Map(availableSlots.map(s=>[s.id,s.quantity]));
   const choices=new Map<string,ShoppingInterest[]>();
-  // Allocate just the promised unit, in request order. Other customers
-  // keep their normal roster priority for every unclaimed unit.
-  for(const [heroId,itemId] of orders){
-    const slot=slots.find(s=>s.itemId===itemId&&(remaining.get(s.id)??0)>0);
+  for(const [heroId,{itemId,forgeOrder}] of orders){
+    const slot=held.get(heroId);
     if(!slot)continue;
-    const quality=slot.qualities?.[slot.quantity-remaining.get(slot.id)!];
-    remaining.set(slot.id,remaining.get(slot.id)!-1);
     const subtotal=ITEMS.find(i=>i.id===itemId)!.salePrice;
-    choices.set(heroId,[{slotId:slot.id,itemId,quantity:1,subtotal,...qualityTag(quality)}]);
+    choices.set(heroId,[{slotId:slot.id,itemId,quantity:1,subtotal,...qualityTag(premium(forgeOrder))}]);
   }
   for(const hero of heroes){
     if(orders.has(hero.id))continue;
@@ -69,11 +67,13 @@ function planShelfChoices(heroes:readonly AdventurerState[],slots:readonly Slot[
     let gold=hero.gold,bread=hero.inventory.bread,healing=hero.inventory.healing;
     let gearOwner=hero;
     const items:ShoppingInterest[]=[];
-    for(const slot of [...slots].sort((a,b)=>rank(a.itemId)-rank(b.itemId))){
+    const nextGrade=(s:Slot)=>s.qualities?.[s.quantity-remaining.get(s.id)!];
+    for(const slot of [...availableSlots].sort((a,b)=>rank(a.itemId)-rank(b.itemId)||
+      rankQuality(nextGrade(b))-rankQuality(nextGrade(a)))){
       const item=ITEMS.find(i=>i.id===slot.itemId);
       const available=remaining.get(slot.id)??0;
       if(!item||available<1)continue;
-      const quality=slot.qualities?.[slot.quantity-available];
+      const quality=nextGrade(slot);
       const upgrade=equipOwnedGear(gearOwner,item.id,quality);
       const need=item.id==="bread"?Math.max(0,ECONOMY.breadTarget-bread):
         item.id==="healing-herb"?Math.max(0,ECONOMY.healingTarget-healing):upgrade?1:0;
@@ -119,13 +119,13 @@ export function forecastShoppingIntents(state: GameState): ReadonlyMap<string, S
     return { ...gearOwner, gold: hero.gold - reservedGold,
       inventory: {...gearOwner.inventory, bread, healing} };
   });
-  const orders=new Map<string,ItemId>();
+  const orders=new Map<string,StockHold>();
   for(const request of state.shopRequests){
     if(!request.forgeOrder||request.reason!=="unavailable"||!isForgeOutput(request.itemId)||
       cartsByHero.has(request.heroId))continue;
     const hero=virtualHeroes.find(h=>h.id===request.heroId);
     if(hero?.status==="at-shop"&&hero.health>0&&missingNeed(hero,"unavailable")===request.itemId)
-      orders.set(hero.id,request.itemId);
+      orders.set(hero.id,request);
   }
   const byHero=planShelfChoices(virtualHeroes,state.shopEconomy.slots,orders);
   const results=new Map<string,ShoppingIntent>();

@@ -786,6 +786,8 @@ if(subject.includes("[forge-preview]")||process.env.DSM_FORGE_PREVIEWS==="1"){
       await page.mouse.click(bounds.x+bounds.width*(132+636*target)/900,bounds.y+bounds.height*.563);
       await expect(panel.locator(".smith-score")).toContainText((i+1)+" / 6");
     }
+    await expect(panel.locator(".smith-reward")).toBeVisible();
+    await page.waitForTimeout(1100);
     await save("result");
     await panel.getByRole("button",{name:"Done"}).click();
     await expect(panel.locator(".forge-reserve")).toContainText("Coal 0");

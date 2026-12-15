@@ -33,7 +33,7 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
     rows.append(row);
     return {row,id};
   });
-  const craft=document.createElement("button");craft.type="button";craft.className="merchant-primary";
+  const craft=document.createElement("button");craft.type="button";
   craft.onclick=()=>{
     if(craft.disabled)return;
     const before=store.state;
@@ -75,14 +75,14 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
     const label=document.createElement("h4");label.textContent="Customer orders";
     const list=document.createElement("div");list.className="forge-order-list";
     orders.append(label,list);
-    for(const {customer,output,dueTick,eventId,action,awaitingPickup} of open){
+    for(const {customer,output,dueTick,eventId,action,grade,awaitingPickup} of open){
       const item=ITEMS.find(i=>i.id===output)!;
       const row=document.createElement("div");row.className="forge-order";
       const recipe=document.createElement("button");recipe.type="button";
       recipe.className="forge-order-recipe";
       const name=document.createElement("strong");name.textContent=customer;
       const description=document.createElement("span");
-      description.append(name,item.name+" · "+item.salePrice+"g");
+      description.append(name,item.name+(grade?" · "+grade:"")+" · "+item.salePrice+"g");
       recipe.append(itemIcon(output),description);
       recipe.title="Show recipe";
       recipe.onclick=()=>{selected=output;message.textContent="";render();};
@@ -143,11 +143,10 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
     }
     value.textContent=price+"g materials · "+item.salePrice+"g sell · +"+(item.salePrice-price)+"g margin";
     craft.disabled=used>=ECONOMY.bagCapacity||missing;
-    craft.textContent=used>=ECONOMY.bagCapacity?"Bag full":missing?"Missing materials":"Forge 1";
+    craft.textContent=used>=ECONOMY.bagCapacity?"Bag full":missing?"Missing materials":"Quick forge · Common";
     smith.disabled=craft.disabled;
     smith.textContent=selected==="ghoul-leather-vest"?"Set the rivets":"Work the anvil";
-    craft.textContent=craft.disabled?craft.textContent:"Quick forge · Common";
-    craft.setAttribute("aria-label","Forge 1 · Quick forge · Common");
+    craft.setAttribute("aria-label","Forge 1 · "+craft.textContent);
     renderOrders(used>=ECONOMY.bagCapacity);
   }
   store.subscribe(()=>{

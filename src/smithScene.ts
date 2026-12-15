@@ -1,4 +1,4 @@
-import {beatPhase,mark,mustTurn,workHeat,type SmithWork} from "./game/smithing.ts";
+import {PATTERNS,beatPhase,mark,mustTurn,workHeat,type SmithWork} from "./game/smithing.ts";
 
 const left=132,span=636,centre=214;
 export const aimAt=(x:number)=>Math.max(0,Math.min(1,(x*900-left)/span));
@@ -79,11 +79,14 @@ export function smithScene(canvas:HTMLCanvasElement){
   const collar=new Path2D("M120 -14H217V-36H327V-14H395V-36H506V-14H564V-36H666V-14H777V14H666V36H564V14H506V36H395V14H327V36H217V14H120Z");
   const hide=new Path2D("M116 -43Q142 -30 192 -53L701 -47L774 -53L759 42L696 54L171 45L122 54Z");
   const pieces={"forged-sword-shield":blade,"forged-spear":point,"forged-staff":collar,"ghoul-leather-vest":hide};
+  const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
   return (work:SmithWork,time:number,aim:number,turnAt:number,lastX:number)=>{
     const leather=work.output==="ghoul-leather-vest";
-    const heat=workHeat(work,time),phase=beatPhase(work,time);
+    const phase=beatPhase(work,time);
     const x=left+mark(work)*span,dt=time-work.lastHit;
     const finished=work.hits.length===6;
+    const quench=finished&&!leather?Math.max(0,Math.min(1,(dt-.13)*1.3)):0;
+    const heat=workHeat(work,time)*(1-quench);
     c.drawImage(base,0,0,900,380);
     c.save();c.globalCompositeOperation="lighter";
     glow(175,97,135+Math.sin(time*8)*6,work.heating&&!leather?"#ff962acd":"#d764192e");
@@ -118,6 +121,19 @@ export function smithScene(canvas:HTMLCanvasElement){
         disk(v,0,12,gradient(v,-10,v,11,"#ffe2a1","#a77e40","#795225"));
       }
     }
+    for(let i=work.turned?3:0;i<work.hits.length;i++){
+      const struck=left+span*PATTERNS[work.output].marks[i];
+      if(leather){
+        disk(struck,0,15,"#422b15","#ffcc79",2);
+        disk(struck,0,10,gradient(struck,-10,struck,9,"#fff4bf","#d49c49","#7f542a"));
+        path("M"+struck+" -5l5 5l-5 5l-5 -5Z","#79512c");
+      }else{
+        c.save();c.translate(struck,0);c.scale(1.7,.45);
+        disk(0,0,17,"#6e371a2b","#ffe7b44d");c.restore();
+      }
+    }
+    if(quench)c.fillStyle=gradient(0,-25,0,27,"#4c5158","#c6c7c7","#8c9199","#343744","#98989c");
+    if(quench){c.globalAlpha=quench;c.fill(piece);}
     c.restore();
     path("M-10 -58L101 -11L182 -16L189 -6L106 2L-10 -14Z M-10 55L100 10L181 19L187 8L106 -4L-10 17Z",
       gradient(32,-36,122,32,"#171315","#664e43","#252427","#766458"),"#171418",2);
@@ -131,7 +147,7 @@ export function smithScene(canvas:HTMLCanvasElement){
       disk(x,centre,5,"#fcf9e1");
       disk(left+span*aim,centre,10,"#21101c44","#fff",2);
     }
-    const blow=dt<.27?Math.sin(Math.PI*Math.min(1,dt/.27)**.6):0;
+    const blow=!still&&dt<.27?Math.sin(Math.PI*Math.min(1,dt/.27)**.6):0;
     c.save();c.translate(left+span*(blow?lastX:aim),centre-119+blow*114);
     c.rotate(-.43+blow*.42);
     path("M3 -50L498 85L491 112L-12 -25Z",gradient(0,-47,-8,-15,"#5e341b","#aa6534","#49251b","#281511"),"#211613",3);
@@ -140,7 +156,16 @@ export function smithScene(canvas:HTMLCanvasElement){
     path("M-41 -15H43L40 0H-39Z",gradient(0,-15,0,0,"#a49684","#65574d","#ffb65c"));
     disk(0,-49,17,"#362b25","#c19057",3);disk(0,-49,9,"#8f6235","#231c17",2);
     c.restore();
-    if(dt<.72){
+    if(quench&&!still&&dt<1.6){
+      c.save();c.globalCompositeOperation="screen";
+      for(let i=0;i<22;i++){
+        const age=Math.max(0,dt-.18-i%7*.042);
+        c.globalAlpha=Math.max(0,Math.min(.4,age*2,1.3-age));
+        glow(160+i*28+Math.sin(age*5+i)*23,centre-age*(82+i%4*27),24+age*62,"#e1dbccaf");
+      }
+      c.restore();
+    }
+    if(dt<.72&&!still){
       const age=Math.max(0,dt-.07);
       c.save();c.globalCompositeOperation="lighter";
       glow(left+span*lastX,centre,95,"rgba(255,172,54,"+Math.max(0,1-age*4)+")");

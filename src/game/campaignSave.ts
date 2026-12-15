@@ -385,7 +385,8 @@ function validateSpatialDungeonReplay(
       choice(worn.armor,[null,...ARMOR_NAMES],memberPath+".equipment.armor");
       if(id===heroId&&(
         member.role!==appearance.role||
-        worn.weapon!==gear.weapon||worn.armor!==gear.armor))
+        worn.weapon!==gear.weapon||worn.armor!==gear.armor||
+        worn.weaponQuality!==gear.weaponQuality||worn.armorQuality!==gear.armorQuality))
         fail(memberPath,"must match replay hero's own recorded appearance");
     });
   }
@@ -1266,7 +1267,7 @@ function validateState(value: unknown): asserts value is GameState {
       fail(path+".heroId","must be a living active shop visitor");
     choice(entry.reason,["unavailable","cannot-afford"],path+".reason");
     choice(entry.itemId,itemIds,path+".itemId");
-    if("forgeOrder" in entry&&(entry.forgeOrder!==true||entry.reason!=="unavailable"||
+    if("forgeOrder" in entry&&((entry.forgeOrder!=="Common"&&!isQuality(entry.forgeOrder))||entry.reason!=="unavailable"||
       !isForgeOutput(String(entry.itemId))))
       fail(path+".forgeOrder","requires an affordable forge request");
     const started=integer(entry.startedTick,path+".startedTick",
@@ -1976,7 +1977,7 @@ function validateState(value: unknown): asserts value is GameState {
     shopRequests.forEach((raw,i)=>{
       const entry=raw as ShopRequest;
       const plan=plans.get(entry.heroId);
-      if(entry.forgeOrder&&unclaimedStock(state as unknown as GameState,entry.itemId).balance<0)
+      if(entry.forgeOrder&&unclaimedStock(state as unknown as GameState,entry.itemId).missing)
         fail("payload.shopRequests["+i+"].forgeOrder","requires one real unit per order");
       if(!matchesShopRequest(entry,plan))
         fail("payload.shopRequests["+i+"].itemId",
