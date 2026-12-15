@@ -5,10 +5,11 @@ import {tableDioramaFit,tableDioramaPosition,TABLE_DIORAMA_WELL,
   MAX_DIORAMA_TILE_STRETCH} from "../../src/game/tableDioramaGeometry.ts";
 
 test("adaptive border fit fills the entire GLB recess without warping LIVE floor topology",()=>{
-  for(const floor of [1,2,4,5,6,7,9,10]){
+  for(let floor=1;floor<=10;floor++){
     const layout=generateExpeditionLayout(7531,floor);
-    assert(layout.width===19||layout.width===31);
-    assert.equal(layout.width,layout.height);
+    // The pilot is rectangular. Only the generated floors are square.
+    assert.deepEqual([layout.width,layout.height],
+      floor===1?[25,23]:floor<5?[19,19]:[31,31]);
     const fit=tableDioramaFit(layout);
     const ratio=Math.max(fit.tileWidth/fit.tileDepth,
       fit.tileDepth/fit.tileWidth);
@@ -20,8 +21,10 @@ test("adaptive border fit fills the entire GLB recess without warping LIVE floor
       TABLE_DIORAMA_WELL.width)<1e-9);
     assert(Math.abs(fit.coreDepth+2*fit.borderZ-
       TABLE_DIORAMA_WELL.depth)<1e-9);
-    assert(fit.borderX>.04&&fit.borderX<.10,
-      "Near-square layout should fill most of the rectangular well");
+    const expectedWidth=TABLE_DIORAMA_WELL.depth*MAX_DIORAMA_TILE_STRETCH*
+      layout.width/layout.height;
+    assert(Math.abs(fit.coreWidth-expectedWidth)<1e-9);
+    assert(fit.borderX>0&&fit.borderX<.10,"Both stone banks must remain visible");
     assert(fit.borderZ<1e-9,"No unfilled strips along the short dimension");
     const cx=(layout.width-1)/2,cz=(layout.height-1)/2;
     assert.deepEqual(tableDioramaPosition(layout,{x:cx,z:cz}),{x:0,z:0});

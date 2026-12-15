@@ -1,9 +1,10 @@
 import {expect,test} from "@playwright/test";
+import {TABLE_DIORAMA_WELL,MAX_DIORAMA_TILE_STRETCH} from "../src/game/tableDioramaGeometry.ts";
 
 /** Actual Babylon FPS integration: the secret portrait is picked by E,
  * the blocker changes collision, and Galvik walks down the same scene's ramp.
  * No game-store mutation or fake cellar teleport is used. */
-test("portrait reveals a physical staircase to the mineable cellar @ci-smoke",async({page})=>{
+test("portrait reveals a physical staircase to the open cellar @ci-smoke",async({page})=>{
   test.setTimeout(90000);
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
@@ -115,7 +116,7 @@ test("Galvik's Table shows a live physical 3D dungeon with selected floor @ci-sm
   },{timeout:30000,intervals:[300,700,1000]}).toMatchObject({
     dioramaExists:true,dioramaEnabled:true,
     physicallyParented:true,observedFloor:1,
-    layoutWidth:19,layoutHeight:19,
+    layoutWidth:25,layoutHeight:23,
     baseExists:true,floorLabelExists:true,
     flatLegacyInset:false,shopMode:true,inShopScene:true,
   });
@@ -137,7 +138,8 @@ test("Galvik's Table shows a live physical 3D dungeon with selected floor @ci-sm
   // The whole physical rectangular well is sculpted, while LIVE cells
   // remain nearly square. The side borders are real Babylon stone meshes.
   expect(first!.wellCoverage).toBeCloseTo(1,7);
-  expect(first!.borderX).toBeGreaterThan(.04);
+  const squareWidth=TABLE_DIORAMA_WELL.depth*MAX_DIORAMA_TILE_STRETCH;
+  expect(first!.borderX).toBeCloseTo((TABLE_DIORAMA_WELL.width-squareWidth*25/23)/2,7);
   expect(first!.borderZ).toBeCloseTo(0,7);
   expect(first!.bedrockPlates).toBe(2);
   expect(first!.bedrockSides).toBe(2);
@@ -216,7 +218,7 @@ test("Galvik's Table shows a live physical 3D dungeon with selected floor @ci-sm
   // The selector in the FULL LIVE viewer is the only floor selection.
   // Selecting a deeper level must rebuild the miniature and its floor label.
   await page.locator("#open-dungeon").click();
-  await page.locator("#dungeon-floor-select").selectOption("6");
+  await page.locator('#dungeon-floor-controls [data-floor="6"]').click();
   await expect(page.locator("#dungeon-floor-select")).toHaveValue("6");
   await page.locator("#dungeon-reset-camera").click();
   await testInfo.attach("live-floor-6-north-up",{
@@ -236,7 +238,9 @@ test("Galvik's Table shows a live physical 3D dungeon with selected floor @ci-sm
   expect(second!.wellCoverage).toBeCloseTo(1,7);
   expect(second!.bedrockSides).toBe(2);
   expect(second!.bedrockFacetInstances).toBe(first!.bedrockFacetInstances);
-  expect(second!.coreWidth).toBeCloseTo(first!.coreWidth,7);
+  // The square grid leaves more room for the two banks than the pilot.
+  expect(second!.coreWidth).toBeCloseTo(squareWidth,7);
+  expect(second!.borderX).toBeGreaterThan(first!.borderX);
   // The deeper 31×31 floor gets a separate real-shop screenshot. It must be
   // inspected at the same FPS distance, not inferred from Floor 01 pixels.
   await testInfo.attach("galviks-floor-06-table",{

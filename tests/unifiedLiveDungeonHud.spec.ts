@@ -40,7 +40,7 @@ async function checkMixer(page:Page,scene:"shop"|"dungeon"|"combat"){
 
 if(shopPreview){
   test("shop surfaces render, the open cellar works and audio stays reachable",async({page},testInfo)=>{
-    test.setTimeout(180000);
+    test.setTimeout(240000);
     const errors:string[]=[];
     page.on("pageerror",error=>errors.push(error.message));
     const capture=(name:string)=>page.screenshot({path:testInfo.outputPath("live-shop-"+name+".jpg"),quality:90});
@@ -86,8 +86,13 @@ if(shopPreview){
     await page.keyboard.press("Escape");
     await expect(page.locator("#fishing-hud")).toBeHidden();
     await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtGalviksTable());
-    await expect.poll(()=>page.evaluate(async()=>
-      (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectGalviksLiveTable().wallInstances)).toBeGreaterThan(0);
+    // The first complete miniature frame can exceed five seconds on
+    // software WebGL. Check the real geometry and the selected floor together.
+    await expect.poll(()=>page.evaluate(async()=>{
+      const table=(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectGalviksLiveTable();
+      return {floor:table.observedFloor,width:table.layoutWidth,height:table.layoutHeight,
+        ready:table.dioramaEnabled&&table.wallInstances>50};
+    }),{timeout:30000}).toEqual({floor:1,width:25,height:23,ready:true});
     await checkSurface("table");
     await expect(page.locator("#observation-table-hint")).toBeVisible();
     await expect(page.locator("#furniture-look-prompt")).toBeVisible();
@@ -114,6 +119,7 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   const motion=process.env.DSM_CHAMBER_MOTION==="1"||subject.includes("[chamber-motion]");
   const roomShots=motion||process.env.DSM_CHAMBER_PREVIEWS==="1"||subject.includes("[chamber-preview]");
   if(motion)test.setTimeout(330000);
+  else if(shopPreview)test.setTimeout(230000);
   async function film(theme:string){
     if(!motion)return;
     // Batch the GPU readbacks in the browser so that transport and trace
@@ -349,8 +355,17 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
       }
     }
   }
+  if(shopPreview)await hud.locator('#dungeon-floor-controls [data-floor="6"]').click();
   await hud.locator("#close-dungeon").click();
   await expect(hud).toBeHidden();
+  if(shopPreview){
+    await page.setViewportSize({width:1280,height:720});
+    await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtGalviksTable(1.16));
+    await expect.poll(()=>page.evaluate(async()=>
+      (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectGalviksLiveTable()),{timeout:20000})
+      .toMatchObject({observedFloor:6,layoutWidth:31,layoutHeight:31,dioramaEnabled:true});
+    await page.screenshot({path:testInfo.outputPath("live-shop-floor-06.jpg"),quality:90});
+  }
 });
 
 // Explicit preview runs share the existing artifact upload, with no extra boot on ordinary CI.
