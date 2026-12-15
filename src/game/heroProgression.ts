@@ -74,7 +74,9 @@ export function heroCombatAttributes(hero:AdventurerState){
     damage:6+Math.floor((hero.role==="healer"?progress.intellect:
       hero.role==="DPS"?progress.agility:progress.strength)/2)+gear.damage+progress.damageBonus,
     armor:1+gear.armor+progress.armorBonus,
-    equipment:{weapon:gear.weapon,armor:gear.vest},
+    equipment:{weapon:gear.weapon,armor:gear.vest,
+      ...(gear.weapon&&hero.equipment.weaponQuality?{weaponQuality:hero.equipment.weaponQuality}:{}),
+      ...(gear.vest&&hero.equipment.armorQuality?{armorQuality:hero.equipment.armorQuality}:{})},
     agility:progress.agility,speed:hero.role==="tank"?2.5:3.1,reach:gear.reach,
     healCharges:Math.min(2,hero.inventory.healing),
     ...(hero.role==="healer"?{magicHeals:progress.dungeonMagicHeals+gear.magicHeals}:{}),

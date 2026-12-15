@@ -1,5 +1,6 @@
+import {changeGrades,slotGrades,removeGrade} from "./gearQuality.ts";
 import {currentShopVisitEvents,shopVisitSuffix} from "./npcVisitors.ts";
-import { ECONOMY, ITEMS, availableBagUnits, type ItemId } from "./economy.ts";
+import { ECONOMY, ITEMS, unclaimedStock, type ItemId } from "./economy.ts";
 import type { GameState } from "./gameState.ts";
 import { forecastShoppingIntents } from "./shopperIntents.ts";
 import {equipOwnedGear} from "./gearCatalog.ts";
@@ -31,9 +32,8 @@ export function quoteBeggingRequest(state:GameState,heroId:string):BeggingQuote|
       request.items.length>0)return null;
   const item=ITEMS.find(entry=>entry.id===request.wantedItemId);
   if(!item||hero.gold>=item.salePrice)return null;
-  const available=state.shopEconomy.slots.some(slot=>
-    slot.itemId===item.id&&slot.quantity>0)||
-    availableBagUnits(state,item.id)>0;
+  const stock=unclaimedStock(state,item.id);
+  const available=!!stock.shelf||stock.freeBag>0;
   return {
     heroId,heroName:hero.name,itemId:item.id,itemName:item.name,
     price:item.salePrice,gold:hero.gold,available,
@@ -58,18 +58,17 @@ export function issueShopCredit(state:GameState,heroId:string,servedBy?:string):
 
   const item=ITEMS.find(entry=>entry.id===quote.itemId)!;
   const hero=state.adventurers.find(entry=>entry.id===heroId)!;
-  const upgraded=equipOwnedGear(hero,item.id);
+  const {shelf:stockSlot,bag}=unclaimedStock(state,item.id);
+  const quality=stockSlot?stockSlot.qualities?.[stockSlot.quantity-1]:bag.at(-1);
+  const upgraded=equipOwnedGear(hero,item.id,quality);
   if((item.kind==="weapon"||item.kind==="armor")&&!upgraded)
     return {state,message:"This equipment cannot be equipped while retaining ownership."};
   const gearOwner=upgraded??hero;
-  const stockSlot=state.shopEconomy.slots.find(slot=>
-    slot.itemId===item.id&&slot.quantity>0);
   const economy=stockSlot
     ? {...state.shopEconomy,slots:state.shopEconomy.slots.map(slot=>
-        slot.id!==stockSlot.id?slot:{
-          ...slot,quantity:slot.quantity-1,
-        })}
-    : {...state.shopEconomy,bag:{
+        slot.id!==stockSlot.id?slot:slotGrades({...slot,quantity:slot.quantity-1},
+          removeGrade(slot.qualities,quality)))}
+    : {...changeGrades(state.shopEconomy,item.id,removeGrade(state.shopEconomy.grades?.[item.id],quality)),bag:{
         ...state.shopEconomy.bag,
         [item.id]:state.shopEconomy.bag[item.id]-1,
       }};

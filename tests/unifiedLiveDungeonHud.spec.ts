@@ -736,3 +736,69 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     expect(errors).toEqual([]);
   });
 }
+
+if(subject.includes("[forge-preview]")||process.env.DSM_FORGE_PREVIEWS==="1"){
+  test("smith a named order with real inputs and keep the result in stock",async({page},testInfo)=>{
+    test.setTimeout(150000);
+    await page.setViewportSize({width:1280,height:800});
+    await page.goto("./?e2e-pause-world");
+    await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+    // The test owns a separate deterministic store. Production HUD, input
+    // and crafting run unchanged, without injecting any campaign rewards.
+    await page.evaluate(async()=>{
+      const {GameStore}=await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
+      const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
+      const {setupCellarForgeHud}=await import("/Dungeon-Shop-Master/src/forgeHud.ts");
+      const s=createGameState(7351);
+      const store=new GameStore({...s,adventurers:s.adventurers.map((h,i)=>i!==1?h:{
+        ...h,gold:30,role:"healer",inventory:{bread:2,healing:1},equipment:{weapon:"Staff",armor:null}}),
+        shopEconomy:{...s.shopEconomy,materialStorage:{"iron-ore":1,coal:1,"ghoul-leather":2}}});
+      store.startShopRequest(s.adventurers[1].id,"forged-staff","unavailable");
+      document.querySelector("#cellar-forge-dialog")!.remove();
+      if(!setupCellarForgeHud(store).open())throw Error("Forge did not open");
+    });
+    const panel=page.locator("#cellar-forge-dialog");
+    const save=(name:string)=>page.screenshot({path:testInfo.outputPath("live-forge-"+name+".jpg"),quality:93});
+    await expect(panel.locator(".forge-order")).toContainText("T2 Staff");
+    await save("orders");
+    await panel.getByRole("button",{name:/Forge & hold/}).click();
+    const canvas=panel.locator("canvas");
+    await expect(canvas).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(canvas).toBeHidden();
+    await expect(panel.locator(".forge-reserve")).toContainText("Coal 1");
+    await panel.getByRole("button",{name:/Forge & hold/}).click();
+    const warm=async()=>{
+      await page.keyboard.down("w");
+      await expect.poll(async()=>parseInt(await panel.locator("output").innerText()),{intervals:[60]}).toBeGreaterThan(68);
+      await page.keyboard.up("w");
+    };
+    await warm();
+    await save("anvil");
+    for(const [i,target] of [.24,.5,.75,.49,.75,.24].entries()){
+      if(i===3){
+        await panel.locator(".smith-turn").click();
+        await warm();
+      }
+      await page.waitForTimeout(470);
+      if(parseInt(await panel.locator("output").innerText())<45)await warm();
+      const bounds=(await canvas.boundingBox())!;
+      await page.mouse.click(bounds.x+bounds.width*(132+636*target)/900,bounds.y+bounds.height*.563);
+      await expect(panel.locator(".smith-score")).toContainText((i+1)+" / 6");
+    }
+    await expect(panel.locator(".smith-reward")).toBeVisible();
+    await page.waitForTimeout(1100);
+    await save("result");
+    await panel.getByRole("button",{name:"Done"}).click();
+    await expect(panel.locator(".forge-reserve")).toContainText("Coal 0");
+    await expect(panel.locator(".forge-order")).toContainText("Stock on shelf");
+    await page.setViewportSize({width:420,height:720});
+    await save("compact");
+    expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await panel.locator('.forge-recipe[data-item-id="ghoul-leather-vest"]').click();
+    await panel.getByRole("button",{name:"Set the rivets"}).click();
+    await expect(canvas).toBeVisible();
+    await save("leather");
+    expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  });
+}

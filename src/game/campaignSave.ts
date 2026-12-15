@@ -1,3 +1,4 @@
+import {validEquipmentQuality,isQuality,rank} from "./gearQuality.ts";
 import {manuallyPaidVisitors} from "./npcVisitors.ts";
 import {MAX_POST_SHOP_RECOVERY_TICKS} from "./shopRotation.ts";
 import { BASE_ROOM_HALF_EXTENT, isValidShopRoomGeometry } from "./shopRoomGeometry.ts";
@@ -12,7 +13,7 @@ import {MONSTER_XP_PER_KILL} from "./monsterProgression.ts";
 import {UNIQUE_RELICS,relicSource,relicExpansionTier} from "./uniqueRelics.ts";
 import {corpseRecoveryProblem} from "./corpseRecovery.ts";
 import { ECONOMY, ITEMS,createEmptyShelfSlots,SHELF_GOODS,reservedBagUnits } from "./economy.ts";
-import {WEAPON_NAMES,ARMOR_NAMES} from "./gearCatalog.ts";
+import {WEAPON_NAMES,ARMOR_NAMES,GEAR_BY_ITEM,isGearItemId} from "./gearCatalog.ts";
 import {isTraitId,MAX_HERO_TRAITS} from "./traitCatalog.ts";
 import {
   SIMULATION_VERSION, type GameState,
@@ -36,7 +37,9 @@ import {bedroomFurnitureProblem,type BedroomFurniturePlacement} from "./bedroomF
 import { firstWorldTickOfDay,lastWorldTickOfDay,MAX_WORLD_DAY,WORLD_TICKS_PER_DAY,
   MAX_PENDING_WORLD_EVENTS,compareScheduledWorldEvents,
   type ScheduledWorldEvent } from "./worldClock.ts";
-import {SHOP_REQUEST_TICKS} from "./shopRuntime.ts";
+import {unclaimedStock} from "./economy.ts";
+import {isForgeOutput} from "./cellarForge.ts";
+import {matchesShopRequest,type ShopRequest,SHOP_REQUEST_TICKS} from "./shopRuntime.ts";
 import {validateShopTraffic} from "./shopTraffic.ts";
 import {validateEmployees} from "./employees.ts";
 import {DUNGEON_STEP_INTERVAL_TICKS,DUNGEON_WORLD_EVENT_SUBJECT,
@@ -299,6 +302,30 @@ function validateSpatialDungeonWorld(
       fail(item+".visited","must include dungeon entrance or arrival stair");
   });
 }
+function validateStackGrades(raw:unknown,id:unknown,count:number,path:string){
+  if(raw===undefined)return;
+  const grades=array(raw,path);
+  if(typeof id!=="string"||!isGearItemId(id)||!grades.length||grades.length>count)
+    fail(path,"must describe real equipment units");
+  let previous=3;
+  for(const grade of grades){
+    if(!isQuality(grade)||rank(grade)>previous)fail(path,"invalid or unsorted quality");
+    previous=rank(grade);
+  }
+}
+function validateGrades(raw:unknown,counts:RecordValue,path:string){
+  if(raw===undefined)return;
+  const grades=object(raw,path,[],Object.keys(GEAR_BY_ITEM));
+  for(const [id,stack] of Object.entries(grades))
+    validateStackGrades(stack,id,Number(counts[id]??0),path+"."+id);
+}
+function checkedEquipment(raw:unknown,path:string){
+  const gear=object(raw,path,["weapon","armor"],["weaponQuality","armorQuality"]);
+  if(!validEquipmentQuality(gear))fail(path,"invalid equipment quality");
+  if(gear.weaponQuality&&!WEAPON_NAMES.some(n=>n===gear.weapon)||
+     gear.armorQuality&&!ARMOR_NAMES.some(n=>n===gear.armor))fail(path,"quality requires matching gear");
+  return gear;
+}
 function validateSpatialDungeonReplay(
   raw: unknown, path: string, heroId: string, day: number,
   campaignSeed: number, expectedFloor=7,
@@ -314,7 +341,7 @@ function validateSpatialDungeonReplay(
   const appearance=object(record.appearance,path+".appearance",["role","equipment"],["traits"]);
   if(appearance.traits!==undefined)validateHeroTraits(appearance.traits,path+".appearance.traits");
   choice(appearance.role,["tank","DPS","healer"],path+".appearance.role");
-  const gear=object(appearance.equipment,path+".appearance.equipment",["weapon","armor"]);
+  const gear=checkedEquipment(appearance.equipment,path+".appearance.equipment");
   if(![null,...WEAPON_NAMES].some(name=>name===gear.weapon))
     fail(path+".appearance.equipment.weapon","is not recognized");
   if(![null,...ARMOR_NAMES].some(name=>name===gear.armor))
@@ -353,13 +380,13 @@ function validateSpatialDungeonReplay(
       if(id!==ids[i])fail(memberPath+".id","must match historical member order");
       unique(id,seen,memberPath+".id");
       choice(member.role,["tank","DPS","healer"],memberPath+".role");
-      const worn=object(member.equipment,memberPath+".equipment",
-        ["weapon","armor"]);
+      const worn=checkedEquipment(member.equipment,memberPath+".equipment");
       choice(worn.weapon,[null,...WEAPON_NAMES],memberPath+".equipment.weapon");
       choice(worn.armor,[null,...ARMOR_NAMES],memberPath+".equipment.armor");
       if(id===heroId&&(
         member.role!==appearance.role||
-        worn.weapon!==gear.weapon||worn.armor!==gear.armor))
+        worn.weapon!==gear.weapon||worn.armor!==gear.armor||
+        worn.weaponQuality!==gear.weaponQuality||worn.armorQuality!==gear.armorQuality))
         fail(memberPath,"must match replay hero's own recorded appearance");
     });
   }
@@ -468,7 +495,7 @@ function validateSpatialDungeonReplay(
       if(actor.equipment!==undefined){
         if(actor.team!=="heroes"||actor.role==="monster")
           fail(a+".equipment","is valid only for real hero combatants");
-        const gear=object(actor.equipment,a+".equipment",["weapon","armor"]);
+        const gear=checkedEquipment(actor.equipment,a+".equipment");
         choice(gear.weapon,[null,...WEAPON_NAMES],a+".equipment.weapon");
         choice(gear.armor,[null,...ARMOR_NAMES],a+".equipment.armor");
       }
@@ -1230,7 +1257,7 @@ function validateState(value: unknown): asserts value is GameState {
   const pendingById=new Map(pending.map(entry=>[String((entry as RecordValue).id),entry as RecordValue]));
   for(const [i,value] of shopRequests.entries()){
     const path="payload.shopRequests["+i+"]";
-    const entry=object(value,path,["heroId","reason","itemId","startedTick","dueTick","eventId"]);
+    const entry=object(value,path,["heroId","reason","itemId","startedTick","dueTick","eventId"],["forgeOrder"]);
     const heroId=text(entry.heroId,path+".heroId");
     unique(heroId,requestHeroes,path+".heroId");
     const hero=(state.adventurers as RecordValue[]).find(h=>h.id===heroId);
@@ -1240,6 +1267,9 @@ function validateState(value: unknown): asserts value is GameState {
       fail(path+".heroId","must be a living active shop visitor");
     choice(entry.reason,["unavailable","cannot-afford"],path+".reason");
     choice(entry.itemId,itemIds,path+".itemId");
+    if("forgeOrder" in entry&&((entry.forgeOrder!=="Common"&&!isQuality(entry.forgeOrder))||entry.reason!=="unavailable"||
+      !isForgeOutput(String(entry.itemId))))
+      fail(path+".forgeOrder","requires an affordable forge request");
     const started=integer(entry.startedTick,path+".startedTick",
       Math.max(0,clockTick-SHOP_REQUEST_TICKS),clockTick);
     const due=integer(entry.dueTick,path+".dueTick",clockTick+1,started+SHOP_REQUEST_TICKS);
@@ -1287,12 +1317,13 @@ function validateState(value: unknown): asserts value is GameState {
     const health = integer(hero.health, `${path}.health`, 0, maxHealth);
     validateHeroTraits(hero.traits,`${path}.traits`);
      integer(hero.gold, `${path}.gold`);
-    const equipment = object(hero.equipment, `${path}.equipment`, ["weapon", "armor"]);
+    const equipment = checkedEquipment(hero.equipment,path+".equipment");
     for (const key of Object.keys(equipment)) {
       if (equipment[key] !== null) text(equipment[key], `${path}.equipment.${key}`);
     }
     const inventory = object(hero.inventory, `${path}.inventory`,
-      ["bread", "healing"],["finds"]);
+      ["bread", "healing"],["finds","grades"]);
+    validateGrades(inventory.grades,(inventory.finds??{}) as RecordValue,path+".inventory.grades");
     for (const key of ["bread","healing"])
       integer(inventory[key], `${path}.inventory.${key}`);
     if(inventory.finds!==undefined){
@@ -1521,7 +1552,7 @@ function validateState(value: unknown): asserts value is GameState {
     createEmptyShelfSlots(shelf.id));
   const economy = object(state.shopEconomy, "payload.shopEconomy", [
     "balance", "bag", "materialStorage", "slots", "dailySales",
-  ]);
+  ],["grades"]);
   const reserve=object(economy.materialStorage,"payload.shopEconomy.materialStorage",
     ["iron-ore","coal","ghoul-leather"]);
   for(const id of ["iron-ore","coal","ghoul-leather"] as const)
@@ -1535,6 +1566,7 @@ function validateState(value: unknown): asserts value is GameState {
     if(reservedBagUnits(state as unknown as GameState,item.id)>(bag[item.id] as number))
       fail("payload.employees","reserved cargo exceeds the canonical bag stock");
   }
+  validateGrades(economy.grades,bag,"payload.shopEconomy.grades");
   if (bagTotal > ECONOMY.bagCapacity) fail("payload.shopEconomy.bag", "exceeds bag capacity");
   if(bag["iron-ore"]!==0||bag.coal!==0||bag["ghoul-leather"]!==0)
     fail("payload.shopEconomy.bag","raw materials belong in materialStorage");
@@ -1544,7 +1576,7 @@ function validateState(value: unknown): asserts value is GameState {
   const slotIds = new Set<string | number>();
   slots.forEach((value, index) => {
     const path = `payload.shopEconomy.slots[${index}]`;
-    const slot = object(value, path, ["id", "shelfId", "index", "itemId", "quantity", "capacity"]);
+    const slot = object(value, path, ["id", "shelfId", "index", "itemId", "quantity", "capacity"],["qualities"]);
     const id = text(slot.id, `${path}.id`);
     unique(id, slotIds, `${path}.id`);
     const definition = slotDefinitions.find((entry) => entry.id === id);
@@ -1554,6 +1586,7 @@ function validateState(value: unknown): asserts value is GameState {
     if (slot.capacity !== ECONOMY.slotCapacity) fail(`${path}.capacity`, "is incompatible");
     const quantity = integer(slot.quantity, `${path}.quantity`, 0, ECONOMY.slotCapacity);
     choice(slot.itemId, [null, ...SHELF_GOODS.map(item=>item.id)], `${path}.itemId`);
+    validateStackGrades(slot.qualities,slot.itemId,quantity,path+".qualities");
     if (quantity > 0 && slot.itemId === null) fail(path, "must have an assigned item when stocked");
   });
   {
@@ -1576,13 +1609,15 @@ function validateState(value: unknown): asserts value is GameState {
         fail(path+".lines","must contain 1 to 10 reserved lines");
       lines.forEach((entry,j)=>{
         const lp=path+".lines["+j+"]";
-        const line=object(entry,lp,["slotId","itemId","quantity","subtotal"]);
+        const line=object(entry,lp,["slotId","itemId","quantity","subtotal"],["quality"]);
         const slotId=text(line.slotId,lp+".slotId");
         unique(slotId,lineSlots,lp+".slotId");
         if(!slotIds.has(slotId))fail(lp+".slotId","must link to an existing slot");
         choice(line.itemId,itemIds,lp+".itemId");
         const quantity=integer(line.quantity,lp+".quantity",1,ECONOMY.slotCapacity);
         const item=ITEMS.find(candidate=>candidate.id===line.itemId)!;
+        if("quality" in line&&(!isGearItemId(item.id)||quantity!==1||!isQuality(line.quality)))
+          fail(lp+".quality","requires one real equipment unit with known quality");
         if(integer(line.subtotal,lp+".subtotal")!==quantity*item.salePrice)
           fail(lp+".subtotal","must agree with item price and quantity");
         if(!["healing","weapon","armor"].includes(item.kind))
@@ -1940,9 +1975,11 @@ function validateState(value: unknown): asserts value is GameState {
   if(shopRequests.length){
     const plans=forecastShoppingIntents(state as unknown as GameState);
     shopRequests.forEach((raw,i)=>{
-      const entry=raw as RecordValue;
-      const plan=plans.get(entry.heroId as string);
-      if(plan?.reason!==entry.reason||plan?.wantedItemId!==entry.itemId)
+      const entry=raw as ShopRequest;
+      const plan=plans.get(entry.heroId);
+      if(entry.forgeOrder&&unclaimedStock(state as unknown as GameState,entry.itemId).missing)
+        fail("payload.shopRequests["+i+"].forgeOrder","requires one real unit per order");
+      if(!matchesShopRequest(entry,plan))
         fail("payload.shopRequests["+i+"].itemId",
           "must match the customer's current physical shopping need");
     });

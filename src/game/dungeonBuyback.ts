@@ -1,3 +1,4 @@
+import {gradedLabel,changeGrades,qualityTag,type Quality} from "./gearQuality.ts";
 import {buybackDock} from "./buybackChestPlacement.ts";
 import {currentShopVisitEvents} from "./npcVisitors.ts";
 import type {GameState,WorldEvent} from "./gameState.ts";
@@ -90,13 +91,13 @@ export function usedGearPrice(id:ItemId):number{
   if(!item||(item.kind!=="weapon"&&item.kind!=="armor"))throw new RangeError("Not equipment.");
   return Math.max(1,Math.floor(item.salePrice/2));
 }
-export interface UsedGearOffer {readonly heroId:string;readonly itemId:ItemId;readonly count:number;readonly price:number}
+export interface UsedGearOffer {readonly heroId:string;readonly itemId:ItemId;readonly quality?:Quality;readonly count:number;readonly price:number}
 export function availableUsedGear(state:GameState,heroId:string):readonly UsedGearOffer[]{
   const hero=state.adventurers.find(h=>h.id===heroId);
   if(!hero||hero.status!=="at-shop"||hero.floor!=="shop"||hero.health<=0)return [];
   return ITEMS.filter(i=>i.kind==="weapon"||i.kind==="armor").flatMap(item=>{
     const count=hero.inventory.finds?.[item.id]??0;
-    return count>0?[{heroId,itemId:item.id,count,price:usedGearPrice(item.id)}]:[];
+    return count>0?[{heroId,itemId:item.id,count,price:usedGearPrice(item.id),...qualityTag(hero.inventory.grades?.[item.id]?.[0])}]:[];
   });
 }
 /** A separate intent: material receipts must not prevent a manual gear offer. */
@@ -118,14 +119,17 @@ export function acceptUsedGearAtChest(state:GameState,heroId:string,itemId:ItemI
     Object.values(state.shopEconomy.bag).reduce((a,b)=>a+b,0)>=ECONOMY.bagCapacity)return state;
   const finds={...hero.inventory.finds};
   if(offer.count===1)delete finds[itemId];else finds[itemId]=offer.count-1;
+  const stock=offer.quality?changeGrades(state.shopEconomy,itemId,
+    [...(state.shopEconomy.grades?.[itemId]??[]),offer.quality]):state.shopEconomy;
+  const inventory=changeGrades(hero.inventory,itemId,hero.inventory.grades?.[itemId]?.slice(1)??[]);
   const prefix="day-"+state.day+":"+heroId+":hero-buyback:"+itemId+":";
   const serial=state.events.filter(e=>e.id.startsWith(prefix)).length+1;
   const receipt:WorldEvent={id:prefix+serial,type:"hero-buyback",day:state.day,
     adventurerId:heroId,itemId,quantity:1,cost:offer.price,
-    message:hero.name+" sold used "+ITEMS.find(i=>i.id===itemId)!.name+" for "+offer.price+" gold."};
+    message:hero.name+" sold used "+gradedLabel(ITEMS.find(i=>i.id===itemId)!.name,offer.quality)+" for "+offer.price+" gold."};
   return {...state,adventurers:state.adventurers.map(h=>h.id===heroId?
-    {...h,gold:h.gold+offer.price,inventory:{...h.inventory,finds}}:h),
-    shopEconomy:{...state.shopEconomy,balance:state.shopEconomy.balance-offer.price,
+    {...h,gold:h.gold+offer.price,inventory:{...inventory,finds}}:h),
+    shopEconomy:{...stock,balance:state.shopEconomy.balance-offer.price,
       bag:{...state.shopEconomy.bag,[itemId]:state.shopEconomy.bag[itemId]+1}},
     events:[...state.events,receipt]};
 }

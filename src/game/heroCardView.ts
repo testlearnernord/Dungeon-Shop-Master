@@ -1,3 +1,4 @@
+import type {EquipmentQuality} from "./gearQuality.ts";
 import type {AdventurerState,AdventurerRole} from "./adventurers.ts";
 import {heroProgression} from "./heroProgression.ts";
 import {AUTONOMOUS_HERO_REMAINS_RECOVERY} from "./fallenHeroes.ts";
@@ -25,7 +26,7 @@ export interface HeroCardView {
   readonly party:readonly string[];
   readonly stats:Readonly<{strength:number;agility:number;intellect:number;maxHealth:number}>|null;
   readonly traits:AdventurerState["traits"]|null;
-  readonly equipment:Readonly<{weapon:string|null;armor:string|null}>;
+  readonly equipment:EquipmentQuality & Readonly<{weapon:string|null;armor:string|null}>;
   readonly inventory:Readonly<{bread:number;healing:number;
     finds?:Partial<Record<ItemId,number>>}>|null;
   readonly recent:readonly string[];

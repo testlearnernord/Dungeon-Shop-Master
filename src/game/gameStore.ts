@@ -1,3 +1,4 @@
+import {finishWork,type SmithInput} from "./smithing.ts";
 import {relicExpansionTier} from "./uniqueRelics.ts";
 import { excavateShopRoomCell, isValidShopRoomGeometry, type RoomCell } from "./shopRoomGeometry.ts";
 import {openPilotWall} from "./pilotIntervention.ts";
@@ -6,6 +7,7 @@ import type {PilotWallId} from "./dungeonLayout.ts";
 import { advanceDay, createGameState, type GameState } from "./gameState.ts";
 import { buyWholesale, discardBag, transferShelf, assignShelfItem, type ItemId } from "./economy.ts";
 import {buybackAtChest,acceptUsedGearAtChest} from "./dungeonBuyback.ts";
+import {serveForgeOrder,type ForgeOrderAction} from "./forgeOrders.ts";
 import {craftAtCellarForge,type ForgeOutput} from "./cellarForge.ts";
 import type {FurnitureDraft} from "./furnitureBlueprint.ts";
 import {resolveFurniturePlacement} from "./furniturePlacement.ts";
@@ -103,7 +105,8 @@ export class GameStore {
     const before=this.current;
     // Pure shop request reconciliation after meaningful state changes only.
     // One clock tick must not re-run all shopping forecasts.
-    const needsRefresh=state.adventurers!==this.current.adventurers||
+    const needsRefresh=state.shopRequests!==this.current.shopRequests||
+      state.adventurers!==this.current.adventurers||
       state.shopEconomy!==this.current.shopEconomy||
       state.shopCarts!==this.current.shopCarts||
       state.events!==this.current.events||state.shopDebts!==this.current.shopDebts;
@@ -183,6 +186,23 @@ export class GameStore {
   }
 
   /** Real cellar UI calls this once per deliberate recipe selection. */
+  finishSmithing(output:ForgeOutput,events:readonly SmithInput[],orderId?:string){
+    const grade=finishWork(output,events);
+    if(!grade)return {grade:null,message:"Finish both sides first."};
+    const quality=grade==="Common"?undefined:grade;
+    const result=orderId?serveForgeOrder(this.current,orderId,output,"craft",quality):
+      craftAtCellarForge(this.current,output,quality);
+    if(result.state===this.current)return {grade:null,message:result.message};
+    this.replace(result.state,"forge");
+    return {grade,message:result.message};
+  }
+
+  fulfilForgeOrder(eventId:string,output:ForgeOutput,action:ForgeOrderAction):string{
+    const result=serveForgeOrder(this.current,eventId,output,action);
+    if(result.state!==this.current)this.replace(result.state,"forge");
+    return result.message;
+  }
+
   craftAtForge(output:ForgeOutput):string {
     const result=craftAtCellarForge(this.current,output);
     if(result.state!==this.current)this.replace(result.state,"forge");

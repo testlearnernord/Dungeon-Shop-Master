@@ -1,3 +1,4 @@
+import {gradedLabel} from "./game/gearQuality.ts";
 import {ECONOMY,SHELF_GOODS,WHOLESALE_GOODS,MATERIAL_ITEMS,isShelfGood,availableBagUnits,reservedBagUnits,type ItemId} from "./game/economy.ts";
 import {Quickbar,QUICKBAR_SIZE,QUICKBAR_STORAGE_KEY} from "./game/quickbar.ts";
 import type {GameStore} from "./game/gameStore.ts";
@@ -134,9 +135,12 @@ export function setupInventoryHud(dock:HTMLElement,
     for(const item of SHELF_GOODS){
       const card=element("article","bag-item");card.dataset.bagItem=item.id;card.dataset.empty=String(economy.bag[item.id]===0);
       const choose=button("bag-item-pick","");choose.draggable=true;
-      choose.title=item.name;
+      const grades=economy.grades?.[item.id]??[];
+      const label=gradedLabel(item.name,grades[0]);
+      choose.title=grades.length?item.name+" · "+grades.join(", ")+
+        (grades.length<economy.bag[item.id]?" · "+(economy.bag[item.id]-grades.length)+" Common":""):item.name;
       choose.setAttribute("aria-pressed",String(current===item.id));
-      choose.append(art(item.id),element("span","",item.name),element("strong","",String(economy.bag[item.id])));
+      choose.append(art(item.id),element("span","",label),element("strong","",String(economy.bag[item.id])));
       choose.addEventListener("dragstart",event=>dragStart(event,{kind:"bag",item:item.id}));
       choose.addEventListener("dragend",()=>{drag=null;});
       choose.addEventListener("click",()=>{

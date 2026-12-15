@@ -1,3 +1,4 @@
+import {isForgeOutput} from "./cellarForge.ts";
 import { ITEMS, type ItemId } from "./economy.ts";
 import {isAtCounterStaffDock} from "./shopLayout.ts";
 import type {GameState} from "./gameState.ts";
@@ -6,7 +7,7 @@ import type { TraitId } from "./traitCatalog.ts";
 import {phrasing} from "./heroVoice.ts";
 
 export type CustomerBarkKind =
-  "restock" | "credit-request" | "pickup" | "paid" |
+  "restock" | "credit-request" | "pickup" | "order-pickup" | "paid" |
   "credit-granted" | "unserved" | "refused" | "no-need" |
   "used-gear" | "buyback" | "partial-sale" | "repayment" | "settled" | "checkout-wait" |
   "queue-question" | "queue-answer" | "queue-moved" | "just-enough" | "spent-all";
@@ -47,7 +48,10 @@ export function customerBark(context:CustomerBarkContext):string {
   const choose=(...choices:string[])=>phrasing({id:context.heroId,traits},kind,context.visit??0,choices);
   const quiet=traits.includes("quiet");
   switch(kind){
-    case "restock":return choose("Any "+item+" left back there?","I can pay. Just need "+item+".");
+    case "order-pickup":return quiet?"My order. Thanks.":choose(
+      "There’s my "+item+". Now to pay.","You set this aside for me? Thanks, Galvik.");
+    case "restock":return itemId&&isForgeOutput(itemId)?choose(
+      "Could you make me a "+item+"?","Galvik, can you put a "+item+" aside for me?"):choose("Any "+item+" left back there?","I can pay. Just need "+item+".");
     case "credit-request":return itemId==="bread"?choose("Could you put a loaf on my tab?","I’m short. Just the bread?"):
       choose("Could you put "+item+" on my tab?","I’m a little short. Any chance of credit?");
     case "pickup":return quiet?item+". Good.":choose(
@@ -81,6 +85,6 @@ export function customerBarkPriority(kind:CustomerBarkKind):number {
   if(kind==="settled"||kind==="repayment"||kind==="queue-answer")return 5;
   if(["paid","spent-all","credit-granted","checkout-wait","queue-question","buyback"].includes(kind))return 4;
   if(["partial-sale","just-enough","unserved","refused"].includes(kind))return 3;
-  if(kind==="credit-request"||kind==="restock"||kind==="used-gear")return 3;
+  if(kind==="order-pickup"||kind==="credit-request"||kind==="restock"||kind==="used-gear")return 3;
   return kind==="pickup"?2:1;
 }

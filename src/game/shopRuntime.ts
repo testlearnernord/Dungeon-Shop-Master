@@ -1,6 +1,7 @@
+import type {Grade} from "./gearQuality.ts";
 import type {GameState} from "./gameState.ts";
 import {walkOutWithoutPurchase} from "./shopWalkout.ts";
-import {forecastShoppingIntents,RESTOCK_WAIT_SECONDS,type ShoppingReason} from "./shopperIntents.ts";
+import {forecastShoppingIntents,RESTOCK_WAIT_SECONDS,type ShoppingIntent,type ShoppingReason} from "./shopperIntents.ts";
 import {scheduleWorldEvent,WORLD_TICKS_PER_GAME_MINUTE,type ScheduledWorldEvent} from "./worldClock.ts";
 import type {ItemId} from "./economy.ts";
 
@@ -15,6 +16,8 @@ export interface ShopRequest {
   readonly startedTick:number;
   readonly dueTick:number;
   readonly eventId:string;
+  /** A real unit in bag or shelf, held until pickup or the original deadline. */
+  readonly forgeOrder?:Grade;
 }
 export const SHOP_REQUEST_TICKS=RESTOCK_WAIT_SECONDS*WORLD_TICKS_PER_GAME_MINUTE;
 
@@ -70,6 +73,12 @@ export function shortenShopRequestForTest(state:GameState,heroId:string,remainin
   return startShopRequest(base,heroId,previous.itemId,previous.reason,remainingTicks);
 }
 
+export function matchesShopRequest(entry:ShopRequest,plan:ShoppingIntent|undefined):boolean{
+  if(!plan||!!entry.forgeOrder!==!!plan.forgeOrder)return false;
+  if(entry.forgeOrder&&plan.items.some(i=>i.itemId===entry.itemId))return true;
+  return plan.reason===entry.reason&&plan.wantedItemId===entry.itemId;
+}
+
 /** Inventory, credit, payment or departure can invalidate a petition.
  * A later stock refill is not a reason to silently renew its old deadline.
  */
@@ -81,7 +90,7 @@ export function clearResolvedShopRequests(state:GameState):GameState {
     const hero=state.adventurers.find(h=>h.id===entry.heroId);
     const plan=plans.get(entry.heroId);
     if(!hero||hero.status!=="at-shop"||hero.health<=0||
-       plan?.reason!==entry.reason||plan.wantedItemId!==entry.itemId)
+       !matchesShopRequest(entry,plan))
       next=withoutRequest(next,entry.heroId);
   }
   return next;

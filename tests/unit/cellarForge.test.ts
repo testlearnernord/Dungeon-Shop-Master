@@ -442,7 +442,7 @@ test("real Level-10 T2 party survives active and archived save validation",()=>{
       floor:9,status:"exploring",equipment:{
         weapon:role==="tank"?"Forged Sword & Shield":
           role==="DPS"?"Forged Spear":"Forged Staff",
-        armor:"Ghoul Leather Vest",
+        weaponQuality:"Superior",armorQuality:"Fine",armor:"Ghoul Leather Vest",
       },inventory:{...hero.inventory,healing:3,bread:2}};
     return {...veteran,health:heroProgression(veteran).maxHealth};
   });

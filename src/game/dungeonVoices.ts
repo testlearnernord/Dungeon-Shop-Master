@@ -52,7 +52,8 @@ function moment(hero:Hero,peer:Hero|undefined,selected:boolean):Utterance|null{
       return say("join",variation("join","Just the two of us, then.","Good. An extra pair of eyes."),2,peer);
   }
   switch(f.loot){
-    case "staff":return think("staff","Oh, that fits my hand nicely.","Now that’s a fine staff.");
+    case "masterwork":return think("masterwork","A masterwork. Who left this in a chest?","A masterwork. I’m keeping this one.");
+    case "staff":return think("staff","Oh, that fits my hand nicely.","Now that’s a staff.");
     case "spare-staff":return think("spare","Two staves. I could take up drumming.","A spare. For the shop, perhaps.");
     case "wrong-staff":return think("wrong","A staff. I’m sure someone can use it.");
     case "wrong-spear":return think("wrong","Which end do I heal people with?");

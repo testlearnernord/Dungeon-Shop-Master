@@ -366,11 +366,12 @@ let lastShoppingState:typeof store.state|null=null;
 const refreshShoppingIntents = () => {
   const state=store.state;
   // World time changes every second. Replan physical routes ONLY if the
-  // buyer, money, stock, carts, events, layout or room actually changed.
+  // buyer, money, stock, requests, carts, events, layout or room actually changed.
   // Saved petition countdowns are read directly through their clock accessor.
   if(lastShoppingState&&lastShoppingState.adventurers===state.adventurers&&
     lastShoppingState.buybackChestOpen===state.buybackChestOpen&&
     lastShoppingState.shopEconomy===state.shopEconomy&&
+    lastShoppingState.shopRequests===state.shopRequests&&
     lastShoppingState.shopCarts===state.shopCarts&&
     lastShoppingState.shopLayout===state.shopLayout&&
     lastShoppingState.shopRoom===state.shopRoom&&

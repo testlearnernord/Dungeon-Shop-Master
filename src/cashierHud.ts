@@ -1,3 +1,4 @@
+import {gradedLabel} from "./game/gearQuality.ts";
 import type { CashierCue } from "./cashierSfx.ts";
 import type { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import { cartTotal } from "./game/shopCarts.ts";
@@ -167,7 +168,7 @@ export function setupCashierHud(
       const name=document.createElement("span");
       name.className="cashier-item-name";
       const label=document.createElement("span");label.className="sr-only";
-      label.textContent=item?.name??line.itemId;
+      label.textContent=gradedLabel(item?.name??line.itemId,line.quality);
       p.title=label.textContent+" · "+line.subtotal+"g";
       name.append(itemIcon(line.itemId,"cashier-item-icon"),"×"+line.quantity,label);
       p.append(name);
