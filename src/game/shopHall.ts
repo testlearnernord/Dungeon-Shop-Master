@@ -1,6 +1,4 @@
 import type {Scene} from "@babylonjs/core/scene";
-import {PointLight} from "@babylonjs/core/Lights/pointLight";
-import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Stonework,aura,metal} from "./arenaDressing.ts";
 import {shopFinish} from "./shopJoinery.ts";
@@ -8,7 +6,7 @@ import {shopFinish} from "./shopJoinery.ts";
 /** All fixed work is overhead or on permanent rear masonry. Neither of the
  * excavatable side walls owns a fake post, fixture or collision surface. */
 export function dressShopHall(scene:Scene){
-  const {wood,woodEdge,bronze,iron,stone,floor}=shopFinish(scene);
+  const {wood,woodEdge,bronze,iron}=shopFinish(scene);
   const beams=new Stonework(scene,"merchant-hall");
   const lantern=metal(scene,"shop-honey-glass","#ffb65e",0);
   lantern.disableLighting=true;
@@ -51,15 +49,15 @@ export function dressShopHall(scene:Scene){
     aura(scene,x,3.086,z,"#ff8420",2.18,.79);
   }
   beams.finish();
-  // Local receivers keep these lamps out of the NPC, stock and cellar shaders.
-  const receivers=scene.meshes.filter(m=>m.name.startsWith("merchant-hall-")||
-    ["stone-floor","stone-ceiling","back-left-wall","back-middle-wall","left-wall","right-wall"].includes(m.name));
-  for(const mat of [stone,floor,wood,woodEdge,bronze,iron])mat.maxSimultaneousLights=6;
+  // Keep the shared masonry and joinery on the same light budget as the
+  // rest of the room. Paint the two fixed pools on the permanent rear
+  // wall, clear of the doorway, without generating six-light variants.
   for(const x of [-6,6]){
-    const lamp=new PointLight("shop-hanging-lamp-"+x,new Vector3(x,3.084,5.77),scene);
-    lamp.diffuse=new Color3(1,.418,.14);lamp.specular=new Color3(1,.45,.17);
-    lamp.range=6.7;lamp.intensity=1.87;
-    lamp.includedOnlyMeshes=receivers.slice();
-    lamp.renderPriority=1;
+    const spill=aura(scene,x,2.77,6.785,"#ff9b43",2.32,.23);
+    spill.billboardMode=0;
+    spill.scaling.y=.96;
+    const pool=aura(scene,x,.009,5.61,"#ff9742",2.92,.17);
+    pool.billboardMode=0;
+    pool.rotation.x=Math.PI/2;
   }
 }

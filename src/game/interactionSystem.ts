@@ -78,6 +78,10 @@ export class InteractionSystem {
     this.publish();
   }
 
+  private inCellar():boolean{
+    return this.camera.position.z< -19.3&&this.camera.position.y< -1.5;
+  }
+
   private setMiningMode(active:boolean):void {
     this.miningMode=active;
     this.heldButton=null;
@@ -157,23 +161,21 @@ export class InteractionSystem {
         !document.querySelector("dialog[open]")&&!event.altKey&&!event.ctrlKey&&
         !event.metaKey&&!(event.target instanceof HTMLElement&&
           (event.target.isContentEditable||["INPUT","TEXTAREA","SELECT"].includes(event.target.tagName)))){
-        const cellar=this.camera.position.z<-19.3&&this.camera.position.y< -1.5;
+        if(this.inCellar()){
+          this.setMiningMode(false);
+          this.message="The cellar is open. Mining is available in the shop.";
+          this.publish();event.preventDefault();return;
+        }
         if(event.shiftKey){
-          const tier=cellar?this.store.state.cellarRoom.expansionTier:
-            this.store.state.shopRoom.expansionTier;
-          this.message=cellar?this.store.unlockCellarExpansion(tier+1):
-            this.store.unlockShopExpansion(tier+1);
+          this.message=this.store.unlockShopExpansion(this.store.state.shopRoom.expansionTier+1);
           this.publish();event.preventDefault();return;
         }
         if(this.miningMode){
           this.setMiningMode(false);
           this.message="Mining mode off.";
         }else{
-          const tier=cellar?this.store.state.cellarRoom.expansionTier:
-            this.store.state.shopRoom.expansionTier;
-          if(tier===0)this.message=this.store.unlockShopExpansion(1);
-          const unlocked=(cellar?this.store.state.cellarRoom.expansionTier:
-            this.store.state.shopRoom.expansionTier)>0;
+          if(this.store.state.shopRoom.expansionTier===0)this.message=this.store.unlockShopExpansion(1);
+          const unlocked=this.store.state.shopRoom.expansionTier>0;
           this.setMiningMode(unlocked);
           this.message=unlocked
             ?"Mining mode ON · Left-click exposed rock · U / Esc / right-click to cancel."
@@ -191,6 +193,11 @@ export class InteractionSystem {
       this.interact();
     });
     this.scene.onBeforeRenderObservable.add(() => {
+      if(this.miningMode&&this.inCellar()){
+        this.setMiningMode(false);
+        this.message="Mining mode off.";
+        this.publish();
+      }
       if(performance.now()>=this.nextFocusAt){
         this.nextFocusAt=performance.now()+140;
         this.updateShelfFocus();
@@ -271,16 +278,15 @@ export class InteractionSystem {
     if (!hit?.hit || !hit.pickedMesh) return;
 
     const metadata=hit.pickedMesh.metadata as {
-      level5MineCell?:{x:number;z:number};cellarMineCell?:{x:number;z:number}
+      level5MineCell?:{x:number;z:number}
     }|null;
-    const mineCell=metadata?.level5MineCell??metadata?.cellarMineCell;
+    const mineCell=metadata?.level5MineCell;
     if(mineCell){
       if(!this.miningMode||button!==0||!this.store)return;
       if(hit.distance>this.maxInteractionDistance)this.message="Move closer to the rock.";
       else{
         const before=this.store.state;
-        this.message=metadata?.cellarMineCell
-          ?this.store.excavateCellarCell(mineCell):this.store.excavateShopCell(mineCell);
+        this.message=this.store.excavateShopCell(mineCell);
         if(this.store.state!==before)this.onMerchantAction("mine");
       }
       this.publish();return;

@@ -1,17 +1,11 @@
-import {excavatePond} from "./excavatePond";
 import {test,expect} from "@playwright/test";
 
-/** The persistent pond uses real excavated tiles. The FPS interaction
- * opens a transient fishing overlay rather than a second simulation scene. */
-test("mined pond reveals water and opens fishing by E @ci-smoke",async({page})=>{
+test("the pond is visible on first entry and opens fishing by E @ci-smoke",async({page})=>{
   test.setTimeout(90000);
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
   await page.goto("./");
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
-  await excavatePond(page);
-  await page.reload();
-  await expect(page.locator("#day")).toHaveText("Day 1");
   const water=await page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectFishingPond());
   expect(water).toEqual({exists:true,visible:true,pickable:true});

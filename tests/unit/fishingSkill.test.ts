@@ -3,26 +3,9 @@ import test from "node:test";
 import {FISHING_FLICKS,scoreFishingFlick,REQUIRED_FLICKS,
   FLICK_DISTANCE_BY_COUNTER,FLICK_SAMPLE_MS,fishingFlickDistanceFor,
   fishingFlickProgress,fishingDirectionFor} from "../../src/game/fishingSkill.ts";
-import {createCellarRoom} from "../../src/game/cellarRoom.ts";
-import {POND_CELLS,isCellarPondUncovered,pondExcavationRemaining} from
-  "../../src/game/cellarPond.ts";
-import {excavateShopRoomCell} from "../../src/game/shopRoomGeometry.ts";
 import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
-
-test("the basin is revealed by the EXISTING connected six-cell excavation",()=>{
-  let room=createCellarRoom();
-  assert.equal(pondExcavationRemaining(room),6);
-  assert.equal(isCellarPondUncovered(room),false);
-  for(const cell of POND_CELLS){
-    const cut=excavateShopRoomCell(room,cell);
-    assert.equal(cut.ok,true,JSON.stringify(cell));
-    if(cut.ok)room=cut.room;
-  }
-  assert.equal(pondExcavationRemaining(room),0);
-  assert.equal(isCellarPondUncovered(room),true);
-});
 
 test("three counters require increasing quick mouse sweeps, not tiny nudges",()=>{
   assert.deepEqual(FLICK_DISTANCE_BY_COUNTER,[540,743,945]);
@@ -68,15 +51,9 @@ test("visible pull progress measures forward movement, not side-to-side travel",
     {projected:0,ratio:0});
 });
 
-test("only a fully excavated pool can award durable catch records",()=>{
-  const {state:initial,store}=(()=>{const state=createGameState();
-    return {state,store:new GameStore(state)};})();
-  assert.equal(store.recordCellarCatch(),"Excavate the pond first.");
-  assert.strictEqual(store.state,initial);
-  for(const cell of POND_CELLS){
-    const msg=store.excavateCellarCell(cell);
-    assert.match(msg,/Cellar rock excavated|underground pond|Damp rock/);
-  }
+test("the open pool records real catches with no excavation or time change",()=>{
+  const initial=createGameState(),store=new GameStore(initial);
+  assert.deepEqual(initial.cellarRoom.excavatedCells,[]);
   assert.equal(store.recordCellarCatch(),"Cave fish caught! Total: 1.");
   assert.equal(store.state.cellarFishCaught,1);
   assert.equal(store.state.worldClock.tick,initial.worldClock.tick);

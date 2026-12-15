@@ -1,8 +1,6 @@
 import {Color3} from "@babylonjs/core/Maths/math.color";
-import {Matrix,Vector3} from "@babylonjs/core/Maths/math.vector";
+import {Matrix,Vector3,Vector4} from "@babylonjs/core/Maths/math.vector";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
-import {PBRMaterial} from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import {HemisphericLight} from "@babylonjs/core/Lights/hemisphericLight";
 import type {Material} from "@babylonjs/core/Materials/material";
 import {ShaderMaterial} from "@babylonjs/core/Materials/shaderMaterial";
 import {DynamicTexture} from "@babylonjs/core/Materials/Textures/dynamicTexture";
@@ -67,14 +65,13 @@ export class GalviksTableDiorama{
   readonly root:TransformNode;
   private readonly floorText:DynamicTexture;
   private readonly floorPlaque:Mesh;
-  private readonly tabletopLight:HemisphericLight;
   private readonly floorMat:ShaderMaterial;
   private readonly palette:{
-    stoneA:PBRMaterial;stoneB:PBRMaterial;
-    corridor:PBRMaterial;
+    stoneA:StandardMaterial;stoneB:StandardMaterial;
+    corridor:StandardMaterial;
     platform:StandardMaterial;entrance:StandardMaterial;
   };
-  private readonly roomPalette:ReadonlyMap<DungeonRoomTheme,PBRMaterial>;
+  private readonly roomPalette:ReadonlyMap<DungeonRoomTheme,StandardMaterial>;
   private floorRoot:TransformNode|null=null;
   private miniatureWorldRoot:TransformNode|null=null;
   private readonly featurePaint:ReturnType<typeof createDungeonFeaturePalette>;
@@ -117,40 +114,32 @@ export class GalviksTableDiorama{
     this.root.position.z=TABLE_DIORAMA_WELL.centerZ;
     this.root.setEnabled(false); // GLB must be loaded before placing geometry
     this.root.onDisposeObservable.addOnce(()=>this.miniatures.clear());
-    // Scoped light affects ONLY the miniaturized floor and wall meshes,
-    // never the shopkeeper, customers, furniture or camera.
-    this.tabletopLight=new HemisphericLight(
-      "cellar-table-diorama-stone-light",new Vector3(.45,.86,-.35),scene);
-    this.tabletopLight.intensity=.95;
-    this.tabletopLight.setEnabled(false); // never illuminate the whole shop
-
-    // Exactly the SAME authored procedural stone and flagstone textures
-    // as the full LIVE Dungeon viewer. The shop scene already caches them.
-    // A scoped angled light preserves their detail and miniature wall relief.
+    // Use the viewer's colour AND relief maps on the actual 3D tiles.
+    // The shop's first light is the fixed cavern hemisphere. Keep the
+    // miniature independent of competing local lamps and moving sconces.
     const live=getDungeonSurfaces(scene);
     const scaledSurface=(name:string,source:StandardMaterial,tint:number)=>{
-      // Babylon's PBR albedo path samples the same procedural stone image
-      // used in the LIVE viewer. The table-only light reveals face relief
-      // without a second authored art pipeline or illuminating the shop.
-      const mat=new PBRMaterial("table-diorama-live-"+name,scene);
-      mat.albedoTexture=source.diffuseTexture;
-      mat.albedoColor=new Color3(tint,tint,tint);
-      mat.metallic=0;
-      mat.roughness=1;
-      mat.unlit=false;
-      mat.backFaceCulling=false;
+      const mat=new StandardMaterial("table-diorama-live-"+name,scene);
+      mat.diffuseTexture=source.diffuseTexture;
+      mat.bumpTexture=source.bumpTexture;
+      mat.diffuseColor=source.diffuseColor.scale(tint);
+      mat.specularColor=source.specularColor.scale(.5);
+      mat.specularPower=source.specularPower;
+      mat.emissiveColor=source===live.floor
+        ?new Color3(.34,.32,.28):new Color3(.17,.17,.19);
+      mat.maxSimultaneousLights=1;
       return mat;
     };
     this.palette={
-      stoneA:scaledSurface("stone",live.stone,1.22),
-      stoneB:scaledSurface("stone-accent",live.stoneAccent,1.15),
-      corridor:scaledSurface("flagstones",live.floor,.49),
+      stoneA:scaledSurface("stone",live.stone,1.18),
+      stoneB:scaledSurface("stone-accent",live.stoneAccent,.66),
+      corridor:scaledSurface("flagstones",live.floor,1.08),
       platform:material(scene,"platform",new Color3(.11,.14,.15)),
       entrance:material(scene,"entrance",new Color3(.24,.96,.74)),
     };
     this.roomPalette=new Map(ROOM_THEMES.map(theme=>{
-      const mat=scaledSurface("room-flagstones-"+theme,live.floor,.63);
-      mat.albedoColor=new Color3(...ROOM_SURFACE_TINTS[theme]).scale(.63);
+      const mat=scaledSurface("room-flagstones-"+theme,live.floor,1);
+      mat.diffuseColor=new Color3(...ROOM_SURFACE_TINTS[theme]);
       return [theme,mat] as const;
     }));
     this.featurePaint=createDungeonFeaturePalette(scene);
@@ -272,14 +261,19 @@ void main(void){
       }
     }
     if(!transforms.length)return;
+    // One whole ashlar map per tiny cube repeated 32 bricks on every
+    // wall cap. Sample a single course on top and two down the sides.
+    // These are mesh UVs, so the shared shop textures stay unchanged.
+    const wall=mat===this.palette.stoneA||mat===this.palette.stoneB;
+    const faceUV=Array.from({length:6},(_,face)=>
+      new Vector4(0,0,.25,wall&&face>=4 ? .125 : .25));
     const mesh=MeshBuilder.CreateBox(name,{
-      width:size.width,height:size.height,depth:size.depth,
+      width:size.width,height:size.height,depth:size.depth,faceUV,
     },this.scene);
     mesh.parent=this.floorRoot;
     mesh.material=mat;
     mesh.isPickable=false;mesh.checkCollisions=false;
     mesh.thinInstanceSetBuffer("matrix",new Float32Array(transforms),16,true);
-    this.tabletopLight.includedOnlyMeshes.push(mesh);
   }
 
   /** The LIVE map itself keeps near-square tiles. The extra width of the
@@ -319,7 +313,6 @@ void main(void){
       mesh.position.set(plate.x,(bankTop+bankBottom)/2,plate.z);
       mesh.material=this.palette.stoneB;
       mesh.isPickable=false;mesh.checkCollisions=false;
-      this.tabletopLight.includedOnlyMeshes.push(mesh);
     }
 
     // Art-directed terraces along the cutaway: two staggered stone courses
@@ -372,7 +365,6 @@ void main(void){
       mesh.isPickable=false;mesh.checkCollisions=false;
       mesh.thinInstanceSetBuffer("matrix",
         new Float32Array(facets[shade]),16,true);
-      this.tabletopLight.includedOnlyMeshes.push(mesh);
     }
     return plates.length;
   }
@@ -396,7 +388,6 @@ void main(void){
   private buildFloor(layout:DungeonLayout,floor:SpatialDungeonFloor):void{
     this.miniatures.clear();
     for(const figure of this.heroes.values())this.disposeFigure(figure);
-    this.tabletopLight.includedOnlyMeshes.length=0;
     this.floorRoot?.dispose();
     this.miniatureWorldRoot?.dispose();
     for(const mat of this.floorArtMaterials)mat.dispose();
@@ -471,25 +462,29 @@ void main(void){
     thin("cellar-table-diorama-front-cutaway",(_,z,tile)=>
       tile==="wall"&&z<=1,
       TABLE_DIORAMA_WELL.floorY+.015,.028,this.palette.stoneB);
+    // Frame the actual passages in lighter stone. A checkerboard of
+    // alternating finishes obscures the tiny routes at standing distance.
+    const exposed=(x:number,z:number)=>{
+      const open=(x:number,z:number)=>x>=0&&x<layout.width&&z>=0&&z<layout.height&&
+        layout.tiles[z*layout.width+x]!=="wall";
+      return open(x-1,z)||open(x+1,z)||open(x,z-1)||open(x,z+1);
+    };
     thin("cellar-table-diorama-walls-a",(x,z,tile)=>
-      tile==="wall"&&z>1&&(x+z)%2===0,
+      tile==="wall"&&z>1&&exposed(x,z),
       TABLE_DIORAMA_WELL.wallY,TABLE_DIORAMA_WELL.wallHeight,
       this.palette.stoneA);
     thin("cellar-table-diorama-walls-b",(x,z,tile)=>
-      tile==="wall"&&z>1&&(x+z)%2!==0,
+      tile==="wall"&&z>1&&!exposed(x,z),
       TABLE_DIORAMA_WELL.wallY,TABLE_DIORAMA_WELL.wallHeight,
       this.palette.stoneB);
-    // Only now is the include-list populated: enable the scoped light.
-    this.tabletopLight.setEnabled(true);
 
-    // Seat inlays on the actual miniature floor, with only the scoped table light.
+    // Seat inlays on the actual miniature floor.
     for(const plan of roomArt){
       const materialStart=this.scene.materials.length;
       const art=createDungeonRoomArt(this.scene,plan,this.worldPoint(plan.room),
         roomThickness/(2*artScaleY),true);
       art.mesh.parent=this.miniatureWorldRoot;
       art.mesh.name="cellar-table-diorama-room-art-"+plan.room.id;
-      this.tabletopLight.includedOnlyMeshes.push(...art.mesh.getChildMeshes());
       this.floorArtMaterials.push(...this.scene.materials.slice(materialStart)
         .filter((mat):mat is StandardMaterial=>mat instanceof StandardMaterial));
       // Small ambient support for the same materials in the dark cellar.
@@ -502,7 +497,6 @@ void main(void){
       const materialStart=this.scene.materials.length;
       const art=createDungeonPassageArt(this.scene,plan,this.worldPoint(plan.cell));
       art.mesh.parent=this.miniatureWorldRoot;
-      this.tabletopLight.includedOnlyMeshes.push(...art.mesh.getChildMeshes());
       for(const mat of this.scene.materials.slice(materialStart))
         if(mat instanceof StandardMaterial){
           this.floorArtMaterials.push(mat);
@@ -765,7 +759,6 @@ void main(void){
     this.heroes.clear();
     this.root.dispose();
     this.floorPlaque.dispose();
-    this.tabletopLight.dispose();
     this.ghoulMap?.dispose();
     for(const mat of this.floorArtMaterials)mat.dispose();
     this.floorText.dispose();

@@ -1,6 +1,5 @@
 import type {GameState} from "./gameState.ts";
 import {CELLAR_ENTRY_X,CELLAR_FLOOR_Y,cellarForgeClearance,cellarPondBounds,isCellarFloor,graveyardBodyBounds} from "./cellarRoom.ts";
-import {isCellarPondUncovered} from "./cellarPond.ts";
 import {furnitureTouchesActor,pointTouchesShopBounds,turnShopOffset} from "./furnitureRegistry.ts";
 import {counterDockPoint} from "./shopLayout.ts";
 import {shopFloorWalkable} from "./shopWalkability.ts";
@@ -30,8 +29,7 @@ export function employeeWalkable(state:GameState,p:ShopPoint):boolean{
   if(pointTouchesShopBounds(graveyardBodyBounds(state.cellarGraveyard),p,r)||pointTouchesShopBounds(cellarForgeClearance(state.cellarForge),p,r)||
      furnitureTouchesActor(state.cellarChest,{...p,radius:r})||
      furnitureTouchesActor(state.cellarTable,{...p,radius:r}))return false;
-  if(isCellarPondUncovered(state.cellarRoom)&&
-    pointTouchesShopBounds(cellarPondBounds(state.cellarPond),p,r))return false;
+  if(pointTouchesShopBounds(cellarPondBounds(state.cellarPond),p,r))return false;
   // The front masonry only admits the stair mouth.
   if(z>-20.45&&Math.abs(x-CELLAR_ENTRY_X)>.60)return false;
   return true;

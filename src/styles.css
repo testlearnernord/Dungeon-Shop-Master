@@ -134,50 +134,49 @@ body.arena-active #hud { display: none; }
 .arena-model-panel p{margin:0;color:#c6e0d1;overflow-wrap:anywhere}
 
 
-/* Persistent soundtrack control visible in both shop and spectator scenes. */
+/* The same mixer serves every scene. Keep the four rows stacked even
+ * with long track names, large UI fonts and narrow landscape windows. */
 #music-panel {
-  position: fixed;
-  z-index: 35;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(315px, calc(100vw - 30px));
-  padding: 8px 11px;
-  border: 1px solid #8f724a;
-  border-radius: 7px;
-  background: rgb(22 18 16 / 91%);
-  color: #f2e0c2;
-  font-size: 11px;
-  pointer-events: auto;
-  text-shadow: 0 1px 3px #000;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:10px;
+  position:fixed;
+  z-index:1010;
+  inset:auto 15px 15px auto;
+  width:min(385px,calc(100vw - 30px));
+  max-height:calc(100dvh - 30px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:clamp(10px,2vw,16px);
+  background:var(--shop-paper);
+  box-shadow:var(--ld-shadow);
+  border:var(--shop-seam);
+  border-top-color:var(--ld-line);
+  border-radius:var(--ld-radius);
+  color:var(--ld-text);
+  font:14px/1.35 system-ui,sans-serif;
+  pointer-events:auto;
 }
-body.arena-active #music-panel { top: 113px; }
-.music-heading { display: flex; align-items: flex-start; gap: 9px; }
-.music-heading > span { font-size: 21px; color: #e4bd7a; }
-.music-heading > div { min-width: 0; display: grid; gap: 2px; }
-.music-heading strong { color: #f4d69c; font-size: 12px; }
-.music-heading small { color: #c8bca8; font-size: 10px; }
-.music-actions { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
-.sfx-actions { margin-top: 3px; }
-.sfx-actions button { min-width: 48px; }
-.music-actions button {
-  padding: 3px 8px;
-  border: 1px solid #90704a;
-  border-radius: 4px;
-  background: #322519;
-  color: #f3dfbd;
-  cursor: pointer;
+.music-heading { display:flex; align-items:center; gap:10px; overflow-wrap:anywhere }
+.music-heading > .ui-icon { width:23px; height:23px; flex:none; color:var(--ld-gold) }
+.music-heading > div { min-width:0; display:grid; gap:2px }
+.music-heading strong { color:var(--ld-gold) }
+.music-heading small { color:#c8bca8 }
+.music-actions { display:grid; grid-template-columns:6.5em 3.5em minmax(0,1fr); align-items:center; gap:8px }
+.music-actions button,#music-variant {
+  display:flex; justify-content:center; align-items:center;
+  padding:5px; min-height:32px; border:var(--shop-seam); border-radius:4px;
+  background:#251c15; color:#f3dfbd; cursor:pointer; font:inherit;
 }
-.music-actions button:focus-visible,
-.music-actions input:focus-visible { outline: 2px solid #f4d69c; outline-offset: 2px; }
-.music-actions label { white-space: nowrap; color: #d3bda1; }
-.music-actions input { width: 100%; min-width: 30px; accent-color: #d5a75d; }
-@media (max-width: 680px) {
-  #music-panel { top: 6px; width: min(240px, calc(100vw - 145px)); padding: 5px 7px; }
-  body.arena-active #music-panel { top: 125px; left: auto; right: 8px; transform: none; }
-  .music-heading > span { display: none; }
-  .music-heading strong { font-size: 10px; }
-  .music-actions { gap: 5px; }
+.music-actions :is(button,input,select):focus-visible { outline:2px solid #f4d69c; outline-offset:2px }
+.music-actions label { color:#d3bda1 }
+.music-actions input,#music-variant { width:100%; min-width:0; margin:0; accent-color:#d5a75d }
+#music-variant-row { grid-template-columns:auto minmax(0,1fr) }
+#music-variant { display:block; color-scheme:dark }
+#music-variant-row[hidden] { display:none }
+@media (max-width:380px) {
+  #music-panel { font-size:12px }
+  #music-variant-row { grid-template-columns:minmax(0,1fr); gap:3px }
 }
 
 /* Read-only Level 7 layout viewport, intentionally separate from the merchant HUD. */
@@ -218,7 +217,6 @@ body.dungeon-active #hud { display: none; }
 .dungeon-bottom p { margin: 5px 0; }
 #dungeon-focus { color: #f1d29a; font-weight: 700; }
 .dungeon-bottom small { color: #c9b99e; }
-body.dungeon-active #music-panel { top: 119px; }
 @media (max-width: 700px) {
   .dungeon-toolbar { flex-direction: column; padding: 7px; gap: 5px; }
   .dungeon-toolbar strong { font-size: 13px; }
@@ -227,7 +225,6 @@ body.dungeon-active #music-panel { top: 119px; }
   #dungeon-minimap { width: 114px; height: 114px; }
   .dungeon-minimap-panel small { font-size: 9px; }
   .dungeon-bottom { font-size: 10px; }
-  body.dungeon-active #music-panel { top: 112px; left: 12px; right: auto; transform: none; }
 }
 
 

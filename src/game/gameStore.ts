@@ -1,7 +1,5 @@
 import {relicExpansionTier} from "./uniqueRelics.ts";
 import { excavateShopRoomCell, isValidShopRoomGeometry, type RoomCell } from "./shopRoomGeometry.ts";
-import {isValidCellarRoom} from "./cellarRoom.ts";
-import {isCellarPondUncovered,pondExcavationRemaining} from "./cellarPond.ts";
 import {openPilotWall} from "./pilotIntervention.ts";
 import {startCorpseRecovery} from "./corpseRecovery.ts";
 import type {PilotWallId} from "./dungeonLayout.ts";
@@ -254,39 +252,10 @@ export class GameStore {
       :"Galvik's secret passage is concealed again.";
   }
 
-  excavateCellarCell(cell:RoomCell):string {
-    const previousRoom=this.current.cellarRoom;
-    const result=excavateShopRoomCell(previousRoom,cell);
-    if(!result.ok)return result.reason;
-    // The relocated cellar chest uses the same mined-floor validation as P.
-    const revealed=!isCellarPondUncovered(this.current.cellarRoom)&&
-      isCellarPondUncovered(result.room);
-    if(savedTorchSupportProblem({...this.current,cellarRoom:result.room}))
-      return "Move the wall torch before mining its supporting rock.";
-    this.replace({...this.current,cellarRoom:result.room});
-    if(revealed)return "An underground pond has been uncovered.";
-    const remaining=pondExcavationRemaining(result.room);
-    if(remaining<pondExcavationRemaining(previousRoom))
-      return "Damp rock cracked. "+remaining+" pond cells remain.";
-    return "Cellar rock excavated.";
-  }
-
   recordCellarCatch():string {
-    if(!isCellarPondUncovered(this.current.cellarRoom))
-      return "Excavate the pond first.";
     if(this.current.cellarFishCaught>=1000000)return "Fishing record is full.";
     this.replace({...this.current,cellarFishCaught:this.current.cellarFishCaught+1},"fish");
     return "Cave fish caught! Total: "+this.current.cellarFishCaught+".";
-  }
-
-  unlockCellarExpansion(tier:number):string {
-    const room=this.current.cellarRoom;
-    if(!Number.isSafeInteger(tier)||tier!==room.expansionTier+1||tier>3)
-      return "Invalid cellar expansion tier.";
-    const next={...room,expansionTier:tier};
-    if(!isValidCellarRoom(next))return "Invalid cellar geometry.";
-    this.replace({...this.current,cellarRoom:next});
-    return "Cellar expansion unlocked.";
   }
 
   unlockShopExpansion(tier:number):string {

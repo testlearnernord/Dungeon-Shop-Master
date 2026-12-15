@@ -4,6 +4,9 @@
  padding:8px 6vw;pointer-events:none;width:max-content;max-width:95vw
 }
 #furniture-look-prompt{bottom:22%}
+body:has(#observation-table-hint:not([hidden])) #furniture-look-prompt{bottom:calc(22% - 43px)}
+body:is(.arena-active,.dungeon-active,.observation-transitioning,.main-menu-active) #furniture-look-prompt,
+body:has(dialog[open]) #furniture-look-prompt{display:none!important}
 #blueprint-panel{bottom:4%;display:grid;grid-template-columns:auto auto;align-items:center;gap:5px 16px}
 #blueprint-panel :is(h2,p){margin:0;font-size:1em}
 #blueprint-panel h2{color:var(--ld-gold);letter-spacing:.08em}

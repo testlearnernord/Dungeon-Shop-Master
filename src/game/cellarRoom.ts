@@ -1,4 +1,4 @@
-import {createShopRoomGeometry,isShopRoomAir,isValidShopRoomGeometry,
+import {BASE_ROOM_HALF_EXTENT,createShopRoomGeometry,isShopRoomAir,isValidShopRoomGeometry,
   type ShopRoomGeometry,type RoomCell} from "./shopRoomGeometry.ts";
 import {furnitureBounds,furnitureBoundsOverlap,turnShopOffset,type FurnitureBounds} from "./furnitureRegistry.ts";
 /** Render-independent world mapping shared by mining, furniture and visuals. */
@@ -26,8 +26,8 @@ export function cellarGraveyardProblem(p:CellarGraveyardPlacement,room:CellarRoo
  if(!p||p.id!=="cellar-graveyard"||!Number.isSafeInteger(p.x*4)||!Number.isSafeInteger(p.z*4)||!Number.isInteger(p.rotation)||p.rotation<0||p.rotation>3)return "Invalid Graveyard placement.";
  const b=graveyardClearance(p);
  if(b.minX< -14||b.maxX>14||b.minZ< -34.3||b.maxZ> -19.7)return "Keep the Graveyard inside the cellar.";
- for(let x=b.minX;x<=b.maxX;x+=.25)for(let z=b.minZ;z<=b.maxZ;z+=.25)if(!isCellarFloor(room,x,z))return "Excavate floor beneath the Graveyard and its receiving approach.";
- for(const x of [b.minX,b.maxX])for(const z of [b.minZ,b.maxZ])if(!isCellarFloor(room,x,z))return "Excavate floor beneath the Graveyard and its receiving approach.";
+ for(let x=b.minX;x<=b.maxX;x+=.25)for(let z=b.minZ;z<=b.maxZ;z+=.25)if(!isCellarFloor(room,x,z))return "Keep cellar floor beneath the Graveyard and its receiving approach.";
+ for(const x of [b.minX,b.maxX])for(const z of [b.minZ,b.maxZ])if(!isCellarFloor(room,x,z))return "Keep cellar floor beneath the Graveyard and its receiving approach.";
  if(b.minX<.4&&b.maxX>-2.1&&b.maxZ>-21)return "Keep the cellar staircase landing clear.";
  if(forgePlacementProblem(b,forge)||pondPlacementProblem(b,pond)||furnitureBoundsOverlap(b,furnitureBounds(chest),.12)||furnitureBoundsOverlap(b,furnitureBounds(table),.12))return "Keep the Graveyard and its receiving approach clear of furniture.";
  return null;
@@ -37,9 +37,6 @@ export interface CellarPondPlacement{
 }
 export const DEFAULT_CELLAR_POND:CellarPondPlacement={id:"cellar-pond",x:-8.5,z:CELLAR_ORIGIN_Z,rotation:0};
 export const cellarPondPose=(state:{readonly cellarPond?:CellarPondPlacement})=>state.cellarPond??DEFAULT_CELLAR_POND;
-export const POND_BASIN_CELLS:readonly RoomCell[]=[
-  {x:-8,z:-1},{x:-8,z:0},{x:-8,z:1},{x:-9,z:-1},{x:-9,z:0},{x:-9,z:1},
-];
 export function cellarPondBounds(p:CellarPondPlacement=DEFAULT_CELLAR_POND):FurnitureBounds{
   return furnitureBounds(p);
 }
@@ -75,21 +72,40 @@ function forgePlacementProblem(bounds:FurnitureBounds,forge?:CellarForgePlacemen
     ?"Keep the cellar forge and its working approach clear.":null;
 }
 
-/** A second physical room, but the SAME authoritative excavation rules,
- * cell coordinates, wall-face generator, blueprint validator and world clock.
- * Only the mapping from local cave cells to world coordinates differs. */
+/** The first two side rows on both sides are permanent architectural
+ * floor. Saved cuts beyond the hall still extend it. Keep the saved list
+ * untouched, including partial digs and full-capacity campaigns. */
 export type CellarRoom=ShopRoomGeometry;
+export const CELLAR_HALF_WIDTH=BASE_ROOM_HALF_EXTENT+2;
+export const CELLAR_WALL_X=CELLAR_HALF_WIDTH+.5;
 export const createCellarRoom=():CellarRoom=>({
   ...createShopRoomGeometry(),expansionTier:1,
 });
+const fixedSides:string[]=[];
+for(const side of [-1,1])for(let x=BASE_ROOM_HALF_EXTENT+1;x<=CELLAR_HALF_WIDTH;x++)
+  for(let z=-BASE_ROOM_HALF_EXTENT;z<=BASE_ROOM_HALF_EXTENT;z++)fixedSides.push(side*x+","+z);
+const floorPlans=new WeakMap<CellarRoom,ShopRoomGeometry>();
+/** Read-only geometry for exposed rock boundaries and wall fixtures.
+ * This is never committed, serialized or charged against a mining quota. */
+export function cellarFloorPlan(room:CellarRoom):ShopRoomGeometry{
+  let plan=floorPlans.get(room);
+  if(!plan){
+    plan={...room,excavatedCells:[...new Set([...fixedSides,...room.excavatedCells])]};
+    floorPlans.set(room,plan);
+  }
+  return plan;
+}
 export const isValidCellarRoom=(room:unknown):room is CellarRoom=>
   isValidShopRoomGeometry(room)&&
   (room as CellarRoom).expansionTier>=1;
 export const cellarLocalCell=(x:number,z:number):RoomCell=>({
   x:Math.floor(x+.5),z:Math.floor(z-CELLAR_ORIGIN_Z+.5),
 });
-export const isCellarFloor=(room:CellarRoom,x:number,z:number):boolean=>
-  isShopRoomAir(room,cellarLocalCell(x,z));
+export function isCellarFloor(room:CellarRoom,x:number,z:number):boolean{
+  const c=cellarLocalCell(x,z);
+  return Math.abs(c.x)<=CELLAR_HALF_WIDTH&&Math.abs(c.z)<=BASE_ROOM_HALF_EXTENT||
+    isShopRoomAir(room,c);
+}
 export const CELLAR_CHEST_ID="cellar-chest" as const;
 export interface CellarChestPlacement {
   readonly id:typeof CELLAR_CHEST_ID;
@@ -114,12 +130,12 @@ export function cellarChestProblem(
   // just the centre allows the furniture to float over solid rock.
   for(let x=b.minX+.02;x<=b.maxX-.02;x+=.25){
     for(let z=b.minZ+.02;z<=b.maxZ-.02;z+=.25){
-      if(!isCellarFloor(room,x,z))return "Excavate floor beneath the entire cellar chest.";
+      if(!isCellarFloor(room,x,z))return "Keep cellar floor beneath the entire cellar chest.";
     }
   }
   for(const x of [b.minX+.02,b.maxX-.02])
     for(const z of [b.minZ+.02,b.maxZ-.02])
-      if(!isCellarFloor(room,x,z))return "Excavate floor beneath the entire cellar chest.";
+      if(!isCellarFloor(room,x,z))return "Keep cellar floor beneath the entire cellar chest.";
   // Keep the stair mouth clear: physical walking, not teleportation.
   if(b.minX<.4&&b.maxX>-2.1&&b.maxZ>-21.0)
     return "Keep the cellar staircase landing clear.";
@@ -152,13 +168,13 @@ export function cellarTableProblem(
   for(let x=b.minX+.02;x<=b.maxX-.02;x+=.25){
     for(let z=b.minZ+.02;z<=b.maxZ-.02;z+=.25){
       if(!isCellarFloor(room,x,z))
-        return "Excavate floor beneath the entire Galvik's Table.";
+        return "Keep cellar floor beneath the entire Galvik's Table.";
     }
   }
   for(const x of [b.minX+.02,b.maxX-.02])
     for(const z of [b.minZ+.02,b.maxZ-.02])
       if(!isCellarFloor(room,x,z))
-        return "Excavate floor beneath the entire Galvik's Table.";
+        return "Keep cellar floor beneath the entire Galvik's Table.";
   if(b.minX<.4&&b.maxX>-2.1&&b.maxZ>-21)
     return "Keep the cellar staircase landing clear.";
   if(chest&&furnitureBoundsOverlap(b,furnitureBounds(chest),.12))
@@ -179,14 +195,14 @@ export function cellarForgeProblem(forge:CellarForgePlacement,room:CellarRoom,
     return "Keep the forge inside the cellar.";
   for(let x=b.minX-.2;x<=b.maxX+.2;x+=.25)
     for(let z=b.minZ-.2;z<=b.maxZ+.2;z+=.25)
-      if(!isCellarFloor(room,x,z))return "Excavate floor beneath the forge and its working approach.";
+      if(!isCellarFloor(room,x,z))return "Keep cellar floor beneath the forge and its working approach.";
   for(const x of [b.minX-.2,b.maxX+.2])
     for(const z of [b.minZ-.2,b.maxZ+.2])
-      if(!isCellarFloor(room,x,z))return "Excavate floor beneath the forge and its working approach.";
+      if(!isCellarFloor(room,x,z))return "Keep cellar floor beneath the forge and its working approach.";
   if(b.minX<.4&&b.maxX>-2.1&&b.maxZ>-21)
     return "Keep the cellar staircase landing clear.";
   if(graveyardPlacementProblem(b,graveyard))return "Keep the Graveyard and its receiving approach clear.";
-  // The natural pond basin is reserved even before its excavation.
+  // Reserve the one active pond footprint.
   if(pondPlacementProblem(b,pond))
     return "Keep the underground pond basin clear.";
   if(furnitureBoundsOverlap(b,furnitureBounds(chest),.12)||
@@ -195,24 +211,21 @@ export function cellarForgeProblem(forge:CellarForgePlacement,room:CellarRoom,
   return null;
 }
 
-/** The excavated spring unlocks the one pond; moving it does not create
- * another fishing source or change the excavation record. */
+/** The one movable pond is usable from the first visit. */
 export function cellarPondProblem(pond:CellarPondPlacement,room:CellarRoom,
   chest:CellarChestPlacement,table:CellarTablePlacement,forge?:CellarForgePlacement,graveyard?:CellarGraveyardPlacement):string|null{
   if(!pond||pond.id!=="cellar-pond"||!Number.isSafeInteger(pond.x*4)||
     !Number.isSafeInteger(pond.z*4)||!Number.isInteger(pond.rotation)||
     pond.rotation<0||pond.rotation>3)return "Invalid cellar pond placement.";
-  if(!POND_BASIN_CELLS.every(c=>room.excavatedCells.includes(c.x+","+c.z)))
-    return "Excavate the entire pond basin first.";
   const b=cellarPondBounds(pond);
   if(b.minX< -14||b.maxX>14||b.minZ< -34.3||b.maxZ> -19.7)
     return "Keep the pond inside the cellar.";
   for(let x=b.minX+.02;x<=b.maxX-.02;x+=.25)
     for(let z=b.minZ+.02;z<=b.maxZ-.02;z+=.25)
-      if(!isCellarFloor(room,x,z))return "Excavate floor beneath the entire pond.";
+      if(!isCellarFloor(room,x,z))return "Keep cellar floor beneath the entire pond.";
   for(const x of [b.minX+.02,b.maxX-.02])
     for(const z of [b.minZ+.02,b.maxZ-.02])
-      if(!isCellarFloor(room,x,z))return "Excavate floor beneath the entire pond.";
+      if(!isCellarFloor(room,x,z))return "Keep cellar floor beneath the entire pond.";
   if(b.minX<.4&&b.maxX>-2.1&&b.maxZ>-21)
     return "Keep the cellar staircase landing clear.";
   if(graveyardPlacementProblem(b,graveyard))return "Keep the Graveyard and its receiving approach clear.";

@@ -2,9 +2,7 @@ import {DynamicTexture} from "@babylonjs/core/Materials/Textures/dynamicTexture"
 import {shopFinish} from "./shopJoinery.ts";
 import {aura,contact,fireMaterial,Stonework} from "./arenaDressing.ts";
 import {Color3} from "@babylonjs/core/Maths/math.color";
-import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
-import {PointLight} from "@babylonjs/core/Lights/pointLight";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
 import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import type {Scene} from "@babylonjs/core/scene";
@@ -49,7 +47,7 @@ export function setupCellarForgeVisuals(scene:Scene,store:GameStore){
     c.beginPath();c.moveTo(x,y);c.lineTo(x+2+(i*29)%40,y+Math.sin(i*3.1)*8);c.stroke();
   }
   brushed.update();steel.diffuseTexture=brushed;
-  steel.emissiveColor=new Color3(.054,.047,.051);
+  steel.emissiveColor=new Color3(.105,.085,.074);
   steel.specularColor=new Color3(.52,.5,.43);
   const edge=mat("worn-edge",new Color3(.43,.45,.46));
   edge.diffuseTexture=brushed;
@@ -58,14 +56,12 @@ export function setupCellarForgeVisuals(scene:Scene,store:GameStore){
   const ember=mat("ember",new Color3(.45,.17,.035),new Color3(.78,.24,.025));
   const fire=fireMaterial(scene);
   contact(scene,0,.005,0,2.34,2,.94).parent=root;
-  const glow=aura(scene,0,1.022,-.36,"#fc5c15",1.33,.68);
+  const glow=aura(scene,0,1.11,-.39,"#fc5c15",.88,.5);
   glow.parent=root;
   const spark=mat("spark",new Color3(.94,.66,.18),new Color3(1,.73,.12));
-  const lit:Mesh[]=[];
   const part=(mesh:Mesh,x:number,y:number,z:number,material:StandardMaterial,solid=false)=>{
     mesh.parent=root;mesh.position.set(x,y,z);
     mesh.material=material;mesh.checkCollisions=solid;mesh.isPickable=false;
-    lit.push(mesh);
     return mesh;
   };
   const box=(id:string,w:number,h:number,d:number,x:number,y:number,z:number,
@@ -135,12 +131,11 @@ export function setupCellarForgeVisuals(scene:Scene,store:GameStore){
     const m=cylinder("spark-"+i,.035,.018,.008,0,1.3,.19,spark);
     m.setEnabled(false);return m;
   });
-  // A single short-range light only illuminates the forge assembly.
-  const light=new PointLight("cellar-forge-hearth-light",
-    new Vector3(0,1.12,-.38),scene);
-  light.parent=root;
-  light.diffuse=new Color3(1,.40,.13);light.range=1.75;
-  light.intensity=1.73;light.includedOnlyMeshes=lit;light.renderPriority=1;
+  // Keep the fire local to the moving assembly. The coal, fire and glow
+  // supply the light without changing the light list on shared stone.
+  const spill=aura(scene,0,.898,-.38,"#ff661b",.95,.58);
+  spill.parent=root;spill.billboardMode=Mesh.BILLBOARDMODE_NONE;
+  spill.rotation.x=Math.PI/2;spill.scaling.y=.58;
   let flashed=-Infinity;
   scene.onBeforeRenderObservable.add(()=>{
     const camera=scene.activeCamera;
@@ -149,7 +144,7 @@ export function setupCellarForgeVisuals(scene:Scene,store:GameStore){
     const nearby=camera.position.y<CELLAR_FLOOR_Y+3&&
       Math.hypot(camera.position.x-pose.x,camera.position.z-pose.z)<10;
     if(nearby){
-      glow.visibility=.66+.08*Math.sin(now*.009);
+      glow.visibility=.49+.06*Math.sin(now*.009);
       for(let i=0;i<flames.length;i++)
         flames[i].scaling.y=.8+.26*Math.sin(now*.008+i*2.1);
     }
