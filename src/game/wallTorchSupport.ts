@@ -29,8 +29,16 @@ export function wallTorchPose(id:WallTorchId,state:TorchState):WallTorchPlacemen
     // A saved side mount can refer to a now-open strip. Follow the
     // closest real wall for display, without rewriting the saved pose.
     if(torchRegion(id)!=="cellar")return explicit;
-    const anchors=torchAnchors(id,torchRoom(id,state));
-    return anchors.sort((a,b)=>near(a,explicit)-near(b,explicit))[0]??explicit;
+    const room=torchRoom(id,state);
+    if(!wallTorchSupportProblem(explicit,room))return explicit;
+    // Leave a supported neighbour or a default mount in place. If both
+    // old mounts lost their walls, allocate the first socket in ID order.
+    const other=id==="wall-torch-5"?"wall-torch-6":"wall-torch-5";
+    const neighbour=state.wallTorches?.find(p=>p.id===other);
+    const reserved=id<other&&neighbour&&wallTorchSupportProblem(neighbour,room)
+      ?null:wallTorchPose(other,state);
+    return torchAnchors(id,room).filter(a=>!reserved||near(a,reserved)>=.65)
+      .sort((a,b)=>near(a,explicit)-near(b,explicit))[0]??explicit;
   }
   switch(id){
     case "wall-torch-0":return {id,x:sideTorchWallX(state.shopRoom,-1,1),z:.8,rotation:1};
@@ -128,6 +136,8 @@ export function savedTorchSupportProblem(state:TorchState):string|null{
     // rock face. New placements always require the current exposed wall.
     if(torchRegion(p.id)==="cellar"&&wallTorchSupportProblem(p,torchRoom(p.id,state))&&
       !wallTorchSupportProblem(p,state.cellarRoom)){
+      if(state.wallTorches?.some(q=>q.id!==p.id&&torchRegion(q.id)==="cellar"&&near(p,q)<.65))
+        return "Leave space between wall torches.";
       const problem=wallTorchPlacementProblem(wallTorchPose(p.id,state),state);
       if(problem)return problem;
       continue;

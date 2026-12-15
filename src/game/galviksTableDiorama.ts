@@ -1,5 +1,5 @@
 import {Color3} from "@babylonjs/core/Maths/math.color";
-import {Matrix,Vector3} from "@babylonjs/core/Maths/math.vector";
+import {Matrix,Vector3,Vector4} from "@babylonjs/core/Maths/math.vector";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
 import type {Material} from "@babylonjs/core/Materials/material";
 import {ShaderMaterial} from "@babylonjs/core/Materials/shaderMaterial";
@@ -125,13 +125,14 @@ export class GalviksTableDiorama{
       mat.diffuseColor=source.diffuseColor.scale(tint);
       mat.specularColor=source.specularColor.scale(.5);
       mat.specularPower=source.specularPower;
-      mat.emissiveColor=new Color3(.23,.22,.21);
+      mat.emissiveColor=source===live.floor
+        ?new Color3(.34,.32,.28):new Color3(.17,.17,.19);
       mat.maxSimultaneousLights=1;
       return mat;
     };
     this.palette={
-      stoneA:scaledSurface("stone",live.stone,1.22),
-      stoneB:scaledSurface("stone-accent",live.stoneAccent,1.15),
+      stoneA:scaledSurface("stone",live.stone,1.18),
+      stoneB:scaledSurface("stone-accent",live.stoneAccent,.66),
       corridor:scaledSurface("flagstones",live.floor,1.08),
       platform:material(scene,"platform",new Color3(.11,.14,.15)),
       entrance:material(scene,"entrance",new Color3(.24,.96,.74)),
@@ -260,8 +261,14 @@ void main(void){
       }
     }
     if(!transforms.length)return;
+    // One whole ashlar map per tiny cube repeated 32 bricks on every
+    // wall cap. Sample a single course on top and two down the sides.
+    // These are mesh UVs, so the shared shop textures stay unchanged.
+    const wall=mat===this.palette.stoneA||mat===this.palette.stoneB;
+    const faceUV=Array.from({length:6},(_,face)=>
+      new Vector4(0,0,.25,wall&&face>=4 ? .125 : .25));
     const mesh=MeshBuilder.CreateBox(name,{
-      width:size.width,height:size.height,depth:size.depth,
+      width:size.width,height:size.height,depth:size.depth,faceUV,
     },this.scene);
     mesh.parent=this.floorRoot;
     mesh.material=mat;
@@ -455,12 +462,19 @@ void main(void){
     thin("cellar-table-diorama-front-cutaway",(_,z,tile)=>
       tile==="wall"&&z<=1,
       TABLE_DIORAMA_WELL.floorY+.015,.028,this.palette.stoneB);
+    // Frame the actual passages in lighter stone. A checkerboard of
+    // alternating finishes obscures the tiny routes at standing distance.
+    const exposed=(x:number,z:number)=>{
+      const open=(x:number,z:number)=>x>=0&&x<layout.width&&z>=0&&z<layout.height&&
+        layout.tiles[z*layout.width+x]!=="wall";
+      return open(x-1,z)||open(x+1,z)||open(x,z-1)||open(x,z+1);
+    };
     thin("cellar-table-diorama-walls-a",(x,z,tile)=>
-      tile==="wall"&&z>1&&(x+z)%2===0,
+      tile==="wall"&&z>1&&exposed(x,z),
       TABLE_DIORAMA_WELL.wallY,TABLE_DIORAMA_WELL.wallHeight,
       this.palette.stoneA);
     thin("cellar-table-diorama-walls-b",(x,z,tile)=>
-      tile==="wall"&&z>1&&(x+z)%2!==0,
+      tile==="wall"&&z>1&&!exposed(x,z),
       TABLE_DIORAMA_WELL.wallY,TABLE_DIORAMA_WELL.wallHeight,
       this.palette.stoneB);
 

@@ -47,7 +47,7 @@ export function setupCellarForgeVisuals(scene:Scene,store:GameStore){
     c.beginPath();c.moveTo(x,y);c.lineTo(x+2+(i*29)%40,y+Math.sin(i*3.1)*8);c.stroke();
   }
   brushed.update();steel.diffuseTexture=brushed;
-  steel.emissiveColor=new Color3(.054,.047,.051);
+  steel.emissiveColor=new Color3(.105,.085,.074);
   steel.specularColor=new Color3(.52,.5,.43);
   const edge=mat("worn-edge",new Color3(.43,.45,.46));
   edge.diffuseTexture=brushed;
@@ -56,7 +56,7 @@ export function setupCellarForgeVisuals(scene:Scene,store:GameStore){
   const ember=mat("ember",new Color3(.45,.17,.035),new Color3(.78,.24,.025));
   const fire=fireMaterial(scene);
   contact(scene,0,.005,0,2.34,2,.94).parent=root;
-  const glow=aura(scene,0,1.022,-.36,"#fc5c15",1.33,.68);
+  const glow=aura(scene,0,1.11,-.39,"#fc5c15",.88,.5);
   glow.parent=root;
   const spark=mat("spark",new Color3(.94,.66,.18),new Color3(1,.73,.12));
   const part=(mesh:Mesh,x:number,y:number,z:number,material:StandardMaterial,solid=false)=>{
@@ -144,7 +144,7 @@ export function setupCellarForgeVisuals(scene:Scene,store:GameStore){
     const nearby=camera.position.y<CELLAR_FLOOR_Y+3&&
       Math.hypot(camera.position.x-pose.x,camera.position.z-pose.z)<10;
     if(nearby){
-      glow.visibility=.66+.08*Math.sin(now*.009);
+      glow.visibility=.49+.06*Math.sin(now*.009);
       for(let i=0;i<flames.length;i++)
         flames[i].scaling.y=.8+.26*Math.sin(now*.008+i*2.1);
     }

@@ -40,6 +40,18 @@ test("saved tunnels and previously supported cellar mounts survive the open hall
   assert.equal(save.wallTorches?.[0].x,-8.3);
 });
 
+test("a former side mount avoids a neighbouring sconce at a cellar corner",()=>{
+  const existing={id:"wall-torch-5" as const,x:6.5,z:-34.3,rotation:0 as const};
+  const moved={id:"wall-torch-6" as const,x:7.3,z:-34,rotation:3 as const};
+  const state={...createGameState(),wallTorches:[moved,existing]};
+  const save=parseSave(JSON.stringify(createSave(state)));
+  assert.deepEqual(save.wallTorches,state.wallTorches);
+  assert.deepEqual(wallTorchPose(existing.id,save),existing);
+  const next=wallTorchPose(moved.id,save);
+  assert(Math.hypot(next.x-existing.x,next.z-existing.z)>=.65);
+  assert.throws(()=>createSave({...state,wallTorches:[moved,{...moved,id:existing.id}]}));
+});
+
 test("the portrait opens a real persisted collision gate without changing world time",()=>{
   const store=new GameStore(createGameState());
   const time=store.state.worldClock;

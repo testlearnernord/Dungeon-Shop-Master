@@ -7,7 +7,8 @@ import {stampAtMarker} from "./stampAtMarker";
 const subject=process.env.GITHUB_EVENT_NAME==="pull_request"?
     spawnSync("git",["log","-1","--format=%s","HEAD^2"],{encoding:"utf8"}).stdout??"":"";
 
-async function checkMixer(page:Page){
+const shopPreview=process.env.DSM_SHOP_PREVIEWS==="1"||subject.includes("[shop-preview]");
+async function checkMixer(page:Page,scene:"shop"|"dungeon"|"combat"){
   const panel=page.locator("#music-panel"),select=panel.locator("#music-variant");
   await expect(select).toBeVisible();
   await expect.poll(()=>panel.evaluate(p=>{
@@ -25,10 +26,19 @@ async function checkMixer(page:Page){
   await select.selectOption(next);
   await expect(panel.locator("#music-track")).toHaveText(title);
   await expect(select).toHaveValue(next);
+  if(shopPreview){
+    const variant=next==="1"?"-previous":"";
+    const scenes=scene==="combat"?["combat","boss"]:[scene];
+    const player=panel.locator(scenes.map(s=>"#music-"+s+variant+"-audio").join(","));
+    await expect.poll(()=>player.evaluateAll(elements=>elements.some(el=>{
+      const audio=el as HTMLAudioElement;
+      return !audio.paused&&!audio.error&&audio.currentTime>0&&audio.volume>0;
+    })),{timeout:12000}).toBe(true);
+  }
   await select.selectOption(original);
 }
 
-if(process.env.DSM_SHOP_PREVIEWS==="1"||subject.includes("[shop-preview]")){
+if(shopPreview){
   test("shop surfaces render, the open cellar works and audio stays reachable",async({page},testInfo)=>{
     test.setTimeout(180000);
     const errors:string[]=[];
@@ -50,10 +60,10 @@ if(process.env.DSM_SHOP_PREVIEWS==="1"||subject.includes("[shop-preview]")){
     await capture("hall");
     await checkSurface("hall");
     await page.locator("#shop-audio").click();
-    await checkMixer(page);
+    await checkMixer(page,"shop");
     await capture("mixer");
     await page.setViewportSize({width:390,height:640});
-    await checkMixer(page);
+    await checkMixer(page,"shop");
     await capture("compact");
     await page.setViewportSize({width:1280,height:720});
     await page.locator("#shop-audio").click();
@@ -62,6 +72,7 @@ if(process.env.DSM_SHOP_PREVIEWS==="1"||subject.includes("[shop-preview]")){
     await capture("hearth");
     await checkSurface("forge");
     await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtCellarForge());
+    await capture("anvil");
     await page.keyboard.press("e");
     await expect(page.locator("#cellar-forge-dialog")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -78,10 +89,18 @@ if(process.env.DSM_SHOP_PREVIEWS==="1"||subject.includes("[shop-preview]")){
     await expect.poll(()=>page.evaluate(async()=>
       (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectGalviksLiveTable().wallInstances)).toBeGreaterThan(0);
     await checkSurface("table");
+    await expect(page.locator("#observation-table-hint")).toBeVisible();
+    await expect(page.locator("#furniture-look-prompt")).toBeVisible();
+    const observe=await page.locator("#observation-table-hint").boundingBox();
+    const move=await page.locator("#furniture-look-prompt").boundingBox();
+    expect(observe!.y+observe!.height).toBeLessThanOrEqual(move!.y);
     await capture("table");
+    await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtGalviksTable(1.16));
+    await capture("miniature");
     await page.locator("#open-arena").click();
     await page.locator("#lab-audio").click();
-    await checkMixer(page);
+    await expect(page.locator("#furniture-look-prompt")).toBeHidden();
+    await checkMixer(page,"combat");
     await capture("combat-mixer");
     expect(errors).toEqual([]);
   });
@@ -226,7 +245,8 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await fold.click();await expect(fold).toHaveAttribute("aria-expanded","true");
   await expect(page.locator("#music-panel")).toBeHidden();
   await hud.getByRole("button",{name:"Audio settings"}).click();
-  await checkMixer(page);
+  await checkMixer(page,"dungeon");
+  if(shopPreview)await page.screenshot({path:testInfo.outputPath("live-shop-dungeon-mixer.jpg"),quality:90});
   await page.keyboard.press("Escape");
   await expect(page.locator("#music-panel")).toBeHidden();
   await expect(hud).toBeVisible();

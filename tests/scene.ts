@@ -137,7 +137,7 @@ export function inspectTableObservationBasis(){
   return result;
 }
 
-export function aimAtGalviksTable(){
+export function aimAtGalviksTable(distance=2.2){
   const scene=currentTestScene();
   const camera=scene?.activeCamera as UniversalCamera|undefined;
   const root=scene?.getTransformNodeByName("cellar-table-root");
@@ -145,7 +145,7 @@ export function aimAtGalviksTable(){
   const center=root.getAbsolutePosition();
   // Normal close-up standing view of the physical furniture; the old
   // long-distance, almost-horizontal QA camera hid the well behind its rim.
-  camera.position.set(center.x,center.y+1.9,center.z+2.2);
+  camera.position.set(center.x,center.y+1.9,center.z+distance);
   camera.setTarget(center.add(new Vector3(0,1.04,0)));
   camera.cameraDirection.setAll(0);
   camera.cameraRotation.setAll(0);
