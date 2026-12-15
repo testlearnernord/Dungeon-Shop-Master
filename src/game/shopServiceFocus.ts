@@ -38,7 +38,7 @@ export interface ShelfFocusHint {
  * This hint NEVER reserves or stocks merchandise on its own.
  */
 export function describeShelfFocus(
-  slot:Pick<Slot,"itemId"|"quantity"|"capacity">,
+  slot:Pick<Slot,"itemId"|"quantity"|"capacity"|"qualities">,
   selected:ItemId|null,
   bag:Readonly<Record<ItemId,number>>,
   heldByCustomer:boolean,bindings:readonly (ItemId|null)[]=[],

@@ -16,7 +16,7 @@
 .forge-result{text-align:center;color:var(--ld-gold)}
 @media(max-width:500px){.forge-recipes{grid-template-columns:repeat(2,1fr);gap:3px}}
 .forge-orders{padding-bottom:10px;border-bottom:var(--shop-seam)}
-.forge-orders h3{margin:8px 0;color:var(--ld-gold)}
+.forge-orders h4{margin:8px 0;color:var(--ld-gold)}
 .forge-order-list{max-height:min(28vh,190px);overflow:auto}
 .forge-order{display:grid;grid-template-columns:minmax(0,1fr) 4ch auto auto;gap:12px;align-items:center;font-size:.88em}
 .forge-order>span{color:var(--ld-muted);font-variant-numeric:tabular-nums}
@@ -29,3 +29,32 @@
  .forge-order>span:last-of-type{grid-column:3;grid-row:2;text-align:center;font-size:.88em}
  .forge-order>span:empty{display:none}
 }
+.forge-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+#cellar-forge-dialog .forge-quick{font-size:.87em;color:var(--ld-muted)}
+#cellar-forge-dialog.smithing{--sheet:904px;padding:clamp(12px,2vw,24px)}
+#cellar-forge-dialog.smithing>:not(.smith-work){display:none}
+.smith-work{--smith-gold:#e5ba70;--smith-faint:#c2ad92;user-select:none;text-align:center}
+.smith-work :is(header,footer,.smith-instruments,.smith-score){display:flex;align-items:center;justify-content:space-between;gap:12px}
+.smith-work header{text-align:left}
+.smith-work header small{font-size:.77em;letter-spacing:.14em;text-transform:uppercase;color:var(--smith-gold)}
+.smith-work header strong{font:1.55em var(--ld-face)}
+.smith-work [data-grade=Common]{color:#e2d4bf}
+.smith-work [data-grade=Fine]{color:#8ad9ad}
+.smith-work [data-grade=Superior]{color:#8bcafa}
+.smith-work [data-grade=Masterwork]{color:#ffcc72;text-shadow:0 0 15px #fd921760}
+.smith-work canvas{display:block;width:100%;margin:12px 0;aspect-ratio:900/380;touch-action:none;cursor:crosshair;outline:none;border-block:1px solid #c8a05d88}
+.smith-instruments,.smith-score,.smith-help{color:var(--smith-faint);font-size:.88em}
+.smith-instruments output{width:5ch;text-align:right;font-variant-numeric:tabular-nums}
+.smith-track{flex:1;height:9px;position:relative;background:linear-gradient(to right,#494f60,#873521 57.9%,#f0c770 58%,#ffdc84 84%,#b43815 84.1%,#67311a)}
+.smith-track span{position:absolute;background:#fff9dc;box-shadow:0 0 5px #000;top:-5px;height:19px;width:3px}
+.smith-score div{display:flex;gap:11px;padding-left:4px}
+.smith-score i{transform:rotate(45deg);width:10px;height:10px;border:1px solid #d6b57e}
+.smith-score i:nth-child(3){margin-right:12px}
+.smith-score i:not([data-grade=""]){background:currentColor;border-color:currentColor}
+.smith-cue{color:var(--smith-gold);font-size:1.17em;min-height:1.4em}
+.smith-work footer{flex-wrap:wrap;justify-content:center;gap:6px;margin:12px auto}
+#cellar-forge-dialog .smith-work button{touch-action:none;border-color:#c39b5940}
+#cellar-forge-dialog .smith-work button:disabled{opacity:.42;cursor:default}
+#cellar-forge-dialog .smith-work :is(.smith-heat[aria-pressed=true],.smith-turn:enabled){color:#ffe8b6;border-color:var(--smith-gold);background:#d582222e}
+@media(max-height:700px){.smith-work canvas{width:min(100%,108vh);margin:6px auto}.smith-work footer{margin:5px auto}}
+@media(max-width:550px){.smith-work header strong{font-size:1em}.smith-work footer{font-size:.87em}.smith-cue{font-size:1em}}

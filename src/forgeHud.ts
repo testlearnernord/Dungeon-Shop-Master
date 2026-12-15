@@ -1,3 +1,4 @@
+import {mountSmithing} from "./smithHud.ts";
 import {itemIcon,uiIcon,setIconButton} from "./uiIcons.ts";
 import {availableForgeOrders} from "./game/forgeOrders.ts";
 import {WORLD_TICK_SECONDS} from "./game/worldClock.ts";
@@ -42,10 +43,18 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
   };
   const title=document.createElement("h3");
   const value=document.createElement("small");value.className="forge-recipe-value";
-  detail.append(title,cost,value,craft);
+  const smith=document.createElement("button");smith.type="button";smith.className="merchant-primary";
+  const actions=document.createElement("div");actions.className="forge-actions";
+  craft.className="forge-quick";
+  actions.append(smith,craft);
+  detail.append(title,cost,value,actions);
   const orders=document.createElement("section");orders.className="forge-orders";
   orders.setAttribute("aria-label","Customer orders");
   dialog.append(heading,close,stock,orders,rows,detail,message);
+  const start=mountSmithing(dialog,store,onCrafted,text=>{
+    message.textContent=text;render();smith.focus({preventScroll:true});
+  });
+  smith.onclick=()=>start(selected);
   document.body.append(dialog);
   let previous:typeof store.state|undefined;
   const timers=new Map<HTMLElement,number>();
@@ -63,7 +72,7 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
     orders.replaceChildren();
     timers.clear();
     if(!open.length)return;
-    const label=document.createElement("h3");label.textContent="Customer orders";
+    const label=document.createElement("h4");label.textContent="Customer orders";
     const list=document.createElement("div");list.className="forge-order-list";
     orders.append(label,list);
     for(const {customer,output,dueTick,eventId,action,awaitingPickup} of open){
@@ -95,9 +104,8 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
       button.setAttribute("aria-label",button.textContent+" for "+customer);
       button.onclick=()=>{
         selected=output;
-        const before=store.state;
+        if(action==="craft"){start(output,{eventId,customer});return;}
         message.textContent=store.fulfilForgeOrder(eventId,output,action);
-        if(action==="craft"&&before!==store.state)onCrafted(output);
         render();
       };
       row.append(recipe,time,status,button);
@@ -136,7 +144,10 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
     value.textContent=price+"g materials · "+item.salePrice+"g sell · +"+(item.salePrice-price)+"g margin";
     craft.disabled=used>=ECONOMY.bagCapacity||missing;
     craft.textContent=used>=ECONOMY.bagCapacity?"Bag full":missing?"Missing materials":"Forge 1";
-    craft.setAttribute("aria-label","Forge 1");
+    smith.disabled=craft.disabled;
+    smith.textContent=selected==="ghoul-leather-vest"?"Set the rivets":"Work the anvil";
+    craft.textContent=craft.disabled?craft.textContent:"Quick forge · Common";
+    craft.setAttribute("aria-label","Forge 1 · Quick forge · Common");
     renderOrders(used>=ECONOMY.bagCapacity);
   }
   store.subscribe(()=>{
