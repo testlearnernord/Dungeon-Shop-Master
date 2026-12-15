@@ -17,11 +17,14 @@ function moment(hero:Hero,peer:Hero|undefined,selected:boolean):Utterance|null{
   if(!f)return null;
   const say=(kind:string,text:string,priority:number,to?:Hero,reply?:string):Utterance=>
     ({heroId:hero.id,kind,text,priority,peer:to?.id,reply});
+  const variation=(kind:string,...lines:string[])=>phrasing(hero,kind,Math.floor(f.tick/50),lines);
   const think=(kind:string,...variants:string[]):Utterance|null=>selected?
-    {...say(kind,phrasing(hero,kind,Math.floor(f.tick/50),variants),1),thought:true}:null;
-  if(f.warning&&peer)return say("trap","Careful. That tile got me once.",5,peer,
+    {...say(kind,variation(kind,...variants),1),thought:true}:null;
+  if(f.warning&&peer)return say("trap",variation("trap","Careful. That tile got me once.","Wait. I’ve stepped on that stone before."),5,peer,
     f.warning==="detour"?"Good catch. We’ll go around.":"No way around it, then.");
-  if(f.action==="SEEKING_SUPPORT"&&!f.companions.length)
+  if(f.action==="PREPARING_TO_FIGHT"&&peer)
+    return say("engage",hero.traits.includes("quiet")?"Ready?":"Here we go. Stay close.",3,peer);
+  if(f.action==="SEEKING_SUPPORT"&&!f.companions.length&&!hero.partyId)
     return say("support",asksForHelp(hero,f.tick,!!f.sighted),5);
   if(f.action==="ESCAPING"&&peer&&hero.health<.4*hero.stats.maxHealth)
     return say("retreat","I’m hurt. We need to move!",5,peer);
@@ -31,20 +34,22 @@ function moment(hero:Hero,peer:Hero|undefined,selected:boolean):Utterance|null{
     case "CORNERED":case "TRAPPED":return think("corner","No way through.","I’m boxed in.");
     case "DESPERATE_ESCAPE":return think("escape","This is going to hurt.","Here goes nothing.");
   }
-  if(f.rally)return say("rally","Going after the troll? So am I.",3);
+  if(f.rally)return say("rally",variation("rally","Going after the troll? So am I.","You there! Fancy our chances together?"),3);
   if(peer&&peer.observation?.tick===f.tick){
     const other=peer.observation;
     if(f.intended==="ascend"&&hero.plannedAction==="ascend"&&other.intended==="stay"&&
       (f.changed||other.changed)&&hero.health<hero.stats.maxHealth)
-      return say("ascend","I’m heading up. I’ve had enough.",4,peer,
+      return say("ascend",variation("ascend","I’m heading up. I’ve had enough.","I need to get off this floor."),4,peer,
         peer.plannedAction==="ascend"?"I’ll walk you up.":peer.plannedAction==="stay"?"Go on. I’m staying here.":undefined);
     if(f.intended==="stay"&&hero.plannedAction==="stay"&&other.intended==="descend"&&
       peer.plannedAction==="stay"&&(f.changed||other.changed))
       return say("stay","Can we stay a little longer?",3,peer,"All right. The stairs can wait.");
-    if(!f.loot&&other.loot==="staff"&&peer.role==="healer"&&!hero.traits.includes("quiet"))
-      return say("gift","That one suits you.",2,peer);
+    if(other.loot==="coal"&&!hero.traits.includes("quiet"))
+      return say("chest","Anything good in there?",3,peer,"Depends. Do you collect coal?");
+    if(f.loot!=="staff"&&f.loot!=="spare-staff"&&f.loot!=="wrong-staff"&&other.loot==="staff"&&peer.role==="healer"&&!hero.traits.includes("quiet"))
+      return say("gift",variation("gift","That one suits you.","Now there’s a proper staff."),2,peer);
     if(f.joined&&hero.partyId&&hero.partyId===peer.partyId&&hero.partyMemberIds.length===2)
-      return say("join","Just the two of us, then.",2,peer);
+      return say("join",variation("join","Just the two of us, then.","Good. An extra pair of eyes."),2,peer);
   }
   switch(f.loot){
     case "staff":return think("staff","Oh, that fits my hand nicely.","Now that’s a fine staff.");
@@ -59,12 +64,18 @@ function moment(hero:Hero,peer:Hero|undefined,selected:boolean):Utterance|null{
   }
   if(f.survivedAtOne&&hero.health===1)return think("survived","One breath. Then another.","I’m alive? Oh, good.");
   if(!f.changed)return null;
+  if(f.reason==="low-health"&&hero.plannedAction==="shop")
+    return think("injury","I need to patch myself up.","Back to the shop. While I can still walk.");
+  if(f.reason==="gear-purchase-resupply"&&hero.plannedAction==="shop"&&!hero.equipment.weapon)
+    return think("supplies","That should pay for a weapon.");
   if(f.reason==="new-salvage-haul"&&hero.plannedAction==="shop")
     return think("haul","Time to turn all this weight into gold.");
   if(f.reason==="recent-depth-withdrawal")return think("withdraw","Not going back down there just yet.");
   if(hero.plannedAction==="descend")return think("descend","Right. Down we go.","Time to go deeper.");
   if(hero.plannedAction!=="stay")return null;
   if(f.shortOnGold&&hero.goal==="farm")return think("farm","A few more coins. Then a proper weapon.","Can’t buy steel with good intentions.");
+  if(hero.goal==="farm"&&!hero.equipment.weapon)
+    return think("unarmed","Bare hands. This should be interesting.","I could use a weapon.");
   if(f.needsPractice)return think("training","I need a bit more practice down here.");
   if(hero.goal==="test-gear"&&hero.equipment.weapon)
     return think("gear","Let’s see what this "+hero.equipment.weapon.toLowerCase()+" can do.");
@@ -109,9 +120,16 @@ export class FloorVoices {
       this.next=tick+24;
     }
     let choice:Utterance|undefined;
+    if((this.active?.priority??0)<3&&tick>=(this.spent.get("wall")??0)){
+      const witness=view.heroes.find(h=>h.sawWallOpen&&available(h)&&visible(h)&&
+        view.heroes.some(p=>p.id!==h.id&&available(p)&&p.x===h.x&&p.z===h.z));
+      if(witness)choice={heroId:witness.id,kind:"wall",priority:3,
+        text:phrasing(witness,"wall",tick,["Did you see that wall come down?","That wasn’t a doorway a moment ago."])};
+    }
     for(const h of view.heroes){
       const f=h.observation;
       if(!available(h)||!f||tick<f.tick||tick-f.tick>16||this.active?.priority===5)continue;
+      if(h.id===this.active?.heroId&&this.active.start>=f.tick)continue;
       const p=view.heroes.find(other=>f.companions.includes(other.id)&&available(other)&&
         other.x===h.x&&other.z===h.z&&visible(other));
       const line=moment(h,p,h.id===selected);
@@ -122,6 +140,7 @@ export class FloorVoices {
     }
     if(choice){
       const h=here(choice.heroId)!;
+      if(choice.kind==="wall")this.spent.set("wall",tick+50);
       this.spent.set(h.id+"/"+choice.kind,tick+400);
       this.spent.set(h.id,tick+(h.traits.includes("talkative")?110:h.traits.includes("quiet")?280:180));
       this.active={...choice,start:tick,end:tick+(choice.reply?32:47)};

@@ -8,7 +8,7 @@ export class DungeonSpeechBubble{
   private bubble?:NpcCustomerBubble;
   visible(scene:Scene,position:Vector3,height:number){
     this.bubble??=createNpcCustomerBubble("dungeon-hero-voice");
-    return positionNpcBubble(this.bubble.root,scene,position,height);
+    return positionNpcBubble(this.bubble.root,scene,position,height,true);
   }
   show(line:Utterance,name:string){
     const bubble=this.bubble!;

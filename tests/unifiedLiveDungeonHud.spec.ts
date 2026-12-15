@@ -114,6 +114,7 @@ if(shopPreview){
 test("LIVE Dungeon shares its roster, map and context across Observation and Galvik",async({page},testInfo)=>{
   // Keep the images outside the repository. No baseline comparison of the moving world.
   const previews=process.env.DSM_LIVE_PREVIEWS==="1";
+  const voicePreview=subject.includes("[voice-preview]");
   // Like the HUD preview, this is an explicit opt-in on the PR head.
   // Keep the five room shots independent of the shop and combat galleries.
   const motion=process.env.DSM_CHAMBER_MOTION==="1"||subject.includes("[chamber-motion]");
@@ -141,7 +142,7 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
     }
   }
   async function capture(mode:string){
-    if(!previews&&!roomShots)return;
+    if(!previews&&!roomShots&&!(voicePreview&&["observation","close-1280"].includes(mode)))return;
     if(mode.startsWith("chamber-")){
       // Keep inspection cards off the floor motif in the art review shots.
       await page.mouse.move(4,4);
@@ -205,13 +206,23 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   const whole=await chambers();
   expect(whole).toMatchObject({themes:["hall","crypt","guardroom","vault","hall"],
     tiles:145,lit:5,visible:5,scoped:true,unpickable:true});
+  // The paused starter seed has just formed a real two-person party.
+  const voice=page.locator("#dungeon-hero-voice");
+  await expect(voice).toBeVisible();
+  await expect(voice).toHaveAttribute("data-kind","join");
+  await expect(voice).toHaveCSS("pointer-events","none");
   await capture("observation");
-  if(previews){
+  if(previews||voicePreview){
     // Exercise the overlay against bright floor tiles, not just the black space around a distant map.
     await page.mouse.wheel(0,-600);
     for(const [width,height] of [[1280,720],[2560,1440],[1600,900]]){
       await page.setViewportSize({width,height});
       await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      if(width===1280){
+        await expect(voice).toBeVisible();
+        await expect.poll(()=>voice.evaluate(el=>el.getBoundingClientRect().bottom+8<
+          document.querySelector(".live-dungeon-unified .galvik-powers")!.getBoundingClientRect().top)).toBe(true);
+      }
       await capture("close-"+width);
     }
     await toggle.click();
@@ -358,6 +369,7 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   if(shopPreview)await hud.locator('#dungeon-floor-controls [data-floor="6"]').click();
   await hud.locator("#close-dungeon").click();
   await expect(hud).toBeHidden();
+  await expect(voice).toBeHidden();
   if(shopPreview){
     await page.setViewportSize({width:1280,height:720});
     await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtGalviksTable(1.16));

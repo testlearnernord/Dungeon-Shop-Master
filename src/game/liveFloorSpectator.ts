@@ -1,3 +1,4 @@
+import {witnessedOpening} from "./pilotIntervention.ts";
 import {stepObservation,type StepObservation} from "./dungeonVoiceFacts.ts";
 import type {GameState} from "./gameState.ts";
 import {hqDungeonAwareness,hqDungeonAwarenessIndex} from "./hqHeroAwareness.ts";
@@ -35,6 +36,7 @@ export interface LiveFloorHero {
   readonly gold:number;
   readonly visited:readonly number[];
   readonly observation?:StepObservation;
+  readonly sawWallOpen?:boolean;
   readonly knownTraps?:readonly number[];
   readonly partyId:string|null;
   readonly partyMemberIds:readonly string[];
@@ -168,6 +170,7 @@ export function selectLiveFloorSpectatorFrame(
         ...(search?{lootProgress:Math.min(1,Math.max(0,(state.worldClock.tick-search.startedTick)/REMAINS_LOOT_TICKS))}:{}),
         x:site?.x??fight!.x,z:site?.z??fight!.z,
         health:combatActor?.hp??hero.health,gold:hero.gold,
+        sawWallOpen:!!world&&witnessedOpening(world,hero.id,state.worldClock.tick),
         observation:site&&!fight?stepObservation(site,state.worldClock.tick):undefined,
         visited:site?.visited??[],knownTraps:site?.knownTraps,
         partyId:partyIds.length>1?floor+":"+partyIds.join("+"):null,

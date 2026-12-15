@@ -1,13 +1,29 @@
 import { ITEMS, type ItemId } from "./economy.ts";
-import type { VisitorRole } from "./npcVisitors.ts";
+import {isAtCounterStaffDock} from "./shopLayout.ts";
+import type {GameState} from "./gameState.ts";
+import {currentShopVisitEvents,type VisitorRole} from "./npcVisitors.ts";
 import type { TraitId } from "./traitCatalog.ts";
 import {phrasing} from "./heroVoice.ts";
 
 export type CustomerBarkKind =
   "restock" | "credit-request" | "pickup" | "paid" |
   "credit-granted" | "unserved" | "refused" | "no-need" |
-  "buyback" | "partial-sale" | "repayment" | "settled" | "checkout-wait" |
+  "used-gear" | "buyback" | "partial-sale" | "repayment" | "settled" | "checkout-wait" |
   "queue-question" | "queue-answer" | "queue-moved" | "just-enough" | "spent-all";
+
+export function unattendedCheckout(state:Pick<GameState,"shopLayout"|"employees">,
+  position:{x:number;z:number}):boolean{
+  return !isAtCounterStaffDock(state.shopLayout,position)&&
+    !state.employees.some(e=>e.job?.task==="cashier"&&e.status==="ready");
+}
+
+/** Invoked only for the transition into the existing paid visitor set. */
+export function paymentLine(state:GameState,id:string):CustomerBarkKind{
+  const receipt=currentShopVisitEvents(state.events,state.day,id);
+  if(receipt.some(e=>e.type==="debt-repayment"&&(e.repaidGold??0)>0))
+    return state.shopDebts.some(d=>d.heroId===id&&d.outstandingGold>0)?"repayment":"settled";
+  return state.adventurers.some(h=>h.id===id&&h.gold===0)?"spent-all":"paid";
+}
 
 export interface CustomerBarkContext {
   readonly heroId: string;
@@ -44,6 +60,8 @@ export function customerBark(context:CustomerBarkContext):string {
     case "unserved":return choose("No "+item+"? I’ll take my chances.","Still no "+item+". I’m done waiting.");
     case "refused":return choose("No credit. Understood.","Keep your ledger. I’m leaving.");
     case "no-need":return choose("Packed and ready. Good.","For once, I get to keep my money.");
+    case "used-gear":return itemId==="staff"||itemId==="forged-staff"?
+      choose("Interested in a secondhand staff?","What’ll you give me for the staff?"):"Want to buy my "+item+"?";
     case "buyback":return itemId==="iron-ore"?choose("Buying iron today?","I’ve got ore. Got any coin?"):
       itemId==="coal"?choose("What’s coal worth today?","Got some coal to sell.") :
       choose("I’ve got something to sell.","What’ll you give me for this?");
@@ -63,5 +81,6 @@ export function customerBarkPriority(kind:CustomerBarkKind):number {
   if(kind==="settled"||kind==="repayment"||kind==="queue-answer")return 5;
   if(["paid","spent-all","credit-granted","checkout-wait","queue-question","buyback"].includes(kind))return 4;
   if(["partial-sale","just-enough","unserved","refused"].includes(kind))return 3;
+  if(kind==="credit-request"||kind==="restock"||kind==="used-gear")return 3;
   return kind==="pickup"?2:1;
 }

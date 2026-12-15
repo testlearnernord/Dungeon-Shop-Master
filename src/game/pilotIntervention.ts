@@ -1,6 +1,17 @@
+import type {SpatialDungeonWorld} from "./spatialDungeonExploration.ts";
+import {hasDungeonLineOfSight} from "./heroPerception.ts";
+
 import type {GameState} from "./gameState.ts";
 import {liveExpeditionLayout,tileAt,type PilotWallId} from "./dungeonLayout.ts";
 import {dungeonWorldAt,setDungeonWorld} from "./dungeonWorldState.ts";
+// Only observers of a newly committed opening can react. A load or a
+// previously opened doorway is not an event.
+const openings=new WeakMap<SpatialDungeonWorld,{tick:number;observers:Set<string>}>();
+export function witnessedOpening(world:SpatialDungeonWorld,id:string,tick:number):boolean{
+  const opening=openings.get(world);
+  return !!opening&&opening.tick<=tick&&tick-opening.tick<16&&opening.observers.has(id);
+}
+
 /** Only valid authored seals, monotonic committed overlay. Caller owns divine pause. */
 export function openPilotWall(state:GameState,floor:number,id:PilotWallId):{state:GameState;message:string}{
   if(!state.liveDungeon.enabled||floor!==1)return {state,message:"Wallbreaker is only available on the pilot floor."};
@@ -8,5 +19,10 @@ export function openPilotWall(state:GameState,floor:number,id:PilotWallId):{stat
   if(!wall||tileAt(layout,wall.x,wall.z)!=="wall")return {state,message:"No intact seal at this target."};
   if(state.liveDungeon.combats.some(c=>c.encounter.floor===1))return {state,message:"Wait until the active floor battle settles."};
   const world=dungeonWorldAt(state.dungeonWorlds,1);
-  return {state:{...state,dungeonWorlds:setDungeonWorld(state.dungeonWorlds,1,{...world,openedWalls:[...(world.openedWalls??[]),id]})},message:id==="relic-seal"?"Secret chamber revealed.":"Crypt shortcut opened."};
+  const opened={...world,openedWalls:[...(world.openedWalls??[]),id]};
+  const observers=new Set(world.heroes.filter(p=>state.adventurers.some(h=>
+    h.id===p.heroId&&h.floor===1&&h.status==="exploring"&&h.health>0)&&
+    hasDungeonLineOfSight(layout,p,wall)).map(p=>p.heroId));
+  openings.set(opened,{tick:state.worldClock.tick,observers});
+  return {state:{...state,dungeonWorlds:setDungeonWorld(state.dungeonWorlds,1,opened)},message:id==="relic-seal"?"Secret chamber revealed.":"Crypt shortcut opened."};
 }

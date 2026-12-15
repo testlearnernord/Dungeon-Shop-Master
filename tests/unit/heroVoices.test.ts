@@ -120,14 +120,65 @@ test("one real warning, one nearby reply, silence if the listener leaves",()=>{
 
 test("a buffered combat heal must land, herbs precede spells, archived casts do not speak",()=>{
   const combat=new CombatVoices();
-  const specs=[{id:a.id,team:"heroes" as const,magicHeals:1,healCharges:1},{id:b.id,team:"heroes" as const}];
-  const frame=(t:number)=>({t,actors:[a,b].map(h=>({id:h.id,hp:3,...origin,phase:"move" as const})),projectiles:[]});
+  const player={...origin,hp:3,maxHp:12,damage:2,armor:0,speed:2,reach:1,
+    team:"heroes" as const,style:"melee" as const};
+  const specs=[{...player,id:a.id,role:"healer" as const,magicHeals:1,healCharges:1},
+    {...player,id:b.id,role:"tank" as const}];
+  const frame=(t:number)=>({t,actors:[a,b].map(h=>({id:h.id,hp:3,...origin,stamina:10,heading:0,phase:"move" as const})),projectiles:[]});
   const cues=[.1,1,5].map(t=>({t,kind:"heal" as const,actorId:a.id,targetId:b.id,amount:t===.1?0:4}));
-  const read=(t:number)=>combat.sample(frame(t),cues as never,specs as never,seen);
+  const read=(t:number)=>combat.sample(frame(t),cues,specs,seen);
   assert.equal(read(0),null);
   assert.equal(read(.1),null);
   assert.equal(read(.99),null);
   assert.equal(read(1)?.heroId,b.id);
   assert.match(read(5)!.text,/last spell/);
-  assert.equal(new CombatVoices().sample(frame(5),cues as never,specs as never,seen),null);
+  assert.equal(new CombatVoices().sample(frame(5),cues,specs,seen),null);
+});
+
+test("visible companions can actually discuss coal and an agreed escort",()=>{
+  const chest=scene([person(a,{}),person(b,{loot:"coal"})]);
+  const voices=new FloorVoices();
+  assert.match(voices.sample(chest,null,seen)!.text,/Anything good/);
+  assert.match(voices.sample(chest,null,seen,82)!.text,/coal/);
+  const leaving=scene([person(a,{intended:"ascend"}),person(b,{intended:"stay"})]);
+  const agreed={...leaving,heroes:leaving.heroes.map(h=>({...h,plannedAction:"ascend" as const,health:1}))};
+  const escort=new FloorVoices();
+  assert.equal(escort.sample(agreed,null,seen)?.heroId,a.id);
+  assert.match(escort.sample(agreed,null,seen,82)!.text,/walk you up/);
+});
+
+test("Wallbreaker needs sight of the intact surface, company and a fresh opening",async()=>{
+  const {openPilotWall,witnessedOpening}=await import("../../src/game/pilotIntervention.ts");
+  const {dungeonNeighbors}=await import("../../src/game/dungeonLayout.ts");
+  const first=generateExpeditionLayout(seed,1),wall=first.pilot!.walls[0];
+  const point=dungeonNeighbors(first,wall)[0];
+  assert(point);
+  const state=activateLiveDungeon(game);
+  const heroes=[a,b].map(h=>({heroId:h.id,...point,visited:[point.z*first.width+point.x]}));
+  const setup={...state,adventurers:[a,b].map(h=>({...h,floor:1 as const})),
+    dungeonWorlds:[{floor:1 as const,world:{heroes,resolvedFeatureIds:[]}}]};
+  const next=openPilotWall(setup,1,wall.id).state;
+  const world=next.dungeonWorlds[0].world,tick=next.worldClock.tick;
+  assert(witnessedOpening(world,a.id,tick));
+  assert(!witnessedOpening(world,"absent",tick));
+  assert(!witnessedOpening(structuredClone(world),a.id,tick));
+  const frame=selectLiveFloorSpectatorFrame(next,1)!;
+  assert.equal(new FloorVoices().sample(frame,null,seen)?.kind,"wall");
+  assert.equal(new FloorVoices().sample({...frame,heroes:frame.heroes.slice(0,1)},null,seen),null);
+});
+
+test("staff reaching the counter and a fresh shop arrival invalidate old lines",async()=>{
+  const {unattendedCheckout,paymentLine}=await import("../../src/game/npcCustomerBarks.ts");
+  const {counterDockPoint}=await import("../../src/game/shopLayout.ts");
+  const dock=counterDockPoint(game.shopLayout,"staff"),away={x:dock.x+4,z:dock.z};
+  assert(unattendedCheckout(game,away));
+  assert(!unattendedCheckout(game,dock));
+  const cashier={...game.employees[0],job:{task:"cashier" as const,point:dock,targetId:a.id}};
+  assert(unattendedCheckout({...game,employees:[{...cashier,status:"walking"}]},away));
+  assert(!unattendedCheckout({...game,employees:[{...cashier,status:"ready"}]},away));
+  const receipt={day:game.day,adventurerId:a.id,type:"debt-repayment" as const,repaidGold:2,message:"",id:"receipt"};
+  const paid={...game,events:[receipt],adventurers:[{...a,gold:0}]};
+  assert.equal(paymentLine(paid,a.id),"settled");
+  assert.equal(paymentLine({...paid,shopDebts:[{...game.shopDebts[0],heroId:a.id,outstandingGold:2}]},a.id),"repayment");
+  assert.equal(paymentLine({...paid,events:[receipt,{...receipt,type:"shop-arrival"}]},a.id),"spent-all");
 });
