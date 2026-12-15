@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
+import {FloorVoices} from "../../src/game/dungeonVoices.ts";
+import {selectLiveFloorSpectatorFrame} from "../../src/game/liveFloorSpectator.ts";
 import {activateLiveDungeon} from "../../src/game/liveDungeonRuntime.ts";
-import {generateExpeditionLayout,dungeonNeighbors,dungeonShortestPath}
+import {generateExpeditionLayout,dungeonNeighbors,dungeonShortestPath,isPilotSanctuary}
   from "../../src/game/dungeonLayout.ts";
 import {emptySpatialDungeonWorld,spatialRetreatDestination}
   from "../../src/game/spatialDungeonExploration.ts";
@@ -61,12 +63,13 @@ function blockedContactFixture(size:1|2){
     });
   assert.equal(party.length,size);
   // All other sites are resolved below. Neither their original feature
-  // coordinates nor an arbitrary distance from the entrance constrain
-  // a physical contact fixture. Only the two actual exits matter.
+  // coordinates nor distance determine pursuit, but the authored entry
+  // sanctuary explicitly excludes Ghouls. Both packs must be able to move.
   const at=layout.tiles.flatMap((tile,i)=>tile!=="wall"?
     [{x:i%layout.width,z:Math.floor(i/layout.width)}]:[]).find(p=>
       (p.x!==layout.entrance.x||p.z!==layout.entrance.z)&&
-      dungeonNeighbors(layout,p).length===2);
+      !isPilotSanctuary(layout,p)&&dungeonNeighbors(layout,p).length===2&&
+      dungeonNeighbors(layout,p).every(n=>!isPilotSanctuary(layout,n)));
   assert(at,"Expected a real non-entrance tile with exactly two open edges");
   const exits=dungeonNeighbors(layout,at);
   const generated=advanceDungeonMonsterWorld(emptySpatialDungeonWorld(),layout,1,0);
@@ -90,6 +93,21 @@ function blockedContactFixture(size:1|2){
   return {store:new GameStore(ready),party,heroId:party[0].id,
     featureId:blockers[0].id,...at};
 }
+
+test("a real blocked escape is a private thought and ends at physical contact",()=>{
+  const {store,heroId}=blockedContactFixture(2);
+  const voices=new FloorVoices();
+  store.advanceWorldTime(50);
+  const blocked=selectLiveFloorSpectatorFrame(store.state,1)!;
+  assert.equal(voices.sample(blocked,null,()=>true),null);
+  const line=voices.sample(blocked,heroId,()=>true);
+  assert.equal(line?.kind,"corner");
+  assert(line?.thought);
+  store.advanceWorldTime(50);
+  const fight=selectLiveFloorSpectatorFrame(store.state,1)!;
+  assert(fight.heroes.some(h=>h.id===heroId&&h.inCombat));
+  assert.equal(voices.sample(fight,heroId,()=>true),null);
+});
 
 test("pursuing Ghoul crosses onto a stationary hero and starts exactly one true GroupCombat",()=>{
   const {store,heroId,featureId,x,z}=blockedContactFixture(1);
