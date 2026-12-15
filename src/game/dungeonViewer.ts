@@ -2285,7 +2285,7 @@ export class DungeonViewer {
         this.paintFloor(view);
       }
       if(!this.liveArena.isActive)
-        this.replayScene?.advanceLiveFloorPresentation(dt);
+        this.replayScene?.advanceLiveFloorPresentation(dt,state.worldClock.tick);
       this.paintCameraFootprint();
       const frame=this.liveFloorProjectionCache?.view,hero=this.selectedFloorHeroId;
       const seen=hero&&frame?selectHeroFloorPerception(this.layout,frame,hero)?.visible:null;

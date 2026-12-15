@@ -1,0 +1,133 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createGameState} from "../../src/game/gameState.ts";
+import {GameStore} from "../../src/game/gameStore.ts";
+import {activateLiveDungeon} from "../../src/game/liveDungeonRuntime.ts";
+import {selectLiveFloorSpectatorFrame} from "../../src/game/liveFloorSpectator.ts";
+import {generateExpeditionLayout} from "../../src/game/dungeonLayout.ts";
+import {advanceSpatialDungeonPartyStep,chooseDungeonTravelStep} from "../../src/game/spatialDungeonExploration.ts";
+import {createSave,parseSave} from "../../src/game/campaignSave.ts";
+import {receivedTreasure} from "../../src/game/dungeonVoiceFacts.ts";
+import {FloorVoices,CombatVoices} from "../../src/game/dungeonVoices.ts";
+import {customerBark,customerThought} from "../../src/game/npcCustomerBarks.ts";
+import {asksForHelp} from "../../src/game/heroVoice.ts";
+
+const seed=7351,game=createGameState(seed);
+const [a,b]=game.adventurers.map(h=>({...h,status:"exploring" as const,floor:2 as const}));
+const layout=generateExpeditionLayout(seed,2);
+const visited=layout.tiles.flatMap((t,i)=>t==="wall"?[]:[i]);
+const origin={x:5,z:5},plate={x:5,z:6},cell=plate.z*layout.width+plate.x;
+const site={heroId:a.id,...origin,visited};
+const second={...site,heroId:b.id};
+const memory={...site,knownTraps:[cell]};
+const seen=()=>true;
+
+test("real trap damage teaches only the survivor present, with strict optional save data",()=>{
+  assert(layout.features.some(f=>f.x===plate.x&&f.z===plate.z&&f.kind==="trap"));
+  const result=advanceSpatialDungeonPartyStep([a],{heroes:[site,second],resolvedFeatureIds:[]},seed,1,
+    undefined,{tacticalStep:plate,deferCombat:true});
+  assert(result.ticks[0].adventurer.health<a.health);
+  assert.deepEqual(result.world.heroes.find(h=>h.heroId===a.id)?.knownTraps,[cell]);
+  assert.equal(result.world.heroes.find(h=>h.heroId===b.id)?.knownTraps,undefined);
+  const roundTrip=(p:typeof site)=>{
+    const state={...game,dungeonWorlds:[{floor:2 as const,world:{heroes:[p],resolvedFeatureIds:[]}}]};
+    return parseSave(JSON.stringify(createSave(state))).dungeonWorlds[0].world.heroes[0];
+  };
+  assert.deepEqual(roundTrip(site),site);
+  assert.deepEqual(roundTrip(memory),memory);
+  assert.throws(()=>roundTrip({...memory,visited:visited.filter(i=>i!==cell)}),/knownTraps/);
+  assert.throws(()=>roundTrip({...memory,knownTraps:[cell,cell]}),/knownTraps/);
+  assert.throws(()=>roundTrip({...memory,knownTraps:[origin.z*layout.width+origin.x]}),/knownTraps/);
+});
+
+test("a companion can warn and redirect a real step, never granting global sight or blocking a single exit",()=>{
+  const target={routeToKnownTarget:{x:5,z:7}};
+  const warnings:unknown[]=[];
+  const route=(group:typeof site[],opts=target)=>chooseDungeonTravelStep(layout,group,new Set(),opts,w=>warnings.push(w));
+  assert.deepEqual(route([second,site]),plate);
+  assert.deepEqual(warnings,[]);
+  const safe=route([second,memory]);
+  assert(safe);
+  assert.notDeepEqual(safe,plate);
+  assert.deepEqual(warnings,[{heroId:a.id,cell,detour:true}]);
+  const step=advanceSpatialDungeonPartyStep([b,a],{heroes:[memory,second],resolvedFeatureIds:[]},
+    seed,1,undefined,{...target,deferCombat:true});
+  assert.deepEqual(step.trapWarning,warnings[0]);
+  assert(step.world.heroes.every(p=>p.x===safe.x&&p.z===safe.z));
+  assert.equal(step.world.heroes.find(h=>h.heroId===b.id)?.knownTraps,undefined);
+  assert.deepEqual(route([second]),plate);
+  assert.deepEqual(route([second,memory],{routeToKnownTarget:plate}),plate);
+  assert.deepEqual(warnings.at(-1),{heroId:a.id,cell,detour:false});
+  assert.deepEqual(chooseDungeonTravelStep(layout,[memory],new Set(),{tacticalStep:plate}),plate);
+});
+
+test("shop thoughts stay private and help depends on the speaker's own sight",()=>{
+  assert(customerThought("just-enough"));
+  assert(!customerThought("queue-question"));
+  assert.match(customerBark({heroId:a.id,role:"healer",kind:"just-enough",itemId:"forged-staff"}),/25 gold/);
+  assert.equal(asksForHelp({...a,traits:["quiet"]},0,true),"Help. Please.");
+  assert.doesNotMatch(asksForHelp({...a,traits:["careful"]},1,false),/ghoul/i);
+});
+
+test("chest commentary is personal even when gold was shared",()=>{
+  const base={...a,equipment:{weapon:null,armor:null},role:"healer" as const};
+  const armed={...base,equipment:{weapon:"Staff",armor:null}};
+  assert.equal(receivedTreasure(base,{...base,gold:100}),undefined);
+  assert.equal(receivedTreasure(base,armed),"staff");
+  assert.equal(receivedTreasure(armed,{...armed,inventory:{...armed.inventory,finds:{staff:1}}}),"spare-staff");
+  assert.equal(receivedTreasure(base,{...base,inventory:{...base.inventory,finds:{spear:1}}}),"wrong-spear");
+});
+
+test("real world steps reach only the live projection, without consuming RNG or persisting lines",()=>{
+  const store=new GameStore(activateLiveDungeon(game));
+  store.advanceWorldTime(50);
+  const view=selectLiveFloorSpectatorFrame(store.state,1)!;
+  assert(view.heroes.some(h=>h.observation?.tick===50));
+  const saved=JSON.stringify(store.state);
+  const voices=new FloorVoices();
+  for(const hero of view.heroes)voices.sample(view,hero.id,seen);
+  assert.equal(JSON.stringify(store.state),saved);
+  const reload=selectLiveFloorSpectatorFrame(parseSave(JSON.stringify(createSave(store.state))),1)!;
+  assert(reload.heroes.every(h=>!h.observation));
+});
+
+const person=(h:typeof a,facts:object)=>({...h,activity:"exploring" as const,inCombat:false,...origin,
+  partyId:"pair",partyMemberIds:[a.id,b.id],visited,goal:null,plannedAction:null,
+  observation:{tick:50,changed:true,companions:[h.id===a.id?b.id:a.id],...facts}});
+const scene=(heroes:ReturnType<typeof person>[])=>({day:1,floor:2 as const,worldTick:50,heroes,fights:[],resolved:[]});
+test("private lines require focus, expire on deselection and never restart on camera changes",()=>{
+  const voices=new FloorVoices(),view=scene([person(a,{loot:"staff"})]);
+  assert.equal(voices.sample(view,null,seen),null);
+  const first=voices.sample(view,a.id,seen);
+  assert(first?.thought);
+  assert.equal(voices.sample(view,a.id,seen),first);
+  assert.equal(voices.sample(view,null,seen),null);
+  assert.equal(voices.sample(view,a.id,seen),null);
+  assert.equal(new FloorVoices().sample(view,a.id,seen,100),null);
+});
+
+test("one real warning, one nearby reply, silence if the listener leaves",()=>{
+  const party=scene([person(a,{warning:"detour"}),person(b,{})]);
+  const voices=new FloorVoices();
+  assert.equal(voices.sample(party,null,seen)?.heroId,a.id);
+  assert.equal(voices.sample(party,null,seen,82)?.heroId,b.id);
+  assert.equal(voices.sample(party,null,seen,122),null);
+  const split=new FloorVoices();
+  split.sample(party,null,seen);
+  assert.equal(split.sample(scene([party.heroes[0]]),null,seen,82),null);
+  assert.equal(new FloorVoices().sample(party,null,h=>h.id!==b.id),null);
+});
+
+test("a buffered combat heal must land, herbs precede spells, archived casts do not speak",()=>{
+  const combat=new CombatVoices();
+  const specs=[{id:a.id,team:"heroes" as const,magicHeals:1,healCharges:1},{id:b.id,team:"heroes" as const}];
+  const frame=(t:number)=>({t,actors:[a,b].map(h=>({id:h.id,hp:3,...origin,phase:"move" as const})),projectiles:[]});
+  const cues=[.1,1,5].map(t=>({t,kind:"heal" as const,actorId:a.id,targetId:b.id,amount:t===.1?0:4}));
+  const read=(t:number)=>combat.sample(frame(t),cues as never,specs as never,seen);
+  assert.equal(read(0),null);
+  assert.equal(read(.1),null);
+  assert.equal(read(.99),null);
+  assert.equal(read(1)?.heroId,b.id);
+  assert.match(read(5)!.text,/last spell/);
+  assert.equal(new CombatVoices().sample(frame(5),cues as never,specs as never,seen),null);
+});

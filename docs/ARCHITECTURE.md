@@ -5,6 +5,10 @@
 
 **Combat contract:** All live encounters and the isolated Combat Lab use the same 60-Hz group motor, hero attributes, gear, tactics, defense and physical retreat policy. Enemy abilities and terrain may differ; hero rules do not. There is no elapsed-time fight cap. After 30 seconds without an effective HP cue or measurable retreat advance, the shared progress policy requests retreat; persistent blockage can resolve as a recorded stalemate. Combat can cross day boundaries. Stored positions are capped at 2,401 frames, preserving the initial frame and latest minute at 10 Hz; older positions are thinned, not the combat events. Alpha v55 is the only supported campaign schema. Reject v54 and earlier explicitly; no migration or legacy adapter. Current-format Save/Load must be deterministic.
 
+## Committed observations and live speech
+
+Store knownTraps only on the survivor’s per-floor spatial progress. The optional list must be unique, personally visited trap cells. The shared travel selector and preview respect this knowledge before a normal step. The tactical AI retains priority. dungeonVoiceFacts associates transient observations with immutable personal steps via a WeakMap. The spectator reads the committed recipient, threat reaction and pre/post negotiation actions. FloorVoices gates output by world ticks, focus, presence and visibility. CombatVoices consumes only presented live cues, counting actual successful heals in herb-first order. No speech RNG, writes to the world feed, saved dialogue queues or replay reconstruction.
+
 ## 1. Execution model and ownership
 
 ```text

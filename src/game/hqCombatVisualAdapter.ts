@@ -5,7 +5,7 @@ import type {HqHeroPresentation,HqHeroPresentationScene,HqPresentationIdentity} 
 import type {GroupReplayFrame,CombatantSpec,GroupCombatCue,GroupOutcome} from "./groupCombat.ts";
 import {hqCombatCue,hqCombatTransition} from "./hqCombatCue.ts";
 import {hqCombatFaceContext} from "./hqHeroRuntimeFace.ts";
-import {hqIdentityFacePhase} from "./hqHeroLivingActing.ts";
+import {hqIdentityFacePhase,hqDisplayedSpeech,type HqSpeechTurn} from "./hqHeroLivingActing.ts";
 
 /** One presentation bridge per existing actor. The procedural root retains
  * camera/HUD/grapple ownership; only its body meshes are hidden. The HQ
@@ -33,7 +33,7 @@ export class HqCombatVisualAdapter{
     this.request.hide();this.visibility(false);this.current=reason;this.physical=null;this.gripError=null;this.blendWeight=1;
   }
   update(spec:CombatantSpec,actor:GroupReplayFrame["actors"][number],time:number,age:number,
-    frames:readonly GroupReplayFrame[],cues:readonly GroupCombatCue[],participants:readonly CombatantSpec[]=[],encounterId="face-view",outcome?:GroupOutcome):void{
+    frames:readonly GroupReplayFrame[],cues:readonly GroupCombatCue[],participants:readonly CombatantSpec[]=[],encounterId="face-view",outcome?:GroupOutcome,turn?:HqSpeechTurn|null):void{
     if(this.closed)return;
     const selection=hqCombatCue(spec,actor,time,age,frames,cues);
     if(this.request.state.status!=="ready"){this.hide(this.request.state.status);return;}
@@ -54,7 +54,7 @@ export class HqCombatVisualAdapter{
       body.visualRoot.rotation.set(0,selection.visualYaw??0,0);
       const transition=hqCombatTransition(spec,actor,time,age,frames,cues,selection);
       this.blendWeight=transition?.weight??1;
-      const result=this.request.pose(selection.action,selection.progress,selection.variant??0,this.blendWeight,transition?.source,this.request.anatomicalStatus==="ready"?{...hqCombatFaceContext(actor.id,time,frames,cues,participants,encounterId,outcome),traits:this.traits,phase:hqIdentityFacePhase(actor.id)}:undefined);
+      const result=this.request.pose(selection.action,selection.progress,selection.variant??0,this.blendWeight,transition?.source,this.request.anatomicalStatus==="ready"?{...hqCombatFaceContext(actor.id,time,frames,cues,participants,encounterId,outcome),...hqDisplayedSpeech(actor.id,turn??null,false),traits:this.traits,phase:hqIdentityFacePhase(actor.id)}:undefined);
       if(result.status!=="selected"){this.hide("missing-clip");return;}
       this.current=selection.action;this.visibility(true);
     }catch(error){console.warn("HQ combat visual fallback",error);this.dispose();}

@@ -261,7 +261,7 @@ function validateSpatialDungeonWorld(
   if(progress.length>100)fail(path+".heroes","is oversized");
   const seenHeroes=new Set<string | number>();
   progress.forEach((value,i)=>{
-    const item=path+".heroes["+i+"]",hero=object(value,item,["heroId","x","z","visited"]);
+    const item=path+".heroes["+i+"]",hero=object(value,item,["heroId","x","z","visited"],["knownTraps"]);
     const id=text(hero.heroId,item+".heroId");
     if(!heroIds.has(id))fail(item+".heroId","is unknown");
     unique(id,seenHeroes,item+".heroId");
@@ -277,6 +277,16 @@ function validateSpatialDungeonWorld(
       if(map.tiles[idx]==="wall")fail(item+".visited["+n+"]","cannot include a wall");
       unique(idx,visitedIds,item+".visited["+n+"]");
     });
+    if(hero.knownTraps!==undefined){
+      const sites=new Set(map.features.filter(f=>f.kind==="trap").map(f=>f.z*map.width+f.x));
+      const cells=array(hero.knownTraps,item+".knownTraps");
+      if(!cells.length||cells.length>sites.size)fail(item+".knownTraps","invalid number of remembered traps");
+      for(const raw of cells){
+        const index=integer(raw,item+".knownTraps",0,map.tiles.length-1);
+        if(!visitedIds.has(index)||!sites.delete(index))
+          fail(item+".knownTraps","must be distinct personally visited trap sites");
+      }
+    }
     if(!visitedIds.has(z*map.width+x))fail(item+".visited","must include current location");
     // Physical ascent from Floor 2 can land on Floor 1's lower stair too.
     // No upper-entrance tile should be fabricated for genuine stair arrivals.

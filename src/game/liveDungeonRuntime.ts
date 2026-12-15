@@ -1,3 +1,5 @@
+import {WHOLESALE_GOODS} from "./economy.ts";
+import {observeStep,receivedTreasure} from "./dungeonVoiceFacts.ts";
 import {gearForItem} from "./gearCatalog.ts";
 import {readShopVisitFeedback} from "./shopVisitFeedback.ts";
 import {DUNGEON_STEP_INTERVAL_TICKS} from "./dungeonPacing.ts";
@@ -383,7 +385,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const world=dungeonWorldAt(dungeonWorlds,floor);
     const spawn=layout.entrance,cell=spawn.z*layout.width+spawn.x;
     const old=world.heroes.find(h=>h.heroId===hero.id);
-    const landed={heroId:hero.id,...spawn,visited:old?
+    const landed={...old,heroId:hero.id,...spawn,visited:old?
       old.visited.includes(cell)?old.visited:[...old.visited,cell]:[cell]};
     dungeonWorlds=setDungeonWorld(dungeonWorlds,floor,{...world,
       heroes:[...world.heroes.filter(h=>h.heroId!==hero.id),landed]});
@@ -774,6 +776,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     uniqueRelics=newRelics;
     const newFinder=relicFinder;
     const independent=new Map<string,HeroDungeonDecision>();
+    const reasons=new Map<string,DungeonDecisionReason>();
     const decisionDetails=diagnostic?new Map<string,{
       checks:Record<string,boolean>;reason?:DungeonDecisionReason}>():undefined;
     const bossReady=!clearedLevel10&&isBossExpeditionParty(
@@ -801,7 +804,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
         chooseLiveHeroDungeonDecision(individual.adventurer,
           progress,individual.replay,layout,result.world,bossReady,
           carriedDungeonFindCount(byId.get(individual.adventurer.id)!),
-          detail?(reason)=>{detail.reason=reason;}:undefined,
+          reason=>{reasons.set(individual.adventurer.id,reason);if(detail)detail.reason=reason;},
           plans.get(individual.adventurer.id),!clearedLevel10,
           byId.get(individual.adventurer.id)!.health,tick,
           ()=>individual.adventurer.lastShopExitTick===undefined?undefined:
@@ -836,6 +839,28 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           action:decision.action,goal:decision.goal,reason:detail.reason});
       const planChanged=decision&&!homeward
         ?recordLivePlan(plans,individual.adventurer,decision,tick):false;
+      const site=result.world.heroes.find(p=>p.heroId===id);
+      if(site&&!result.pendingCombat&&individual.adventurer.health>0){
+        const before=readyGroup.find(member=>member.id===id)!;
+        const reaction=id===hero.id?threat??remembered:null;
+        const h=individual.adventurer;
+        const starter=planChanged&&decision?.goal==="farm"&&!h.equipment.weapon?
+          WHOLESALE_GOODS.find(item=>item.kind==="weapon"&&gearForItem(item.id)?.role===h.role):undefined;
+        observeStep(site,{tick,changed:planChanged,
+          joined:id===hero.id&&readyGroup.length===2&&!state.dungeonParties?.some(p=>
+            p.floor===floor&&readyGroup.every(member=>p.memberIds.includes(member.id))),
+          shortOnGold:!!starter&&h.gold<starter.salePrice,
+          needsPractice:planChanged&&floor<9&&!!h.equipment.weapon&&!canRiskOrdinaryDescent(h)&&
+            canRiskOrdinaryDescent({...h,level:h.level+1}),
+          intended:!homeward&&!withdrawing?independent.get(id)?.action:undefined,
+          reason:!homeward&&!withdrawing?reasons.get(id):undefined,
+          action:reaction?.action,sighted:!!reaction&&!!seen,
+          rally:id===hero.id&&!reaction&&waiting?rendezvous?.peerId:undefined,
+          companions:readyGroup.filter(h=>h.id!==id).map(h=>h.id),
+          warning:result.trapWarning?.heroId===id?(result.trapWarning.detour?"detour":"cross"):undefined,
+          loot:individual.replay.steps.some(step=>step.action==="treasure")
+            ?receivedTreasure(before,individual.adventurer):undefined});
+      }
       if(homeward&&!plans.has(id)&&committedMemory&&individual.adventurer.status==="exploring")
         recordLivePlan(plans,individual.adventurer,{goal:"resupply",action:"shop"},tick);
       const savedPlan=plans.get(id);
@@ -1252,7 +1277,7 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
       const decision:HeroDungeonDecision=returning?{goal:"resupply",action:"shop"}:
         chooseLiveHeroDungeonDecision(h,progress,t.replay,
           undefined,undefined,bossReady,carriedDungeonFindCount(party.find(m=>m.id===h.id)!),
-          diagnostic?reason=>{reasons.set(h.id,reason);}:undefined,plans.get(h.id),bossAvailable,
+          reason=>{reasons.set(h.id,reason);},plans.get(h.id),bossAvailable,
           party.find(m=>m.id===h.id)!.health,state.worldClock.tick,
           ()=>h.lastShopExitTick===undefined?undefined:readShopVisitFeedback(state.events,h.id,h.lastShopExitTick));
       return [h.id,decision] as const;
@@ -1282,7 +1307,11 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
               carriedDungeonFindCount(tick.adventurer)>carriedDungeonFindCount(party.find(m=>m.id===id)!),
             partyChangedAction:decision.action!==independent.get(id)?.action},
           action:decision.action,goal:decision.goal,reason:reasons.get(id)});
-        recordLivePlan(plans,tick.adventurer,decision,state.worldClock.tick);
+        const changed=recordLivePlan(plans,tick.adventurer,decision,state.worldClock.tick);
+        if(progress)observeStep(progress,{tick:state.worldClock.tick,changed,
+          intended:independent.get(id)?.action,reason:reasons.get(id),
+          survivedAtOne:tick.adventurer.health===1,
+          companions:survivors.map(m=>m.id).filter(other=>other!==id)});
         const plan=plans.get(id);
         const escapedPack=retreatDestination&&settled.world.monsters?.find(m=>
           m.id===fight.encounter.featureId);

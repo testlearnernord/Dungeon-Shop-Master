@@ -81,9 +81,9 @@ export interface NpcCustomerBubble {
 }
 
 /** One quiet shared speech bubble, never a dialogue panel or new NPC AI. */
-export function createNpcCustomerBubble():NpcCustomerBubble {
+export function createNpcCustomerBubble(id="npc-customer-bark"):NpcCustomerBubble {
   const root=document.createElement("div");
-  root.id="npc-customer-bark";
+  root.id=id;
   root.className="npc-customer-bark";
   root.hidden=true;
   root.setAttribute("role","note");

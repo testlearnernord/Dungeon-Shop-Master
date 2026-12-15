@@ -379,3 +379,15 @@
 #hud .day-panel:has(#save-status[data-error="true"]) #shop-status-content{
   max-height:min(39dvh,340px);
 }
+
+/* Private focus thoughts and actual speech share an unobtrusive anchor. */
+.npc-customer-bark.hero-thought{
+  background:rgba(21,24,39,.92);border-color:#a9bade94;
+  color:#e4eafb;font-style:italic;border-radius:18px;
+}
+.npc-customer-bark.hero-thought strong{color:#c4cdeb;font-style:normal}
+.npc-customer-bark.hero-thought strong::after{content:" · thought";font-weight:500}
+.npc-customer-bark.hero-thought::after{
+  width:6px;height:6px;bottom:-9px;left:48%;border:1px solid #a9bade94;
+  border-radius:50%;background:#151827;transform:none;box-shadow:6px 6px 0 -2px #c4cdeb;
+}
