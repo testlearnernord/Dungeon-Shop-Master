@@ -4,7 +4,7 @@ Strict campaign schema: v55. Verified baseline on 2026-12-06 at main 5a04bb55 af
 
 ## Hero voices
 
-Shop, LIVE floor and live combat reactions now use existing receipts, choices and observed events. Remembered trap locations affect movement. Long-term social memory remains on hold. Savings targets, forge commissions and mentor roles still need gameplay rules before heroes can claim them.
+Shop, LIVE floor and live combat reactions now use existing receipts, choices and observed events. Remembered trap locations affect movement. Long-term social memory remains on hold. Named forge requests reserve real merchandise until pickup or expiry. Savings targets and mentor roles still need gameplay rules before heroes can claim them.
 
 ## Shop interface review
 

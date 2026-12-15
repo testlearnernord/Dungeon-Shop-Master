@@ -1,0 +1,56 @@
+import {craftAtCellarForge,isForgeOutput,type ForgeOutput} from "./cellarForge.ts";
+import {ITEMS,unclaimedStock} from "./economy.ts";
+import type {GameState} from "./gameState.ts";
+import {matchesShopRequest} from "./shopRuntime.ts";
+import {forecastShoppingIntents} from "./shopperIntents.ts";
+
+export type ForgeOrderAction="craft"|"reserve"|"release";
+export interface ForgeOrder {
+  readonly eventId:string;
+  readonly customer:string;
+  readonly output:ForgeOutput;
+  readonly dueTick:number;
+  readonly action:ForgeOrderAction;
+  readonly awaitingPickup:boolean;
+}
+
+/** A visitor can only commission the affordable upgrade they are physically
+ * waiting for. There is no separate order clock or synthetic customer. */
+export function availableForgeOrders(state:GameState):ForgeOrder[]{
+  const requests=state.shopRequests.filter(r=>r.reason==="unavailable"&&
+    r.dueTick>state.worldClock.tick&&isForgeOutput(r.itemId)&&
+    !state.shopCarts.some(c=>c.heroId===r.heroId));
+  if(!requests.length)return [];
+  const plans=forecastShoppingIntents(state);
+  const orders:ForgeOrder[]=[];
+  for(const entry of requests){
+    const plan=plans.get(entry.heroId);
+    if(!isForgeOutput(entry.itemId)||!matchesShopRequest(entry,plan))continue;
+    const customer=state.adventurers.find(h=>h.id===entry.heroId)!.name;
+    const action=entry.forgeOrder?"release":
+      unclaimedStock(state,entry.itemId).freeBag>0?"reserve":"craft";
+    orders.push({eventId:entry.eventId,customer,output:entry.itemId,dueTick:entry.dueTick,
+      action,awaitingPickup:!!entry.forgeOrder&&!!plan?.items.length});
+  }
+  return orders.sort((a,b)=>a.dueTick-b.dueTick);
+}
+
+export function serveForgeOrder(state:GameState,eventId:string,output:ForgeOutput,action:ForgeOrderAction){
+  const order=availableForgeOrders(state).find(o=>o.eventId===eventId&&o.output===output&&o.action===action);
+  if(!order)return {state,message:"This order has changed. Check the current requests."};
+  let next=state;
+  if(action==="craft"){
+    const result=craftAtCellarForge(state,output);
+    if(result.state===state)return result;
+    next=result.state;
+  }
+  const shopRequests=next.shopRequests.map(entry=>{
+    if(entry.eventId!==eventId)return entry;
+    const {forgeOrder,...request}=entry;
+    return action==="release"?request:{...request,forgeOrder:true as const};
+  });
+  const item=ITEMS.find(i=>i.id===output)!;
+  return {state:{...next,shopRequests},message:action==="release"?
+    "Reservation released. The item stays in stock.":
+    item.name+" held for "+order.customer+". Stock it on a shelf before time runs out."};
+}

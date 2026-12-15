@@ -15,3 +15,17 @@
 .forge-needs .missing{color:#ffa98f}
 .forge-result{text-align:center;color:var(--ld-gold)}
 @media(max-width:500px){.forge-recipes{grid-template-columns:repeat(2,1fr);gap:3px}}
+.forge-orders{padding-bottom:10px;border-bottom:var(--shop-seam)}
+.forge-orders h3{margin:8px 0;color:var(--ld-gold)}
+.forge-order-list{max-height:min(28vh,190px);overflow:auto}
+.forge-order{display:grid;grid-template-columns:minmax(0,1fr) 4ch auto auto;gap:12px;align-items:center;font-size:.88em}
+.forge-order>span{color:var(--ld-muted);font-variant-numeric:tabular-nums}
+.forge-order>span.urgent{color:#ffa98f}
+#cellar-forge-dialog .forge-order-recipe{display:flex;align-items:center;gap:10px;text-align:left;padding:6px;overflow-wrap:anywhere}
+.forge-order-recipe strong{display:block;color:var(--ld-gold)}
+.forge-order-recipe svg{width:32px;height:32px;flex-shrink:0}
+@media(max-width:600px){
+ .forge-order{grid-template-columns:minmax(0,1fr) 4ch auto;gap:4px}
+ .forge-order>span:last-of-type{grid-column:3;grid-row:2;text-align:center;font-size:.88em}
+ .forge-order>span:empty{display:none}
+}

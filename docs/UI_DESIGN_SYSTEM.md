@@ -83,7 +83,7 @@ This document is a maintainable implementation contract.
 | Controls | Collapsed by default, expandable above the measured dock |
 | Visitors / roster | Small glance cluster, full cards and tactical details on demand |
 | Trade window | Inventory, Market and Recovered share one wallet, capacity and exit. Search the catalog, select an item and quantity, then confirm one quoted purchase |
-| Forge | Four recipes, one selected output, material needs and one craft action |
+| Forge | Four recipes, selected output and material needs. Time-limited customer orders show buyer, cost, deadline and pickup status. Forge, reserve or release one unit. |
 | Fishing | The pond stays visible. Alternate the indicated mouse buttons while tracking. Match the gold direction with the cyan pull during an escape |
 | Debt Book / begging | Shared icons and controls, ledger-like typography and readable debt |
 | Merchant ledger | At rest, overnight change and dawn balances alongside four priority World Echoes. Separate receipt and chronological recording chapters |

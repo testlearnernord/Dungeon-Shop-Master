@@ -156,12 +156,23 @@ export function availableBagUnits(state:GameState,itemId:ItemId):number{
   return Math.max(0,state.shopEconomy.bag[itemId]-reservedBagUnits(state,itemId));
 }
 
+/** Orders follow units from the bag to the shelf. Employee restock
+ * cargo is still in the bag and can carry an ordered unit. */
+export function unclaimedStock(state:GameState,itemId:ItemId){
+  const orders=state.shopRequests.filter(r=>r.forgeOrder&&r.itemId===itemId).length;
+  const shelf=state.shopEconomy.slots.reduce((n,s)=>n+(s.itemId===itemId?s.quantity:0),0);
+  const balance=state.shopEconomy.bag[itemId]+shelf-orders;
+  return {balance,freeShelf:Math.max(0,shelf-orders),
+    freeBag:Math.max(0,Math.min(availableBagUnits(state,itemId),balance))};
+}
+
 export function discardBag(state: GameState, itemId: ItemId): { state: GameState; message: string } {
   const item = ITEMS.find((entry) => entry.id === itemId);
   if (!item) return { state, message: "Choose a valid item." };
   if(isMaterial(itemId))return {state,message:"Raw materials are held in the workshop reserve, not the shop bag."};
   const economy = state.shopEconomy;
   if (availableBagUnits(state,itemId)<1) return {state,message:economy.bag[itemId]===0?"You're out of the selected item.":"That stock is reserved by an employee."};
+  if(unclaimedStock(state,itemId).freeBag<1)return {state,message:"That stock is reserved for a forge customer."};
   return {
     state: {
       ...state,

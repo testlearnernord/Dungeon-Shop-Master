@@ -36,7 +36,9 @@ import {bedroomFurnitureProblem,type BedroomFurniturePlacement} from "./bedroomF
 import { firstWorldTickOfDay,lastWorldTickOfDay,MAX_WORLD_DAY,WORLD_TICKS_PER_DAY,
   MAX_PENDING_WORLD_EVENTS,compareScheduledWorldEvents,
   type ScheduledWorldEvent } from "./worldClock.ts";
-import {SHOP_REQUEST_TICKS} from "./shopRuntime.ts";
+import {unclaimedStock} from "./economy.ts";
+import {isForgeOutput} from "./cellarForge.ts";
+import {matchesShopRequest,type ShopRequest,SHOP_REQUEST_TICKS} from "./shopRuntime.ts";
 import {validateShopTraffic} from "./shopTraffic.ts";
 import {validateEmployees} from "./employees.ts";
 import {DUNGEON_STEP_INTERVAL_TICKS,DUNGEON_WORLD_EVENT_SUBJECT,
@@ -1230,7 +1232,7 @@ function validateState(value: unknown): asserts value is GameState {
   const pendingById=new Map(pending.map(entry=>[String((entry as RecordValue).id),entry as RecordValue]));
   for(const [i,value] of shopRequests.entries()){
     const path="payload.shopRequests["+i+"]";
-    const entry=object(value,path,["heroId","reason","itemId","startedTick","dueTick","eventId"]);
+    const entry=object(value,path,["heroId","reason","itemId","startedTick","dueTick","eventId"],["forgeOrder"]);
     const heroId=text(entry.heroId,path+".heroId");
     unique(heroId,requestHeroes,path+".heroId");
     const hero=(state.adventurers as RecordValue[]).find(h=>h.id===heroId);
@@ -1240,6 +1242,9 @@ function validateState(value: unknown): asserts value is GameState {
       fail(path+".heroId","must be a living active shop visitor");
     choice(entry.reason,["unavailable","cannot-afford"],path+".reason");
     choice(entry.itemId,itemIds,path+".itemId");
+    if("forgeOrder" in entry&&(entry.forgeOrder!==true||entry.reason!=="unavailable"||
+      !isForgeOutput(String(entry.itemId))))
+      fail(path+".forgeOrder","requires an affordable forge request");
     const started=integer(entry.startedTick,path+".startedTick",
       Math.max(0,clockTick-SHOP_REQUEST_TICKS),clockTick);
     const due=integer(entry.dueTick,path+".dueTick",clockTick+1,started+SHOP_REQUEST_TICKS);
@@ -1940,9 +1945,11 @@ function validateState(value: unknown): asserts value is GameState {
   if(shopRequests.length){
     const plans=forecastShoppingIntents(state as unknown as GameState);
     shopRequests.forEach((raw,i)=>{
-      const entry=raw as RecordValue;
-      const plan=plans.get(entry.heroId as string);
-      if(plan?.reason!==entry.reason||plan?.wantedItemId!==entry.itemId)
+      const entry=raw as ShopRequest;
+      const plan=plans.get(entry.heroId);
+      if(entry.forgeOrder&&unclaimedStock(state as unknown as GameState,entry.itemId).balance<0)
+        fail("payload.shopRequests["+i+"].forgeOrder","requires one real unit per order");
+      if(!matchesShopRequest(entry,plan))
         fail("payload.shopRequests["+i+"].itemId",
           "must match the customer's current physical shopping need");
     });

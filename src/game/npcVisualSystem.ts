@@ -742,7 +742,11 @@ export class NpcVisualSystem {
       const plan=plans.get(npc.visitor.id)??null;
       const queueIndex=checkoutQueueIndex(carts,npc.visitor.id);
       const key=JSON.stringify([this.canStartBuyback(npc),plan?.items,plan?.reason,plan?.wantedItemId,layout.shelves,layout.counter,layout.buyback,held,queueIndex,queuePoints[queueIndex],roomSignature]);
-      if(key===npc.intentKey)continue;
+      if(key===npc.intentKey){
+        // A release can keep the same route but changes the pickup line.
+        npc.intent=plan;
+        continue;
+      }
       const alreadyWaiting=checkoutWaitAlreadyAtSlot(
         npc.phase,String(npc.root.metadata.shoppingPhase??""),
         queueIndex,{x:npc.root.position.x,z:npc.root.position.z},
@@ -837,7 +841,7 @@ export class NpcVisualSystem {
       case "used-gear":return phase==="used-gear-offer"&&this.usedOfferTarget===entry.heroId&&
         this.usedOfferItem===entry.itemId;
       case "credit-request":case "restock":return n.requestActive&&n.wishItem===entry.itemId;
-      case "pickup":case "just-enough":return !n.root.metadata.cartPaid&&this.carts.some(cart=>
+      case "order-pickup":case "pickup":case "just-enough":return !n.root.metadata.cartPaid&&this.carts.some(cart=>
         cart.heroId===n.visitor.id&&cart.lines.some(l=>l.itemId===entry.itemId));
       default:return true;
     }
@@ -1339,6 +1343,7 @@ export class NpcVisualSystem {
             this.beginBrowsing(npc,true);continue;
           }
           const item=npc.intent?.items[npc.targetIndex];
+          const ordered=npc.intent?.forgeOrder;
           // Commit a reservation only at the shelf, after the inspection pause.
           // Store notifications synchronously re-plan remaining shopping needs.
           if(!item&&checkoutQueueIndex(this.carts,npc.visitor.id)<0){
@@ -1356,7 +1361,7 @@ export class NpcVisualSystem {
             const cart=this.carts.find(c=>c.heroId===npc.visitor.id);
             const exact=cart&&cart.lines.length===1&&cartTotal(cart)===funds&&
               ITEMS.some(i=>i.id===item.itemId&&i.salePrice===funds);
-            this.queueCustomerBark(npc,exact?"just-enough":"pickup",item.itemId);
+            this.queueCustomerBark(npc,ordered?"order-pickup":exact?"just-enough":"pickup",item.itemId);
           }else{
             npc.targetIndex++;
             this.beginBrowsing(npc);

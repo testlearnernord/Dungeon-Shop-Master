@@ -1,6 +1,6 @@
 # Cellar Forge V0.1 / V0.2 — material-to-gear contract
 
-> Current contract: Alpha v54. The functional V0.1/V0.2 forge is merged; manual acceptance is tracked in #294.
+> Current contract: Alpha v58. The functional V0.1/V0.2 forge is merged; manual acceptance is tracked in #294.
 
 ## One physical chain, one source of authority
 
@@ -20,6 +20,21 @@
    checkout to become a paid sale. Forging alone adds **zero merchant income**.
 5. The hero equips only their **class-compatible** new gear, and the existing
    60Hz `groupCombat.ts` uses the same tier data as the UI and floor 10.
+
+## Customer orders
+
+A real visitor who reaches a waiting spot with an affordable, missing forge
+upgrade can ask Galvik for it. The anvil lists these visitors by deadline.
+Galvik can reserve a spare bag unit or use the normal recipe to prepare one.
+Release frees the unit without refunding materials. The original visitor
+deadline also frees an uncollected order. Stock the item on any appropriate
+shelf so its buyer can physically pick it up before the deadline.
+
+An outstanding order protects one unit from discard, credit and competing
+buyers. Stock stays transferable. Pickup ends the hold and starts the normal
+unpaid cart. Only checkout equips the buyer and pays Galvik. Save validation
+requires a real eligible buyer, a matching scheduled request and enough stock
+for all outstanding holds. See `tests/unit/forgeOrders.test.ts`.
 
 ## First-tier product matrix
 
@@ -48,7 +63,7 @@ Initial, deliberately small recipes:
   and carried products share these canonical models; equipped heroes
   retain their role-specific meshes with tier details. See
   [Equipment presentation V0.2](EQUIPMENT_PRESENTATION_V02.md).
-- Alpha v54 is the only supported campaign schema. Reject v53 and earlier explicitly; no migration or legacy adapter. Current-format Save/Load must be deterministic.
+- Alpha v58 is the only supported campaign schema. Reject v57 and earlier explicitly; no migration or legacy adapter. Current-format Save/Load must be deterministic.
 
 ## Verification and next step
 
