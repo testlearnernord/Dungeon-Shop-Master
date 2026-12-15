@@ -304,7 +304,9 @@ function supplySiteFixture(kind:"monster"|"treasure",reward?:"healing-herb"){
     if(!site)continue;
     const base=createStockedShopState(seed,{dailyInflux:0,maxActive:10});
     const source=base.adventurers[3];
-    const hero:AdventurerState={...source,role:"DPS",status:"exploring",
+    // Give this veteran a stable willingness to engage rather than the
+    // generated recruit's (potentially Careful) threat policy.
+    const hero:AdventurerState={...source,traits:[],level:6,role:"DPS",status:"exploring",
       floor:1,health:200,gold:100,
       stats:{...source.stats,maxHealth:200,agility:160,strength:160},
       equipment:{weapon:"Spear",armor:"Leather Vest"},
@@ -346,6 +348,8 @@ test("LIVE Ghoul victory initiates a physical salvage return and funds the next 
   const current=()=>store.state.adventurers.find(h=>h.id===hero.id)!;
   store.enableLiveDungeon();
   store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  // The hero and the pack each take a real movement decision.
+  if(!store.state.liveDungeon.combats.length)store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
   const fight=store.state.liveDungeon.combats.find(c=>c.heroIds.includes(hero.id));
   assert(fight,"The generated site must start the actual 60Hz fight");
   assert.equal(fight.encounter.featureId,site.id);
@@ -515,6 +519,7 @@ test("actual LIVE chest and combat settlement retain a genuinely found needed he
     store.enableLiveDungeon();
     store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
     if(kind==="monster"){
+      if(!store.state.liveDungeon.combats.length)store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
       assert(store.state.liveDungeon.combats.some(c=>c.heroIds.includes(hero.id)));
       for(let i=0;i<60&&store.state.liveDungeon.combats.some(c=>c.heroIds.includes(hero.id));i++)
         store.advanceWorldTime(LIVE_COMBAT_INTERVAL_TICKS);

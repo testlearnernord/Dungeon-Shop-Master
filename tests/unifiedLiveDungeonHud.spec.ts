@@ -1,17 +1,97 @@
 import {writeFile} from "node:fs/promises";
 import {spawnSync} from "node:child_process";
 import {seedLiveBattle} from "./seedLiveBattle";
-import {expect,test} from "@playwright/test";
+import {expect,test,type Page} from "@playwright/test";
 import {stampAtMarker} from "./stampAtMarker";
-import {excavatePond} from "./excavatePond";
+
+const subject=process.env.GITHUB_EVENT_NAME==="pull_request"?
+    spawnSync("git",["log","-1","--format=%s","HEAD^2"],{encoding:"utf8"}).stdout??"":"";
+
+async function checkMixer(page:Page){
+  const panel=page.locator("#music-panel"),select=panel.locator("#music-variant");
+  await expect(select).toBeVisible();
+  await expect.poll(()=>panel.evaluate(p=>{
+    const box=p.getBoundingClientRect();
+    return [...p.querySelectorAll("button,input,select")].every(control=>{
+      const r=control.getBoundingClientRect();
+      return r.width>0&&r.left>=Math.max(0,box.left)&&r.right<=Math.min(innerWidth,box.right)+.5&&
+        r.top>=Math.max(0,box.top)&&r.bottom<=Math.min(innerHeight,box.bottom)+.5&&
+        control.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    });
+  })).toBe(true);
+  const original=await select.inputValue();
+  const next=original==="0"?"1":"0";
+  const title=await select.locator('option[value="'+next+'"]').innerText();
+  await select.selectOption(next);
+  await expect(panel.locator("#music-track")).toHaveText(title);
+  await expect(select).toHaveValue(next);
+  await select.selectOption(original);
+}
+
+if(process.env.DSM_SHOP_PREVIEWS==="1"||subject.includes("[shop-preview]")){
+  test("shop surfaces render, the open cellar works and audio stays reachable",async({page},testInfo)=>{
+    test.setTimeout(180000);
+    const errors:string[]=[];
+    page.on("pageerror",error=>errors.push(error.message));
+    const capture=(name:string)=>page.screenshot({path:testInfo.outputPath("live-shop-"+name+".jpg"),quality:90});
+    const checkSurface=async(target:"hall"|"forge"|"table")=>{
+      const pixels=await page.evaluate(async target=>
+        (await import("/Dungeon-Shop-Master/tests/scene.ts")).visibleShopPixels(target),target);
+      console.log(target,"visible surface pixels",pixels);
+      expect(pixels,target).toBeGreaterThan(100);
+    };
+    await page.setViewportSize({width:1280,height:720});
+    await page.goto("./?e2e-pause-world");
+    await expect(page.locator("#save-status")).toContainText("Saved Day 1",{timeout:35000});
+    await page.evaluate(()=>{(window as any).__shopTestAdvanceDungeonTick();});
+    await expect.poll(()=>page.evaluate(async()=>
+      (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectShopDressing().clock),{timeout:35000}).toBe(true);
+    await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectShopAngle("entrance"));
+    await capture("hall");
+    await checkSurface("hall");
+    await page.locator("#shop-audio").click();
+    await checkMixer(page);
+    await capture("mixer");
+    await page.setViewportSize({width:390,height:640});
+    await checkMixer(page);
+    await capture("compact");
+    await page.setViewportSize({width:1280,height:720});
+    await page.locator("#shop-audio").click();
+    await page.locator("#renderCanvas").focus();
+    await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectShopAngle("forge"));
+    await capture("hearth");
+    await checkSurface("forge");
+    await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtCellarForge());
+    await page.keyboard.press("e");
+    await expect(page.locator("#cellar-forge-dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.locator("#renderCanvas").focus();
+    await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtFishingPond());
+    await page.keyboard.press("u");
+    await expect(page.locator("#mining-mode-indicator")).toBeHidden();
+    await capture("pond");
+    await page.keyboard.press("e");
+    await expect(page.locator("#fishing-hud")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#fishing-hud")).toBeHidden();
+    await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtGalviksTable());
+    await expect.poll(()=>page.evaluate(async()=>
+      (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectGalviksLiveTable().wallInstances)).toBeGreaterThan(0);
+    await checkSurface("table");
+    await capture("table");
+    await page.locator("#open-arena").click();
+    await page.locator("#lab-audio").click();
+    await checkMixer(page);
+    await capture("combat-mixer");
+    expect(errors).toEqual([]);
+  });
+}
 
 test("LIVE Dungeon shares its roster, map and context across Observation and Galvik",async({page},testInfo)=>{
   // Keep the images outside the repository. No baseline comparison of the moving world.
   const previews=process.env.DSM_LIVE_PREVIEWS==="1";
   // Like the HUD preview, this is an explicit opt-in on the PR head.
   // Keep the five room shots independent of the shop and combat galleries.
-  const subject=process.env.GITHUB_EVENT_NAME==="pull_request"?
-    spawnSync("git",["log","-1","--format=%s","HEAD^2"],{encoding:"utf8"}).stdout??"":"";
   const motion=process.env.DSM_CHAMBER_MOTION==="1"||subject.includes("[chamber-motion]");
   const roomShots=motion||process.env.DSM_CHAMBER_PREVIEWS==="1"||subject.includes("[chamber-preview]");
   if(motion)test.setTimeout(330000);
@@ -146,7 +226,7 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await fold.click();await expect(fold).toHaveAttribute("aria-expanded","true");
   await expect(page.locator("#music-panel")).toBeHidden();
   await hud.getByRole("button",{name:"Audio settings"}).click();
-  await expect(page.locator("#music-panel")).toBeVisible();
+  await checkMixer(page);
   await page.keyboard.press("Escape");
   await expect(page.locator("#music-panel")).toBeHidden();
   await expect(hud).toBeVisible();
@@ -545,7 +625,6 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     await page.setViewportSize({width:960,height:540});
     await page.goto("./?e2e-pause-world");
     await expect(page.locator("#save-status")).toHaveText(/Saved Day 1|Continued saved Day 1/,{timeout:35000});
-    await excavatePond(page);
     await page.setViewportSize({width:1440,height:810});
     await page.reload();
     await expect(page.locator("#save-status")).toContainText("Continued saved Day 1",{timeout:35000});

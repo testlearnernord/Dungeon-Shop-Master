@@ -29,13 +29,14 @@
 #hud #open-dungeon{color:var(--ld-text);font-weight:bold}
 #hud #open-dungeon .ui-icon{color:var(--ld-gold)}
 #hud #save-status[data-error=true]{position:absolute;top:58px;left:8px;max-width:90vw;background:#390f09;z-index:6}
-#hud :is(#shop-status-content,#adventurer-details,.controls-keys),body.shop-audio-open:not(.dungeon-active,.arena-active) #music-panel{
+#hud :is(#shop-status-content,#adventurer-details,.controls-keys){
  position:absolute;z-index:8;top:58px;pointer-events:auto;width:min(385px,94vw);max-height:calc(100dvh - 128px);overflow:auto;
  background:var(--shop-paper);box-shadow:var(--ld-shadow);border:var(--shop-seam);border-top-color:var(--ld-line);padding:16px;
  font:var(--shop-face);color:var(--ld-text);border-radius:var(--ld-radius);line-height:1.55
 }
 #shop-status-content{left:10px}
-#hud #adventurer-details,body.shop-audio-open #music-panel{right:10px;left:auto;bottom:auto;transform:none}
+#hud #adventurer-details{right:10px;left:auto;bottom:auto;transform:none}
+body.shop-audio-open:not(.dungeon-active,.arena-active) #music-panel{top:58px;bottom:auto;max-height:calc(100dvh - 72px)}
 #hud #adventurer-roster{list-style:none;padding:0}
 #hud #adventurer-roster li{border-top:var(--shop-seam);padding-block:5px}
 #hud #adventurer-roster :is(img,svg){max-width:40px;max-height:40px}
@@ -71,7 +72,7 @@ body.shop-audio-open:has(dialog[open]) #music-panel,body:has(dialog[open]) #worl
  #hud .adventurer-panel{top:43px;background:none}
  #hud #shop-service-brief{top:92px}
  #hud .day-panel{width:100%;justify-content:space-between}
- #hud :is(#shop-status-content,#adventurer-details),body.shop-audio-open:not(.dungeon-active,.arena-active) #music-panel{position:fixed;top:90px}
+ #hud :is(#shop-status-content,#adventurer-details),body.shop-audio-open:not(.dungeon-active,.arena-active) #music-panel{position:fixed;top:90px;max-height:calc(100dvh - 102px)}
  #hud #status{top:29%}
  #hud .controls{bottom:76px}
  #hud .shop-quick-actions .ui-compact-action{width:31px!important;min-width:31px!important}

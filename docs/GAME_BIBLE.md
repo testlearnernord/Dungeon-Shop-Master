@@ -74,7 +74,7 @@ The [Living Dungeon design](THE_LIVING_DUNGEON.md) supplies the deeper current c
 
 **OPEN / NON-CANON:** precise origin and enforcement of Galvik's curse, whether dead adventurers become Ghouls, a singular extremely greedy adventurer becoming a bound shopkeeper, potential transfer of the curse to another character, 400-year service, a new protagonist/NG+, the ending choice, specific alliances and a broader 100-floor mythology. These are promising *story concepts*, not locked implemented triggers. A previously discarded amulet should not be smuggled back as a mandatory explanation.
 
-**Implemented:** the physical cellar, fiancée portrait passage, pond/fishing and functional forge exist. T1 gear is wholesale; T2 class-specific weapons and armor are crafted using owned materials. **Deferred:** expanded material economy, permanent social leadership and individual hero wearable rigs remain separate design work, not automatic commitments. Any new monster or hero must respect actual rig/equipment requirements and the existing [asset pipeline](MONSTER_ASSET_PIPELINE.md).
+**Implemented:** the physical cellar, fiancée portrait passage, open side aisles, fishing pond and functional forge exist. The pond is usable on first arrival. Only the shop has mineable walls. T1 gear is wholesale; T2 class-specific weapons and armor are crafted using owned materials. **Deferred:** expanded material economy, permanent social leadership and individual hero wearable rigs remain separate design work, not automatic commitments. Any new monster or hero must respect actual rig/equipment requirements and the existing [asset pipeline](MONSTER_ASSET_PIPELINE.md).
 
 ## 6. Rejected or superseded
 

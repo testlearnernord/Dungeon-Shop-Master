@@ -4,7 +4,6 @@ import type {Scene} from "@babylonjs/core/scene";
 import type {GameStore} from "./game/gameStore.ts";
 import type {GameSfx} from "./gameSfx.ts";
 import {cellarPondPose} from "./game/cellarRoom.ts";
-import {isCellarPondUncovered} from "./game/cellarPond.ts";
 import {setupFishingRodVisuals} from "./game/fishingRodVisuals.ts";
 import {FLICK_SAMPLE_MS,FLICK_WINDOW_MS,REQUIRED_FLICKS,MAX_MISSES,
   FISHING_FLICKS,fishingDirectionFor,fishingFlickDistanceFor,
@@ -295,9 +294,6 @@ export function setupFishingHud(
 
   const start=()=>{
     if(!active||phase!=="ready")return;
-    if(!isCellarPondUncovered(store.state.cellarRoom)){
-      note="Excavate the whole pond basin first.";render();return;
-    }
     correct=0;misses=0;round=0;phase="waiting";
     reel=null;resetRodAt=0;
     rod.setCast(true);
@@ -367,7 +363,6 @@ export function setupFishingHud(
   return {
     open(){
       if(active)return false;
-      if(!isCellarPondUncovered(store.state.cellarRoom))return false;
       active=true;phase="ready";reel=null;
       correct=0;misses=0;round=0;
       aim.dataset.grade="";

@@ -3,12 +3,12 @@ import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import type {Mesh} from "@babylonjs/core/Meshes/mesh";
 import type {Scene} from "@babylonjs/core/scene";
 import {applyCaveWorldUV,type DungeonSurfaces} from "./dungeonSurfaces.ts";
-import {CELLAR_ORIGIN_Z,CELLAR_FLOOR_Y,CELLAR_ENTRY_X} from "./cellarRoom.ts";
+import {CELLAR_WALL_X,CELLAR_ORIGIN_Z,CELLAR_FLOOR_Y,CELLAR_ENTRY_X} from "./cellarRoom.ts";
 
 /** Existing cave world, not a second scene or simulation. All world coordinates
  * stay physical, allowing the first-person camera to walk down the ramp.
- * Room mining and furniture are handled by their existing registries. */
-const ROCK_SPAN=15;
+ * The hall has one continuous floor and a permanent open pond alcove. */
+const ROCK_SPAN=15,WIDTH=2*CELLAR_WALL_X;
 export function buildCellarGeometry(scene:Scene,surfaces:DungeonSurfaces):void{
   const cube=(name:string,width:number,height:number,depth:number,
     x:number,y:number,z:number,solid=true):Mesh=>{
@@ -22,18 +22,18 @@ export function buildCellarGeometry(scene:Scene,surfaces:DungeonSurfaces):void{
   };
   // A proper walkable floor below the original shop, so neither the shop's
   // paths nor the customer navigation graph can wander into the cellar.
-  const floor=cube("cellar-floor",ROCK_SPAN,.4,ROCK_SPAN,0,
+  const floor=cube("cellar-floor",WIDTH,.4,ROCK_SPAN,0,
     CELLAR_FLOOR_Y-.2,CELLAR_ORIGIN_Z);
   floor.material=surfaces.floor;
-  cube("cellar-ceiling",ROCK_SPAN,.35,ROCK_SPAN,0,
+  cube("cellar-ceiling",WIDTH,.35,ROCK_SPAN,0,
     CELLAR_FLOOR_Y+4.1,CELLAR_ORIGIN_Z);
-  cube("cellar-left-wall",.4,4,15,-7.5,CELLAR_FLOOR_Y+2,CELLAR_ORIGIN_Z);
-  cube("cellar-right-wall",.4,4,15,7.5,CELLAR_FLOOR_Y+2,CELLAR_ORIGIN_Z);
-  cube("cellar-rear-wall",ROCK_SPAN,4,.4,0,CELLAR_FLOOR_Y+2,
+  cube("cellar-left-wall",.4,4,15,-CELLAR_WALL_X,CELLAR_FLOOR_Y+2,CELLAR_ORIGIN_Z);
+  cube("cellar-right-wall",.4,4,15,CELLAR_WALL_X,CELLAR_FLOOR_Y+2,CELLAR_ORIGIN_Z);
+  cube("cellar-rear-wall",WIDTH,4,.4,0,CELLAR_FLOOR_Y+2,
     CELLAR_ORIGIN_Z-7.5);
   // The cellar front wall joins a protected ramp landing.
-  cube("cellar-front-left",5.60,4,.4,-4.70,CELLAR_FLOOR_Y+2,-19.5);
-  cube("cellar-front-right",7.30,4,.4,3.85,CELLAR_FLOOR_Y+2,-19.5);
+  cube("cellar-front-left",CELLAR_WALL_X-1.9,4,.4,-(CELLAR_WALL_X+1.9)/2,CELLAR_FLOOR_Y+2,-19.5);
+  cube("cellar-front-right",CELLAR_WALL_X-.2,4,.4,(CELLAR_WALL_X+.2)/2,CELLAR_FLOOR_Y+2,-19.5);
   // Real sloping collision surface, with non-colliding visible individual
   // treads. Thin disconnected step colliders would stop Babylon's walking
   // camera from ever climbing the staircase.
@@ -106,7 +106,7 @@ export function buildCellarGeometry(scene:Scene,surfaces:DungeonSurfaces):void{
     wallZ:-15,flameY:.5,inwardX:-1,inwardZ:0,intensity:1.35,range:11});
   for(const [index,row] of [[1,5],[2,-4]] as const){
     createWallTorch(scene,{light:"cellar-torch-"+index,flame:"cellar-flame-"+index,
-      bracket:"cellar-bracket-"+index,wallX:7.3,wallZ:CELLAR_ORIGIN_Z+row,
+      bracket:"cellar-bracket-"+index,wallX:CELLAR_WALL_X-.2,wallZ:CELLAR_ORIGIN_Z+row,
       flameY:CELLAR_FLOOR_Y+2.8,inwardX:-1,inwardZ:0,intensity:1.7,range:11,
       support:{scope:"cellar",side:1,row}});
   }

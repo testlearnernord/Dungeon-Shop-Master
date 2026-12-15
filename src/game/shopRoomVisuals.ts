@@ -2,10 +2,7 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { getDungeonSurfaces,applyCaveWorldUV } from "./dungeonSurfaces.ts";
 import type { Scene } from "@babylonjs/core/scene";
-import {CELLAR_ORIGIN_Z,CELLAR_FLOOR_Y} from "./cellarRoom.ts";
-import {isPondBasinCell} from "./cellarPond.ts";
-import {Color3} from "@babylonjs/core/Maths/math.color";
-import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
+import {CELLAR_ORIGIN_Z,CELLAR_FLOOR_Y,CELLAR_HALF_WIDTH,CELLAR_WALL_X,cellarFloorPlan} from "./cellarRoom.ts";
 import { createShopRoomGeometry, type ShopRoomGeometry } from "./shopRoomGeometry.ts";
 import { shopRockFaces } from "./shopWallFaces.ts";
 
@@ -20,18 +17,7 @@ export function createShopRoomVisuals(scene:Scene,scope:"shop"|"cellar"="shop") 
   const originZ=cellar?CELLAR_ORIGIN_Z:0;
   const floorY=cellar?CELLAR_FLOOR_Y:0;
   const surfaces=getDungeonSurfaces(scene);
-  // The damp blue-green seam marks pond rock on the existing mineable
-  // wall faces. It has no separate collision, mining or saving logic.
-  const dampStone=cellar?new StandardMaterial("cellar-pond-damp-stone",scene):null;
-  if(dampStone){
-    // Cloning a StandardMaterial would duplicate both DynamicTextures.
-    dampStone.diffuseTexture=surfaces.stone.diffuseTexture;
-    dampStone.bumpTexture=surfaces.stone.bumpTexture;
-    dampStone.specularColor=surfaces.stone.specularColor.clone();
-    dampStone.specularPower=surfaces.stone.specularPower;
-    dampStone.diffuseColor=new Color3(.12,.29,.29);
-    dampStone.emissiveColor=new Color3(.018,.075,.085);
-  }
+  const wallX=cellar?CELLAR_WALL_X:7.5;
   const blocks=new Map<string,Mesh>();
   let previous="";
   const originalWalls=[
@@ -47,12 +33,14 @@ export function createShopRoomVisuals(scene:Scene,scope:"shop"|"cellar"="shop") 
       keep.add(key);
       if(!blocks.has(key))blocks.set(key,create());
     };
-    const minedLeft=room.excavatedCells.some(key=>Number(key.split(",")[0])<0);
-    const minedRight=room.excavatedCells.some(key=>Number(key.split(",")[0])>0);
+    // Only older, deeper side tunnels need individual floor and cap meshes.
+    const extra=cellar?room.excavatedCells.filter(key=>Math.abs(Number(key.split(",")[0]))>CELLAR_HALF_WIDTH):room.excavatedCells;
+    const minedLeft=extra.some(key=>Number(key.split(",")[0])<0);
+    const minedRight=extra.some(key=>Number(key.split(",")[0])>0);
     originalWalls[0]?.setEnabled(!minedLeft);
     originalWalls[1]?.setEnabled(!minedRight);
-    if(room.expansionTier>0){
-      for(const entry of room.excavatedCells){
+    if(room.expansionTier>0&&(!cellar||extra.length)){
+      for(const entry of extra){
         const [x,z]=entry.split(",").map(Number);
         ensure("floor:"+entry,()=>{
           const floor=MeshBuilder.CreateBox(`${prefix}excavated-floor-${entry}`,
@@ -75,12 +63,14 @@ export function createShopRoomVisuals(scene:Scene,scope:"shop"|"cellar"="shop") 
           return ceiling;
         });
       }
-      for(const face of shopRockFaces(room)){
+      for(const face of shopRockFaces(cellar?cellarFloorPlan(room):room)){
+        // The full-width front and rear walls already close the hall.
+        if(cellar&&face.depth===.4&&Math.abs(face.x)<=CELLAR_HALF_WIDTH)continue;
         const originalSide=face.width===.4&&face.depth===1&&
-          Math.abs(face.x)===7.5;
+          Math.abs(face.x)===wallX;
         const side=face.x<0?0:1;
         const untouched=originalSide&&(side===0?!minedLeft:!minedRight);
-        if(untouched&&!face.mineCell)continue;
+        if(untouched&&(cellar||!face.mineCell))continue;
         const key="rock:"+[face.x,face.z,face.width,face.depth,
           face.mineCell?.x??"",face.mineCell?.z??"",untouched].join(":");
         ensure(key,()=>{
@@ -98,15 +88,11 @@ export function createShopRoomVisuals(scene:Scene,scope:"shop"|"cellar"="shop") 
           wall.position.set(untouched?(side===0?-7.24:7.24):
             face.x-(joinsShopCorner?Math.sign(face.x)*.1:0),
             floorY+2,face.z+originZ-(joinsShopCorner?Math.sign(face.z)*.075:0));
-          const damp=cellar&&!!face.mineCell&&isPondBasinCell(face.mineCell);
-          wall.material=damp&&dampStone?dampStone:surfaces.stone;
+          wall.material=surfaces.stone;
           wall.checkCollisions=!untouched;
-          if(untouched){
-            wall.visibility=damp?.70:0.000001;
-          }
+          if(untouched)wall.visibility=.000001;
           applyCaveWorldUV(wall);
-          if(face.mineCell)wall.metadata=cellar
-            ?{cellarMineCell:face.mineCell}:{level5MineCell:face.mineCell};
+          if(!cellar&&face.mineCell)wall.metadata={level5MineCell:face.mineCell};
           return wall;
         });
       }

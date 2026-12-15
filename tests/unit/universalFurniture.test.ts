@@ -4,6 +4,9 @@ import {FURNITURE_REGISTRY,furnitureDefinition,furnitureBounds,furnitureTouchesA
   WALL_TORCH_IDS,type FurnitureKind} from "../../src/game/furnitureRegistry.ts";
 import {FURNITURE_CATALOG,blueprintAtSurface,surfaceFromMesh} from
   "../../src/game/furnitureBlueprint.ts";
+import {buybackDock} from "../../src/game/buybackChestPlacement.ts";
+import {surveyorPlanSource} from "../../src/game/dungeonDiscovery.ts";
+import {emptySpatialDungeonWorld} from "../../src/game/spatialDungeonExploration.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createGameState,advanceDay} from "../../src/game/gameState.ts";
 import {createShopRoomGeometry,excavateShopRoomCell,type ShopRoomGeometry} from
@@ -29,10 +32,10 @@ function carvedWall():ShopRoomGeometry{
 test("all registered furniture types share one geometry and mounting registry",()=>{
   const ids:FurnitureKind[]=[
     "shelf-1","shelf-2","counter","desk","chest","candle","bed",
-    "adventurer-board","galvik-portrait","cellar-chest","cellar-table","cellar-forge","cellar-pond","recovered-goods-chest","world-clock",...WALL_TORCH_IDS,
+    "adventurer-board","galvik-portrait","cellar-chest","cellar-table","cellar-forge","cellar-pond","cellar-graveyard","recovered-goods-chest","world-clock",...WALL_TORCH_IDS,
   ];
   assert.deepEqual(Object.keys(FURNITURE_REGISTRY),
-    ["shelf","counter","desk","chest","cellar-chest","cellar-table","recovered-goods-chest","cellar-pond","cellar-forge","candle","bed","wall-torch","world-clock","adventurer-board","galvik-portrait"],
+    ["shelf","counter","desk","chest","cellar-chest","cellar-table","recovered-goods-chest","cellar-graveyard","cellar-pond","cellar-forge","candle","bed","wall-torch","world-clock","adventurer-board","galvik-portrait"],
     "registry lists one shelf template plus unique furniture types");
   for(const id of ids){
     const def=furnitureDefinition(id);
@@ -93,7 +96,17 @@ test("bed, desk and counter use one authoritative preview/commit API",()=>{
 
 test("universal wall furniture mounts to real mined wall, survives saves and blocks destructive mining",()=>{
   const initial=createGameState(7351);
-  const room=carvedWall(),store=new GameStore({...initial,shopRoom:room});
+  // A tier-two shop needs the acquired plan and its real source generation.
+  const source=surveyorPlanSource(initial.seed);
+  const heroId=initial.adventurers[0].id;
+  const store=new GameStore({...initial,buybackChestOpen:true,
+    adventurers:initial.adventurers.map(h=>h.id===heroId?{...h,status:"at-shop",floor:"shop"}:h),
+    uniqueRelics:[{id:"surveyor-plan",status:"carried",heroId,foundDay:1}],
+    dungeonWorlds:[{floor:source.floor,world:{...emptySpatialDungeonWorld(),
+      resolvedFeatureIds:[source.siteId],siteCycles:[{id:source.siteId,cycle:0,resolvedDay:1}]}}]});
+  assert(store.buybackAtChest(heroId,buybackDock(initial.shopLayout)));
+  const room=carvedWall();
+  store.restore({...store.state,shopRoom:room});
   assert.equal(surfaceFromMesh(
     "excavation-rock-face-9.5:0:0.4:1:10:0:false"),"rock-wall");
   const board=rosterBoardAtWall("rock-wall",{x:9.45,z:0},room);

@@ -16,7 +16,7 @@ Current contract: V.005 ALPHA, strict campaign schema v55 (npm version and displ
 | Dungeon | Ordinary Floors 1–9, connected seeded layouts, autonomous individual heroes, voluntary Temporary Parties, actual loot, traps, renewable Ghoul packs, pursuit and returns |
 | Boss | Floor-10 Cave Troll for eligible 2–3-hero parties; shared combat engine, unique grabs/throws and lava |
 | Forge | Real ore/coal/Ghoul Leather buyback into workshop reserve; T2 class weapons and vest crafted into bag, then stocked and sold physically |
-| Cellar | Secret portrait passage, stairs, excavation, fishing pond, forge and Galvik's Table |
+| Cellar | Secret portrait passage, stairs, open side aisles, fishing pond, forge and Galvik's Table |
 | Observation | Knowledge-limited Board, World Echoes, Hero Cards, LIVE floor overview, table diorama and implemented matched-camera transition, opt-in 3D arenas |
 | Replay / tools | Today plus two prior days of rolling footage; up to 12 pinned recordings; V opens isolated Combat Lab using production motor |
 | Main menu | Explicit New Game / Load Game, validated import and backup recovery; the world does not start on the title screen |
@@ -46,7 +46,7 @@ Build shelves with N, buy wholesale stock with B, organize your bag/quickbar wit
 | N | Build a shelf; interact with the fixed portrait to access the cellar |
 | P / R / Q while placing | Move furniture / rotate |
 | U / Shift+U | Mine exposed rock / unlock another expansion tier (shop tiers 2–3 require the purchased Surveyor's Plan), including in the cellar. Exposed stone and flagstone now share world-aligned UVs with the original shop and dungeon viewer |
-| E at revealed cellar pond | Cast a line; perform three quick accurate mouse flicks to catch a fish |
+| E at cellar pond | Cast a line; perform three quick accurate mouse flicks to catch a fish |
 | R outside placement | Adventurer roster |
 | G / H | Dungeon spectator / Expedition Archive |
 | J / V | Employee priorities / Developer Combat Lab and asset inspector |

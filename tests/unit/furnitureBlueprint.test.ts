@@ -25,7 +25,7 @@ test("raycast mount surfaces identify structural room pieces only",()=>{
   assert.equal(surfaceFromMesh("corridor-wall--5.3"),null);
   assert.equal(surfaceFromMesh("shelf-1-plank"),null);
   assert.deepEqual(FURNITURE_CATALOG.map(item=>item.id),
-    ["counter","desk","chest","cellar-chest","cellar-table","recovered-goods-chest","cellar-forge","cellar-pond","candle","bed","adventurer-board","world-clock",...WALL_TORCH_IDS]);
+    ["counter","desk","chest","cellar-chest","cellar-table","recovered-goods-chest","cellar-forge","cellar-pond","cellar-graveyard","candle","bed","adventurer-board","world-clock",...WALL_TORCH_IDS]);
 });
 
 test("mouse floor projection snaps to quarter-metre grid with retained rotation",()=>{
@@ -183,15 +183,16 @@ test("recovered goods chest relocation rotates the real customer dock",()=>{
   assert.equal(store.state,moved);
 });
 
-test("the excavated fishing pond can be moved without duplicating its unlock or catch record",()=>{
+test("one open fishing pond moves immediately and keeps its catch record",()=>{
   const initial=createGameState(),store=new GameStore(initial);
-  const draft={id:"cellar-pond" as const,x:4.5,z:-31,rotation:1 as const};
-  assert.match(store.previewFurniturePlacement(draft)??"",/Excavate the entire pond/);
-  for(const x of [-8,-9])for(const z of [-1,0,1])store.excavateCellarCell({x,z});
+  assert.equal(employeeWalkable(initial,cellarPondPose(initial)),false);
+  const draft={id:"cellar-pond" as const,x:7.5,z:-28,rotation:1 as const};
+  assert.match(store.previewFurniturePlacement({...draft,x:4.5,z:-31})??"",/Graveyard/);
   assert.equal(store.previewFurniturePlacement(draft),null);
   assert.equal(store.placeFurniture(draft),"Fishing pond placed.");
   const moved=store.state;
   assert.deepEqual(cellarPondPose(moved),draft);
+  assert.equal(employeeWalkable(moved,cellarPondPose(initial)),true);
   assert.equal(employeeWalkable(moved,draft),false);
   assert.equal(moved.cellarFishCaught,initial.cellarFishCaught);
   assert.deepEqual(parseSave(JSON.stringify(createSave(moved))),moved);

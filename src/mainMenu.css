@@ -1,7 +1,7 @@
 /* A campaign starts only after the title choice. The dial is ornamental. */
 body.main-menu-active #game > :not(#music-panel),
 body.main-menu-active:not(.menu-audio-open) #game #music-panel,
-#main-menu[hidden],.main-menu-actions button[hidden],#music-variant-row[hidden]{display:none!important}
+#main-menu[hidden],.main-menu-actions button[hidden]{display:none!important}
 #main-menu{
  position:fixed;inset:0;isolation:isolate;z-index:1000;overflow:auto;
  display:grid;place-items:center start;padding:50px 0 70px;
@@ -59,11 +59,9 @@ body.main-menu-active:not(.menu-audio-open) #game #music-panel,
 #menu-audio{position:fixed;z-index:2;right:1.2em;top:.7em;font-size:1.15em;color:var(--ld-gold)}
 #menu-audio:hover,#menu-audio[aria-expanded=true]{color:white;background:var(--shop-halo)}
 body.main-menu-active.menu-audio-open #game #music-panel{
- z-index:1001!important;inset:4.5rem 1rem auto auto!important;transform:none!important;
- width:min(300px,calc(100vw - 32px));box-sizing:border-box;background:var(--shop-paper);
- border:0;border-block:1px solid var(--ld-line);border-radius:0;font:var(--shop-face);padding:16px
+ z-index:1001;inset:4.5rem 1rem auto auto;
+ width:min(385px,calc(100vw - 32px));max-height:calc(100dvh - 5.5rem)
 }
-#music-variant{min-width:0;flex:1;background:var(--ld-bg);color:var(--ld-text);border:0;border-bottom:var(--shop-seam);padding:4px}
 
 /* Galvik's original seal, surrounded by the twelve engraved hour marks. */
 .menu-dial{

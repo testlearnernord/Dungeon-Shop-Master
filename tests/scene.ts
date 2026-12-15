@@ -1970,6 +1970,44 @@ export function inspectShopDressing(){
   };
 }
 
+/** Identify surfaces that actually contribute pixels. A mesh can be enabled
+ * and pickable even when its shader has failed. Compare two rendered frames
+ * from the same paused view, restoring all visibility flags before returning. */
+export async function visibleShopPixels(target:"hall"|"forge"|"table"){
+  const scene=currentTestScene()!;
+  const pattern={
+    hall:/^(stone-floor|back-left-wall|back-middle-wall|stone-ceiling)$/,
+    forge:/^cellar-forge-(base|plinth|anvil|firepit)/,
+    table:/^cellar-table-diorama-(walls-|rooms|corridors)/,
+  }[target];
+  const surfaces=scene.meshes.filter(m=>pattern.test(m.name)&&m.isVisible&&m.isEnabled());
+  const canvas=document.createElement("canvas");
+  canvas.width=320;canvas.height=180;
+  const context=canvas.getContext("2d")!;
+  const frame=()=>new Promise<Uint8ClampedArray>((resolve,reject)=>{
+    scene.onAfterRenderObservable.addOnce(()=>{
+      try{
+        context.drawImage(scene.getEngine().getRenderingCanvas()!,0,0,320,180);
+        resolve(context.getImageData(0,0,320,180).data);
+      }catch(error){reject(error);}
+    });
+  });
+  const visible=await frame();
+  try{
+    for(const mesh of surfaces)mesh.isVisible=false;
+    const hidden=await frame();
+    let changed=0;
+    for(let i=0;i<visible.length;i+=4){
+      if(Math.abs(visible[i]-hidden[i])+Math.abs(visible[i+1]-hidden[i+1])+
+        Math.abs(visible[i+2]-hidden[i+2])>20)changed++;
+    }
+    return changed;
+  }finally{
+    for(const mesh of surfaces)mesh.isVisible=true;
+    await frame();
+  }
+}
+
 export function inspectShopAngle(angle:"till"|"shelves"|"entrance"|"forge"){
   const scene=currentTestScene()!;
   const camera=scene.activeCamera as UniversalCamera;
