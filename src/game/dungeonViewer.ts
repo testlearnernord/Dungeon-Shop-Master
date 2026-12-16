@@ -1,3 +1,4 @@
+import {waterTint} from "./floodedHalls.ts";
 import {battleAction,battleClock,paintBattleTitle} from "../combatInterface.ts";
 import {VertexBuffer} from "@babylonjs/core/Buffers/buffer";
 import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
@@ -128,6 +129,7 @@ export class DungeonViewer {
   private followActor: string | null = null;
   private liveHeroId: string | null = null;
   private liveFloor:SpatialDungeonFloor|null=null;
+  private nextDrip=0;
   private liveFloorFightId:string|null=null;
   private selectedFloorHeroId:string|null=null;
   private selectedFloorMonsterKey:string|null=null;
@@ -2227,7 +2229,7 @@ export class DungeonViewer {
     orientNorthUpMinimap(ctx,this.minimap.height);
     for(let z=0;z<layout.height;z++)for(let x=0;x<layout.width;x++) {
       const kind=tileAt(layout,x,z);
-      ctx.fillStyle=dungeonOverviewTileColor(kind,this.roomThemes.get(z*layout.width+x));
+      ctx.fillStyle=waterTint(layout,z*layout.width+x)??dungeonOverviewTileColor(kind,this.roomThemes.get(z*layout.width+x));
       ctx.fillRect(x*cell,z*cell,cell,cell);
     }
     for(const f of layout.features){
@@ -2270,7 +2272,15 @@ export class DungeonViewer {
     if(this.liveFloor!==null){
       const state=this.store.state;
       const cached=this.liveFloorProjectionCache;
+      const flood=this.liveFloor===2;
+      if(flood&&state.worldClock.tick>=this.nextDrip&&!this.liveArena.isActive&&
+        !this.panel.classList.contains("galvik-intervention")){
+        const tick=state.worldClock.tick;
+        this.sfx?.playCisternDrop(tick%7<3);
+        this.nextDrip=tick+69+tick%47;
+      }
       if(!cached||cached.floor!==this.liveFloor||
+         flood&&this.layout?.flood?.lowered!==(state.galvik.ebbUntil>state.worldClock.tick)||
          cached.adventurers!==state.adventurers||
          cached.liveDungeon!==state.liveDungeon||
          cached.dungeonWorlds!==state.dungeonWorlds||

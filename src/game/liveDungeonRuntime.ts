@@ -1,3 +1,4 @@
+import {waterDepth,wadingPause} from "./floodedHalls.ts";
 import {WHOLESALE_GOODS} from "./economy.ts";
 import {observeStep,receivedTreasure} from "./dungeonVoiceFacts.ts";
 import {gearForItem} from "./gearCatalog.ts";
@@ -340,6 +341,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
   const stepCounts=new Map(state.liveDungeon.heroes.map(v=>[v.heroId,v]));
   let dungeonWorlds=[...state.dungeonWorlds];
   let uniqueRelics=state.uniqueRelics??[];
+  let galvik=state.galvik;
   let fallenHeroes=state.fallenHeroes;
   const clearedLevel10=state.dungeonFloors.some(f=>
     f.floor===CAVE_TROLL_FLOOR&&f.cleared);
@@ -412,7 +414,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const floor=hero.floor as SpatialDungeonFloor;
     const world=dungeonWorldAt(dungeonWorlds,floor);
     const roster=state.adventurers.map(h=>byId.get(h.id)!);
-    const layout=generateExpeditionLayout(state.seed,floor,dungeonWorldAt(dungeonWorlds,floor).openedWalls);
+    const layout=generateExpeditionLayout(state.seed,floor,world.openedWalls,galvik.ebbUntil>tick);
     const homeward=returns.find(j=>j.heroId===hero.id&&
       j.phase==="backtrack");
     const priorPlan=plans.get(hero.id);
@@ -660,20 +662,21 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const remembered=!threat?chooseRememberedThreatReaction(layout,world,readyGroup,memory,
       directed??rally??resourceTarget??undefined,!!homeward,supportRoster,supportRequests):null;
     const tactical=threat?threat.step:remembered?remembered.step:rendezvous?.step;
+    const wading=!waiting&&!tactical&&!threat&&!remembered&&wadingPause(layout,known,tick);
     let result=advanceSpatialDungeonPartyStep(readyGroup,world,state.seed,day,occupied,
-      {worldTick:tick,deferCombat:true,deferReturn:true,returnToEntrance:!!homeward,
+      {worldTick:tick,lowered:layout.flood?.lowered,deferCombat:true,deferReturn:true,returnToEntrance:!!homeward,
         ...(target?{routeToKnownTarget:target}:{}),
         ...(resourceTarget&&!seeking?{routeToResource:resourceTarget}:{}),
         ...(!homeward&&!target&&!resourceTarget&&!tactical&&!waiting&&!threat&&!remembered&&
           priorPlan?.action==="stay"&&priorPlan.goal!=="caution"&&priorPlan.surveyTarget&&
           readyGroup.every(h=>!needsExpeditionRecovery(h))?{surveyTarget:priorPlan.surveyTarget}:{}),
         ...(tactical?{tacticalStep:tactical}:{}),
-        ...((waiting||threat&&!threat.step||remembered&&!remembered.step)&&!tactical?{waitForCompanion:true}:{}),
+        ...((wading||waiting||threat&&!threat.step||remembered&&!remembered.step)&&!tactical?{waitForCompanion:true}:{}),
         blockedCombatSites:blocked});
     // Real recovery action during an otherwise exhausted, safe map step.
     // No combat, pursuit, rendezvous, stair or homeward movement is stolen.
     // At most one owned dose per hero per existing movement opportunity.
-    const sharedRouteExhausted=!result.pendingCombat&&!homeward&&!target&&!resourceTarget&&!tactical&&
+    const sharedRouteExhausted=!wading&&!result.pendingCombat&&!homeward&&!target&&!resourceTarget&&!tactical&&
       !threat&&!remembered&&!waiting&&
       result.ticks.every(t=>t.replay.outcome==="completed");
     if(sharedRouteExhausted){
@@ -815,6 +818,11 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       ?negotiatePartyFloorDecisions(result.ticks.map(t=>t.adventurer),
         independent,sharedRouteExhausted):independent;
     const committedPosition=result.world.heroes.find(p=>p.heroId===hero.id)??known;
+    // A disturbed deposit is separate from the hero's actual chest contents.
+    // One slot across floor and pond, even for simultaneous party rewards.
+    if(galvik.salvage==="empty"&&waterDepth(layout,committedPosition)>0&&
+       result.ticks.some(t=>t.replay.steps.some(step=>step.action==="treasure")))
+      galvik={...galvik,salvage:"loose"};
     const committedMemory=seen&&threat?recordDungeonThreatObservation(layout,oldMemory,
       seen,tick,known,committedPosition,result.pendingCombat?null:threat):
       memory?remembered&&remembered.action!=="SEEKING_SUPPORT"&&!result.pendingCombat
@@ -847,6 +855,8 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
         const starter=planChanged&&decision?.goal==="farm"&&!h.equipment.weapon?
           WHOLESALE_GOODS.find(item=>item.kind==="weapon"&&gearForItem(item.id)?.role===h.role):undefined;
         observeStep(site,{tick,changed:planChanged,
+          water:waterDepth(layout,site)===2&&waterDepth(layout,known)!==2?"enter":
+            waterDepth(layout,site)!==2&&waterDepth(layout,known)===2?"leave":undefined,
           joined:id===hero.id&&readyGroup.length===2&&!state.dungeonParties?.some(p=>
             p.floor===floor&&readyGroup.every(member=>p.memberIds.includes(member.id))),
           shortOnGold:!!starter&&h.gold<starter.salePrice,
@@ -1087,7 +1097,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     ...state,worldClock:clock,
     dungeonParties:party.parties,
     adventurers:finalRoster,
-    fallenHeroes,uniqueRelics,
+    fallenHeroes,uniqueRelics,galvik,
     dungeonWorlds,
     rngState,
     liveDungeon:{enabled:true,lastStepTick:tick,

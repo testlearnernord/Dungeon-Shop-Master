@@ -1,3 +1,4 @@
+import {changeMana,manaAvailable,POWER_COST} from "./galvikPowers.ts";
 import type {SpatialDungeonWorld} from "./spatialDungeonExploration.ts";
 import {hasDungeonLineOfSight} from "./heroPerception.ts";
 
@@ -18,11 +19,12 @@ export function openPilotWall(state:GameState,floor:number,id:PilotWallId):{stat
   const layout=liveExpeditionLayout(state,1),wall=layout.pilot?.walls.find(w=>w.id===id);
   if(!wall||tileAt(layout,wall.x,wall.z)!=="wall")return {state,message:"No intact seal at this target."};
   if(state.liveDungeon.combats.some(c=>c.encounter.floor===1))return {state,message:"Wait until the active floor battle settles."};
+  if(manaAvailable(state)<POWER_COST.wall)return {state,message:"Not enough mana."};
   const world=dungeonWorldAt(state.dungeonWorlds,1);
   const opened={...world,openedWalls:[...(world.openedWalls??[]),id]};
   const observers=new Set(world.heroes.filter(p=>state.adventurers.some(h=>
     h.id===p.heroId&&h.floor===1&&h.status==="exploring"&&h.health>0)&&
     hasDungeonLineOfSight(layout,p,wall)).map(p=>p.heroId));
   openings.set(opened,{tick:state.worldClock.tick,observers});
-  return {state:{...state,dungeonWorlds:setDungeonWorld(state.dungeonWorlds,1,opened)},message:id==="relic-seal"?"Secret chamber revealed.":"Crypt shortcut opened."};
+  return {state:{...state,galvik:changeMana(state,POWER_COST.wall),dungeonWorlds:setDungeonWorld(state.dungeonWorlds,1,opened)},message:id==="relic-seal"?"Secret chamber revealed.":"Crypt shortcut opened."};
 }

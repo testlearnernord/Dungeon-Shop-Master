@@ -323,6 +323,29 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await hud.locator("#dungeon-back-live").click();
   await expect(hud).toHaveClass(/live-dungeon-unified/);
   await expect(hud.locator("#dungeon-hero-strip")).toBeVisible();
+  if(subject.includes("[flood-preview]")){
+    await page.setViewportSize({width:1440,height:810});
+    const water=()=>page.evaluate(async()=>
+      (await import("/Dungeon-Shop-Master/tests/scene.ts")).visibleFloodTiles());
+    await hud.locator('#dungeon-floor-controls [data-floor="2"]').click();
+    await expect(hud.locator(".galvik-heading small")).toHaveText("The Flooded Halls");
+    await expect.poll(water).toBeGreaterThan(0);
+    const high=await water();
+    await page.mouse.move(4,4);
+    await page.screenshot({path:testInfo.outputPath("live-flood-water.jpg"),quality:90});
+    await toggle.click();
+    await hud.getByRole("button",{name:"Dredge",exact:true}).click();
+    await expect(hud.getByRole("button",{name:"Send ore to pond"})).toBeDisabled();
+    await hud.getByRole("button",{name:"Ebb",exact:true}).click();
+    await hud.getByRole("button",{name:"Lower water"}).click();
+    await expect(hud.locator(".galvik-mana-value")).toHaveText("65 / 100");
+    await expect(hud.getByRole("button",{name:"Lower water"})).toBeDisabled();
+    await expect.poll(async()=>{const n=await water();return n>0&&n<high;}).toBe(true);
+    await page.screenshot({path:testInfo.outputPath("live-flood-ebb.jpg"),quality:90});
+    await toggle.click();
+    await hud.locator('#dungeon-floor-controls [data-floor="1"]').click();
+    await expect.poll(water).toBe(0);
+  }
   if(roomShots){
     await page.setViewportSize({width:1360,height:765});
     const portrait=async (theme:string,detail=false)=>{

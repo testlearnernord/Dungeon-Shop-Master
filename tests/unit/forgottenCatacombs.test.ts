@@ -13,7 +13,7 @@ test("Floor 01 selects the authored pilot, old Floor 01 stays explicit legacy",(
   assert.deepEqual(layout,generateExpeditionLayout(seed,1));
   assert.equal(generateLegacyFloorOne(seed).features.length,16);
   assert.equal(generateLegacyFloorOne(seed).pilot,undefined);
-  assert.deepEqual(generateExpeditionLayout(seed,2),generateDungeonLayout(seed,2,19,19));
+  assert.deepEqual(generateExpeditionLayout(seed,3),generateDungeonLayout(seed,3,19,19));
   assert.deepEqual(generateExpeditionLayout(seed,7),generateDungeonLayout(seed,7));
   assert.equal(layout.rooms.length,5);
   assert(layout.pilot?.sealedRoom);

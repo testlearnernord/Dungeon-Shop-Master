@@ -28,9 +28,9 @@ import {createEmployees,type EmployeeState} from "./employees.ts";
 export type { AdventurerState } from "./adventurers.ts";
 import type {OwnedRelic,UniqueRelicId} from "./uniqueRelics.ts";
 import type {FallenHero} from "./fallenHeroes.ts";
-// Floor 01 geometry changed. Alpha policy: start a new campaign, no migration.
+import type {GalvikState} from "./galvikPowers.ts";
 import type {CorpseRecovery,GraveyardEntry} from "./corpseRecovery.ts";
-export const SIMULATION_VERSION = 58;
+export const SIMULATION_VERSION = 59;
 
 export interface ShopEconomyState {
   readonly balance: number;
@@ -132,6 +132,7 @@ export interface GameState {
   readonly caveTrollXp?:number;
   readonly fallenHeroes:readonly FallenHero[];
   /** Fishing score only; fish goods will use the normal economy when added. */
+  readonly galvik:GalvikState;
   readonly cellarFishCaught: number;
   readonly shopCarts: readonly ShopCart[];
   readonly shopDebts: readonly ShopDebt[];
@@ -187,6 +188,7 @@ export function createGameState(seed = DEFAULT_SEED, config: Partial<PopulationC
     buybackChestOpen:true,
     uniqueRelics:[],caveTrollXp:0,corpseRecovery:null,graveyard:[],
     fallenHeroes:[],
+    galvik:{spent:0,since:0,ebbUntil:0,salvage:"empty"},
     cellarFishCaught: 0,
     shopCarts: [],
     shopDebts: [],

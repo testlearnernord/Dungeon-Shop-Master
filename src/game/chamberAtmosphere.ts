@@ -1,3 +1,4 @@
+import {createFloodSurface} from "./floodSurface.ts";
 import {Constants} from "@babylonjs/core/Engines/constants";
 import {ShaderMaterial} from "@babylonjs/core/Materials/shaderMaterial";
 import {Color3} from "@babylonjs/core/Maths/math.color";
@@ -130,12 +131,14 @@ export function createChamberAtmosphere(scene:Scene,layout:DungeonLayout,plans:r
     const light=scene.getLightByName("dungeon-torchlight-"+room.id);
     return light?[{light,phase:wearSeed/4294967296}]:[];
   });
+  const water=createFloodSurface(scene,layout);
   const visibility=chamberVisibility(groups);
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
   let previous=-1;
   material.setFloat("time",0);
   return {
     reveal(visible?:ReadonlySet<number>){
+      water?.reveal(visible);
       const shown=visibility(visible);
       if(!shown)return;
       const subset=indices.filter((_,i)=>shown[owners[Math.floor(i/6)]]);
@@ -146,6 +149,7 @@ export function createChamberAtmosphere(scene:Scene,layout:DungeonLayout,plans:r
       const seconds=chamberTime(worldSeconds,recordedSeconds,reduced.matches);
       if(seconds===previous)return;
       previous=seconds;
+      water?.sample(seconds);
       material.setFloat("time",seconds);
       for(const {light,phase} of lamps)light.intensity=chamberIntensity(seconds,phase);
     },

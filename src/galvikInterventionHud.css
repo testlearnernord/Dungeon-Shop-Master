@@ -48,7 +48,7 @@ body.galvik-power-active #renderCanvas{filter:saturate(.86)}
 #dungeon-hud .galvik-power:focus-visible,#dungeon-hud .galvik-encounter:focus-visible{outline:2px solid #f4d5ff;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){#dungeon-hud .galvik-veil,#renderCanvas{transition:none!important}#dungeon-hud .galvik-veil-ring,#dungeon-hud .galvik-veil-pulse{animation:none!important}}
 
-/* Approved prototype reservoir: 100/100, no consumption or regeneration. */
+/* Saved mana balance and relic capacity. */
 #dungeon-hud .galvik-mana-label .galvik-mana-value{color:#fff0ff;font-variant-numeric:tabular-nums}
 #dungeon-hud .galvik-mana-track{box-sizing:border-box;overflow:hidden;margin-top:.32em;border-radius:20px}
 #dungeon-hud .galvik-mana-fill{height:100%;border-radius:inherit}

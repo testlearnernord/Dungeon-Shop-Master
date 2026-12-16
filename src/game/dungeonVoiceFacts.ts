@@ -7,6 +7,7 @@ import type {SpatialDungeonHeroProgress} from "./spatialDungeonExploration.ts";
  * progress object, so neither replays nor a reloaded campaign inherit speech. */
 export interface StepObservation {
   tick:number;
+  water?:"enter"|"leave";
   loot?:ReturnType<typeof receivedTreasure>;
   warning?:"detour"|"cross";
   action?:DungeonThreatAction;

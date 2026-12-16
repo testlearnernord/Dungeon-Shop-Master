@@ -135,23 +135,33 @@ function observedDungeonCells(layout:DungeonLayout,
 function chooseSightFrontier(layout:DungeonLayout,current:DungeonPoint,
   observed:ReadonlySet<number>,avoided:ReadonlySet<number>):DungeonPoint|null{
   const start=tileIndex(layout,current);
-  const queue=[start],parents=new Map<number,number>([[start,start]]);
   const frontier=(p:DungeonPoint)=>[[0,-1],[-1,0],[1,0],[0,1]].some(([dx,dz])=>{
     const x=p.x+dx,z=p.z+dz,id=z*layout.width+x;
     return x>=0&&z>=0&&x<layout.width&&z<layout.height&&
       !observed.has(id)&&!avoided.has(id);
   });
-  for(let i=0;i<queue.length;i++){
-    const idx=queue[i],here={x:idx%layout.width,z:Math.floor(idx/layout.width)};
-    if(idx!==start&&frontier(here)){
+  return routeStep(layout,start,observed,avoided,frontier);
+}
+
+/** Stable least-cost search on known cells. Entering a tile has the same
+ * price from every direction, so the first expanded parent is optimal.
+ * With no water the buckets preserve the original breadth-first tie order. */
+function routeStep(layout:DungeonLayout,start:number,known:ReadonlySet<number>,
+  avoided:ReadonlySet<number>,goal:(p:DungeonPoint)=>boolean):DungeonPoint|null{
+  const buckets:number[][]=[[start]],parents=new Map<number,number>([[start,start]]);
+  for(let cost=0;cost<buckets.length;cost++)for(const idx of buckets[cost]??[]){
+    const here={x:idx%layout.width,z:Math.floor(idx/layout.width)};
+    if(idx!==start&&goal(here)){
       let toward=idx;
       while(parents.get(toward)!==start)toward=parents.get(toward)!;
       return {x:toward%layout.width,z:Math.floor(toward/layout.width)};
     }
     for(const next of dungeonNeighbors(layout,here).sort(byPoint)){
       const id=tileIndex(layout,next);
-      if(!observed.has(id)||parents.has(id)||avoided.has(id))continue;
-      parents.set(id,idx);queue.push(id);
+      if(!known.has(id)||parents.has(id)||avoided.has(id))continue;
+      parents.set(id,idx);
+      const price=layout.flood?.depth[id]===2?2:1;
+      (buckets[cost+price]??=[]).push(id);
     }
   }
   return null;
@@ -385,24 +395,7 @@ export function chooseKnownRouteStep(
   if(start===goal)return null;
   const known=new Set(progress.visited);
   if(!known.has(start)||!known.has(goal))return null;
-  const queue=[start],parents=new Map<number,number>([[start,start]]);
-  for(let index=0;index<queue.length&&!parents.has(goal);index++){
-    const here=queue[index],location={x:here%layout.width,
-      z:Math.floor(here/layout.width)};
-    for(const next of dungeonNeighbors(layout,location).sort(byPoint)){
-      const cell=tileIndex(layout,next);
-      if(!known.has(cell)||parents.has(cell)||avoided.has(cell))continue;
-      parents.set(cell,here);queue.push(cell);
-    }
-  }
-  if(!parents.has(goal))return null;
-  let next=goal;
-  while(parents.get(next)!==start){
-    const parent=parents.get(next);
-    if(parent===undefined)throw new RangeError("Broken return route");
-    next=parent;
-  }
-  return {x:next%layout.width,z:Math.floor(next/layout.width)};
+  return routeStep(layout,start,known,avoided,p=>tileIndex(layout,p)===goal);
 }
 
 export interface DungeonTransitionRoute {
@@ -495,6 +488,7 @@ export function chooseKnownReturnStep(
 }
 
 export interface SpatialDungeonAdvanceOptions {
+  readonly lowered?:boolean;
   readonly maxSteps?: number;
   /** Real LIVE commit time; isolated atomic fixtures omit it. */
   readonly worldTick?:number;
@@ -613,7 +607,7 @@ export function simulateSpatialDungeonPartyDay(
     party.some(hero=>hero.floor!==floor||hero.health<=0||
       hero.status!=="exploring"))
     throw new RangeError("Party members must be distinct living explorers on one floor");
-  const layout=generateExpeditionLayout(campaignSeed,floor,world.openedWalls);
+  const layout=generateExpeditionLayout(campaignSeed,floor,world.openedWalls,options.lowered);
   const progress=party.map(hero=>getSpatialDungeonProgress(world,hero.id,layout));
   const entry=progress[0];
   if(party.some((_,index)=>progress[index].x!==entry.x||
@@ -894,7 +888,7 @@ export function advanceSpatialDungeonPartyStep(
   campaignSeed:number,day:number,occupiedHeroIds?:ReadonlySet<string>,
   liveOptions:Pick<SpatialDungeonAdvanceOptions,"deferCombat"|"blockedCombatSites"|
     "returnToEntrance"|"deferReturn"|"routeToKnownTarget"|"routeToResource"|
-    "tacticalStep"|"waitForCompanion"|"worldTick">={},
+    "tacticalStep"|"waitForCompanion"|"worldTick"|"surveyTarget"|"lowered">={},
 ):SpatialDungeonPartyTick {
   return simulateSpatialDungeonPartyDay(party,world,campaignSeed,day,
     occupiedHeroIds,{maxSteps:1,maxEncounters:1,...liveOptions});

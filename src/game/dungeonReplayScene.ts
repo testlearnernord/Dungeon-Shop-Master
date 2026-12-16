@@ -1,3 +1,4 @@
+import {waterTint} from "./floodedHalls.ts";
 import {FloorVoices} from "./dungeonVoices.ts";
 import {DungeonSpeechBubble} from "./dungeonSpeechBubble.ts";
 import {WORLD_TICK_SECONDS} from "./worldClock.ts";
@@ -468,7 +469,7 @@ export class DungeonReplayScene {
       // On the LIVE overview the panel provides the contrast behind masonry.
       // Keep fog, unknown cells and historical map rendering untouched.
       if(this.floorFrame&&kind==="wall")continue;
-      ctx.fillStyle=dungeonOverviewTileColor(kind,this.roomThemes.get(z*this.layout.width+x));
+      ctx.fillStyle=waterTint(this.layout,z*this.layout.width+x)??dungeonOverviewTileColor(kind,this.roomThemes.get(z*this.layout.width+x));
       ctx.fillRect(x*cell,z*cell,cell,cell);
     }
     for(const marker of this.markers){
@@ -875,8 +876,8 @@ export class DungeonReplayScene {
       if(!perception.explored.has(key))ctx.fillStyle="#04060b";
       else if(!perception.visible.has(key))
         ctx.fillStyle=kind==="wall"?"#12161b":kind==="room"?"#3c3937":"#2c3236";
-      else ctx.fillStyle=kind==="wall"?"#252a31":
-        kind==="room"?"#81786d":"#565960";
+      else ctx.fillStyle=waterTint(this.layout,key)??(kind==="wall"?"#252a31":
+        kind==="room"?"#81786d":"#565960");
       ctx.fillRect(x*cell,z*cell,cell,cell);
     }
     const resolved=new Set(frame.resolved);

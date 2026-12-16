@@ -144,6 +144,14 @@ export class GameSfx {
     this.tone(out,now+.07,.45,active?330:220,active?880:110,.07,"triangle");
     if(active)this.tone(out,now+.14,.7,760,520,.055,"sine");
   }
+  playCisternDrop(high:boolean):void{
+    const out=this.master;
+    if(!out||!this.soundEnabled||!this.soundVolume||out.context.state!=="running")return;
+    const now=out.context.currentTime,base=high?865:640;
+    this.tone(out,now,.095,base,base*1.85,.074,"sine");
+    this.tone(out,now+.115,.21,base,base*1.78,.023,"sine");
+    this.tone(out,now+.285,.31,base*.97,base*1.72,.009,"sine");
+  }
   private syncGalvikDrone():void{
     if(!this.galvikMode||!this.soundEnabled||this.soundVolume<=0){
       const old=this.galvikDrone;this.galvikDrone=null;
