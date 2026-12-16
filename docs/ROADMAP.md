@@ -1,6 +1,28 @@
 # Active roadmap — V.005 ALPHA
 
-Strict campaign schema: v55. Verified baseline on 2026-12-06 at main 5a04bb55 after #521 shop timing and body continuity. This candidate extends combat presentation; its CI and visual acceptance are not yet verified. This is the current work index, not a feature announcement or chronological PR log. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) links prior evidence.
+## Current gameplay baseline — Alpha v59 (2026-12-16)
+
+- [#594](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/594) merged as `e1381db`; exact-head CI [49899131862](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/49899131862) passed. This is technical evidence, not owner visual, audio, performance or campaign-balance acceptance. Current-format saves only; start a new game. No migration from v58 or earlier.
+- Floor 01 is the Forgotten Catacombs, with authored Wallbreaker seals, the cursed Forgotten Crystal and persistent shared geometry. The crystal kills its first collector; recovery through Tettel's Graveyard unlocks +25 mana capacity. Floor 02 is The Flooded Halls: four seeded basin templates, alternate banks and a drowned central sluice. Deep water delays ordinary movement, not tactical combat responses. Heroes use observed information and remembered traps, never remote commands.
+- Galvik's powers: Wallbreaker (20 mana), Ebb (35; lowers water for 60 unpaused real seconds), Dredge (25; moves loose salvage to the pond). Base capacity 100, regeneration 1 per five game minutes of committed time, landed fish restore up to 15. No charge for a blocked cast. Free observation and tactical pause remain available. A real submerged chest can loosen one deposit; Dredge and a landed fish settle one Iron Ore into the workshop reserve, not hero cash or extra loot.
+- Tettel accepts one explicit corpse recovery assignment, uses the physical shop portal, searches the source floor, carries the body back through intervening stairs and deposits it in the cellar Graveyard. Ordinary automatic hero corpse looting remains frozen. Unique relic ownership is canonical in `uniqueRelics.ts`, not a separate duplicate inventory; the Surveyor's Plan can be purchased for 12 gold or recovered through the Graveyard. No automatic relic respawn after collector death.
+- [#593](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/593) added personal forge requests, six-hit two-face hand forging, Common/Fine/Superior/Masterwork grades independent of tier, real quality through stock and combat. Quick forge produces Common. Customer pickup still requires physical commerce. [#592](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/592) added event-grounded speech and trap knowledge; long-term Hero Memory & Relationships (#566) remains frozen.
+- Ordinary Floors 03–09 retain the existing generator; Floor 10 remains the single real Cave Troll party encounter. New floor themes, enemies, tiers, reward gates and Floors 11–20 are design proposals, not shipped features. HQ visual and wearable-art work stay frozen; retain the lean CI and outstanding manual gates.
+
+## Current development order
+
+| Issue | Scope | State |
+| --- | --- | --- |
+| [#594](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/594) | Flooded Halls, mana, pond salvage | Merged; manual review remains |
+| [#595](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/595) | Floor 03: light, visibility, autonomous route decisions | Next playable slice; design/implementation gates |
+| [#599](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/599) | Real discovery → pond → forge → stocking → paid sale → expedition | Measure and close one merchant loop at a time; landing animation and unlock proposals |
+| [#596](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/596) | Floors 04–09, reusable room challenges | Design backlog after Floor 03 |
+| [#597](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/597) | Floor 10 arena threshold, readiness and actual result | Design backlog |
+| [#598](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/598) | Floors 11–20, second chapter | Concept only; no production expansion |
+
+Parent design/quality tracks: #574 (dungeon), #567 (Galvik), #376 (merchant), #428 (autonomous quality), #579 (monster progression), #577 (corpse recovery), #294 (manual acceptance). Keep these open until their full criteria are met. Preserve one world clock, real ownership, no compulsory intervention, no unlimited rewards. Owner review remains necessary for new economy numbers, abilities, enemies and progression gates.
+
+Strict campaign schema: v59. Current merged gameplay baseline: #594 (`e1381db`), exact-head CI passed. This is the current work index, not a feature announcement. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) links prior evidence.
 
 ## Hero voices
 
@@ -15,7 +37,7 @@ checkout timing, fishing cues, crew priorities and the three ledger chapters.
 The opt-in HUD preview test saves runtime captures with the CI run.
 Owner visual review remains open. The campaign schema is unchanged.
 
-## Active epic — HQ Hero Visuals 2.0 (#487)
+## Frozen epic — HQ Hero Visuals 2.0 (#487)
 
 Owner-approved visual modernization, not a gameplay rewrite. **Provisionally live on the existing single Pages site** since #519 (main `0afc2ec`; required CI 47575651957, manual gate 47576781447, deployment 47577798558 all successful). No save or schema changes. See [HQ release status and issue ledger](HQ_HERO_RELEASE_STATUS.md) for exact evidence, current surface matrix and outstanding acceptance criteria.
 
