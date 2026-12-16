@@ -64,6 +64,10 @@ function moment(hero:Hero,peer:Hero|undefined,selected:boolean):Utterance|null{
     case "coal":return think("coal",hero.traits.includes("greedy")?"Coal. Just what my purse needed.":"Coal. The forge can use that.");
   }
   if(f.survivedAtOne&&hero.health===1)return think("survived","One breath. Then another.","I’m alive? Oh, good.");
+  if(f.water==="enter")return peer?
+    say("ford",variation("ford","Keep your pack high!","Mind the drop. It’s deep here."),2,peer,"I’ve got my footing."):
+    think("ford","So much for dry boots.","That’s colder than it looks.");
+  if(f.water==="leave")return think("bank","I can feel the stone again.","Now to get the water out of my boots.");
   if(!f.changed)return null;
   if(f.reason==="low-health"&&hero.plannedAction==="shop")
     return think("injury","I need to patch myself up.","Back to the shop. While I can still walk.");

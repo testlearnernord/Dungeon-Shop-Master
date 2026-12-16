@@ -1,3 +1,4 @@
+import {floodedHalls,generateFloodedHalls,type FloodMap} from "./floodedHalls.ts";
 import { SeededRandom, validateSeed } from "./random.ts";
 
 /**
@@ -41,6 +42,7 @@ export interface DungeonLayout {
   readonly rooms: readonly DungeonRoom[];
   readonly features: readonly DungeonFeature[];
   readonly pilot?:PilotFloorBlueprint;
+  readonly flood?:FloodMap;
 }
 
 const DIRECTIONS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
@@ -297,6 +299,7 @@ export function generateDungeonLayout(
  */
 export function dungeonDownStair(layout:DungeonLayout):DungeonPoint {
   if(layout.pilot)return layout.pilot.descent;
+  if(layout.flood)return layout.flood.descent;
   let furthest:{point:DungeonPoint;distance:number}|null=null;
   for(const room of layout.rooms){
     const path=dungeonShortestPath(layout,layout.entrance,room);
@@ -398,18 +401,20 @@ export function previewPilotWallOpening(layout:DungeonLayout,id:PilotWallId):Dun
 /** One seeded geometry contract for all ordinary floors. Floor 01 is the
  * active authored pilot; the legacy generator remains explicit only. */
 export function generateExpeditionLayout(
-  campaignSeed: number, floor: number, openedWalls:readonly PilotWallId[] = [],
+  campaignSeed: number, floor: number, openedWalls:readonly PilotWallId[] = [],lowered=false,
 ): DungeonLayout {
   if(floor===1)return openedWalls.reduce(previewPilotWallOpening,generateForgottenCatacombs(campaignSeed));
-  return floor >= 2 && floor <= 4
+  if(floor===floodedHalls.floor)return generateFloodedHalls(dungeonSeed(campaignSeed,floor),lowered);
+  return floor >= 3 && floor <= 4
     ? generateDungeonLayout(campaignSeed, floor, 19, 19)
     : generateDungeonLayout(campaignSeed, floor);
 }
 
-/** Saved, monotonic overlay; no global mutable map/cache. */
-export function liveExpeditionLayout(state:{readonly seed:number;readonly dungeonWorlds:readonly {readonly floor:number;readonly world:{readonly openedWalls?:readonly PilotWallId[]}}[]},floor:number):DungeonLayout {
-  return generateExpeditionLayout(state.seed,floor,state.dungeonWorlds.find(w=>w.floor===floor)?.world.openedWalls);
+/** Saved interventions and timed water level; no global mutable map/cache. */
+export function liveExpeditionLayout(state:{readonly seed:number;readonly galvik?:{readonly ebbUntil:number};readonly worldClock?:{readonly tick:number};readonly dungeonWorlds:readonly {readonly floor:number;readonly world:{readonly openedWalls?:readonly PilotWallId[]}}[]},floor:number):DungeonLayout {
+  return generateExpeditionLayout(state.seed,floor,state.dungeonWorlds.find(w=>w.floor===floor)?.world.openedWalls,
+    !!state.galvik&&state.galvik.ebbUntil>(state.worldClock?.tick??0));
 }
 export function dungeonGeometryKey(layout:DungeonLayout):string{
-  return layout.floor+":"+layout.seed+":"+(layout.pilot?.walls.filter(w=>tileAt(layout,w.x,w.z)!=="wall").map(w=>w.id).join(",")??"");
+  return layout.floor+":"+layout.seed+":"+(layout.flood?.lowered?"ebb":"")+(layout.pilot?.walls.filter(w=>tileAt(layout,w.x,w.z)!=="wall").map(w=>w.id).join(",")??"");
 }

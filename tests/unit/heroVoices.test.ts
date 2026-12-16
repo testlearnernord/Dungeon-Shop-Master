@@ -16,7 +16,8 @@ const seed=7351,game=createGameState(seed);
 const [a,b]=game.adventurers.map(h=>({...h,status:"exploring" as const,floor:2 as const}));
 const layout=generateExpeditionLayout(seed,2);
 const visited=layout.tiles.flatMap((t,i)=>t==="wall"?[]:[i]);
-const origin={x:5,z:5},plate={x:5,z:6},cell=plate.z*layout.width+plate.x;
+const {x,z}=layout.features.find(f=>f.id==="trap-1")!;
+const origin={x,z:z-1},plate={x,z},cell=z*layout.width+x;
 const site={heroId:a.id,...origin,visited};
 const second={...site,heroId:b.id};
 const memory={...site,knownTraps:[cell]};
@@ -41,7 +42,7 @@ test("real trap damage teaches only the survivor present, with strict optional s
 });
 
 test("a companion can warn and redirect a real step, never granting global sight or blocking a single exit",()=>{
-  const target={routeToKnownTarget:{x:5,z:7}};
+  const target={routeToKnownTarget:{x,z:z+1}};
   const warnings:unknown[]=[];
   const route=(group:typeof site[],opts=target)=>chooseDungeonTravelStep(layout,group,new Set(),opts,w=>warnings.push(w));
   assert.deepEqual(route([second,site]),plate);

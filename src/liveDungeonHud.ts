@@ -1,3 +1,6 @@
+import {floodPowerBlock,manaAvailable,POWER_COST,type FloodPower} from "./game/galvikPowers.ts";
+import {floodedHalls} from "./game/floodedHalls.ts";
+import {WORLD_TICKS_PER_GAME_MINUTE} from "./game/worldClock.ts";
 import "./galvikInterventionHud.css";
 import {uiIcon,type InterfaceIcon} from "./uiIcons.ts";
 import type {DungeonViewer} from "./game/dungeonViewer.ts";
@@ -14,7 +17,7 @@ import {recoveryInDungeon} from "./game/corpseRecovery.ts";
 
 type LiveDungeonMode="observation"|"intervention";
 type RosterFilter="all"|"party"|"combat";
-const MANA_MAX=100; // approved non-consuming prototype
+
 function node<K extends keyof HTMLElementTagNameMap>(tag:K,cls:string,label?:string):HTMLElementTagNameMap[K]{
   const el=document.createElement(tag);el.className=cls;
   if(label!==undefined)el.textContent=label;
@@ -56,10 +59,11 @@ export function setupLiveDungeonHud(
   const statusArt=node("span","live-dungeon-status-art");statusArt.append(uiIcon("play"));
   const statusText=node("strong","","Time flowing");status.append(statusArt,statusText);
   const mana=node("div","galvik-mana");const manaCopy=node("div","galvik-mana-copy");
+  const MANA_MAX=galvikManaCapacity(store.state);
   const manaLabel=node("div","galvik-mana-label");manaLabel.append(node("strong","","Mana"),node("small","galvik-mana-value",MANA_MAX+" / "+MANA_MAX));
   const manaTrack=node("div","galvik-mana-track");manaTrack.setAttribute("role","progressbar");
   manaTrack.setAttribute("aria-label","Mana");manaTrack.setAttribute("aria-valuemin","0");manaTrack.setAttribute("aria-valuemax",String(MANA_MAX));manaTrack.setAttribute("aria-valuenow",String(MANA_MAX));
-  manaTrack.title="Prototype: mana is not consumed yet";
+  mana.title="Recover 1 mana every 5 seconds of flowing time. Land a fish for 15 mana.";
   const fill=node("div","galvik-mana-fill");fill.style.width="100%";manaTrack.append(fill);manaCopy.append(manaLabel,manaTrack);mana.append(galvikSprite("crystal"),manaCopy);
   const veil=node("div","galvik-veil");veil.setAttribute("aria-hidden","true");veil.append(node("div","galvik-veil-ring"),node("div","galvik-veil-pulse"));root.prepend(veil);
   const toggle=node("button","galvik-enter live-dungeon-mode-toggle");toggle.type="button";
@@ -210,16 +214,37 @@ export function setupLiveDungeonHud(
     detailStatus.textContent=store.castWallbreaker(1,id);wallSignature="";syncWalls();
   }
   root.addEventListener("galvik-wall-target",e=>castWall((e as CustomEvent<PilotWallId>).detail));
+  function syncFloodPower(power:FloodPower){
+    const floor=viewer.liveMapFloor;
+    wallTargets.hidden=!session.isActive||floor!==2;
+    if(wallTargets.hidden)return;
+    const block=floodPowerBlock(store.state,2,power);
+    const signature=power+":"+block;
+    if(wallSignature===signature)return;
+    wallSignature=signature;
+    const cast=node("button","live-context-tab",power==="ebb"?"Lower water":"Send ore to pond");
+    cast.type="button";cast.disabled=!!block;
+    cast.addEventListener("click",()=>{
+      if(!session.isActive||viewer.liveMapFloor!==2||selectedPower!==power)return;
+      detailStatus.textContent=store.castFloodPower(2,power);
+      syncWalls();
+    });
+    wallTargets.replaceChildren(cast);
+    if(block)wallTargets.append(node("small","",block));
+  }
   function syncWalls(){
+    if(selectedPower==="ebb"||selectedPower==="dredge")return syncFloodPower(selectedPower);
     const active=session.isActive&&selectedPower==="wall"&&viewer.liveMapFloor===1;
     wallTargets.hidden=!active;if(!active)return;
     const layout=liveExpeditionLayout(store.state,1);
     const remaining=layout.pilot!.walls.filter(w=>tileAt(layout,w.x,w.z)==="wall");
     const busy=store.state.liveDungeon.combats.some(c=>c.encounter.floor===1);
-    const signature=remaining.map(w=>w.id).join(",")+":"+busy;
+    const poor=manaAvailable(store.state)<POWER_COST.wall;
+    const signature=remaining.map(w=>w.id).join(",")+":"+busy+":"+poor;
     if(signature===wallSignature)return;wallSignature=signature;
-    wallTargets.replaceChildren(...remaining.map(w=>{const b=node("button","live-context-tab",w.id==="crypt-shortcut"?"Open crypt shortcut":"Break relic seal");b.type="button";b.disabled=busy;b.addEventListener("click",()=>castWall(w.id));return b;}));
+    wallTargets.replaceChildren(...remaining.map(w=>{const b=node("button","live-context-tab",w.id==="crypt-shortcut"?"Open crypt shortcut":"Break relic seal");b.type="button";b.disabled=busy||poor;b.addEventListener("click",()=>castWall(w.id));return b;}));
     if(!remaining.length)wallTargets.append(node("small","","All seals broken."));
+    else if(poor)wallTargets.append(node("small","","Not enough mana."));
     else if(busy)wallTargets.append(node("small","","Wait until the floor battle is settled."));
     else wallTargets.append(node("small","","Select a seal on the map."));
   }
@@ -249,7 +274,7 @@ export function setupLiveDungeonHud(
     for(const entry of powerButtons)entry.setAttribute("aria-pressed",String(entry===button));
     detailArt.replaceChildren(galvikSprite(sprite));detailTitle.textContent=name;detailDescription.textContent=description;
     selectedPower=sprite;wallSignature="";
-    detailStatus.textContent=sprite==="wall"?"Choose a seal · no mana cost yet":"Active";
+    detailStatus.textContent=sprite==="wall"||sprite==="ebb"||sprite==="dredge"?POWER_COST[sprite]+" mana":"Active";
     detailStatus.hidden=sprite==="freeze";
     syncWalls();
     contextChoice="power";syncContext();
@@ -257,7 +282,12 @@ export function setupLiveDungeonHud(
   const inspectFreeze=()=>inspectPower(freeze,"Time frozen","freeze","Return to observation to resume time.");
   const freeze=action("Time freeze","freeze","Time is stopped",inspectFreeze);
   const wall=action("Wallbreaker","wall","Break a sealed wall",()=>inspectPower(wall,"Wallbreaker","wall","Shatter a sealed wall."));
-  powerButtons.push(freeze,wall);interventionBar.append(freeze,wall);
+  const ebb=action("Ebb","ebb","Lower the water for 60 seconds",()=>inspectPower(ebb,"Ebb","ebb",
+    "Drain the sluice for 60 seconds. Heroes can cross deep water at full speed."));
+  const dredge=action("Dredge","dredge","Recover ore from a disturbed deposit",()=>inspectPower(dredge,"Dredge","dredge",
+    "Wash loose ore into the cellar pond. Your next catch delivers it to the forge."));
+  powerButtons.push(freeze,wall,ebb,dredge);
+  let powerFloor:number|null=null;
 
   let mounted=false,mode:LiveDungeonMode="observation",encounterSignature="";
   let lastLiveDungeon:typeof store.state.liveDungeon|null=null;
@@ -319,7 +349,24 @@ export function setupLiveDungeonHud(
     toggle.disabled=!active&&!canEnter();
     observationBar.hidden=active;
     interventionBar.hidden=!active;
-    if(live){syncContext();syncWalls();const max=galvikManaCapacity(store.state);const text=max+" / "+max;const value=manaLabel.querySelector("small")!;if(value.textContent!==text)value.textContent=text;manaTrack.setAttribute("aria-valuemax",String(max));manaTrack.setAttribute("aria-valuenow",String(max));}
+    if(live){
+      if(powerFloor!==floor){
+        powerFloor=floor;
+        interventionBar.replaceChildren(freeze,...(floor===2?[ebb,dredge]:floor===1?[wall]:[]));
+        if(active){inspectFreeze();powerInspected=false;}
+      }
+      const state=store.state;
+      const left=Math.ceil((state.galvik.ebbUntil-state.worldClock.tick)/WORLD_TICKS_PER_GAME_MINUTE);
+      const heading=floor===2?floodedHalls.title+(left>0?" · "+left+"s":""):active?"Divine intervention":"Observation";
+      if(subtitle.textContent!==heading)subtitle.textContent=heading;
+      syncContext();syncWalls();
+      const max=galvikManaCapacity(state),current=manaAvailable(state);
+      const text=current+" / "+max,value=manaLabel.querySelector("small")!;
+      if(value.textContent!==text){
+        value.textContent=text;fill.style.width=current/max*100+"%";
+        manaTrack.setAttribute("aria-valuemax",String(max));manaTrack.setAttribute("aria-valuenow",String(current));
+      }
+    }
     syncTutorial();
     if(!live||floor===null)return;
     syncRecovery();syncMonsters();

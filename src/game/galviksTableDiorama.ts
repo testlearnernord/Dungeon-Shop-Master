@@ -68,6 +68,7 @@ export class GalviksTableDiorama{
   private readonly floorMat:ShaderMaterial;
   private readonly palette:{
     stoneA:StandardMaterial;stoneB:StandardMaterial;
+    shallow:StandardMaterial;deep:StandardMaterial;
     corridor:StandardMaterial;
     platform:StandardMaterial;entrance:StandardMaterial;
   };
@@ -133,6 +134,8 @@ export class GalviksTableDiorama{
     this.palette={
       stoneA:scaledSurface("stone",live.stone,1.18),
       stoneB:scaledSurface("stone-accent",live.stoneAccent,.66),
+      shallow:material(scene,"shallows",new Color3(.13,.62,.65)),
+      deep:material(scene,"sluice",new Color3(.045,.28,.52)),
       corridor:scaledSurface("flagstones",live.floor,1.08),
       platform:material(scene,"platform",new Color3(.11,.14,.15)),
       entrance:material(scene,"entrance",new Color3(.24,.96,.74)),
@@ -212,7 +215,8 @@ void main(void){
     if(vertical>3.5||horizontal>11)return;
     const floor=LIVE_SPECTATOR_FLOORS.includes(selected as SpatialDungeonFloor)
       ?selected as SpatialDungeonFloor:1;
-    const geometry=state.seed+":"+floor+":"+(state.dungeonWorlds.find(w=>w.floor===floor)?.world.openedWalls??[]).join(",");
+    const ebb=floor===2&&state.galvik.ebbUntil>state.worldClock.tick;
+    const geometry=state.seed+":"+floor+":"+ebb+":"+(state.dungeonWorlds.find(w=>w.floor===floor)?.world.openedWalls??[]).join(",");
     if(this.activeFloor!==floor||this.activeSeed!==state.seed||this.activeGeometry!==geometry){
       this.activeGeometry=geometry;
       this.buildFloor(liveExpeditionLayout(state,floor),floor);
@@ -457,6 +461,9 @@ void main(void){
       thin(theme==="hall"?"cellar-table-diorama-rooms":"cellar-table-diorama-rooms-"+theme,
         (x,z,tile)=>tile==="room"&&(roomThemes.get(z*layout.width+x)??"hall")===theme,
         TABLE_DIORAMA_WELL.floorY,roomThickness,this.roomPalette.get(theme)!);
+    if(layout.flood)for(const d of [1,2])
+      thin("cellar-table-water-"+d,(x,z)=>layout.flood!.depth[z*layout.width+x]===d,
+        TABLE_DIORAMA_WELL.floorY+.005,.001,d===1?this.palette.shallow:this.palette.deep);
     // After the documented 180° table observation alignment, the LOCAL
     // front (+Z) sees the original grid -Z edge, not its +Z edge.
     thin("cellar-table-diorama-front-cutaway",(_,z,tile)=>

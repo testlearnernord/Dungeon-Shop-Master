@@ -1795,6 +1795,11 @@ export function cryptFloorContrast(){
   }));
 }
 
+export function visibleFloodTiles(){
+  const mesh=currentTestScene()?.getMeshByName("flooded-halls-water");
+  return mesh?.isEnabled()&&mesh.subMeshes?.[0]?.effect?.isReady()?mesh.getTotalIndices()/6:0;
+}
+
 export function inspectAtmosphere(){
   const scene=currentTestScene()!;
   const batches=scene.meshes.filter(m=>m.name==="chamber-atmosphere");

@@ -1,3 +1,4 @@
+import {EBB_TICKS} from "./galvikPowers.ts";
 import {validEquipmentQuality,isQuality,rank} from "./gearQuality.ts";
 import {manuallyPaidVisitors} from "./npcVisitors.ts";
 import {MAX_POST_SHOP_RECOVERY_TICKS} from "./shopRotation.ts";
@@ -10,7 +11,7 @@ import {isValidCellarRoom,cellarChestProblem,cellarTableProblem,cellarForgeProbl
 import {dungeonBuybackPrice,usedGearPrice} from "./dungeonBuyback.ts";
 import {SURVEYOR_PLAN_PRICE} from "./dungeonDiscovery.ts";
 import {MONSTER_XP_PER_KILL} from "./monsterProgression.ts";
-import {UNIQUE_RELICS,relicSource,relicExpansionTier} from "./uniqueRelics.ts";
+import {UNIQUE_RELICS,relicSource,relicExpansionTier,galvikManaCapacity} from "./uniqueRelics.ts";
 import {corpseRecoveryProblem} from "./corpseRecovery.ts";
 import { ECONOMY, ITEMS,createEmptyShelfSlots,SHELF_GOODS,reservedBagUnits } from "./economy.ts";
 import {WEAPON_NAMES,ARMOR_NAMES,GEAR_BY_ITEM,isGearItemId} from "./gearCatalog.ts";
@@ -1078,7 +1079,7 @@ function validateState(value: unknown): asserts value is GameState {
     "seed", "rngState", "populationConfig", "nextAdventurerId",
     "dungeonWorlds", "shopLayout", "shopCarts", "shopDebts",
     "shopRoom","bedroomFurniture","rosterBoard","wallClock",
-    "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","buybackChestOpen","fallenHeroes",
+    "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","galvik","buybackChestOpen","fallenHeroes",
   ], ["wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics","caveTrollXp","corpseRecovery","graveyard","cellarGraveyard"]);
   if(state.caveTrollXp!==undefined){const xp=integer(state.caveTrollXp,"payload.caveTrollXp",0,100000000);if(xp%MONSTER_XP_PER_KILL)fail("payload.caveTrollXp","must be whole kill awards");}
   const room=state.shopRoom;
@@ -1169,6 +1170,12 @@ function validateState(value: unknown): asserts value is GameState {
   const clock=object(state.worldClock,"payload.worldClock",["tick","nextSequence","pending"]);
   const clockTick=integer(clock.tick,"payload.worldClock.tick",
     firstWorldTickOfDay(day),lastWorldTickOfDay(day));
+  const powers=object(state.galvik,"payload.galvik",["spent","since","ebbUntil","salvage"]);
+  integer(powers.since,"payload.galvik.since",0,clockTick);
+  integer(powers.spent,"payload.galvik.spent",0,125);
+  integer(powers.ebbUntil,"payload.galvik.ebbUntil",0,clockTick+EBB_TICKS);
+  if(powers.salvage!=="empty"&&powers.salvage!=="loose"&&powers.salvage!=="pond")
+    fail("payload.galvik.salvage","unknown salvage phase");
   const recoveryPhase=(state.corpseRecovery as GameState["corpseRecovery"])?.phase;
   validateEmployees(state.employees,clockTick,["cross-out","search","pickup","carry","cross-in"].includes(recoveryPhase??""));
   const nextSequence=integer(clock.nextSequence,"payload.worldClock.nextSequence",1);
@@ -1923,6 +1930,7 @@ function validateState(value: unknown): asserts value is GameState {
       const paid=receipts.filter(e=>e.relicId===id);
       if(relic.status==="purchased"?(paid.length!==1||paid[0].adventurerId!==heroId||paid[0].day<foundDay):paid.length!==0)fail(path,"invalid relic receipt/ownership");
     }
+    if(Number(powers.spent)>galvikManaCapacity(state as unknown as GameState))fail("payload.galvik.spent","exceeds owned mana capacity");
     if(receipts.some(e=>!seen.has(e.relicId!)))fail("payload.uniqueRelics","unowned receipt");
     for(const def of UNIQUE_RELICS){if(def.sourcePolicy!=="sealed-site")continue;const world=(state.dungeonWorlds as GameState["dungeonWorlds"]).find(w=>w.floor===def.floor)?.world;if(world?.resolvedFeatureIds.includes(def.siteId)&&!seen.has(def.id))fail("payload.uniqueRelics","resolved relic without owner");}
     if(room.expansionTier>=2&&relicExpansionTier(state as unknown as GameState)<2)fail("payload.uniqueRelics","requires an acquired expansion relic");

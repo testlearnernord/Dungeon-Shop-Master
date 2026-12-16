@@ -1,3 +1,4 @@
+import {castFloodPower,changeMana,CATCH_MANA,manaAvailable,type FloodPower} from "./galvikPowers.ts";
 import {finishWork,type SmithInput} from "./smithing.ts";
 import {relicExpansionTier} from "./uniqueRelics.ts";
 import { excavateShopRoomCell, isValidShopRoomGeometry, type RoomCell } from "./shopRoomGeometry.ts";
@@ -164,6 +165,11 @@ export class GameStore {
     if(result.state!==this.current)this.replace(result.state,"tettel-recovery");
     return result.message;
   }
+  castFloodPower(floor:number,power:FloodPower):string{
+    const result=castFloodPower(this.current,floor,power);
+    if(result.state!==this.current)this.replace(result.state,"galvik-"+power);
+    return result.message;
+  }
   castWallbreaker(floor:number,id:PilotWallId):string{
     const result=openPilotWall(this.current,floor,id);
     if(result.state!==this.current)this.replace(result.state,"galvik-wallbreaker");
@@ -274,8 +280,16 @@ export class GameStore {
 
   recordCellarCatch():string {
     if(this.current.cellarFishCaught>=1000000)return "Fishing record is full.";
-    this.replace({...this.current,cellarFishCaught:this.current.cellarFishCaught+1},"fish");
-    return "Cave fish caught! Total: "+this.current.cellarFishCaught+".";
+    const state=this.current,paid=changeMana(state,-CATCH_MANA);
+    const reserve=state.shopEconomy.materialStorage;
+    const recover=paid.salvage==="pond"&&reserve["iron-ore"]<Number.MAX_SAFE_INTEGER;
+    const galvik=recover?{...paid,salvage:"empty" as const}:paid;
+    const shopEconomy=recover?{...state.shopEconomy,materialStorage:{
+      ...reserve,"iron-ore":reserve["iron-ore"]+1}}:state.shopEconomy;
+    this.replace({...state,galvik,shopEconomy,cellarFishCaught:state.cellarFishCaught+1},"fish");
+    const restored=manaAvailable(this.current)-manaAvailable(state);
+    return "Cave fish caught! Total: "+this.current.cellarFishCaught+"."+
+      (restored?" +"+restored+" mana.":"")+(recover?" +1 Iron Ore for the forge.":"");
   }
 
   unlockShopExpansion(tier:number):string {
