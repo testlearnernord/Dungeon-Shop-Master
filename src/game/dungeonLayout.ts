@@ -43,7 +43,7 @@ export interface DungeonLayout {
   readonly features: readonly DungeonFeature[];
   readonly pilot?:PilotFloorBlueprint;
   readonly flood?:FloodMap;
-  readonly gallery?:{readonly dark:readonly boolean[]};
+  readonly gallery?:{readonly dark:readonly boolean[];readonly luminous?:boolean};
 }
 
 const DIRECTIONS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
@@ -440,30 +440,34 @@ export function lanternGalleryLayout(layout:DungeonLayout):DungeonLayout {
     if(layout.tiles[i]!=="wall"&&!lit.has(i))dark.add(i);
   return {...layout,gallery:{dark:layout.tiles.map((_,i)=>dark.has(i))}};
 }
-export const galleryDark=(layout:DungeonLayout,index:number):boolean=>layout.gallery?.dark[index]===true;
+export const galleryDark=(layout:DungeonLayout,index:number):boolean=>layout.gallery?.dark[index]===true&&!layout.gallery.luminous;
 export function galleryTint(layout:DungeonLayout,index:number):string|undefined {
   if(!layout.gallery||layout.tiles[index]==="wall")return undefined;
-  return galleryDark(layout,index)?"#404858":"#87724e";
+  return galleryDark(layout,index)?"#404858":layout.gallery.luminous&&layout.gallery.dark[index]?"#d5a862":"#87724e";
 }
 
 /** One seeded geometry contract for all ordinary floors. Floor 01 is the
  * active authored pilot; the legacy generator remains explicit only. */
 export function generateExpeditionLayout(
-  campaignSeed: number, floor: number, openedWalls:readonly PilotWallId[] = [],lowered=false,
+  campaignSeed: number, floor: number, openedWalls:readonly PilotWallId[] = [],lowered=false,luminous=false,
 ): DungeonLayout {
   if(floor===1)return openedWalls.reduce(previewPilotWallOpening,generateForgottenCatacombs(campaignSeed));
   if(floor===floodedHalls.floor)return generateFloodedHalls(dungeonSeed(campaignSeed,floor),lowered);
-  if(floor===3)return lanternGalleryLayout(generateDungeonLayout(campaignSeed,floor,19,19));
+  if(floor===3){
+    const base=lanternGalleryLayout(generateDungeonLayout(campaignSeed,floor,19,19));
+    return luminous&&base.gallery?{...base,gallery:{...base.gallery,luminous:true}}:base;
+  }
   return floor === 4
     ? generateDungeonLayout(campaignSeed, floor, 19, 19)
     : generateDungeonLayout(campaignSeed, floor);
 }
 
 /** Saved interventions and timed water level; no global mutable map/cache. */
-export function liveExpeditionLayout(state:{readonly seed:number;readonly galvik?:{readonly ebbUntil:number};readonly worldClock?:{readonly tick:number};readonly dungeonWorlds:readonly {readonly floor:number;readonly world:{readonly openedWalls?:readonly PilotWallId[]}}[]},floor:number):DungeonLayout {
+export function liveExpeditionLayout(state:{readonly seed:number;readonly galvik?:{readonly ebbUntil:number;readonly lumenUntil?:number};readonly worldClock?:{readonly tick:number};readonly dungeonWorlds:readonly {readonly floor:number;readonly world:{readonly openedWalls?:readonly PilotWallId[]}}[]},floor:number):DungeonLayout {
   return generateExpeditionLayout(state.seed,floor,state.dungeonWorlds.find(w=>w.floor===floor)?.world.openedWalls,
-    !!state.galvik&&state.galvik.ebbUntil>(state.worldClock?.tick??0));
+    !!state.galvik&&state.galvik.ebbUntil>(state.worldClock?.tick??0),
+    (state.galvik?.lumenUntil??0)>(state.worldClock?.tick??0));
 }
 export function dungeonGeometryKey(layout:DungeonLayout):string{
-  return layout.floor+":"+layout.seed+":"+(layout.flood?.lowered?"ebb":"")+(layout.pilot?.walls.filter(w=>tileAt(layout,w.x,w.z)!=="wall").map(w=>w.id).join(",")??"");
+  return layout.floor+":"+layout.seed+":"+(layout.flood?.lowered?"ebb":"")+(layout.gallery?.luminous?"lumen":"")+(layout.pilot?.walls.filter(w=>tileAt(layout,w.x,w.z)!=="wall").map(w=>w.id).join(",")??"");
 }
