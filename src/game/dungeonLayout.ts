@@ -43,6 +43,7 @@ export interface DungeonLayout {
   readonly features: readonly DungeonFeature[];
   readonly pilot?:PilotFloorBlueprint;
   readonly flood?:FloodMap;
+  readonly gallery?:{readonly dark:readonly boolean[]};
 }
 
 const DIRECTIONS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
@@ -398,6 +399,49 @@ export function previewPilotWallOpening(layout:DungeonLayout,id:PilotWallId):Dun
   return {...layout,tiles,rooms,features};
 }
 
+/** Floor 03 illumination is a deterministic projection of the existing
+ * connected room ring. No new cells, feature IDs, RNG or saved state. */
+export function lanternGalleryLayout(layout:DungeonLayout):DungeonLayout {
+  const start=layout.rooms[0],goal=dungeonDownStair(layout);
+  if(!start)return layout;
+  const index=(p:DungeonPoint)=>p.z*layout.width+p.x;
+  const short=dungeonShortestPath(layout,start,goal);
+  // Search for a longer alternate bank by temporarily excluding a cell
+  // on the shortest route. This is blueprint analysis, not a world edit.
+  let alternate:DungeonPoint[]=[];
+  let score=-Infinity;
+  for(const p of short.slice(1,-1)){
+    if(tileAt(layout,p.x,p.z)!=="corridor")continue;
+    const tiles=[...layout.tiles];tiles[index(p)]="wall";
+    const route=dungeonShortestPath({...layout,tiles},start,goal);
+    if(!route.length)continue;
+    const keep=new Set(route.map(index));
+    const exclusive=short.filter(q=>!keep.has(index(q))).length;
+    // Prefer a distinct, viable detour rather than a one-tile passing bay.
+    if(exclusive<2)continue;
+    const s=exclusive*3-(route.length-short.length);
+    if(s>score){alternate=route;score=s;}
+  }
+  const lit=new Set(alternate.map(index));
+  const dark=new Set<number>();
+  // Give the shortcut a cold, contiguous strip, including its adjacent
+  // passing bays, but never darken the actual alternative or stairs.
+  const entrance=index(layout.entrance),exit=index(goal);
+  for(const p of short.slice(1,-1)){
+    if(lit.has(index(p)))continue;
+    for(const q of [p,...dungeonNeighbors(layout,p)]){
+      const id=index(q);
+      if(id!==entrance&&id!==exit&&id!==index(start)&&!lit.has(id))dark.add(id);
+    }
+  }
+  return {...layout,gallery:{dark:layout.tiles.map((_,i)=>dark.has(i))}};
+}
+export const galleryDark=(layout:DungeonLayout,index:number):boolean=>layout.gallery?.dark[index]===true;
+export function galleryTint(layout:DungeonLayout,index:number):string|undefined {
+  if(!layout.gallery||layout.tiles[index]==="wall")return undefined;
+  return galleryDark(layout,index)?"#404858":"#87724e";
+}
+
 /** One seeded geometry contract for all ordinary floors. Floor 01 is the
  * active authored pilot; the legacy generator remains explicit only. */
 export function generateExpeditionLayout(
@@ -405,7 +449,8 @@ export function generateExpeditionLayout(
 ): DungeonLayout {
   if(floor===1)return openedWalls.reduce(previewPilotWallOpening,generateForgottenCatacombs(campaignSeed));
   if(floor===floodedHalls.floor)return generateFloodedHalls(dungeonSeed(campaignSeed,floor),lowered);
-  return floor >= 3 && floor <= 4
+  if(floor===3)return lanternGalleryLayout(generateDungeonLayout(campaignSeed,floor,19,19));
+  return floor === 4
     ? generateDungeonLayout(campaignSeed, floor, 19, 19)
     : generateDungeonLayout(campaignSeed, floor);
 }
