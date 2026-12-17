@@ -1,4 +1,4 @@
-import {EBB_TICKS} from "./galvikPowers.ts";
+import {EBB_TICKS,LUMEN_TICKS} from "./galvikPowers.ts";
 import {validEquipmentQuality,isQuality,rank} from "./gearQuality.ts";
 import {manuallyPaidVisitors} from "./npcVisitors.ts";
 import {MAX_POST_SHOP_RECOVERY_TICKS} from "./shopRotation.ts";
@@ -1170,10 +1170,11 @@ function validateState(value: unknown): asserts value is GameState {
   const clock=object(state.worldClock,"payload.worldClock",["tick","nextSequence","pending"]);
   const clockTick=integer(clock.tick,"payload.worldClock.tick",
     firstWorldTickOfDay(day),lastWorldTickOfDay(day));
-  const powers=object(state.galvik,"payload.galvik",["spent","since","ebbUntil","salvage"]);
+  const powers=object(state.galvik,"payload.galvik",["spent","since","ebbUntil","lumenUntil","salvage"]);
   integer(powers.since,"payload.galvik.since",0,clockTick);
   integer(powers.spent,"payload.galvik.spent",0,125);
   integer(powers.ebbUntil,"payload.galvik.ebbUntil",0,clockTick+EBB_TICKS);
+  integer(powers.lumenUntil,"payload.galvik.lumenUntil",0,clockTick+LUMEN_TICKS);
   if(powers.salvage!=="empty"&&powers.salvage!=="loose"&&powers.salvage!=="pond")
     fail("payload.galvik.salvage","unknown salvage phase");
   const recoveryPhase=(state.corpseRecovery as GameState["corpseRecovery"])?.phase;
