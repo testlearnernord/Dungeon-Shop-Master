@@ -1,3 +1,4 @@
+import {galleryDark} from "./dungeonLayout.ts";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Matrix,Vector3,Vector4} from "@babylonjs/core/Maths/math.vector";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
@@ -68,7 +69,7 @@ export class GalviksTableDiorama{
   private readonly floorMat:ShaderMaterial;
   private readonly palette:{
     stoneA:StandardMaterial;stoneB:StandardMaterial;
-    shallow:StandardMaterial;deep:StandardMaterial;
+    shallow:StandardMaterial;deep:StandardMaterial;dark:StandardMaterial;
     corridor:StandardMaterial;
     platform:StandardMaterial;entrance:StandardMaterial;
   };
@@ -136,6 +137,7 @@ export class GalviksTableDiorama{
       stoneB:scaledSurface("stone-accent",live.stoneAccent,.66),
       shallow:material(scene,"shallows",new Color3(.13,.62,.65)),
       deep:material(scene,"sluice",new Color3(.045,.28,.52)),
+      dark:material(scene,"unlit-gallery",new Color3(.14,.17,.23)),
       corridor:scaledSurface("flagstones",live.floor,1.08),
       platform:material(scene,"platform",new Color3(.11,.14,.15)),
       entrance:material(scene,"entrance",new Color3(.24,.96,.74)),
@@ -461,6 +463,8 @@ void main(void){
       thin(theme==="hall"?"cellar-table-diorama-rooms":"cellar-table-diorama-rooms-"+theme,
         (x,z,tile)=>tile==="room"&&(roomThemes.get(z*layout.width+x)??"hall")===theme,
         TABLE_DIORAMA_WELL.floorY,roomThickness,this.roomPalette.get(theme)!);
+    if(layout.gallery)thin("cellar-table-unlit-gallery",(x,z,tile)=>tile!=="wall"&&galleryDark(layout,z*layout.width+x),
+      TABLE_DIORAMA_WELL.floorY+.005,.002,this.palette.dark);
     if(layout.flood)for(const d of [1,2])
       thin("cellar-table-water-"+d,(x,z)=>layout.flood!.depth[z*layout.width+x]===d,
         TABLE_DIORAMA_WELL.floorY+.005,.001,d===1?this.palette.shallow:this.palette.deep);
