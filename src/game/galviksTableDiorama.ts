@@ -69,7 +69,7 @@ export class GalviksTableDiorama{
   private readonly floorMat:ShaderMaterial;
   private readonly palette:{
     stoneA:StandardMaterial;stoneB:StandardMaterial;
-    shallow:StandardMaterial;deep:StandardMaterial;dark:StandardMaterial;
+    shallow:StandardMaterial;deep:StandardMaterial;dark:StandardMaterial;lumen:StandardMaterial;
     corridor:StandardMaterial;
     platform:StandardMaterial;entrance:StandardMaterial;
   };
@@ -138,6 +138,7 @@ export class GalviksTableDiorama{
       shallow:material(scene,"shallows",new Color3(.13,.62,.65)),
       deep:material(scene,"sluice",new Color3(.045,.28,.52)),
       dark:material(scene,"unlit-gallery",new Color3(.14,.17,.23)),
+      lumen:material(scene,"lumen-gallery",new Color3(.83,.63,.36)),
       corridor:scaledSurface("flagstones",live.floor,1.08),
       platform:material(scene,"platform",new Color3(.11,.14,.15)),
       entrance:material(scene,"entrance",new Color3(.24,.96,.74)),
@@ -218,7 +219,8 @@ void main(void){
     const floor=LIVE_SPECTATOR_FLOORS.includes(selected as SpatialDungeonFloor)
       ?selected as SpatialDungeonFloor:1;
     const ebb=floor===2&&state.galvik.ebbUntil>state.worldClock.tick;
-    const geometry=state.seed+":"+floor+":"+ebb+":"+(state.dungeonWorlds.find(w=>w.floor===floor)?.world.openedWalls??[]).join(",");
+    const luminous=floor===3&&state.galvik.lumenUntil>state.worldClock.tick;
+    const geometry=state.seed+":"+floor+":"+ebb+":"+luminous+":"+(state.dungeonWorlds.find(w=>w.floor===floor)?.world.openedWalls??[]).join(",");
     if(this.activeFloor!==floor||this.activeSeed!==state.seed||this.activeGeometry!==geometry){
       this.activeGeometry=geometry;
       this.buildFloor(liveExpeditionLayout(state,floor),floor);
@@ -463,6 +465,8 @@ void main(void){
       thin(theme==="hall"?"cellar-table-diorama-rooms":"cellar-table-diorama-rooms-"+theme,
         (x,z,tile)=>tile==="room"&&(roomThemes.get(z*layout.width+x)??"hall")===theme,
         TABLE_DIORAMA_WELL.floorY,roomThickness,this.roomPalette.get(theme)!);
+    if(layout.gallery?.luminous)thin("cellar-table-lumen-gallery",(x,z,tile)=>tile!=="wall"&&layout.gallery!.dark[z*layout.width+x],
+      TABLE_DIORAMA_WELL.floorY+.005,.002,this.palette.lumen);
     if(layout.gallery)thin("cellar-table-unlit-gallery",(x,z,tile)=>tile!=="wall"&&galleryDark(layout,z*layout.width+x),
       TABLE_DIORAMA_WELL.floorY+.005,.002,this.palette.dark);
     if(layout.flood)for(const d of [1,2])
