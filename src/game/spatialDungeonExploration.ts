@@ -1,3 +1,4 @@
+import {galleryDark} from "./dungeonLayout.ts";
 import {relicAtSite} from "./uniqueRelics.ts";
 import type { AdventurerState } from "./adventurers.ts";
 import type {DungeonMonsterState} from "./dungeonMonsterWorld.ts";
@@ -145,7 +146,7 @@ function chooseSightFrontier(layout:DungeonLayout,current:DungeonPoint,
 
 /** Stable least-cost search on known cells. Entering a tile has the same
  * price from every direction, so the first expanded parent is optimal.
- * With no water the buckets preserve the original breadth-first tie order. */
+ * With no environmental cost the buckets preserve the original breadth-first tie order. */
 function routeStep(layout:DungeonLayout,start:number,known:ReadonlySet<number>,
   avoided:ReadonlySet<number>,goal:(p:DungeonPoint)=>boolean):DungeonPoint|null{
   const buckets:number[][]=[[start]],parents=new Map<number,number>([[start,start]]);
@@ -160,7 +161,7 @@ function routeStep(layout:DungeonLayout,start:number,known:ReadonlySet<number>,
       const id=tileIndex(layout,next);
       if(!known.has(id)||parents.has(id)||avoided.has(id))continue;
       parents.set(id,idx);
-      const price=layout.flood?.depth[id]===2?2:1;
+      const price=galleryDark(layout,id)?3:layout.flood?.depth[id]===2?2:1;
       (buckets[cost+price]??=[]).push(id);
     }
   }
