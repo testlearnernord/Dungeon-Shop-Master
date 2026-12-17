@@ -1,4 +1,4 @@
-import {tileAt,type DungeonLayout,type DungeonPoint} from "./dungeonLayout.ts";
+import {tileAt,galleryDark,type DungeonLayout,type DungeonPoint} from "./dungeonLayout.ts";
 import type {LiveFloorHero,LiveFloorSpectatorFrame} from "./liveFloorSpectator.ts";
 
 /** Visual perception range in *tiles*. A wall is visible, what is behind it is not. */
@@ -32,7 +32,10 @@ export function hasDungeonLineOfSight(
   if(!inBounds(layout,origin)||!inBounds(layout,target)||
      tileAt(layout,origin.x,origin.z)==="wall")return false;
   const dx=target.x-origin.x,dz=target.z-origin.z;
-  if(dx*dx+dz*dz>radius*radius)return false;
+  // Darkness is shared by every LOS consumer; adjacent movement stays visible.
+  const effectiveRadius=galleryDark(layout,at(layout,origin))||galleryDark(layout,at(layout,target))
+    ?Math.min(radius,2):radius;
+  if(dx*dx+dz*dz>effectiveRadius*effectiveRadius)return false;
   const nx=Math.abs(dx),nz=Math.abs(dz);
   const sx=Math.sign(dx),sz=Math.sign(dz);
   let x=origin.x,z=origin.z,ix=0,iz=0;
