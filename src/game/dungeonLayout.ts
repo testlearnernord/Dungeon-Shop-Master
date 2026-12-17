@@ -419,10 +419,10 @@ export function lanternGalleryLayout(layout:DungeonLayout):DungeonLayout {
     const exclusive=short.filter(q=>!keep.has(index(q))).length;
     // Prefer a distinct, viable detour rather than a one-tile passing bay.
     if(exclusive<2)continue;
-    const s=exclusive*3-(route.length-short.length);
+    const s=(route.length>short.length?1000:0)+exclusive*3-(route.length-short.length);
     if(s>score){alternate=route;score=s;}
   }
-  const lit=new Set(alternate.map(index));
+  const lit=new Set([...dungeonShortestPath(layout,layout.entrance,start),...(alternate.length?alternate:short)].map(index));
   const dark=new Set<number>();
   // Give the shortcut a cold, contiguous strip, including its adjacent
   // passing bays, but never darken the actual alternative or stairs.
@@ -434,6 +434,10 @@ export function lanternGalleryLayout(layout:DungeonLayout):DungeonLayout {
       if(id!==entrance&&id!==exit&&id!==index(start)&&!lit.has(id))dark.add(id);
     }
   }
+  // A rare seed with no distinct detour still keeps its main route lit.
+  // Its side chambers provide a darkness experiment without sealing access.
+  if(!dark.size)for(let i=0;i<layout.tiles.length;i++)
+    if(layout.tiles[i]!=="wall"&&!lit.has(i))dark.add(i);
   return {...layout,gallery:{dark:layout.tiles.map((_,i)=>dark.has(i))}};
 }
 export const galleryDark=(layout:DungeonLayout,index:number):boolean=>layout.gallery?.dark[index]===true;
