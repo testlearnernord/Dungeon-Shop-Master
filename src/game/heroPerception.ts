@@ -85,10 +85,18 @@ function cachedViewpointSight(layout:DungeonLayout,cell:number):ReadonlySet<numb
   }
   return sight;
 }
+const baseGalleryLayouts=new WeakMap<DungeonLayout,DungeonLayout>();
 const discoveredByLayout=new WeakMap<DungeonLayout,WeakMap<readonly number[],ReadonlySet<number>>>();
 export function dungeonExploredSight(
   layout:DungeonLayout,visited:readonly number[],
 ):ReadonlySet<number> {
+  // A transient light must not grant retrospective sight from old positions.
+  // Only current sight uses Lumen; walked tiles retain conservative base sight.
+  if(layout.gallery?.luminous){
+    let base=baseGalleryLayouts.get(layout);
+    if(!base){base={...layout,gallery:{dark:layout.gallery.dark}};baseGalleryLayouts.set(layout,base);}
+    return dungeonExploredSight(base,visited);
+  }
   let byPath=discoveredByLayout.get(layout);
   if(!byPath){byPath=new WeakMap();discoveredByLayout.set(layout,byPath);}
   const cached=byPath.get(visited);
