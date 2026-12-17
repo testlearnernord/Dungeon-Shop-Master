@@ -890,7 +890,7 @@ export function advanceSpatialDungeonPartyStep(
   campaignSeed:number,day:number,occupiedHeroIds?:ReadonlySet<string>,
   liveOptions:Pick<SpatialDungeonAdvanceOptions,"deferCombat"|"blockedCombatSites"|
     "returnToEntrance"|"deferReturn"|"routeToKnownTarget"|"routeToResource"|
-    "tacticalStep"|"waitForCompanion"|"worldTick"|"surveyTarget"|"lowered">={},
+    "tacticalStep"|"waitForCompanion"|"worldTick"|"surveyTarget"|"lowered"|"luminous">={},
 ):SpatialDungeonPartyTick {
   return simulateSpatialDungeonPartyDay(party,world,campaignSeed,day,
     occupiedHeroIds,{maxSteps:1,maxEncounters:1,...liveOptions});
