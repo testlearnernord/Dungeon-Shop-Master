@@ -1,3 +1,6 @@
+import {hasDungeonLineOfSight} from "../../src/game/heroPerception.ts";
+import {chooseKnownRouteStep} from "../../src/game/spatialDungeonExploration.ts";
+import type {DungeonLayout} from "../../src/game/dungeonLayout.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {generateExpeditionLayout,generateLegacyFloorOne,generateDungeonLayout,
@@ -13,7 +16,9 @@ test("Floor 01 selects the authored pilot, old Floor 01 stays explicit legacy",(
   assert.deepEqual(layout,generateExpeditionLayout(seed,1));
   assert.equal(generateLegacyFloorOne(seed).features.length,16);
   assert.equal(generateLegacyFloorOne(seed).pilot,undefined);
-  assert.deepEqual(generateExpeditionLayout(seed,3),generateDungeonLayout(seed,3,19,19));
+  const {gallery,...ordinary}=generateExpeditionLayout(seed,3);
+  assert.deepEqual(ordinary,generateDungeonLayout(seed,3,19,19));
+  assert(gallery);
   assert.deepEqual(generateExpeditionLayout(seed,7),generateDungeonLayout(seed,7));
   assert.equal(layout.rooms.length,5);
   assert(layout.pilot?.sealedRoom);
@@ -247,4 +252,34 @@ test("Graveyard is a movable saved cellar fixture",()=>{
  assert.equal(result.problem,null);assert.equal(cellarGraveyardPose(result.state).z,-30);
  assert.deepEqual(cellarGraveyardPose(parseSave(serializeSave(result.state))),cellarGraveyardPose(result.state));
  assert(graveyardApproaches(cellarGraveyardPose(result.state)).some(p=>employeeWalkable(result.state,p)));
+});
+
+test("Floor 03 illumination is seeded, preserves topology and never requires a power",()=>{
+  for(let n=1;n<=64;n++){
+    const l=generateExpeditionLayout(n,3),base=generateDungeonLayout(n,3,19,19);
+    assert.deepEqual(l,generateExpeditionLayout(n,3));
+    assert.deepEqual(l.tiles,base.tiles);
+    assert.deepEqual(l.features,base.features);
+    assert(l.gallery);
+    assert.equal(l.gallery.dark.length,l.tiles.length);
+    assert(l.gallery.dark.some(Boolean));
+    const lit={...l,tiles:l.tiles.map((t,i)=>l.gallery!.dark[i]?"wall" as const:t)};
+    assert(dungeonShortestPath(lit,lit.entrance,dungeonDownStair(l)).length>0);
+    for(const f of l.features)assert(dungeonShortestPath(l,l.entrance,f).length>0);
+  }
+  assert.equal(generateExpeditionLayout(seed,4).gallery,undefined);
+});
+
+test("Darkness limits shared sight and known routing values a lit detour",()=>{
+  const width=7,height=5;
+  const rows=["#######","#.....#","#.....#","#######","#######"];
+  const tiles=rows.flatMap(row=>[...row].map(t=>t==="#"?"wall" as const:"corridor" as const));
+  const dark=tiles.map((_,i)=>Math.floor(i/width)===2&&i%width>=2&&i%width<=4);
+  const l:DungeonLayout={version:1,floor:3,seed,width,height,tiles,entrance:{x:1,z:2},rooms:[],features:[],gallery:{dark}};
+  assert(!hasDungeonLineOfSight(l,{x:2,z:2},{x:5,z:2}));
+  assert(hasDungeonLineOfSight(l,{x:2,z:2},{x:3,z:2}));
+  assert(hasDungeonLineOfSight(l,{x:1,z:1},{x:5,z:1}));
+  const progress={heroId:"walker",x:1,z:2,visited:tiles.flatMap((t,i)=>t==="wall"?[]:[i])};
+  assert.deepEqual(chooseKnownRouteStep(l,progress,{x:5,z:2}),{x:1,z:1});
+  assert.deepEqual(chooseKnownRouteStep(l,{...progress,visited:progress.visited.filter(i=>Math.floor(i/width)===2)},{x:5,z:2}),{x:2,z:2});
 });
