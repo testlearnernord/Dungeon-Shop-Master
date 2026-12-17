@@ -490,6 +490,7 @@ export function chooseKnownReturnStep(
 
 export interface SpatialDungeonAdvanceOptions {
   readonly lowered?:boolean;
+  readonly luminous?:boolean;
   readonly maxSteps?: number;
   /** Real LIVE commit time; isolated atomic fixtures omit it. */
   readonly worldTick?:number;
@@ -608,7 +609,7 @@ export function simulateSpatialDungeonPartyDay(
     party.some(hero=>hero.floor!==floor||hero.health<=0||
       hero.status!=="exploring"))
     throw new RangeError("Party members must be distinct living explorers on one floor");
-  const layout=generateExpeditionLayout(campaignSeed,floor,world.openedWalls,options.lowered);
+  const layout=generateExpeditionLayout(campaignSeed,floor,world.openedWalls,options.lowered,options.luminous);
   const progress=party.map(hero=>getSpatialDungeonProgress(world,hero.id,layout));
   const entry=progress[0];
   if(party.some((_,index)=>progress[index].x!==entry.x||
