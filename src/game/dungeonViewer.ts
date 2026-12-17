@@ -1151,6 +1151,14 @@ export class DungeonViewer {
       width:TILE_SIZE,height:0.09,depth:TILE_SIZE,
     },scene);
     floorPrefab.material=floor;
+    const lumenPrefab=layout.gallery?.luminous?MeshBuilder.CreateBox("dungeon-gallery-lumen-template",{
+      width:TILE_SIZE,height:.10,depth:TILE_SIZE,
+    },scene):null;
+    if(lumenPrefab){
+      const gold=makeMat("dungeon-gallery-lumen-stone","#d5a862",true);
+      gold.diffuseTexture=floor.diffuseTexture;gold.bumpTexture=floor.bumpTexture;
+      lumenPrefab.material=gold;lumenPrefab.position.y=-900;
+    }
     const darkPrefab=layout.gallery?MeshBuilder.CreateBox("dungeon-gallery-dark-template",{
       width:TILE_SIZE,height:.10,depth:TILE_SIZE,
     },scene):null;
@@ -1192,7 +1200,8 @@ export class DungeonViewer {
         walls++;
       } else {
         const useRoom=kind==="room";
-        const prefab=darkPrefab&&galleryDark(layout,z*layout.width+x)?darkPrefab:
+        const prefab=lumenPrefab&&layout.gallery?.dark[z*layout.width+x]?lumenPrefab:
+          darkPrefab&&galleryDark(layout,z*layout.width+x)?darkPrefab:
           useRoom?roomPrefabs.get(roomThemes.get(z*layout.width+x)??"hall")!:floorPrefab;
         const mesh=prefab.createInstance(
           "dungeon-"+(useRoom?"room":"corridor")+"-tile-"+x+"-"+z);
@@ -2291,6 +2300,7 @@ export class DungeonViewer {
       }
       if(!cached||cached.floor!==this.liveFloor||
          flood&&this.layout?.flood?.lowered!==(state.galvik.ebbUntil>state.worldClock.tick)||
+         this.liveFloor===3&&!!this.layout?.gallery?.luminous!==(state.galvik.lumenUntil>state.worldClock.tick)||
          cached.adventurers!==state.adventurers||
          cached.liveDungeon!==state.liveDungeon||
          cached.dungeonWorlds!==state.dungeonWorlds||
@@ -2317,6 +2327,7 @@ export class DungeonViewer {
       // Skip seeded layout generation, fog/mesh rebuilding and DOM work
       // until an authoritative expedition/roster/party checkpoint changes.
       if(!cached||cached.heroId!==this.liveHeroId||
+         this.layout.floor===3&&!!this.layout.gallery?.luminous!==(state.galvik.lumenUntil>state.worldClock.tick)||
          cached.adventurers!==state.adventurers||
          cached.liveDungeon!==state.liveDungeon||
          cached.dungeonWorlds!==state.dungeonWorlds||
