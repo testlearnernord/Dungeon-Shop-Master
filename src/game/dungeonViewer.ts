@@ -1,3 +1,4 @@
+import {galleryDark,galleryTint} from "./dungeonLayout.ts";
 import {waterTint} from "./floodedHalls.ts";
 import {battleAction,battleClock,paintBattleTitle} from "../combatInterface.ts";
 import {VertexBuffer} from "@babylonjs/core/Buffers/buffer";
@@ -1150,6 +1151,14 @@ export class DungeonViewer {
       width:TILE_SIZE,height:0.09,depth:TILE_SIZE,
     },scene);
     floorPrefab.material=floor;
+    const darkPrefab=layout.gallery?MeshBuilder.CreateBox("dungeon-gallery-dark-template",{
+      width:TILE_SIZE,height:.10,depth:TILE_SIZE,
+    },scene):null;
+    if(darkPrefab){
+      const darkStone=makeMat("dungeon-gallery-unlit-stone","#404858");
+      darkStone.diffuseTexture=floor.diffuseTexture;darkStone.bumpTexture=floor.bumpTexture;
+      darkPrefab.material=darkStone;darkPrefab.position.y=-900;
+    }
     const roomPrefabs=new Map(ROOM_THEMES.map(theme=>{
       const mesh=MeshBuilder.CreateBox(theme==="hall"?"dungeon-room-template":"dungeon-room-template-"+theme,{
         width:TILE_SIZE,height:0.10,depth:TILE_SIZE,
@@ -1183,7 +1192,8 @@ export class DungeonViewer {
         walls++;
       } else {
         const useRoom=kind==="room";
-        const prefab=useRoom?roomPrefabs.get(roomThemes.get(z*layout.width+x)??"hall")!:floorPrefab;
+        const prefab=darkPrefab&&galleryDark(layout,z*layout.width+x)?darkPrefab:
+          useRoom?roomPrefabs.get(roomThemes.get(z*layout.width+x)??"hall")!:floorPrefab;
         const mesh=prefab.createInstance(
           "dungeon-"+(useRoom?"room":"corridor")+"-tile-"+x+"-"+z);
         if(useRoom){
@@ -2229,7 +2239,7 @@ export class DungeonViewer {
     orientNorthUpMinimap(ctx,this.minimap.height);
     for(let z=0;z<layout.height;z++)for(let x=0;x<layout.width;x++) {
       const kind=tileAt(layout,x,z);
-      ctx.fillStyle=waterTint(layout,z*layout.width+x)??dungeonOverviewTileColor(kind,this.roomThemes.get(z*layout.width+x));
+      ctx.fillStyle=waterTint(layout,z*layout.width+x)??galleryTint(layout,z*layout.width+x)??dungeonOverviewTileColor(kind,this.roomThemes.get(z*layout.width+x));
       ctx.fillRect(x*cell,z*cell,cell,cell);
     }
     for(const f of layout.features){
