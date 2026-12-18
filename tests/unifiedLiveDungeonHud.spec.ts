@@ -230,7 +230,7 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
     await expect(hud.locator(".live-dungeon-context")).toBeHidden();
     await capture("galvik");
     await hud.getByRole("button",{name:"Time freeze",exact:true}).click();
-    await expect(hud.locator(".live-intervention-context")).toBeVisible();
+    await expect(hud.locator(".live-intervention-context")).toBeHidden();
     await toggle.click();
     await expect(hud).not.toHaveClass(/galvik-intervention/);
     await hud.locator("#dungeon-reset-camera").click();
@@ -245,8 +245,8 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await expect(hud.locator("#dungeon-hero-detail .monster-card")).toBeVisible();
   await expect.poll(focus).toEqual({count:1,pickable:false});
   await toggle.click();
-  await expect(hud.locator(".live-context-tabs")).toBeVisible();
-  await expect(hud.locator(".live-context-tabs button").first()).toHaveText("Monster");
+  await expect(hud.locator(".live-context-tabs")).toBeHidden();
+  await expect(hud.locator("#dungeon-hero-detail .monster-card")).toBeVisible();
   await expect(hud.locator(".live-dungeon-status .galvik-sprite")).toBeVisible();
   if(previews){
     await page.mouse.move(800,450);
@@ -304,15 +304,15 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   await capture("galvik-loot");
   await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   expect((await effects()).light).toBe(frozen);
-  await hud.locator(".live-intervention-actions").getByRole("button",{name:"Wallbreaker",exact:true}).click();
-  await expect(hud.locator(".live-intervention-context")).toBeVisible();
+  await hud.locator(".live-intervention-actions").getByRole("button",{name:"Wallshaper",exact:true}).click();
+  await expect(hud.locator(".live-intervention-context")).toBeHidden();
   await capture("wallbreaker");
-  await hud.locator(".live-context-tabs").getByRole("button",{name:"Hero",exact:true}).click();
+  await expect(hud.locator(".galvik-brush-status")).toContainText("RMB Raise");
   await expect(profile).toBeVisible();
   await page.locator("#renderCanvas").focus();
   await page.keyboard.press("Tab");
   if(await hud.locator("#dungeon-hero-strip button[data-hero-id]").count()>1){await expect(profile).toBeVisible();}
-  else{await expect(hud.locator(".live-intervention-context")).toBeVisible();}
+  else{await expect(hud.locator(".live-intervention-context")).toBeHidden();}
   await page.keyboard.press("Escape");
   await expect(hud).not.toHaveClass(/galvik-intervention/);
   await expect(hud.locator(".live-observation-actions")).toBeVisible();
@@ -330,18 +330,13 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
     await hud.locator('#dungeon-floor-controls [data-floor="2"]').click();
     await expect(hud.locator(".galvik-heading small")).toHaveText("The Flooded Halls");
     await expect.poll(water).toBeGreaterThan(0);
-    const high=await water();
     await page.mouse.move(4,4);
     await page.screenshot({path:testInfo.outputPath("live-flood-water.jpg"),quality:90});
     await toggle.click();
-    await hud.getByRole("button",{name:"Dredge",exact:true}).click();
-    await expect(hud.getByRole("button",{name:"Send ore to pond"})).toBeDisabled();
-    await hud.getByRole("button",{name:"Ebb",exact:true}).click();
-    await hud.getByRole("button",{name:"Lower water"}).click();
-    await expect(hud.locator(".galvik-mana-value")).toHaveText("65 / 100");
-    await expect(hud.getByRole("button",{name:"Lower water"})).toBeDisabled();
-    await expect.poll(async()=>{const n=await water();return n>0&&n<high;}).toBe(true);
-    await page.screenshot({path:testInfo.outputPath("live-flood-ebb.jpg"),quality:90});
+    await hud.getByRole("button",{name:"Tideweaver",exact:true}).click();
+    await expect(hud.locator(".galvik-brush-status")).toContainText("RMB Drain");
+    await expect(hud.locator(".live-intervention-context")).toBeHidden();
+    await page.screenshot({path:testInfo.outputPath("live-flood-tideweaver.jpg"),quality:90});
     await toggle.click();
     await hud.locator('#dungeon-floor-controls [data-floor="1"]').click();
     await expect.poll(water).toBe(0);
@@ -351,12 +346,10 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
     await hud.locator('#dungeon-floor-controls [data-floor="3"]').click();
     await expect(hud.locator(".galvik-heading small")).toHaveText("The Lantern Galleries");
     await toggle.click();
-    await hud.getByRole("button",{name:"Lumen",exact:true}).click();
-    await hud.getByRole("button",{name:"Illuminate galleries"}).click();
-    await expect(hud.locator(".galvik-mana-value")).toHaveText("70 / 100");
-    await expect(hud.getByRole("button",{name:"Illuminate galleries"})).toBeDisabled();
-    await expect(hud.locator(".galvik-heading small")).toHaveText("The Lantern Galleries · 60s");
-    await page.screenshot({path:testInfo.outputPath("live-gallery-lumen.jpg"),quality:90});
+    await hud.getByRole("button",{name:"Lightweaver",exact:true}).click();
+    await expect(hud.locator(".galvik-brush-status")).toContainText("RMB Extinguish");
+    await expect(hud.locator(".live-intervention-context")).toBeHidden();
+    await page.screenshot({path:testInfo.outputPath("live-gallery-lightweaver.jpg"),quality:90});
     await toggle.click();
     await hud.locator('#dungeon-floor-controls [data-floor="1"]').click();
   }
@@ -839,3 +832,47 @@ if(subject.includes("[forge-preview]")||process.env.DSM_FORGE_PREVIEWS==="1"){
     expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   });
 }
+
+test("Galvik terrain brushes use real left and right clicks without a confirmation rail",async({page},testInfo)=>{
+  await page.setViewportSize({width:1440,height:810});
+  await page.goto("./?e2e-pause-world");
+  await expect.poll(()=>page.evaluate(()=>typeof (window as any).__shopTestAdvanceDungeonTick),{timeout:30000}).toBe("function");
+  await page.evaluate(()=>{(window as any).__shopTestAdvanceDungeonTick();});
+  await page.locator("#open-dungeon").click();
+  const hud=page.locator("#dungeon-hud"),toggle=hud.locator(".live-dungeon-mode-toggle"),mana=hud.locator(".galvik-mana-value");
+  const targets=()=>page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).terrainPointerTargets());
+  const hover=page.locator("#dungeon-hover-tooltip");
+  const target=async(left:string,right?:string)=>{
+    await expect.poll(async()=>(await targets()).length).toBeGreaterThan(0);
+    for(const p of await targets()){
+      if(p.name.startsWith("dungeon-wall"))continue;
+      await page.mouse.move(p.x,p.y);
+      const hint=await hover.textContent();
+      if(hint?.includes(left)&&(!right||hint.includes(right)))return p;
+    }
+    throw new Error("No render-visible terrain target for "+left);
+  };
+  await hud.locator('#dungeon-floor-controls [data-floor="2"]').click();
+  await toggle.click();
+  await hud.getByRole("button",{name:"Tideweaver",exact:true}).click();
+  const wet=await target("Shallow water · wading");
+  await page.mouse.click(wet.x,wet.y);
+  await expect(mana).toHaveText("95 / 100");
+  await expect(hud.locator(".galvik-brush-status")).toHaveText("Shallow water · wading");
+  await page.screenshot({path:testInfo.outputPath("tide-rise.jpg"),quality:90});
+  await page.mouse.click(wet.x,wet.y,{button:"right"});
+  await expect(mana).toHaveText("90 / 100");
+  await expect(hud.locator(".galvik-brush-status")).toHaveText("Passage dried");
+  await expect(hud.locator(".live-intervention-context")).toBeHidden();
+  await toggle.click();
+  await hud.locator('#dungeon-floor-controls [data-floor="3"]').click();
+  await toggle.click();
+  await hud.getByRole("button",{name:"Lightweaver",exact:true}).click();
+  const light=await target("Light kindled");
+  await page.mouse.click(light.x,light.y);
+  await expect(mana).toHaveText("80 / 100");
+  await page.screenshot({path:testInfo.outputPath("gallery-light.jpg"),quality:90});
+  await page.mouse.click(light.x,light.y,{button:"right"});
+  await expect(mana).toHaveText("75 / 100");
+  await expect(hud.locator(".galvik-brush-status")).toHaveText("Light extinguished");
+});

@@ -1,3 +1,5 @@
+import {terrainIntervention,type TerrainBrush} from "./terrainIntervention.ts";
+import type {DungeonPoint} from "./dungeonLayout.ts";
 import {castFloodPower,castLumen,changeMana,CATCH_MANA,manaAvailable,type FloodPower} from "./galvikPowers.ts";
 import {finishWork,type SmithInput} from "./smithing.ts";
 import {relicExpansionTier} from "./uniqueRelics.ts";
@@ -174,6 +176,11 @@ export class GameStore {
     const result=castLumen(this.current,floor);
     if(result.state!==this.current)this.replace(result.state,"galvik-lumen");
     return result.message;
+  }
+  castTerrain(floor:number,brush:TerrainBrush,point:DungeonPoint,reverse:boolean){
+    const result=terrainIntervention(this.current,floor,brush,point,reverse);
+    if(result.state!==this.current)this.replace(result.state,"galvik-"+result.action);
+    return {action:result.action,message:result.message,cost:result.cost};
   }
   castWallbreaker(floor:number,id:PilotWallId):string{
     const result=openPilotWall(this.current,floor,id);

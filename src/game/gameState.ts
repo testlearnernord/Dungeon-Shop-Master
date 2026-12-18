@@ -30,7 +30,7 @@ import type {OwnedRelic,UniqueRelicId} from "./uniqueRelics.ts";
 import type {FallenHero} from "./fallenHeroes.ts";
 import type {GalvikState} from "./galvikPowers.ts";
 import type {CorpseRecovery,GraveyardEntry} from "./corpseRecovery.ts";
-export const SIMULATION_VERSION = 60;
+export const SIMULATION_VERSION = 61;
 
 export interface ShopEconomyState {
   readonly balance: number;

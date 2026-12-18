@@ -5,6 +5,7 @@ import { SeededRandom, validateSeed } from "./random.ts";
  * Persistent room-first geometry blueprint for the numbered dungeon. This is deliberately pure:
  * campaign seed + floor ID, never the day-tick RNG, determines the map.
  */
+export interface TerrainEdit { readonly cell:number; readonly value:0|1|2 }
 export type DungeonTile = "wall" | "corridor" | "room";
 export type DungeonFeatureKind = "monster" | "treasure" | "trap";
 export interface DungeonPoint { readonly x: number; readonly z: number }
@@ -39,11 +40,13 @@ export interface DungeonLayout {
   readonly height: number;
   readonly tiles: readonly DungeonTile[];
   readonly entrance: DungeonPoint;
+  readonly descent?:DungeonPoint;
   readonly rooms: readonly DungeonRoom[];
   readonly features: readonly DungeonFeature[];
   readonly pilot?:PilotFloorBlueprint;
   readonly flood?:FloodMap;
-  readonly gallery?:{readonly dark:readonly boolean[];readonly luminous?:boolean};
+  readonly gallery?:{readonly dark:readonly boolean[];readonly luminous?:boolean;readonly sources?:readonly number[];readonly baseDark?:readonly boolean[]};
+  readonly terrain?:readonly TerrainEdit[];
 }
 
 const DIRECTIONS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
@@ -64,9 +67,12 @@ export function tileAt(layout: DungeonLayout, x: number, z: number): DungeonTile
     ? layout.tiles[indexOf(layout.width, x, z)] : "wall";
 }
 
+export function dungeonWalkable(layout:DungeonLayout,p:DungeonPoint):boolean {
+  return tileAt(layout,p.x,p.z)!=="wall" && layout.flood?.depth[p.z*layout.width+p.x]!==2;
+}
 export function dungeonNeighbors(layout: DungeonLayout, p: DungeonPoint): DungeonPoint[] {
   return DIRECTIONS.map(([dx, dz]) => ({x: p.x + dx, z: p.z + dz}))
-    .filter(({x,z}) => tileAt(layout, x, z) !== "wall");
+    .filter(q=>dungeonWalkable(layout,q));
 }
 
 /** A room's dimensions are its bounding box, not a promise that every
@@ -87,8 +93,7 @@ export function dungeonRoomCells(layout:DungeonLayout,room:DungeonRoom):DungeonP
 export function dungeonShortestPath(
   layout: DungeonLayout, from: DungeonPoint, to: DungeonPoint,
 ): DungeonPoint[] {
-  if (tileAt(layout, from.x, from.z) === "wall" ||
-      tileAt(layout, to.x, to.z) === "wall") return [];
+  if (!dungeonWalkable(layout,from)||!dungeonWalkable(layout,to)) return [];
   const start = indexOf(layout.width, from.x, from.z);
   const goal = indexOf(layout.width, to.x, to.z);
   const queue = [start], previous = new Int32Array(layout.tiles.length).fill(-1);
@@ -301,6 +306,7 @@ export function generateDungeonLayout(
 export function dungeonDownStair(layout:DungeonLayout):DungeonPoint {
   if(layout.pilot)return layout.pilot.descent;
   if(layout.flood)return layout.flood.descent;
+  if(layout.descent)return layout.descent;
   let furthest:{point:DungeonPoint;distance:number}|null=null;
   for(const room of layout.rooms){
     const path=dungeonShortestPath(layout,layout.entrance,room);
@@ -399,6 +405,53 @@ export function previewPilotWallOpening(layout:DungeonLayout,id:PilotWallId):Dun
   return {...layout,tiles,rooms,features};
 }
 
+/**
+ * Floor 03: a ruined lantern sanctuary, not the ordinary 4-room ring.
+ * A short central approach crosses a dark gallery; a longer perimeter
+ * route gives cautious adventurers a fully lit choice. Mirror by seed.
+ */
+export function generateLanternGalleries(campaignSeed:number):DungeonLayout {
+  const width=25,height=23,seed=dungeonSeed(campaignSeed,3);
+  const tiles:DungeonTile[]=Array(width*height).fill("wall");
+  const point=(x:number,z:number)=>({x:seed%2?width-1-x:x,z});
+  const set=(x:number,z:number,kind:DungeonTile)=>{
+    const p=point(x,z),i=p.z*width+p.x;
+    if(x<=0||x>=width-1||z<=0||z>=height-1)throw new RangeError("Gallery boundary");
+    if(tiles[i]!=="room"||kind==="room")tiles[i]=kind;
+  };
+  const rooms:DungeonRoom[]=[];
+  const chamber=(id:string,x:number,z:number,w:number,h:number,shape:(dx:number,dz:number,rx:number,rz:number)=>boolean)=>{
+    const rx=(w-1)/2,rz=(h-1)/2;
+    rooms.push({id,...point(x,z),width:w,height:h});
+    for(let dz=-rz;dz<=rz;dz++)for(let dx=-rx;dx<=rx;dx++)if(shape(dx,dz,rx,rz))set(x+dx,z+dz,"room");
+  };
+  const full=()=>true;
+  const clipped=(dx:number,dz:number,rx:number,rz:number)=>Math.abs(dx)!==rx||Math.abs(dz)!==rz;
+  chamber("lantern-court",12,3,7,5,clipped);
+  chamber("candle-chapel",4,7,5,7,(dx,dz)=>Math.abs(dx)+Math.abs(dz)<5);
+  chamber("blind-gallery",12,10,5,9,(dx,dz)=>Math.abs(dx)<=1||Math.abs(dz)<=1);
+  chamber("watchers-hall",20,7,7,5,clipped);
+  chamber("whispering-crypt",4,17,5,7,full);
+  chamber("black-sanctum",20,19,7,5,(dx,dz)=>Math.abs(dx)<=1||Math.abs(dz)<=1);
+  const line=(ax:number,az:number,bx:number,bz:number)=>{
+    if(ax!==bx&&az!==bz)throw new RangeError("Gallery corridor must be axial");
+    const dx=Math.sign(bx-ax),dz=Math.sign(bz-az);
+    for(let x=ax,z=az;;x+=dx,z+=dz){set(x,z,"corridor");if(x===bx&&z===bz)break;}
+  };
+  line(12,1,12,10);
+  line(12,3,4,3);line(4,3,4,17);
+  line(4,17,4,21);line(4,21,20,21);line(20,21,20,19);
+  line(12,10,12,19);line(12,19,20,19);
+  line(12,3,20,3);line(20,3,20,7);
+  line(20,7,20,12);line(20,12,12,12);
+  const features:DungeonFeature[]=[];
+  const sites=(kind:DungeonFeatureKind,subtype:string,coords:number[][])=>coords.forEach(([x,z],i)=>features.push({id:kind+"-"+i,kind,subtype,...point(x,z)}));
+  sites("monster","ghoul",[[4,7],[20,7],[12,10],[4,17],[17,19],[20,12],[12,14],[7,21]]);
+  sites("treasure","sealed-chest",[[3,8],[21,8],[13,10],[3,18]]);
+  sites("trap","floor-spikes",[[4,12],[12,8],[16,12],[12,21]]);
+  return {version:1,floor:3,seed,width,height,tiles,entrance:point(12,1),descent:point(20,19),rooms,features};
+}
+
 /** Floor 03 illumination is a deterministic projection of the existing
  * connected room ring. No new cells, feature IDs, RNG or saved state. */
 export function lanternGalleryLayout(layout:DungeonLayout):DungeonLayout {
@@ -438,7 +491,48 @@ export function lanternGalleryLayout(layout:DungeonLayout):DungeonLayout {
   // Its side chambers provide a darkness experiment without sealing access.
   if(!dark.size)for(let i=0;i<layout.tiles.length;i++)
     if(layout.tiles[i]!=="wall"&&!lit.has(i))dark.add(i);
-  return {...layout,gallery:{dark:layout.tiles.map((_,i)=>dark.has(i))}};
+  const sources=[...lit].filter((i,n)=>n%3===0);
+  for(const room of layout.rooms)if(!dark.has(index(room)))sources.push(index(room));
+  sources.push(entrance,exit);
+  return galleryWithSources(layout,[...new Set(sources)].sort((a,b)=>a-b));
+
+}
+/** Illumination spreads along connected stone, never through a wall.
+ * The radius is three cardinal cells, shared by simulation and presentation. */
+function galleryWithSources(layout:DungeonLayout,sources:readonly number[],baseDark?:readonly boolean[]):DungeonLayout {
+  const lit=new Set<number>();
+  for(const start of sources){
+    const queue=[{cell:start,dist:0}],seen=new Set([start]);
+    for(let i=0;i<queue.length;i++){
+      const {cell,dist}=queue[i];lit.add(cell);
+      if(dist===3)continue;
+      for(const q of dungeonNeighbors(layout,{x:cell%layout.width,z:Math.floor(cell/layout.width)})){
+        const key=q.z*layout.width+q.x;
+        if(!seen.has(key)){seen.add(key);queue.push({cell:key,dist:dist+1});}
+      }
+    }
+  }
+  const dark=layout.tiles.map((t,i)=>t!=="wall"&&!lit.has(i));
+  return {...layout,gallery:{dark,sources,baseDark:baseDark??dark}};
+}
+export function applyTerrainEdits(layout:DungeonLayout,edits:readonly TerrainEdit[]=[]):DungeonLayout {
+  if(!edits.length)return layout;
+  if(layout.floor===1){
+    const tiles=[...layout.tiles];
+    for(const edit of edits)tiles[edit.cell]=edit.value===0?"wall":layout.tiles[edit.cell]==="wall"?"corridor":layout.tiles[edit.cell];
+    return {...layout,tiles,terrain:edits};
+  }
+  if(layout.floor===2&&layout.flood){
+    const depth=[...layout.flood.depth];
+    for(const edit of edits)depth[edit.cell]=edit.value;
+    return {...layout,flood:{...layout.flood,depth},terrain:edits};
+  }
+  if(layout.floor===3&&layout.gallery){
+    const sources=new Set(layout.gallery.sources);
+    for(const edit of edits)if(edit.value===0)sources.delete(edit.cell);else sources.add(edit.cell);
+    return {...galleryWithSources(layout,[...sources].sort((a,b)=>a-b),layout.gallery.baseDark),terrain:edits};
+  }
+  return layout;
 }
 export const galleryDark=(layout:DungeonLayout,index:number):boolean=>layout.gallery?.dark[index]===true&&!layout.gallery.luminous;
 export function galleryTint(layout:DungeonLayout,index:number):string|undefined {
@@ -449,13 +543,13 @@ export function galleryTint(layout:DungeonLayout,index:number):string|undefined 
 /** One seeded geometry contract for all ordinary floors. Floor 01 is the
  * active authored pilot; the legacy generator remains explicit only. */
 export function generateExpeditionLayout(
-  campaignSeed: number, floor: number, openedWalls:readonly PilotWallId[] = [],lowered=false,luminous=false,
+  campaignSeed: number, floor: number, openedWalls:readonly PilotWallId[] = [],lowered=false,luminous=false,terrain:readonly TerrainEdit[]=[],
 ): DungeonLayout {
-  if(floor===1)return openedWalls.reduce(previewPilotWallOpening,generateForgottenCatacombs(campaignSeed));
-  if(floor===floodedHalls.floor)return generateFloodedHalls(dungeonSeed(campaignSeed,floor),lowered);
+  if(floor===1)return applyTerrainEdits(openedWalls.reduce(previewPilotWallOpening,generateForgottenCatacombs(campaignSeed)),terrain);
+  if(floor===floodedHalls.floor)return applyTerrainEdits(generateFloodedHalls(dungeonSeed(campaignSeed,floor),lowered),terrain);
   if(floor===3){
-    const base=lanternGalleryLayout(generateDungeonLayout(campaignSeed,floor,19,19));
-    return luminous&&base.gallery?{...base,gallery:{...base.gallery,luminous:true}}:base;
+    const base=lanternGalleryLayout(generateLanternGalleries(campaignSeed));
+    return applyTerrainEdits(luminous&&base.gallery?{...base,gallery:{...base.gallery,luminous:true}}:base,terrain);
   }
   return floor === 4
     ? generateDungeonLayout(campaignSeed, floor, 19, 19)
@@ -463,11 +557,11 @@ export function generateExpeditionLayout(
 }
 
 /** Saved interventions and timed water level; no global mutable map/cache. */
-export function liveExpeditionLayout(state:{readonly seed:number;readonly galvik?:{readonly ebbUntil:number;readonly lumenUntil?:number};readonly worldClock?:{readonly tick:number};readonly dungeonWorlds:readonly {readonly floor:number;readonly world:{readonly openedWalls?:readonly PilotWallId[]}}[]},floor:number):DungeonLayout {
+export function liveExpeditionLayout(state:{readonly seed:number;readonly galvik?:{readonly ebbUntil:number;readonly lumenUntil?:number};readonly worldClock?:{readonly tick:number};readonly dungeonWorlds:readonly {readonly floor:number;readonly world:{readonly openedWalls?:readonly PilotWallId[];readonly terrain?:readonly TerrainEdit[]}}[]},floor:number):DungeonLayout {
   return generateExpeditionLayout(state.seed,floor,state.dungeonWorlds.find(w=>w.floor===floor)?.world.openedWalls,
     !!state.galvik&&state.galvik.ebbUntil>(state.worldClock?.tick??0),
-    (state.galvik?.lumenUntil??0)>(state.worldClock?.tick??0));
+    (state.galvik?.lumenUntil??0)>(state.worldClock?.tick??0),state.dungeonWorlds.find(w=>w.floor===floor)?.world.terrain);
 }
 export function dungeonGeometryKey(layout:DungeonLayout):string{
-  return layout.floor+":"+layout.seed+":"+(layout.flood?.lowered?"ebb":"")+(layout.gallery?.luminous?"lumen":"")+(layout.pilot?.walls.filter(w=>tileAt(layout,w.x,w.z)!=="wall").map(w=>w.id).join(",")??"");
+  return layout.floor+":"+layout.seed+":"+(layout.terrain?.map(e=>e.cell+"="+e.value).join(",")??"")+":"+(layout.flood?.lowered?"ebb":"")+(layout.gallery?.luminous?"lumen":"")+(layout.pilot?.walls.filter(w=>tileAt(layout,w.x,w.z)!=="wall").map(w=>w.id).join(",")??"");
 }
