@@ -30,7 +30,7 @@ import type {OwnedRelic,UniqueRelicId} from "./uniqueRelics.ts";
 import type {FallenHero} from "./fallenHeroes.ts";
 import type {GalvikState} from "./galvikPowers.ts";
 import type {CorpseRecovery,GraveyardEntry} from "./corpseRecovery.ts";
-export const SIMULATION_VERSION = 59;
+export const SIMULATION_VERSION = 60;
 
 export interface ShopEconomyState {
   readonly balance: number;
@@ -188,7 +188,7 @@ export function createGameState(seed = DEFAULT_SEED, config: Partial<PopulationC
     buybackChestOpen:true,
     uniqueRelics:[],caveTrollXp:0,corpseRecovery:null,graveyard:[],
     fallenHeroes:[],
-    galvik:{spent:0,since:0,ebbUntil:0,salvage:"empty"},
+    galvik:{spent:0,since:0,ebbUntil:0,lumenUntil:0,salvage:"empty"},
     cellarFishCaught: 0,
     shopCarts: [],
     shopDebts: [],

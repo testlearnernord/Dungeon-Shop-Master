@@ -1,4 +1,4 @@
-import {floodPowerBlock,manaAvailable,POWER_COST,type FloodPower} from "./game/galvikPowers.ts";
+import {floodPowerBlock,lumenPowerBlock,manaAvailable,POWER_COST,type FloodPower} from "./game/galvikPowers.ts";
 import {floodedHalls} from "./game/floodedHalls.ts";
 import {WORLD_TICKS_PER_GAME_MINUTE} from "./game/worldClock.ts";
 import "./galvikInterventionHud.css";
@@ -232,7 +232,24 @@ export function setupLiveDungeonHud(
     wallTargets.replaceChildren(cast);
     if(block)wallTargets.append(node("small","",block));
   }
+  function syncLumen(){
+    wallTargets.hidden=!session.isActive||viewer.liveMapFloor!==3;
+    if(wallTargets.hidden)return;
+    const block=lumenPowerBlock(store.state,3),signature="lumen:"+block;
+    if(wallSignature===signature)return;
+    wallSignature=signature;
+    const cast=node("button","live-context-tab","Illuminate galleries");
+    cast.type="button";cast.disabled=!!block;
+    cast.addEventListener("click",()=>{
+      if(!session.isActive||viewer.liveMapFloor!==3||selectedPower!=="lumen")return;
+      detailStatus.textContent=store.castLumen(3);
+      syncWalls();
+    });
+    wallTargets.replaceChildren(cast);
+    if(block)wallTargets.append(node("small","",block));
+  }
   function syncWalls(){
+    if(selectedPower==="lumen")return syncLumen();
     if(selectedPower==="ebb"||selectedPower==="dredge")return syncFloodPower(selectedPower);
     const active=session.isActive&&selectedPower==="wall"&&viewer.liveMapFloor===1;
     wallTargets.hidden=!active;if(!active)return;
@@ -274,7 +291,7 @@ export function setupLiveDungeonHud(
     for(const entry of powerButtons)entry.setAttribute("aria-pressed",String(entry===button));
     detailArt.replaceChildren(galvikSprite(sprite));detailTitle.textContent=name;detailDescription.textContent=description;
     selectedPower=sprite;wallSignature="";
-    detailStatus.textContent=sprite==="wall"||sprite==="ebb"||sprite==="dredge"?POWER_COST[sprite]+" mana":"Active";
+    detailStatus.textContent=sprite==="wall"||sprite==="ebb"||sprite==="dredge"||sprite==="lumen"?POWER_COST[sprite]+" mana":"Active";
     detailStatus.hidden=sprite==="freeze";
     syncWalls();
     contextChoice="power";syncContext();
@@ -286,7 +303,9 @@ export function setupLiveDungeonHud(
     "Drain the sluice for 60 seconds. Heroes can cross deep water at full speed."));
   const dredge=action("Dredge","dredge","Recover ore from a disturbed deposit",()=>inspectPower(dredge,"Dredge","dredge",
     "Wash loose ore into the cellar pond. Your next catch delivers it to the forge."));
-  powerButtons.push(freeze,wall,ebb,dredge);
+  const lumen=action("Lumen","lumen","Illuminate the galleries for 60 seconds",()=>inspectPower(lumen,"Lumen","lumen",
+    "Illuminate dark passages for 60 seconds. Heroes and monsters regain normal sight."));
+  powerButtons.push(freeze,wall,ebb,dredge,lumen);
   let powerFloor:number|null=null;
 
   let mounted=false,mode:LiveDungeonMode="observation",encounterSignature="";
@@ -352,12 +371,13 @@ export function setupLiveDungeonHud(
     if(live){
       if(powerFloor!==floor){
         powerFloor=floor;
-        interventionBar.replaceChildren(freeze,...(floor===2?[ebb,dredge]:floor===1?[wall]:[]));
+        interventionBar.replaceChildren(freeze,...(floor===2?[ebb,dredge]:floor===1?[wall]:floor===3?[lumen]:[]));
         if(active){inspectFreeze();powerInspected=false;}
       }
       const state=store.state;
       const left=Math.ceil((state.galvik.ebbUntil-state.worldClock.tick)/WORLD_TICKS_PER_GAME_MINUTE);
-      const heading=floor===2?floodedHalls.title+(left>0?" · "+left+"s":""):active?"Divine intervention":"Observation";
+      const lumenLeft=Math.ceil((state.galvik.lumenUntil-state.worldClock.tick)/WORLD_TICKS_PER_GAME_MINUTE);
+      const heading=floor===2?floodedHalls.title+(left>0?" · "+left+"s":""):floor===3?"The Lantern Galleries"+(lumenLeft>0?" · "+lumenLeft+"s":""):active?"Divine intervention":"Observation";
       if(subtitle.textContent!==heading)subtitle.textContent=heading;
       syncContext();syncWalls();
       const max=galvikManaCapacity(state),current=manaAvailable(state);

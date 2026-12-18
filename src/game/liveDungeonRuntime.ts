@@ -414,7 +414,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const floor=hero.floor as SpatialDungeonFloor;
     const world=dungeonWorldAt(dungeonWorlds,floor);
     const roster=state.adventurers.map(h=>byId.get(h.id)!);
-    const layout=generateExpeditionLayout(state.seed,floor,world.openedWalls,galvik.ebbUntil>tick);
+    const layout=generateExpeditionLayout(state.seed,floor,world.openedWalls,galvik.ebbUntil>tick,galvik.lumenUntil>tick);
     const homeward=returns.find(j=>j.heroId===hero.id&&
       j.phase==="backtrack");
     const priorPlan=plans.get(hero.id);
@@ -664,7 +664,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const tactical=threat?threat.step:remembered?remembered.step:rendezvous?.step;
     const wading=!waiting&&!tactical&&!threat&&!remembered&&wadingPause(layout,known,tick);
     let result=advanceSpatialDungeonPartyStep(readyGroup,world,state.seed,day,occupied,
-      {worldTick:tick,lowered:layout.flood?.lowered,deferCombat:true,deferReturn:true,returnToEntrance:!!homeward,
+      {worldTick:tick,lowered:layout.flood?.lowered,luminous:layout.gallery?.luminous,deferCombat:true,deferReturn:true,returnToEntrance:!!homeward,
         ...(target?{routeToKnownTarget:target}:{}),
         ...(resourceTarget&&!seeking?{routeToResource:resourceTarget}:{}),
         ...(!homeward&&!target&&!resourceTarget&&!tactical&&!waiting&&!threat&&!remembered&&
@@ -953,7 +953,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
   // Offscreen packs never wait for the spectator or Galvik's Table.
   for(let floor=1;floor<=9;floor++){
     const ordinary=floor as SpatialDungeonFloor;
-    const layout=generateExpeditionLayout(state.seed,ordinary,dungeonWorldAt(dungeonWorlds,ordinary).openedWalls);
+    const layout=generateExpeditionLayout(state.seed,ordinary,dungeonWorldAt(dungeonWorlds,ordinary).openedWalls,galvik.ebbUntil>tick,galvik.lumenUntil>tick);
     const world=dungeonWorldAt(dungeonWorlds,ordinary);
     const activeHeroes=finalRoster.filter(h=>eligible(h)&&h.floor===ordinary)
       .map(h=>getSpatialDungeonProgress(world,h.id,layout));

@@ -1,4 +1,4 @@
-import {hasDungeonLineOfSight} from "../../src/game/heroPerception.ts";
+import {hasDungeonLineOfSight,dungeonCurrentSight,dungeonExploredSight} from "../../src/game/heroPerception.ts";
 import {chooseKnownRouteStep} from "../../src/game/spatialDungeonExploration.ts";
 import type {DungeonLayout} from "../../src/game/dungeonLayout.ts";
 import assert from "node:assert/strict";
@@ -282,4 +282,56 @@ test("Darkness limits shared sight and known routing values a lit detour",()=>{
   const progress={heroId:"walker",x:1,z:2,visited:tiles.flatMap((t,i)=>t==="wall"?[]:[i])};
   assert.deepEqual(chooseKnownRouteStep(l,progress,{x:5,z:2}),{x:1,z:1});
   assert.deepEqual(chooseKnownRouteStep(l,{...progress,visited:progress.visited.filter(i=>Math.floor(i/width)===2)},{x:5,z:2}),{x:2,z:2});
+});
+
+import {manaAvailable,LUMEN_TICKS,POWER_COST} from "../../src/game/galvikPowers.ts";
+import {liveExpeditionLayout,dungeonGeometryKey,galleryDark} from "../../src/game/dungeonLayout.ts";
+
+test("Lumen is a paid Floor 03 intervention, persists and expires exactly",()=>{
+  const store=new GameStore(createGameState(seed));
+  const disabled=store.state;
+  store.castLumen(3);
+  assert.equal(store.state,disabled);
+  store.enableLiveDungeon();
+  const before=store.state;
+  store.castLumen(2);
+  assert.equal(store.state,before);
+  store.castLumen(3);
+  assert.equal(manaAvailable(store.state),100-POWER_COST.lumen);
+  const lit=store.state;
+  store.castLumen(3);
+  assert.equal(store.state,lit);
+  const base=generateExpeditionLayout(seed,3),active=liveExpeditionLayout(lit,3);
+  assert(active.gallery?.luminous);
+  assert.deepEqual(active.tiles,base.tiles);
+  assert.deepEqual(active.features,base.features);
+  assert.notEqual(dungeonGeometryKey(active),dungeonGeometryKey(base));
+  assert(active.gallery.dark.every((_,i)=>!galleryDark(active,i)));
+  const restored=new GameStore(parseSave(serializeSave(lit)));
+  for(const game of [store,restored]){
+    game.advanceWorldTime(LUMEN_TICKS-1);
+    assert(liveExpeditionLayout(game.state,3).gallery?.luminous);
+    game.advanceWorldTime(1);
+    assert(!liveExpeditionLayout(game.state,3).gallery?.luminous);
+  }
+  assert.deepEqual(restored.state,store.state);
+  const poor=new GameStore({...before,galvik:{...before.galvik,spent:99}});
+  const denied=poor.state;poor.castLumen(3);assert.equal(poor.state,denied);
+});
+
+test("Lumen restores current sight and short route without rewriting past perception",()=>{
+  const width=7,height=5;
+  const rows=["#######","#.....#","#.....#","#######","#######"];
+  const tiles=rows.flatMap(row=>[...row].map(t=>t==="#"?"wall" as const:"corridor" as const));
+  const dark=tiles.map((_,i)=>Math.floor(i/width)===2&&i%width>=2&&i%width<=4);
+  const base:DungeonLayout={version:1,floor:3,seed,width,height,tiles,entrance:{x:1,z:2},rooms:[],features:[],gallery:{dark}};
+  const lit:DungeonLayout={...base,gallery:{dark,luminous:true}};
+  const origin={x:2,z:2},target={x:5,z:2},visited=[2*width+2];
+  assert(!hasDungeonLineOfSight(base,origin,target));
+  assert(hasDungeonLineOfSight(lit,origin,target));
+  assert(dungeonCurrentSight(lit,origin).has(2*width+5));
+  assert.deepEqual(dungeonExploredSight(lit,visited),dungeonExploredSight(base,visited));
+  const progress={heroId:"walker",x:1,z:2,visited:tiles.flatMap((t,i)=>t==="wall"?[]:[i])};
+  assert.deepEqual(chooseKnownRouteStep(base,progress,target),{x:1,z:1});
+  assert.deepEqual(chooseKnownRouteStep(lit,progress,target),{x:2,z:2});
 });

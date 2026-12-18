@@ -346,6 +346,20 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
     await hud.locator('#dungeon-floor-controls [data-floor="1"]').click();
     await expect.poll(water).toBe(0);
   }
+  if(subject.includes("[lumen-preview]")){
+    await page.setViewportSize({width:1440,height:810});
+    await hud.locator('#dungeon-floor-controls [data-floor="3"]').click();
+    await expect(hud.locator(".galvik-heading small")).toHaveText("The Lantern Galleries");
+    await toggle.click();
+    await hud.getByRole("button",{name:"Lumen",exact:true}).click();
+    await hud.getByRole("button",{name:"Illuminate galleries"}).click();
+    await expect(hud.locator(".galvik-mana-value")).toHaveText("70 / 100");
+    await expect(hud.getByRole("button",{name:"Illuminate galleries"})).toBeDisabled();
+    await expect(hud.locator(".galvik-heading small")).toHaveText("The Lantern Galleries · 60s");
+    await page.screenshot({path:testInfo.outputPath("live-gallery-lumen.jpg"),quality:90});
+    await toggle.click();
+    await hud.locator('#dungeon-floor-controls [data-floor="1"]').click();
+  }
   if(roomShots){
     await page.setViewportSize({width:1360,height:765});
     const portrait=async (theme:string,detail=false)=>{

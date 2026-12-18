@@ -1,4 +1,4 @@
-import {castFloodPower,changeMana,CATCH_MANA,manaAvailable,type FloodPower} from "./galvikPowers.ts";
+import {castFloodPower,castLumen,changeMana,CATCH_MANA,manaAvailable,type FloodPower} from "./galvikPowers.ts";
 import {finishWork,type SmithInput} from "./smithing.ts";
 import {relicExpansionTier} from "./uniqueRelics.ts";
 import { excavateShopRoomCell, isValidShopRoomGeometry, type RoomCell } from "./shopRoomGeometry.ts";
@@ -168,6 +168,11 @@ export class GameStore {
   castFloodPower(floor:number,power:FloodPower):string{
     const result=castFloodPower(this.current,floor,power);
     if(result.state!==this.current)this.replace(result.state,"galvik-"+power);
+    return result.message;
+  }
+  castLumen(floor:number):string{
+    const result=castLumen(this.current,floor);
+    if(result.state!==this.current)this.replace(result.state,"galvik-lumen");
     return result.message;
   }
   castWallbreaker(floor:number,id:PilotWallId):string{

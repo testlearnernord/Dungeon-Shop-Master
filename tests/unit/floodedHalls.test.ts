@@ -7,7 +7,7 @@ import {generateExpeditionLayout,liveExpeditionLayout,dungeonDownStair,dungeonSh
   dungeonGeometryKey} from "../../src/game/dungeonLayout.ts";
 import {chooseKnownRouteStep} from "../../src/game/spatialDungeonExploration.ts";
 import {waterDepth,wadingPause} from "../../src/game/floodedHalls.ts";
-import {manaAvailable,EBB_TICKS} from "../../src/game/galvikPowers.ts";
+import {manaAvailable,EBB_TICKS,LUMEN_TICKS} from "../../src/game/galvikPowers.ts";
 import {selectLiveFloorSpectatorFrame} from "../../src/game/liveFloorSpectator.ts";
 
 const seed=7351;
@@ -105,10 +105,10 @@ test("a real chest disturbs one deposit, a catch delivers it once, heroes keep t
   assert.equal(reload.state.shopEconomy.materialStorage["iron-ore"],ore+1);
 });
 
-test("v59 rejects older and malformed campaign data",()=>{
+test("v60 rejects older and malformed campaign data",()=>{
   const save=createSave(createGameState(seed));
-  assert.throws(()=>parseSave(JSON.stringify({...save,simulationVersion:58})));
-  for(const patch of [{since:1},{spent:-1},{spent:126},{ebbUntil:EBB_TICKS+1},{salvage:"full"}]){
+  assert.throws(()=>parseSave(JSON.stringify({...save,simulationVersion:59})));
+  for(const patch of [{since:1},{spent:-1},{spent:126},{ebbUntil:EBB_TICKS+1},{lumenUntil:LUMEN_TICKS+1},{lumenUntil:-1},{salvage:"full"}]){
     const payload={...save.payload,galvik:{...save.payload.galvik,...patch}};
     assert.throws(()=>parseSave(JSON.stringify({...save,payload})),/galvik/);
   }
