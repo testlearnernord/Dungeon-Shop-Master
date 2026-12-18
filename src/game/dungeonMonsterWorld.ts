@@ -1,3 +1,5 @@
+import {waterDepth} from "./floodedHalls.ts";
+import {dungeonWalkable} from "./dungeonLayout.ts";
 import {MONSTER_STEP_TICKS} from "./dungeonPacing.ts";
 export {MONSTER_STEP_TICKS} from "./dungeonPacing.ts";
 import {dungeonNeighbors,dungeonShortestPath,tileAt,isPilotSanctuary,
@@ -132,7 +134,7 @@ function advanceOne(
       target:sites[rng.int(sites.length)]};
   }
   if(!monster.target||monster.mode==="IDLE"||
-     tick-monster.lastMoveTick<MONSTER_STEP_TICKS)return monster;
+     tick-monster.lastMoveTick<MONSTER_STEP_TICKS*(waterDepth(layout,monster)===1?2:1))return monster;
   const rng=roll(layout,monster.id,monster.siteCycle,tick);
   if(same(monster,monster.target)){
     return monster.mode==="ROAMING"||monster.mode==="RETURNING"
@@ -226,7 +228,7 @@ export function advanceDungeonMonsterWorld(
     const occupied=new Set([...packOccupied,...heroOccupied]);
     const moved=engaged?candidate:advanceOne(candidate,layout,tick,
       occupied,heroOccupied,packOccupied);
-    if(tileAt(layout,moved.x,moved.z)==="wall"||packOccupied.has(key(moved)))
+    if(!dungeonWalkable(layout,moved)||packOccupied.has(key(moved)))
       throw new RangeError("Monster crossed blocked dungeon geometry or actor");
     monsters.push(moved);
     packOccupied.add(key(moved));

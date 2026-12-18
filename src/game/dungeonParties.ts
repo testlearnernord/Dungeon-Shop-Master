@@ -174,7 +174,7 @@ export function settlePersistentDungeonParties(
       members.some(hero=>decisions.get(hero.id)!==firstAction))continue;
     const sharedFloor=floor as SpatialDungeonFloor;
     const world=worldForFloor(sharedFloor);
-    const layout=generateExpeditionLayout(campaignSeed,sharedFloor,world.openedWalls);
+    const layout=generateExpeditionLayout(campaignSeed,sharedFloor,world.openedWalls,false,false,world.terrain);
     const first=getSpatialDungeonProgress(world,members[0].id,layout);
     if(!members.every(hero=>{
       const position=getSpatialDungeonProgress(world,hero.id,layout);

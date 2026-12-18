@@ -25,7 +25,7 @@ import {
   type SpatialDungeonWorld,
   type SpatialDungeonFloor,
 } from "./spatialDungeonExploration.ts";
-import { dungeonDownStair, generateDungeonLayout, generateExpeditionLayout, tileAt,type PilotWallId } from "./dungeonLayout.ts";
+import { dungeonDownStair, generateDungeonLayout, generateExpeditionLayout, tileAt,dungeonWalkable,dungeonShortestPath,isPilotSanctuary,type PilotWallId } from "./dungeonLayout.ts";
 import {dungeonExploredSight} from "./heroPerception.ts";
 import {isShelfId,MAX_SHOP_SHELVES,shopLayoutProblem,
   type ShelfPlacement,type ShopLayout} from "./shopLayout.ts";
@@ -138,16 +138,44 @@ function validatedWallIds(value:unknown,floor:number,path:string):PilotWallId[]{
   const seen=new Set<string|number>();
   return ids.map((raw,i)=>{const id=text(raw,path+"["+i+"]");choice(id,["crypt-shortcut","relic-seal"],path);unique(id,seen,path);return id as PilotWallId;});
 }
+function validatedTerrain(raw:unknown,map:ReturnType<typeof generateExpeditionLayout>,path:string){
+  if(raw===undefined)return [];
+  const values=array(raw,path);if(map.floor>3||values.length>map.tiles.length)fail(path,"invalid terrain edit count");
+  let previous=-1;
+  return values.map((value,i)=>{
+    const at=path+"["+i+"]",e=object(value,at,["cell","value"]);
+    const cell=integer(e.cell,at+".cell",0,map.tiles.length-1);
+    const v=integer(e.value,at+".value",0,map.floor===2?2:1) as 0|1|2;
+    const x=cell%map.width,z=Math.floor(cell/map.width);
+    if(cell<=previous||x===0||z===0||x===map.width-1||z===map.height-1)fail(at,"must be a sorted unique interior edit");
+    previous=cell;
+    if(map.floor!==1&&map.tiles[cell]==="wall")fail(at,"must refer to open terrain");
+    const point={x,z},stair=dungeonDownStair(map);
+    const protectedSite=(x===map.entrance.x&&z===map.entrance.z)||(x===stair.x&&z===stair.z);
+    const site=map.features.find(f=>f.x===x&&f.z===z);
+    if(map.floor===1&&(protectedSite||site||isPilotSanctuary(map,point)))fail(at,"protected landmark");
+    if(map.floor===2&&(protectedSite||(v===2&&site?.kind==="monster")))fail(at,"protected water landmark");
+    return {cell,value:v};
+  });
+}
+function checkedLayout(seed:number,floor:number,walls:unknown,terrain:unknown,path:string){
+  const ids=validatedWallIds(walls,floor,path+".openedWalls");
+  const base=generateExpeditionLayout(seed,floor,ids);
+  const edits=validatedTerrain(terrain,base,path+".terrain");
+  const map=generateExpeditionLayout(seed,floor,ids,false,false,edits);
+  if(edits.length&&!dungeonShortestPath(map,map.entrance,dungeonDownStair(map)).length)fail(path+".terrain","stairs must remain connected");
+  return map;
+}
 function stateLayout(state:RecordValue,floor:number){
   const world=(state.dungeonWorlds as {floor:number;world:SpatialDungeonWorld}[]|undefined)?.find(w=>w.floor===floor)?.world;
-  return generateExpeditionLayout(state.seed as number,floor,validatedWallIds(world?.openedWalls,floor,"payload.dungeonWorlds.openedWalls"));
+  return checkedLayout(state.seed as number,floor,world?.openedWalls,world?.terrain,"payload.dungeonWorlds");
 }
 function validateSpatialDungeonWorld(
   raw: unknown, path: string, campaignSeed: number,
   heroIds: Set<string | number>, day: number, floor=7, clockTick=lastWorldTickOfDay(day),
 ): void {
-  const world=object(raw,path,["resolvedFeatureIds","heroes"],["siteCycles","monsters","openedWalls"]);
-  const map=generateExpeditionLayout(campaignSeed,floor,validatedWallIds(world.openedWalls,floor,path+".openedWalls"));
+  const world=object(raw,path,["resolvedFeatureIds","heroes"],["siteCycles","monsters","openedWalls","terrain"]);
+  const map=checkedLayout(campaignSeed,floor,world.openedWalls,world.terrain,path);
   const knownFeatures=new Set(map.features.map(f=>f.id));
   const resolved=new Set<string | number>();
   const entries=array(world.resolvedFeatureIds,path+".resolvedFeatureIds");
@@ -221,7 +249,7 @@ function validateSpatialDungeonWorld(
       if(monster.packXp!==undefined&&monster.packHp===undefined)fail(item+".packXp","requires physical fighter slots");
       const x=integer(monster.x,item+".x",0,map.width-1);
       const z=integer(monster.z,item+".z",0,map.height-1);
-      if(tileAt(map,x,z)==="wall")fail(item,"must occupy a walkable tile");
+      if(!dungeonWalkable(map,{x,z}))fail(item,"must occupy a walkable tile");
       unique(x+":"+z,positions,item+".position");
       if(integer(monster.homeX,item+".homeX",0,map.width-1)!==feature.x||
          integer(monster.homeZ,item+".homeZ",0,map.height-1)!==feature.z)
@@ -271,7 +299,7 @@ function validateSpatialDungeonWorld(
     unique(id,seenHeroes,item+".heroId");
     const x=integer(hero.x,item+".x",0,map.width-1);
     const z=integer(hero.z,item+".z",0,map.height-1);
-    if(tileAt(map,x,z)==="wall")fail(item,"must be on a walkable tile");
+    if(!dungeonWalkable(map,{x,z}))fail(item,"must be on a walkable tile");
     const visited=array(hero.visited,item+".visited");
     if(visited.length<1||visited.length>map.width*map.height)
       fail(item+".visited","must have a bounded route");
@@ -334,7 +362,7 @@ function validateSpatialDungeonReplay(
 ): void {
   const record=object(raw,path,[
     "version","day","heroId","floor","appearance","steps","encounters","outcome",
-  ],["knownAtStart","resolvedAtStart","partyMemberIds","partyAppearances","openedWalls"]);
+  ],["knownAtStart","resolvedAtStart","partyMemberIds","partyAppearances","openedWalls","terrain"]);
   if(record.version!==1||record.floor!==expectedFloor||
      record.day!==day||record.heroId!==heroId)
     fail(path,"must match event day, hero and dungeon floor");
@@ -391,7 +419,7 @@ function validateSpatialDungeonReplay(
         fail(memberPath,"must match replay hero's own recorded appearance");
     });
   }
-  const map=generateExpeditionLayout(campaignSeed,expectedFloor,validatedWallIds(record.openedWalls,expectedFloor,path+".openedWalls"));
+  const map=checkedLayout(campaignSeed,expectedFloor,record.openedWalls,record.terrain,path);
   const features=new Map(map.features.map(feature=>[feature.id,feature]));
   if(record.knownAtStart!==undefined){
     const initial=array(record.knownAtStart,path+".knownAtStart");
@@ -1170,13 +1198,18 @@ function validateState(value: unknown): asserts value is GameState {
   const clock=object(state.worldClock,"payload.worldClock",["tick","nextSequence","pending"]);
   const clockTick=integer(clock.tick,"payload.worldClock.tick",
     firstWorldTickOfDay(day),lastWorldTickOfDay(day));
-  const powers=object(state.galvik,"payload.galvik",["spent","since","ebbUntil","lumenUntil","salvage"]);
+  const powers=object(state.galvik,"payload.galvik",["spent","since","ebbUntil","lumenUntil","salvage"],["salvageCell"]);
   integer(powers.since,"payload.galvik.since",0,clockTick);
   integer(powers.spent,"payload.galvik.spent",0,125);
   integer(powers.ebbUntil,"payload.galvik.ebbUntil",0,clockTick+EBB_TICKS);
   integer(powers.lumenUntil,"payload.galvik.lumenUntil",0,clockTick+LUMEN_TICKS);
   if(powers.salvage!=="empty"&&powers.salvage!=="loose"&&powers.salvage!=="pond")
     fail("payload.galvik.salvage","unknown salvage phase");
+  if(powers.salvage==="loose"){
+    const flood=stateLayout(state,2);
+    const cell=integer(powers.salvageCell,"payload.galvik.salvageCell",0,flood.tiles.length-1);
+    if(!flood.features.some(f=>f.kind==="treasure"&&f.z*flood.width+f.x===cell))fail("payload.galvik.salvageCell","must be a real chest");
+  }else if(powers.salvageCell!==undefined)fail("payload.galvik.salvageCell","no loose deposit");
   const recoveryPhase=(state.corpseRecovery as GameState["corpseRecovery"])?.phase;
   validateEmployees(state.employees,clockTick,["cross-out","search","pickup","carry","cross-in"].includes(recoveryPhase??""));
   const nextSequence=integer(clock.nextSequence,"payload.worldClock.nextSequence",1);
@@ -1816,7 +1849,7 @@ function validateState(value: unknown): asserts value is GameState {
         allowed.push("dungeonReplay");
         const replay=object(event.dungeonReplay,path+".dungeonReplay",[
           "version","day","heroId","floor","appearance","steps","encounters","outcome",
-        ],["knownAtStart","resolvedAtStart","partyMemberIds","partyAppearances","openedWalls"]);
+        ],["knownAtStart","resolvedAtStart","partyMemberIds","partyAppearances","openedWalls","terrain"]);
         const floor=integer(replay.floor,path+".dungeonReplay.floor",1,9);
         validateSpatialDungeonReplay(event.dungeonReplay,path+".dungeonReplay",
           event.adventurerId as string,eventDay,campaignSeed,floor,heroIds);

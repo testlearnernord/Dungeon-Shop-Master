@@ -383,7 +383,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const floor=hero.lastDungeonFloor??1;
     const ready:AdventurerState={...healed.adventurer,
       floor,status:"exploring",offDutyUntilTick:null};
-    const layout=generateExpeditionLayout(state.seed,floor,dungeonWorldAt(dungeonWorlds,floor).openedWalls);
+    const layout=generateExpeditionLayout(state.seed,floor,dungeonWorldAt(dungeonWorlds,floor).openedWalls,false,false,dungeonWorldAt(dungeonWorlds,floor).terrain);
     const world=dungeonWorldAt(dungeonWorlds,floor);
     const spawn=layout.entrance,cell=spawn.z*layout.width+spawn.x;
     const old=world.heroes.find(h=>h.heroId===hero.id);
@@ -414,7 +414,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const floor=hero.floor as SpatialDungeonFloor;
     const world=dungeonWorldAt(dungeonWorlds,floor);
     const roster=state.adventurers.map(h=>byId.get(h.id)!);
-    const layout=generateExpeditionLayout(state.seed,floor,world.openedWalls,galvik.ebbUntil>tick,galvik.lumenUntil>tick);
+    const layout=generateExpeditionLayout(state.seed,floor,world.openedWalls,galvik.ebbUntil>tick,galvik.lumenUntil>tick,world.terrain);
     const homeward=returns.find(j=>j.heroId===hero.id&&
       j.phase==="backtrack");
     const priorPlan=plans.get(hero.id);
@@ -516,7 +516,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           memberIds:crossing.map(member=>member.id),action:priorPlan.action,goal:priorPlan.goal,
           checks:{accepted:true,rememberedThreat:!!priorPlan.threatMemory,partyTogether:crossing.length>1,
             fullParty:!priorParty||crossing.length===participants.length}});
-        const destinationLayout=generateExpeditionLayout(state.seed,nextFloor,dungeonWorldAt(dungeonWorlds,nextFloor).openedWalls);
+        const destinationLayout=generateExpeditionLayout(state.seed,nextFloor,dungeonWorldAt(dungeonWorlds,nextFloor).openedWalls,false,false,dungeonWorldAt(dungeonWorlds,nextFloor).terrain);
         const arrival=priorPlan.action==="ascend"
           ?dungeonDownStair(destinationLayout):destinationLayout.entrance;
         const previousWorld=dungeonWorldAt(dungeonWorlds,nextFloor);
@@ -822,7 +822,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     // One slot across floor and pond, even for simultaneous party rewards.
     if(galvik.salvage==="empty"&&waterDepth(layout,committedPosition)>0&&
        result.ticks.some(t=>t.replay.steps.some(step=>step.action==="treasure")))
-      galvik={...galvik,salvage:"loose"};
+      galvik={...galvik,salvage:"loose",salvageCell:committedPosition.z*layout.width+committedPosition.x};
     const committedMemory=seen&&threat?recordDungeonThreatObservation(layout,oldMemory,
       seen,tick,known,committedPosition,result.pendingCombat?null:threat):
       memory?remembered&&remembered.action!=="SEEKING_SUPPORT"&&!result.pendingCombat
@@ -855,8 +855,8 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
         const starter=planChanged&&decision?.goal==="farm"&&!h.equipment.weapon?
           WHOLESALE_GOODS.find(item=>item.kind==="weapon"&&gearForItem(item.id)?.role===h.role):undefined;
         observeStep(site,{tick,changed:planChanged,
-          water:waterDepth(layout,site)===2&&waterDepth(layout,known)!==2?"enter":
-            waterDepth(layout,site)!==2&&waterDepth(layout,known)===2?"leave":undefined,
+          water:waterDepth(layout,site)>0&&waterDepth(layout,known)===0?"enter":
+            waterDepth(layout,site)===0&&waterDepth(layout,known)>0?"leave":undefined,
           joined:id===hero.id&&readyGroup.length===2&&!state.dungeonParties?.some(p=>
             p.floor===floor&&readyGroup.every(member=>p.memberIds.includes(member.id))),
           shortOnGold:!!starter&&h.gold<starter.salePrice,
@@ -953,7 +953,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
   // Offscreen packs never wait for the spectator or Galvik's Table.
   for(let floor=1;floor<=9;floor++){
     const ordinary=floor as SpatialDungeonFloor;
-    const layout=generateExpeditionLayout(state.seed,ordinary,dungeonWorldAt(dungeonWorlds,ordinary).openedWalls,galvik.ebbUntil>tick,galvik.lumenUntil>tick);
+    const layout=generateExpeditionLayout(state.seed,ordinary,dungeonWorldAt(dungeonWorlds,ordinary).openedWalls,galvik.ebbUntil>tick,galvik.lumenUntil>tick,dungeonWorldAt(dungeonWorlds,ordinary).terrain);
     const world=dungeonWorldAt(dungeonWorlds,ordinary);
     const activeHeroes=finalRoster.filter(h=>eligible(h)&&h.floor===ordinary)
       .map(h=>getSpatialDungeonProgress(world,h.id,layout));
@@ -1007,6 +1007,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           version:1,day,heroId:hero.id,floor:ordinary,
           appearance:{role:hero.role,equipment:{...hero.equipment},traits:[...hero.traits]},
           ...(committed.openedWalls?.length?{openedWalls:[...committed.openedWalls]}:{}),
+          ...(committed.terrain?.length?{terrain:[...committed.terrain]}:{}),
           knownAtStart:[...progress.visited],
           resolvedAtStart:[...committed.resolvedFeatureIds],
           steps:[{...atPoint,t:0,action:"enter",hp:hero.health}],
@@ -1239,7 +1240,7 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
     }
     const floor=fight.encounter.floor;
     const world=dungeonWorldAt(dungeonWorlds,floor);
-    const layout=generateExpeditionLayout(state.seed,floor,dungeonWorldAt(dungeonWorlds,floor).openedWalls);
+    const layout=generateExpeditionLayout(state.seed,floor,dungeonWorldAt(dungeonWorlds,floor).openedWalls,false,false,dungeonWorldAt(dungeonWorlds,floor).terrain);
     const destination=(exit:DungeonPoint)=>
       spatialRetreatDestination(layout,world,fight.encounter,exit);
     const {combat,frames,newDeaths}=advanceLiveEncounter(fight,exit=>!!destination(exit));

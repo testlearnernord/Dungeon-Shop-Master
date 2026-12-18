@@ -5,7 +5,7 @@ import type {DungeonMonsterState} from "./dungeonMonsterWorld.ts";
 import {MONSTER_STEP_TICKS} from "./dungeonPacing.ts";
 import {dungeonCurrentSight,dungeonExploredSight} from "./heroPerception.ts";
 import {
-  dungeonNeighbors, dungeonShortestPath, generateExpeditionLayout, tileAt,
+  dungeonNeighbors, dungeonShortestPath, generateExpeditionLayout, tileAt,dungeonWalkable,type TerrainEdit,
   type DungeonFeature, type DungeonLayout, type DungeonPoint, type PilotWallId,
 } from "./dungeonLayout.ts";
 import { resolveGroupCombat, type CombatantSpec, type GroupCombatOptions,
@@ -47,6 +47,7 @@ export interface SpatialDungeonHeroProgress {
 export interface SpatialDungeonWorld {
   readonly resolvedFeatureIds: readonly string[];
   readonly openedWalls?:readonly PilotWallId[];
+  readonly terrain?:readonly TerrainEdit[];
   readonly heroes: readonly SpatialDungeonHeroProgress[];
   /** A single persisted spatial actor represents a whole Ghoul-Pack. */
   readonly monsters?: readonly DungeonMonsterState[];
@@ -86,6 +87,7 @@ export interface SpatialDungeonReplay {
   };
   /** Historical knowledge before this day; older v8 recordings may omit it. */
   readonly openedWalls?:readonly PilotWallId[];
+  readonly terrain?:readonly TerrainEdit[];
   readonly knownAtStart?: readonly number[];
   readonly resolvedAtStart?: readonly string[];
   /** Companions who ACTUALLY shared this historical expedition day. */
@@ -161,7 +163,7 @@ function routeStep(layout:DungeonLayout,start:number,known:ReadonlySet<number>,
       const id=tileIndex(layout,next);
       if(!known.has(id)||parents.has(id)||avoided.has(id))continue;
       parents.set(id,idx);
-      const price=galleryDark(layout,id)?3:layout.flood?.depth[id]===2?2:1;
+      const price=galleryDark(layout,id)?3:layout.flood?.depth[id]===1?2:1;
       (buckets[cost+price]??=[]).push(id);
     }
   }
@@ -232,7 +234,7 @@ export function prepareSpatialDungeonCombat(
   const candidates:DungeonPoint[]=[];
   for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){
     const p={x:monster.x+dx,z:monster.z+dz};
-    if(tileAt(layout,p.x,p.z)==="wall"||
+    if(!dungeonWalkable(layout,p)||
       (p.x===monster.x&&p.z===monster.z)||
       (p.x===start.x&&p.z===start.z))continue;
     candidates.push(p);
@@ -609,12 +611,12 @@ export function simulateSpatialDungeonPartyDay(
     party.some(hero=>hero.floor!==floor||hero.health<=0||
       hero.status!=="exploring"))
     throw new RangeError("Party members must be distinct living explorers on one floor");
-  const layout=generateExpeditionLayout(campaignSeed,floor,world.openedWalls,options.lowered,options.luminous);
+  const layout=generateExpeditionLayout(campaignSeed,floor,world.openedWalls,options.lowered,options.luminous,world.terrain);
   const progress=party.map(hero=>getSpatialDungeonProgress(world,hero.id,layout));
   const entry=progress[0];
   if(party.some((_,index)=>progress[index].x!==entry.x||
     progress[index].z!==entry.z) ||
-    tileAt(layout,entry.x,entry.z)==="wall")
+    !dungeonWalkable(layout,entry))
     throw new RangeError("Party members must start on the same walkable dungeon tile");
 
   // Only truly active bodies block site refresh; historical hero knowledge
@@ -844,6 +846,7 @@ export function simulateSpatialDungeonPartyDay(
         equipment:{...party.find(hero=>hero.id===m.hero.id)!.equipment},
         traits:[...m.hero.traits]},
       ...(world.openedWalls?.length?{openedWalls:[...world.openedWalls]}:{}),
+      ...(world.terrain?.length?{terrain:[...world.terrain]}:{}),
       knownAtStart:[...m.progress.visited],
       resolvedAtStart:[...refreshed.resolvedFeatureIds],
       ...(party.length>1?{
@@ -948,7 +951,7 @@ export function settleSpatialDungeonCombat(
     throw new RangeError("LIVE combat has invalid fighters.");
   if(retreatDestination&&(combat.outcome!=="retreat"||
     !combat.retreat||!(()=>{
-      const valid=spatialRetreatDestination(generateExpeditionLayout(campaignSeed,encounter.floor,world.openedWalls),
+      const valid=spatialRetreatDestination(generateExpeditionLayout(campaignSeed,encounter.floor,world.openedWalls,false,false,world.terrain),
         world,encounter,combat.retreat);
       return valid?.x===retreatDestination.x&&valid.z===retreatDestination.z;
     })()))throw new RangeError("LIVE retreat handoff must cross the actual open exit edge.");
@@ -969,7 +972,7 @@ export function settleSpatialDungeonCombat(
   const nextXp=priorXp.map((xp,i)=>xp+(earned.get(ghoulPackActorId(encounter.featureId,i))??0));
   const grownHp=remainingHp.map((hp,i)=>{
     if(hp<=0||nextXp[i]===priorXp[i])return hp;
-    const layout=generateExpeditionLayout(campaignSeed,encounter.floor,world.openedWalls);
+    const layout=generateExpeditionLayout(campaignSeed,encounter.floor,world.openedWalls,false,false,world.terrain);
     const source=layout.features.find(f=>f.id===encounter.featureId)!;
     const before=ghoulSiteCombatProfile(layout,source,encounter.siteCycle,1,"current",layout.seed,priorXp[i]).maxHp;
     const after=ghoulSiteCombatProfile(layout,source,encounter.siteCycle,1,"current",layout.seed,nextXp[i]).maxHp;
@@ -1024,7 +1027,7 @@ export function settleSpatialDungeonCombat(
     const oldProgress=world.heroes.find(p=>p.heroId===hero.id);
     if(!dead&&oldProgress){
       if(retreatDestination){
-        const layout=generateExpeditionLayout(campaignSeed,encounter.floor,world.openedWalls);
+        const layout=generateExpeditionLayout(campaignSeed,encounter.floor,world.openedWalls,false,false,world.terrain);
         const idx=tileIndex(layout,retreatDestination);
         survivors.push({...oldProgress,...retreatDestination,visited:oldProgress.visited.includes(idx)?
           oldProgress.visited:[...oldProgress.visited,idx]});

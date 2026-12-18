@@ -1,4 +1,4 @@
-import {galleryDark} from "./dungeonLayout.ts";
+import {galleryDark,dungeonGeometryKey} from "./dungeonLayout.ts";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Matrix,Vector3,Vector4} from "@babylonjs/core/Maths/math.vector";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
@@ -220,7 +220,8 @@ void main(void){
       ?selected as SpatialDungeonFloor:1;
     const ebb=floor===2&&state.galvik.ebbUntil>state.worldClock.tick;
     const luminous=floor===3&&state.galvik.lumenUntil>state.worldClock.tick;
-    const geometry=state.seed+":"+floor+":"+ebb+":"+luminous+":"+(state.dungeonWorlds.find(w=>w.floor===floor)?.world.openedWalls??[]).join(",");
+    const world=state.dungeonWorlds.find(w=>w.floor===floor)?.world;
+    const geometry=state.seed+":"+floor+":"+ebb+":"+luminous+":"+(world?.openedWalls??[]).join(",")+":"+(world?.terrain??[]).map(e=>e.cell+"="+e.value).join(",");
     if(this.activeFloor!==floor||this.activeSeed!==state.seed||this.activeGeometry!==geometry){
       this.activeGeometry=geometry;
       this.buildFloor(liveExpeditionLayout(state,floor),floor);

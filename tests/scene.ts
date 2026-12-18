@@ -2036,3 +2036,20 @@ export function inspectShopAngle(angle:"till"|"shelves"|"entrance"|"forge"){
   camera.cameraDirection.setAll(0);
   camera.cameraRotation.setAll(0);
 }
+
+/** Actual rendered tile centers; UI tests still use real pointer events. */
+export function terrainPointerTargets(){
+  const scene=currentTestScene()!,engine=scene.getEngine(),camera=scene.activeCamera!;
+  const canvas=engine.getRenderingCanvas()!,rect=canvas.getBoundingClientRect();
+  const vp=camera.viewport.toGlobal(engine.getRenderWidth(),engine.getRenderHeight());
+  return scene.meshes.filter(m=>m.metadata?.terrainCell&&m.isEnabled()&&m.isVisible&&m.name.startsWith("dungeon-")).flatMap(m=>{
+    const point=m.getAbsolutePosition().clone();
+    if(m.name.startsWith("dungeon-wall-"))point.y=m.getBoundingInfo().boundingBox.maximumWorld.y+.01;
+    const screen=Vector3.Project(point,Matrix.Identity(),scene.getTransformMatrix(),vp);
+    const x=rect.left+screen.x/engine.getRenderWidth()*rect.width,y=rect.top+screen.y/engine.getRenderHeight()*rect.height;
+    if(document.elementFromPoint(x,y)!==canvas)return [];
+    const pick=scene.pick(x-rect.left,y-rect.top,v=>!!v.metadata?.terrainCell);
+    if(pick?.pickedMesh!==m)return [];
+    return [{x,y,...m.metadata.terrainCell,name:m.name}];
+  }).sort((a,b)=>Math.hypot(a.x-innerWidth/2,a.y-innerHeight/2)-Math.hypot(b.x-innerWidth/2,b.y-innerHeight/2));
+}

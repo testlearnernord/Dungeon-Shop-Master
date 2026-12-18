@@ -12,6 +12,15 @@ The burial court and volcanic mine share one scene-local stone material pair per
 > and [ROADMAP](ROADMAP.md). Implemented capabilities and future packages
 > are distinguished there; package numbers are not reserved.
 
+## Galvik direct terrain tools (v61 candidate)
+
+The bottom dock selects a brush, never a confirmation sheet. Hover a visible
+tile for left/right action, cost and rejection reasons. A stationary click casts;
+dragging still orbits. Active brushes reveal the divine floor perspective while
+preserving the inspected dossier. The right rail remains observation information,
+not an action form. Local effects continue during tactical time freeze; no
+presentation frame mutates campaign rules. See [terrain contract](TERRAIN_INTERVENTION.md).
+
 ## Purpose
 Galvik's **unnumbered cursed shop** is a first-person **cave**, not a desktop dashboard. Gameplay,
 exploration and characters should remain visible; management is accessible

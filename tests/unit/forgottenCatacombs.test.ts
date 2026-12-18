@@ -3,7 +3,7 @@ import {chooseKnownRouteStep} from "../../src/game/spatialDungeonExploration.ts"
 import type {DungeonLayout} from "../../src/game/dungeonLayout.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import {generateExpeditionLayout,generateLegacyFloorOne,generateDungeonLayout,
+import {generateExpeditionLayout,generateLegacyFloorOne,generateDungeonLayout,generateLanternGalleries,
   dungeonDownStair,dungeonShortestPath,dungeonNeighbors,tileAt,dungeonRoomCells,
   isPilotSanctuary,previewPilotWallOpening} from "../../src/game/dungeonLayout.ts";
 import {dungeonSiteCooldownTicks,resolveDungeonSite,refreshDungeonSites} from "../../src/game/dungeonRegeneration.ts";
@@ -17,8 +17,9 @@ test("Floor 01 selects the authored pilot, old Floor 01 stays explicit legacy",(
   assert.equal(generateLegacyFloorOne(seed).features.length,16);
   assert.equal(generateLegacyFloorOne(seed).pilot,undefined);
   const {gallery,...ordinary}=generateExpeditionLayout(seed,3);
-  assert.deepEqual(ordinary,generateDungeonLayout(seed,3,19,19));
+  assert.deepEqual(ordinary,generateLanternGalleries(seed));
   assert(gallery);
+  assert.equal(ordinary.rooms.length,6);
   assert.deepEqual(generateExpeditionLayout(seed,7),generateDungeonLayout(seed,7));
   assert.equal(layout.rooms.length,5);
   assert(layout.pilot?.sealedRoom);
@@ -256,7 +257,7 @@ test("Graveyard is a movable saved cellar fixture",()=>{
 
 test("Floor 03 illumination is seeded, preserves topology and never requires a power",()=>{
   for(let n=1;n<=64;n++){
-    const l=generateExpeditionLayout(n,3),base=generateDungeonLayout(n,3,19,19);
+    const l=generateExpeditionLayout(n,3),base=generateLanternGalleries(n);
     assert.deepEqual(l,generateExpeditionLayout(n,3));
     assert.deepEqual(l.tiles,base.tiles);
     assert.deepEqual(l.features,base.features);

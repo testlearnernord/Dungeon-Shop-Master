@@ -92,9 +92,9 @@ export function dungeonExploredSight(
 ):ReadonlySet<number> {
   // A transient light must not grant retrospective sight from old positions.
   // Only current sight uses Lumen; walked tiles retain conservative base sight.
-  if(layout.gallery?.luminous){
+  if(layout.gallery?.luminous||layout.terrain?.length&&layout.gallery?.baseDark){
     let base=baseGalleryLayouts.get(layout);
-    if(!base){base={...layout,gallery:{dark:layout.gallery.dark}};baseGalleryLayouts.set(layout,base);}
+    if(!base){base={...layout,terrain:undefined,gallery:{dark:layout.gallery.baseDark??layout.gallery.dark}};baseGalleryLayouts.set(layout,base);}
     return dungeonExploredSight(base,visited);
   }
   let byPath=discoveredByLayout.get(layout);

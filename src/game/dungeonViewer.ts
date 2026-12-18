@@ -1,4 +1,9 @@
-import {galleryDark,galleryTint} from "./dungeonLayout.ts";
+import {createTerrainBiomeRoomArt} from "./terrainBiomeArt.ts";
+import {terrainIntervention,type TerrainBrush,type TerrainAction} from "./terrainIntervention.ts";
+import {spawnTerrainEffect} from "./terrainFx.ts";
+import {PointLight} from "@babylonjs/core/Lights/pointLight";
+import type {Mesh} from "@babylonjs/core/Meshes/mesh";
+import {galleryDark,galleryTint,dungeonRoomContains} from "./dungeonLayout.ts";
 import {waterTint} from "./floodedHalls.ts";
 import {battleAction,battleClock,paintBattleTitle} from "../combatInterface.ts";
 import {VertexBuffer} from "@babylonjs/core/Buffers/buffer";
@@ -70,7 +75,7 @@ import {mapPoseFromCamera,mapCameraPosition,mapCameraTarget,
   dungeonNorthNeedleDegrees,dungeonCameraFootprint,
   type DungeonMapPose} from "./dungeonMapCamera.ts";
 import {
-  generateExpeditionLayout, liveExpeditionLayout,dungeonGeometryKey,tileAt, type DungeonLayout,
+  generateExpeditionLayout, liveExpeditionLayout,dungeonGeometryKey,tileAt,dungeonNeighbors, type DungeonLayout,
   type DungeonFeature, type DungeonPoint,
 } from "./dungeonLayout.ts";
 
@@ -92,10 +97,63 @@ const isInteractiveTarget=(target:EventTarget|null):boolean=>
 export class DungeonViewer {
   private scene: Scene | null = null;
   private wallbreakerEffects:WallbreakerEffect[]=[];
+  private terrainBrush:TerrainBrush|null=null;
+  private terrainCursor:Mesh|null=null;
+  private terrainCursorMaterial:StandardMaterial|null=null;
+  private terrainHoverKey="";
+  private pendingTerrainFx:{floor:number;point:DungeonPoint;action:TerrainAction}[]=[];
+  setTerrainBrush(brush:TerrainBrush|null):void{
+    this.terrainBrush=brush;this.terrainHoverKey="";
+    this.terrainCursor?.setEnabled(false);this.hoverTooltip.hidden=true;
+    this.canvas.style.cursor=brush?"crosshair":"";
+    // Full divine sight for the brush; retain the inspected dossier.
+    this.replayScene?.setSelectedFloorHero(brush?null:this.selectedFloorHeroId);
+  }
+  private get paintingTerrain(){return !!this.terrainBrush&&this.liveMapFloor!==null&&this.panel.classList.contains("galvik-intervention")&&!this.liveArena.isActive;}
+  private terrainPoint(clientX:number,clientY:number):DungeonPoint|null{
+    if(!this.scene||!this.layout)return null;
+    const rect=this.canvas.getBoundingClientRect();
+    const pick=this.scene.pick(clientX-rect.left,clientY-rect.top,mesh=>mesh.isEnabled()&&mesh.isVisible&&!!mesh.metadata?.terrainCell);
+    return pick?.hit?pick.pickedMesh?.metadata?.terrainCell??null:null;
+  }
+  private paintTerrainHover(clientX:number,clientY:number){
+    const floor=this.liveMapFloor,brush=this.terrainBrush,point=this.terrainPoint(clientX,clientY);
+    if(!point||!brush||floor===null||!this.layout||!this.scene){
+      this.terrainCursor?.setEnabled(false);this.hoverTooltip.hidden=true;return;
+    }
+    const key=brush+":"+floor+":"+point.x+":"+point.z+":"+this.store.state.galvik.spent+":"+dungeonGeometryKey(this.layout);
+    if(key!==this.terrainHoverKey){
+      this.terrainHoverKey=key;
+      const left=terrainIntervention(this.store.state,floor,brush,point,false),right=terrainIntervention(this.store.state,floor,brush,point,true);
+      if(!this.terrainCursor){
+        this.terrainCursor=MeshBuilder.CreateTorus("galvik-terrain-cursor",{diameter:TILE_SIZE*.86,thickness:.065,tessellation:48},this.scene);
+        this.terrainCursorMaterial=new StandardMaterial("galvik-terrain-cursor-mat",this.scene);
+        this.terrainCursorMaterial.disableLighting=true;this.terrainCursor.material=this.terrainCursorMaterial;this.terrainCursor.isPickable=false;
+      }
+      this.terrainCursorMaterial!.emissiveColor=Color3.FromHexString(left.action||right.action?"#e6bbff":"#b95d58");
+      this.terrainCursor.position.copyFrom(getWorld(this.layout,point));
+      this.terrainCursor.position.y=tileAt(this.layout,point.x,point.z)==="wall"?WALL_HEIGHT+.12:.17;
+      this.terrainCursor.setEnabled(true);
+      this.hoverTooltip.textContent="LMB · "+left.message+(left.cost?" ("+left.cost+" mana)":"")+"\nRMB · "+right.message+(right.cost?" ("+right.cost+" mana)":"");
+    }
+    this.terrainCursor?.setEnabled(true);this.hoverTooltip.classList.remove("live-room-caption","monster-tooltip");this.hoverTooltip.hidden=false;this.placeMapHover(clientX,clientY);
+  }
+  private commitTerrain(clientX:number,clientY:number,reverse:boolean):void{
+    const brush=this.terrainBrush,floor=this.liveMapFloor,point=this.terrainPoint(clientX,clientY);
+    if(!point||!brush||floor===null)return;
+    const result=this.store.castTerrain(floor,brush,point,reverse);
+    this.panel.dispatchEvent(new CustomEvent("galvik-terrain-result",{detail:result.message}));
+    this.terrainHoverKey="";
+    if(result.action){
+      this.pendingTerrainFx.push({floor,point,action:result.action});
+      this.sfx?.play(result.action==="wall-break"?"wallbreaker":result.action);
+    }
+  }
   private tutorialVisuals:ReturnType<typeof setupTutorialDungeonVisuals>|null=null;
   private rewardFeedback:ReturnType<typeof createFloatingRewardFeedback>|null=null;
   private camera: UniversalCamera | null = null;
   private layout: DungeonLayout | null = null;
+  private renderedSalvageCell:number|undefined;
   private roomThemes:ReadonlyMap<number,DungeonRoomTheme>=new Map();
   private active = false;
   private readonly keys = new Set<string>();
@@ -297,10 +355,7 @@ export class DungeonViewer {
         return; // A drag must never also select an unrelated hero.
       }
       const rect=this.canvas.getBoundingClientRect();
-      if(this.liveMapFloor===1&&this.panel.classList.contains("galvik-intervention")){
-        const seal=this.scene.pick(event.clientX-rect.left,event.clientY-rect.top,mesh=>typeof mesh.metadata?.pilotWallId==="string");
-        if(seal?.hit){this.panel.dispatchEvent(new CustomEvent("galvik-wall-target",{detail:seal.pickedMesh?.metadata?.pilotWallId}));return;}
-      }
+      if(this.paintingTerrain)return;
       const picked=this.scene.pick(event.clientX-rect.left,
         event.clientY-rect.top,mesh=>mesh.metadata?.abstractBattle===true);
       if(picked?.hit){
@@ -558,12 +613,17 @@ export class DungeonViewer {
         }
         return;
       }
+      if(this.paintingTerrain&&event.target===this.canvas){this.paintTerrainHover(event.clientX,event.clientY);return;}
+      this.terrainCursor?.setEnabled(false);
       this.showMapHover(event.clientX,event.clientY,event.target);
     },true);
     window.addEventListener("pointerup",event=>{
       const drag=this.orbitPointer;
       if(drag&&event.button===drag.button){
         if(drag.moved&&drag.button===0)this.suppressNextMapClick=true;
+        if(!drag.moved&&this.paintingTerrain&&event.target===this.canvas){
+          this.commitTerrain(event.clientX,event.clientY,event.button===2);
+        }
         this.orbitPointer=null;
       }
     },true);
@@ -572,7 +632,7 @@ export class DungeonViewer {
       if(this.active&&!this.liveArena.isActive)event.preventDefault();
     },true);
     canvas.addEventListener("pointerleave",()=>{
-      this.hoverTooltip.hidden=true;hideHeroHover();
+      this.hoverTooltip.hidden=true;hideHeroHover();this.terrainCursor?.setEnabled(false);this.terrainHoverKey="";
     });
     // Use the same spectator mouse-flight contract as Level-6, but only
     // after opting into the actual 3D fight. Map picking stays untouched.
@@ -976,6 +1036,10 @@ export class DungeonViewer {
     const roomLabel=(p:DungeonPoint)=>{
       if(!layout||this.selectedFloorHeroId)return "";
       const theme=this.roomThemes.get(p.z*layout.width+p.x);
+      if(this.layout&&(this.layout.floor===2||this.layout.floor===3)){
+        const room=this.layout.rooms.find(r=>dungeonRoomContains(layout,r,p));
+        if(room)return room.id.split("-").map(s=>s[0].toUpperCase()+s.slice(1)).join(" ");
+      }
       return theme?dungeonOverviewRoomLabel(theme):"";
     };
     if(target===this.minimap){
@@ -1077,7 +1141,7 @@ export class DungeonViewer {
     this.scene?.dispose();
     const scene = new Scene(this.engine);
     this.scene = scene;
-    this.wallbreakerEffects=[];
+    this.wallbreakerEffects=[];this.terrainCursor=null;this.terrainCursorMaterial=null;this.terrainHoverKey="";
     this.tutorialVisuals=setupTutorialDungeonVisuals(scene,layout.floor,p=>getWorld(layout,p),()=>{this.sfx?.play("relic-lightning");this.sfx?.play("hero-death");});
     this.rewardFeedback=createFloatingRewardFeedback(scene);
     scene.clearColor = new Color4(0.025,0.033,0.030,1);
@@ -1092,7 +1156,7 @@ export class DungeonViewer {
     this.updateCompass();
 
     const ambient = new HemisphericLight("dungeon-ambient",new Vector3(0,1,0),scene);
-    ambient.intensity = 0.72;
+    ambient.intensity = layout.floor===3?.24:layout.floor===2?.55:.72;
     ambient.groundColor=new Color3(.17,.21,.23);
     const makeMat=(id:string,hex:string,emissive=false) => {
       const mat=new StandardMaterial(id,scene);
@@ -1151,22 +1215,6 @@ export class DungeonViewer {
       width:TILE_SIZE,height:0.09,depth:TILE_SIZE,
     },scene);
     floorPrefab.material=floor;
-    const lumenPrefab=layout.gallery?.luminous?MeshBuilder.CreateBox("dungeon-gallery-lumen-template",{
-      width:TILE_SIZE,height:.10,depth:TILE_SIZE,
-    },scene):null;
-    if(lumenPrefab){
-      const gold=makeMat("dungeon-gallery-lumen-stone","#d5a862",true);
-      gold.diffuseTexture=floor.diffuseTexture;gold.bumpTexture=floor.bumpTexture;
-      lumenPrefab.material=gold;lumenPrefab.position.y=-900;
-    }
-    const darkPrefab=layout.gallery?MeshBuilder.CreateBox("dungeon-gallery-dark-template",{
-      width:TILE_SIZE,height:.10,depth:TILE_SIZE,
-    },scene):null;
-    if(darkPrefab){
-      const darkStone=makeMat("dungeon-gallery-unlit-stone","#404858");
-      darkStone.diffuseTexture=floor.diffuseTexture;darkStone.bumpTexture=floor.bumpTexture;
-      darkPrefab.material=darkStone;darkPrefab.position.y=-900;
-    }
     const roomPrefabs=new Map(ROOM_THEMES.map(theme=>{
       const mesh=MeshBuilder.CreateBox(theme==="hall"?"dungeon-room-template":"dungeon-room-template-"+theme,{
         width:TILE_SIZE,height:0.10,depth:TILE_SIZE,
@@ -1188,37 +1236,67 @@ export class DungeonViewer {
       const pos=getWorld(layout,{x,z});
       if(kind==="wall") {
         const mesh=wallPrefab.createInstance("dungeon-wall-"+x+"-"+z);
-        mesh.position.set(pos.x,WALL_HEIGHT/2,pos.z);
+        mesh.position.set(pos.x,WALL_HEIGHT/2,pos.z);mesh.isPickable=true;mesh.metadata={terrainCell:{x,z}};
         const seal=layout.pilot?.walls.find(w=>w.x===x&&w.z===z);
         if(seal){
           const glyph=MeshBuilder.CreateBox("pilot-wall-"+seal.id,{width:TILE_SIZE*.76,height:.12,depth:TILE_SIZE*.76},scene);
           glyph.position.set(pos.x,WALL_HEIGHT+.08,pos.z);glyph.material=makeMat("seal-"+seal.id,"#b58a57",true);
-          glyph.metadata={pilotWallId:seal.id};glyph.isPickable=true;
+          glyph.metadata={pilotWallId:seal.id,terrainCell:{x,z}};glyph.isPickable=true;
           replayTiles.push({x,z,mesh:glyph});
         }
         replayTiles.push({x,z,mesh});
         walls++;
       } else {
         const useRoom=kind==="room";
-        const prefab=lumenPrefab&&layout.gallery?.dark[z*layout.width+x]?lumenPrefab:
-          darkPrefab&&galleryDark(layout,z*layout.width+x)?darkPrefab:
-          useRoom?roomPrefabs.get(roomThemes.get(z*layout.width+x)??"hall")!:floorPrefab;
+        const prefab=useRoom?roomPrefabs.get(roomThemes.get(z*layout.width+x)??"hall")!:floorPrefab;
         const mesh=prefab.createInstance(
           "dungeon-"+(useRoom?"room":"corridor")+"-tile-"+x+"-"+z);
         if(useRoom){
           roomTiles++;
           mesh.metadata={overviewRoomTile:true,roomCell:{x,z}};
         }else corridors++;
-        mesh.position.set(pos.x,0,pos.z);
+        mesh.position.set(pos.x,0,pos.z);mesh.isPickable=true;mesh.metadata={...mesh.metadata,terrainCell:{x,z}};
         replayTiles.push({x,z,mesh});
+      }
+    }
+    // Actual source objects and dynamic local lights, not black floor paint.
+    if(layout.gallery?.sources){
+      const gold=makeMat("gallery-light-orb","#ffd38a",true);gold.disableLighting=true;
+      for(const cell of layout.gallery.sources){
+        const x=cell%layout.width,z=Math.floor(cell/layout.width),p=getWorld(layout,{x,z});
+        const orb=MeshBuilder.CreateSphere("gallery-light-source-"+cell,{diameter:.30,segments:12},scene);
+        orb.position.copyFrom(p);orb.position.y=1.35;orb.material=gold;orb.isPickable=false;
+        replayTiles.push({x,z,mesh:orb});
+        const light=new PointLight("gallery-source-light-"+cell,orb.position.clone(),scene);
+        light.diffuse=new Color3(1,.69,.32);light.intensity=2.2;light.range=TILE_SIZE*3.1;
+        const lit=new Set([cell]),queue=[{x,z,d:0}];
+        for(let i=0;i<queue.length;i++){
+          const a=queue[i];if(a.d>=3)continue;
+          for(const q of dungeonNeighbors(layout,a)){
+            const k=q.z*layout.width+q.x;
+            if(!lit.has(k)){lit.add(k);queue.push({...q,d:a.d+1});}
+          }
+        }
+        light.includedOnlyMeshes=replayTiles.filter(t=>lit.has(t.z*layout.width+t.x)||
+          tileAt(layout,t.x,t.z)==="wall"&&[t.z*layout.width+t.x-1,t.z*layout.width+t.x+1,(t.z-1)*layout.width+t.x,(t.z+1)*layout.width+t.x].some(k=>lit.has(k))).map(t=>t.mesh);
       }
     }
     // Shared presentation plan; feature markers and geometry remain canonical.
     for(const plan of roomArt)
-      replayDecorations.push(createDungeonRoomArt(scene,plan,getWorld(layout,plan.room)));
-
-    for(const plan of dungeonPassageArtPlan(layout))
+      replayDecorations.push(layout.floor===2||layout.floor===3?
+        createTerrainBiomeRoomArt(scene,plan,getWorld(layout,plan.room),layout.floor):
+        createDungeonRoomArt(scene,plan,getWorld(layout,plan.room)));
+    if(layout.floor!==2&&layout.floor!==3)for(const plan of dungeonPassageArtPlan(layout))
       replayDecorations.push(createDungeonPassageArt(scene,plan,getWorld(layout,plan.cell)));
+    // A real loose deposit is visible at its actual chest, not a global button.
+    const deposit=this.store.state.galvik.salvageCell;
+    this.renderedSalvageCell=layout.floor===2?deposit:undefined;
+    if(layout.floor===2&&this.store.state.galvik.salvage==="loose"&&deposit!==undefined){
+      const x=deposit%layout.width,z=Math.floor(deposit/layout.width),pos=getWorld(layout,{x,z});
+      const ore=MeshBuilder.CreatePolyhedron("flood-salvage-deposit",{type:1,size:.42},scene);
+      ore.position.copyFrom(pos);ore.position.y=.48;ore.material=makeMat("flood-loose-ore","#c7a375",true);
+      ore.isPickable=false;replayTiles.push({x,z,mesh:ore});
+    }
 
     const ghoulSites:GhoulMapSite[]=[];
     for(const feature of layout.features){
@@ -1287,7 +1365,7 @@ export class DungeonViewer {
     }
     this.landmarks=[
       ...stairs.map(stair=>({name:stair.label,point:stair})),
-      ...roomArt.map(plan=>({name:ROOM_THEME_NAMES[plan.theme],point:plan.room})),
+      ...roomArt.map(plan=>({name:layout.floor===2||layout.floor===3?plan.room.id.split("-").map(s=>s[0].toUpperCase()+s.slice(1)).join(" "):ROOM_THEME_NAMES[plan.theme],point:plan.room})),
       ...layout.features.map(f=>({name:f.kind+" ("+f.subtype+")",point:f})),
     ];
     this.focus=0;
@@ -1363,7 +1441,7 @@ export class DungeonViewer {
     // A historical early-floor recording needs its own saved floor geometry,
     // never the Level 7 layout that the original viewer previewed.
     const requestedFloor=record?.floor??7;
-    const historicalLayout=generateExpeditionLayout(this.store.state.seed,requestedFloor,record?.openedWalls);
+    const historicalLayout=generateExpeditionLayout(this.store.state.seed,requestedFloor,record?.openedWalls,false,false,record?.terrain);
     if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(historicalLayout)){
       this.replayScene?.dispose();
       this.layout=historicalLayout;
@@ -1418,7 +1496,8 @@ export class DungeonViewer {
     this.playbackControls.hidden=true;
     this.followActor=focusHeroId;
     const activeLayout=liveExpeditionLayout(this.store.state,floor);
-    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
+    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)||
+       (view.floor===2&&this.renderedSalvageCell!==this.store.state.galvik.salvageCell)){
       this.replayScene?.dispose();
       this.layout=activeLayout;
       this.createScene(this.layout);
@@ -1480,7 +1559,7 @@ export class DungeonViewer {
     this.selectedFloorHeroId=confirmed;
     this.heroSelectionRevision++;
     this.followActor=confirmed;
-    this.replayScene?.setSelectedFloorHero(confirmed);
+    this.replayScene?.setSelectedFloorHero(this.terrainBrush?null:confirmed);
     this.renderFloorHeroDetail(view);
     this.paintFloorVisionLabel(view);
     if(confirmed)this.replayScene?.follow(confirmed);
@@ -1741,16 +1820,21 @@ export class DungeonViewer {
 
   private paintFloor(view:LiveFloorSpectatorFrame):void {
     const activeLayout=liveExpeditionLayout(this.store.state,view.floor);
-    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
+    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)||
+       (view.floor===2&&this.renderedSalvageCell!==this.store.state.galvik.salvageCell)){
       const prior=this.layout;
       const opened=prior?.floor===activeLayout.floor&&prior.seed===activeLayout.seed&&this.panel.classList.contains("galvik-intervention")
         ?(activeLayout.pilot?.walls??[]).filter(w=>tileAt(prior,w.x,w.z)==="wall"&&tileAt(activeLayout,w.x,w.z)!=="wall"): [];
       const pose=this.mapPose();this.layout=activeLayout;this.createScene(activeLayout);
       if(pose)this.setMapPose(pose);
-      if(this.scene&&opened.length){
+      if(this.scene&&opened.length&&!this.pendingTerrainFx.some(f=>f.floor===view.floor&&f.action==="wall-break")){
         for(const wall of opened)this.wallbreakerEffects.push(spawnWallbreakerEffect(this.scene,getWorld(activeLayout,wall),TILE_SIZE,WALL_HEIGHT));
         this.sfx?.play("wallbreaker");
       }
+    }
+    if(this.scene&&this.pendingTerrainFx.length){
+      for(const fx of this.pendingTerrainFx)if(fx.floor===view.floor)this.wallbreakerEffects.push(spawnTerrainEffect(this.scene,getWorld(activeLayout,fx.point),TILE_SIZE,WALL_HEIGHT,fx.action));
+      this.pendingTerrainFx=[];
     }
     if(this.layout){
       const unresolved=this.layout.features.filter(feature=>
@@ -1790,7 +1874,7 @@ export class DungeonViewer {
       this.rewardFeedback?.clear();
       this.stripInspectedHero=null;this.selectedFloorHeroId=null;this.followActor=null;this.heroSelectionRevision++;
     }
-    this.replayScene?.setSelectedFloorHero(this.selectedFloorHeroId);
+    this.replayScene?.setSelectedFloorHero(this.terrainBrush?null:this.selectedFloorHeroId);
     this.replayScene?.setHqDetailSuspended(this.liveArena.isActive);
     this.syncHeroStrip(view);
     this.syncFightLocator(view);
@@ -1857,7 +1941,8 @@ export class DungeonViewer {
     this.playing=false;
     this.followActor=heroId;
     const activeLayout=liveExpeditionLayout(this.store.state,view.floor);
-    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
+    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)||
+       (view.floor===2&&this.renderedSalvageCell!==this.store.state.galvik.salvageCell)){
       this.replayScene?.dispose();
       this.layout=activeLayout;
       this.createScene(this.layout);
@@ -2335,7 +2420,8 @@ export class DungeonViewer {
         const view=selectLiveSpectatorFrame(state,this.liveHeroId);
         if(!view){this.close();return;}
         const activeLayout=liveExpeditionLayout(state,view.floor);
-        if(dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
+        if(dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)||
+       (view.floor===2&&this.renderedSalvageCell!==this.store.state.galvik.salvageCell)){
           this.leaveLiveCombat();
           this.replayScene?.dispose();
           this.layout=activeLayout;

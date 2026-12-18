@@ -513,6 +513,30 @@ export class GameSfx {
         this.tone(output, now, .72, 270*pitch, 65*pitch, .25, "sawtooth");
         this.noise(output, now+.12, .43, 420, .15);
         break;
+      case "wall-raise":
+        this.noise(output,now,.55,370,.3,"lowpass",.8);
+        this.tone(output,now,.7,48,140,.27,"triangle");
+        this.noise(output,now+.48,.19,2200,.19,"bandpass",1.3);
+        break;
+      case "water-rise":
+        this.noise(output,now,.65,1400,.28,"bandpass",.8);
+        this.noise(output,now+.12,.45,250,.32,"lowpass",.8);
+        this.tone(output,now,.65,55,96,.18,"sine");
+        for(let i=0;i<5;i++)this.tone(output,now+i*.09,.16,280+i*78,500+i*60,.07,"sine");
+        break;
+      case "water-drain":
+        this.noise(output,now,.75,820,.22,"bandpass",1.0);
+        this.tone(output,now,.72,155,44,.20,"sine");
+        for(let i=0;i<6;i++)this.tone(output,now+i*.09,.15,520-i*55,125+i*12,.055,"sine");
+        break;
+      case "light-kindled":
+        for(let i=0;i<4;i++)this.tone(output,now+i*.055,.64,330+i*165,440+i*220,.085,"sine");
+        this.noise(output,now,.18,5100,.11,"highpass",.7);
+        break;
+      case "light-extinguished":
+        this.tone(output,now,.48,740,110,.14,"triangle");
+        this.noise(output,now,.3,750,.13,"bandpass",.9);
+        break;
       case "wallbreaker":
         this.tone(output,now,.45,210,48,.21,"triangle");
         this.noise(output,now,.12,2100,.32,"bandpass",1.2);

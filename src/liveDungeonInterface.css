@@ -362,3 +362,12 @@ body:not(.arena-active) .world-feed-disclosure[open] p{white-space:normal;line-h
 
 /* Projected onto the speaking actor. Leave movement and targeting unobstructed. */
 #dungeon-hero-voice{z-index:90;max-width:min(256px,60vw);pointer-events:none}
+
+/* Contextual brush instruction, attached to the dock rather than a second panel. */
+#dungeon-hud.live-dungeon-unified .galvik-brush-status{
+ position:absolute;bottom:calc(100% + .6em);left:50%;transform:translateX(-50%);
+ white-space:nowrap;max-width:90vw;padding:.35em .8em;border-radius:4px;
+ background:#16111bea;border:1px solid #8e739066;color:#e5d7b4;
+ font:600 .85em var(--ld-face);pointer-events:none;
+}
+#dungeon-hud.live-dungeon-unified .galvik-brush-status[hidden]{display:none}
