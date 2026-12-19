@@ -73,3 +73,83 @@ hero's next use in combat. Use actual browser service measurements separately.
 Do not add gear tiers, recipe prices, or unlocks simply because one seed was
 successful. First propose a specific preparation choice (e.g. local darkness
 and real consumables, or risk/speed across water) for owner review under #595.
+
+## Matched Galvik intervention — two-seed v62 checkpoint
+
+Run one game day per treatment using the same scripted `forge-used`
+storefront, same seed, world clock and actual shopping/forge commands:
+
+    AUDIT_DAYS=1 AUDIT_SEED=7351 AUDIT_MODES=forge-used AUDIT_GALLERY_TREATMENTS=passive,kindle-shortcut AUDIT_PROGRESSION_LOOP=1 node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs
+
+Repeat with `AUDIT_SEED=42`. The output contains two reports tagged with
+`galleryIntervention.treatment`. The opt-in diagnostic chooses at most
+three unlit tiles along the geometric shortest stairs-to-stairs route,
+greedily maximizing newly illuminated route cells. It uses the real terrain
+preview and GameStore cast, verifies mana payment, and preserves physical
+tiles. All casts execute before advancing time. This is a fixed intervention,
+not an optimized human strategy or a portable light item simulation.
+
+| Observation | 7351 passive | 7351 lit | 42 passive | 42 lit |
+| --- | ---: | ---: | ---: | ---: |
+| Mana spent at tick 0 | 0 | 30 | 0 | 30 |
+| Dark cells on 27-cell route | 15 | 0 | 15 | 0 |
+| Dark floor cells | 64 | 33 | 68 | 37 |
+| Committed Floor 3 → 4 crossings | 2 | 6 | 7 | 7 |
+| Sampled total hero ticks on Floor 3 | 62,598 | 97,599 | 132,996 | 100,797 |
+| Heroes reaching Floor 4 or deeper | 6 | 9 | 8 | 8 |
+| Deepest floor reached | 5 | 5 | 5 | 5 |
+| Paid items | 35 | 40 | 36 | 36 |
+| Paid gross sales (gold) | 288 | 317 | 254 | 267 |
+| Shop treasury at dawn | 90 | 101 | 66 | 93 |
+| T2 units crafted | 7 | 7 | 5 | 6 |
+| Paid T2 units | 4 | 4 | 2 | 3 |
+| Deaths | 0 | 0 | 0 | 0 |
+
+All four runs passed their ledger conservation checks; no failed checkout
+was recorded. The three casts cost 30 mana and removed 15 dark route cells
+in both seeds. More paid gold was observed in both lit runs, but crossings,
+dwell time and crafting changed differently by seed. The second seed
+already had seven descents without intervention and did not improve that
+count. Neither run demonstrates a universal benefit or that a torch predicts
+the same outcomes: permanent fixed lights alter both monster and hero sight,
+and changed travel can change RNG exposure, combat, and shopping. One day
+and two seeds are not balance evidence. The scripted shop is not browser
+pedestrian/service timing.
+
+## First preparation candidate — carried light (proposal, not implemented)
+
+A real, purchasable **torch bundle** for Lantern Galleries is the smallest
+candidate to test under #595. A paid checkout transfers limited charges to
+the hero's actual inventory; no free stock, remote requests, player-issued
+expedition permission, or artificial sight bonus. A hero anticipating dark
+passages may choose to buy it after essential healing/food and before optional
+expensive gear if budget allows. Charging and pricing are open for owner
+review; model finite unpaused-world duration, not a UI timer.
+
+- A hero chooses to ignite one torch when approaching a dark, known passage;
+  no foreknowledge of unrevealed monsters or treasure. Party members can
+  benefit from the same carried source while nearby. It must not reveal
+  other rooms or permanently light the map.
+- Project one moving, wall-bounded source into current local sight. Hero and
+  monster vision both react to actual light; carrying it can attract trouble.
+  Preserve conservative historic sight and existing physical route choice,
+  no teleport, automatic combat buff or separate sight engine. Use the same
+  source coverage rules as the floor's lanterns with a provisional three-step
+  footprint subject to review. Paused gameplay freezes charge use.
+- Require visible flame, hand-held or externally mounted source using the
+  existing rig/attachment path, warm local lighting, ignite and burn-out
+  effects and mixer cues. No general equipment-model overhaul.
+- Use real supplier purchase, bag, shelf and cart, receipt, owned units and
+  use records. Broaden strict schema only if necessary for actual inventory
+  and expiry; no compatibility migration, and no free kit on loading.
+- Test same-seed, same-stock-shop runs with torch unavailable/available, with
+  and without fixed Galvik lights; record demand, prices, paid units, fire
+  use, route crossings, encounters and money. A purchase must not become a
+  false guarantee of survival or floor access.
+- The next floor-specific option could be wading gear for Floor 02 that
+  mitigates depth-one movement cost without making depth-two tiles walkable.
+  That is a separate proposal, not part of this candidate.
+
+No new item, charges, price, tier, image/mesh redesign, or save fields are
+introduced by the audit. Review the first equipment mechanics before coding
+their economy, runtime, rendering and save contract as a feature.
