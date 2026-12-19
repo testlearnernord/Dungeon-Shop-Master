@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createGameState,advanceDay,type GameState} from "../../src/game/gameState.ts";
-import {summarizeLedger} from "../../src/merchantLedger.ts";
+import {summarizeLedger} from "../../src/game/merchantLedgerSummary.ts";
 import {ITEMS,ECONOMY,type ItemId} from "../../src/game/economy.ts";
 import {buybackAtChest,availableChestMaterials,dungeonBuybackPrice,wantsChestBuyback,availableUsedGear,acceptUsedGearAtChest,wantsUsedGearVisit}
   from "../../src/game/dungeonBuyback.ts";
@@ -187,22 +187,24 @@ test("starter weapon finds include all roles without more ordinary item slots",(
 });
 
 test("real guardroom and crypt treasure uses the same once-only physical settlement",()=>{
+  // The authored Floor 01 is no longer a random room kit; choose an
+  // ordinary generated floor where both themes can contain real chests.
   for(const theme of ["guardroom","crypt"] as const){
     let sample:{seed:number;feature:ReturnType<typeof generateExpeditionLayout>["features"][number];at:{x:number;z:number}}|undefined;
     for(let seed=7351;seed<7451&&!sample;seed++){
-      const map=generateExpeditionLayout(seed,1);
+      const map=generateExpeditionLayout(seed,4);
       for(const feature of map.features){
         if(feature.kind!=="treasure"||dungeonRoomPurposeAt(map,feature)!==theme)continue;
-        if(!rollDungeonSiteLoot(seed,1,feature.id,0,"treasure").itemIds.includes("mana-potion"))continue;
+        if(!rollDungeonSiteLoot(seed,4,feature.id,0,"treasure").itemIds.includes("mana-potion"))continue;
         const at=dungeonNeighbors(map,feature).find(p=>
           !map.features.some(f=>f.x===p.x&&f.z===p.z));
         if(at){sample={seed,feature,at};break;}
       }
     }
     assert(sample,"Find a seeded real room chest with a replaced mana slot");
-    const {seed,feature,at}=sample,map=generateExpeditionLayout(seed,1);
+    const {seed,feature,at}=sample,map=generateExpeditionLayout(seed,4);
     const base=createGameState(seed).adventurers[0];
-    const hero={...base,floor:1 as const,status:"exploring" as const,
+    const hero={...base,floor:4 as const,status:"exploring" as const,
       inventory:{...base.inventory,bread:ECONOMY.breadTarget,healing:ECONOMY.healingTarget}};
     const world={...emptySpatialDungeonWorld(),heroes:[{
       heroId:hero.id,...at,visited:[at.z*map.width+at.x],

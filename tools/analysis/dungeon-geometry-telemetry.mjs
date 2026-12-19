@@ -1,12 +1,12 @@
 // Offline measurements only. The canonical layout and committed positions
 // remain the sole authorities. No new pathfinding or game mutations.
-import {dungeonNeighbors,dungeonDownStair,dungeonShortestPath,dungeonRoomContains,dungeonRoomCells,tileAt} from "../../src/game/dungeonLayout.ts";
+import {dungeonNeighbors,dungeonDownStair,dungeonShortestPath,dungeonRoomContains,dungeonRoomCells,dungeonWalkable} from "../../src/game/dungeonLayout.ts";
 
 const index=(layout,p)=>p.z*layout.width+p.x;
 const point=(layout,i)=>({x:i%layout.width,z:Math.floor(i/layout.width)});
 
 export function describeDungeonGeometry(layout){
-  const walkable=layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i]);
+  const walkable=layout.tiles.flatMap((_tile,i)=>dungeonWalkable(layout,point(layout,i))?[i]:[]);
   const stair=dungeonDownStair(layout);
   const stairIndex=index(layout,stair),entranceIndex=index(layout,layout.entrance);
   const features=new Set(layout.features.map(f=>index(layout,f)));
@@ -31,9 +31,10 @@ export function describeDungeonGeometry(layout){
   if(unreachable.length)throw Error("Disconnected dungeon floor "+layout.floor);
   return {floor:layout.floor,seed:layout.seed,width:layout.width,height:layout.height,
     entrance:layout.entrance,downStair:stair,walkableTiles:walkable.length,
-    corridorTiles:layout.tiles.filter(t=>t==="corridor").length,
-    roomTiles:layout.tiles.filter(t=>t==="room").length,
-    roomCount:layout.rooms.length,roomSizes:layout.rooms.map(r=>({id:r.id,width:r.width,height:r.height,walkableCells:dungeonRoomCells(layout,r).length})),
+    corridorTiles:walkable.filter(i=>layout.tiles[i]==="corridor").length,
+    roomTiles:walkable.filter(i=>layout.tiles[i]==="room").length,
+    deepWaterTiles:layout.flood?.depth.filter(d=>d===2).length??0,
+    roomCount:layout.rooms.length,roomSizes:layout.rooms.map(r=>({id:r.id,width:r.width,height:r.height,walkableCells:dungeonRoomCells(layout,r).filter(p=>dungeonWalkable(layout,p)).length})),
     gridCycleRank:degreeSum/2-walkable.length+1,
     deadEndTiles:deadEnds.length,emptyDeadEndTiles:emptyDeadEnds.length,
     emptyDeadEndIndices:emptyDeadEnds,
@@ -62,7 +63,7 @@ export function createDungeonGeometryTelemetry(layouts){
         // Persisted exploration memories survive travel and death. Only
         // count a hero whose committed current place is this numbered floor.
         if(!hero||hero.status==="dead"||hero.floor!==entry.floor)continue;
-        if(!Number.isInteger(p.x)||!Number.isInteger(p.z)||tileAt(f.layout,p.x,p.z)==="wall")
+        if(!Number.isInteger(p.x)||!Number.isInteger(p.z)||!dungeonWalkable(f.layout,p))
           throw Error("Invalid committed dungeon position: "+p.heroId+" floor "+entry.floor);
         const i=index(f.layout,p),key=entry.floor+":"+i;
         f.heat[i]++;f.heroSamples++;

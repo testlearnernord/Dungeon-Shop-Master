@@ -12,7 +12,7 @@ import {ECONOMY,ITEMS} from "../../src/game/economy.ts";
 import {craftAtCellarForge} from "../../src/game/cellarForge.ts";
 import {pickUpShopItem,payReservedShopCart,cartTotal,returnShopCart} from "../../src/game/shopCarts.ts";
 import type {GameState} from "../../src/game/gameState.ts";
-import {summarizeLedger} from "../../src/merchantLedger.ts";
+import {summarizeLedger} from "../../src/game/merchantLedgerSummary.ts";
 
 function hungryWithoutGold(){
   const original=createGameState(7351);

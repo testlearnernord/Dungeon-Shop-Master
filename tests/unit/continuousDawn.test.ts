@@ -10,7 +10,7 @@ import {startShopRequest} from "../../src/game/shopRuntime.ts";
 import {forecastShoppingIntents} from "../../src/game/shopperIntents.ts";
 import {pickUpShopItem,payReservedShopCart} from "../../src/game/shopCarts.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
-import {summarizeLedger} from "../../src/merchantLedger.ts";
+import {summarizeLedger} from "../../src/game/merchantLedgerSummary.ts";
 
 function dusk():GameState{
   const base=createStockedShopState(7351),tick=lastWorldTickOfDay(1);
@@ -62,7 +62,7 @@ test("request deadline survives midnight and expires once on its original schedu
 });
 test("previous alpha visit semantics cannot be silently loaded",()=>{
   const old=structuredClone(createSave(createStockedShopState(7351))) as any;
-  assert.equal(SIMULATION_VERSION,55);
-  old.simulationVersion=54;old.payload.simulationVersion=54;
+  assert.equal(old.simulationVersion,SIMULATION_VERSION);
+  old.simulationVersion=SIMULATION_VERSION-1;old.payload.simulationVersion=SIMULATION_VERSION-1;
   assert.throws(()=>parseSave(JSON.stringify(old)),/incompatible/);
 });

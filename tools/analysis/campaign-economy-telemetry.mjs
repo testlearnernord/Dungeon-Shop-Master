@@ -48,7 +48,7 @@ export function recordAuditBuyback(metrics,before,after){
   const paid=before.shopEconomy.balance-after.shopEconomy.balance;
   if(paid!==sum(receipts,e=>e.cost??0))throw Error("Buyback payment mismatch");
   for(const receipt of receipts){
-    if(receipt.type==="discovery-buyback"){
+    if(receipt.type==="discovery-buyback"||receipt.type==="relic-buyback"){
       metrics.discoveriesBought++;
       metrics.discoveryBuybackGold+=receipt.cost;
     }else if(receipt.type==="hero-buyback"&&catalog.get(receipt.itemId)?.kind==="material"){

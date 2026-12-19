@@ -116,6 +116,7 @@ function restock(store,mode,metrics){
         const msg=store.craftAtForge(itemId);
         if(store.state===before)throw Error("Real forge rejected available recipe: "+msg);
         add(metrics.craftedUnits,itemId,1);
+        metrics.merchantMilestones.firstCraft??={tick:store.state.worldClock.tick,itemId};
         for(const [id,n] of Object.entries(recipe))if(n)add(metrics.materialsConsumed,id,n);
         available=store.state.shopEconomy.bag[itemId];
       }
@@ -175,10 +176,20 @@ function actShop(store,mode,metrics){
       }
       if(successes){
         const before=store.state.shopEconomy.balance;
+        const eventStart=store.state.events.length;
         const msg=store.payReservedCart(hero.id,false);
         if(store.state.shopEconomy.balance>before) {
           metrics.servedCustomers++;
-          if(store.completePhysicalShopExit(hero.id,13))metrics.gateExits++;
+          const forgedSale=store.state.events.slice(eventStart).find(e=>e.type==="sale"&&isForgeOutput(e.itemId));
+          if(forgedSale)metrics.merchantMilestones.firstPaidForgedSale??={
+            tick:forgedSale.worldTick??store.state.worldClock.tick,
+            buyerId:hero.id,itemId:forgedSale.itemId,receiptId:forgedSale.id,revenue:forgedSale.revenue};
+          if(store.completePhysicalShopExit(hero.id,13)){
+            metrics.gateExits++;
+            const first=metrics.merchantMilestones.firstPaidForgedSale;
+            if(first?.buyerId===hero.id)metrics.merchantMilestones.firstForgedBuyerExit??={
+              tick:store.state.worldClock.tick,buyerId:hero.id};
+          }
           continue;
         }
         add(metrics.failedCheckout,msg,1);
@@ -302,6 +313,7 @@ function run(mode){
     encounterOutcomes:{}, deathCauses:{},deathFloors:{},deathRecords:[],
     wholesaleUnits:{},wholesaleSpent:0,influxGold:0,
     ...newBuybackMetrics(),materialsConsumed:{},craftedUnits:{},
+    merchantMilestones:{firstCraft:null,firstPaidForgedSale:null,firstForgedBuyerExit:null,firstForgedBuyerExploration:null},
     lateEventTypes:{}, xpGrowthDays:[], servedCustomers:0,
     activitySamples:{living:0,offDuty:0,exploring:0,count:0},
     shortExpeditions:{completed:0,within600Ticks:0,withoutRecordedRewardOrFight:0},
@@ -320,6 +332,13 @@ function run(mode){
           store.advanceWorldTime(50);loop.sample(store.state);
         }
       }else store.advanceWorldTime(200);
+      const first=metrics.merchantMilestones.firstPaidForgedSale;
+      if(first&&!metrics.merchantMilestones.firstForgedBuyerExploration){
+        const hero=store.state.adventurers.find(h=>h.id===first.buyerId);
+        if(hero?.status==="exploring"&&typeof hero.floor==="number")
+          metrics.merchantMilestones.firstForgedBuyerExploration={
+            tick:store.state.worldClock.tick,buyerId:hero.id,floor:hero.floor,weapon:hero.equipment.weapon,armor:hero.equipment.armor};
+      }
       telemetry.sample(store.state);shadow?.sample(store.state);digest();
       const active=store.state.adventurers.filter(h=>h.status!=="dead");
       metrics.activitySamples.living+=active.length;

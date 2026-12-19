@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BED_HOLD_MS, sleepHoldProgress } from "../../src/bedtime.ts";
-import { summarizeLedger,captureLedgerBoundary,restoreLedgerSummary } from "../../src/merchantLedger.ts";
+import { summarizeLedger,captureLedgerBoundary,restoreLedgerSummary } from "../../src/game/merchantLedgerSummary.ts";
 import {createStockedShopState} from "./shopFixtures.ts";
 import {lastWorldTickOfDay} from "../../src/game/worldClock.ts";
 import {restoreSleepEchoRecap,sleepEchoReplayTarget} from "../../src/ledgerSleepEchoes.ts";

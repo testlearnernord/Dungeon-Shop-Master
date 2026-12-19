@@ -9,7 +9,7 @@ import {dungeonSiteCooldown} from "../../src/game/dungeonRegeneration.ts";
 import {buybackAtChest,wantsChestBuyback} from "../../src/game/dungeonBuyback.ts";
 import {BUYBACK_DOCK} from "../../src/game/buybackChestPlacement.ts";
 import {serializeSave,parseSave} from "../../src/game/campaignSave.ts";
-import {summarizeLedger} from "../../src/merchantLedger.ts";
+import {summarizeLedger} from "../../src/game/merchantLedgerSummary.ts";
 
 function fixture(){
   const state=createGameState(7351),source=surveyorPlanSource(state.seed);

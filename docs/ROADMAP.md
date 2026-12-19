@@ -1,8 +1,8 @@
 # Active roadmap — V.005 ALPHA
 
-## Current gameplay baseline — Alpha v62 candidate (2026-12-19)
+## Current gameplay baseline — Alpha v62 (2026-12-19)
 
-- Merged and deployed baseline: [#604](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/604), commit `8b9464d` (v61), direct world brushes and redesigned Floors 02–03. This branch proposes v62 for fishing cleanup and the physical catch finish ([#603](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/603)). Owner has waived save compatibility: New Game required, strict saves reject v61 and earlier. Manual visual, audio, performance and balance acceptance remains open.
+- Merged and deployed baseline: [#605](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/605), commit `1fd03a7` (v62), includes #604 direct world brushes and redesigned Floors 02–03 plus #603 fishing cleanup and physical catch finish. Owner waived save compatibility: New Game required, strict saves reject v61 and earlier. Manual visual, audio, performance and balance acceptance remains open.
 - Floor 01 is the Forgotten Catacombs, including its authored seals and the cursed Forgotten Crystal; Tettel’s Graveyard recovery unlocks +25 mana capacity. Floor 02 is The Flooded Halls: four chambers selected from six named basin templates, with different physical wings, two bank routes and a drowned central sluice. Depth 1 slows ordinary movement; depth 2 is impassable. Every site and descent has an initial route without intervention.
 - Galvik selects a direct world brush from the bottom dock: Wallshaper (LMB break 20 mana, RMB raise 10); Tideweaver (LMB raise/RMB drain, 5 per depth); Lightweaver (LMB kindle 10, RMB extinguish 5). No confirmation rail. Persistent tile edits use the same validated state as navigation and save/load. Costs are provisional; blocked actions never spend mana. Base capacity 100, regeneration 1 per five game minutes, fish restore up to 15. The rejected Dredge-to-pond ore recovery is deleted. Ordinary chest loot and the existing mana recovery are unchanged. A genuine catch lifts a 3D fish from the pond on its line, then waits for the physical landing to finish before the next bite.
 - Tettel accepts one explicit corpse recovery assignment, uses the physical shop portal, searches the source floor, carries the body back through intervening stairs and deposits it in the cellar Graveyard. Ordinary automatic hero corpse looting remains frozen. Unique relic ownership is canonical in `uniqueRelics.ts`, not a separate duplicate inventory; the Surveyor's Plan can be purchased for 12 gold or recovered through the Graveyard. No automatic relic respawn after collector death.
@@ -13,17 +13,17 @@
 
 | Issue | Scope | State |
 | --- | --- | --- |
-| [#594](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/594) | Flooded Halls and mana | Direct water editing plus six templates merged; rejected pond salvage removed in v62 candidate |
+| [#594](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/594) | Flooded Halls and mana | Direct water editing plus six templates merged; rejected pond salvage removed in v62 |
 | [#595](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/595) | Floor 03: light, visibility, autonomous route decisions | Six authored galleries and local lighting merged; manual art/audio/interaction and merchant preparation remain open |
-| [#603](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/603) | Actual fish landing and removal of Dredge | v62 candidate; [fishing contract](FISHING.md), difficulty owner review |
-| [#599](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/599) | Real dungeon discovery → buyback → forge → stocking → paid sale → expedition | Measure and close one merchant loop at a time; unlock proposals |
+| [#603](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/603) | Actual fish landing and removal of Dredge | v62 merged; [fishing contract](FISHING.md), difficulty owner review |
+| [#599](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/599) | Real dungeon discovery → buyback → forge → stocking → paid sale → expedition | [v62 measured baseline](MERCHANT_LOOP_AUDIT.md); next matched terrain-cast comparison and preparation proposal |
 | [#596](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/596) | Floors 04–09, reusable room challenges | Design backlog after Floor 03 |
 | [#597](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/597) | Floor 10 arena threshold, readiness and actual result | Design backlog |
 | [#598](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/598) | Floors 11–20, second chapter | Concept only; no production expansion |
 
 Parent design/quality tracks: #574 (dungeon), #567 (Galvik), #376 (merchant), #428 (autonomous quality), #579 (monster progression), #577 (corpse recovery), #294 (manual acceptance). Keep these open until their full criteria are met. Preserve one world clock, real ownership, no compulsory intervention, no unlimited rewards. Owner review remains necessary for new economy numbers, abilities, enemies and progression gates.
 
-Strict campaign schema: v62 candidate. Current deployed gameplay baseline: #604 (`8b9464d`); v61 direct terrain redesign is deployed. This is the current work index, not a feature announcement. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) links prior evidence.
+Strict campaign schema: v62. Current deployed gameplay baseline: #605 (`1fd03a7`); the terrain and fishing changes are deployed. This is the current work index, not a feature announcement. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) links prior evidence.
 
 ## Hero voices
 
