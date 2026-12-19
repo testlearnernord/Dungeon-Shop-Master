@@ -63,3 +63,52 @@ test("title menu starts no campaign until New Game / Load Game and preserves cur
   expect(await saved(page)).toEqual(original);
   expect(errors).toEqual([]);
 });
+
+test("Dev Mode starts stocked, permits a bulk order and leaves both saves intact",async({page})=>{
+  const errors:string[]=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto("./?e2e-main-menu&e2e-pause-world");
+  await expect(page.locator("#menu-dev")).toBeEnabled({timeout:20000});
+  const snapshot=()=>page.evaluate(async()=>{
+    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    const storage=new CampaignStorage();
+    return [await storage.loadGame(),await storage.loadBackup()];
+  });
+  await page.evaluate(async()=>{
+    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
+    const storage=new CampaignStorage();
+    await storage.saveGame(createGameState(42));
+    await storage.saveGame(createGameState(7351));
+  });
+  await page.reload();
+  await expect(page.locator("#menu-load")).toBeEnabled({timeout:20000});
+  const original=await snapshot();
+  expect(original.map(s=>s?.seed)).toEqual([7351,42]);
+  await page.locator("#menu-dev").hover();
+  await expect(page.locator("#dev-hint")).toBeVisible();
+  await page.locator("#menu-dev").click();
+  await expect(page.locator("#save-status")).toContainText("Dev Mode",{timeout:30000});
+  await expect(page.locator("#inventory .capacity")).toContainText("∞");
+  await expect(page.locator("#inventory [data-quickbar-slot][data-item-id]")).toHaveCount(6);
+  await expect(page.locator("#export-save,#import-save,#recover-save")).toHaveCount(0);
+  await page.keyboard.press("b");
+  await expect(page.locator("#wholesale-bag-fill")).toContainText("∞");
+  await expect(page.locator(".catalog-bag-amount")).toContainText("Shelf: 10");
+  await page.locator('[data-units="5"]').click();
+  await page.locator("#market-buy").click();
+  await expect(page.locator("#wholesale-gold")).toHaveText("9990");
+  await page.keyboard.press("Escape");
+  await page.locator("#toggle-shop-status").click();
+  await page.locator(".campaign-panel summary").click();
+  await page.locator("#dev-refill").click();
+  await expect(page.locator("#merchant-gold")).toHaveAttribute("data-amount","10000g");
+  expect(await snapshot()).toEqual(original);
+  await page.locator("#return-main-menu").click();
+  await expect(page.locator("#menu-load")).toBeEnabled({timeout:20000});
+  expect(await snapshot()).toEqual(original);
+  await page.locator("#menu-load").click();
+  await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
+  await expect(page.locator("#inventory .capacity")).toContainText("/24");
+  expect(errors).toEqual([]);
+});

@@ -19,10 +19,12 @@
         <nav class="main-menu-actions" aria-label="Campaign selection">
           <button id="menu-load" type="button" disabled>Load Game</button>
           <button id="new-game" type="button" disabled>New Game</button>
+          <button id="menu-dev" type="button" disabled aria-describedby="dev-hint">Dev Mode</button>
           <button id="menu-import" type="button" disabled>Import Save</button>
           <button id="menu-recover" type="button" hidden disabled>Recover Previous Save</button>
           <input id="menu-save-file" type="file" accept=".json,application/json" hidden />
         </nav>
+        <p id="dev-hint" hidden>Stocked shop · Unlimited bag &amp; mana · No saves</p>
         <p id="menu-status" role="status">Checking saved campaign…</p>
         <p class="main-menu-caption">Click or press a key to hear the theme</p>
       </div>

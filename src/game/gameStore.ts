@@ -1,3 +1,4 @@
+import {refillDevResources} from "./devSession.ts";
 import {terrainIntervention,type TerrainBrush} from "./terrainIntervention.ts";
 import type {DungeonPoint} from "./dungeonLayout.ts";
 import {castFloodPower,castLumen,changeMana,CATCH_MANA,manaAvailable,type FloodPower} from "./galvikPowers.ts";
@@ -152,6 +153,10 @@ export class GameStore {
       return "Saved highlight limit reached ("+MAX_SAVED_REPLAYS+"). Remove one first.";
     this.replace({...this.current,savedReplayIds:[...existing,eventId]});
     return "Recording saved for later days.";
+  }
+
+  refillDevResources():void{
+    if(this.current.devMode)this.replace(refillDevResources(this.current));
   }
 
   purchase(itemId: ItemId, quantity: number, requestId: number): string {

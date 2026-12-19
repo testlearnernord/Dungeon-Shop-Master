@@ -2,7 +2,7 @@ import {gradedLabel,changeGrades,qualityTag,type Quality} from "./gearQuality.ts
 import {buybackDock} from "./buybackChestPlacement.ts";
 import {currentShopVisitEvents} from "./npcVisitors.ts";
 import type {GameState,WorldEvent} from "./gameState.ts";
-import {MATERIAL_ITEMS,ITEMS,ECONOMY,type MaterialItemId,type ItemId} from "./economy.ts";
+import {MATERIAL_ITEMS,ITEMS,bagCapacity,type MaterialItemId,type ItemId} from "./economy.ts";
 import {availableRelicOffers,UNIQUE_RELICS} from "./uniqueRelics.ts";
 
 export interface ChestMaterial {
@@ -116,7 +116,7 @@ export function acceptUsedGearAtChest(state:GameState,heroId:string,itemId:ItemI
   const hero=state.adventurers.find(h=>h.id===heroId);
   if(!offer||!hero||state.shopEconomy.balance<offer.price||
     hero.gold>Number.MAX_SAFE_INTEGER-offer.price||
-    Object.values(state.shopEconomy.bag).reduce((a,b)=>a+b,0)>=ECONOMY.bagCapacity)return state;
+    Object.values(state.shopEconomy.bag).reduce((a,b)=>a+b,0)>=bagCapacity(state))return state;
   const finds={...hero.inventory.finds};
   if(offer.count===1)delete finds[itemId];else finds[itemId]=offer.count-1;
   const stock=offer.quality?changeGrades(state.shopEconomy,itemId,

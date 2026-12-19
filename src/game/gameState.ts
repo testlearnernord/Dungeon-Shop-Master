@@ -95,6 +95,8 @@ export interface ShopDebt {
 }
 
 export interface GameState {
+  /** Session only. Strict campaign serialization rejects this key. */
+  readonly devMode?:true;
   readonly day: number;
   readonly worldClock: WorldClockState;
   readonly shopRequests: readonly ShopRequest[];

@@ -1,4 +1,4 @@
-import {ECONOMY,SHELF_GOODS,WHOLESALE_GOODS} from "./game/economy";
+import {bagCapacity,bagCapacityLabel,SHELF_GOODS,WHOLESALE_GOODS} from "./game/economy";
 import {gearForItem} from "./game/gearCatalog.ts";
 import type {GameStore} from "./game/gameStore.ts";
 import {goldIcon,itemIcon,uiIcon} from "./uiIcons.ts";
@@ -39,7 +39,7 @@ export function setupEconomyHud(canvas:HTMLCanvasElement,store:GameStore,
   const shelfUnits=(id:string)=>store.state.shopEconomy.slots.reduce((sum,slot)=>sum+(slot.itemId===id?slot.quantity:0),0);
   const used=()=>Object.values(store.state.shopEconomy.bag).reduce((sum,n)=>sum+n,0);
   const quote=(item:Product)=>{
-    const free=ECONOMY.bagCapacity-used();
+    const free=bagCapacity(store.state)-used();
     const affordable=Math.floor(store.state.shopEconomy.balance/item.wholesaleCost);
     const units=preset==="max"?Math.min(free,affordable):Number(preset);
     const limit=free<Math.max(1,units)?"Not enough bag space.":affordable<Math.max(1,units)?"Not enough gold.":"";
@@ -110,7 +110,7 @@ export function setupEconomyHud(canvas:HTMLCanvasElement,store:GameStore,
     gold.dataset.amount=e.balance+"g";
     gold.setAttribute("aria-label","Merchant gold: "+e.balance+"g");
     balance.replaceChildren(goldIcon(),String(e.balance));
-    capacity.replaceChildren(uiIcon("bag"),used()+"/"+ECONOMY.bagCapacity);
+    capacity.replaceChildren(uiIcon("bag"),used()+"/"+bagCapacityLabel(store.state));
     supplies.textContent=SHELF_GOODS.map(item=>item.name+" "+shelfUnits(item.id)).join(" · ");
     const r=e.materialStorage;
     reserve.textContent="Iron Ore "+r["iron-ore"]+" · Coal "+r.coal+" · Ghoul Leather "+r["ghoul-leather"];

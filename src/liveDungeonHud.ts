@@ -62,7 +62,7 @@ export function setupLiveDungeonHud(
   const manaLabel=node("div","galvik-mana-label");manaLabel.append(node("strong","","Mana"),node("small","galvik-mana-value",MANA_MAX+" / "+MANA_MAX));
   const manaTrack=node("div","galvik-mana-track");manaTrack.setAttribute("role","progressbar");
   manaTrack.setAttribute("aria-label","Mana");manaTrack.setAttribute("aria-valuemin","0");manaTrack.setAttribute("aria-valuemax",String(MANA_MAX));manaTrack.setAttribute("aria-valuenow",String(MANA_MAX));
-  mana.title="Recover 1 mana every 5 seconds of flowing time. Land a fish for 15 mana.";
+  mana.title=store.state.devMode?"Dev Mode · Unlimited mana":"Recover 1 mana every 5 seconds of flowing time. Land a fish for 15 mana.";
   const fill=node("div","galvik-mana-fill");fill.style.width="100%";manaTrack.append(fill);manaCopy.append(manaLabel,manaTrack);mana.append(galvikSprite("crystal"),manaCopy);
   const veil=node("div","galvik-veil");veil.setAttribute("aria-hidden","true");veil.append(node("div","galvik-veil-ring"),node("div","galvik-veil-pulse"));root.prepend(veil);
   const toggle=node("button","galvik-enter live-dungeon-mode-toggle");toggle.type="button";
@@ -164,7 +164,7 @@ export function setupLiveDungeonHud(
   function syncTutorial(){
     const s=store.state,rel=s.uniqueRelics?.find(r=>r.id==="forgotten-crystal");
     const opened=s.dungeonWorlds.find(w=>w.floor===1)?.world.openedWalls?.includes("relic-seal");
-    tutorial.hidden=viewer.liveMapFloor!==1||rel?.status==="recovered"||!!(rel&&s.corpseRecovery?.heroId===rel.heroId);
+    tutorial.hidden=!!s.devMode||viewer.liveMapFloor!==1||rel?.status==="recovered"||!!(rel&&s.corpseRecovery?.heroId===rel.heroId);
     if(tutorial.hidden)return;
      const heading=rel?"The Forgotten Crystal":opened?"A mysterious crystal":"A sealed chamber";
     if(tutorialTitle.textContent!==heading)tutorialTitle.textContent=heading;
@@ -213,7 +213,8 @@ export function setupLiveDungeonHud(
     for(const entry of powerButtons)entry.setAttribute("aria-pressed",String(entry===button));
     const brush:TerrainBrush|null=sprite==="wall"?"wall":sprite==="ebb"?"water":sprite==="lumen"?"light":null;
     viewer.setTerrainBrush(brush);
-    brushStatus.textContent=brush?description:"";
+    const devHint=brush==="wall"?"LMB Break · RMB Raise":brush==="water"?"LMB Raise · RMB Drain":"LMB Kindle · RMB Extinguish";
+    brushStatus.textContent=brush?(store.state.devMode?devHint+" · Free":description):"";
     brushStatus.hidden=!brush;
     syncContext();
   }
@@ -297,8 +298,9 @@ export function setupLiveDungeonHud(
       if(subtitle.textContent!==heading)subtitle.textContent=heading;
       syncContext();
       const max=galvikManaCapacity(state),current=manaAvailable(state);
-      const text=current+" / "+max,value=manaLabel.querySelector("small")!;
+      const text=state.devMode?"∞":current+" / "+max,value=manaLabel.querySelector("small")!;
       if(value.textContent!==text){
+        if(state.devMode)manaTrack.setAttribute("aria-valuetext","Unlimited mana");
         value.textContent=text;fill.style.width=current/max*100+"%";
         manaTrack.setAttribute("aria-valuemax",String(max));manaTrack.setAttribute("aria-valuenow",String(current));
       }

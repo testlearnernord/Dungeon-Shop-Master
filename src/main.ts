@@ -454,7 +454,7 @@ store.subscribe(()=>{
     syncTrafficCheckpoint();
 });
 setupSalesHud(store);
-const quickbar=new Quickbar(loadQuickbar());
+const quickbar=new Quickbar(store.state.devMode?["bread","healing-herb","iron-sword","spear","staff","leather-vest"]:loadQuickbar());
 let inventoryView:ReturnType<typeof setupInventoryHud>|null=null;
 setupCampaignHud(store, campaign, () => {
   replacingCampaign=true;

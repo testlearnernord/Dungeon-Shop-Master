@@ -1,5 +1,5 @@
 import {gradedLabel} from "./game/gearQuality.ts";
-import {ECONOMY,SHELF_GOODS,WHOLESALE_GOODS,MATERIAL_ITEMS,isShelfGood,availableBagUnits,reservedBagUnits,type ItemId} from "./game/economy.ts";
+import {bagCapacityLabel,SHELF_GOODS,WHOLESALE_GOODS,MATERIAL_ITEMS,isShelfGood,availableBagUnits,reservedBagUnits,type ItemId} from "./game/economy.ts";
 import {Quickbar,QUICKBAR_SIZE,QUICKBAR_STORAGE_KEY} from "./game/quickbar.ts";
 import type {GameStore} from "./game/gameStore.ts";
 import type {TradeWindow} from "./economyHud.ts";
@@ -65,7 +65,8 @@ export function setupInventoryHud(dock:HTMLElement,
   let previousEconomy=store.state.shopEconomy;
   let previousReservations=store.state.employees.map(e=>e.restock);
   const changed=()=>{
-    persist(bar);picked=null;options.onBindingsChanged();render();
+    if(!store.state.devMode)persist(bar);
+    picked=null;options.onBindingsChanged();render();
   };
   const bind=(index:number,id:ItemId)=>{
     if(bar.bind(index,id)){message.textContent=itemName(id)+" assigned to slot "+(index+1)+".";changed();}
@@ -120,8 +121,8 @@ export function setupInventoryHud(dock:HTMLElement,
     const focusedSlot=document.activeElement instanceof HTMLElement&&dock.contains(document.activeElement)
       ?document.activeElement.dataset.quickbarSlot:undefined;
     dock.replaceChildren(...Array.from({length:QUICKBAR_SIZE},(_,i)=>slot(i,false)));
-    const capacity=button("capacity","");capacity.setAttribute("aria-label","Open inventory, "+used+" of "+ECONOMY.bagCapacity+" bag slots used");
-    capacity.append(uiIcon("bag"),element("span","",used+"/"+ECONOMY.bagCapacity),element("kbd","","TAB"));
+    const capacity=button("capacity","");capacity.setAttribute("aria-label","Open inventory, "+used+" of "+bagCapacityLabel(store.state)+" bag slots used");
+    capacity.append(uiIcon("bag"),element("span","",used+"/"+bagCapacityLabel(store.state)),element("kbd","","TAB"));
     capacity.addEventListener("click",()=>open());dock.append(capacity);
     const selected=bar.selected;
     const selectedStatus=element("div","hotbar-selected",selected?itemName(selected)+" · "+availableBagUnits(store.state,selected)+" available"+(reservedBagUnits(store.state,selected)?" · "+reservedBagUnits(store.state,selected)+" reserved":""):"Empty slot · TAB inventory");

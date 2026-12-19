@@ -1,3 +1,4 @@
+import {setIconButtonLabel} from "./uiIcons.ts";
 import { CampaignOpenTimeout, CampaignStorage, createSave, parseSave } from "./game/campaignSave";
 import { createGameState, type GameState } from "./game/gameState";
 import { GameStore } from "./game/gameStore";
@@ -34,6 +35,35 @@ export function setupCampaignHud(
   const status = document.querySelector<HTMLElement>("#save-status")!;
   const file = document.querySelector<HTMLInputElement>("#save-file")!;
   const recover = document.querySelector<HTMLButtonElement>("#recover-save")!;
+  // Return before installing autosave, lifecycle flushes or import/export handlers.
+  if(store.state.devMode){
+    const panel=document.querySelector<HTMLDetailsElement>(".campaign-panel")!;
+    panel.querySelector("summary")!.textContent="Dev Mode · Unsaved";
+    const title=document.querySelector<HTMLElement>(".shop-title")!;
+    title.replaceChildren(...title.children,"Dev Mode");
+    status.textContent="Dev Mode · Temporary session";
+    for(const id of ["export-save","import-save","recover-save"])document.getElementById(id)!.remove();
+    const exit=document.querySelector<HTMLButtonElement>("#return-main-menu")!;
+    setIconButtonLabel(exit,"Discard & Main Menu");
+    exit.addEventListener("click",()=>{
+      pauseForMenu?.(true);
+      document.exitPointerLock();
+      location.reload();
+    });
+    const refill=document.createElement("button");
+    refill.type="button";refill.id="dev-refill";
+    refill.textContent="Refill gold & materials";
+    const info=document.createElement("p");
+    info.setAttribute("role","status");
+    info.textContent="Unlimited bag and mana. Reload to reset.";
+    refill.addEventListener("click",()=>{
+      store.refillDevResources();
+      info.textContent="Restocked to at least 10,000 gold and 100 of each material.";
+    });
+    panel.insertBefore(info,exit);
+    panel.insertBefore(refill,exit);
+    return;
+  }
   let enabled = !campaign.error;
   let revision = 0;
   let savedState: GameState | null = campaign.continued ? store.state : null;
