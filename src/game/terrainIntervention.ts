@@ -28,7 +28,7 @@ export function terrainIntervention(state:GameState,floor:number,brush:TerrainBr
   const kind=tileAt(layout,x,z);
   if(state.liveDungeon.combats.some(c=>c.encounter.floor===floor))return blocked("Wait until the active floor battle settles.");
   const action:TerrainAction=brush==="wall"?(reverse?"wall-raise":"wall-break"):brush==="water"?(reverse?"water-drain":"water-rise"):(reverse?"light-extinguished":"light-kindled");
-  const cost=TERRAIN_COST[action];
+  const cost=state.devMode?0:TERRAIN_COST[action];
   if(manaAvailable(state)<cost)return blocked("Not enough mana ("+cost+").");
   const protectedSite=same(layout.entrance,point)||same(dungeonDownStair(layout),point);
   const feature=layout.features.find(f=>same(f,point));

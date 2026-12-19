@@ -24,6 +24,7 @@ export function manaAvailable(state:GameState):number{
 
 /** Carry fractional regeneration through casts, never bank time at full mana. */
 export function changeMana(state:GameState,cost:number):GalvikState{
+  if(state.devMode)return state.galvik;
   const {galvik}=state,recovered=regenerated(state);
   const spent=Math.max(0,galvik.spent-recovered);
   const since=spent?galvik.since+recovered*REGEN_TICKS:state.worldClock.tick;

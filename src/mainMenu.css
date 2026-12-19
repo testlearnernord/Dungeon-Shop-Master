@@ -54,7 +54,7 @@ body.main-menu-active:not(.menu-audio-open) #game #music-panel,
 #main-menu button:active:enabled{translate:0 1px}
 #main-menu .ui-icon{width:1.17em;height:1.17em;color:var(--ld-gold)}
 .main-menu-actions button:disabled{opacity:.48;cursor:default}
-#menu-status{font-size:1em;line-height:1.45;color:var(--ld-muted);max-width:33em;margin:auto;overflow-wrap:anywhere}
+#menu-status,#dev-hint{font-size:1em;line-height:1.45;color:var(--ld-muted);max-width:33em;margin:auto;overflow-wrap:anywhere}
 .main-menu-caption{color:#bb9e7a;font-size:.93em;margin:.4em 0}
 #menu-audio{position:fixed;z-index:2;right:1.2em;top:.7em;font-size:1.15em;color:var(--ld-gold)}
 #menu-audio:hover,#menu-audio[aria-expanded=true]{color:white;background:var(--shop-halo)}

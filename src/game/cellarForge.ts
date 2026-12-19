@@ -1,6 +1,6 @@
 import {changeGrades,gradedLabel,type Quality} from "./gearQuality.ts";
 import type {GameState} from "./gameState.ts";
-import {ECONOMY,ITEMS,type ItemId,type MaterialItemId} from "./economy.ts";
+import {bagCapacity,ITEMS,type ItemId,type MaterialItemId} from "./economy.ts";
 
 /** Minimal physical cellar forge: exactly one REAL workshop transaction per
  * explicit player press. Recipes are static and have no timer, RNG, dungeon
@@ -31,7 +31,7 @@ export function craftAtCellarForge(
       return {state,message:"Not enough "+ITEMS.find(i=>i.id===key)?.name+" for "+item.name+"."};
   }
   const held=Object.values(state.shopEconomy.bag).reduce((a,b)=>a+b,0);
-  if(held>=ECONOMY.bagCapacity)
+  if(held>=bagCapacity(state))
     return {state,message:"Galvik's bag is full. Clear a slot before forging."};
   if((state.shopEconomy.bag[output]??0)>=Number.MAX_SAFE_INTEGER)
     return {state,message:"The crafted stack has reached its numeric limit."};

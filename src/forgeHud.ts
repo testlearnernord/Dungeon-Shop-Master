@@ -3,7 +3,7 @@ import {itemIcon,uiIcon,setIconButton} from "./uiIcons.ts";
 import {availableForgeOrders} from "./game/forgeOrders.ts";
 import {WORLD_TICK_SECONDS} from "./game/worldClock.ts";
 import type {GameStore} from "./game/gameStore.ts";
-import {ECONOMY,ITEMS,MATERIAL_ITEMS} from "./game/economy.ts";
+import {bagCapacity,bagCapacityLabel,ITEMS,MATERIAL_ITEMS} from "./game/economy.ts";
 import {dungeonBuybackPrice} from "./game/dungeonBuyback.ts";
 import {FORGE_OUTPUTS,FORGE_RECIPES,type ForgeOutput} from "./game/cellarForge.ts";
 
@@ -121,10 +121,10 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
     stock.replaceChildren(...MATERIAL_ITEMS.map(mat=>{
       const part=document.createElement("span");
       part.append(itemIcon(mat.id),mat.name+" "+reserve[mat.id]);return part;
-    }),uiIcon("bag"),used+"/"+ECONOMY.bagCapacity);
+    }),uiIcon("bag"),used+"/"+bagCapacityLabel(store.state));
     for(const {row,id} of choices){
       row.setAttribute("aria-pressed",String(selected===id));
-      row.dataset.ready=String(used<ECONOMY.bagCapacity&&MATERIAL_ITEMS.every(mat=>
+      row.dataset.ready=String(used<bagCapacity(store.state)&&MATERIAL_ITEMS.every(mat=>
         reserve[mat.id]>=FORGE_RECIPES[id][mat.id]));
     }
     const item=ITEMS.find(i=>i.id===selected)!;
@@ -142,12 +142,12 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
       cost.append(part);
     }
     value.textContent=price+"g materials · "+item.salePrice+"g sell · +"+(item.salePrice-price)+"g margin";
-    craft.disabled=used>=ECONOMY.bagCapacity||missing;
-    craft.textContent=used>=ECONOMY.bagCapacity?"Bag full":missing?"Missing materials":"Quick forge · Common";
+    craft.disabled=used>=bagCapacity(store.state)||missing;
+    craft.textContent=used>=bagCapacity(store.state)?"Bag full":missing?"Missing materials":"Quick forge · Common";
     smith.disabled=craft.disabled;
     smith.textContent=selected==="ghoul-leather-vest"?"Set the rivets":"Work the anvil";
     craft.setAttribute("aria-label","Forge 1 · "+craft.textContent);
-    renderOrders(used>=ECONOMY.bagCapacity);
+    renderOrders(used>=bagCapacity(store.state));
   }
   store.subscribe(()=>{
     if(!dialog.open)return;

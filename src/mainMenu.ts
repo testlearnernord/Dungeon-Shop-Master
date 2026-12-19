@@ -1,3 +1,4 @@
+import {createDevSession} from "./game/devSession.ts";
 import {galvikSprite} from "./galvikPowerSprites.ts";
 import {uiIcon} from "./uiIcons.ts";
 import {createGameState} from "./game/gameState.ts";
@@ -17,6 +18,15 @@ export function chooseCampaign(campaign:Campaign):Promise<Campaign>{
   const file=document.querySelector<HTMLInputElement>("#menu-save-file")!;
   load.disabled=!campaign.continued;
   start.disabled=false;
+  const dev=document.querySelector<HTMLButtonElement>("#menu-dev")!;
+  dev.disabled=false;
+  dev.prepend(uiIcon("settings"));
+  const hint=document.querySelector<HTMLElement>("#dev-hint")!;
+  const showDevHint=()=>{
+    const active=dev.matches(":hover,:focus-visible");
+    hint.hidden=!active;status.hidden=active;
+  };
+  for(const event of ["mouseenter","mouseleave","focus","blur"])dev.addEventListener(event,showDevHint);
   importButton.disabled=false;
   recover.hidden=!campaign.error;
   recover.disabled=false;
@@ -55,11 +65,15 @@ export function chooseCampaign(campaign:Campaign):Promise<Campaign>{
       selected=true;
       window.removeEventListener("keydown",dismiss);
       showAudio(false);
-      for(const button of [load,start,importButton,recover])button.disabled=true;
+      for(const button of [load,start,dev,importButton,recover])button.disabled=true;
       hideMainMenu();
       resolve(choice);
     };
     load.addEventListener("click",()=>{if(campaign.continued)finish(campaign);});
+    dev.addEventListener("click",()=>{
+      try{finish({...campaign,state:createDevSession(),continued:false,error:""});}
+      catch(error){hint.textContent="Dev setup failed: "+String(error);}
+    });
     start.addEventListener("click",()=>{
       if((campaign.continued||campaign.error)&&!window.confirm(
         "Start a new campaign at Day 1? This replaces your current campaign. Export it from the shop first to keep it."))return;

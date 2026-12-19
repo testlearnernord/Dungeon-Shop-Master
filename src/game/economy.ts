@@ -126,6 +126,13 @@ export function createEconomy(): ShopEconomyState {
   };
 }
 
+export function bagCapacity(state:GameState):number{
+  return state.devMode?Number.MAX_SAFE_INTEGER:ECONOMY.bagCapacity;
+}
+export function bagCapacityLabel(state:GameState):string{
+  return state.devMode?"∞":String(ECONOMY.bagCapacity);
+}
+
 function bagTotal(economy: ShopEconomyState): number {
   return Object.values(economy.bag).reduce((sum, quantity) => sum + quantity, 0);
 }
@@ -140,7 +147,7 @@ export function buyWholesale(state: GameState, itemId: ItemId, quantity: number)
   const economy = state.shopEconomy;
   const cost = item.wholesaleCost * quantity;
   if (!Number.isSafeInteger(cost) || cost > economy.balance) return { state, message: "Not enough gold." };
-  if (bagTotal(economy) + quantity > ECONOMY.bagCapacity) return { state, message: "Your inventory is full." };
+  if (bagTotal(economy) + quantity > bagCapacity(state)) return { state, message: "Your inventory is full." };
   return {
     state: { ...state, shopEconomy: {
       ...economy, balance: economy.balance - cost,
@@ -254,13 +261,13 @@ export function transferShelf(
     }
   } else {
     if (slot.itemId !== itemId || slot.quantity < 1) return { state, message: "That slot is empty or holds a different item." };
-    if (bagTotal(economy) >= ECONOMY.bagCapacity) return { state, message: "Your inventory is full." };
+    if (bagTotal(economy) >= bagCapacity(state)) return { state, message: "Your inventory is full." };
   }
   // One validated transaction for both single clicks and Shift+click;
   // never make per-frame stock changes or a separate bulk inventory.
   const units = direction === "stock"
     ? Math.min(requestedUnits, availableBagUnits(state,itemId), slot.capacity - slot.quantity)
-    : Math.min(requestedUnits, slot.quantity, ECONOMY.bagCapacity - bagTotal(economy));
+    : Math.min(requestedUnits, slot.quantity, bagCapacity(state) - bagTotal(economy));
   const delta = direction === "stock" ? units : -units;
   const quantity = slot.quantity + delta;
   const bag=economy.grades?.[itemId]??[],shelf=slot.qualities??[];
