@@ -1,28 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {FISHING_FLICKS,scoreFishingFlick,REQUIRED_FLICKS,
-  FLICK_DISTANCE_BY_COUNTER,FLICK_SAMPLE_MS,fishingFlickDistanceFor,
+  FLICK_DISTANCE_BY_COUNTER,FLICK_SAMPLE_MS,FLICK_WINDOW_MS,fishingFlickDistanceFor,
   fishingFlickProgress,fishingDirectionFor} from "../../src/game/fishingSkill.ts";
 import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 
 test("three counters require increasing quick mouse sweeps, not tiny nudges",()=>{
-  assert.deepEqual(FLICK_DISTANCE_BY_COUNTER,[540,743,945]);
-  assert.equal(FLICK_SAMPLE_MS,400);
+  assert.deepEqual(FLICK_DISTANCE_BY_COUNTER,[300,420,540]);
+  assert.equal(FLICK_SAMPLE_MS,550);
+  assert.equal(FLICK_WINDOW_MS,2200);
   assert.deepEqual([0,1,2,3,4].map(fishingFlickDistanceFor),
-    [540,743,945,945,945]);
+    [300,420,540,540,540]);
   for(let index=0;index<REQUIRED_FLICKS;index++){
     const distance=fishingFlickDistanceFor(index);
     assert.equal(scoreFishingFlick(distance-1,0,100,{x:1,y:0},distance),
       "too-small");
-    assert.equal(scoreFishingFlick(distance+2,0,300,{x:1,y:0},distance),
+    assert.equal(scoreFishingFlick(distance+2,0,FLICK_SAMPLE_MS,{x:1,y:0},distance),
       "good");
     assert.equal(scoreFishingFlick(distance*1.25,0,180,{x:1,y:0},distance),
       "perfect");
     assert.equal(scoreFishingFlick(-distance*1.3,0,180,{x:1,y:0},distance),
       "miss");
-    assert.equal(scoreFishingFlick(distance*1.25,0,460,{x:1,y:0},distance),
+    assert.equal(scoreFishingFlick(distance*1.25,0,FLICK_SAMPLE_MS+1,{x:1,y:0},distance),
       "too-slow");
   }
   assert.equal(scoreFishingFlick(900,-900,190,{x:1,y:-1},945),"perfect");

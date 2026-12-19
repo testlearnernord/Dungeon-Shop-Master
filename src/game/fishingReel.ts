@@ -32,7 +32,8 @@ export function createFishingReel(random:()=>number):FishingReel{
   return {
     fishY:.51,fishGoal:.51,barY:.43,barVelocity:0,
     progress:.26,targetChangesIn:.42,
-    breakoutIn:nextBreakoutDelay(random),
+    // Give a well-tracked fish a full landing opportunity before its first interruption.
+    breakoutIn:4+sample(random)*2,
     elapsed:0,lastButton:null,alternatingClicks:0,
   };
 }
