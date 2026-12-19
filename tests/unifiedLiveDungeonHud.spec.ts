@@ -842,24 +842,25 @@ test("Galvik terrain brushes use real left and right clicks without a confirmati
   const hud=page.locator("#dungeon-hud"),toggle=hud.locator(".live-dungeon-mode-toggle"),mana=hud.locator(".galvik-mana-value");
   const targets=()=>page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).terrainPointerTargets());
   const hover=page.locator("#dungeon-hover-tooltip");
-  const target=async(left:string,right?:string)=>{
-    await expect.poll(async()=>(await targets()).length).toBeGreaterThan(0);
+  type Target=Awaited<ReturnType<typeof targets>>[number];
+  const target=async(left:string,right?:string,allow:(p:Target)=>boolean=p=>!p.name.startsWith("dungeon-wall"))=>{
+    await expect.poll(async()=>(await targets()).filter(allow).length).toBeGreaterThan(0);
     for(const p of await targets()){
-      if(p.name.startsWith("dungeon-wall"))continue;
+      if(!allow(p))continue;
       await page.mouse.move(p.x,p.y);
       const hint=await hover.textContent();
-      if(hint?.includes(left)&&(!right||hint.includes(right)))return p;
+      if(await hover.isVisible()&&hint?.includes("LMB · "+left)&&(!right||hint.includes("RMB · "+right)))return p;
     }
     throw new Error("No render-visible terrain target for "+left);
   };
   await hud.locator('#dungeon-floor-controls [data-floor="2"]').click();
   await toggle.click();
   await hud.getByRole("button",{name:"Tideweaver",exact:true}).click();
-  const wet=await target("Shallow water · wading");
+  const wet=await target("Shallow water · wading","Already dry.");
   await page.mouse.click(wet.x,wet.y);
   await expect(mana).toHaveText("95 / 100");
   await expect(hud.locator(".galvik-brush-status")).toHaveText("Shallow water · wading");
-  await page.screenshot({path:testInfo.outputPath("tide-rise.jpg"),quality:90});
+  await page.screenshot({path:testInfo.outputPath("live-tide-rise.jpg"),quality:90});
   await page.mouse.click(wet.x,wet.y,{button:"right"});
   await expect(mana).toHaveText("90 / 100");
   await expect(hud.locator(".galvik-brush-status")).toHaveText("Passage dried");
@@ -871,8 +872,22 @@ test("Galvik terrain brushes use real left and right clicks without a confirmati
   const light=await target("Light kindled");
   await page.mouse.click(light.x,light.y);
   await expect(mana).toHaveText("80 / 100");
-  await page.screenshot({path:testInfo.outputPath("gallery-light.jpg"),quality:90});
+  await page.screenshot({path:testInfo.outputPath("live-gallery-light.jpg"),quality:90});
   await page.mouse.click(light.x,light.y,{button:"right"});
   await expect(mana).toHaveText("75 / 100");
   await expect(hud.locator(".galvik-brush-status")).toHaveText("Light extinguished");
+  await toggle.click();
+  await hud.locator('#dungeon-floor-controls [data-floor="1"]').click();
+  await toggle.click();
+  await hud.getByRole("button",{name:"Wallshaper",exact:true}).click();
+  const wall=await target("There is no wall here.","Wall raised",p=>!p.name.startsWith("dungeon-wall")&&p.opposite);
+  await page.mouse.click(wall.x,wall.y,{button:"right"});
+  await expect(mana).toHaveText("65 / 100");
+  await expect(hud.locator(".galvik-brush-status")).toHaveText("Wall raised");
+  const raised=await target("Stone shattered",undefined,p=>p.name.startsWith("dungeon-wall")&&p.tileX===wall.tileX&&p.tileZ===wall.tileZ);
+  await page.screenshot({path:testInfo.outputPath("live-wall-raised.jpg"),quality:90});
+  await page.mouse.click(raised.x,raised.y);
+  await expect(mana).toHaveText("45 / 100");
+  await expect(hud.locator(".galvik-brush-status")).toHaveText("Stone shattered");
+  await expect(hud.locator(".live-intervention-context")).toBeHidden();
 });
