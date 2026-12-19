@@ -64,6 +64,19 @@ jobs:
           name: live-hud-${{ github.run_id }}-${{ github.run_attempt }}
           path: live-results/**/live-*.jpg
           retention-days: 7
+      - name: Physical fishing landing regression (changed fishing only)
+        if: always() && !cancelled()
+        run: |
+          if git diff --name-only HEAD^ HEAD | grep -Eq '^(src/(fishingHud\.ts|game/fishing[^/]*\.ts)|tests/fishingPond\.spec\.ts)$'; then
+            PLAYWRIGHT_HTML_OUTPUT_DIR=fishing-report xvfb-run -a npx playwright test tests/fishingPond.spec.ts --grep 'lands a real fish' --output=fishing-results
+          fi
+      - name: Save real fishing landing preview
+        if: success() && hashFiles('fishing-results/**/fishing-real-landing.jpg') != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fishing-landing-${{ github.run_id }}-${{ github.run_attempt }}
+          path: fishing-results/**/fishing-*.jpg
+          retention-days: 7
       - name: Upload browser failure diagnostics
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -74,5 +87,7 @@ jobs:
             test-results/
             live-report/
             live-results/
+            fishing-report/
+            fishing-results/
           if-no-files-found: ignore
           retention-days: 7

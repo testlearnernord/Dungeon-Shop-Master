@@ -89,15 +89,12 @@ export function terrainIntervention(state:GameState,floor:number,brush:TerrainBr
       return blocked("This would seal a landmark completely.");
   }
   const updated={...world,terrain:edits};
-  const paid=changeMana(state,cost);
-  const {salvageCell:_deposit,...withoutDeposit}=paid;
-  const dredged=brush==="water"&&reverse&&state.galvik.salvage==="loose"&&state.galvik.salvageCell===cell;
-  const next={...state,galvik:dredged?{...withoutDeposit,salvage:"pond" as const}:paid,dungeonWorlds:setDungeonWorld(state.dungeonWorlds,required,updated),
+  const next={...state,galvik:changeMana(state,cost),dungeonWorlds:setDungeonWorld(state.dungeonWorlds,required,updated),
     // A changed illumination or wall invalidates a previously chosen survey
     // target, not the hero's actual memories or physical position.
     liveDungeon:{...state.liveDungeon,plans:state.liveDungeon.plans.map(plan=>{
       if(plan.floor!==floor||!plan.surveyTarget)return plan;
       const {surveyTarget:_obsolete,...rest}=plan;return rest;
     })}};
-  return {state:next,action,cost,message:dredged?"Ore washed to the cellar pond. Land a fish to retrieve it.":action==="wall-break"?"Stone shattered":action==="wall-raise"?"Wall raised":action==="water-rise"?(value===2?"Deep water · impassable":"Shallow water · wading"):action==="water-drain"?(value===0?"Passage dried":"Water lowered"):action==="light-kindled"?"Light kindled":"Light extinguished"};
+  return {state:next,action,cost,message:action==="wall-break"?"Stone shattered":action==="wall-raise"?"Wall raised":action==="water-rise"?(value===2?"Deep water · impassable":"Shallow water · wading"):action==="water-drain"?(value===0?"Passage dried":"Water lowered"):action==="light-kindled"?"Light kindled":"Light extinguished"};
 }

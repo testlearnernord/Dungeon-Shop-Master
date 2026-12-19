@@ -153,7 +153,6 @@ export class DungeonViewer {
   private rewardFeedback:ReturnType<typeof createFloatingRewardFeedback>|null=null;
   private camera: UniversalCamera | null = null;
   private layout: DungeonLayout | null = null;
-  private renderedSalvageCell:number|undefined;
   private roomThemes:ReadonlyMap<number,DungeonRoomTheme>=new Map();
   private active = false;
   private readonly keys = new Set<string>();
@@ -1288,16 +1287,6 @@ export class DungeonViewer {
         createDungeonRoomArt(scene,plan,getWorld(layout,plan.room)));
     if(layout.floor!==2&&layout.floor!==3)for(const plan of dungeonPassageArtPlan(layout))
       replayDecorations.push(createDungeonPassageArt(scene,plan,getWorld(layout,plan.cell)));
-    // A real loose deposit is visible at its actual chest, not a global button.
-    const deposit=this.store.state.galvik.salvageCell;
-    this.renderedSalvageCell=layout.floor===2?deposit:undefined;
-    if(layout.floor===2&&this.store.state.galvik.salvage==="loose"&&deposit!==undefined){
-      const x=deposit%layout.width,z=Math.floor(deposit/layout.width),pos=getWorld(layout,{x,z});
-      const ore=MeshBuilder.CreatePolyhedron("flood-salvage-deposit",{type:1,size:.42},scene);
-      ore.position.copyFrom(pos);ore.position.y=.48;ore.material=makeMat("flood-loose-ore","#c7a375",true);
-      ore.isPickable=false;replayTiles.push({x,z,mesh:ore});
-    }
-
     const ghoulSites:GhoulMapSite[]=[];
     for(const feature of layout.features){
       const pos=getWorld(layout,feature);
@@ -1496,8 +1485,7 @@ export class DungeonViewer {
     this.playbackControls.hidden=true;
     this.followActor=focusHeroId;
     const activeLayout=liveExpeditionLayout(this.store.state,floor);
-    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)||
-       (view.floor===2&&this.renderedSalvageCell!==this.store.state.galvik.salvageCell)){
+    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
       this.replayScene?.dispose();
       this.layout=activeLayout;
       this.createScene(this.layout);
@@ -1820,8 +1808,7 @@ export class DungeonViewer {
 
   private paintFloor(view:LiveFloorSpectatorFrame):void {
     const activeLayout=liveExpeditionLayout(this.store.state,view.floor);
-    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)||
-       (view.floor===2&&this.renderedSalvageCell!==this.store.state.galvik.salvageCell)){
+    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
       const prior=this.layout;
       const opened=prior?.floor===activeLayout.floor&&prior.seed===activeLayout.seed&&this.panel.classList.contains("galvik-intervention")
         ?(activeLayout.pilot?.walls??[]).filter(w=>tileAt(prior,w.x,w.z)==="wall"&&tileAt(activeLayout,w.x,w.z)!=="wall"): [];
@@ -1941,8 +1928,7 @@ export class DungeonViewer {
     this.playing=false;
     this.followActor=heroId;
     const activeLayout=liveExpeditionLayout(this.store.state,view.floor);
-    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)||
-       (view.floor===2&&this.renderedSalvageCell!==this.store.state.galvik.salvageCell)){
+    if(!this.layout||dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
       this.replayScene?.dispose();
       this.layout=activeLayout;
       this.createScene(this.layout);
@@ -2420,8 +2406,7 @@ export class DungeonViewer {
         const view=selectLiveSpectatorFrame(state,this.liveHeroId);
         if(!view){this.close();return;}
         const activeLayout=liveExpeditionLayout(state,view.floor);
-        if(dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)||
-       (view.floor===2&&this.renderedSalvageCell!==this.store.state.galvik.salvageCell)){
+        if(dungeonGeometryKey(this.layout)!==dungeonGeometryKey(activeLayout)){
           this.leaveLiveCombat();
           this.replayScene?.dispose();
           this.layout=activeLayout;

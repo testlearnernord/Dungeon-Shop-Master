@@ -212,6 +212,7 @@ export function setupFishingFishVisuals(scene:Scene,camera:UniversalCamera,getPo
     get bobberOffset():WorldPull{
       return turnShopOffset(visible?travel.x*.67:0,visible?travel.z*.67:0,pond.rotation);
     },
+    get position(){return fish.position.clone();},
     get lineTension(){return tension;},
     get isHooked(){return visible;},
     get pullDirection(){return pull;},

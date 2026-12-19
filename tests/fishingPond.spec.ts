@@ -127,3 +127,59 @@ test("the pond is visible on first entry and opens fishing by E @ci-smoke",async
   expect(saved?.cellarFishCaught).toBe(0);
   expect(errors).toEqual([]);
 });
+
+
+test("lands a real fish through alternating mouse input and lifts it into view",async({page},info)=>{
+  test.setTimeout(180000);
+  const errors:string[]=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.goto("./?e2e-pause-world");
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  await page.evaluate(async()=>(
+    await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtFishingPond());
+  await page.keyboard.press("e");
+  await expect(page.locator("#fishing-hud")).toBeVisible();
+  // Repeatable fish movement, not an injected catch or altered progress.
+  // The actual mouse inputs and reel motor determine the outcome.
+  await page.evaluate(()=>{Math.random=()=>.5;});
+  await page.locator("#fishing-cast").click();
+  await expect.poll(()=>page.locator("#fishing-hud").getAttribute("data-phase"),
+    {timeout:15000}).toBe("tracking");
+  const deadline=Date.now()+65000;
+  let clicks=0;
+  while(Date.now()<deadline){
+    const sample=await page.evaluate(()=>{
+      const green=document.querySelector<HTMLElement>("#fishing-reel-green")!;
+      const fish=document.querySelector<HTMLElement>("#fishing-reel-fish")!;
+      return {phase:document.querySelector("#fishing-hud")?.getAttribute("data-phase"),
+        bar:parseFloat(green.style.bottom)/100+.125,
+        fish:parseFloat(fish.style.bottom)/100,
+        velocity:Number(green.dataset.velocity),
+        right:document.querySelector("#fishing-click-cue")?.textContent==="RIGHT CLICK"};
+    });
+    if(sample.phase==="landing")break;
+    expect(sample.phase).toBe("tracking");
+    if(sample.velocity<.28&&sample.bar+sample.velocity*.17<sample.fish-.012){
+      await page.mouse.click(420,340,{button:sample.right?"right":"left"});
+      clicks++;
+    }else await page.waitForTimeout(22);
+  }
+  expect(clicks).toBeGreaterThan(4);
+  await expect(page.locator("#fishing-hud")).toHaveAttribute("data-phase","landing");
+  const landing=()=>page.evaluate(async()=>(
+    await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectFishingLanding());
+  await expect.poll(async()=>{const v=await landing();return v.visible&&v.height>.05;},{timeout:10000,intervals:[40,60,90]}).toBe(true);
+  await page.screenshot({path:info.outputPath("fishing-water-exit.jpg"),type:"jpeg",quality:90});
+  await expect.poll(landing,{timeout:10000,intervals:[40,60,90]}).toMatchObject({
+    visible:true,phase:"held",sameScene:true,onScreen:true,lineAttached:true});
+  expect((await landing()).height).toBeGreaterThan(.6);
+  await page.screenshot({path:info.outputPath("fishing-real-landing.jpg"),type:"jpeg",quality:90});
+  await expect.poll(async()=>(await landing()).visible,{timeout:20000}).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#fishing-hud")).toBeHidden();
+  await expect.poll(async()=>page.evaluate(async()=>{
+    const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    return (await new CampaignStorage().loadGame())?.cellarFishCaught;
+  }),{timeout:10000}).toBe(1);
+  expect(errors).toEqual([]);
+});

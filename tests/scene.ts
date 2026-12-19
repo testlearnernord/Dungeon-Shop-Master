@@ -1528,6 +1528,28 @@ export function inspectFishingRod(){
   };
 }
 
+/** Real rendered catch probe; it reports scene geometry, not an awarded result. */
+export function inspectFishingLanding(){
+  const scene=currentTestScene()!;
+  const root=scene.getTransformNodeByName("fishing-landed-fish");
+  const body=scene.getMeshByName("fishing-landed-body");
+  const hook=scene.getTransformNodeByName("fishing-landed-mouth-hook");
+  const line=scene.getMeshByName("fishing-rod-visible-line");
+  const vertices=line?.getVerticesData("position");
+  const pos=hook?.getAbsolutePosition();
+  const camera=scene.activeCamera!;
+  const engine=scene.getEngine();
+  const screen=root?Vector3.Project(root.position,Matrix.Identity(),scene.getTransformMatrix(),
+    camera.viewport.toGlobal(engine.getRenderWidth(),engine.getRenderHeight())):null;
+  return {visible:!!body?.isEnabled(),phase:root?.metadata?.phase??null,
+    height:root?root.position.y-(root.metadata?.waterY??root.position.y):0,
+    onScreen:!!screen&&screen.z>=0&&screen.z<=1&&screen.x>0&&screen.y>0&&
+      screen.x<engine.getRenderWidth()&&screen.y<engine.getRenderHeight(),
+    lineAttached:!!pos&&!!vertices&&vertices.length>=12&&
+      Vector3.Distance(pos,new Vector3(...[vertices[9],vertices[10],vertices[11]] as [number,number,number]))<.03,
+    sameScene:body?.getScene()===scene};
+}
+
 /** Read-only hooks for verifying that the real fishing target drives the
  * hooked fish's world-space shadow and camera spring in Babylon. */
 export function inspectHookedFishingFish(){

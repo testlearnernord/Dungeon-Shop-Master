@@ -1198,18 +1198,11 @@ function validateState(value: unknown): asserts value is GameState {
   const clock=object(state.worldClock,"payload.worldClock",["tick","nextSequence","pending"]);
   const clockTick=integer(clock.tick,"payload.worldClock.tick",
     firstWorldTickOfDay(day),lastWorldTickOfDay(day));
-  const powers=object(state.galvik,"payload.galvik",["spent","since","ebbUntil","lumenUntil","salvage"],["salvageCell"]);
+  const powers=object(state.galvik,"payload.galvik",["spent","since","ebbUntil","lumenUntil"]);
   integer(powers.since,"payload.galvik.since",0,clockTick);
   integer(powers.spent,"payload.galvik.spent",0,125);
   integer(powers.ebbUntil,"payload.galvik.ebbUntil",0,clockTick+EBB_TICKS);
   integer(powers.lumenUntil,"payload.galvik.lumenUntil",0,clockTick+LUMEN_TICKS);
-  if(powers.salvage!=="empty"&&powers.salvage!=="loose"&&powers.salvage!=="pond")
-    fail("payload.galvik.salvage","unknown salvage phase");
-  if(powers.salvage==="loose"){
-    const flood=stateLayout(state,2);
-    const cell=integer(powers.salvageCell,"payload.galvik.salvageCell",0,flood.tiles.length-1);
-    if(!flood.features.some(f=>f.kind==="treasure"&&f.z*flood.width+f.x===cell))fail("payload.galvik.salvageCell","must be a real chest");
-  }else if(powers.salvageCell!==undefined)fail("payload.galvik.salvageCell","no loose deposit");
   const recoveryPhase=(state.corpseRecovery as GameState["corpseRecovery"])?.phase;
   validateEmployees(state.employees,clockTick,["cross-out","search","pickup","carry","cross-in"].includes(recoveryPhase??""));
   const nextSequence=integer(clock.nextSequence,"payload.worldClock.nextSequence",1);

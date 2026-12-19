@@ -292,16 +292,11 @@ export class GameStore {
 
   recordCellarCatch():string {
     if(this.current.cellarFishCaught>=1000000)return "Fishing record is full.";
-    const state=this.current,paid=changeMana(state,-CATCH_MANA);
-    const reserve=state.shopEconomy.materialStorage;
-    const recover=paid.salvage==="pond"&&reserve["iron-ore"]<Number.MAX_SAFE_INTEGER;
-    const galvik=recover?{...paid,salvage:"empty" as const}:paid;
-    const shopEconomy=recover?{...state.shopEconomy,materialStorage:{
-      ...reserve,"iron-ore":reserve["iron-ore"]+1}}:state.shopEconomy;
-    this.replace({...state,galvik,shopEconomy,cellarFishCaught:state.cellarFishCaught+1},"fish");
+    const state=this.current,galvik=changeMana(state,-CATCH_MANA);
+    this.replace({...state,galvik,cellarFishCaught:state.cellarFishCaught+1},"fish");
     const restored=manaAvailable(this.current)-manaAvailable(state);
     return "Cave fish caught! Total: "+this.current.cellarFishCaught+"."+
-      (restored?" +"+restored+" mana.":"")+(recover?" +1 Iron Ore for the forge.":"");
+      (restored?" +"+restored+" mana.":"");
   }
 
   unlockShopExpansion(tier:number):string {

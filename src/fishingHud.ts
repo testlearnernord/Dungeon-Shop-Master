@@ -13,7 +13,7 @@ import {REEL_BAR_HALF_HEIGHT,createFishingReel,stepFishingReel,
   clickFishingReel,resumeFishingReel,nextFishBiteDelay,
   type FishingReel} from "./game/fishingReel.ts";
 
-type Phase="ready"|"waiting"|"tracking"|"flick"|"recover";
+type Phase="ready"|"waiting"|"tracking"|"flick"|"recover"|"landing"|"escaped";
 
 /** One live, first-person fishing session. The persistent GameStore only
  * receives a confirmed catch. Transient reel physics and the existing
@@ -101,7 +101,7 @@ export function setupFishingHud(
 
   let active=false,phase:Phase="ready",reel:FishingReel|null=null;
   let correct=0,misses=0,round=0;
-  let waitUntil=0,resetRodAt=0,lastFrame=0;
+  let waitUntil=0,lastFrame=0;
   let sampleStarted=0,sampleLast=0,dx=0,dy=0;
   let target:FishingFlick=fishingDirectionFor(0,0);
   let requiredDistance=fishingFlickDistanceFor(0);
@@ -122,6 +122,7 @@ export function setupFishingHud(
   };
   const showReel=()=>{
     if(!reel)return;
+    if(import.meta.env.VITE_E2E==="1")reelGreen.dataset.velocity=String(reel.barVelocity);
     reelGreen.style.bottom=((reel.barY-REEL_BAR_HALF_HEIGHT)*100).toFixed(2)+"%";
     reelFish.style.bottom=(reel.fishY*100).toFixed(2)+"%";
     reelProgress.style.height=(reel.progress*100).toFixed(1)+"%";
@@ -162,7 +163,7 @@ export function setupFishingHud(
   const close=()=>{
     if(!active)return;
     active=false;panel.hidden=true;
-    phase="ready";reel=null;resetRodAt=0;
+    phase="ready";reel=null;
     rod.setActive(false);
     if(document.pointerLockElement===canvas)void document.exitPointerLock();
     camera.attachControl(canvas,true);
@@ -170,16 +171,16 @@ export function setupFishingHud(
 
   /** Catches come ONLY from a completed catch-progress bar. The now-absent
    * fish shadow cannot bite again until this randomized (<=10 s) delay ends. */
-  const endFish=(won:boolean,now:number)=>{
-    phase="waiting";
+  const endFish=(won:boolean)=>{
+    // Award immediately once the reel commits success, then let the
+    // physical landing finish before permitting a new bite. Exiting never
+    // cancels an already committed catch or awards it a second time.
+    phase=won?"landing":"escaped";
     reel=null;
     rod.resolve(won);
-    resetRodAt=now+870;
-    const waitSeconds=nextFishBiteDelay(Math.random);
-    waitUntil=now+waitSeconds*1000;
     if(won){
       note=store.recordCellarCatch();
-      tip="The fish is landed. Another may bite within 10 seconds.";
+      tip="The fish is landed. Watch it being lifted out of the pond.";
       sfx.play("fishing-catch");
     }else{
       note="Got away!";
@@ -230,7 +231,7 @@ export function setupFishingHud(
     aim.dataset.grade="miss";
     sfx.play("fishing-miss");
     if(misses>=MAX_MISSES){
-      endFish(false,now);return;
+      endFish(false);return;
     }
     round++;
     phase="recover";waitUntil=now+300;
@@ -295,7 +296,7 @@ export function setupFishingHud(
   const start=()=>{
     if(!active||phase!=="ready")return;
     correct=0;misses=0;round=0;phase="waiting";
-    reel=null;resetRodAt=0;
+    reel=null;
     rod.setCast(true);
     waitUntil=performance.now()+1100;
     lastFrame=performance.now();
@@ -336,18 +337,22 @@ export function setupFishingHud(
     const now=performance.now();
     const dt=Math.min(.05,Math.max(0,(now-lastFrame)/1000));
     lastFrame=now;
-    if(phase==="waiting"){
-      if(resetRodAt&&now>=resetRodAt){
-        resetRodAt=0;
+    if(phase==="landing"||phase==="escaped"){
+      if(!rod.isResolving){
+        phase="waiting";
         rod.setCast(true);
+        waitUntil=now+nextFishBiteDelay(Math.random)*1000;
+        tip="Another fish may bite within 10 seconds.";
+        render();
       }
+    }else if(phase==="waiting"){
       if(now>=waitUntil)beginTracking();
     }else if(phase==="tracking"&&reel){
       const stepped=stepFishingReel(reel,dt,Math.random);
       reel=stepped.state;
       showReel();
-      if(stepped.event==="landed")endFish(true,now);
-      else if(stepped.event==="escaped")endFish(false,now);
+      if(stepped.event==="landed")endFish(true);
+      else if(stepped.event==="escaped")endFish(false);
       else if(stepped.event==="breakout")beginBreakout(now);
     }else if(phase==="recover"&&now>=waitUntil){
       nextFlick(now);
