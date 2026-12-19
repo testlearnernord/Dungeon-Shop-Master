@@ -53,7 +53,7 @@ test("the pond is visible on first entry and opens fishing by E @ci-smoke",async
   expect(presentation.goldGoalWidth).toBeGreaterThan(50);
   expect(presentation.goldGoalWidth).toBeLessThan(72);
   expect(presentation.actualAttemptWidth).toBe(0);
-  expect(presentation.required).toBe("0 / 540 px");
+  expect(presentation.required).toBe("0 / 300 px");
   // Browsers normalize the CSS zero percentage as either "0%" or "0.0%".
   // The real contract is zero progress, not its string formatting.
   expect(Number.parseFloat(presentation.progress??"NaN")).toBe(0);
@@ -93,7 +93,7 @@ test("the pond is visible on first entry and opens fishing by E @ci-smoke",async
   // immediate-on-bite flick flow no longer exists.
   // Read the active target, hooked shadow, water motion and camera offset
   // in ONE browser frame. Reading them across separate await calls races
-  // with the real 1750ms flick window and can see the next recovery phase.
+  // with the real 2200ms flick window and can see the next recovery phase.
   await expect.poll(async()=>page.evaluate(async()=>{
     const phase=document.querySelector("#fishing-hud")?.getAttribute("data-phase");
     if(phase!=="flick")return false;

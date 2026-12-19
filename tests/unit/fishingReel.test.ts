@@ -14,6 +14,8 @@ test("new fish bite delay stays random but no longer than 10 seconds",()=>{
   assert.ok(nextFishBiteDelay(high)>9.99);
   assert.ok(nextFishBiteDelay(high)<=10);
   assert.equal(nextFishBiteDelay(()=>.5),5.5);
+  assert.equal(createFishingReel(low).breakoutIn,4);
+  assert.ok(createFishingReel(high).breakoutIn>5.99&&createFishingReel(high).breakoutIn<=6);
   assert.equal(nextBreakoutDelay(low),2.5);
   assert.ok(nextBreakoutDelay(high)<5.001);
 });

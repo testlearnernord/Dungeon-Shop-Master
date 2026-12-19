@@ -16,18 +16,19 @@ duplicates the committed catch. No 3D mesh, particle or animation awards loot.
 
 Exact revised head `5161a2d` passed [CI run 50514423528](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/50514423528): 95 core units, menu smoke and a real alternating mouse input catch. The [water-exit and held-fish screenshots](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/50514423528/artifacts/17319983114) were inspected. Local build and Pages verification passed; deployment run 50514782942 succeeded. This is functional preview evidence, not owner art/audio acceptance.
 
-## Difficulty investigation and proposed tuning (not implemented)
+## Counter timing and first breakout
 
-Current three-flick counter distances are 540, 743 and 945 raw pointer-lock
-pixels (distance must be accumulated within a 400 ms sample; each counter has
-a 1,750 ms deadline). The balance bar follows changing targets while gravity
-pulls it down; its first breakout occurs after only 2.5–5 seconds, which is
-less than the minimum uninterrupted 3.15 seconds to fill the bar in some runs.
-Different mouse DPI and browser event cadence magnify this difficulty.
+A new fish can break out after 4–6 seconds, allowing accurate tracking to
+land it before the first interruption. Later breakouts retain their original
+2.5–5 second interval. Alternating reel controls, gravity, failure limits,
+landing and rewards remain unchanged.
 
-For owner playtest, propose first testing 300/420/540 px, a 550 ms sample,
-a 2,200 ms counter deadline, and a first breakout of 4–6 s. Keep the same
-alternating-button reel and three-flick counter, then measure successful catches
-and average time with both a mouse and trackpad. Do not silently adopt these
-numbers or add tiers. Unit and reproducible browser checks verify the normal
-reel motor, not final difficulty or quality. See #603 and #294.
+Each counter allows 2,200 ms to react. Pull 300, 420 and 540 pointer-lock
+pixels respectively toward the arrow within a 550 ms sample. An expired
+sample clears the displayed meter and the next mouse delta starts a fresh
+attempt within the current deadline. Previous tuning required 540, 743 and
+945 pixels within 400 ms and allowed only 1,750 ms per counter.
+
+These settings are provisional. Verify comfortable input with a range of
+mouse sensitivities and trackpads, including diagonal movement, repeated
+attempts, failures, cancellation and a complete successful catch.

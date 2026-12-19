@@ -60,7 +60,7 @@ export function setupFishingHud(
           <div id="fishing-click-cue" class="sr-only">ALTERNATE LEFT / RIGHT CLICK</div>
           <div class="sr-only">
             <span id="fishing-pull-stage">PULL DISTANCE · I</span>
-            <strong id="fishing-pull-distance">0 / 540 px</strong>
+            <strong id="fishing-pull-distance">0 / ${fishingFlickDistanceFor(0)} px</strong>
           </div>
           <div class="sr-only" aria-label="Counter pull toward target">
             <div id="fishing-pull-fill"></div>
@@ -102,7 +102,7 @@ export function setupFishingHud(
   let active=false,phase:Phase="ready",reel:FishingReel|null=null;
   let correct=0,misses=0,round=0;
   let waitUntil=0,lastFrame=0;
-  let sampleStarted=0,sampleLast=0,dx=0,dy=0;
+  let sampleStarted=0,dx=0,dy=0;
   let target:FishingFlick=fishingDirectionFor(0,0);
   let requiredDistance=fishingFlickDistanceFor(0);
   let note="";
@@ -212,7 +212,7 @@ export function setupFishingHud(
     aim.dataset.grade="";
     showPull(0,0);
     waitUntil=now+FLICK_WINDOW_MS;
-    dx=0;dy=0;sampleStarted=0;sampleLast=0;
+    dx=0;dy=0;sampleStarted=0;
     note="Flick "+target.label+"";
     tip="The fish tears "+(escaping?.label.toLowerCase()??"away")+
       ". Counter with the mouse ("+target.glyph+").";
@@ -262,19 +262,17 @@ export function setupFishingHud(
   const move=(event:MouseEvent)=>{
     if(!active||phase!=="flick"||document.pointerLockElement!==canvas)return;
     const now=performance.now();
-    if(!sampleStarted||now-sampleLast>FLICK_SAMPLE_MS){
+    if(now>=waitUntil){miss(now);return;}
+    if(!sampleStarted||now-sampleStarted>FLICK_SAMPLE_MS){
       sampleStarted=now;dx=0;dy=0;
     }
-    sampleLast=now;dx+=event.movementX;dy+=event.movementY;
+    dx+=event.movementX;dy+=event.movementY;
     rod.flick(event.movementX,event.movementY);
     showPull(dx,dy);
     const grade=scoreFishingFlick(dx,dy,now-sampleStarted,target,
       requiredDistance);
     if(grade==="too-small")return;
     if(grade==="perfect"||grade==="good"){hit(grade,now);return;}
-    if(grade==="too-slow"){
-      sampleStarted=now;dx=0;dy=0;return;
-    }
     miss(now);
   };
 
@@ -359,6 +357,9 @@ export function setupFishingHud(
     }else if(phase==="flick"){
       if(now>=waitUntil)miss(now);
       else{
+        if(sampleStarted&&now-sampleStarted>FLICK_SAMPLE_MS){
+          sampleStarted=0;dx=0;dy=0;showPull(0,0);
+        }
         timer.style.width=((waitUntil-now)/FLICK_WINDOW_MS*100).toFixed(1)+"%";
         aim.style.setProperty("--time",timer.style.width);
       }

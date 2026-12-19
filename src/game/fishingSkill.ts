@@ -13,12 +13,11 @@ export const FISHING_FLICKS=[
 export type FishingFlick=typeof FISHING_FLICKS[number];
 export type FlickGrade="perfect"|"good"|"miss"|"too-small"|"too-slow";
 export const REQUIRED_FLICKS=3,MAX_MISSES=3;
-export const FLICK_WINDOW_MS=1750;
-// Real pointer-lock travel now requires roughly 4.5x the previous distance.
-// Keep the original 400ms sample: committed, fast full-arm flicks rather than
-// tiny wrist nudges. Misses never reduce the current distance requirement.
-export const FLICK_DISTANCE_BY_COUNTER=[540,743,945] as const;
-export const FLICK_SAMPLE_MS=400;
+export const FLICK_WINDOW_MS=2200;
+// Each pull still needs forward travel along the shown axis. Give slower
+// mouse settings a longer sample and keep the three stages progressive.
+export const FLICK_DISTANCE_BY_COUNTER=[300,420,540] as const;
+export const FLICK_SAMPLE_MS=550;
 export function fishingFlickDistanceFor(successes:number):number {
   const index=Number.isFinite(successes)?Math.max(0,Math.floor(successes)):0;
   return FLICK_DISTANCE_BY_COUNTER[
