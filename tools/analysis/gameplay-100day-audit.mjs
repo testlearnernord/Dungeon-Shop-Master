@@ -21,6 +21,13 @@ import {createProgressionLoopTelemetry} from "./progression-loop-telemetry.mjs";
 const createUtilityShadow=process.env.AUDIT_UTILITY_SHADOW==="1"
   ?(await import("./hero-utility-shadow.mjs")).createHeroUtilityShadow:null;
 
+// Opt-in: audit an actual, deterministic Galvik intervention against the same
+// storefront policy, not a simulated item or a global visibility override.
+const galleryTreatment=process.env.AUDIT_GALLERY_TREATMENTS
+  ? await import("./gallery-preparation-audit.mjs"):null;
+const treatments=process.env.AUDIT_GALLERY_TREATMENTS?.split(",")??["passive"];
+if(treatments.some(t=>t!=="passive"&&t!=="kindle-shortcut"))throw Error("Unknown gallery treatment");
+
 const DAYS = Number(process.env.AUDIT_DAYS ?? 100);
 const SEED = Number(process.env.AUDIT_SEED ?? 7351);
 const MODES = (process.env.AUDIT_MODES ?? "absent,consumables,equipment,full").split(",");
@@ -282,7 +289,7 @@ function classifyDeaths(metrics,previous,state,added) {
       role:hero.role,startingHero:metrics.startingIds.has(hero.id)});
   }
 }
-function run(mode){
+function run(mode,treatment){
   const telemetry=createCampaignTelemetry(SEED);
   const combatExposure=createCombatExposureTelemetry();
   const bossExposure=createBossExposureTelemetry();
@@ -294,12 +301,14 @@ function run(mode){
   const store=setup(mode,entry=>{
     if(entry.stage!=="movement")telemetry.observe(entry);
   });
+  const galleryIntervention=galleryTreatment?.applyGalleryTreatment(store,treatment);
   telemetry.sample(store.state);loop?.sample(store.state);shadow?.sample(store.state);
   const digest=()=>{if(stateDigest)stateDigest.update(JSON.stringify(store.state)).update("\n");};
   digest();
   const initial=snap(store.state,0);
   const metrics={
     mode,seed:SEED,daysRequested:DAYS,
+    ...(galleryIntervention?{galleryIntervention}:{}),
     model:"real GameStore, scripted storefront and autonomous boss readiness",
     stockPolicy:eligibleSkus(mode),
     usedGearPolicy:buysUsedGear(mode)?{mode:"explicit-idealized-shortage-only",cashReserve:USED_GEAR_CASH_RESERVE}:"decline-all",
@@ -390,13 +399,13 @@ function run(mode){
        completed===DAYS)metrics.milestones.push(result);
     if(completed%10===0||completed===DAYS)
       console.log("AUDIT_PROGRESS "+JSON.stringify({
-        mode,completed,living:result.living,dead:result.dead,
+        mode,treatment,completed,living:result.living,dead:result.dead,
         shopGold:result.shopGold,heroesGold:result.heroGoldLiving,
         peakLevel:result.peakLevel,events:result.events,
         deepestFloor:telemetry.deepestFloor()
       }));
   }
-  const reportPhase=phase=>console.log("AUDIT_REPORT_PHASE "+JSON.stringify({mode,phase}));
+  const reportPhase=phase=>console.log("AUDIT_REPORT_PHASE "+JSON.stringify({mode,treatment,phase}));
   reportPhase("final-snapshot");
   const final=snap(store.state,DAYS);
   metrics.final=final;
@@ -497,17 +506,17 @@ function logReport(metrics){
     combatExposure:exposureSummary,bossExposure:bossSummary}));
 }
 const reports=[],failures=[];
-console.log("AUDIT_START "+JSON.stringify({DAYS,SEED,MODES,commit:process.env.GITHUB_SHA??"local"}));
-for(const mode of MODES){
+console.log("AUDIT_START "+JSON.stringify({DAYS,SEED,MODES,treatments,commit:process.env.GITHUB_SHA??"local"}));
+for(const mode of MODES)for(const treatment of treatments){
   try{
-    const report=run(mode);
+    const report=run(mode,treatment);
     reports.push(report);
-    console.log("AUDIT_REPORT_PHASE "+JSON.stringify({mode,phase:"persist"}));
+    console.log("AUDIT_REPORT_PHASE "+JSON.stringify({mode,treatment,phase:"persist"}));
     writeFileSync("gameplay-100day-audit.json",JSON.stringify({reports,failures},null,2));
     logReport(report);
   }
   catch(error){
-    const failure={mode,message:String(error),stack:error?.stack??""};
+    const failure={mode,treatment,message:String(error),stack:error?.stack??""};
     failures.push(failure);
     console.error("AUDIT_FAILURE "+JSON.stringify(failure));
     writeFileSync("gameplay-100day-audit.json",JSON.stringify({reports,failures},null,2));
