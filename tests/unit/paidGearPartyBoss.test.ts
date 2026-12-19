@@ -29,10 +29,10 @@ test("physically purchased gear carries into the real Floor-10 GroupCombat hero"
         ({...slot,itemId:null,quantity:0}))},
   };
   const merchant=new GameStore(start);
-  assert.match(merchant.purchase("iron-sword",1,1101),/Bought 1 Iron Sword/);
-  assert.match(merchant.purchase("leather-vest",1,1102),/Bought 1 Leather Vest/);
-  assert.match(merchant.transfer("shelf-1-slot-1","iron-sword","stock"),/Placed Iron Sword/);
-  assert.match(merchant.transfer("shelf-1-slot-2","leather-vest","stock"),/Placed Leather Vest/);
+  assert.match(merchant.purchase("iron-sword",1,1101),/Bought 1 T1 Sword & Shield/);
+  assert.match(merchant.purchase("leather-vest",1,1102),/Bought 1 T1 Leather Vest/);
+  assert.match(merchant.transfer("shelf-1-slot-1","iron-sword","stock"),/Placed T1 Sword & Shield/);
+  assert.match(merchant.transfer("shelf-1-slot-2","leather-vest","stock"),/Placed T1 Leather Vest/);
   const stocked=merchant.state;
   assert.equal(stocked.shopEconomy.bag["iron-sword"],0);
   assert.equal(stocked.shopEconomy.bag["leather-vest"],0);

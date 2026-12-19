@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { advanceDay, createGameState } from "../../src/game/gameState.ts";
 import { issueShopCredit } from "../../src/game/shopCredit.ts";
-import { summarizeLedger } from "../../src/merchantLedger.ts";
+import { summarizeLedger } from "../../src/game/merchantLedgerSummary.ts";
 
 test("day-close ledger displays shop loans separately from sales and keeps unpaid debt",()=>{
   const initial=createGameState(7351);

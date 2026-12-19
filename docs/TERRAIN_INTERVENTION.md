@@ -1,4 +1,4 @@
-# Galvik world brushes — Alpha v62 candidate
+# Galvik world brushes — Alpha v62
 
 ## Owner intent
 Observation remains the primary experience; interventions are optional, local,

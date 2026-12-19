@@ -1,4 +1,4 @@
-# Cellar fishing — Alpha v62 candidate
+# Cellar fishing — Alpha v62
 
 The owner-rejected flooded-chest/Dredge/pond ore transfer has been removed.
 Fishing keeps the existing successful-catch counter and recovery of up to 15
@@ -13,6 +13,8 @@ raised rod and line attached to its mouth. It hangs in front of the camera for
 the remainder of the 2.65-second render-clock sequence. Only after cleanup may
 a new randomized bite occur. Escape removes the visuals and never revokes or
 duplicates the committed catch. No 3D mesh, particle or animation awards loot.
+
+Exact revised head `5161a2d` passed [CI run 50514423528](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/50514423528): 95 core units, menu smoke and a real alternating mouse input catch. The [water-exit and held-fish screenshots](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/50514423528/artifacts/17319983114) were inspected. Local build and Pages verification passed; deployment run 50514782942 succeeded. This is functional preview evidence, not owner art/audio acceptance.
 
 ## Difficulty investigation and proposed tuning (not implemented)
 

@@ -10,6 +10,10 @@ test("production floors have deterministic connected geometry measurements",()=>
       assert.deepEqual(a,describeDungeonGeometry(generateExpeditionLayout(seed,floor)));
       assert.equal(a.walkableTiles,a.roomTiles+a.corridorTiles);
       assert(a.gridCycleRank>=0);
+      if(floor===2){
+        assert(a.deepWaterTiles>0);
+        assert.equal(a.walkableTiles+a.deepWaterTiles,map.tiles.filter(t=>t!=="wall").length);
+      }
       assert(a.stairDistance>0);
       assert(a.emptyDeadEndTiles<=a.deadEndTiles);
     }

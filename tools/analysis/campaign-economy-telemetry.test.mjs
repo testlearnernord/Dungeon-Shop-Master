@@ -50,6 +50,21 @@ test("discovery receipt classification is not a material or gear purchase",()=>{
   assert.deepEqual(metrics.materialsBought,{});
   assert.deepEqual(metrics.usedGearBought,{});
 });
+test("current unique relic purchase is measured as discovery expense, not forge material",()=>{
+  const base=fixture(),hero=base.adventurers[0],id=hero.id;
+  const before={...base,uniqueRelics:[{id:"surveyor-plan",status:"carried",
+    heroId:id,foundDay:base.day,cycle:0}],
+    adventurers:base.adventurers.map(h=>h.id===id?{...h,inventory:{...h.inventory,finds:{}}}:h)};
+  const store=new GameStore(before);
+  assert(store.buybackAtChest(id,BUYBACK_DOCK));
+  const receipt=store.state.events.at(-1);
+  assert.equal(receipt.type,"relic-buyback");assert.equal(receipt.relicId,"surveyor-plan");
+  const metrics=newBuybackMetrics();
+  recordAuditBuyback(metrics,before,store.state);
+  assert.equal(metrics.discoveriesBought,1);assert.equal(metrics.discoveryBuybackGold,12);
+  assert.equal(metrics.buybackGold,12);
+  assert.deepEqual(metrics.materialsBought,{});assert.deepEqual(metrics.usedGearBought,{});
+});
 test("unpaid carts remain merchant stock and dead gear is not living demand",()=>{
   const before=fixture(),dead=before.adventurers[1];
   const state={...before,adventurers:before.adventurers.map(h=>h.id===dead.id?
