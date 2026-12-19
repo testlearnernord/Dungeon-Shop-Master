@@ -341,7 +341,6 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
   const stepCounts=new Map(state.liveDungeon.heroes.map(v=>[v.heroId,v]));
   let dungeonWorlds=[...state.dungeonWorlds];
   let uniqueRelics=state.uniqueRelics??[];
-  let galvik=state.galvik;
   let fallenHeroes=state.fallenHeroes;
   const clearedLevel10=state.dungeonFloors.some(f=>
     f.floor===CAVE_TROLL_FLOOR&&f.cleared);
@@ -414,7 +413,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const floor=hero.floor as SpatialDungeonFloor;
     const world=dungeonWorldAt(dungeonWorlds,floor);
     const roster=state.adventurers.map(h=>byId.get(h.id)!);
-    const layout=generateExpeditionLayout(state.seed,floor,world.openedWalls,galvik.ebbUntil>tick,galvik.lumenUntil>tick,world.terrain);
+    const layout=generateExpeditionLayout(state.seed,floor,world.openedWalls,state.galvik.ebbUntil>tick,state.galvik.lumenUntil>tick,world.terrain);
     const homeward=returns.find(j=>j.heroId===hero.id&&
       j.phase==="backtrack");
     const priorPlan=plans.get(hero.id);
@@ -818,11 +817,6 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
       ?negotiatePartyFloorDecisions(result.ticks.map(t=>t.adventurer),
         independent,sharedRouteExhausted):independent;
     const committedPosition=result.world.heroes.find(p=>p.heroId===hero.id)??known;
-    // A disturbed deposit is separate from the hero's actual chest contents.
-    // One slot across floor and pond, even for simultaneous party rewards.
-    if(galvik.salvage==="empty"&&waterDepth(layout,committedPosition)>0&&
-       result.ticks.some(t=>t.replay.steps.some(step=>step.action==="treasure")))
-      galvik={...galvik,salvage:"loose",salvageCell:committedPosition.z*layout.width+committedPosition.x};
     const committedMemory=seen&&threat?recordDungeonThreatObservation(layout,oldMemory,
       seen,tick,known,committedPosition,result.pendingCombat?null:threat):
       memory?remembered&&remembered.action!=="SEEKING_SUPPORT"&&!result.pendingCombat
@@ -953,7 +947,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
   // Offscreen packs never wait for the spectator or Galvik's Table.
   for(let floor=1;floor<=9;floor++){
     const ordinary=floor as SpatialDungeonFloor;
-    const layout=generateExpeditionLayout(state.seed,ordinary,dungeonWorldAt(dungeonWorlds,ordinary).openedWalls,galvik.ebbUntil>tick,galvik.lumenUntil>tick,dungeonWorldAt(dungeonWorlds,ordinary).terrain);
+    const layout=generateExpeditionLayout(state.seed,ordinary,dungeonWorldAt(dungeonWorlds,ordinary).openedWalls,state.galvik.ebbUntil>tick,state.galvik.lumenUntil>tick,dungeonWorldAt(dungeonWorlds,ordinary).terrain);
     const world=dungeonWorldAt(dungeonWorlds,ordinary);
     const activeHeroes=finalRoster.filter(h=>eligible(h)&&h.floor===ordinary)
       .map(h=>getSpatialDungeonProgress(world,h.id,layout));
@@ -1098,7 +1092,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     ...state,worldClock:clock,
     dungeonParties:party.parties,
     adventurers:finalRoster,
-    fallenHeroes,uniqueRelics,galvik,
+    fallenHeroes,uniqueRelics,
     dungeonWorlds,
     rngState,
     liveDungeon:{enabled:true,lastStepTick:tick,

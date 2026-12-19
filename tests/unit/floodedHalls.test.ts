@@ -57,7 +57,7 @@ test("only successful powers spend mana and Ebb expires on the saved simulation 
   const store=new GameStore(createGameState(seed));
   store.enableLiveDungeon();
   const before=store.state;
-  store.castFloodPower(1,"ebb");store.castFloodPower(2,"dredge");
+  store.castFloodPower(1,"ebb");store.castFloodPower(2,"dredge" as never);
   assert.equal(store.state,before);
   store.castWallbreaker(1,"crypt-shortcut");store.castWallbreaker(1,"crypt-shortcut");
   assert.equal(manaAvailable(store.state),80);
@@ -83,7 +83,7 @@ test("only successful powers spend mana and Ebb expires on the saved simulation 
   assert.equal(poor.state,denied);
 });
 
-test("a real chest disturbs one deposit, a catch delivers it once, heroes keep their loot",()=>{
+test("flooded chests keep actual hero loot; drying and catching fish never grants forge ore",()=>{
   const g=createGameState(seed),l=generateExpeditionLayout(seed,2);
   const h={...g.adventurers[0],status:"exploring" as const,floor:2 as const};
   const p={x:11,z:4},visited=dungeonShortestPath(l,l.entrance,p).map(q=>q.z*l.width+q.x);
@@ -91,29 +91,29 @@ test("a real chest disturbs one deposit, a catch delivers it once, heroes keep t
   const store=new GameStore({...g,adventurers:[h,...g.adventurers.slice(1)],dungeonWorlds:[{floor:2,world}]});
   store.enableLiveDungeon();store.advanceWorldTime(50);
   assert(store.state.dungeonWorlds.find(w=>w.floor===2)!.world.resolvedFeatureIds.includes("treasure-0"));
-  assert.equal(store.state.galvik.salvage,"loose");
+  assert.equal(Object.hasOwn(store.state.galvik,"salvage"),false);
   assert.equal(selectLiveFloorSpectatorFrame(store.state,2)?.heroes.find(hero=>hero.id===h.id)?.observation?.water,"enter");
   const loot=store.state.adventurers;
-  const cell=store.state.galvik.salvageCell!;
-  const deposit={x:cell%l.width,z:Math.floor(cell/l.width)};
-  assert(l.features.some(f=>f.kind==="treasure"&&f.x===deposit.x&&f.z===deposit.z));
+  const deposit=l.features.find(f=>f.id==="treasure-0")!;
   store.castTerrain(2,"water",deposit,true);store.castTerrain(2,"water",deposit,true);
   assert.equal(store.state.adventurers,loot);
   assert.equal(manaAvailable(store.state),95);
   const reload=new GameStore(parseSave(serializeSave(store.state)));
   const ore=reload.state.shopEconomy.materialStorage["iron-ore"];
-  assert.match(reload.recordCellarCatch(),/Iron Ore/);
+  assert.match(reload.recordCellarCatch(),/Cave fish caught! Total: 1. \+5 mana/);
   assert.equal(manaAvailable(reload.state),100);
-  reload.castFloodPower(2,"dredge");reload.recordCellarCatch();
-  assert.equal(reload.state.galvik.salvage,"empty");
+  const before=reload.state;
+  reload.castFloodPower(2,"dredge" as never);assert.equal(reload.state,before);
+  reload.recordCellarCatch();
+  assert.equal(reload.state.cellarFishCaught,2);
   assert.equal(manaAvailable(reload.state),100);
-  assert.equal(reload.state.shopEconomy.materialStorage["iron-ore"],ore+1);
+  assert.equal(reload.state.shopEconomy.materialStorage["iron-ore"],ore);
 });
 
-test("v61 rejects older and malformed campaign data",()=>{
+test("v62 rejects older and malformed campaign data",()=>{
   const save=createSave(createGameState(seed));
-  assert.throws(()=>parseSave(JSON.stringify({...save,simulationVersion:59})));
-  for(const patch of [{since:1},{spent:-1},{spent:126},{ebbUntil:EBB_TICKS+1},{lumenUntil:LUMEN_TICKS+1},{lumenUntil:-1},{salvage:"full"}]){
+  assert.throws(()=>parseSave(JSON.stringify({...save,simulationVersion:61})));
+  for(const patch of [{since:1},{spent:-1},{spent:126},{ebbUntil:EBB_TICKS+1},{lumenUntil:LUMEN_TICKS+1},{lumenUntil:-1},{salvage:"pond"},{salvageCell:106}]){
     const payload={...save.payload,galvik:{...save.payload.galvik,...patch}};
     assert.throws(()=>parseSave(JSON.stringify({...save,payload})),/galvik/);
   }

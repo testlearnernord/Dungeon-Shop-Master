@@ -1,4 +1,4 @@
-# Galvik world brushes — Alpha v61 candidate
+# Galvik world brushes — Alpha v62 candidate
 
 ## Owner intent
 Observation remains the primary experience; interventions are optional, local,
@@ -18,8 +18,8 @@ each action through the same command that commits it. Time freeze remains free;
 stationary clicks cast, drag orbits, and returning to observation resumes time.
 Selecting a brush uses the full divine map without closing the inspected dossier.
 The pending spell effect uses presentation time, even while the world is paused.
-The old timed Ebb/Lumen/Dredge command helpers remain internal regression
-fixtures; they are not accessible from the new dock.
+The old timed Ebb/Lumen helpers remain internal regression fixtures; they are
+not accessible from the new dock. Dredge is removed, including its saved state.
 
 ## Floors and meaningful choices
 
@@ -40,10 +40,8 @@ starting route. The water mask, slowness and impassability use the real grid.
 | Sunken vault | Dry center, descending perimeter and submerged recesses | Change the approach to treasure |
 
 Water depth one slows ordinary hero and monster traversal, not the existing
-60-Hz combat stage. Depth two is impassable. An actual submerged chest can
-disturb a loose ore deposit; a right click lowering its water transfers it to
-the cellar pond; the next landed fish settles one Iron Ore. No reward from
-flooding arbitrary tiles. Water shader, wet stone, waterline marks, piers,
+60-Hz combat stage. Depth two is impassable. Normal chest loot belongs to the actual hero. Water editing neither spawns ore
+nor transfers materials to the cellar pond. Fishing does not award forge ore. Water shader, wet stone, waterline marks, piers,
 bronze grates and chains are an initial visual treatment.
 
 ### Floor 03 — Lantern Galleries

@@ -2,8 +2,8 @@ import type {GameState} from "./gameState.ts";
 import {galvikManaCapacity} from "./uniqueRelics.ts";
 import {WORLD_TICKS_PER_GAME_MINUTE} from "./worldClock.ts";
 
-export const POWER_COST={wall:20,ebb:35,dredge:25,lumen:30} as const;
-export type FloodPower="ebb"|"dredge";
+export const POWER_COST={wall:20,ebb:35,lumen:30} as const;
+export type FloodPower="ebb";
 export const EBB_TICKS=60*WORLD_TICKS_PER_GAME_MINUTE;
 export const LUMEN_TICKS=60*WORLD_TICKS_PER_GAME_MINUTE;
 export const REGEN_TICKS=5*WORLD_TICKS_PER_GAME_MINUTE;
@@ -13,8 +13,6 @@ export interface GalvikState {
   readonly since:number;
   readonly ebbUntil:number;
   readonly lumenUntil:number;
-  readonly salvage:"empty"|"loose"|"pond";
-  readonly salvageCell?:number;
 }
 
 function regenerated(state:GameState):number{
@@ -33,12 +31,9 @@ export function changeMana(state:GameState,cost:number):GalvikState{
 }
 
 export function floodPowerBlock(state:GameState,floor:number,power:FloodPower):string|null{
+  if(power!=="ebb")return "Unknown flood power.";
   if(!state.liveDungeon.enabled||floor!==2)return "Available on Floor 02.";
   if(power==="ebb"&&state.galvik.ebbUntil>state.worldClock.tick)return "The water is already low.";
-  if(power==="dredge"){
-    if(state.galvik.salvage==="pond")return "Land a fish to recover the ore.";
-    if(state.galvik.salvage!=="loose")return "A hero must open a flooded chest first.";
-  }
   return manaAvailable(state)<POWER_COST[power]?"Not enough mana.":null;
 }
 
@@ -46,11 +41,8 @@ export function castFloodPower(state:GameState,floor:number,power:FloodPower){
   const block=floodPowerBlock(state,floor,power);
   if(block)return {state,message:block};
   const paid=changeMana(state,POWER_COST[power]);
-  const {salvageCell:_cell,...withoutDeposit}=paid;
-  const galvik:GalvikState=power==="ebb"?{...paid,ebbUntil:state.worldClock.tick+EBB_TICKS}:
-    {...withoutDeposit,salvage:"pond"};
-  return {state:{...state,galvik},message:power==="ebb"?
-    "The sluice is clear for 60 seconds.":"Ore swept to the cellar pond. Land a fish to retrieve it."};
+  return {state:{...state,galvik:{...paid,ebbUntil:state.worldClock.tick+EBB_TICKS}},
+    message:"The sluice is clear for 60 seconds."};
 }
 
 /** Floor-wide light is deliberately symmetric: monsters see further too. */

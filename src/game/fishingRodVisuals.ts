@@ -8,6 +8,8 @@ import type {Scene} from "@babylonjs/core/scene";
 import type {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
 import {CELLAR_FLOOR_Y} from "./cellarRoom.ts";
 import {DEFAULT_CELLAR_POND,type CellarPondPlacement} from "./cellarRoom.ts";
+import {FISH_LANDING_SECONDS} from "./fishingLandingPose.ts";
+import {setupFishingLandingVisual} from "./fishingLandingVisual.ts";
 import {setupFishingFishVisuals} from "./fishingFishVisuals.ts";
 import type {ScreenPull} from "./fishingPullPresentation.ts";
 
@@ -64,6 +66,7 @@ export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPon
   const initial=getPond();
   const water=new Vector3(initial.x,CELLAR_FLOOR_Y+.17,initial.z);
   const hookedFish=setupFishingFishVisuals(scene,camera,getPond);
+  const landing=setupFishingLandingVisual(scene,camera);
   let line:LinesMesh=MeshBuilder.CreateLines("fishing-rod-visible-line",{
     points:[new Vector3(0,0,0),new Vector3(0,0,0),
       new Vector3(0,0,0),water.clone()],updatable:true,
@@ -102,16 +105,18 @@ export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPon
     const dt=Math.min(.05,scene.getEngine().getDeltaTime()/1000);
     elapsed+=dt;impact=Math.max(0,impact-dt*3.2);
     hookedFish.update(dt);
+    landing.update(dt);
     const tension=hookedFish.lineTension;
     const sway=Math.sin(elapsed*3)*.012;
     // The fish loading the line bows the rod rather than merely shaking it.
-    rig.rotation.x=-.035+impact*.25+sway+tension*.09;
+    rig.rotation.x=-.035+impact*.25+sway+tension*.09-landing.rodLift;
     rig.rotation.z=impact*.20+tension*Math.sin(elapsed*13)*.027;
     if(!cast)return;
     const pull=hookedFish.bobberOffset;
     bobber.position.set(water.x+pull.x,water.y+
       Math.sin(elapsed*4.5)*.035-tension*.065,
       water.z+pull.z);
+    if(landing.active)bobber.position.copyFrom(landing.hook);
     ring.position.x=bobber.position.x;
     ring.position.z=bobber.position.z;
     ring.scaling.setAll(1+.18*Math.sin(elapsed*3.8)+tension*.35);
@@ -120,7 +125,7 @@ export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPon
     const start=tip.getAbsolutePosition().clone();
     // Four points let the existing line soften at rest and visually tighten
     // toward a straight cable when the hooked fish yanks the float.
-    const sag=.25*(1-tension)+.018;
+    const sag=landing.active?.015:.25*(1-tension)+.018;
     const bendA=Vector3.Lerp(start,bobber.position,.32);
     const bendB=Vector3.Lerp(start,bobber.position,.70);
     bendA.y-=sag; bendB.y-=sag*.78;
@@ -134,12 +139,12 @@ export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPon
     }
   });
   const thisFinishCast=()=>{
-    cast=false;hookedFish.setCast(false);
+    cast=false;hookedFish.setCast(false);landing.clear();
     line.setEnabled(false);bobber.setEnabled(false);ring.setEnabled(false);
   };
   return {
     setActive(enabled:boolean){
-      active=enabled;
+      active=enabled;landing.clear();
       if(enabled){
         const pond=getPond();water.set(pond.x,CELLAR_FLOOR_Y+.17,pond.z);
         originalYaw=camera.rotation.y;originalPitch=camera.rotation.x;
@@ -157,7 +162,7 @@ export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPon
       if(!enabled)cast=false;
     },
     setCast(value:boolean){
-      cast=value;resolveRemaining=0;
+      cast=value;resolveRemaining=0;landing.clear();
       hookedFish.setCast(value);
       line.setEnabled(active&&cast);
       bobber.setEnabled(active&&cast);
@@ -179,9 +184,13 @@ export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPon
       impact=1.2;
     },
     resolve(won:boolean){
-      hookedFish.resolved(won);
+      if(won){
+        landing.start(hookedFish.position);
+        hookedFish.setCast(false);
+        ring.setEnabled(false);bobber.setEnabled(false);
+      }else hookedFish.resolved(false);
       impact=won ? .45 : 1.1;
-      resolveRemaining=.78;
+      resolveRemaining=won?FISH_LANDING_SECONDS:.78;
     },
     flick(dx:number,dy:number){
       if(!active)return;
@@ -196,6 +205,7 @@ export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPon
       camera.rotation.x=Math.max(originalPitch-.045,Math.min(originalPitch+.045,
         basePitch+dy*.000025))+tug.pitch;
     },
+    get isResolving(){return resolveRemaining>0;},
     get isVisible(){return rig.isEnabled()&&active;},
     get fishPull(){return hookedFish.pullDirection;},
     get cameraPull(){return hookedFish.cameraTug;},
