@@ -497,21 +497,25 @@ export function lanternGalleryLayout(layout:DungeonLayout):DungeonLayout {
   return galleryWithSources(layout,[...new Set(sources)].sort((a,b)=>a-b));
 
 }
-/** Illumination spreads along connected stone, never through a wall.
- * The radius is three cardinal cells, shared by simulation and presentation. */
-function galleryWithSources(layout:DungeonLayout,sources:readonly number[],baseDark?:readonly boolean[]):DungeonLayout {
-  const lit=new Set<number>();
-  for(const start of sources){
-    const queue=[{cell:start,dist:0}],seen=new Set([start]);
-    for(let i=0;i<queue.length;i++){
-      const {cell,dist}=queue[i];lit.add(cell);
-      if(dist===3)continue;
-      for(const q of dungeonNeighbors(layout,{x:cell%layout.width,z:Math.floor(cell/layout.width)})){
-        const key=q.z*layout.width+q.x;
-        if(!seen.has(key)){seen.add(key);queue.push({cell:key,dist:dist+1});}
-      }
+/** One emitter's actual connected footprint (distance in cardinal steps).
+ * Both the sight mask and the observer renderer use this graph. */
+export function gallerySourceCoverage(layout:DungeonLayout,start:number):ReadonlyMap<number,number>{
+  const seen=new Map([[start,0]]),queue=[start];
+  for(let i=0;i<queue.length;i++){
+    const cell=queue[i],dist=seen.get(cell)!;
+    if(dist===3)continue;
+    for(const q of dungeonNeighbors(layout,{x:cell%layout.width,z:Math.floor(cell/layout.width)})){
+      const key=q.z*layout.width+q.x;
+      if(!seen.has(key)){seen.set(key,dist+1);queue.push(key);}
     }
   }
+  return seen;
+}
+
+/** Illumination spreads along connected stone, never through a wall. */
+function galleryWithSources(layout:DungeonLayout,sources:readonly number[],baseDark?:readonly boolean[]):DungeonLayout {
+  const lit=new Set<number>();
+  for(const start of sources)for(const cell of gallerySourceCoverage(layout,start).keys())lit.add(cell);
   const dark=layout.tiles.map((t,i)=>t!=="wall"&&!lit.has(i));
   return {...layout,gallery:{dark,sources,baseDark:baseDark??dark}};
 }

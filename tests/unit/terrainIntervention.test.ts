@@ -1,3 +1,5 @@
+import {galleryLightingPlan,GALLERY_LOCAL_LIGHT_LIMIT} from "../../src/game/galleryLightingPlan.ts";
+import {gallerySourceCoverage,generateExpeditionLayout,applyTerrainEdits} from "../../src/game/dungeonLayout.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createGameState} from "../../src/game/gameState.ts";
@@ -73,4 +75,25 @@ test("Protected stairs, outer ring, wrong floor and insufficient mana are no-ops
   assert.equal(store.state,before);
   const poor=new GameStore({...before,galvik:{...before.galvik,spent:100}});
   assert.equal(poor.state,terrainIntervention(poor.state,3,"light",liveExpeditionLayout(poor.state,3).entrance,false).state);
+});
+
+test("gallery render batches keep actual connected light masks and bounded light lists",()=>{
+  for(const seed of [1,42,7351,2026]){
+    const base=generateExpeditionLayout(seed,3);
+    const plan=galleryLightingPlan(base);
+    assert(base.gallery!.dark.some(Boolean));
+    for(let i=0;i<base.tiles.length;i++){
+      const assigned=plan.get(i)??[];
+      assert(assigned.length<=GALLERY_LOCAL_LIGHT_LIMIT);
+      if(base.tiles[i]!=="wall"){
+        assert.equal(assigned.length===0,base.gallery!.dark[i]);
+        for(const source of assigned)assert(gallerySourceCoverage(base,source).has(i));
+      }
+    }
+    const target=base.gallery!.dark.findIndex(Boolean);
+    const lit=applyTerrainEdits(base,[{cell:target,value:1}]);
+    assert(galleryLightingPlan(lit).get(target)?.includes(target));
+    assert.deepEqual(galleryLightingPlan(applyTerrainEdits(base,[{cell:target,value:0}])),plan);
+  }
+  assert.equal(galleryLightingPlan(generateExpeditionLayout(1,2)).size,0);
 });

@@ -1,9 +1,10 @@
 import {createTerrainBiomeRoomArt} from "./terrainBiomeArt.ts";
 import {terrainIntervention,type TerrainBrush,type TerrainAction} from "./terrainIntervention.ts";
 import {spawnTerrainEffect} from "./terrainFx.ts";
+import {galleryLightingPlan,GALLERY_OBSERVER_AMBIENT} from "./galleryLightingPlan.ts";
 import {PointLight} from "@babylonjs/core/Lights/pointLight";
 import type {Mesh} from "@babylonjs/core/Meshes/mesh";
-import {galleryDark,galleryTint,dungeonRoomContains} from "./dungeonLayout.ts";
+import {galleryTint,dungeonRoomContains} from "./dungeonLayout.ts";
 import {waterTint} from "./floodedHalls.ts";
 import {battleAction,battleClock,paintBattleTitle} from "../combatInterface.ts";
 import {VertexBuffer} from "@babylonjs/core/Buffers/buffer";
@@ -75,7 +76,7 @@ import {mapPoseFromCamera,mapCameraPosition,mapCameraTarget,
   dungeonNorthNeedleDegrees,dungeonCameraFootprint,
   type DungeonMapPose} from "./dungeonMapCamera.ts";
 import {
-  generateExpeditionLayout, liveExpeditionLayout,dungeonGeometryKey,tileAt,dungeonNeighbors, type DungeonLayout,
+  generateExpeditionLayout, liveExpeditionLayout,dungeonGeometryKey,tileAt, type DungeonLayout,
   type DungeonFeature, type DungeonPoint,
 } from "./dungeonLayout.ts";
 
@@ -105,6 +106,7 @@ export class DungeonViewer {
   setTerrainBrush(brush:TerrainBrush|null):void{
     this.terrainBrush=brush;this.terrainHoverKey="";
     this.terrainCursor?.setEnabled(false);this.hoverTooltip.hidden=true;
+    this.hoverTooltip.classList.remove("terrain-brush-caption");
     this.canvas.style.cursor=brush?"crosshair":"";
     // Full divine sight for the brush; retain the inspected dossier.
     this.replayScene?.setSelectedFloorHero(brush?null:this.selectedFloorHeroId);
@@ -134,9 +136,9 @@ export class DungeonViewer {
       this.terrainCursor.position.copyFrom(getWorld(this.layout,point));
       this.terrainCursor.position.y=tileAt(this.layout,point.x,point.z)==="wall"?WALL_HEIGHT+.12:.17;
       this.terrainCursor.setEnabled(true);
-      this.hoverTooltip.textContent="LMB · "+left.message+(left.cost?" ("+left.cost+" mana)":"")+"\nRMB · "+right.message+(right.cost?" ("+right.cost+" mana)":"");
+      this.hoverTooltip.textContent="LMB · "+left.message+(left.cost?" ("+left.cost+" mana)":"")+"     ◆     RMB · "+right.message+(right.cost?" ("+right.cost+" mana)":"");
     }
-    this.terrainCursor?.setEnabled(true);this.hoverTooltip.classList.remove("live-room-caption","monster-tooltip");this.hoverTooltip.hidden=false;this.placeMapHover(clientX,clientY);
+    this.terrainCursor?.setEnabled(true);this.hoverTooltip.classList.remove("live-room-caption","monster-tooltip");this.hoverTooltip.classList.add("terrain-brush-caption");this.hoverTooltip.hidden=false;
   }
   private commitTerrain(clientX:number,clientY:number,reverse:boolean):void{
     const brush=this.terrainBrush,floor=this.liveMapFloor,point=this.terrainPoint(clientX,clientY);
@@ -230,7 +232,7 @@ export class DungeonViewer {
       const card=render();if(!card)return false;
       this.hoverSignature=key;this.hoverTooltip.replaceChildren(card);
     }
-    this.hoverTooltip.classList.remove("live-room-caption");
+    this.hoverTooltip.classList.remove("live-room-caption","terrain-brush-caption");
     this.hoverTooltip.classList.add("monster-tooltip");this.hoverTooltip.hidden=false;this.placeMapHover(x,y);return true;
   }
   private showMonsterCardHover(card:MonsterCardView,x:number,y:number){
@@ -1126,7 +1128,7 @@ export class DungeonViewer {
   private showMapTooltip(label:string,clientX:number,clientY:number,terrain=false):void{
     // Bare tiles use a stable caption above the dock so they never cover actors under the cursor.
     this.hoverTooltip.classList.toggle("live-room-caption",terrain);
-    this.hoverTooltip.classList.remove("monster-tooltip");
+    this.hoverTooltip.classList.remove("monster-tooltip","terrain-brush-caption");
     hideHeroHover();
     this.hoverTooltip.hidden=!label;
     if(!label)return;
@@ -1155,8 +1157,9 @@ export class DungeonViewer {
     this.updateCompass();
 
     const ambient = new HemisphericLight("dungeon-ambient",new Vector3(0,1,0),scene);
-    ambient.intensity = layout.floor===3?.24:layout.floor===2?.55:.72;
-    ambient.groundColor=new Color3(.17,.21,.23);
+    ambient.intensity = layout.floor===3?GALLERY_OBSERVER_AMBIENT:layout.floor===2?.55:.72;
+    ambient.groundColor=layout.floor===3?new Color3(.29,.34,.43):new Color3(.17,.21,.23);
+    if(layout.floor===3)ambient.diffuse=new Color3(.82,.90,1);
     const makeMat=(id:string,hex:string,emissive=false) => {
       const mat=new StandardMaterial(id,scene);
       mat.diffuseColor=Color3.FromHexString(hex);
@@ -1205,7 +1208,7 @@ export class DungeonViewer {
     const normals=wallPrefab.getVerticesData(VertexBuffer.NormalKind)!;
     const colours:number[]=[];
     for(let i=1;i<normals.length;i+=3)
-      if(normals[i]>.9)colours.push(.32,.33,.40,1);
+      if(normals[i]>.9)colours.push(...(layout.floor===3?[.41,.43,.50,1]:[.32,.33,.40,1]));
       else colours.push(1,1,1,1);
     wallPrefab.setVerticesData(VertexBuffer.ColorKind,colours);
     wallPrefab.material=rock;
@@ -1229,12 +1232,35 @@ export class DungeonViewer {
     // their source mesh remaining visible even when individual tiles are fogged.
     wallPrefab.position.y=-900;
     floorPrefab.position.y=-900;
+    const lighting=galleryLightingPlan(layout);
+    const lightGroups=new Map<string,Mesh>(),sourceMembers=new Map<number,import("@babylonjs/core/Meshes/abstractMesh").AbstractMesh[]>();
+    // Only groups with identical light lists share one instanced draw. The
+    // scene-local prototype (not only the instances) must receive its lights.
+    const createTile=(prefab:Mesh,name:string,cell:number)=>{
+      const sources=lighting.get(cell)??[];
+      let source=prefab;
+      if(sources.length){
+        const key=prefab.name+":"+sources.join("-");
+        source=lightGroups.get(key)!;
+        if(!source){
+          source=prefab.clone("gallery-batch-"+key)!;
+          source.position.y=-900;source.isPickable=false;
+          lightGroups.set(key,source);
+          for(const id of sources){
+            const members=sourceMembers.get(id)??[];members.push(source);sourceMembers.set(id,members);
+          }
+        }
+      }
+      const mesh=source.createInstance(name);
+      for(const id of sources)sourceMembers.get(id)!.push(mesh);
+      return mesh;
+    };
     let walls=0,corridors=0,roomTiles=0;
     for(let z=0;z<layout.height;z++)for(let x=0;x<layout.width;x++) {
       const kind=tileAt(layout,x,z);
       const pos=getWorld(layout,{x,z});
       if(kind==="wall") {
-        const mesh=wallPrefab.createInstance("dungeon-wall-"+x+"-"+z);
+        const mesh=createTile(wallPrefab,"dungeon-wall-"+x+"-"+z,z*layout.width+x);
         mesh.position.set(pos.x,WALL_HEIGHT/2,pos.z);mesh.isPickable=true;mesh.metadata={terrainCell:{x,z}};
         const seal=layout.pilot?.walls.find(w=>w.x===x&&w.z===z);
         if(seal){
@@ -1248,8 +1274,8 @@ export class DungeonViewer {
       } else {
         const useRoom=kind==="room";
         const prefab=useRoom?roomPrefabs.get(roomThemes.get(z*layout.width+x)??"hall")!:floorPrefab;
-        const mesh=prefab.createInstance(
-          "dungeon-"+(useRoom?"room":"corridor")+"-tile-"+x+"-"+z);
+        const mesh=createTile(prefab,
+          "dungeon-"+(useRoom?"room":"corridor")+"-tile-"+x+"-"+z,z*layout.width+x);
         if(useRoom){
           roomTiles++;
           mesh.metadata={overviewRoomTile:true,roomCell:{x,z}};
@@ -1258,26 +1284,32 @@ export class DungeonViewer {
         replayTiles.push({x,z,mesh});
       }
     }
-    // Actual source objects and dynamic local lights, not black floor paint.
+    // Actual supernatural lanterns and scoped warm point lights. Ambient
+    // applies only to the spectator, never to hero sight or saved knowledge.
     if(layout.gallery?.sources){
       const gold=makeMat("gallery-light-orb","#ffd38a",true);gold.disableLighting=true;
+      gold.emissiveColor=new Color3(1,.66,.23);
+      const brass=makeMat("gallery-lantern-brass","#b89151");brass.specularColor=new Color3(.3,.22,.11);
       for(const cell of layout.gallery.sources){
         const x=cell%layout.width,z=Math.floor(cell/layout.width),p=getWorld(layout,{x,z});
-        const orb=MeshBuilder.CreateSphere("gallery-light-source-"+cell,{diameter:.30,segments:12},scene);
-        orb.position.copyFrom(p);orb.position.y=1.35;orb.material=gold;orb.isPickable=false;
-        replayTiles.push({x,z,mesh:orb});
-        const light=new PointLight("gallery-source-light-"+cell,orb.position.clone(),scene);
-        light.diffuse=new Color3(1,.69,.32);light.intensity=2.2;light.range=TILE_SIZE*3.1;
-        const lit=new Set([cell]),queue=[{x,z,d:0}];
-        for(let i=0;i<queue.length;i++){
-          const a=queue[i];if(a.d>=3)continue;
-          for(const q of dungeonNeighbors(layout,a)){
-            const k=q.z*layout.width+q.x;
-            if(!lit.has(k)){lit.add(k);queue.push({...q,d:a.d+1});}
-          }
+        const part=(mesh:Mesh,y:number,mat:StandardMaterial)=>{
+          mesh.position.copyFrom(p);mesh.position.y=y;mesh.material=mat;mesh.isPickable=false;
+          replayTiles.push({x,z,mesh});return mesh;
+        };
+        const orb=part(MeshBuilder.CreateSphere("gallery-light-source-"+cell,{diameter:.58,segments:12},scene),1.45,gold);
+        // A small floating cage, not an invisible point or black floor decal.
+        for(const [suffix,y] of [["base",1.14],["crown",1.76]] as const)
+          part(MeshBuilder.CreateCylinder("gallery-lantern-"+suffix+"-"+cell,{diameter:.75,height:.12,tessellation:10},scene),y,brass);
+        for(let i=0;i<4;i++){
+          const rail=part(MeshBuilder.CreateBox("gallery-lantern-rib-"+cell+"-"+i,{width:.066,height:.63,depth:.066},scene),1.45,brass);
+          rail.position.x+=Math.cos(i*Math.PI/2)*.34;rail.position.z+=Math.sin(i*Math.PI/2)*.34;
         }
-        light.includedOnlyMeshes=replayTiles.filter(t=>lit.has(t.z*layout.width+t.x)||
-          tileAt(layout,t.x,t.z)==="wall"&&[t.z*layout.width+t.x-1,t.z*layout.width+t.x+1,(t.z-1)*layout.width+t.x,(t.z+1)*layout.width+t.x].some(k=>lit.has(k))).map(t=>t.mesh);
+        const light=new PointLight("gallery-source-light-"+cell,orb.position.clone(),scene);
+        light.diffuse=new Color3(1,.72,.36);light.intensity=2.7;light.range=TILE_SIZE*3.1;
+        light.includedOnlyMeshes=sourceMembers.get(cell)??[];
+        // An emitter whose neighbors are all covered by closer lights must
+        // not become a globally scoped light (Babylon empty-list semantics).
+        if(!light.includedOnlyMeshes.length)light.setEnabled(false);
       }
     }
     // Shared presentation plan; feature markers and geometry remain canonical.
