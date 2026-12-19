@@ -29,7 +29,7 @@ const fragmentSource=`
     vec2 p=ground;
     float t=time*.78;
     float flow=sin(p.x*3.1+t+sin(2.4*p.y-t))+.7*sin(p.y*6.2-t+p.x);
-    float wave=sin(p.y*12.+p.x*1.7+flow*1.7+t*.7);
+    float wave=sin(p.y*5.7+p.x*1.3+flow*.67+t*.7);
     float shine=smoothstep(.86,1.,wave)*smoothstep(.15,1.3,flow);
     float phase=fract(time*.41+basin.y*9.);
     float radius=length(local-.5);
@@ -37,11 +37,11 @@ const fragmentSource=`
     drop*=step(.76,basin.y);
     vec4 d=mix(vec4(1.),vec4(local,1.-local),shore);
     float edge=min(min(d.x,d.y),min(d.z,d.w));
-    float foam=1.-smoothstep(.006,.055+.014*flow,edge);
-    vec3 fill=mix(vec3(.09,.49,.56),vec3(.025,.19,.35),basin.x);
+    float foam=1.-smoothstep(.002,.021+.008*flow,edge);
+    vec3 fill=mix(vec3(.045,.23,.23),vec3(.013,.073,.10),basin.x);
     float streak=.5+.5*sin(p.x*1.42+.2*wave+.14*t);
-    vec3 light=vec3(.29,.77,.83)*(.1*flow+.13*streak+.49*shine+.65*drop+.6*foam);
-    gl_FragColor=vec4(fill+light,.48+.27*basin.x+.17*foam);
+    vec3 light=vec3(.34,.62,.65)*(.065*flow+.09*streak+.26*shine+.44*drop+.20*foam);
+    gl_FragColor=vec4(fill+light,.36+.48*basin.x+.09*foam);
   }`;
 
 /** One transparent sheet, clipped to exactly the spectator's visible cells.
@@ -65,7 +65,7 @@ export function createFloodSurface(scene:Scene,layout:DungeonLayout){
     const start=positions.length/3;
     const edges=[i-1,i-layout.width,i+1,i+layout.width].map(k=>depth[k]?0:1);
     for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
-      positions.push(pos.x+(u-.5)*TILE,.095,pos.z+(v-.5)*TILE);
+      positions.push(pos.x+(u-.5)*TILE,value===2?.32:.105,pos.z+(v-.5)*TILE);
       uvs.push(u,v);uvs2.push(value-1,(i*73%101)/101);colors.push(...edges);
     }
     cells.push(i);indices.push(start,start+1,start+2,start,start+2,start+3);

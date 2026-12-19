@@ -4,15 +4,15 @@ import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave,serializeSave} from "../../src/game/campaignSave.ts";
 import {generateExpeditionLayout,liveExpeditionLayout,dungeonDownStair,dungeonShortestPath,
-  dungeonGeometryKey} from "../../src/game/dungeonLayout.ts";
+  dungeonGeometryKey,dungeonWalkable} from "../../src/game/dungeonLayout.ts";
 import {chooseKnownRouteStep} from "../../src/game/spatialDungeonExploration.ts";
 import {waterDepth,wadingPause} from "../../src/game/floodedHalls.ts";
 import {manaAvailable,EBB_TICKS,LUMEN_TICKS} from "../../src/game/galvikPowers.ts";
 import {selectLiveFloorSpectatorFrame} from "../../src/game/liveFloorSpectator.ts";
 
 const seed=7351;
-test("all four room templates, treasure and both banks work without intervention",()=>{
-  const variants=new Set<string>();
+test("four of six basin templates per floor, treasure and both banks work without intervention",()=>{
+  const variants=new Set<string>(),templates=new Set<string>();
   for(let n=1;n<=128;n++){
     const l=generateExpeditionLayout(n,2),low=generateExpeditionLayout(n,2,[],true);
     assert.deepEqual(l,generateExpeditionLayout(n,2));
@@ -20,19 +20,20 @@ test("all four room templates, treasure and both banks work without intervention
     assert.notEqual(dungeonGeometryKey(l),dungeonGeometryKey(low));
     assert.equal(new Set(l.rooms.map(r=>r.id)).size,4);
     variants.add(l.rooms.map(r=>r.id+r.x).join());
+    for(const r of l.rooms)templates.add(r.id);
     assert.equal(new Set(l.features.map(s=>s.z*l.width+s.x)).size,16);
     const stair=dungeonDownStair(l);
     assert.deepEqual(stair,{x:9,z:15});
     assert.equal(waterDepth(l,l.entrance)+waterDepth(l,stair),0);
     for(const f of l.features){
       assert(dungeonShortestPath(l,l.entrance,f).length);
-      if(f.kind==="treasure")assert.equal(waterDepth(l,f),2);
+      if(f.kind==="treasure")assert.equal(waterDepth(l,f),1);
     }
     const dry={...l,tiles:l.tiles.map((t,i)=>l.flood!.depth[i]===2?"wall" as const:t)};
     assert(dungeonShortestPath(dry,dry.entrance,stair).length>0);
     assert(!low.flood!.depth.includes(2));
   }
-  assert.equal(variants.size,8);
+  assert.equal(variants.size,12);assert.equal(templates.size,6);
   for(const f of [1,3,4,5,6,7,8,9,10])assert.equal(generateExpeditionLayout(seed,f).flood,undefined);
 });
 
@@ -43,12 +44,13 @@ test("heroes favor the causeway, then the short sluice at low water, without see
   assert.deepEqual(chooseKnownRouteStep(l,p,target),{x:8,z:3});
   assert.deepEqual(chooseKnownRouteStep(low,p,target),{x:9,z:4});
   const direct={...p,visited:p.visited.filter(i=>i%l.width===9)};
-  assert.deepEqual(chooseKnownRouteStep(l,direct,target),{x:9,z:4});
+  assert.equal(chooseKnownRouteStep(l,direct,target),null);
   assert.equal(chooseKnownRouteStep(l,direct,target,new Set([4*l.width+9])),null);
-  const middle={x:9,z:7};
+  const middle=l.features.find(f=>f.kind==="treasure")!;
   assert(wadingPause(l,middle,50));
+  assert(l.flood!.depth.some((d,i)=>d===2&&!dungeonWalkable(l,{x:i%l.width,z:Math.floor(i/l.width)})));
   assert(!wadingPause(l,middle,100));
-  assert(!wadingPause(low,middle,50));
+  assert(!wadingPause({...l,flood:{...l.flood!,depth:l.flood!.depth.map(()=>0)}},middle,50));
 });
 
 test("only successful powers spend mana and Ebb expires on the saved simulation clock",()=>{
@@ -92,20 +94,23 @@ test("a real chest disturbs one deposit, a catch delivers it once, heroes keep t
   assert.equal(store.state.galvik.salvage,"loose");
   assert.equal(selectLiveFloorSpectatorFrame(store.state,2)?.heroes.find(hero=>hero.id===h.id)?.observation?.water,"enter");
   const loot=store.state.adventurers;
-  store.castFloodPower(2,"dredge");store.castFloodPower(2,"dredge");
+  const cell=store.state.galvik.salvageCell!;
+  const deposit={x:cell%l.width,z:Math.floor(cell/l.width)};
+  assert(l.features.some(f=>f.kind==="treasure"&&f.x===deposit.x&&f.z===deposit.z));
+  store.castTerrain(2,"water",deposit,true);store.castTerrain(2,"water",deposit,true);
   assert.equal(store.state.adventurers,loot);
-  assert.equal(manaAvailable(store.state),75);
+  assert.equal(manaAvailable(store.state),95);
   const reload=new GameStore(parseSave(serializeSave(store.state)));
   const ore=reload.state.shopEconomy.materialStorage["iron-ore"];
   assert.match(reload.recordCellarCatch(),/Iron Ore/);
-  assert.equal(manaAvailable(reload.state),90);
+  assert.equal(manaAvailable(reload.state),100);
   reload.castFloodPower(2,"dredge");reload.recordCellarCatch();
   assert.equal(reload.state.galvik.salvage,"empty");
   assert.equal(manaAvailable(reload.state),100);
   assert.equal(reload.state.shopEconomy.materialStorage["iron-ore"],ore+1);
 });
 
-test("v60 rejects older and malformed campaign data",()=>{
+test("v61 rejects older and malformed campaign data",()=>{
   const save=createSave(createGameState(seed));
   assert.throws(()=>parseSave(JSON.stringify({...save,simulationVersion:59})));
   for(const patch of [{since:1},{spent:-1},{spent:126},{ebbUntil:EBB_TICKS+1},{lumenUntil:LUMEN_TICKS+1},{lumenUntil:-1},{salvage:"full"}]){

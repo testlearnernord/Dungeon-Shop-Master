@@ -14,6 +14,7 @@ export interface GalvikState {
   readonly ebbUntil:number;
   readonly lumenUntil:number;
   readonly salvage:"empty"|"loose"|"pond";
+  readonly salvageCell?:number;
 }
 
 function regenerated(state:GameState):number{
@@ -45,8 +46,9 @@ export function castFloodPower(state:GameState,floor:number,power:FloodPower){
   const block=floodPowerBlock(state,floor,power);
   if(block)return {state,message:block};
   const paid=changeMana(state,POWER_COST[power]);
+  const {salvageCell:_cell,...withoutDeposit}=paid;
   const galvik:GalvikState=power==="ebb"?{...paid,ebbUntil:state.worldClock.tick+EBB_TICKS}:
-    {...paid,salvage:"pond"};
+    {...withoutDeposit,salvage:"pond"};
   return {state:{...state,galvik},message:power==="ebb"?
     "The sluice is clear for 60 seconds.":"Ore swept to the cellar pond. Land a fish to retrieve it."};
 }

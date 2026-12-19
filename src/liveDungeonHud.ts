@@ -1,6 +1,6 @@
-import {floodPowerBlock,lumenPowerBlock,manaAvailable,POWER_COST,type FloodPower} from "./game/galvikPowers.ts";
+import {TERRAIN_COST,type TerrainBrush} from "./game/terrainIntervention.ts";
+import {manaAvailable} from "./game/galvikPowers.ts";
 import {floodedHalls} from "./game/floodedHalls.ts";
-import {WORLD_TICKS_PER_GAME_MINUTE} from "./game/worldClock.ts";
 import "./galvikInterventionHud.css";
 import {uiIcon,type InterfaceIcon} from "./uiIcons.ts";
 import type {DungeonViewer} from "./game/dungeonViewer.ts";
@@ -8,7 +8,6 @@ import type {GameStore} from "./game/gameStore.ts";
 import type {WorldClockPacer} from "./game/worldClockPacer.ts";
 import {galvikManaCapacity,UNIQUE_RELICS,ownsRelic} from "./game/uniqueRelics.ts";
 import {setupRelicLedgerDialog} from "./relicLedger.ts";
-import {liveExpeditionLayout,tileAt,type PilotWallId} from "./game/dungeonLayout.ts";
 import {GalvikInterventionSession} from "./game/galvikInterventionSession.ts";
 import {renderMonsterPortrait} from "./monsterCard.ts";
 import {renderHeroPortrait} from "./heroCard.ts";
@@ -154,17 +153,9 @@ export function setupLiveDungeonHud(
   const fights=node("div","galvik-list");encounters.append(encounterTitle,fights);
   const rail=node("div","galvik-right-rail");
   const context=node("aside","galvik-panel galvik-detail live-dungeon-context");
-  const contextTabs=node("div","live-context-tabs");contextTabs.setAttribute("role","group");contextTabs.setAttribute("aria-label","Context information");
-  const heroTab=node("button","live-context-tab","Hero");heroTab.type="button";
-  const powerTab=node("button","live-context-tab","Power");powerTab.type="button";
-  contextTabs.append(heroTab,powerTab);
   const heroContext=node("div","live-hero-context");
   const floorInfo=node("div","live-floor-info");
-  const interventionContext=node("div","live-intervention-context");
-  const detailTitle=node("h3","","Time freeze"),detailDescription=node("p","",""),detailStatus=node("small","galvik-detail-status","");
-  const detailArt=node("div","galvik-detail-art");detailArt.append(galvikSprite("freeze"));
-  interventionContext.append(detailArt,detailTitle,detailDescription,detailStatus);
-  context.append(contextTabs,heroContext,interventionContext);
+  context.append(heroContext);
   const tutorial=node("aside","galvik-panel tutorial-recovery-panel");
   const tutorialTitle=node("h3","","The Forgotten Crystal");
   const tutorialText=node("p","","");
@@ -206,106 +197,34 @@ export function setupLiveDungeonHud(
   observationBar.append(help);
   const watchSlot=node("div","live-watch-slot");observationBar.append(watchSlot);
   let watchLabelBeforeMount="";
-  const wallTargets=node("div","galvik-wall-targets");interventionContext.append(wallTargets);
-  let selectedPower:GalvikSprite="freeze";let wallSignature="";
-  let powerInspected=false;
-  function castWall(id:PilotWallId){
-    if(!session.isActive||viewer.liveMapFloor!==1||selectedPower!=="wall")return;
-    detailStatus.textContent=store.castWallbreaker(1,id);wallSignature="";syncWalls();
-  }
-  root.addEventListener("galvik-wall-target",e=>castWall((e as CustomEvent<PilotWallId>).detail));
-  function syncFloodPower(power:FloodPower){
-    const floor=viewer.liveMapFloor;
-    wallTargets.hidden=!session.isActive||floor!==2;
-    if(wallTargets.hidden)return;
-    const block=floodPowerBlock(store.state,2,power);
-    const signature=power+":"+block;
-    if(wallSignature===signature)return;
-    wallSignature=signature;
-    const cast=node("button","live-context-tab",power==="ebb"?"Lower water":"Send ore to pond");
-    cast.type="button";cast.disabled=!!block;
-    cast.addEventListener("click",()=>{
-      if(!session.isActive||viewer.liveMapFloor!==2||selectedPower!==power)return;
-      detailStatus.textContent=store.castFloodPower(2,power);
-      syncWalls();
-    });
-    wallTargets.replaceChildren(cast);
-    if(block)wallTargets.append(node("small","",block));
-  }
-  function syncLumen(){
-    wallTargets.hidden=!session.isActive||viewer.liveMapFloor!==3;
-    if(wallTargets.hidden)return;
-    const block=lumenPowerBlock(store.state,3),signature="lumen:"+block;
-    if(wallSignature===signature)return;
-    wallSignature=signature;
-    const cast=node("button","live-context-tab","Illuminate galleries");
-    cast.type="button";cast.disabled=!!block;
-    cast.addEventListener("click",()=>{
-      if(!session.isActive||viewer.liveMapFloor!==3||selectedPower!=="lumen")return;
-      detailStatus.textContent=store.castLumen(3);
-      syncWalls();
-    });
-    wallTargets.replaceChildren(cast);
-    if(block)wallTargets.append(node("small","",block));
-  }
-  function syncWalls(){
-    if(selectedPower==="lumen")return syncLumen();
-    if(selectedPower==="ebb"||selectedPower==="dredge")return syncFloodPower(selectedPower);
-    const active=session.isActive&&selectedPower==="wall"&&viewer.liveMapFloor===1;
-    wallTargets.hidden=!active;if(!active)return;
-    const layout=liveExpeditionLayout(store.state,1);
-    const remaining=layout.pilot!.walls.filter(w=>tileAt(layout,w.x,w.z)==="wall");
-    const busy=store.state.liveDungeon.combats.some(c=>c.encounter.floor===1);
-    const poor=manaAvailable(store.state)<POWER_COST.wall;
-    const signature=remaining.map(w=>w.id).join(",")+":"+busy+":"+poor;
-    if(signature===wallSignature)return;wallSignature=signature;
-    wallTargets.replaceChildren(...remaining.map(w=>{const b=node("button","live-context-tab",w.id==="crypt-shortcut"?"Open crypt shortcut":"Break relic seal");b.type="button";b.disabled=busy||poor;b.addEventListener("click",()=>castWall(w.id));return b;}));
-    if(!remaining.length)wallTargets.append(node("small","","All seals broken."));
-    else if(poor)wallTargets.append(node("small","","Not enough mana."));
-    else if(busy)wallTargets.append(node("small","","Wait until the floor battle is settled."));
-    else wallTargets.append(node("small","","Select a seal on the map."));
-  }
   const powerButtons:HTMLButtonElement[]=[];
-  let contextChoice:"hero"|"power"="hero",lastSelectionRevision=-1;
-  heroTab.addEventListener("click",()=>{contextChoice="hero";syncContext();});
-  powerTab.addEventListener("click",()=>{contextChoice="power";syncContext();});
+  const brushStatus=node("span","galvik-brush-status");
+  brushStatus.setAttribute("role","status");brushStatus.hidden=true;
+  interventionBar.append(brushStatus);
+  root.addEventListener("galvik-terrain-result",e=>{
+    brushStatus.textContent=(e as CustomEvent<string>).detail;brushStatus.hidden=false;
+  });
   function syncContext(){
-    const active=session.isActive,hasHero=!heroDetail.el.hidden;
-    heroTab.textContent=viewer.liveMonsterSelection?"Monster":heroDetail.el.querySelector(".corpse-card")?"Remains":"Hero";
-    if(lastSelectionRevision!==viewer.liveHeroSelectionRevision){
-      lastSelectionRevision=viewer.liveHeroSelectionRevision;
-      contextChoice=hasHero?"hero":"power";
-    }
-    const showHero=hasHero&&(!active||contextChoice==="hero");
-    contextTabs.hidden=!active||!hasHero;
-    heroTab.setAttribute("aria-pressed",String(showHero));
-    powerTab.setAttribute("aria-pressed",String(!showHero));
-    heroContext.hidden=!showHero;
-    // The toolbar already announces frozen time. Open the explanation on demand.
-    const showPower=active&&!showHero&&(powerInspected||hasHero);
-    context.hidden=!showPower&&!showHero;
-    interventionContext.hidden=!showPower;
+    const hasHero=!heroDetail.el.hidden;
+    heroContext.hidden=!hasHero;
+    context.hidden=!hasHero;
   }
   function inspectPower(button:HTMLButtonElement,name:string,sprite:GalvikSprite,description:string){
-    powerInspected=true;
     for(const entry of powerButtons)entry.setAttribute("aria-pressed",String(entry===button));
-    detailArt.replaceChildren(galvikSprite(sprite));detailTitle.textContent=name;detailDescription.textContent=description;
-    selectedPower=sprite;wallSignature="";
-    detailStatus.textContent=sprite==="wall"||sprite==="ebb"||sprite==="dredge"||sprite==="lumen"?POWER_COST[sprite]+" mana":"Active";
-    detailStatus.hidden=sprite==="freeze";
-    syncWalls();
-    contextChoice="power";syncContext();
+    const brush:TerrainBrush|null=sprite==="wall"?"wall":sprite==="ebb"?"water":sprite==="lumen"?"light":null;
+    viewer.setTerrainBrush(brush);
+    brushStatus.textContent=brush?description:"";
+    brushStatus.hidden=!brush;
+    syncContext();
   }
   const inspectFreeze=()=>inspectPower(freeze,"Time frozen","freeze","Return to observation to resume time.");
   const freeze=action("Time freeze","freeze","Time is stopped",inspectFreeze);
-  const wall=action("Wallbreaker","wall","Break a sealed wall",()=>inspectPower(wall,"Wallbreaker","wall","Shatter a sealed wall."));
-  const ebb=action("Ebb","ebb","Lower the water for 60 seconds",()=>inspectPower(ebb,"Ebb","ebb",
-    "Drain the sluice for 60 seconds. Heroes can cross deep water at full speed."));
-  const dredge=action("Dredge","dredge","Recover ore from a disturbed deposit",()=>inspectPower(dredge,"Dredge","dredge",
-    "Wash loose ore into the cellar pond. Your next catch delivers it to the forge."));
-  const lumen=action("Lumen","lumen","Illuminate the galleries for 60 seconds",()=>inspectPower(lumen,"Lumen","lumen",
-    "Illuminate dark passages for 60 seconds. Heroes and monsters regain normal sight."));
-  powerButtons.push(freeze,wall,ebb,dredge,lumen);
+  const wall=action("Wallshaper","wall","Left: break · Right: raise",()=>inspectPower(wall,"Wallshaper","wall", "LMB Break · "+TERRAIN_COST["wall-break"]+" mana | RMB Raise · "+TERRAIN_COST["wall-raise"]+" mana"));
+  const ebb=action("Tideweaver","ebb","Raise or drain water",()=>inspectPower(ebb,"Tideweaver","ebb",
+    "LMB Raise · RMB Drain · "+TERRAIN_COST["water-rise"]+" mana / depth"));
+  const lumen=action("Lightweaver","lumen","Kindle or extinguish light",()=>inspectPower(lumen,"Lightweaver","lumen",
+    "LMB Kindle · "+TERRAIN_COST["light-kindled"]+" mana | RMB Extinguish · "+TERRAIN_COST["light-extinguished"]+" mana"));
+  powerButtons.push(freeze,wall,ebb,lumen);
   let powerFloor:number|null=null;
 
   let mounted=false,mode:LiveDungeonMode="observation",encounterSignature="";
@@ -329,7 +248,7 @@ export function setupLiveDungeonHud(
       watch.el.classList.remove("galvik-power","live-native-action");watch.el.removeAttribute("aria-label");watch.el.textContent=restoredWatch;watch.restore();controls.restore();
       document.body.classList.remove("live-audio-open");audioButton.setAttribute("aria-expanded","false");
       controlSlot.hidden=true;help.setAttribute("aria-expanded","false");encounterSignature="";lastLiveDungeon=null;
-      lastRosterFloor=null;lastRosterCount=-1;lastSelectionRevision=-1;contextChoice="hero";setFilter("all");
+      viewer.setTerrainBrush(null);brushStatus.hidden=true;lastRosterFloor=null;lastRosterCount=-1;setFilter("all");
     }
   }
   function applyMode(next:LiveDungeonMode){
@@ -337,10 +256,9 @@ export function setupLiveDungeonHud(
     mode=next;
     const active=mode==="intervention";
     if(active){
-      inspectFreeze();powerInspected=false;
-      contextChoice=heroDetail.el.hidden?"power":"hero";
+      inspectFreeze();
     }
-    else contextChoice="hero";
+    else {viewer.setTerrainBrush(null);brushStatus.hidden=true;}
     controlSlot.hidden=true;help.setAttribute("aria-expanded","false");
     headline.textContent=active?"The Power of Galvik":"The Living Dungeon";
     subtitle.textContent=active?"Divine intervention":"Observation";
@@ -371,15 +289,13 @@ export function setupLiveDungeonHud(
     if(live){
       if(powerFloor!==floor){
         powerFloor=floor;
-        interventionBar.replaceChildren(freeze,...(floor===2?[ebb,dredge]:floor===1?[wall]:floor===3?[lumen]:[]));
-        if(active){inspectFreeze();powerInspected=false;}
+        interventionBar.replaceChildren(freeze,...(floor===2?[ebb]:floor===1?[wall]:floor===3?[lumen]:[]),brushStatus);
+        if(active)inspectFreeze();
       }
       const state=store.state;
-      const left=Math.ceil((state.galvik.ebbUntil-state.worldClock.tick)/WORLD_TICKS_PER_GAME_MINUTE);
-      const lumenLeft=Math.ceil((state.galvik.lumenUntil-state.worldClock.tick)/WORLD_TICKS_PER_GAME_MINUTE);
-      const heading=floor===2?floodedHalls.title+(left>0?" · "+left+"s":""):floor===3?"The Lantern Galleries"+(lumenLeft>0?" · "+lumenLeft+"s":""):active?"Divine intervention":"Observation";
+      const heading=floor===2?floodedHalls.title:floor===3?"The Lantern Galleries":active?"Divine intervention":"Observation";
       if(subtitle.textContent!==heading)subtitle.textContent=heading;
-      syncContext();syncWalls();
+      syncContext();
       const max=galvikManaCapacity(state),current=manaAvailable(state);
       const text=current+" / "+max,value=manaLabel.querySelector("small")!;
       if(value.textContent!==text){
