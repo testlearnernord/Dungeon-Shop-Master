@@ -869,13 +869,33 @@ test("Galvik terrain brushes use real left and right clicks without a confirmati
   await hud.locator('#dungeon-floor-controls [data-floor="3"]').click();
   await toggle.click();
   await hud.getByRole("button",{name:"Lightweaver",exact:true}).click();
+  const gallery=()=>page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectGalleryObserverLighting());
+  await expect.poll(async()=>(await gallery()).lit).toBeGreaterThan(0);
+  const initialGallery=await gallery();
+  expect(initialGallery.ambient).toBeGreaterThan(.5);
+  expect(initialGallery.dark).toBeGreaterThan(0);
+  expect(initialGallery.sourceMismatch).toEqual([]);
+  expect(initialGallery.batches).toBeLessThan(initialGallery.tileCount);
+  await page.screenshot({path:testInfo.outputPath("live-gallery-overview.jpg"),quality:90});
   const light=await target("Light kindled");
+  await expect(hover).toHaveClass(/terrain-brush-caption/);
+  const rect=await hover.boundingBox();
+  expect(rect!.y).toBeGreaterThan(810*.76);
   await page.mouse.click(light.x,light.y);
   await expect(mana).toHaveText("80 / 100");
+  await expect.poll(async()=>(await gallery()).lanterns).toBe(initialGallery.lanterns+1);
+  expect((await gallery()).sourceMismatch).toEqual([]);
   await page.screenshot({path:testInfo.outputPath("live-gallery-light.jpg"),quality:90});
   await page.mouse.click(light.x,light.y,{button:"right"});
   await expect(mana).toHaveText("75 / 100");
   await expect(hud.locator(".galvik-brush-status")).toHaveText("Light extinguished");
+  await expect.poll(async()=>(await gallery()).lanterns).toBe(initialGallery.lanterns);
+  // Real camera orbit: screenshots verify the lamp, stone and exposed walls
+  // are also readable outside the overhead view.
+  await page.mouse.move(740,420);
+  await page.mouse.down();await page.mouse.move(804,500,{steps:10});await page.mouse.up();
+  await page.mouse.move(1180,720);
+  await page.screenshot({path:testInfo.outputPath("live-gallery-oblique.jpg"),quality:90});
   await toggle.click();
   await hud.locator('#dungeon-floor-controls [data-floor="1"]').click();
   await toggle.click();

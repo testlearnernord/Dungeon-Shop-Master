@@ -57,11 +57,16 @@ reveal a danger to a hero *or* a hero to an enemy. Darkness is physical
 dim lighting, not a second black tile material. Stone pillars, brass details,
 funerary reliefs, candles and source motes distinguish gallery rooms.
 The player can add or extinguish sources locally without global illumination.
+The observer has a cool ambient fill independent of simulated hero sight.
+Actual connected source coverage groups instanced stone and floor meshes by
+their nearest (at most three) local lights; no warm spill crosses closed walls.
+Brass lantern cages identify the source itself. The compact brush hint stays
+above the bottom dock, leaving the world under the pointer unobstructed.
 
 ## State and invariants
 - `terrainIntervention.ts` owns the pure preview/commit result; `GameStore`
-  is the actual mutation boundary. Save v61 stores sorted per-floor overrides
-  and chest salvage coordinates. No v60 migration.
+  is the actual mutation boundary. Save v62 stores sorted per-floor overrides. Rejected Dredge and chest
+  salvage coordinates are removed. No v61 migration.
 - `dungeonWalkable` and the connected navigation graph give depth two and
   walls the same blocking semantics. Protect stairs, authored seals, relics,
   occupied tiles, monster homes, resident paths and corpse recovery. Floor 01

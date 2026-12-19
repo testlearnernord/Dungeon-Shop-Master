@@ -2081,3 +2081,26 @@ export function terrainPointerTargets(){
     return [{x,y,tileX,tileZ,name:m.name,opposite:has(-1,0)&&has(1,0)||has(0,-1)&&has(0,1)}];
   }).sort((a,b)=>Math.hypot(a.x-innerWidth/2,a.y-innerHeight/2)-Math.hypot(b.x-innerWidth/2,b.y-innerHeight/2));
 }
+
+
+/** Read actual Babylon light lists on the instance prototype, not a
+ * hypothetical layout. Never changes the map, state or camera. */
+export function inspectGalleryObserverLighting(){
+  const scene=currentTestScene()!;
+  const tiles=scene.meshes.filter(m=>m.isEnabled()&&m.isVisible&&m.metadata?.terrainCell&&
+    (m.name.startsWith("dungeon-room-tile-")||m.name.startsWith("dungeon-corridor-tile-")));
+  const sources=scene.lights.filter(l=>l.name.startsWith("gallery-source-light-")&&l.isEnabled());
+  const byTile=tiles.map(m=>{
+    const mesh=m as import("@babylonjs/core/Meshes/instancedMesh").InstancedMesh;
+    const source=mesh.sourceMesh;
+    const actual=sources.filter(l=>l.includedOnlyMeshes.includes(mesh)).map(l=>l.name);
+    const prototype=source?sources.filter(l=>l.includedOnlyMeshes.includes(source)).map(l=>l.name):[];
+    return {name:m.name,actual,prototype,batch:source?.name??null};
+  });
+  return {ambient:scene.lights.find(l=>l.name==="dungeon-ambient")?.intensity,
+    sourceCount:sources.length,lit:byTile.filter(t=>t.actual.length).length,
+    dark:byTile.filter(t=>!t.actual.length).length,
+    sourceMismatch:byTile.filter(t=>t.actual.join()!==t.prototype.join()),
+    batches:new Set(byTile.map(t=>t.batch)).size,tileCount:byTile.length,
+    lanterns:scene.meshes.filter(m=>m.name.startsWith("gallery-lantern-crown-")&&m.isEnabled()).length};
+}

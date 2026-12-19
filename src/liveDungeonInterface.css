@@ -371,3 +371,14 @@ body:not(.arena-active) .world-feed-disclosure[open] p{white-space:normal;line-h
  font:600 .85em var(--ld-face);pointer-events:none;
 }
 #dungeon-hud.live-dungeon-unified .galvik-brush-status[hidden]{display:none}
+
+/* The selected tile already has a world-space cursor. Keep both mouse
+   instructions at the dock, away from the tiles and units being edited. */
+body.dungeon-active #dungeon-hud.live-dungeon-unified .terrain-brush-caption{
+ inset:auto auto calc(95px + var(--g-gap)) 50%!important;transform:translateX(-50%);
+ width:max-content;max-width:min(70vw,680px);padding:.35em 1.15em;
+ background:linear-gradient(to right,transparent,var(--ld-wash) 9% 91%,transparent);
+ border:0;box-shadow:none;text-align:center;text-shadow:var(--ld-shade);color:var(--ld-text);
+ white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+}
+#dungeon-hud:has(.live-dungeon-help:not([hidden])) .terrain-brush-caption{display:none}
