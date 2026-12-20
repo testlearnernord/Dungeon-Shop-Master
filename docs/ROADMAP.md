@@ -1,6 +1,6 @@
 # Active roadmap — V.005 ALPHA
 
-Current owner direction: lightweight LIVE combat dioramas first, then localize terrain edit restrictions, improve Lantern Galleries atmosphere, and integrate environmental combat effects in the existing arena. Portable torches and wading boots are deferred. Dioramas are a presentation-only slice; visual/hardware acceptance remains open.
+Current owner direction: lightweight LIVE combat dioramas and concurrent Galvik terrain editing are implemented. Next improve the Lantern Galleries atmosphere and integrate environmental combat effects in the existing arena. Portable torches and wading boots are deferred. Dioramas are a presentation-only slice; visual/hardware acceptance remains open.
 
 ## Current gameplay baseline — Alpha v62 (2026-12-19)
 
@@ -19,14 +19,14 @@ Current owner direction: lightweight LIVE combat dioramas first, then localize t
 | [#594](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/594) | Flooded Halls and mana | Direct water editing plus six templates merged; rejected pond salvage removed in v62 |
 | [#595](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/595) | Floor 03: light, visibility, autonomous route decisions | Six authored galleries and local lighting merged; observer lighting and compact brush feedback refined by the gallery rendering change; manual art/audio/interaction and merchant preparation remain open |
 | [#603](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/603) | Actual fish landing and removal of Dredge | v62 merged; [fishing contract](FISHING.md), difficulty owner review |
-| [#599](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/599) | Real dungeon discovery → buyback → forge → stocking → paid sale → expedition | [v62 measured baseline](MERCHANT_LOOP_AUDIT.md); two-seed matched light intervention measured; first carried-light preparation candidate proposed (owner review; no item yet) |
+| [#599](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/599) | Real dungeon discovery → buyback → forge → stocking → paid sale → expedition | [v62 measured baseline](MERCHANT_LOOP_AUDIT.md); two-seed matched light intervention measured; portable torches and wading boots deferred by owner to preserve optional environmental influence |
 | [#596](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/596) | Floors 04–09, reusable room challenges | Design backlog after Floor 03 |
 | [#597](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/597) | Floor 10 arena threshold, readiness and actual result | Design backlog |
 | [#598](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/598) | Floors 11–20, second chapter | Concept only; no production expansion |
 
 Parent design/quality tracks: #574 (dungeon), #567 (Galvik), #376 (merchant), #428 (autonomous quality), #579 (monster progression), #577 (corpse recovery), #294 (manual acceptance). Keep these open until their full criteria are met. Preserve one world clock, real ownership, no compulsory intervention, no unlimited rewards. Owner review remains necessary for new economy numbers, abilities, enemies and progression gates.
 
-Strict campaign schema: v62. Current deployed gameplay baseline: #608 (`680bcf5`); the terrain and fishing changes are deployed. This is the current work index, not a feature announcement. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) links prior evidence.
+Strict campaign schema: v62. Last verified deployed gameplay checkpoint: #613 (`329e7e2`), including the LIVE combat dioramas. This is the current work index, not a feature announcement. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) links prior evidence.
 
 ## Hero voices
 

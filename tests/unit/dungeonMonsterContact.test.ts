@@ -232,10 +232,14 @@ test("a real evasive movement saves its observed threat and resumes deterministi
 
 test("arena retreat handoff uses only a genuine open cardinal dungeon edge",()=>{
   const map=generateExpeditionLayout(42,3);
-  const contact={x:8,z:12};
+  // The Lantern Galleries redesign replaced the legacy floor coordinates.
+  const contact=map.tiles.flatMap((tile,i)=>tile!=="wall"?
+    [{x:i%map.width,z:Math.floor(i/map.width)}]:[]).find(p=>
+      dungeonNeighbors(map,p).length===2&&dungeonNeighbors(map,p).some(n=>
+        !map.features.some(f=>f.x===n.x&&f.z===n.z&&f.kind!=="monster")));
+  assert(contact,"The current authored layout must contain a two-edge contact");
   const world=emptySpatialDungeonWorld();
   const neighbors=dungeonNeighbors(map,contact);
-  assert.deepEqual(neighbors.map(p=>p.x+":"+p.z).sort(),["7:12","8:13"]);
   for(const p of neighbors){
     const exit={x:(p.x-contact.x)*6.75,z:(p.z-contact.z)*6.75};
     const open=spatialRetreatDestination(map,world,contact,exit);
@@ -247,7 +251,10 @@ test("arena retreat handoff uses only a genuine open cardinal dungeon edge",()=>
     assert.equal(spatialRetreatDestination(map,occupied,contact,exit),null);
   }
   assert.equal(spatialRetreatDestination(map,world,contact,{x:6.75,z:6.75}),null);
-  assert.equal(spatialRetreatDestination(map,world,contact,{x:6.75,z:0}),null);
+  const blocked=[{x:6.75,z:0},{x:-6.75,z:0},{x:0,z:6.75},{x:0,z:-6.75}].find(e=>
+    !neighbors.some(n=>n.x===contact.x+Math.sign(e.x)&&n.z===contact.z+Math.sign(e.z)))!;
+  assert(blocked);
+  assert.equal(spatialRetreatDestination(map,world,contact,blocked),null);
 });
 
 

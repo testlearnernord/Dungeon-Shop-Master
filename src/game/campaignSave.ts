@@ -659,7 +659,7 @@ function validateLiveCombatCheckpoints(
     const featureId=text(encounter.featureId,cp+".encounter.featureId");
     const layout=stateLayout(state,floor);
     const feature=layout.features.find(f=>f.id===featureId&&f.kind==="monster");
-    if(!feature||tileAt(layout,encounter.x as number,encounter.z as number)==="wall")
+    if(!feature||!dungeonWalkable(layout,{x:encounter.x as number,z:encounter.z as number}))
       fail(cp+".encounter","must identify one real reached monster tile");
     const cycle=integer(encounter.siteCycle,cp+".encounter.siteCycle",0,100000);
     if(typeof encounter.elite!=="boolean")
@@ -749,14 +749,25 @@ function validateLiveCombatCheckpoints(
       for(const key of ["minX","maxX","minZ","maxZ"])
         validNumber(obstacle[key],op+"."+key,-10000,10000);
     });
-    const initialApproach=(arrivals[0] as {steps:{x:number;z:number}[]}).steps[0];
+    // The approach stores the terrain at contact. Later world brushes can
+    // change navigation, but cannot recreate the already committed arena.
+    const arrival=arrivals[0] as RecordValue;
+    const contactLayout=checkedLayout(state.seed as number,floor,arrival.openedWalls,
+      arrival.terrain,cp+".arrivals[0]");
+    const initialApproach=(arrival.steps as {x:number;z:number}[])[0];
+    for(const [i,rawArrival] of arrivals.entries()){
+      const other=rawArrival as RecordValue;
+      if(JSON.stringify(other.openedWalls??[])!==JSON.stringify(arrival.openedWalls??[])||
+        JSON.stringify(other.terrain??[])!==JSON.stringify(arrival.terrain??[]))
+        fail(cp+".arrivals["+i+"]","must share the original arena approach terrain");
+    }
     const actualMonster={...feature,x:encounter.x as number,z:encounter.z as number};
     const pack=world.monsters?.find(m=>m.id===featureId);
     const packHp=pack?.packHp;
     const liveCanonical=prepareSpatialDungeonCombat(members,actualMonster,
-      layout.seed,layout,initialApproach,cycle,true,"current",packHp,pack?.packXp);
+      contactLayout.seed,contactLayout,initialApproach,cycle,true,"current",packHp,pack?.packXp);
     const legacyCanonical=prepareSpatialDungeonCombat(members,actualMonster,
-      layout.seed,layout,initialApproach,cycle,false);
+      contactLayout.seed,contactLayout,initialApproach,cycle,false);
     // Pre-progression saves may contain a fight begun at higher XP with
     // seeded BASE stats and no ordinary healer spells. The saved 60Hz
     // fight must finish with precisely its original actors, not be
@@ -764,9 +775,9 @@ function validateLiveCombatCheckpoints(
     // historical footprint, never accept arbitrary forged fighter values.
     const historicalMembers=members.map(member=>({...member,level:1}));
     const historicalLive=prepareSpatialDungeonCombat(historicalMembers,actualMonster,
-      layout.seed,layout,initialApproach,cycle,true);
+      contactLayout.seed,contactLayout,initialApproach,cycle,true);
     const historicalSolo=prepareSpatialDungeonCombat(historicalMembers,actualMonster,
-      layout.seed,layout,initialApproach,cycle,false);
+      contactLayout.seed,contactLayout,initialApproach,cycle,false);
     const withoutNewSpells=(canonical:typeof historicalLive)=>
       ({...canonical,options:{...canonical.options,
         actors:canonical.options.actors.map(actor=>{
@@ -784,10 +795,10 @@ function validateLiveCombatCheckpoints(
     // Reconstruct on demand only when the current profile does not match.
     // Never scale saved HP, change frames or relax fighter validation.
     const previousMatches=()=>[
-      prepareSpatialDungeonCombat(members,actualMonster,layout.seed,layout,initialApproach,cycle,true,"pre-pacing"),
-      prepareSpatialDungeonCombat(members,actualMonster,layout.seed,layout,initialApproach,cycle,false,"pre-pacing"),
-      withoutNewSpells(prepareSpatialDungeonCombat(historicalMembers,actualMonster,layout.seed,layout,initialApproach,cycle,true,"pre-pacing")),
-      withoutNewSpells(prepareSpatialDungeonCombat(historicalMembers,actualMonster,layout.seed,layout,initialApproach,cycle,false,"pre-pacing")),
+      prepareSpatialDungeonCombat(members,actualMonster,contactLayout.seed,contactLayout,initialApproach,cycle,true,"pre-pacing"),
+      prepareSpatialDungeonCombat(members,actualMonster,contactLayout.seed,contactLayout,initialApproach,cycle,false,"pre-pacing"),
+      withoutNewSpells(prepareSpatialDungeonCombat(historicalMembers,actualMonster,contactLayout.seed,contactLayout,initialApproach,cycle,true,"pre-pacing")),
+      withoutNewSpells(prepareSpatialDungeonCombat(historicalMembers,actualMonster,contactLayout.seed,contactLayout,initialApproach,cycle,false,"pre-pacing")),
     ].some(matches);
     if(packHp?!matches(liveCanonical):!candidates.some(matches)&&!previousMatches())
       fail(cp+".encounter.options",

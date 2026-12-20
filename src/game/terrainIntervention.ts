@@ -26,7 +26,6 @@ export function terrainIntervention(state:GameState,floor:number,brush:TerrainBr
   if(x<=0||z<=0||x>=layout.width-1||z>=layout.height-1)return blocked("The outer bedrock is protected.");
   const world=dungeonWorldAt(state.dungeonWorlds,required);
   const kind=tileAt(layout,x,z);
-  if(state.liveDungeon.combats.some(c=>c.encounter.floor===floor))return blocked("Wait until the active floor battle settles.");
   const action:TerrainAction=brush==="wall"?(reverse?"wall-raise":"wall-break"):brush==="water"?(reverse?"water-drain":"water-rise"):(reverse?"light-extinguished":"light-kindled");
   const cost=state.devMode?0:TERRAIN_COST[action];
   if(manaAvailable(state)<cost)return blocked("Not enough mana ("+cost+").");

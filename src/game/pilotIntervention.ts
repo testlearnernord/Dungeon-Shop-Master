@@ -18,7 +18,6 @@ export function openPilotWall(state:GameState,floor:number,id:PilotWallId):{stat
   if(!state.liveDungeon.enabled||floor!==1)return {state,message:"Wallbreaker is only available on the pilot floor."};
   const layout=liveExpeditionLayout(state,1),wall=layout.pilot?.walls.find(w=>w.id===id);
   if(!wall||tileAt(layout,wall.x,wall.z)!=="wall")return {state,message:"No intact seal at this target."};
-  if(state.liveDungeon.combats.some(c=>c.encounter.floor===1))return {state,message:"Wait until the active floor battle settles."};
   if(manaAvailable(state)<POWER_COST.wall)return {state,message:"Not enough mana."};
   const world=dungeonWorldAt(state.dungeonWorlds,1);
   const opened={...world,openedWalls:[...(world.openedWalls??[]),id]};

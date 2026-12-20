@@ -100,6 +100,13 @@ Full-floor overview minimap colors and room/chest hover descriptions reuse the s
 
 **LIVE floor visual props:** dungeonFeatureProps.ts creates recognizable wooden chests and spiked pressure plates as child meshes of the existing feature roots. dungeonGhoulMapInstances.ts loads the authored build-generated Ghoul GLB once per Babylon floor scene and shares its render mesh at authoritative persisted monster positions in LIVE mode; failures keep the old illustrated fallback visible. V0.004 G map presentation uses `dungeonGhoulMapInstances.ts`: one shared authored 65-bone idle rig and one cloned walking rig per Babylon observer scene; cheap instances switch between `idle_combat` and `walk_feral` only during committed 1.2-second Ghoul travel. Only the opt-in `dungeonGhoulVisual.ts` combat actor uses the full individual 15-clip attack/death motor. No per-pack arena rig is allocated for the overview. LIVE combat dioramas reuse that idle source, with a low-poly fallback and no additional skeletons. The pure LIVE dungeon world and shared 60-Hz combat tick owner are unchanged.
 
+**Concurrent terrain edits:** the ordinary arena retains its committed
+formation, stats and tick owner throughout a fight. `campaignSave.ts` validates
+its original layout from the already saved approach terrain, not the mutable
+current map. Live world reservations and physical retreat handoff still use the
+current terrain. The three brushes remain subject to normal occupancy and
+connectivity checks; no duplicate combat or additional saved fields.
+
 **LIVE floor update boundary:** `liveFloorSceneDiff.ts` classifies committed floor-geometry/fog changes separately from combat-only frame and HP changes. `DungeonReplayScene.showLiveFloor` preserves the real updated frame and HP metadata on every new checkpoint while skipping costly Babylon lights, route meshes, fog and minimap redraws unless a spatial fact changes. It must not gate `GameStore`, 60-Hz combat, arena frames, loot or clock events.
 
 ## 5. Rendering and performance boundary
