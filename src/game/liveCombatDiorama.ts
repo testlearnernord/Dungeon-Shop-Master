@@ -69,6 +69,10 @@ export class LiveCombatDiorama {
         role:actor.role==="monster"?"DPS":actor.role,
         equipment:actor.equipment??{weapon:null,armor:null}},name+"-hero");
       hero.root.parent=root;
+      // The procedural fallback faces -Z. Keep the shared HQ anchor at +Z.
+      const legacyFacing=new TransformNode(name+"-legacy-facing",this.scene);
+      for(const child of hero.root.getChildren())child.parent=legacyFacing;
+      legacyFacing.parent=hero.root;legacyFacing.rotation.y=Math.PI;
     }else{
       // Immediate low-poly fallback; ordinary Ghouls reuse the existing
       // overview's single authored idle skeleton as soon as it is ready.
@@ -76,10 +80,10 @@ export class LiveCombatDiorama {
       fallback.parent=root;fallback.position.y=.9;
       fallback.scaling.set(.75,1.8,.72);fallback.material=this.hide;
       const head=MeshBuilder.CreateSphere(name+"-head",{diameter:.55,segments:6},this.scene);
-      head.parent=fallback;head.position.set(0,.52,-.2);head.material=this.hide;
+      head.parent=fallback;head.position.set(0,.52,.2);head.material=this.hide;
       const claws=[-.65,.65].map(x=>{
         const arm=MeshBuilder.CreateBox(name+"-claw",{width:.27,height:.65,depth:.3},this.scene);
-        arm.parent=fallback!;arm.position.set(x,.04,-.2);arm.material=this.hide;return arm;
+        arm.parent=fallback!;arm.position.set(x,.04,.2);arm.material=this.hide;return arm;
       });
       for(const arm of claws)arm.isPickable=false;
     }
@@ -142,6 +146,7 @@ export class LiveCombatDiorama {
     f.root.rotation.set(0,s.heading,motion.lean);
     if(!dead&&f.hitUntil>this.elapsed)f.root.rotation.z=.19;
     f.bar.position.set(s.x,scale*2.15+.13,s.z);
+    f.bar.scaling.setAll(Math.max(1,s.scale*1.55));
     if(f.hero){
       f.hero.arms[0].rotation.x=-.30+motion.swing*.24;
       f.hero.arms[1].rotation.x=-.5-motion.swing*1.15;

@@ -1,5 +1,5 @@
 import {galleryLightingPlan,GALLERY_LOCAL_LIGHT_LIMIT} from "../../src/game/galleryLightingPlan.ts";
-import {gallerySourceCoverage,generateExpeditionLayout,applyTerrainEdits} from "../../src/game/dungeonLayout.ts";
+import {galleryDark,gallerySourceCoverage,generateExpeditionLayout,applyTerrainEdits} from "../../src/game/dungeonLayout.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createGameState} from "../../src/game/gameState.ts";
@@ -254,4 +254,30 @@ test("Settlement through a newly drained exit records passable terrain without r
     assert.deepEqual(settled.world.heroes.find(h=>h.heroId===item.adventurer.id)?.x,point.x);
   }
   assert.equal(waterDepth(generateExpeditionLayout(before.seed,2,fight.arrivals[0].openedWalls,false,false,fight.arrivals[0].terrain),point),2);
+});
+
+test("Lightweaver restores normal attack recovery in the same live fight, including after reload",()=>{
+  const dark=fightingFloor(3),fight=dark.state.liveDungeon.combats[0],at=fight.encounter;
+  const map=liveExpeditionLayout(dark.state,3),cell=at.z*map.width+at.x;
+  for(const source of map.gallery!.sources!){
+    if(gallerySourceCoverage(map,source).has(cell)){
+      assert(dark.castTerrain(3,"light",{x:source%map.width,z:Math.floor(source/map.width)},true).action);
+    }
+  }
+  assert(galleryDark(liveExpeditionLayout(dark.state,3),cell));
+  const lit=new GameStore(parseSave(serializeSave(dark.state)));
+  assert(lit.castTerrain(3,"light",at,false).action);
+  assert(!galleryDark(liveExpeditionLayout(lit.state,3),cell));
+  const resumed=new GameStore(parseSave(serializeSave(lit.state)));
+  const actor=(store:GameStore)=>store.state.liveDungeon.combats.find(f=>f.id===fight.id)!
+    .state.actors.find(a=>a.id===fight.heroIds[0])!;
+  assert.deepEqual(actor(lit),actor(dark));
+  for(const store of [lit,dark,resumed]){
+    for(let i=0;i<3;i++)store.advanceWorldTime(LIVE_COMBAT_INTERVAL_TICKS);
+  }
+  assert.deepEqual(resumed.state,lit.state);
+  assert.equal(actor(dark).phase,"recover");
+  assert.equal(actor(lit).phase,"windup");
+  assert.equal(actor(lit).attacksStarted,actor(dark).attacksStarted+1);
+  restore(dark);
 });

@@ -1,3 +1,4 @@
+import {galleryDark,liveExpeditionLayout} from "./game/dungeonLayout.ts";
 import {TERRAIN_COST,type TerrainBrush} from "./game/terrainIntervention.ts";
 import {manaAvailable} from "./game/galvikPowers.ts";
 import {floodedHalls} from "./game/floodedHalls.ts";
@@ -229,6 +230,10 @@ export function setupLiveDungeonHud(
   let powerFloor:number|null=null;
 
   let mounted=false,mode:LiveDungeonMode="observation",encounterSignature="";
+  let gallery:ReturnType<typeof liveExpeditionLayout>|null=null;
+  let lastGallerySeed:number|undefined;
+  let lastGalleryTerrain:unknown;
+  let lastLuminous=false;
   let lastLiveDungeon:typeof store.state.liveDungeon|null=null;
   let lastRosterFloor:number|null=null,lastRosterCount=-1;
   function mount(live:boolean){
@@ -315,11 +320,19 @@ export function setupLiveDungeonHud(
     }
     watchSlot.hidden=watch.el.hidden;
     const state=store.state;
-    if(lastLiveDungeon===state.liveDungeon)return;
+    const terrain=state.dungeonWorlds.find(w=>w.floor===3)?.world.terrain;
+    const luminous=state.galvik.lumenUntil>state.worldClock.tick;
+    const changed=lastGalleryTerrain!==terrain||lastLuminous!==luminous||lastGallerySeed!==state.seed;
+    if(lastLiveDungeon===state.liveDungeon&&!changed)return;
+    if(changed)gallery=null;
+    lastGallerySeed=state.seed;
+    lastGalleryTerrain=terrain;lastLuminous=luminous;
+    if(!gallery&&state.liveDungeon.combats.some(f=>f.encounter.floor===3))gallery=liveExpeditionLayout(state,3);
     lastLiveDungeon=state.liveDungeon;
-    const entries=state.liveDungeon.combats.map(f=>({id:f.id,floor:f.encounter.floor,name:f.encounter.featureId,ids:f.heroIds}));
+    const entries=state.liveDungeon.combats.map(f=>({id:f.id,floor:f.encounter.floor,name:f.encounter.featureId,ids:f.heroIds,
+      dark:f.encounter.floor===3&&!!gallery&&galleryDark(gallery,f.encounter.z*gallery.width+f.encounter.x)}));
     const boss=state.liveDungeon.partyBossCombat;
-    const list=[...entries,...(boss?[{id:boss.id,floor:10 as const,name:"Cave Troll",ids:boss.heroIds}]:[])];
+    const list=[...entries,...(boss?[{id:boss.id,floor:10 as const,name:"Cave Troll",ids:boss.heroIds,dark:false}]:[])];
     const signature=JSON.stringify(list);
     if(signature===encounterSignature)return;
     encounterSignature=signature;encounterTitle.textContent="Encounters · "+list.length;encounters.hidden=list.length===0;
@@ -335,6 +348,10 @@ export function setupLiveDungeonHud(
         const label=f.floor===10?"Cave Troll":"Ghoul encounter";
         const title=node("strong","",label+" · F"+String(f.floor).padStart(2,"0"));
         const meta=node("small","",f.ids.length+" adventurer"+(f.ids.length===1?"":"s"));meta.prepend(uiIcon("swords"));info.append(title,meta);row.title="Focus "+label+" on floor "+f.floor;
+        if(f.floor===3){
+          info.append(node("small","",f.dark?"Dark · +0.1s recovery":"Lit · normal recovery"));
+          row.title+=f.dark?" · Heroes take 0.1s longer to recover from attacks. Kindle a light near the fight.":" · Heroes recover normally.";
+        }
         row.append(info);row.addEventListener("click",()=>viewer.focusLiveMapEncounter(f.floor as NonNullable<DungeonViewer["liveMapFloor"]>,f.id));
       }
       wanted.push(row);

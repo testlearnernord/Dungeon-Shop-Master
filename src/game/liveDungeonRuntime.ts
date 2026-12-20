@@ -14,7 +14,7 @@ import {chooseDungeonThreatReaction,chooseRememberedThreatReaction,recentDungeon
 import type {AdventurerState} from "./adventurers.ts";
 import {generateAdventurer,useHealingSupplies} from "./adventurers.ts";
 import {heroProgression,settleHeroExperience} from "./heroProgression.ts";
-import {generateExpeditionLayout,dungeonDownStair,type DungeonPoint} from "./dungeonLayout.ts";
+import {generateExpeditionLayout,galleryDark,dungeonDownStair,type DungeonPoint} from "./dungeonLayout.ts";
 import {hasDungeonLineOfSight} from "./heroPerception.ts";
 import {dungeonSiteGeneration} from "./dungeonRegeneration.ts";
 import {claimUniqueRelics} from "./uniqueRelics.ts";
@@ -1115,12 +1115,13 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
 function advanceLiveEncounter(
   encounter:Pick<LiveDungeonCombat,"state"|"frames"|"heroIds">,
   allowedRetreatExit?:(exit:DungeonPoint)=>boolean,
+  darkGallery=false,
 ):{combat:GroupCombatState;frames:GroupReplayFrame[];newDeaths:string[]}{
   const combat:GroupCombatState=structuredClone(encounter.state);
   const frames=[...encounter.frames];
   for(let i=0;i<LIVE_COMBAT_INTERVAL_TICKS*3&&combat.outcome==="fighting";i++){
     const step=Math.round(combat.time*60)+1;
-    stepGroupCombat(combat,undefined,allowedRetreatExit);
+    stepGroupCombat(combat,undefined,allowedRetreatExit,darkGallery);
     if(step%6===0||combat.outcome!=="fighting")
       appendCombatFrame(frames,captureGroupCombatFrame(combat));
   }
@@ -1235,10 +1236,11 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
     }
     const floor=fight.encounter.floor;
     const world=dungeonWorldAt(dungeonWorlds,floor);
-    const layout=generateExpeditionLayout(state.seed,floor,dungeonWorldAt(dungeonWorlds,floor).openedWalls,false,false,dungeonWorldAt(dungeonWorlds,floor).terrain);
+    const layout=generateExpeditionLayout(state.seed,floor,world.openedWalls,false,state.galvik.lumenUntil>state.worldClock.tick,world.terrain);
     const destination=(exit:DungeonPoint)=>
       spatialRetreatDestination(layout,world,fight.encounter,exit);
-    const {combat,frames,newDeaths}=advanceLiveEncounter(fight,exit=>!!destination(exit));
+    const {combat,frames,newDeaths}=advanceLiveEncounter(fight,exit=>!!destination(exit),
+      galleryDark(layout,fight.encounter.z*layout.width+fight.encounter.x));
     for(const id of newDeaths){
       const hero=byId.get(id);
       if(!hero)throw new RangeError("Dead combat actor has no adventurer.");

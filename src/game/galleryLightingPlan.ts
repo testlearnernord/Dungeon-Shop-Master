@@ -4,7 +4,7 @@ import {gallerySourceCoverage,tileAt,type DungeonLayout} from "./dungeonLayout.t
  * their real nearest emitters rather than giving one giant instance batch
  * individual light lists it cannot render. This is presentation only. */
 export const GALLERY_LOCAL_LIGHT_LIMIT=3;
-export const GALLERY_OBSERVER_AMBIENT=.60;
+export const GALLERY_OBSERVER_AMBIENT=.32;
 export function galleryLightingPlan(layout:DungeonLayout):ReadonlyMap<number,readonly number[]>{
   const footprints=(layout.gallery?.sources??[]).map(source=>
     [source,gallerySourceCoverage(layout,source)] as const);

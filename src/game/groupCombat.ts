@@ -580,11 +580,13 @@ function applyDamage(s: GroupCombatState, attacker: GroupActor, target: GroupAct
   }
 }
 
-function updateActor(s: GroupCombatState, a: GroupActor, dt: number, batch: GroupCombatCue[]): void {
+function updateActor(s: GroupCombatState, a: GroupActor, dt: number, batch: GroupCombatCue[], darkGallery:boolean): void {
   if (a.hp <= 0) return;
   refreshCombatActorResources(a,dt,17);
   const behavior=combatBehaviorProfile(a);
   const signature=signatureProfileForAbility(a.activeMeleeAbility);
+  // Finding the next opening takes six extra ticks in the unlit gallery.
+  const recoveryDelay=darkGallery&&a.team==="heroes"?.10:0;
   let window:CombatActionWindow={};
   if(a.phase==="windup"){
     window={completeAt:signature?.windupSeconds??
@@ -594,11 +596,11 @@ function updateActor(s: GroupCombatState, a: GroupActor, dt: number, batch: Grou
     window={contactAt:signature?.contactSeconds??skill.strikeDelaySeconds,
       completeAt:signature?.actionSeconds??skill.strikeEndSeconds};
   }else if(a.phase==="cast"){
-    window={contactAt:0.40,completeAt:0.75};
+    window={contactAt:0.40,completeAt:0.75+recoveryDelay};
   }else if(a.phase==="heal"){
     window={contactAt:0.62,completeAt:0.92};
   }else if(a.phase==="recover")window={completeAt:
-    signature?.recoverySeconds??(a.team==="monsters"?.72:.38)};
+    signature?.recoverySeconds??(a.team==="monsters"?.72:.38+recoveryDelay)};
   else if(a.phase==="grab")window={
     contactAt:GRAPPLE_TIMING.grabContact,completeAt:GRAPPLE_TIMING.grab,
   };
@@ -884,7 +886,7 @@ function resolveArenaHazards(s:GroupCombatState,batch:GroupCombatCue[]):void{
     }
   }
 }
-function groupPipeline(allowedRetreatExit?:(exit:Point2)=>boolean):EncounterPipeline<GroupCombatState,GroupActor,GroupCombatCue>{return {
+function groupPipeline(allowedRetreatExit?:(exit:Point2)=>boolean,darkGallery=false):EncounterPipeline<GroupCombatState,GroupActor,GroupCombatCue>{return {
   beforeActors:(state,dt,frame)=>{
     // LIVE ordinary combat can lose a real exit while other packs move.
     // Resume ordinary combat rather than finish a retreat into a blocked tile.
@@ -902,7 +904,7 @@ function groupPipeline(allowedRetreatExit?:(exit:Point2)=>boolean):EncounterPipe
     }
   },
   actors:state=>state.actors,
-  updateActor:(state,actor,dt,frame)=>updateActor(state,actor,dt,frame.cues),
+  updateActor:(state,actor,dt,frame)=>updateActor(state,actor,dt,frame.cues,darkGallery),
   projectiles:(state,dt,frame)=>updateProjectiles(state,dt,frame.cues),
   finish:(state,dt,frame)=>{
     resolveArenaHazards(state,frame.cues);
@@ -950,9 +952,9 @@ const GROUP_PIPELINE=groupPipeline();
 
 /** Authoritative 60 Hz gameplay, never executed while watching a recording. */
 export function stepGroupCombat(
-  s:GroupCombatState,dt=COMBAT_STEP_SECONDS,allowedRetreatExit?:(exit:Point2)=>boolean,
+  s:GroupCombatState,dt=COMBAT_STEP_SECONDS,allowedRetreatExit?:(exit:Point2)=>boolean,darkGallery=false,
 ):readonly GroupCombatCue[] {
-  return stepCombatEncounter(s,dt,allowedRetreatExit?groupPipeline(allowedRetreatExit):GROUP_PIPELINE);
+  return stepCombatEncounter(s,dt,allowedRetreatExit||darkGallery?groupPipeline(allowedRetreatExit,darkGallery):GROUP_PIPELINE);
 }
 export function captureGroupCombatFrame(s: GroupCombatState): GroupReplayFrame {
   return { t:round(s.time),

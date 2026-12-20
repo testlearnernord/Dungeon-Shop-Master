@@ -872,7 +872,8 @@ test("Galvik terrain brushes use real left and right clicks without a confirmati
   const gallery=()=>page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectGalleryObserverLighting());
   await expect.poll(async()=>(await gallery()).lit).toBeGreaterThan(0);
   const initialGallery=await gallery();
-  expect(initialGallery.ambient).toBeGreaterThan(.5);
+  expect(initialGallery.ambient).toBeGreaterThan(.25);
+  expect(initialGallery.ambient).toBeLessThan(.4);
   expect(initialGallery.dark).toBeGreaterThan(0);
   expect(initialGallery.sourceMismatch).toEqual([]);
   expect(initialGallery.batches).toBeLessThan(initialGallery.tileCount);
