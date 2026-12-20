@@ -231,3 +231,22 @@ test("real LIVE contact preserves the production layout seed on deeper floors",(
     }
   }
 });
+
+test("gallery darkness delays offensive cast recovery by six ticks without delaying release",()=>{
+  const run=(dark:boolean)=>{
+    const state=createGroupCombat(duel);
+    const hero=state.actors.find(a=>a.team==="heroes")!;
+    hero.phase="cast";hero.phaseAge=0;hero.targetId="enemy";
+    let release=0,ticks=0;
+    while(hero.phase==="cast"&&ticks<60){
+      ticks++;
+      stepGroupCombat(state,COMBAT_STEP_SECONDS,undefined,dark);
+      if(!release&&state.projectiles.length)release=ticks;
+    }
+    return {release,ticks};
+  };
+  const normal=run(false),dark=run(true);
+  assert(normal.release>0);
+  assert.equal(dark.release,normal.release);
+  assert.equal(dark.ticks-normal.ticks,6);
+});
