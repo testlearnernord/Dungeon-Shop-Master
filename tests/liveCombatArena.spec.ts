@@ -62,6 +62,7 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
   const abstract=await page.evaluate(async()=>
     (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectLiveCombatPresentation());
   expect(abstract.battleMarkers).toBe(1);
+  expect(abstract.encounterEmblems).toEqual([]);
   expect(abstract.liveMapMonsterMeshes).toBe(0);
   expect(abstract.liveMapProjectiles).toBe(0);
   expect(abstract.liveMapGhouls).toBe(0);
@@ -76,7 +77,10 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
     const fight=state.liveDungeon.combats[0];
     if(!fight)throw Error("The genuine fight is missing");
     const layout=generateExpeditionLayout(state.seed,fight.encounter.floor);
-    return {id:fight.id,entrants:{
+    const frame=fight.frames.at(-1)!;
+    return {id:fight.id,actors:fight.encounter.options.actors.map(actor=>({
+      id:actor.id,team:actor.team,hp:frame.actors.find(a=>a.id===actor.id)?.hp??actor.hp,
+    })).sort((a,b)=>a.id.localeCompare(b.id)),entrants:{
       heroes:fight.encounter.options.actors.filter(a=>a.team==="heroes").length,
       monsters:fight.encounter.options.actors.filter(a=>a.team==="monsters").length,
     },
@@ -84,9 +88,9 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
       z:(fight.encounter.z-(layout.height-1)/2)*2.5};
   });
   await expect.poll(async()=>page.evaluate(async()=>
-    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectLiveCombatPresentation().encounterEmblems
-  )).toEqual([{fightId:expectedFight.id,entrants:expectedFight.entrants,boss:false,
-    iconReady:true,transparent:true,pickable:true,collisions:false,
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectLiveCombatPresentation().encounterDioramas
+  )).toEqual([{fightId:expectedFight.id,entrants:expectedFight.entrants,
+    actors:expectedFight.actors,pickable:true,collisions:false,
     x:expectedFight.x,z:expectedFight.z}]);
   // Exercise native disclosure keyboard behavior in the actual LIVE input
   // capture context. This is a UI-only probe, not an invented game event.
