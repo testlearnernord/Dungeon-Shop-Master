@@ -1,12 +1,19 @@
+import {galleryDark,type DungeonLayout,type DungeonPoint} from "./dungeonLayout.ts";
 import type {AdventurerState} from "./adventurers.ts";
 import type {DungeonDecisionReason,HeroFloorAction} from "./dungeonDecisions.ts";
 import type {DungeonThreatAction} from "./dungeonThreatDecisions.ts";
 import type {SpatialDungeonHeroProgress} from "./spatialDungeonExploration.ts";
 
+export function enteredDarkGallery(layout:DungeonLayout,from:DungeonPoint,to:DungeonPoint):boolean {
+  return layout.floor===3 && Math.abs(from.x-to.x)+Math.abs(from.z-to.z)===1 &&
+    !galleryDark(layout,from.z*layout.width+from.x) && galleryDark(layout,to.z*layout.width+to.x);
+}
+
 /** Short-lived observations of committed steps. Keyed by the exact immutable
  * progress object, so neither replays nor a reloaded campaign inherit speech. */
 export interface StepObservation {
   tick:number;
+  enteredDarkness?:boolean;
   water?:"enter"|"leave";
   loot?:ReturnType<typeof receivedTreasure>;
   warning?:"detour"|"cross";

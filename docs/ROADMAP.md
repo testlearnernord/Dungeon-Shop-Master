@@ -28,7 +28,7 @@ Strict campaign schema: v62. Current deployed gameplay baseline: #608 (`680bcf5`
 
 ## Hero voices
 
-Shop, LIVE floor and live combat reactions now use existing receipts, choices and observed events. Remembered trap locations affect movement. Long-term social memory remains on hold. Named forge requests hold a real item of the promised quality until pickup or expiry. The hand forge uses six strikes and two faces. Tune grade frequency and timing after playtesting. Savings targets and mentor roles still need gameplay rules before heroes can claim them.
+Shop, LIVE floor and live combat reactions now use existing receipts, choices and observed events. Gallery parties can warn each other when stepping out of the light. Carried torches remain a proposal. Remembered trap locations affect movement. Long-term social memory remains on hold. Named forge requests hold a real item of the promised quality until pickup or expiry. The hand forge uses six strikes and two faces. Tune grade frequency and timing after playtesting. Savings targets and mentor roles still need gameplay rules before heroes can claim them.
 
 ## Shop interface review
 

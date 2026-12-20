@@ -19,7 +19,7 @@ Ordinary chambers have deterministic presentation themes: pillared hall, burial 
 
 ## Hero voices and remembered traps
 
-Heroes can express an actual need, purchase, debt repayment, item gain, retreat or request for help. Focus a customer with the crosshair or select an explorer to see private thoughts. Companions can answer one another while together. Survivors remember the location of a trap that hurt them on that floor. A travelling party can use a member’s experience to take a known detour. The warning reveals nothing about a reset. If there is no safe route, crossing still risks normal damage.
+Heroes can express an actual need, purchase, debt repayment, item gain, retreat or request for help. Focus a customer with the crosshair or select an explorer to see private thoughts. Companions can answer one another while together. On entering darkness in the Lantern Galleries, the leader can warn a companion. Lighting their tile or splitting the party interrupts the exchange. Survivors remember the location of a trap that hurt them on that floor. A travelling party can use a member’s experience to take a known detour. The warning reveals nothing about a reset. If there is no safe route, crossing still risks normal damage.
 
 ## 1. Identity and player experience — LOCKED
 

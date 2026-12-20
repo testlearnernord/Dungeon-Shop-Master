@@ -10,7 +10,7 @@ import type {DungeonMonsterState} from "./dungeonMonsterWorld.ts";
 import {needsHealthResupply,needsExpeditionRecovery,isBossExpeditionCandidate,selectKnownResourceSite} from "./dungeonDecisions.ts";
 import {chooseDungeonThreatReaction,chooseRememberedThreatReaction,recentDungeonThreat,type DungeonThreatAction}
   from "./dungeonThreatDecisions.ts";
-import {generateExpeditionLayout,liveExpeditionLayout,dungeonDownStair,type DungeonPoint} from "./dungeonLayout.ts";
+import {galleryDark,generateExpeditionLayout,liveExpeditionLayout,dungeonDownStair,type DungeonPoint} from "./dungeonLayout.ts";
 import type {CombatantSpec,GroupReplayFrame,GroupCombatCue} from "./groupCombat.ts";
 
 /** The supported *physical* expedition floors, not a fictional set of 100. */
@@ -36,6 +36,7 @@ export interface LiveFloorHero {
   readonly gold:number;
   readonly visited:readonly number[];
   readonly observation?:StepObservation;
+  readonly inDarkness?:boolean;
   readonly sawWallOpen?:boolean;
   readonly knownTraps?:readonly number[];
   readonly partyId:string|null;
@@ -170,6 +171,7 @@ export function selectLiveFloorSpectatorFrame(
         ...(search?{lootProgress:Math.min(1,Math.max(0,(state.worldClock.tick-search.startedTick)/REMAINS_LOOT_TICKS))}:{}),
         x:site?.x??fight!.x,z:site?.z??fight!.z,
         health:combatActor?.hp??hero.health,gold:hero.gold,
+        inDarkness:!!site&&!!tacticalLayout&&galleryDark(tacticalLayout,site.z*tacticalLayout.width+site.x),
         sawWallOpen:!!world&&witnessedOpening(world,hero.id,state.worldClock.tick),
         observation:site&&!fight?stepObservation(site,state.worldClock.tick):undefined,
         visited:site?.visited??[],knownTraps:site?.knownTraps,

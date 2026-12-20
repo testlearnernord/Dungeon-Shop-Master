@@ -16,7 +16,8 @@ const seed=7351,game=createGameState(seed);
 const [a,b]=game.adventurers.map(h=>({...h,status:"exploring" as const,floor:2 as const}));
 const layout=generateExpeditionLayout(seed,2);
 const visited=layout.tiles.flatMap((t,i)=>t==="wall"?[]:[i]);
-const {x,z}=layout.features.find(f=>f.id==="trap-1")!;
+// This north-south crossing has a second passable route via the bank.
+const {x,z}=layout.features.find(f=>f.id==="trap-0")!;
 const origin={x,z:z-1},plate={x,z},cell=z*layout.width+x;
 const site={heroId:a.id,...origin,visited};
 const second={...site,heroId:b.id};
@@ -182,4 +183,56 @@ test("staff reaching the counter and a fresh shop arrival invalidate old lines",
   assert.equal(paymentLine(paid,a.id),"settled");
   assert.equal(paymentLine({...paid,shopDebts:[{...game.shopDebts[0],heroId:a.id,outstandingGold:2}]},a.id),"repayment");
   assert.equal(paymentLine({...paid,events:[receipt,{...receipt,type:"shop-arrival"}]},a.id),"spent-all");
+});
+
+test("gallery warnings require a physical light-to-dark step and stop when Galvik lights the party",async()=>{
+  const {enteredDarkGallery,observeStep}=await import("../../src/game/dungeonVoiceFacts.ts");
+  const {galleryDark,dungeonNeighbors,liveExpeditionLayout}=await import("../../src/game/dungeonLayout.ts");
+  const {terrainIntervention}=await import("../../src/game/terrainIntervention.ts");
+  const state=activateLiveDungeon(game),floor=3 as const;
+  const map=liveExpeditionLayout(state,floor);
+  const index=(p:{x:number;z:number})=>p.z*map.width+p.x;
+  const to=map.tiles.map((_,i)=>({x:i%map.width,z:Math.floor(i/map.width)}))
+    .find(p=>galleryDark(map,index(p))&&dungeonNeighbors(map,p).some(n=>!galleryDark(map,index(n)))&&
+      terrainIntervention(state,floor,"light",p,false).action)!;
+  assert(to);
+  const from=dungeonNeighbors(map,to).find(p=>!galleryDark(map,index(p)))!;
+  assert(enteredDarkGallery(map,from,to));
+  assert(!enteredDarkGallery(map,to,from));
+  assert(!enteredDarkGallery(map,to,to));
+  const heroes=[a,b].map(h=>({heroId:h.id,...to,visited:[index(from),index(to)]}));
+  const setup={...state,adventurers:[a,b].map(h=>({...h,floor})),
+    dungeonParties:[{floor,memberIds:[a.id,b.id],formedDay:1}],
+    dungeonWorlds:[{floor,world:{heroes,resolvedFeatureIds:[]}}]};
+  const tick=setup.worldClock.tick;
+  observeStep(heroes[0],{tick,changed:false,enteredDarkness:true,companions:[b.id]});
+  const view=selectLiveFloorSpectatorFrame(setup,floor)!;
+  const voices=new FloorVoices();
+  assert.equal(voices.sample(view,null,seen)?.kind,"darkness");
+  assert.equal(new FloorVoices().sample(view,null,h=>h.id!==b.id),null);
+  const split=selectLiveFloorSpectatorFrame({...setup,dungeonParties:[]},floor)!;
+  assert.equal(voices.sample(split,null,seen,tick+32),null);
+  assert.equal(new FloorVoices().sample(split,null,seen),null);
+  const pair=new FloorVoices();
+  assert.equal(pair.sample(view,null,seen)?.heroId,a.id);
+  assert.equal(pair.sample(view,null,seen,tick+32)?.heroId,b.id);
+  const lit=terrainIntervention(setup,floor,"light",to,false);
+  assert(lit.action);
+  assert(!enteredDarkGallery(liveExpeditionLayout(lit.state,floor),from,to));
+  const bright=selectLiveFloorSpectatorFrame(lit.state,floor)!;
+  assert.equal(pair.sample(bright,null,seen,tick+33),null);
+  assert.equal(new FloorVoices().sample(bright,null,seen),null);
+  assert.equal(new FloorVoices().sample(selectLiveFloorSpectatorFrame(structuredClone(setup),floor)!,null,seen),null);
+});
+
+test("the flooded dead end still requires crossing the remembered trap",()=>{
+  const {x,z}=layout.features.find(f=>f.id==="trap-1")!;
+  const cell=z*layout.width+x;
+  const leader={...second,x,z:z-1};
+  const witness={...memory,x,z:z-1,knownTraps:[cell]};
+  const warnings:unknown[]=[];
+  const next=chooseDungeonTravelStep(layout,[leader,witness],new Set(),
+    {routeToKnownTarget:{x,z:z+1}},w=>warnings.push(w));
+  assert.deepEqual(next,{x,z});
+  assert.deepEqual(warnings,[{heroId:a.id,cell,detour:false}]);
 });
