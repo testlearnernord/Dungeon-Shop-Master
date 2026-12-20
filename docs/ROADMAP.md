@@ -1,5 +1,7 @@
 # Active roadmap — V.005 ALPHA
 
+Current owner direction: lightweight LIVE combat dioramas first, then localize terrain edit restrictions, improve Lantern Galleries atmosphere, and integrate environmental combat effects in the existing arena. Portable torches and wading boots are deferred. Dioramas are a presentation-only slice; visual/hardware acceptance remains open.
+
 ## Current gameplay baseline — Alpha v62 (2026-12-19)
 
 - Merged and deployed baseline: [#608](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/608), commit `680bcf5` (v62), includes the matched lighting audit, #607 gallery lighting, #606 merchant-loop diagnostics, #604 direct world brushes and redesigned Floors 02–03, plus #603 fishing cleanup and physical catch finish. Owner waived save compatibility: New Game required, strict saves reject v61 and earlier. Manual visual, audio, performance and balance acceptance remains open.
