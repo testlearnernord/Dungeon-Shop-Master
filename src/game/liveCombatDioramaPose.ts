@@ -14,13 +14,17 @@ export function dioramaRoster(fight:LiveFloorFight){
       for(let i=0;i<line.length;i+=3)rows.push(line.slice(i,i+3));
     }
     const columns=Math.max(1,...rows.map(row=>row.length));
+    // A tile spans 2.5 world units. Keep duels near exploration size and
+    // reserve room for shoulder width and a second rank in larger groups.
+    const scale=Math.min(columns===1?.90:columns===2?.78:.64,1.14/Math.max(1,rows.length));
+    const front=rows.length===1?.54:.32;
     return rows.flatMap((row,r)=>row.map((actor,column)=>{
       const side=team==="heroes"?-1:1;
       const hp=current.get(actor.id)??actor.hp;
-      return {actor,hp,x:(column-(row.length-1)/2)*.69,
-        z:side*(.35+r*.66/Math.max(1,rows.length-1)),
-        scale:Math.min(.43,.64/columns*1.6,.68/Math.max(1,rows.length)),
-        heading:team==="heroes"?Math.PI:0};
+      return {actor,hp,x:(column-(row.length-1)/2)*.74,
+        z:side*(front+r*.60/Math.max(1,rows.length-1)),
+        scale,
+        heading:team==="heroes"?0:Math.PI};
     }));
   });
 }

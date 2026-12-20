@@ -28,3 +28,17 @@ test("cosmetic phase is staggered, bounded and never animates dead actors",()=>{
   assert.notDeepEqual(dioramaMotion(.2,0,false),dioramaMotion(.2,1,false));
   for(let i=0;i<100;i++){const m=dioramaMotion(i*.1,i,false);assert(m.lunge>=0&&m.lunge<=.12);}
 });
+test("LIVE duel faces inward at near floor size and larger formations fit a corridor",()=>{
+  const duel=dioramaRoster({...fight,actors:[cast[1],cast[2]]});
+  for(const slot of duel){
+    assert(slot.scale>=.85);
+    assert(Math.cos(slot.heading)*slot.z<0,"+Z model forward points across the ring");
+    assert(Math.abs(slot.z)+slot.scale*.55<1.25);
+  }
+  const group=dioramaRoster({...fight,actors:[...cast,{...cast[2],id:"c"}]});
+  for(const slot of group){
+    assert(Math.abs(slot.x)+slot.scale*.5<1.25);
+    assert(Math.abs(slot.z)+slot.scale*.5<1.25);
+    assert(slot.scale>.5);
+  }
+});

@@ -1159,7 +1159,7 @@ export class DungeonViewer {
     const ambient = new HemisphericLight("dungeon-ambient",new Vector3(0,1,0),scene);
     ambient.intensity = layout.floor===3?GALLERY_OBSERVER_AMBIENT:layout.floor===2?.55:.72;
     ambient.groundColor=layout.floor===3?new Color3(.29,.34,.43):new Color3(.17,.21,.23);
-    if(layout.floor===3)ambient.diffuse=new Color3(.82,.90,1);
+    if(layout.floor===3)ambient.diffuse=new Color3(.62,.77,1);
     const makeMat=(id:string,hex:string,emissive=false) => {
       const mat=new StandardMaterial(id,scene);
       mat.diffuseColor=Color3.FromHexString(hex);
@@ -1305,7 +1305,7 @@ export class DungeonViewer {
           rail.position.x+=Math.cos(i*Math.PI/2)*.34;rail.position.z+=Math.sin(i*Math.PI/2)*.34;
         }
         const light=new PointLight("gallery-source-light-"+cell,orb.position.clone(),scene);
-        light.diffuse=new Color3(1,.72,.36);light.intensity=2.7;light.range=TILE_SIZE*3.1;
+        light.diffuse=new Color3(1,.67,.29);light.intensity=3.1;light.range=TILE_SIZE*3.85;
         light.includedOnlyMeshes=sourceMembers.get(cell)??[];
         // An emitter whose neighbors are all covered by closer lights must
         // not become a globally scoped light (Babylon empty-list semantics).

@@ -40,8 +40,7 @@ starting route. The water mask, slowness and impassability use the real grid.
 | Sunken vault | Dry center, descending perimeter and submerged recesses | Change the approach to treasure |
 
 Water depth one slows ordinary hero and monster traversal, not the existing
-60-Hz combat stage. Water and light can be edited throughout a fight, but do
-not yet change combat accuracy, movement speed or damage inside the arena. Depth two is impassable. Normal chest loot belongs to the actual hero. Water editing neither spawns ore
+60-Hz combat stage. Water and light can be edited throughout a fight. Water has no arena modifier. Depth two is impassable. Normal chest loot belongs to the actual hero. Water editing neither spawns ore
 nor transfers materials to the cellar pond. Fishing does not award forge ore. Water shader, wet stone, waterline marks, piers,
 bronze grates and chains are an initial visual treatment.
 
@@ -58,7 +57,15 @@ reveal a danger to a hero *or* a hero to an enemy. Darkness is physical
 dim lighting, not a second black tile material. Stone pillars, brass details,
 funerary reliefs, candles and source motes distinguish gallery rooms.
 The player can add or extinguish sources locally without global illumination.
-The observer has a cool ambient fill independent of simulated hero sight.
+Cool ambient fill (0.32) contrasts with warm connected lantern pools. The LIVE
+encounter list shows the light condition and recovery effect. Each combat
+batch samples current illumination at the encounter tile. Heroes in darkness
+take six extra 60 Hz ticks (0.10 s) to finish melee recovery or an offensive
+cast after release. Light restores normal timing at the next batch, including
+an ongoing recovery. Damage, contact timing, healing and monster actions stay
+unchanged. The motor still uses the original arena geometry. Saved fights resume
+from committed state and terrain. Recordings show committed frames, with no
+separate light timeline. The value is provisional.
 Actual connected source coverage groups instanced stone and floor meshes by
 their nearest (at most three) local lights; no warm spill crosses closed walls.
 Brass lantern cages identify the source itself. The compact brush hint stays
