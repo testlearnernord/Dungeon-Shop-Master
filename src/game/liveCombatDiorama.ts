@@ -11,11 +11,11 @@ import type {InstancedMesh} from "@babylonjs/core/Meshes/instancedMesh";
 import {createHeroVisual,type HeroVisual} from "./heroVisual.ts";
 import type {GhoulMapInstances} from "./dungeonGhoulMapInstances.ts";
 import type {LiveFloorFight} from "./liveFloorSpectator.ts";
-import {dioramaRoster,dioramaMotion} from "./liveCombatDioramaPose.ts";
+import {dioramaRoster,dioramaMotion,dioramaPhase} from "./liveCombatDioramaPose.ts";
 
 type Slot=ReturnType<typeof dioramaRoster>[number];
 type Figure={root:TransformNode;hero?:HeroVisual;ghoul?:InstancedMesh;
-  fallback?:Mesh;bar:Mesh;fill:Mesh;slot:Slot;hitUntil:number;index:number};
+  fallback?:Mesh;bar:Mesh;fill:Mesh;slot:Slot;hitUntil:number;index:number;phase:number};
 
 /** Lightweight floor-only staging. No arena, physics, per-actor skeleton,
  * replay history, simulation clock or synthetic combat outcomes. */
@@ -93,7 +93,7 @@ export class LiveCombatDiorama {
     const fill=MeshBuilder.CreatePlane(name+"-hp",{width:.51,height:.045},this.scene);
     fill.parent=bar;fill.position.z=-.004;fill.material=actor.team==="heroes"?this.green:this.red;
     fill.isPickable=false;
-    return {root,hero,fallback,bar,fill,slot,hitUntil:-1,index};
+    return {root,hero,fallback,bar,fill,slot,hitUntil:-1,index,phase:0};
   }
 
   update(fight:LiveFloorFight):void{
@@ -121,8 +121,20 @@ export class LiveCombatDiorama {
         monsters:slots.filter(s=>s.actor.team==="monsters"&&s.hp>0).length}};
   }
 
+  /** The existing floor HQ owner can mount its single resident actor on
+   * this proxy. The cheap legacy figure remains a load/budget fallback. */
+  heroDetail(id:string){
+    const figure=this.figures.get(id);
+    if(!figure?.hero||!this.root.isEnabled())return null;
+    return {model:figure.hero,diorama:{fightId:this.currentFight!.id,sample:()=>({
+      phase:figure.phase,dead:figure.slot.hp<=0,
+      heading:figure.slot.heading,
+    })}};
+  }
+
   private pose(f:Figure){
     const s=f.slot,dead=s.hp<=0;
+    f.phase=dioramaPhase(this.elapsed,f.index);
     const motion=dioramaMotion(this.elapsed,f.index,dead);
     const scale=s.scale*(s.actor.specialAbility==="grapple-throw"?1.5:1);
     f.root.scaling.setAll(scale);

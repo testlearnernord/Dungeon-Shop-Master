@@ -25,9 +25,13 @@ export function dioramaRoster(fight:LiveFloorFight){
   });
 }
 
+export function dioramaPhase(seconds:number,index:number):number{
+  return (Math.max(0,seconds)*.83+index*.381)%1;
+}
+
 export function dioramaMotion(seconds:number,index:number,dead:boolean){
   if(dead)return {lunge:0,swing:0,lean:Math.PI/2};
-  const cycle=(seconds*.83+index*.381)%1;
+  const cycle=dioramaPhase(seconds,index);
   const strike=Math.max(0,Math.sin(cycle*Math.PI*2))**3;
   return {lunge:strike*.12,swing:strike,lean:0};
 }

@@ -1,6 +1,6 @@
 # Active roadmap — V.005 ALPHA
 
-Current owner direction: lightweight LIVE combat dioramas and concurrent Galvik terrain editing are implemented. Next improve the Lantern Galleries atmosphere and integrate environmental combat effects in the existing arena. Portable torches and wading boots are deferred. Dioramas are a presentation-only slice; visual/hardware acceptance remains open.
+Current owner direction: lightweight LIVE combat dioramas and concurrent Galvik terrain editing are implemented. Next improve the Lantern Galleries atmosphere and integrate environmental combat effects in the existing arena. Portable torches and wading boots are deferred. Dioramas are a presentation-only slice; visible combat actors now share the existing HQ floor budget. Visual/hardware acceptance remains open.
 
 ## Current gameplay baseline — Alpha v62 (2026-12-19)
 
@@ -26,7 +26,7 @@ Current owner direction: lightweight LIVE combat dioramas and concurrent Galvik 
 
 Parent design/quality tracks: #574 (dungeon), #567 (Galvik), #376 (merchant), #428 (autonomous quality), #579 (monster progression), #577 (corpse recovery), #294 (manual acceptance). Keep these open until their full criteria are met. Preserve one world clock, real ownership, no compulsory intervention, no unlimited rewards. Owner review remains necessary for new economy numbers, abilities, enemies and progression gates.
 
-Strict campaign schema: v62. Last verified deployed gameplay checkpoint: #613 (`329e7e2`), including the LIVE combat dioramas. This is the current work index, not a feature announcement. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) links prior evidence.
+Strict campaign schema: v62. Last merged gameplay checkpoint: #614 (`ec27019`), including concurrent terrain editing and the LIVE combat dioramas from #613. This is the current work index, not a feature announcement. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) links prior evidence.
 
 ## Hero voices
 

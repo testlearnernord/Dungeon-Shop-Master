@@ -6,6 +6,8 @@ import type {HeroVisual} from "./heroVisual.ts";
 import type {HqHeroPresentation,HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
 import {hqDetailIdentityKey} from "./hqHeroLoadScheduling.ts";
 import type {HqEmotionReading} from "./hqHeroEmotionProjection.ts";
+import type {HqHeroAction} from "./hqHeroActions.ts";
+import {gearFromName} from "./gearCatalog.ts";
 import type {TraitId} from "./traitCatalog.ts";
 import {hqHeadingAttention,hqIdentityFacePhase} from "./hqHeroLivingActing.ts";
 
@@ -22,6 +24,8 @@ export interface HqDungeonDetailTarget {
   readonly replayDead?:boolean;
   /** Static HQ actor mounted to the existing corpse/transport anchor. */
   readonly corpseMounted?:boolean;
+  /** A cosmetic local pose source, never an arena actor/phase or simulation. */
+  readonly diorama?:{readonly fightId:string;readonly sample:()=>{phase:number;dead:boolean;heading:number}};
 }
 type OwnerLoader=(scene:Scene)=>Promise<HqHeroPresentationScene|undefined>;
 interface ActiveDetail {
@@ -30,20 +34,23 @@ interface ActiveDetail {
   legacy:readonly {mesh:AbstractMesh;visible:boolean}[];
   equipmentKey:string;
   recordedPoseKey?:string;
+  dioramaPoseKey?:string;
+  dioramaAction?:HqHeroAction;
 }
 export const HQ_LIVE_DETAIL_LIMIT=8;
 export const HQ_LIVE_DETAIL_PENDING=2;
 const keyOf=(target:HqDungeonDetailTarget)=>hqDetailIdentityKey(target.identity);
 
-/** Stable admission: selected eligible hero first, then already resident
- * visible heroes, then other visible heroes in committed observation order. */
-export function hqDungeonAdmission<T extends {identity:{id:string;name:string|null}}>(
+/** Stable admission: selected eligible hero first, visible combat cast,
+ * then already resident visible heroes and other visible heroes. */
+export function hqDungeonAdmission<T extends {identity:{id:string;name:string|null};diorama?:unknown}>(
   targets:readonly T[],selected:string|null,resident:ReadonlySet<string>,limit:number,
 ):T[]{
   const unique=new Map<string,T>();
   for(const t of targets)if(t.identity.name&&!unique.has(hqDetailIdentityKey(t.identity)))unique.set(hqDetailIdentityKey(t.identity),t);
   const rows=[...unique.values()];
   return rows.sort((a,b)=>Number(b.identity.id===selected)-Number(a.identity.id===selected)||
+    Number(!!b.diorama)-Number(!!a.diorama)||
     Number(resident.has(hqDetailIdentityKey(b.identity)))-Number(resident.has(hqDetailIdentityKey(a.identity)))).slice(0,Math.max(0,limit));
 }
 
@@ -97,6 +104,12 @@ export class HqDungeonDetail{
     }
     this.reconcile();
   }
+  private legacyMeshes(target:HqDungeonDetailTarget){
+    const prefix=target.model.root.name+"-";
+    return target.model.root.getChildMeshes().filter(m=>
+      m.name.startsWith(prefix)&&!m.name.startsWith(prefix+"search-bar"))
+      .map(mesh=>({mesh,visible:mesh.isVisible}));
+  }
   private reconcile():void{
     if(this.closed||!this.owner||this.unavailable)return;
     const multi=this.owner.runtimeAnatomyEnabled,limit=multi?HQ_LIVE_DETAIL_LIMIT:1;
@@ -109,7 +122,8 @@ export class HqDungeonDetail{
       const target=wanted.get(key);
       // The factory model may be rebuilt after a party changes. Never keep
       // references to disposed legacy geometry, or resurrect an old floor.
-      if(entry.target.model.root.isDisposed()||(target&&target.model!==entry.target.model)||entry.request.state.status==="failed"||entry.request.state.status==="unresolved"||entry.request.state.status==="disposed"){
+      const rebind=!!target&&target.model!==entry.target.model&&!!(target.diorama||entry.target.diorama);
+      if((!rebind&&(entry.target.model.root.isDisposed()||(target&&target.model!==entry.target.model)))||entry.request.state.status==="failed"||entry.request.state.status==="unresolved"||entry.request.state.status==="disposed"){
         if(target&&(entry.request.state.status==="failed"||entry.request.state.status==="unresolved"))this.failed.add(key);
         this.release(key);continue;
       }
@@ -119,6 +133,15 @@ export class HqDungeonDetail{
           this.visibility(entry,false);entry.request.hide();entry.request.state.actor.mesh.isPickable=false;
         }
       }else{
+        if(rebind){
+          // Same hero, same scene, same independently loaded body and gear.
+          // Switching map proxies must not allocate another HQ actor.
+          this.visibility(entry,false);entry.legacy=this.legacyMeshes(target);
+          entry.recordedPoseKey=undefined;entry.dioramaPoseKey=undefined;
+          entry.dioramaAction=undefined;
+          if(entry.request.state.status==="ready")entry.request.state.actor.anchor.scaling.setAll(1);
+          this.reused++;
+        }
         if(entry.target!==target&&entry.request.state.status==="ready"&&!entry.request.state.actor.anchor.isEnabled())this.reused++;
         entry.target=target;this.paint(entry);
       }
@@ -134,10 +157,7 @@ export class HqDungeonDetail{
         this.release(victim);
       }
       if(this.actors.size>=limit)break;
-      const key=keyOf(target),prefix=target.model.root.name+"-";
-      const legacy=target.model.root.getChildMeshes().filter(m=>
-        m.name.startsWith(prefix)&&!m.name.startsWith(prefix+"search-bar"))
-        .map(mesh=>({mesh,visible:mesh.isVisible}));
+      const key=keyOf(target),legacy=this.legacyMeshes(target);
       try{
         const request=this.owner.create(target.identity,"dungeon-hq-"+(++this.serial));
         const active:ActiveDetail={target,request,legacy,equipmentKey:""};
@@ -163,12 +183,14 @@ export class HqDungeonDetail{
   }
   /** Only admitted, visible ready actors; idle face clock is not gait time. */
   advanceFaces(dt:number):void{
-    if(this.closed||!this.owner?.runtimeAnatomyEnabled)return;
+    if(this.closed||!this.owner)return;
     this.actingClock+=Math.min(.1,Math.max(0,Number.isFinite(dt)?dt:0));
     if(this.actingClock-this.actingLast<1/12)return;this.actingLast=this.actingClock;
     for(const entry of this.actors.values()){
       const state=entry.request.state;
-      if(entry.target.replayTime===undefined&&state.status==="ready"&&state.actor.anchor.isEnabled()&&!entry.target.model.root.isDisposed()&&entry.target.model.root.isEnabled()&&entry.request.anatomicalStatus==="ready")entry.request.refreshFace(this.faceContext(entry.target));
+      if(entry.target.replayTime!==undefined||state.status!=="ready"||!state.actor.anchor.isEnabled()||entry.target.model.root.isDisposed()||!entry.target.model.root.isEnabled())continue;
+      if(entry.target.diorama)this.paint(entry);
+      else if(this.owner.runtimeAnatomyEnabled&&entry.request.anatomicalStatus==="ready")entry.request.refreshFace(this.faceContext(entry.target));
     }
   }
   private paint(active:ActiveDetail):void{
@@ -177,6 +199,40 @@ export class HqDungeonDetail{
     if(root.isDisposed()||!root.isEnabled()){request.hide();this.visibility(active,false);return;}
     try{
       const actor=request.state.actor;
+      if(target.diorama){
+        const {phase,dead,heading}=target.diorama.sample();
+        const rotation=actor.anchor.rotationQuaternion??Quaternion.Identity();
+        root.computeWorldMatrix(true).decompose(actor.anchor.scaling,rotation,actor.anchor.position);
+        if(dead){rotation.copyFrom(Quaternion.FromEulerAngles(0,heading,0));actor.anchor.position.y-=.11;}
+        actor.anchor.rotationQuaternion=rotation;
+        const {floorHeroId:_oldHero,...metadata}=actor.mesh.metadata??{};
+        actor.mesh.metadata={...metadata,abstractBattle:true,fightId:target.diorama.fightId,dioramaActorId:target.identity.id};
+        actor.mesh.isPickable=true;actor.mesh.checkCollisions=false;
+        const key=JSON.stringify([target.identity.role,target.identity.equipment]);
+        if(active.equipmentKey!==key){request.setEquipment(target.identity.role,target.identity.equipment);active.equipmentKey=key;}
+        // Fixed cosmetic sampling, independent of arena time, attacks or
+        // damage events. Keep the final death pose and paused pose stable.
+        const progress=dead?1:Math.floor(phase*10)/10;
+        const weapon=gearFromName(target.identity.equipment.weapon);
+        const action:HqHeroAction=dead?"combat.death":weapon?.role===target.identity.role?
+          target.identity.role==="tank"?"combat.attack.sword_shield":
+          target.identity.role==="DPS"?"combat.attack.spear":"combat.cast.offensive":
+          target.identity.equipment.weapon===null?"combat.attack.unarmed":"combat.idle";
+        const poseKey=JSON.stringify([action,progress,key]);
+        if(active.dioramaPoseKey===poseKey&&actor.anchor.isEnabled()){
+          if(dead&&active.dioramaAction==="hero.idle")root.computeWorldMatrix(true).decompose(actor.anchor.scaling,rotation,actor.anchor.position);
+          return;
+        }
+        request.setOccupiedHands([]);
+        let result=request.pose(action,progress,0,1,undefined,{time:0});
+        if(result.status!=="selected"){
+          if(dead)root.computeWorldMatrix(true).decompose(actor.anchor.scaling,rotation,actor.anchor.position);
+          result=request.pose("hero.idle",.25,0,1,undefined,{time:0});
+        }
+        active.dioramaAction=result.action;active.dioramaPoseKey=poseKey;
+        this.visibility(active,result.status==="selected");
+        return;
+      }
       // Paused archive frames do not repeat expensive skin/morph/gear work.
       const recordedKey=target.replayTime===undefined?undefined:JSON.stringify([target.replayTime,target.replayDead,target.walking,root.position.asArray(),root.rotation.y]);
       if(recordedKey!==undefined&&active.recordedPoseKey===recordedKey&&actor.anchor.isEnabled())return;
@@ -200,7 +256,8 @@ export class HqDungeonDetail{
       actor.anchor.rotationQuaternion=null;
       actor.anchor.rotation.set(0,root.rotation.y,0);
       actor.mesh.isPickable=target.floorPick;actor.mesh.checkCollisions=false;
-      actor.mesh.metadata={...actor.mesh.metadata,...(target.floorPick?{floorHeroId:target.identity.id}:{})};
+      const {abstractBattle:_battle,fightId:_fight,dioramaActorId:_diorama,...metadata}=actor.mesh.metadata??{};
+      actor.mesh.metadata={...metadata,...(target.floorPick?{floorHeroId:target.identity.id}:{})};
       const key=JSON.stringify([target.identity.role,target.identity.equipment]);
       if(active.equipmentKey!==key){
         request.setEquipment(target.identity.role,target.identity.equipment);
@@ -219,11 +276,12 @@ export class HqDungeonDetail{
     this.actors.delete(key);this.visibility(active,false);active.request.dispose();
   }
   snapshot(){
-    const entries=[...this.actors.values()].map(({target,request,legacy})=>{
+    const entries=[...this.actors.values()].map(({target,request,legacy,dioramaAction})=>{
       const state=request.state,ready=state.status==="ready";
       return {id:target.identity.id,status:state.status,body:ready?state.actor.body:null,
         acting:request.actingSample,anatomy:request.anatomicalStatus,anatomyPerformance:request.anatomicalPerformance,bodyPerformance:request.bodyPerformance,
-        action:target.replayDead?"combat.death":target.lootProgress!==undefined?"dungeon.loot.search":target.walking?"hero.walk":"hero.idle",
+        action:target.diorama?dioramaAction??null:target.replayDead?"combat.death":target.lootProgress!==undefined?"dungeon.loot.search":target.walking?"hero.walk":"hero.idle",
+        ...(target.diorama?{dioramaFightId:target.diorama.fightId}:{}),
         replayTime:target.replayTime??null,
         ...(target.replayTime!==undefined?{recordedEquipment:target.identity.equipment,portrait:request.appearance?.portrait??null}:{}),
         position:ready?state.actor.anchor.position.asArray():null,
