@@ -60,43 +60,7 @@ jobs:
       - name: LIVE diorama and arena regression (changed combat overview only)
         if: success()
         run: |
-          if git diff --name-only HEAD^ HEAD | grep -Eq '^(src/game/(liveCombatDiorama[^/]*\.ts|dungeonReplayScene\.ts|dungeonGhoulMapInstances\.ts)|tests/liveCombatArena\.spec\.ts)
-        if: success() && hashFiles('live-results/**/live-*.jpg') != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: live-hud-${{ github.run_id }}-${{ github.run_attempt }}
-          path: live-results/**/live-*.jpg
-          retention-days: 7
-      - name: Physical fishing landing regression (changed fishing only)
-        if: always() && !cancelled()
-        run: |
-          if git diff --name-only HEAD^ HEAD | grep -Eq '^(src/(fishingHud\.ts|game/fishing[^/]*\.ts)|tests/fishingPond\.spec\.ts)$'; then
-            PLAYWRIGHT_HTML_OUTPUT_DIR=fishing-report xvfb-run -a npx playwright test tests/fishingPond.spec.ts --grep 'lands a real fish' --output=fishing-results
-          fi
-      - name: Save real fishing landing preview
-        if: success() && hashFiles('fishing-results/**/fishing-real-landing.jpg') != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: fishing-landing-${{ github.run_id }}-${{ github.run_attempt }}
-          path: fishing-results/**/fishing-*.jpg
-          retention-days: 7
-      - name: Upload browser failure diagnostics
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: browser-core-failure-${{ github.run_id }}
-          path: |
-            playwright-report/
-            test-results/
-            live-report/
-            live-results/
-            fishing-report/
-            fishing-results/
-            diorama-report/
-            diorama-results/
-          if-no-files-found: ignore
-          retention-days: 7
-; then
+          if git diff --name-only HEAD^ HEAD | grep -Eq '^(src/game/(liveCombatDiorama[^/]*\.ts|dungeonReplayScene\.ts|dungeonGhoulMapInstances\.ts)|tests/liveCombatArena\.spec\.ts)$'; then
             PLAYWRIGHT_HTML_OUTPUT_DIR=diorama-report xvfb-run -a npx playwright test tests/liveCombatArena.spec.ts --output=diorama-results
           fi
       - name: Save LIVE interface previews
@@ -131,5 +95,7 @@ jobs:
             live-results/
             fishing-report/
             fishing-results/
+            diorama-report/
+            diorama-results/
           if-no-files-found: ignore
           retention-days: 7
