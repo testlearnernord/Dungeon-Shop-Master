@@ -3,7 +3,7 @@ import {expect,test,type Page} from "@playwright/test";
 // Dedicated explicit RC scope. Keep the existing ordinary E2E and CI
 // behavior unchanged, and use the exact game save/clock APIs, not fake actors.
 test.skip(process.env.DSM_HQ_RC!=="1","Explicit HQ release-candidate scope");
-type Actor={id:string;status?:string;anatomy?:string;visible?:boolean;legacyVisible?:boolean;position?:number[]|null;anatomyPerformance?:unknown;bodyPerformance?:unknown;cue?:string;action?:string;replayTime?:number|null;recordedEquipment?:unknown;portrait?:number|null;acting?:{time:number;live:boolean}};
+type Actor={id:string;dioramaFightId?:string;status?:string;anatomy?:string;visible?:boolean;legacyVisible?:boolean;position?:number[]|null;anatomyPerformance?:unknown;bodyPerformance?:unknown;cue?:string;action?:string;replayTime?:number|null;recordedEquipment?:unknown;portrait?:number|null;acting?:{time:number;live:boolean}};
 type Snapshot={active:boolean;floor:number|null;worldTick:number;candidates:{id:string}[];detail:null|{resident:number;pending:number;visibleCount:number;limit:number;actors:Actor[]};mapResources:null|{meshes:number;skeletons:number;transforms:number;groups:number;activeHqAnchors:number};arena:{id:string;phase:string;visual:Actor|null}[]};
 async function read(page:Page):Promise<Snapshot>{
   return page.evaluate(()=>{
@@ -215,6 +215,11 @@ test("RC: genuine saved LIVE encounter uses HQ anatomy; arena handoff does not a
   await card.locator(".roster-watch-live").click();
   await expect(page.locator("#dungeon-mode-description")).toContainText("whole-floor dungeon overview",{timeout:30000});
   await expect(page.locator("#dungeon-watch-live-combat")).toBeVisible({timeout:30000});
+  // The actual in-combat hero must retain HQ anatomy in the overview, not
+  // silently fall back to the legacy figure until the detailed arena opens.
+  const overview=await waitFloor(page,[heroId]);
+  expect(overview.detail?.actors.find(a=>a.id===heroId)?.dioramaFightId).toBeTruthy();
+  expect(await saved(page)).toEqual(before);
   const start=Date.now();
   await page.locator("#dungeon-watch-live-combat").click();
   await expect.poll(async()=>ready((await read(page)).arena.find(a=>a.id===heroId)?.visual),{timeout:150000,intervals:[500,1000,2000]}).toBe(true);
@@ -229,7 +234,7 @@ test("RC: genuine saved LIVE encounter uses HQ anatomy; arena handoff does not a
   await expect.poll(async()=>{const s=await read(page);return !s.active&&s.detail===null&&s.mapResources===null;}).toBe(true);
   expect(await saved(page)).toEqual(before);
   expect(errors).toEqual([]);
-  const report={surface:"LIVE arena",heroId,loadMs,frames,arena,afterClose:await read(page),unchangedCampaign:true};
+  const report={surface:"LIVE arena",heroId,loadMs,frames,overview,arena,afterClose:await read(page),unchangedCampaign:true};
   console.log("HQ RC arena evidence",JSON.stringify(report));
   await info.attach("hq-rc-arena.json",{body:JSON.stringify(report,null,2),contentType:"application/json"});
 });

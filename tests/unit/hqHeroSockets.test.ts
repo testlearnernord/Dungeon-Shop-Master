@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {Vector3} from "@babylonjs/core/Maths/math.vector.js";
-import {hqGearAttachments,hqHeroRestCalibration,hqGripFrame,hqTwoHandSpearFrame} from "../../src/game/hqHeroSockets.ts";
+import {hqGearAttachments,hqHeroRestCalibration,hqGripFrame,hqTwoHandSpearFrame,hqWeaponDisplayScale} from "../../src/game/hqHeroSockets.ts";
 import {GEAR_BY_ITEM} from "../../src/game/gearCatalog.ts";
 import {readFileSync} from "node:fs";
 
@@ -47,4 +47,10 @@ test("grip math is orthonormal, translation invariant and rejects degenerate han
   const spear=hqTwoHandSpearFrame(a,b)!;
   assert(Vector3.Distance(spear.axis,delta.normalize())<1e-10);
   assert.equal(hqTwoHandSpearFrame(a,a),null);
+});
+
+test("world-space wearables follow the diorama scale and restore normal size; parented miniatures do not double scale",()=>{
+  assert.equal(hqWeaponDisplayScale(.43,false),.43);
+  assert.equal(hqWeaponDisplayScale(1,false),1);
+  assert.equal(hqWeaponDisplayScale(.43,true),1);
 });

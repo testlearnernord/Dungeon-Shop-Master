@@ -19,7 +19,7 @@ Ordinary chambers have deterministic presentation themes: pillared hall, burial 
 
 ## LIVE combat dioramas
 
-The full-floor LIVE view presents one clickable miniature formation per active fight, with actual participants, HP and deaths. Generic staggered motion is not a recorded attack or a second combat simulation. The actual arena remains exclusive and opens through the existing click or encounter locator. Historical beacons are unchanged. No new save fields; manual visual and hardware acceptance remain open. Portable torches and wading boots are deferred; terrain remains an optional intervention challenge. Galvik may edit the map while an arena fight runs. Existing valid exit routes affect the actual retreat handoff; environmental combat stat effects remain a separate future slice.
+The full-floor LIVE view presents one clickable miniature formation per active fight, with actual participants, HP and deaths. Generic staggered motion is not a recorded attack or a second combat simulation. The same canonical HQ hero models are eligible for the existing bounded overview budget during combat, with legacy figures only as a loading/failure/budget fallback. The actual arena remains exclusive and opens through the existing click or encounter locator. Historical beacons are unchanged. No new save fields; manual visual and hardware acceptance remain open. Portable torches and wading boots are deferred; terrain remains an optional intervention challenge. Galvik may edit the map while an arena fight runs. Existing valid exit routes affect the actual retreat handoff; environmental combat stat effects remain a separate future slice.
 
 ## Hero voices and remembered traps
 

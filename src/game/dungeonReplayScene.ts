@@ -934,9 +934,16 @@ export class DungeonReplayScene {
     if(!frame){this.hqDetail.setTarget(null);return;}
     const perspective=this.selectedFloorHero?selectHeroFloorPerception(this.layout,frame,this.selectedFloorHero):null;
     const seen=new Set(perspective?.visibleHeroIds??[]);
-    const targets:HqDungeonDetailTarget[]=frame.heroes.flatMap(hero=>{
+    const targets:HqDungeonDetailTarget[]=frame.heroes.flatMap<HqDungeonDetailTarget>(hero=>{
+      if(hero.inCombat){
+        const fight=frame.fights.find(f=>f.heroIds.includes(hero.id));
+        const detail=fight?this.floorMarkers.get(fight.id)?.heroDetail(hero.id):null;
+        if(!detail)return [];
+        return [{...detail,identity:{id:hero.id,name:hero.name,role:hero.role,equipment:hero.equipment},
+          walking:false,gait:0,floorPick:false}];
+      }
       const model=this.floorModels.get(hero.id);
-      if(!model||hero.inCombat||hero.activity==="portal"||
+      if(!model||hero.activity==="portal"||
         !model.root.isEnabled()||(perspective&&hero.id!==perspective.heroId&&!seen.has(hero.id)))return [];
       const walking=model.root.metadata.combatPhase==="move";
       // Observer-specific LOS, never the selected player's full-map knowledge.
@@ -1072,11 +1079,11 @@ export class DungeonReplayScene {
   }
   advanceLiveFloorPresentation(dt:number,tick?:number):void {
     this.presentSpeech(tick);
-    this.hqDetail?.advanceFaces(dt);
     if(this.floorTravel.size||this.floorFrame?.heroes.some(h=>h.activity==="looting"))this.poseLiveFloor(dt);
     if(this.floorMonsterTravel.size)this.poseLiveMonsters(dt);
     this.ghoulMap?.tick(performance.now()/1000);
     for(const marker of this.floorMarkers.values())marker.tick(dt,this.camera);
+    this.hqDetail?.advanceFaces(dt);
     this.paintFocusCorners();
   }
 
@@ -1267,7 +1274,7 @@ export class DungeonReplayScene {
     else if(this.replay&&this.lastSnapshot)this.refreshHqReplay(this.lastSnapshot);
   }
   inspectHqDetail(){return this.hqDetail?.snapshot()??null;}
-  inspectHqFloorCandidates(){return this.floorFrame?.heroes.filter(h=>!h.inCombat&&h.activity!=="portal").map(h=>({id:h.id,name:h.name}))??[];}
+  inspectHqFloorCandidates(){return this.floorFrame?.heroes.filter(h=>h.activity!=="portal").map(h=>({id:h.id,name:h.name}))??[];}
   dispose():void {
     this.bubble.dispose();
     this.hqDetail?.dispose();

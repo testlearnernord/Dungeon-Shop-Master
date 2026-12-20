@@ -7,7 +7,7 @@ import {loadHqRuntimeGlb} from "./hqHeroRuntimeGlb.ts";
 import "@babylonjs/loaders/glTF/2.0";
 import type {AdventurerRole} from "./adventurers.ts";
 import type {HqHeroActor} from "./hqHeroSceneAssets.ts";
-import {HqHeroSockets,hqGearAttachments,hqTwoHandSpearFrame} from "./hqHeroSockets.ts";
+import {HqHeroSockets,hqGearAttachments,hqTwoHandSpearFrame,hqWeaponDisplayScale} from "./hqHeroSockets.ts";
 
 const PARTS=["sword","shield","spear","staff"] as const;
 type WeaponPart=typeof PARTS[number];
@@ -132,6 +132,8 @@ export class HqHeroWearableWeapons{
       // palms. Never change equipment geometry or socket ownership.
       const frame=hand&&left?hqTwoHandSpearFrame(hand,left)??hand:hand;
       if(this.occupied.has(side)||!frame||!this.actor.anchor.isEnabled()){root.setEnabled(false);continue;}
+      const scale=hqWeaponDisplayScale(this.actor.anchor.scaling.x,this.miniature);
+      if(root.scaling.x!==scale)root.scaling.setAll(scale);
       root.position.copyFrom(frame.center);
       root.rotationQuaternion!.copyFrom(frame.rotation);
       root.setEnabled(true);root.computeWorldMatrix(true);

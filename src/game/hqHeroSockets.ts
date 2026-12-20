@@ -71,6 +71,13 @@ export function hqGripFrame(palm:Vector3,index:Vector3,middle:Vector3,pinky:Vect
   return {center,axis:y,across:x,rotation:Quaternion.RotationQuaternionFromAxis(x,y,z)};
 }
 
+/** Full-size actors can move onto a uniformly scaled combat proxy. Their
+ * existing world-space weapons must scale with them. Table miniatures already
+ * inherit the anchor scale through their parent. */
+export function hqWeaponDisplayScale(anchorScale:number,miniature:boolean):number {
+  return miniature?1:anchorScale;
+}
+
 export function hqTwoHandSpearFrame(right:HqGripFrame,left:HqGripFrame):HqGripFrame|null{
   const y=left.center.subtract(right.center);
   if(y.lengthSquared()<1e-8)return null;
