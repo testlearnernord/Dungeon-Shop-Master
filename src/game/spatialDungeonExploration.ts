@@ -1033,7 +1033,21 @@ export function settleSpatialDungeonCombat(
           oldProgress.visited:[...oldProgress.visited,idx]});
       }else survivors.push({...oldProgress});
     }
-    const arrival=arrivals[index];
+    let arrival=arrivals[index];
+    if(!dead&&retreatDestination){
+      // A real retreat may use a passage Galvik opened or drained after
+      // contact. Preserve the original approach unless its single terrain
+      // snapshot cannot represent the actual exit. In that case the finished
+      // tape shows settlement terrain; active arena validation still uses
+      // the original immutable arrival.
+      const original=generateExpeditionLayout(campaignSeed,encounter.floor,
+        arrival.openedWalls,false,false,arrival.terrain);
+      if(!dungeonWalkable(original,retreatDestination)){
+        const {openedWalls:_oldWalls,terrain:_oldTerrain,...rest}=arrival;
+        arrival={...rest,...(world.openedWalls?.length?{openedWalls:[...world.openedWalls]}:{}),
+          ...(world.terrain?.length?{terrain:[...world.terrain]}:{})};
+      }
+    }
     const t=arrival.steps[arrival.steps.length-1]?.t??1.1;
     const tail:SpatialDungeonReplayStep[]=[{
       x:encounter.x,z:encounter.z,t:t+0.1,

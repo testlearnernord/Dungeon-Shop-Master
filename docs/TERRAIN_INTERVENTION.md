@@ -40,7 +40,8 @@ starting route. The water mask, slowness and impassability use the real grid.
 | Sunken vault | Dry center, descending perimeter and submerged recesses | Change the approach to treasure |
 
 Water depth one slows ordinary hero and monster traversal, not the existing
-60-Hz combat stage. Depth two is impassable. Normal chest loot belongs to the actual hero. Water editing neither spawns ore
+60-Hz combat stage. Water and light can be edited throughout a fight, but do
+not yet change combat accuracy, movement speed or damage inside the arena. Depth two is impassable. Normal chest loot belongs to the actual hero. Water editing neither spawns ore
 nor transfers materials to the cellar pond. Fishing does not award forge ore. Water shader, wet stone, waterline marks, piers,
 bronze grates and chains are an initial visual treatment.
 
@@ -73,8 +74,15 @@ above the bottom dock, leaving the world under the pointer unobstructed.
   currently also protects visited passages and known ongoing pursuits to avoid
   invalidating historical positional records. Wall breaking is restricted to
   actual dividing walls or authored seals; do not mine arbitrary bedrock.
-- Interventions are disabled while a battle is active on that floor to avoid
-  changing physical arena geometry underneath a frozen group combat checkpoint.
+- Active fights no longer lock the floor. All three brushes retain the normal
+  tile, occupancy, connectivity and mana rules, including directly at contact
+  (light and shallow water). Never replace the committed 60-Hz arena options,
+  actors, clock or recordings on a cast. The strict checkpoint validator uses
+  the existing arrival terrain snapshot to reconstruct the original formation.
+  Retreat still requires a genuine current cardinal map exit, so Galvik can
+  open or close routes while the arena runs. A finished tape retains arrival
+  terrain unless its real retreat uses a newly passable tile; that tape shows
+  settlement terrain. No new schema or per-cast replay timeline.
 - Local light keeps conservative base-history visibility and does not fabricate
   remembered cells. Archive records snapshot geometry; no per-cast replay
   timeline yet.
