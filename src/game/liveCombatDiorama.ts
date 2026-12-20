@@ -99,6 +99,8 @@ export class LiveCombatDiorama {
   update(fight:LiveFloorFight):void{
     if(this.currentFight===fight||this.frameTime===fight.frame.t&&this.currentFight?.actors===fight.actors)return;
     this.currentFight=fight;this.frameTime=fight.frame.t;
+    if(this.lastPaint<0)this.elapsed=this.frameTime;
+    this.elapsed=Math.max(this.elapsed,this.frameTime);
     const slots=dioramaRoster(fight),ids=new Set(slots.map(s=>s.actor.id));
     for(const [id,f] of this.figures)if(!ids.has(id)){this.remove(f);this.figures.delete(id);}
     for(const [index,slot] of slots.entries()){
@@ -137,12 +139,12 @@ export class LiveCombatDiorama {
       if(instance){f.ghoul=instance;f.fallback?.setEnabled(false);
         instance.isPickable=true;instance.metadata={...this.root.metadata,dioramaActorId:s.actor.id};}
     }
-    if(!f.hero&&!dead)f.root.rotation.x=-motion.swing*.25;
+    if(!f.hero)f.root.rotation.x=dead?0:-motion.swing*.25;
   }
 
   tick(dt:number,camera:UniversalCamera):void{
     if(!this.root.isEnabled()||!this.root.isInFrustum(Frustum.GetPlanes(this.scene.getTransformMatrix())))return;
-    this.elapsed+=Math.min(.1,Math.max(0,dt));
+    this.elapsed=Math.min(this.frameTime+.5,this.elapsed+Math.min(.1,Math.max(0,dt)));
     const distance=Vector3.Distance(camera.position,this.root.position);
     const interval=distance>45?.16:distance>25?.08:.033;
     if(this.elapsed-this.lastPaint<interval)return;

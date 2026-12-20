@@ -16,6 +16,7 @@ test("diorama uses the real cast and HP with compact stable slots and no arena p
   const a=dioramaRoster(fight);
   assert.deepEqual(a.map(s=>s.actor.id),["tank","mage","a","b"]);
   assert.deepEqual(a.map(s=>s.hp),[12,12,0,12]);
+  assert(Math.abs(a[0].z)<Math.abs(a[1].z),"ranged support stands behind the tank");
   assert(a.every(s=>Math.abs(s.x)<=1&&Math.abs(s.z)<=1.02));
   const later=dioramaRoster({...fight,frame:{...fight.frame,t:2,actors:fight.frame.actors.map(s=>({...s,x:40,z:-40,hp:0}))}});
   assert.deepEqual(a.map(s=>[s.x,s.z]),later.map(s=>[s.x,s.z]));

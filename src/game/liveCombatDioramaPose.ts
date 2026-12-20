@@ -8,18 +8,20 @@ export function dioramaRoster(fight:LiveFloorFight){
     const cast=fight.actors.filter(a=>a.team===team).sort((a,b)=>
       Number(a.style==="ranged")-Number(b.style==="ranged")||
       Number(b.role==="tank")-Number(a.role==="tank")||a.id.localeCompare(b.id));
-    const columns=Math.min(3,Math.max(1,cast.length));
-    const rows=Math.ceil(cast.length/columns);
-    return cast.map((actor,i)=>{
-      const row=Math.floor(i/columns),column=i%columns;
-      const count=Math.min(columns,cast.length-row*columns);
+    const rows:typeof cast[]=[];
+    for(const style of ["melee","ranged"] as const){
+      const line=cast.filter(actor=>actor.style===style);
+      for(let i=0;i<line.length;i+=3)rows.push(line.slice(i,i+3));
+    }
+    const columns=Math.max(1,...rows.map(row=>row.length));
+    return rows.flatMap((row,r)=>row.map((actor,column)=>{
       const side=team==="heroes"?-1:1;
       const hp=current.get(actor.id)??actor.hp;
-      return {actor,hp,x:(column-(count-1)/2)*.69,
-        z:side*(.35+row*.66/Math.max(1,rows-1)),
-        scale:Math.min(.43,.64/columns*1.6,.68/Math.max(1,rows)),
+      return {actor,hp,x:(column-(row.length-1)/2)*.69,
+        z:side*(.35+r*.66/Math.max(1,rows.length-1)),
+        scale:Math.min(.43,.64/columns*1.6,.68/Math.max(1,rows.length)),
         heading:team==="heroes"?Math.PI:0};
-    });
+    }));
   });
 }
 
