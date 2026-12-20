@@ -1,6 +1,6 @@
 import {waterDepth,wadingPause} from "./floodedHalls.ts";
 import {WHOLESALE_GOODS} from "./economy.ts";
-import {observeStep,receivedTreasure} from "./dungeonVoiceFacts.ts";
+import {enteredDarkGallery,observeStep,receivedTreasure} from "./dungeonVoiceFacts.ts";
 import {gearForItem} from "./gearCatalog.ts";
 import {readShopVisitFeedback} from "./shopVisitFeedback.ts";
 import {DUNGEON_STEP_INTERVAL_TICKS} from "./dungeonPacing.ts";
@@ -849,6 +849,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
         const starter=planChanged&&decision?.goal==="farm"&&!h.equipment.weapon?
           WHOLESALE_GOODS.find(item=>item.kind==="weapon"&&gearForItem(item.id)?.role===h.role):undefined;
         observeStep(site,{tick,changed:planChanged,
+          enteredDarkness:id===hero.id&&readyGroup.length>1&&enteredDarkGallery(layout,known,site),
           water:waterDepth(layout,site)>0&&waterDepth(layout,known)===0?"enter":
             waterDepth(layout,site)===0&&waterDepth(layout,known)>0?"leave":undefined,
           joined:id===hero.id&&readyGroup.length===2&&!state.dungeonParties?.some(p=>

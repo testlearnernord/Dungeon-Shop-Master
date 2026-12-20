@@ -10,6 +10,7 @@ export interface Utterance {
   reply?:string;
   kind:string;
   priority:number;
+  galleryParty?:string;
 }
 
 function moment(hero:Hero,peer:Hero|undefined,selected:boolean):Utterance|null{
@@ -34,6 +35,9 @@ function moment(hero:Hero,peer:Hero|undefined,selected:boolean):Utterance|null{
     case "CORNERED":case "TRAPPED":return think("corner","No way through.","I’m boxed in.");
     case "DESPERATE_ESCAPE":return think("escape","This is going to hurt.","Here goes nothing.");
   }
+  if(f.enteredDarkness&&hero.inDarkness&&peer?.inDarkness&&hero.partyId&&hero.partyId===peer.partyId&&!f.action)
+    return {...say("darkness",variation("darkness","Stay close. I can barely see.","Mind your step. It’s dark here."),3,
+      peer,variation("dark-reply","Right behind you.","I’m here.")),galleryParty:hero.partyId};
   if(f.rally)return say("rally",variation("rally","Going after the troll? So am I.","You there! Fancy our chances together?"),3);
   if(peer&&peer.observation?.tick===f.tick){
     const other=peer.observation;
@@ -108,6 +112,8 @@ export class FloorVoices {
       const h=here(line.heroId),p=line.peer?here(line.peer):null;
       if(!h||!visible(h)||line.thought&&selected!==h.id)return false;
       if(line.peer&&(!p||h.x!==p.x||h.z!==p.z||!visible(p)))return false;
+      if(line.galleryParty)return !!h.inDarkness&&!!p?.inDarkness&&
+        h.partyId===line.galleryParty&&p.partyId===line.galleryParty;
       if(line.kind==="support")return h.observation?.action==="SEEKING_SUPPORT"&&!h.partyId;
       if(line.kind==="rally")return !!h.observation?.rally&&!h.partyId;
       if(line.kind==="ascend"||line.kind==="stay")
@@ -119,7 +125,7 @@ export class FloorVoices {
     if(a&&this.active&&tick>=a.end){
       this.active=null;
       if(a.reply&&a.peer&&tick-a.end<6){
-        this.active={kind:"answer",heroId:a.peer,peer:a.heroId,text:a.reply,priority:a.priority,start:tick,end:tick+38};
+        this.active={kind:"answer",galleryParty:a.galleryParty,heroId:a.peer,peer:a.heroId,text:a.reply,priority:a.priority,start:tick,end:tick+38};
         this.spent.set(a.peer,tick+140);
       }
       this.next=tick+24;
