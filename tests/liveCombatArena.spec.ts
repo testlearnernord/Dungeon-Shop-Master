@@ -56,7 +56,7 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
   await card.locator("summary").click();
   await card.locator(".roster-watch-live").click();
   await expect(page.locator("#dungeon-mode-description")).toContainText("whole-floor dungeon overview",{timeout:20000});
-  await expect(page.locator("#dungeon-live-combat-summary")).toBeVisible();
+  await expect(page.locator(".galvik-encounters")).toBeVisible();
   await expect(page.locator("#dungeon-live-combat-actors")).toContainText("HP");
   await expect(page.locator("#dungeon-watch-live-combat")).toBeVisible();
   const abstract=await page.evaluate(async()=>
@@ -114,11 +114,10 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
     await page.keyboard.press("Tab");
     await expect(keyboardProbe.locator("button")).toBeFocused();
   }finally{await keyboardProbe.evaluate(node=>node.remove());}
-  const locator=page.locator("#dungeon-fight-locator");
+  const locator=page.locator(".galvik-encounter[data-fight-id='"+expectedFight.id+"']");
   await expect(locator).toBeVisible();
-  await expect(locator.locator("option")).toHaveCount(2);
-  await locator.selectOption(expectedFight.id);
-  await expect(locator).toHaveValue(expectedFight.id);
+  await locator.click();
+  await expect(page.locator("#dungeon-fight-locator")).toHaveValue(expectedFight.id);
   const mapFocus=await page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts"))
       .inspectLiveFloorCameraFocus());
@@ -251,7 +250,7 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
     window as Window&{__dungeonMapCanvasWrites?:()=>number}
   ).__dungeonMapCanvasWrites?.()??-1);
   expect(unnecessaryMapWrites).toBe(0);
-  await expect(page.locator("#dungeon-live-combat-summary")).toBeVisible();
+  await expect(page.locator(".galvik-encounters")).toBeVisible();
   await page.locator("#close-dungeon").click();
   await expect(page.locator("body")).not.toHaveClass(/dungeon-active/);
   expect(errors).toEqual([]);
