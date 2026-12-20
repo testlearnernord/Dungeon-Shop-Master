@@ -1238,6 +1238,15 @@ export function inspectLiveCombatPresentation(){
     sceneCount:scene.getEngine().scenes.length,
     battleMarkers:scene.meshes.filter(mesh=>
       mesh.name==="dungeon-combat-marker").length,
+    encounterDioramas:scene.meshes.filter(mesh=>
+      mesh.metadata?.combatDiorama===true&&mesh.name==="dungeon-combat-marker"&&mesh.isEnabled()).map(mesh=>({
+        fightId:mesh.metadata.fightId,entrants:mesh.metadata.entrants,
+        pickable:mesh.isPickable,collisions:mesh.checkCollisions,
+        x:mesh.position.x,z:mesh.position.z,
+        actors:mesh.getChildTransformNodes().filter(node=>typeof node.metadata?.dioramaActorId==="string"&&node.metadata?.combatSimulated===false)
+          .map(node=>({id:node.metadata.dioramaActorId,hp:node.metadata.hp,team:node.metadata.team}))
+          .sort((a,b)=>a.id.localeCompare(b.id)),
+      })),
     encounterEmblems:scene.meshes.filter(mesh=>
       mesh.metadata?.encounterEmblem===true&&mesh.isEnabled()).map(mesh=>({
         fightId:mesh.metadata.fightId,entrants:mesh.metadata.entrants,

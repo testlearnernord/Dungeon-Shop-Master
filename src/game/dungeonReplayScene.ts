@@ -42,6 +42,7 @@ import type {LiveSpectatorFrame} from "./liveSpectator.ts";
 import type {LiveFloorSpectatorFrame,LiveFloorHero,LiveFloorFight} from "./liveFloorSpectator.ts";
 import {predictDungeonHeroSteps} from "./dungeonIntentPreview.ts";
 import {sameLiveFloorMap} from "./liveFloorSceneDiff.ts";
+import {LiveCombatDiorama} from "./liveCombatDiorama.ts";
 import type {GhoulMapInstances} from "./dungeonGhoulMapInstances.ts";
 import {isObservedMonsterStep,MONSTER_OBSERVATION_STEP_SECONDS,
   monsterObservationStepProgress} from "./monsterObservationMotion.ts";
@@ -82,7 +83,7 @@ export class DungeonReplayScene {
   private floorFrame:LiveFloorSpectatorFrame|null=null;
   private readonly floorModels=new Map<string,HeroVisual>();
   private readonly fallenModels=new Map<string,Mesh>();
-  private readonly floorMarkers=new Map<string,Mesh>();
+  private readonly floorMarkers=new Map<string,LiveCombatDiorama>();
   private readonly floorRouteHints=new Map<string,{mesh:LinesMesh;pips:Mesh[];signature:string}>();
   private readonly floorMonsterHints=new Map<string,{mesh:LinesMesh;signature:string}>();
   private readonly floorMonsterTravel=new Map<string,{
@@ -160,7 +161,7 @@ export class DungeonReplayScene {
     this.floorModels.clear();
     for(const model of this.fallenModels.values())model.dispose(false,false);
     this.fallenModels.clear();
-    for(const marker of this.floorMarkers.values())marker.dispose(false,true);
+    for(const marker of this.floorMarkers.values())marker.dispose();
     this.floorMarkers.clear();
     for(const hint of this.floorRouteHints.values()){
       hint.mesh.dispose();
@@ -524,6 +525,7 @@ export class DungeonReplayScene {
       // projection, but don't rebuild a single map tile, hero model, light,
       // route arrow or fog texture when no spatial fact has changed.
       this.floorFrame=view;
+      for(const fight of view.fights)this.floorMarkers.get(fight.id)?.update(fight);
       for(const hero of view.heroes){
         const model=this.floorModels.get(hero.id);
         if(model)model.root.metadata.hp=hero.health;
@@ -739,18 +741,19 @@ export class DungeonReplayScene {
     }
     for(const [id,marker] of this.floorMarkers){
       if(!view.fights.some(f=>f.id===id)){
-        marker.dispose(false,true);this.floorMarkers.delete(id);
+        marker.dispose();this.floorMarkers.delete(id);
       }
     }
     for(const fight of view.fights){
       let marker=this.floorMarkers.get(fight.id);
       if(!marker){
-        marker=this.createBattleMarker(fight);
+        marker=new LiveCombatDiorama(this.scene,fight,this.ghoulMap);
         this.floorMarkers.set(fight.id,marker);
       }
+      marker.update(fight);
       const pos=toWorld(this.layout,fight);
-      marker.position.set(pos.x,1.15,pos.z);
-      marker.setEnabled(true);
+      marker.root.position.set(pos.x,.16,pos.z);
+      marker.root.setEnabled(true);
     }
     // Full overview is the Dungeon Shop Master's explicit omniscient camera,
     // NOT any hero's subjective discovered map.
@@ -827,7 +830,7 @@ export class DungeonReplayScene {
     }
     for(const [id,marker] of this.floorMarkers){
       const fight=frame.fights.find(entry=>entry.id===id);
-      marker.setEnabled(!!fight&&(!visible||
+      marker.root.setEnabled(!!fight&&(!visible||
         visible.has(fight.z*this.layout.width+fight.x)));
     }
     for(const [id,hint] of this.floorMonsterHints){
@@ -1073,6 +1076,7 @@ export class DungeonReplayScene {
     if(this.floorTravel.size||this.floorFrame?.heroes.some(h=>h.activity==="looting"))this.poseLiveFloor(dt);
     if(this.floorMonsterTravel.size)this.poseLiveMonsters(dt);
     this.ghoulMap?.tick(performance.now()/1000);
+    for(const marker of this.floorMarkers.values())marker.tick(dt,this.camera);
     this.paintFocusCorners();
   }
 

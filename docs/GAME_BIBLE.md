@@ -17,6 +17,10 @@ Ordinary chambers have deterministic presentation themes: pillared hall, burial 
 
 **Combat contract:** All live encounters and the isolated Combat Lab use the same 60-Hz group motor, hero attributes, gear, tactics, defense and physical retreat policy. Enemy abilities and terrain may differ; hero rules do not. There is no elapsed-time fight cap. After 30 seconds without an effective HP cue or measurable retreat advance, the shared progress policy requests retreat; persistent blockage can resolve as a recorded stalemate. Combat can cross day boundaries. Stored positions are capped at 2,401 frames, preserving the initial frame and latest minute at 10 Hz; older positions are thinned, not the combat events.
 
+## LIVE combat dioramas
+
+The full-floor LIVE view presents one clickable miniature formation per active fight, with actual participants, HP and deaths. Generic staggered motion is not a recorded attack or a second combat simulation. The actual arena remains exclusive and opens through the existing click or encounter locator. Historical beacons are unchanged. No new save fields; manual visual and hardware acceptance remain open. Portable torches and wading boots are deferred; terrain remains an optional intervention challenge.
+
 ## Hero voices and remembered traps
 
 Heroes can express an actual need, purchase, debt repayment, item gain, retreat or request for help. Focus a customer with the crosshair or select an explorer to see private thoughts. Companions can answer one another while together. On entering darkness in the Lantern Galleries, the leader can warn a companion. Lighting their tile or splitting the party interrupts the exchange. Survivors remember the location of a trap that hurt them on that floor. A travelling party can use a member’s experience to take a known detour. The warning reveals nothing about a reset. If there is no safe route, crossing still risks normal damage.

@@ -1,5 +1,6 @@
 import {Scene} from "@babylonjs/core/scene";
 import {Mesh} from "@babylonjs/core/Meshes/mesh";
+import type {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {AnimationGroup} from "@babylonjs/core/Animations/animationGroup";
 import {loadAssetContainerAsync} from "@babylonjs/core/Loading/sceneLoader";
 import type {AssetContainer,InstantiatedEntries} from "@babylonjs/core/assetContainer";
@@ -213,6 +214,18 @@ export class GhoulMapInstances {
       this.walkClip.goToFrame(this.walkClip.from+
         (this.walkClip.to-this.walkClip.from)*fraction);
     }
+  }
+
+  /** Additional display-only instance of the existing shared idle pose.
+   * The caller owns its lifetime; no new model load, rig or animation group. */
+  createDioramaInstance(parent:TransformNode):InstancedMesh|null{
+    if(this.disposed||!this.idleSource)return null;
+    const mesh=this.idleSource.createInstance("diorama-ghoul-"+parent.name);
+    const bounds=this.idleSource.getBoundingInfo().boundingBox;
+    mesh.parent=parent;mesh.position.set(0,-bounds.minimum.y*this.heightScale,0);
+    mesh.scaling.setAll(this.heightScale);mesh.rotation.set(0,0,0);
+    mesh.checkCollisions=false;mesh.isPickable=false;
+    return mesh;
   }
 
   reset():void{

@@ -56,12 +56,13 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
   await card.locator("summary").click();
   await card.locator(".roster-watch-live").click();
   await expect(page.locator("#dungeon-mode-description")).toContainText("whole-floor dungeon overview",{timeout:20000});
-  await expect(page.locator("#dungeon-live-combat-summary")).toBeVisible();
+  await expect(page.locator(".galvik-encounters")).toBeVisible();
   await expect(page.locator("#dungeon-live-combat-actors")).toContainText("HP");
   await expect(page.locator("#dungeon-watch-live-combat")).toBeVisible();
   const abstract=await page.evaluate(async()=>
     (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectLiveCombatPresentation());
   expect(abstract.battleMarkers).toBe(1);
+  expect(abstract.encounterEmblems).toEqual([]);
   expect(abstract.liveMapMonsterMeshes).toBe(0);
   expect(abstract.liveMapProjectiles).toBe(0);
   expect(abstract.liveMapGhouls).toBe(0);
@@ -76,7 +77,10 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
     const fight=state.liveDungeon.combats[0];
     if(!fight)throw Error("The genuine fight is missing");
     const layout=generateExpeditionLayout(state.seed,fight.encounter.floor);
-    return {id:fight.id,entrants:{
+    const frame=fight.frames.at(-1)!;
+    return {id:fight.id,actors:fight.encounter.options.actors.map(actor=>({
+      id:actor.id,team:actor.team,hp:frame.actors.find(a=>a.id===actor.id)?.hp??actor.hp,
+    })).sort((a,b)=>a.id.localeCompare(b.id)),entrants:{
       heroes:fight.encounter.options.actors.filter(a=>a.team==="heroes").length,
       monsters:fight.encounter.options.actors.filter(a=>a.team==="monsters").length,
     },
@@ -84,9 +88,9 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
       z:(fight.encounter.z-(layout.height-1)/2)*2.5};
   });
   await expect.poll(async()=>page.evaluate(async()=>
-    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectLiveCombatPresentation().encounterEmblems
-  )).toEqual([{fightId:expectedFight.id,entrants:expectedFight.entrants,boss:false,
-    iconReady:true,transparent:true,pickable:true,collisions:false,
+    (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectLiveCombatPresentation().encounterDioramas
+  )).toEqual([{fightId:expectedFight.id,entrants:expectedFight.entrants,
+    actors:expectedFight.actors,pickable:true,collisions:false,
     x:expectedFight.x,z:expectedFight.z}]);
   // Exercise native disclosure keyboard behavior in the actual LIVE input
   // capture context. This is a UI-only probe, not an invented game event.
@@ -110,11 +114,10 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
     await page.keyboard.press("Tab");
     await expect(keyboardProbe.locator("button")).toBeFocused();
   }finally{await keyboardProbe.evaluate(node=>node.remove());}
-  const locator=page.locator("#dungeon-fight-locator");
+  const locator=page.locator(".galvik-encounter[data-fight-id='"+expectedFight.id+"']");
   await expect(locator).toBeVisible();
-  await expect(locator.locator("option")).toHaveCount(2);
-  await locator.selectOption(expectedFight.id);
-  await expect(locator).toHaveValue(expectedFight.id);
+  await locator.click();
+  await expect(page.locator("#dungeon-fight-locator")).toHaveValue(expectedFight.id);
   const mapFocus=await page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts"))
       .inspectLiveFloorCameraFocus());
@@ -247,7 +250,7 @@ test("LIVE dungeon abstracts the ongoing fight; opt-in arena uses same immutable
     window as Window&{__dungeonMapCanvasWrites?:()=>number}
   ).__dungeonMapCanvasWrites?.()??-1);
   expect(unnecessaryMapWrites).toBe(0);
-  await expect(page.locator("#dungeon-live-combat-summary")).toBeVisible();
+  await expect(page.locator(".galvik-encounters")).toBeVisible();
   await page.locator("#close-dungeon").click();
   await expect(page.locator("body")).not.toHaveClass(/dungeon-active/);
   expect(errors).toEqual([]);
