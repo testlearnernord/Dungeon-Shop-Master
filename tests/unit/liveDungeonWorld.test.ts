@@ -15,7 +15,7 @@ import {WORLD_TICKS_PER_DAY,lastWorldTickOfDay}
   from "../../src/game/worldClock.ts";
 import {generateExpeditionLayout,dungeonDownStair,dungeonNeighbors,dungeonShortestPath,tileAt}
   from "../../src/game/dungeonLayout.ts";
-import {emptySpatialDungeonWorld,chooseKnownReturnStep,SPATIAL_DUNGEON_COMBAT_SECONDS,prepareSpatialDungeonCombat,type SpatialDungeonReplay} from "../../src/game/spatialDungeonExploration.ts";
+import {chooseKnownRouteStep,emptySpatialDungeonWorld,chooseKnownReturnStep,SPATIAL_DUNGEON_COMBAT_SECONDS,prepareSpatialDungeonCombat,type SpatialDungeonReplay} from "../../src/game/spatialDungeonExploration.ts";
 import {advanceDungeonMonsterWorld} from "../../src/game/dungeonMonsterWorld.ts";
 import {hasDungeonLineOfSight} from "../../src/game/heroPerception.ts";
 import {createGroupCombat,captureGroupCombatFrame} from "../../src/game/groupCombat.ts";
@@ -106,6 +106,8 @@ test("save validator refuses a second dungeon motor and forged pending/due ticks
   assert.deepEqual(parseSave(JSON.stringify(valid)),store.state);
 });
 
+// The first scheduled step acquires the adjacent threat. Contact follows on the second.
+const CONTACT_TICKS=2*DUNGEON_STEP_INTERVAL_TICKS;
 function activeFightFixture():GameStore {
   const seed=7351;
   const initial=createGameState(seed);
@@ -137,7 +139,7 @@ function activeFightFixture():GameStore {
 test("real monster arrival starts a SAVED active fight, not a completed instant combat",()=>{
   const store=activeFightFixture();
   store.enableLiveDungeon();
-  store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  store.advanceWorldTime(CONTACT_TICKS);
   const fights=store.state.liveDungeon.combats;
   assert(fights.length>0,"Exploring the only unknown adjacent monster must begin combat.");
   const fight=fights[0];
@@ -155,7 +157,7 @@ test("real monster arrival starts a SAVED active fight, not a completed instant 
 test("mid-combat JSON save resumes identical 60Hz actors, Herb debit and single site outcome",()=>{
   const a=activeFightFixture();
   a.enableLiveDungeon();
-  a.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  a.advanceWorldTime(CONTACT_TICKS);
   assert(a.state.liveDungeon.combats.length>0);
   a.advanceWorldTime(LIVE_COMBAT_INTERVAL_TICKS*3);
   const fight=a.state.liveDungeon.combats[0];
@@ -186,7 +188,7 @@ test("mid-combat JSON save resumes identical 60Hz actors, Herb debit and single 
 test("v19 rejects tampered active fight clocks, fake fighter HP and duplicated reservations",()=>{
   const store=activeFightFixture();
   store.enableLiveDungeon();
-  store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS+LIVE_COMBAT_INTERVAL_TICKS);
+  store.advanceWorldTime(CONTACT_TICKS+LIVE_COMBAT_INTERVAL_TICKS);
   assert(store.state.liveDungeon.combats.length>0);
   const valid=createSave(store.state);
   const tamper=(fn:(value:any)=>void,pattern:RegExp)=>{
@@ -880,15 +882,15 @@ test("an unprepared Floor-9 hero does not endlessly revisit for unchanged gold o
 
 test("an actual late-night encounter survives bedtime, dawn and JSON reload",()=>{
   const initial=activeFightFixture().state;
-  const start=WORLD_TICKS_PER_DAY-DUNGEON_STEP_INTERVAL_TICKS-LIVE_COMBAT_INTERVAL_TICKS;
-  // Activate the actual scheduler just before the final movement tick,
+  const start=WORLD_TICKS_PER_DAY-CONTACT_TICKS-LIVE_COMBAT_INTERVAL_TICKS;
+  // Activate the actual scheduler with two movement ticks remaining,
   // rather than synthesizing a battle state or editing its clock identity.
   const a=new GameStore({...initial,
     worldClock:{...initial.worldClock,tick:start},
     shopTraffic:{...initial.shopTraffic,tick:start},
   });
   a.enableLiveDungeon();
-  a.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  a.advanceWorldTime(CONTACT_TICKS);
   const battle=a.state.liveDungeon.combats[0];
   assert(battle,"late combat may no longer be suppressed by bedtime");
   const before=a.state.adventurers.find(h=>h.id===battle.heroIds[0])!;
@@ -1110,7 +1112,7 @@ test("a fully equipped hero on the exhausted final ordinary floor returns with a
 test("a fight started with the previous exact Ghoul profile survives save/load and continues without rescaling",()=>{
   const store=activeFightFixture();
   store.enableLiveDungeon();
-  store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+  store.advanceWorldTime(CONTACT_TICKS);
   const current=store.state.liveDungeon.combats[0];
   assert(current&&current.state.time===0);
   const encounter=current.encounter;
@@ -1410,17 +1412,22 @@ test("exhausted party separates when a patient prepared hero can descend and a p
   assert.equal(a.state.liveDungeon.plans.find(p=>p.heroId===leader.id)?.action,"descend");
   assert.equal(a.state.liveDungeon.plans.find(p=>p.heroId===novice.id)?.action,"stay");
   assert(!a.state.dungeonParties?.some(p=>p.memberIds.includes(leader.id)&&p.memberIds.includes(novice.id)));
+  const survey=a.state.liveDungeon.plans.find(p=>p.heroId===novice.id)?.surveyTarget;
+  const prior=a.state.dungeonWorlds.find(w=>w.floor===1)!.world.heroes.find(h=>h.heroId===novice.id)!;
+  assert(survey);
+  const ownStep=chooseKnownRouteStep(layout,prior,survey);
+  assert(ownStep);
   const b=new GameStore(parseSave(JSON.stringify(createSave(a.state))));
   a.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
   b.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
   assert.deepEqual(a.state,b.state);
   const positions=a.state.dungeonWorlds.find(w=>w.floor===1)!.world.heroes;
   const next=positions.find(p=>p.heroId===leader.id)!;
-  const waiting=positions.find(p=>p.heroId===novice.id)!;
+  const surveying=positions.find(p=>p.heroId===novice.id)!;
   assert(dungeonNeighbors(layout,entry).some(p=>p.x===next.x&&p.z===next.z),
     "The prepared hero takes one physical stair-route edge");
-  assert.deepEqual({x:waiting.x,z:waiting.z},entry,
-    "The poor novice is not dragged into the same stair route after the split");
+  assert.deepEqual({x:surveying.x,z:surveying.z},ownStep,
+    "The novice follows their own saved survey after the split");
   assert(!a.state.dungeonParties?.some(p=>p.memberIds.includes(leader.id)&&p.memberIds.includes(novice.id)));
   assert.equal(a.state.liveDungeon.returns.length,0);
   assert.deepEqual(a.state.adventurers.find(h=>h.id===novice.id),novice);
