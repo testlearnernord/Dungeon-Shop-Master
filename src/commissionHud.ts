@@ -36,7 +36,8 @@ export function mountCommissionHud(panel:HTMLElement,store:GameStore,ring:()=>vo
   };
   toggle.onclick=()=>{pinned=!!list.hidden;until=0;expand(pinned);};
   const seconds=(o:ForgeOrder)=>Math.ceil((o.dueTick-store.state.worldClock.tick)*WORLD_TICK_SECONDS);
-  const deadline=(o:ForgeOrder)=>!o.dueDay?seconds(o)+"s":o.queued?"At till":o.awaitingPickup?"Ready":"Day "+o.dueDay;
+  let atTill:string|null=null;
+  const deadline=(o:ForgeOrder)=>!o.dueDay?seconds(o)+"s":o.queued?(o.heroId===atTill?"At till":"In queue"):o.awaitingPickup?"Ready":"Day "+o.dueDay;
   const item=(o:ForgeOrder)=>ITEMS.find(i=>i.id===o.output)!;
   function row(o:ForgeOrder){
     const li=document.createElement("li"),description=document.createElement("div");
@@ -45,7 +46,7 @@ export function mountCommissionHud(panel:HTMLElement,store:GameStore,ring:()=>vo
     name.textContent=o.customer;
     product.textContent=item(o).name+(o.grade?" · "+o.grade:"")+" · "+item(o).salePrice+"g";
     if(o.dueDay){
-      action.textContent=o.queued?"Collect payment at counter":o.awaitingPickup?
+      action.textContent=o.queued?(o.heroId===atTill?"Collect payment at counter":"Waiting for checkout"):o.awaitingPickup?
         "Held for pickup · through Day "+(o.dueDay+1):o.action==="reserve"?
         "Cellar forge · Reserve from bag":"Cellar forge · Forge & hold";
     }else if(o.action!=="release"){
@@ -68,7 +69,8 @@ export function mountCommissionHud(panel:HTMLElement,store:GameStore,ring:()=>vo
     li.append(renderHeroPortrait({id:o.heroId,name:o.customer}),description,left);
     return li;
   }
-  return ()=>{
+  return (readyHero:string|null=null)=>{
+    atTill=readyHero;
     const orders=availableForgeOrders(store.state);
     box.hidden=!orders.length;
     if(!orders.length){
@@ -82,13 +84,13 @@ export function mountCommissionHud(panel:HTMLElement,store:GameStore,ring:()=>vo
       status.textContent=fresh.map(o=>"New commission from "+o.customer+", "+item(o).name+", "+item(o).salePrice+" gold").join(". ");
       ring();
     }
-    const key=store.state.day+JSON.stringify(orders);
+    const key=JSON.stringify([store.state.day,atTill,orders]);
     if(key!==signature){
       signature=key;
       title.textContent="Commissions · "+orders.length;
       list.replaceChildren(...orders.map(row));
     }
-    timer.textContent=deadline(orders.find(o=>o.queued)??orders[0]);
+    timer.textContent=deadline(orders.find(o=>o.queued&&o.heroId===atTill)??orders[0]);
     timer.dataset.urgent=String(seconds(orders[0])<=15);
     orders.forEach((o,i)=>{
       const left=list.children[i].querySelector("time")!;

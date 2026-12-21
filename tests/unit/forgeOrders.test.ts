@@ -1,3 +1,4 @@
+import {checkoutQueueIndex,CHECKOUT_LINE_MAX_CUSTOMERS} from "../../src/game/checkoutQueue.ts";
 import {lastWorldTickOfDay} from "../../src/game/worldClock.ts";
 import {equipmentEffects} from "../../src/game/gearCatalog.ts";
 import {serveForgeOrder,reconcileCommissions} from "../../src/game/forgeOrders.ts";
@@ -242,4 +243,30 @@ test("a failed payment, death or changed need releases stock without a receipt",
     assert.equal(unclaimedStock(cancelled,output).freeBag,1);
     assert.equal(cancelled.shopEconomy.balance,store.state.shopEconomy.balance);
   }
+});
+
+test("counter pickup waits behind a full line, survives reload and can be served by Tettel",()=>{
+  const {store,id,other,second,reload}=fixture();
+  store.enableLiveDungeon();
+  store.answerCommission(id,true);
+  store.answerCommission(other,false);
+  store.fulfilForgeOrder(id,output,"craft");
+  assert.ok(store.completePhysicalShopExit(second,13));
+  const s=store.state;
+  const waiting=s.adventurers.slice(3,3+CHECKOUT_LINE_MAX_CUSTOMERS);
+  const visitors=s.adventurers.map(h=>waiting.includes(h)?{...h,status:"at-shop" as const,floor:"shop" as const,gold:10}:h);
+  const carts=waiting.map((h,i)=>({heroId:h.id,day:s.day,lines:[{
+    slotId:s.shopEconomy.slots[i].id,itemId:"healing-herb" as const,quantity:1,subtotal:6}]}));
+  store.restore({...s,adventurers:visitors,shopCarts:carts});
+  for(let i=0;i<100&&store.state.shopCarts.length===waiting.length;i++)store.advanceWorldTime(40);
+  assert.equal(checkoutQueueIndex(store.state.shopCarts,second),CHECKOUT_LINE_MAX_CUSTOMERS);
+  reload();
+  for(const hero of waiting)store.payReservedCart(hero.id);
+  assert.equal(checkoutQueueIndex(store.state.shopCarts,second),0);
+  reload();
+  const paid=payReservedShopCart(store.state,second,false,"Tettel").state;
+  assert.equal(paid.shopEconomy.balance,store.state.shopEconomy.balance+price);
+  assert.equal(paid.shopEconomy.bag[output],0);
+  assert.equal(paid.shopCarts.length,0);
+  parseSave(serializeSave(paid));
 });

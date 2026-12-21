@@ -86,13 +86,14 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
       recipe.append(itemIcon(output),description);
       recipe.title="Show recipe";
       recipe.onclick=()=>{selected=output;message.textContent="";render();};
-      const time=document.createElement("span");if(dueDay)time.textContent=queued?"At till":awaitingPickup?"Ready":"Day "+dueDay;
+      const time=document.createElement("span");
+      if(dueDay)time.textContent=queued?"In queue":awaitingPickup?"Ready":"Day "+dueDay;
       else timers.set(time,dueTick);
       const button=document.createElement("button");button.type="button";
       const status=document.createElement("span");
       const unavailable=choices.find(c=>c.id===output)!.row.dataset.ready==="false";
       if(action==="release"){
-        status.textContent=dueDay?(queued?"At counter":"Held for pickup"):awaitingPickup?"Awaiting pickup":"Stock on shelf";
+        status.textContent=dueDay?(queued?"Checkout":"Held for pickup"):awaitingPickup?"Awaiting pickup":"Stock on shelf";
         button.textContent="Release";button.hidden=!!queued;
       }else if(action==="reserve"){
         status.textContent="In bag";

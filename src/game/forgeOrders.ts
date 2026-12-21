@@ -97,13 +97,14 @@ export function answerCommission(state:GameState,id:string,accept:boolean):GameS
   const offer=availableForgeOrders(state).find(o=>o.eventId===id&&!o.dueDay&&o.action!=="release");
   if(!offer)return state;
   const {heroId,output,customer}=offer;
-  const price=ITEMS.find(i=>i.id===output)!.salePrice;
+  const item=ITEMS.find(i=>i.id===output)!;
+  const price=item.salePrice;
   const dueDay=state.day+1;
   const leaving=walkOutWithoutPurchase(state,heroId,"interested",accept?
-    customer+" ordered "+output+" for "+price+"g, due Day "+dueDay+".":customer+" left without placing an order.");
+    customer+" ordered "+item.name+" for "+price+"g, due Day "+dueDay+".":customer+" left without placing an order.");
   if(leaving===state)return state;
   const next=withoutRequest(leaving,heroId);
-  return accept?{...next,commissions:[...state.commissions??[],
+  return accept?{...next,commissions:[...(state.commissions??[]),
     {heroId,output,eventId:id,price,acceptedDay:state.day,dueDay}]}:next;
 }
 
@@ -124,7 +125,7 @@ export function reconcileCommissions(state:GameState):GameState{
       next=withoutRequest(next,hero.id);
       const quality=premium(c.grade);
       next={...next,shopCarts:[...next.shopCarts,{day:next.day,heroId:hero.id,
-        lines:[{slotId:"commission",itemId:c.output,quantity:1,subtotal:c.price,...quality?{quality}:{}}]}]};
+        lines:[{slotId:"commission",itemId:c.output,quantity:1,subtotal:c.price,...(quality?{quality}:{})}]}]};
     }
   }
   return next;

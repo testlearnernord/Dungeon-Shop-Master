@@ -107,7 +107,9 @@ export class GameStore {
   private replace(state: GameState,source="other"): void {
     if (state === this.current) return;
     const before=this.current;
-    if(state.commissions?.length)state=reconcileCommissions(state);
+    if(state.commissions?.length&&(state.commissions!==before.commissions||state.day!==before.day||
+       state.adventurers!==before.adventurers||state.shopCarts!==before.shopCarts))
+      state=reconcileCommissions(state);
     // Pure shop request reconciliation after meaningful state changes only.
     // One clock tick must not re-run all shopping forecasts.
     const needsRefresh=state.shopRequests!==this.current.shopRequests||

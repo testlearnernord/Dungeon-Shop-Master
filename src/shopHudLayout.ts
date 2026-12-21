@@ -104,10 +104,11 @@ export function setupShopServiceBrief(
       panel.hidden=true;
       return;
     }
-    const orders=commissions();
+    const readyHero=visitors.readyCheckoutHeroId();
+    const orders=commissions(readyHero);
     const summary=prioritizeShopService(visitors.activeServiceRequests().filter(r=>
       !orders.some(o=>o.heroId===r.heroId&&o.output===r.itemId)));
-    const ready=visitors.readyCheckoutHeroId()!==null;
+    const ready=readyHero!==null;
     urgentItem=summary.restock?.itemId??orders.find(o=>!o.dueDay&&o.action==="release"&&!o.awaitingPickup)?.output??null;
     register.hidden=!ready;
     credit.hidden=summary.creditCount===0;
