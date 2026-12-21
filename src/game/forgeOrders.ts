@@ -9,6 +9,7 @@ export type ForgeOrderAction="craft"|"reserve"|"release";
 export interface ForgeOrder {
   readonly eventId:string;
   readonly customer:string;
+  readonly heroId:string;
   readonly output:ForgeOutput;
   readonly dueTick:number;
   readonly action:ForgeOrderAction;
@@ -32,7 +33,7 @@ export function availableForgeOrders(state:GameState):ForgeOrder[]{
     const spare=unclaimedStock(state,entry.itemId);
     const action=entry.forgeOrder?"release":spare.freeBag?"reserve":"craft";
     const grade=entry.forgeOrder??(action==="reserve"?spare.bag[0]??"Common":undefined);
-    orders.push({eventId:entry.eventId,customer,output:entry.itemId,dueTick:entry.dueTick,
+    orders.push({eventId:entry.eventId,heroId:entry.heroId,customer,output:entry.itemId,dueTick:entry.dueTick,
       action,grade,awaitingPickup:!!entry.forgeOrder&&!!plan?.items.length});
   }
   return orders.sort((a,b)=>a.dueTick-b.dueTick);

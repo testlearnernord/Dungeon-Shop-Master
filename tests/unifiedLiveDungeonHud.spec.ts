@@ -912,3 +912,43 @@ test("Galvik terrain brushes use real left and right clicks without a confirmati
   await expect(hud.locator(".galvik-brush-status")).toHaveText("Stone shattered");
   await expect(hud.locator(".live-intervention-context")).toBeHidden();
 });
+
+test("the shop announces named commissions once and keeps them distinct on reload",async({page},testInfo)=>{
+  await page.setViewportSize({width:1280,height:800});
+  await page.goto("./?e2e-pause-world");
+  await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  // Isolate a real store and the service rail from the running campaign.
+  const result=await page.evaluate(async()=>{
+    const {GameStore}=await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
+    const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
+    const {mountCommissionHud}=await import("/Dungeon-Shop-Master/src/commissionHud.ts");
+    const {serializeSave,parseSave}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
+    const s=createGameState(7351);
+    const store=new GameStore({...s,adventurers:s.adventurers.map((h,i)=>i!==1&&i!==2?h:{
+      ...h,status:"at-shop",floor:"shop",gold:30,role:"healer",inventory:{...h.inventory,bread:2,healing:1},equipment:{weapon:"Staff",armor:null}})});
+    const panel=document.createElement("aside");panel.id="shop-service-brief";
+    document.getElementById(panel.id)!.replaceWith(panel);
+    let cues=0;
+    const update=mountCommissionHud(panel,store,()=>cues++,()=>{});
+    for(const i of [1,2]){
+      store.startShopRequest(s.adventurers[i].id,"forged-staff","unavailable");
+      update();update();
+    }
+    const names=update().map(o=>o.customer);
+    const expanded=panel.querySelector("button")!.getAttribute("aria-expanded");
+    store.restore(parseSave(serializeSave(store.state)));update();
+    return {names,cues,expanded};
+  });
+  expect(result.cues).toBe(2);
+  expect(result.expanded).toBe("true");
+  expect(new Set(result.names).size).toBe(2);
+  const brief=page.locator(".commission-brief");
+  await expect(brief.locator("ol")).toBeHidden();
+  await brief.getByRole("button",{name:/Commissions/}).click();
+  await expect(brief.locator("li")).toHaveCount(2);
+  for(const name of result.names)await expect(brief).toContainText(name);
+  await expect(brief).toContainText("T2 Staff · 25g");
+  await page.screenshot({path:testInfo.outputPath("live-commissions.jpg"),quality:90});
+  await page.setViewportSize({width:390,height:780});
+  expect(await brief.evaluate(b=>b.getBoundingClientRect().left>=0&&b.getBoundingClientRect().right<=innerWidth+1)).toBe(true);
+});
