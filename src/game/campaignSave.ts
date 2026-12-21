@@ -1,4 +1,5 @@
 import {EBB_TICKS,LUMEN_TICKS} from "./galvikPowers.ts";
+import {reconcileCommissions} from "./forgeOrders.ts";
 import {validEquipmentQuality,isQuality,rank} from "./gearQuality.ts";
 import {manuallyPaidVisitors} from "./npcVisitors.ts";
 import {MAX_POST_SHOP_RECOVERY_TICKS} from "./shopRotation.ts";
@@ -1119,7 +1120,7 @@ function validateState(value: unknown): asserts value is GameState {
     "dungeonWorlds", "shopLayout", "shopCarts", "shopDebts",
     "shopRoom","bedroomFurniture","rosterBoard","wallClock",
     "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","galvik","buybackChestOpen","fallenHeroes",
-  ], ["wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics","caveTrollXp","corpseRecovery","graveyard","cellarGraveyard"]);
+  ], ["commissions","wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics","caveTrollXp","corpseRecovery","graveyard","cellarGraveyard"]);
   if(state.caveTrollXp!==undefined){const xp=integer(state.caveTrollXp,"payload.caveTrollXp",0,100000000);if(xp%MONSTER_XP_PER_KILL)fail("payload.caveTrollXp","must be whole kill awards");}
   const room=state.shopRoom;
   if (!isValidShopRoomGeometry(room))
@@ -1296,10 +1297,29 @@ function validateState(value: unknown): asserts value is GameState {
       fail("payload.liveDungeon.partyBossCombat",partyBossProblem);
     validateLivePortalReturns(state,returning,pending,clockTick,!!live.enabled);
   }
+  const pendingById=new Map(pending.map(entry=>[String((entry as RecordValue).id),entry as RecordValue]));
+  const commissionHeroes=new Set<string|number>();
+  const contracts=new Map<string,RecordValue>();
+  if("commissions" in state){
+    for(const [i,raw] of array(state.commissions,"payload.commissions").entries()){
+      const path="payload.commissions["+i+"]";
+      const c=object(raw,path,["eventId","heroId","output","price","acceptedDay","dueDay"],["grade"]);
+      const hero=text(c.heroId,path+".heroId");
+      unique(hero,commissionHeroes,path+".heroId");
+      const id=text(c.eventId,path+".eventId");
+      if(!/^clock-[1-9]\d*$/.test(id)||Number(id.slice(6))>=nextSequence||pendingById.has(id)||contracts.has(id))
+        fail(path,"requires a unique retired request");
+      contracts.set(id,c);
+      const accepted=integer(c.acceptedDay,path+".acceptedDay",1,day);
+      if(c.dueDay!==accepted+1||!isForgeOutput(String(c.output))||
+         c.price!==ITEMS.find(i=>i.id===c.output)?.salePrice||
+         ("grade" in c&&c.grade!=="Common"&&!isQuality(c.grade)))
+        fail(path,"invalid contract terms");
+    }
+  }
   const shopRequests=array(state.shopRequests,"payload.shopRequests");
   if(shopRequests.length>100)fail("payload.shopRequests","is oversized");
   const requestHeroes=new Set<string|number>();
-  const pendingById=new Map(pending.map(entry=>[String((entry as RecordValue).id),entry as RecordValue]));
   for(const [i,value] of shopRequests.entries()){
     const path="payload.shopRequests["+i+"]";
     const entry=object(value,path,["heroId","reason","itemId","startedTick","dueTick","eventId"],["forgeOrder"]);
@@ -1650,14 +1670,14 @@ function validateState(value: unknown): asserts value is GameState {
       const lineSlots=new Set<string | number>();
       let cartTotal=0;
       const lines=array(cart.lines,path+".lines");
-      if(!lines.length || lines.length>slotDefinitions.length)
+      if(!lines.length || lines.length>Math.max(1,slotDefinitions.length))
         fail(path+".lines","must contain 1 to 10 reserved lines");
       lines.forEach((entry,j)=>{
         const lp=path+".lines["+j+"]";
         const line=object(entry,lp,["slotId","itemId","quantity","subtotal"],["quality"]);
         const slotId=text(line.slotId,lp+".slotId");
         unique(slotId,lineSlots,lp+".slotId");
-        if(!slotIds.has(slotId))fail(lp+".slotId","must link to an existing slot");
+        if(slotId!=="commission"&&!slotIds.has(slotId))fail(lp+".slotId","must link to an existing slot");
         choice(line.itemId,itemIds,lp+".itemId");
         const quantity=integer(line.quantity,lp+".quantity",1,ECONOMY.slotCapacity);
         const item=ITEMS.find(candidate=>candidate.id===line.itemId)!;
@@ -1668,6 +1688,12 @@ function validateState(value: unknown): asserts value is GameState {
         if(!["healing","weapon","armor"].includes(item.kind))
           fail(lp+".itemId","is not supported for purchase");
         cartTotal+=quantity*item.salePrice;
+        if(slotId==="commission"){
+          const c=[...contracts.values()].find(c=>c.heroId===heroId);
+          if(!c?.grade||lines.length!==1||quantity!==1||c.output!==item.id||c.grade!==(line.quality??"Common")||requestHeroes.has(heroId))
+            fail(lp,"requires a matching counter reservation");
+          return;
+        }
         const old=reservedBySlot.get(slotId);
         if(old && old.itemId!==line.itemId)
           fail(lp+".itemId","must agree with other held stock for this slot");
@@ -1940,7 +1966,7 @@ function validateState(value: unknown): asserts value is GameState {
         visitSaleDay.set(visitor,eventDay);
         visitRevenue.set(visitor,(visitRevenue.get(visitor)??0)+(event.revenue as number));
       }
-      if (!slotIds.has(slotId) || (manualSuffix&&!receiptSlot.endsWith(marker)))
+      if (!(slotIds.has(slotId)||(slotId==="commission"&&manualSuffix&&event.quantity===1&&isForgeOutput(String(event.itemId)))) || (manualSuffix&&!receiptSlot.endsWith(marker)))
         fail(`${path}.id`, "must link to the sale's shelf slot");
     } else {
       const expected = `day-${eventDay}:${global ? "" : `${event.adventurerId}:`}${suffix}`;
@@ -2018,6 +2044,14 @@ function validateState(value: unknown): asserts value is GameState {
   // Require that a saved petition is still a genuine, currently unpaid
   // need. Without this guard a forged request for arbitrary stock could
   // poison the event queue and expire a customer who never requested it.
+  if(contracts.size){
+    const game=state as unknown as GameState;
+    if(reconcileCommissions(game)!==game||game.commissions!.some(c=>
+      unclaimedStock(game,c.output).missing||
+      game.shopCarts.some(t=>t.heroId===c.heroId&&t.lines[0].slotId!=="commission"&&
+        t.lines.reduce((sum,l)=>sum+l.subtotal,c.price)>game.adventurers.find(h=>h.id===c.heroId)!.gold)))
+      fail("payload.commissions","requires a valid buyer, deadline, gold and reserved stock");
+  }
   if(shopRequests.length){
     const plans=forecastShoppingIntents(state as unknown as GameState);
     shopRequests.forEach((raw,i)=>{

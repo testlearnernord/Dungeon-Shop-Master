@@ -1,3 +1,7 @@
+import {lastWorldTickOfDay} from "../../src/game/worldClock.ts";
+import {equipmentEffects} from "../../src/game/gearCatalog.ts";
+import {serveForgeOrder,reconcileCommissions} from "../../src/game/forgeOrders.ts";
+import {payReservedShopCart} from "../../src/game/shopCarts.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createStockedShopState} from "./shopFixtures.ts";
@@ -131,4 +135,111 @@ test("forge lines ask for the wanted upgrade and acknowledge only an order picku
   const context={heroId:"buyer",role:"healer" as const,itemId:output};
   assert.match(customerBark({...context,kind:"restock"}),/T2 Staff/);
   assert.match(customerBark({...context,kind:"order-pickup"}),/T2 Staff|set this aside/);
+});
+
+test("accepted request survives the gate, real expedition return, counter reload and payment",()=>{
+  const {store,second,id,other,reload}=fixture();
+  store.enableLiveDungeon();
+  const balance=store.state.shopEconomy.balance;
+  store.answerCommission(id,true);
+  store.answerCommission(id,true);
+  store.answerCommission(other,false);
+  assert.equal(store.state.shopRequests.length,0);
+  assert.equal(store.state.commissions?.length,1);
+  assert.equal(store.state.commissions![0].dueDay,2);
+  reload();
+  assert.ok(store.completePhysicalShopExit(second,13));
+  store.restore(serveForgeOrder(store.state,id,output,"craft","Masterwork").state);
+  assert.equal(unclaimedStock(store.state,output).freeBag,0);
+  reload();
+  for(let i=0;i<100&&!store.state.shopCarts.length;i++)store.advanceWorldTime(40);
+  assert.equal(store.state.shopCarts[0]?.heroId,second);
+  assert.equal(store.state.shopEconomy.balance,balance);
+  reload();
+  store.returnShopCart(second);
+  assert.equal(store.state.shopCarts.length,1);
+  store.payReservedCart(second);
+  store.payReservedCart(second);
+  assert.equal(store.state.shopEconomy.balance,balance+price);
+  assert.equal(store.state.shopEconomy.bag[output],0);
+  assert.equal(store.state.commissions?.length,0);
+  assert.equal(store.state.adventurers[1].equipment.weapon,"Forged Staff");
+  reload();
+  assert.ok(store.completePhysicalShopExit(second,13));
+  store.advanceWorldTime(420);
+  const buyer=store.state.adventurers[1];
+  assert.equal(buyer.status,"exploring");
+  assert.equal(buyer.equipment.weaponQuality,"Masterwork");
+  assert.equal(equipmentEffects(buyer.role,buyer.equipment).damage,7);
+  reload();
+});
+
+test("protected premium unit survives bulk stocking, another order and a missed pickup",()=>{
+  const {store,id,other,slot,reload}=fixture(2);
+  store.enableLiveDungeon();
+  store.answerCommission(id,true);
+  store.answerCommission(other,true);
+  store.restore(serveForgeOrder(store.state,id,output,"craft","Fine").state);
+  store.craftAtForge(output);
+  store.transfer(slot,output,"stock",10);
+  assert.equal(store.state.shopEconomy.slots[0].quantity,1);
+  assert.deepEqual(store.state.shopEconomy.grades?.[output],["Fine"]);
+  store.transfer(slot,output,"remove");
+  store.fulfilForgeOrder(other,output,"reserve");
+  assert.deepEqual(store.state.commissions?.map(c=>c.grade),["Fine","Common"]);
+  reload();
+  const state=store.state;
+  assert.throws(()=>serializeSave({...state,commissions:state.commissions!.map(c=>({...c,grade:"Fine"}))}));
+  assert.throws(()=>serializeSave({...state,commissions:state.commissions!.map(c=>({...c,price:1}))}));
+  const missed=reconcileCommissions({...state,day:4});
+  assert.equal(missed.commissions?.length,0);
+  assert.equal(unclaimedStock(missed,output).freeBag,2);
+  assert.equal(missed.shopEconomy.balance,state.shopEconomy.balance);
+});
+
+test("sleep leaves the entire next day for delivery, overdue open orders expire",()=>{
+  function sleep(){
+    const s=store.state,tick=lastWorldTickOfDay(s.day);
+    // Jump over uneventful hours with the entire fixture roster parked in the shop.
+    store.restore({...s,worldClock:{...s.worldClock,tick,pending:[]},
+      liveDungeon:{...s.liveDungeon,lastStepTick:tick},shopTraffic:{...s.shopTraffic,tick}});
+    store.endDay();
+  }
+  const {store,id,other,reload}=fixture();
+  store.restore({...store.state,populationConfig:{...store.state.populationConfig,dailyInflux:0},
+    adventurers:store.state.adventurers.map(h=>({...h,status:"at-shop",floor:"shop"}))});
+  store.enableLiveDungeon();
+  store.answerCommission(id,true);
+  store.answerCommission(other,true);
+  sleep();
+  reload();
+  assert.equal(store.state.commissions?.length,2);
+  store.fulfilForgeOrder(id,output,"craft");
+  sleep();
+  reload();
+  assert.deepEqual(store.state.commissions?.map(c=>c.eventId),[id]);
+  sleep();
+  reload();
+  assert.equal(store.state.commissions?.length,0);
+  assert.equal(unclaimedStock(store.state,output).freeBag,1);
+});
+
+test("a failed payment, death or changed need releases stock without a receipt",()=>{
+  const {store,id,second}=fixture();
+  store.enableLiveDungeon();
+  store.answerCommission(id,true);
+  store.fulfilForgeOrder(id,output,"craft");
+  const stage=(patch:object)=>({...store.state,adventurers:store.state.adventurers.map(h=>
+    h.id===second?{...h,status:"at-shop" as const,...patch}:h)});
+  const queued=reconcileCommissions(stage({}));
+  assert.equal(queued.shopCarts.length,1);
+  const broke={...queued,adventurers:stage({gold:0}).adventurers};
+  assert.equal(payReservedShopCart(broke,second,false).state,broke);
+  for(const s of [broke,stage({health:0}),stage({equipment:{weapon:"Forged Staff",armor:null}})]){
+    const cancelled=reconcileCommissions(s);
+    assert.equal(cancelled.commissions?.length,0);
+    assert.equal(cancelled.shopCarts.length,0);
+    assert.equal(unclaimedStock(cancelled,output).freeBag,1);
+    assert.equal(cancelled.shopEconomy.balance,store.state.shopEconomy.balance);
+  }
 });

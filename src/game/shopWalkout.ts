@@ -8,7 +8,7 @@ import type { ShoppingReason } from "./shopperIntents.ts";
  * No sale, gold change, paid cart or dungeon simulation is invented here.
  */
 export function walkOutWithoutPurchase(
-  state:GameState, heroId:string, reason:ShoppingReason,
+  state:GameState, heroId:string, reason:ShoppingReason, message?:string,
 ):GameState {
   const hero=state.adventurers.find(person=>person.id===heroId);
   if(!hero||hero.status!=="at-shop"||hero.health<=0||
@@ -21,11 +21,11 @@ export function walkOutWithoutPurchase(
     id:`day-${state.day}:${heroId}:shop-walkout`+shopVisitSuffix(state.events,state.day,heroId),
     type:"shop-walkout",day:state.day,worldTick:state.worldClock.tick,
     adventurerId:heroId,shopReason:reason,
-    message: reason==="unavailable"
+    message: message??(reason==="unavailable"
       ?`${hero.name} is leaving the shop angry: their supplies were sold out.`
       :reason==="cannot-afford"
       ?`${hero.name} is leaving the shop without buying anything.`
-      :`${hero.name} is leaving the shop without needing anything.`,
+      :`${hero.name} is leaving the shop without needing anything.`),
   };
   return {
     ...state,

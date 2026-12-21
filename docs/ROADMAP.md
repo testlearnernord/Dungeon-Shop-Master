@@ -14,7 +14,7 @@ Current owner direction: lightweight LIVE combat dioramas and concurrent Galvik 
 
 ## Current development order
 
-[Priority index #623](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/623) · #617 exposes current commission requests upstairs. Next pair #618 (accepted contracts and delivery dates) with #619 (physical counter collection) before measuring the next expedition under #599. The existing short wait and shelf pickup still apply. Follow with #621 onboarding and #620 environmental arena work. HQ review #622 is deferred.
+[Priority index #623](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/623) · #617 exposes current commission requests upstairs. The #618 and #619 trial pairs next-day delivery with counter collection. Next, measure conversion, travel time and equipment effects on the following expedition under #599. Follow with #621 onboarding and #620 environmental arena work. HQ review #622 is deferred.
 
 | Issue | Scope | State |
 | --- | --- | --- |

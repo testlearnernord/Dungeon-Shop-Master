@@ -50,16 +50,21 @@ space, supplies and the optional customer request. No partial work is saved.
 
 A real visitor who reaches a waiting spot with an affordable, missing forge
 upgrade can ask Galvik for it. The anvil lists these visitors by deadline.
-Galvik can reserve a spare bag unit or use the normal recipe to prepare one.
-Release frees the unit without refunding materials. The original visitor
-deadline also frees an uncollected order. Stock the item on any appropriate
-shelf so its buyer can physically pick it up before the deadline.
+During the short offer, decline to end the visit, ignore it for normal expiry,
+or use the cellar directly for same-visit shelf service. Accept in the shop to
+replace the timer with a commitment through the end of the next game day.
+The buyer leaves normally. Their shopping budget excludes the agreed price
+until payment. A fresh need, injury or fight does not teleport the buyer.
 
-An outstanding order protects one unit of the promised grade from discard, credit and competing
-buyers. Stock stays transferable. Pickup ends the hold and starts the normal
-unpaid cart. Only checkout equips the buyer and pays Galvik. Save validation
-requires a real eligible buyer, a matching scheduled request and enough stock
-for all outstanding holds. See `tests/unit/forgeOrders.test.ts`.
+Forge for the named buyer or reserve a spare bag unit. The selected grade
+occupies bag space and cannot be stocked, discarded or given on credit.
+Release frees it without refunding materials. The buyer heads home via the
+existing dungeon route when ready. Allow one extra day beyond the due date
+for travel. Death, lost eligibility, insufficient gold, missed delivery or a
+no-show frees the hold. A queued ticket survives midnight and interrupted
+checkout. Only manual or employee checkout consumes the unit, equips it and
+transfers the quoted gold. No commission tips, deposits or late fees.
+See `tests/unit/forgeOrders.test.ts`.
 
 ## First-tier product matrix
 

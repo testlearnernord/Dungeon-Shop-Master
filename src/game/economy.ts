@@ -159,7 +159,7 @@ export function buyWholesale(state: GameState, itemId: ItemId, quantity: number)
 
 /** Employee cargo is a reservation of the existing bag, not a second stock count. */
 export function reservedBagUnits(state:GameState,itemId:ItemId):number{
-  return state.employees.reduce((sum,e)=>sum+(e.restock?.itemId===itemId?e.restock.units:0),0);
+  return (state.commissions?.filter(c=>c.output===itemId&&c.grade).length??0)+state.employees.reduce((sum,e)=>sum+(e.restock?.itemId===itemId?e.restock.units:0),0);
 }
 export function availableBagUnits(state:GameState,itemId:ItemId):number{
   return Math.max(0,state.shopEconomy.bag[itemId]-reservedBagUnits(state,itemId));
@@ -184,12 +184,24 @@ export function allocateOrders(slots:readonly Slot[],requests:Iterable<StockHold
   }
   return {free,held};
 }
+function movableGrades(state:GameState,itemId:ItemId){
+  let grades=state.shopEconomy.grades?.[itemId]??[];
+  let count=state.shopEconomy.bag[itemId];
+  for(const c of state.commissions??[]){
+    if(c.output!==itemId||!c.grade)continue;
+    const quality=premium(c.grade);
+    if(quality?!grades.includes(quality):count<=grades.length)return null;
+    grades=removeGrade(grades,quality);
+    count--;
+  }
+  return {grades,count};
+}
 export function unclaimedStock(state:GameState,itemId:ItemId){
   const orders=state.shopRequests.filter(r=>r.forgeOrder&&r.itemId===itemId);
   const {free,held}=allocateOrders(state.shopEconomy.slots.filter(s=>s.itemId===itemId),orders);
-  const grades=state.shopEconomy.grades?.[itemId];
-  const bag=Array.from({length:state.shopEconomy.bag[itemId]},(_,i)=>grades?.[i]);
-  let missing=false;
+  const movable=movableGrades(state,itemId);
+  const bag=Array.from({length:movable?.count??0},(_,i)=>movable?.grades[i]);
+  let missing=!movable;
   for(const order of orders){
     if(held.has(order.heroId))continue;
     const index=bag.indexOf(premium(order.forgeOrder));
@@ -272,8 +284,9 @@ export function transferShelf(
   const quantity = slot.quantity + delta;
   const bag=economy.grades?.[itemId]??[],shelf=slot.qualities??[];
   const toShelf=direction==="stock";
-  const bagGrades=toShelf?bag.slice(units):[...bag,...shelf.slice(0,units)];
-  const shelfGrades=toShelf?[...shelf,...bag.slice(0,units)]:shelf.slice(units);
+  const moving=toShelf?movableGrades(state,itemId)!.grades.slice(0,units):shelf.slice(0,units);
+  const bagGrades=toShelf?moving.reduce<readonly Quality[]>((left,q)=>removeGrade(left,q),bag):[...bag,...moving];
+  const shelfGrades=toShelf?[...shelf,...moving]:shelf.slice(units);
   return {
     state: { ...state, shopEconomy: {
       ...changeGrades(economy,itemId,bagGrades),

@@ -103,6 +103,9 @@ export function forecastShoppingIntents(state: GameState): ReadonlyMap<string, S
     const paid = paidHeroIds.has(hero.id);
     if (paid) return { ...hero, status: "returning" as const,
       floor: "transit" as const, shopStayDays: 0 };
+    const order=state.commissions?.find(c=>c.heroId===hero.id);
+    if(cart?.lines[0]?.slotId==="commission")return {...hero,gold:0,status:"returning" as const,floor:"transit" as const};
+    if(order)hero={...equipOwnedGear(hero,order.output)??hero,gold:hero.gold-order.price};
     if (!cart) return hero;
     let bread = hero.inventory.bread;
     let healing = hero.inventory.healing;

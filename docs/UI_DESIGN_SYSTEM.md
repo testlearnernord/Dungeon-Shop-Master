@@ -87,7 +87,7 @@ This document is a maintainable implementation contract.
 | --- | --- |
 | Shop header / day / gold | Tiny top-left glance; extra details behind disclosure |
 | Hotbar | Six floating bindings with quantity and bag capacity. Manual fill preserves occupied slots and prefers available goods |
-| Commission anvil | Named forge requests share the shop service area. The count opens a list with portraits, prices, remaining time and the next physical step. New arrivals expand for 6.5 seconds with one mixer-controlled hammer cue per batch. Restore is silent. |
+| Commission anvil | Named forge requests share the shop service area. The count opens a list with portraits, prices, remaining offer time and Accept / Decline. Accepted rows show the due day, Ready or At till. New arrivals expand for 6.5 seconds with one mixer-controlled hammer cue per batch. Restore is silent. |
 | Live service strip | Conditional small top-center chips for ready-to-pay customers, live expiring restock and credit requests; **F/click selects stock**, no automatic merchant action |
 | Physical shelf focus | The wooden slot remains the only pick/collision target; each stocked unit is a real GLB-derived 3D mesh sharing its loaded geometry, not a billboard or UI sprite. Aimed slot shows item/count/capacity, left/right one-unit clicks, Shift+click fills/empties physical stock, not the assignment; held-cart/bag warnings. Middle-click assigns/toggles the selected quickbar product; a small physical paper label on the shelf lip persists at zero stock. No assignment dialog |
 | Controls | Collapsed by default, expandable above the measured dock |

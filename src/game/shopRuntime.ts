@@ -26,7 +26,7 @@ export function requestRemainingTicks(state:GameState,heroId:string):number|null
   return request?Math.max(0,request.dueTick-state.worldClock.tick):null;
 }
 
-function withoutRequest(state:GameState,heroId:string):GameState {
+export function withoutRequest(state:GameState,heroId:string):GameState {
   const request=state.shopRequests.find(item=>item.heroId===heroId);
   if(!request)return state;
   return {

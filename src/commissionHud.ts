@@ -36,6 +36,7 @@ export function mountCommissionHud(panel:HTMLElement,store:GameStore,ring:()=>vo
   };
   toggle.onclick=()=>{pinned=!!list.hidden;until=0;expand(pinned);};
   const seconds=(o:ForgeOrder)=>Math.ceil((o.dueTick-store.state.worldClock.tick)*WORLD_TICK_SECONDS);
+  const deadline=(o:ForgeOrder)=>!o.dueDay?seconds(o)+"s":o.queued?"At till":o.awaitingPickup?"Ready":"Day "+o.dueDay;
   const item=(o:ForgeOrder)=>ITEMS.find(i=>i.id===o.output)!;
   function row(o:ForgeOrder){
     const li=document.createElement("li"),description=document.createElement("div");
@@ -43,15 +44,26 @@ export function mountCommissionHud(panel:HTMLElement,store:GameStore,ring:()=>vo
     const action=document.createElement("small"),left=document.createElement("time");
     name.textContent=o.customer;
     product.textContent=item(o).name+(o.grade?" · "+o.grade:"")+" · "+item(o).salePrice+"g";
-    if(o.action==="release"&&!o.awaitingPickup){
+    if(o.dueDay){
+      action.textContent=o.queued?"Collect payment at counter":o.awaitingPickup?
+        "Held for pickup · through Day "+(o.dueDay+1):o.action==="reserve"?
+        "Cellar forge · Reserve from bag":"Cellar forge · Forge & hold";
+    }else if(o.action!=="release"){
+      const accept=document.createElement("button"),decline=document.createElement("button");
+      accept.type=decline.type="button";
+      accept.textContent="Accept · due Day "+(store.state.day+1);
+      decline.textContent="Decline";
+      accept.onclick=()=>store.answerCommission(o.eventId,true);
+      decline.onclick=()=>store.answerCommission(o.eventId,false);
+      action.append(accept,decline);
+    }else if(!o.awaitingPickup){
       const stock=document.createElement("button");
       stock.type="button";stock.textContent="Select to stock on shelf";
       stock.onclick=()=>{
         if(availableForgeOrders(store.state).some(r=>r.eventId===o.eventId&&r.action==="release"&&!r.awaitingPickup))select(o.output);
       };
       action.append(stock);
-    }else action.textContent=o.awaitingPickup?"On shelf · awaiting pickup":
-      o.action==="reserve"?"Cellar forge · Reserve from bag":"Cellar forge · Forge & hold";
+    }else action.textContent="On shelf · awaiting pickup";
     description.append(name,product,action);
     li.append(renderHeroPortrait({id:o.heroId,name:o.customer}),description,left);
     return li;
@@ -70,17 +82,17 @@ export function mountCommissionHud(panel:HTMLElement,store:GameStore,ring:()=>vo
       status.textContent=fresh.map(o=>"New commission from "+o.customer+", "+item(o).name+", "+item(o).salePrice+" gold").join(". ");
       ring();
     }
-    const key=JSON.stringify(orders);
+    const key=store.state.day+JSON.stringify(orders);
     if(key!==signature){
       signature=key;
       title.textContent="Commissions · "+orders.length;
       list.replaceChildren(...orders.map(row));
     }
-    timer.textContent=seconds(orders[0])+"s";
+    timer.textContent=deadline(orders.find(o=>o.queued)??orders[0]);
     timer.dataset.urgent=String(seconds(orders[0])<=15);
     orders.forEach((o,i)=>{
       const left=list.children[i].querySelector("time")!;
-      left.textContent=seconds(o)+"s";left.dataset.urgent=String(seconds(o)<=15);
+      left.textContent=deadline(o);left.dataset.urgent=String(seconds(o)<=15);
     });
     expand(pinned||performance.now()<until||list.contains(document.activeElement));
     return orders;
