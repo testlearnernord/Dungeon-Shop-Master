@@ -503,7 +503,7 @@ inventoryView=setupInventoryHud(inventoryElement,store,quickbar,{
 
 setupShopServiceBrief(scene,store,npcVisuals,()=>isShopActive(),itemId=>{
   if(!interactions.selectItem(itemId))inventoryView?.open(itemId);
-});
+},()=>sfx.play("forge-hammer"));
 let nearMusicTable=false;
 const ambientScene=()=>{
   nearMusicTable=tableMusicNear(camera.position,store.state.cellarTable,CELLAR_FLOOR_Y,nearMusicTable);

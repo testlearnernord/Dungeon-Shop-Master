@@ -1,3 +1,4 @@
+import {mountCommissionHud} from "./commissionHud.ts";
 import {galvikSprite} from "./galvikPowerSprites.ts";
 import {uiIcon,setIconButtonLabel} from "./uiIcons.ts";
 import {ITEMS,isWholesaleGood,type ItemId} from "./game/economy.ts";
@@ -83,6 +84,7 @@ export function setupTransientStatus(status:HTMLElement):void{
 export function setupShopServiceBrief(
   scene:Scene,store:GameStore,visitors:NpcVisualSystem,
   isShopActive:()=>boolean,selectRequested:(itemId:ItemId)=>void,
+  ring:()=>void,
 ):void{
   const panel=document.querySelector<HTMLElement>("#shop-service-brief");
   const register=document.querySelector<HTMLElement>("#service-ready-checkout");
@@ -91,6 +93,7 @@ export function setupShopServiceBrief(
   const label=document.querySelector<HTMLElement>("#service-restock-label");
   const icon=document.querySelector<SVGUseElement>("#service-restock-icon");
   if(!panel||!register||!restock||!credit||!label||!icon)return;
+  const commissions=mountCommissionHud(panel,store,ring,selectRequested);
   let urgentItem:ItemId|null=null;
   let lastText="";
   const update=()=>{
@@ -101,9 +104,11 @@ export function setupShopServiceBrief(
       panel.hidden=true;
       return;
     }
-    const summary=prioritizeShopService(visitors.activeServiceRequests());
+    const orders=commissions();
+    const summary=prioritizeShopService(visitors.activeServiceRequests().filter(r=>
+      !orders.some(o=>o.heroId===r.heroId&&o.output===r.itemId)));
     const ready=visitors.readyCheckoutHeroId()!==null;
-    urgentItem=summary.restock?.itemId??null;
+    urgentItem=summary.restock?.itemId??orders.find(o=>o.action==="release"&&!o.awaitingPickup)?.output??null;
     register.hidden=!ready;
     credit.hidden=summary.creditCount===0;
     restock.hidden=!summary.restock;
@@ -127,7 +132,7 @@ export function setupShopServiceBrief(
       icon.setAttribute("href",import.meta.env.BASE_URL+
         "assets/ui-item-icons.svg#"+wanted.id);
     }
-    panel.hidden=!ready&&!summary.restock&&!summary.creditCount;
+    panel.hidden=!orders.length&&!ready&&!summary.restock&&!summary.creditCount;
   };
   restock.addEventListener("click",()=>{
     if(urgentItem&&isShopActive()&&

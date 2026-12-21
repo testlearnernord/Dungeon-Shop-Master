@@ -14,6 +14,8 @@ Current owner direction: lightweight LIVE combat dioramas and concurrent Galvik 
 
 ## Current development order
 
+[Priority index #623](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/623) · #617 exposes current commission requests upstairs. Next pair #618 (accepted contracts and delivery dates) with #619 (physical counter collection) before measuring the next expedition under #599. The existing short wait and shelf pickup still apply. Follow with #621 onboarding and #620 environmental arena work. HQ review #622 is deferred.
+
 | Issue | Scope | State |
 | --- | --- | --- |
 | [#594](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/594) | Flooded Halls and mana | Direct water editing plus six templates merged; rejected pond salvage removed in v62 |
@@ -26,7 +28,7 @@ Current owner direction: lightweight LIVE combat dioramas and concurrent Galvik 
 
 Parent design/quality tracks: #574 (dungeon), #567 (Galvik), #376 (merchant), #428 (autonomous quality), #579 (monster progression), #577 (corpse recovery), #294 (manual acceptance). Keep these open until their full criteria are met. Preserve one world clock, real ownership, no compulsory intervention, no unlimited rewards. Owner review remains necessary for new economy numbers, abilities, enemies and progression gates.
 
-Strict campaign schema: v62. Last merged gameplay checkpoint: #614 (`ec27019`), including concurrent terrain editing and the LIVE combat dioramas from #613. This is the current work index, not a feature announcement. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) links prior evidence.
+Strict campaign schema: v62. Last merged gameplay checkpoint: #616 (`73648f1`), including concurrent terrain editing and the LIVE combat dioramas from #613. This is the current work index, not a feature announcement. [Architecture](ARCHITECTURE.md) describes the runtime; [History](HISTORY.md) links prior evidence.
 
 ## Hero voices
 
