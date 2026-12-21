@@ -75,7 +75,7 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
     const label=document.createElement("h4");label.textContent="Customer orders";
     const list=document.createElement("div");list.className="forge-order-list";
     orders.append(label,list);
-    for(const {customer,output,dueTick,eventId,action,grade,awaitingPickup} of open){
+    for(const {customer,output,dueTick,dueDay,queued,eventId,action,grade,awaitingPickup} of open){
       const item=ITEMS.find(i=>i.id===output)!;
       const row=document.createElement("div");row.className="forge-order";
       const recipe=document.createElement("button");recipe.type="button";
@@ -86,13 +86,15 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
       recipe.append(itemIcon(output),description);
       recipe.title="Show recipe";
       recipe.onclick=()=>{selected=output;message.textContent="";render();};
-      const time=document.createElement("span");timers.set(time,dueTick);
+      const time=document.createElement("span");
+      if(dueDay)time.textContent=queued?"In queue":awaitingPickup?"Ready":"Day "+dueDay;
+      else timers.set(time,dueTick);
       const button=document.createElement("button");button.type="button";
       const status=document.createElement("span");
       const unavailable=choices.find(c=>c.id===output)!.row.dataset.ready==="false";
       if(action==="release"){
-        status.textContent=awaitingPickup?"Awaiting pickup":"Stock on shelf";
-        button.textContent="Release";
+        status.textContent=dueDay?(queued?"Checkout":"Held for pickup"):awaitingPickup?"Awaiting pickup":"Stock on shelf";
+        button.textContent="Release";button.hidden=!!queued;
       }else if(action==="reserve"){
         status.textContent="In bag";
         button.textContent="Reserve";
@@ -152,7 +154,7 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
   store.subscribe(()=>{
     if(!dialog.open)return;
     if(previous?.shopEconomy!==store.state.shopEconomy||
-      previous.shopRequests!==store.state.shopRequests)render();
+      previous.commissions!==store.state.commissions||previous.shopCarts!==store.state.shopCarts||previous.shopRequests!==store.state.shopRequests)render();
     else updateTimers();
   });
   return {

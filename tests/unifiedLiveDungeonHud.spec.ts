@@ -937,6 +937,7 @@ test("the shop announces named commissions once and keeps them distinct on reloa
     const names=update().map(o=>o.customer);
     const expanded=panel.querySelector("button")!.getAttribute("aria-expanded");
     store.restore(parseSave(serializeSave(store.state)));update();
+    store.subscribe(update);
     return {names,cues,expanded};
   });
   expect(result.cues).toBe(2);
@@ -948,6 +949,9 @@ test("the shop announces named commissions once and keeps them distinct on reloa
   await expect(brief.locator("li")).toHaveCount(2);
   for(const name of result.names)await expect(brief).toContainText(name);
   await expect(brief).toContainText("T2 Staff · 25g");
+  await brief.getByRole("button",{name:/Accept · due Day 2/}).first().click();
+  await expect(brief).toContainText("Cellar forge");
+  await expect(brief.getByRole("button",{name:"Decline"})).toHaveCount(1);
   await page.screenshot({path:testInfo.outputPath("live-commissions.jpg"),quality:90});
   await page.setViewportSize({width:390,height:780});
   expect(await brief.evaluate(b=>b.getBoundingClientRect().left>=0&&b.getBoundingClientRect().right<=innerWidth+1)).toBe(true);

@@ -1,3 +1,4 @@
+import {reconcileCommissions} from "./forgeOrders.ts";
 import {waterDepth,wadingPause} from "./floodedHalls.ts";
 import {WHOLESALE_GOODS} from "./economy.ts";
 import {enteredDarkGallery,observeStep,receivedTreasure} from "./dungeonVoiceFacts.ts";
@@ -414,6 +415,8 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const world=dungeonWorldAt(dungeonWorlds,floor);
     const roster=state.adventurers.map(h=>byId.get(h.id)!);
     const layout=generateExpeditionLayout(state.seed,floor,world.openedWalls,state.galvik.ebbUntil>tick,state.galvik.lumenUntil>tick,world.terrain);
+    if(state.commissions?.some(c=>c.heroId===hero.id&&c.grade)&&!returns.some(r=>r.heroId===hero.id))
+      returns.push({heroId:hero.id,fromFloor:floor,startedTick:tick,phase:"backtrack"});
     const homeward=returns.find(j=>j.heroId===hero.id&&
       j.phase==="backtrack");
     const priorPlan=plans.get(hero.id);
@@ -1379,7 +1382,7 @@ export function commitLiveWorldEvent(
   state:GameState,event:ScheduledWorldEvent,diagnostic?:DungeonDiagnosticSink,
 ):GameState {
   if(event.lane==="visitor")return commitShopRequestEvent(state,event);
-  if(event.lane==="report")return commitPortalReturn(state,event);
+  if(event.lane==="report")return reconcileCommissions(commitPortalReturn(state,event));
   if(event.lane!=="expedition"||!state.liveDungeon.enabled)
     throw new RangeError("Unexpected world event without an authoritative owner.");
   if(event.subjectId===LIVE_COMBAT_EVENT_SUBJECT)return commitLiveCombatTick(state,diagnostic);
@@ -1450,7 +1453,7 @@ export function finishLiveDungeonDay(
   // new day through the existing queue, never drop it or duplicate a step.
   // All surviving combatants retain their pre-fight roster HP and resources
   // until the normal settlement; midnight is not a free heal.
-  const dawn=advanceWorldUntil(queueNextDungeonWorldTick(committed),clock.tick,
+  const dawn=advanceWorldUntil(queueNextDungeonWorldTick(reconcileCommissions(committed)),clock.tick,
     commitLiveWorldEvent);
   return {state:dawn,events:dawn.events.filter(e=>e.day===day)};
 }

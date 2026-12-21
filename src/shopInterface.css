@@ -152,6 +152,8 @@ dialog .ui-gold-icon{width:19px;height:19px;vertical-align:middle}
 #hud .commission-brief li span,#hud .commission-brief li small{font-size:.9em}
 #hud .commission-brief li small{color:#d1beb0}
 #hud .commission-brief li button{padding:0;text-align:left;text-decoration:underline}
+#hud .commission-brief li button+button{margin-left:12px;color:#d1beb0}
+#hud .commission-brief li time{white-space:nowrap}
 #hud .commission-brief .hero-card-portrait{width:38px;height:38px;flex:none;border-radius:50%;border:1px solid #bc9456}
 @media(prefers-reduced-motion:no-preference){
  .commission-brief[data-notice=true] li{animation:commission-in .34s ease-out}

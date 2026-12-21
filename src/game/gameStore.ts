@@ -11,7 +11,7 @@ import type {PilotWallId} from "./dungeonLayout.ts";
 import { advanceDay, createGameState, type GameState } from "./gameState.ts";
 import { buyWholesale, discardBag, transferShelf, assignShelfItem, type ItemId } from "./economy.ts";
 import {buybackAtChest,acceptUsedGearAtChest} from "./dungeonBuyback.ts";
-import {serveForgeOrder,type ForgeOrderAction} from "./forgeOrders.ts";
+import {answerCommission,reconcileCommissions,serveForgeOrder,type ForgeOrderAction} from "./forgeOrders.ts";
 import {craftAtCellarForge,type ForgeOutput} from "./cellarForge.ts";
 import type {FurnitureDraft} from "./furnitureBlueprint.ts";
 import {resolveFurniturePlacement} from "./furniturePlacement.ts";
@@ -107,6 +107,9 @@ export class GameStore {
   private replace(state: GameState,source="other"): void {
     if (state === this.current) return;
     const before=this.current;
+    if(state.commissions?.length&&(state.commissions!==before.commissions||state.day!==before.day||
+       state.adventurers!==before.adventurers||state.shopCarts!==before.shopCarts))
+      state=reconcileCommissions(state);
     // Pure shop request reconciliation after meaningful state changes only.
     // One clock tick must not re-run all shopping forecasts.
     const needsRefresh=state.shopRequests!==this.current.shopRequests||
@@ -218,6 +221,10 @@ export class GameStore {
     if(result.state===this.current)return {grade:null,message:result.message};
     this.replace(result.state,"forge");
     return {grade,message:result.message};
+  }
+
+  answerCommission(id:string,accept:boolean):void{
+    this.replace(answerCommission(this.current,id,accept));
   }
 
   fulfilForgeOrder(eventId:string,output:ForgeOutput,action:ForgeOrderAction):string{

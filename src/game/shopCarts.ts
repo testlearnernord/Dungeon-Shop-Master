@@ -1,4 +1,4 @@
-import {slotGrades,removeGrade,gradedLabel} from "./gearQuality.ts";
+import {changeGrades,premium,slotGrades,removeGrade,gradedLabel} from "./gearQuality.ts";
 import {currentShopVisitEvents,shopVisitSuffix} from "./npcVisitors.ts";
 import { ITEMS, type ItemId } from "./economy.ts";
 import {equipOwnedGear} from "./gearCatalog.ts";
@@ -89,6 +89,8 @@ export function returnShopCart(
 ): CartActionResult {
   const cart = state.shopCarts.find(candidate => candidate.heroId === heroId);
   if (!cart) return failed(state, "This customer has no unpaid items.");
+  if(cart.lines[0]?.slotId==="commission")
+    return failed(state,"Commission held at the counter. Resume checkout to collect.");
   const nextSlots = state.shopEconomy.slots.map(slot => {
     const line = cart.lines.find(candidate => candidate.slotId === slot.id);
     if (!line) return slot;
@@ -131,6 +133,17 @@ export function settleHeldShopCarts(
     if (!hero || hero.status !== "at-shop" || hero.health <= 0 ||
         cart.day !== state.day || alreadyPaid(result, cart.heroId))
       throw new Error("An unpaid shopping cart has an invalid customer or day.");
+    const ticket=cart.lines[0];
+    if(ticket.slotId==="commission"){
+      const c=result.commissions?.find(o=>o.heroId===hero.id);
+      const stock=result.shopEconomy;
+      if(!c?.grade||cart.lines.length!==1||ticket.itemId!==c.output||ticket.quality!==premium(c.grade)||
+         ticket.quantity!==1||ticket.subtotal!==c.price||stock.bag[c.output]<1)
+        throw new Error("Counter ticket has no matching commission.");
+      result={...result,commissions:result.commissions!.filter(o=>o!==c),
+        shopEconomy:changeGrades({...stock,bag:{...stock.bag,[c.output]:stock.bag[c.output]-1}},
+          c.output,removeGrade(stock.grades?.[c.output],ticket.quality))};
+    }
     const total = cartTotal(cart);
     if (!Number.isSafeInteger(total) || total <= 0 || hero.gold < total ||
         !Number.isSafeInteger(result.shopEconomy.balance + total))
@@ -207,7 +220,9 @@ export function payReservedShopCart(state:GameState,heroId:string,perfectTiming=
   // and transfers the gold. Preserve all other outstanding carts.
   // The bonus is a real customer-funded tip, not minted shop gold.
   // For tiny carts, round down to whole gold. Never overdraw the hero.
-  const tip=!employeeName&&perfectTiming&&hero.gold>=total+Math.floor(total/10)
+  const counter=cart.lines[0].slotId==="commission";
+  const protectedGold=counter?0:state.commissions?.find(c=>c.heroId===heroId)?.price??0;
+  const tip=!counter&&!employeeName&&perfectTiming&&hero.gold-protectedGold>=total+Math.floor(total/10)
     ? Math.floor(total/10):0;
   const isolated={...state,shopCarts:[cart]};
   const settled=settleHeldShopCarts(isolated,state.day);
@@ -231,7 +246,7 @@ export function payReservedShopCart(state:GameState,heroId:string,perfectTiming=
   const revenue=paid.shopEconomy.dailySales.revenue+tip;
   if(!Number.isSafeInteger(balance)||!Number.isSafeInteger(revenue))
     return failed(state,"This checkout exceeds safe economy limits.");
-  const repaid=checkoutDebtRepayment(state,heroId,hero.gold-total-tip,balance);
+  const repaid=checkoutDebtRepayment(state,heroId,hero.gold-total-tip-protectedGold,balance);
   const outstanding=state.shopDebts.find(d=>d.heroId===heroId)?.outstandingGold??0;
   const repaymentEvent:WorldEvent|null=repaid>0?{
     id:"day-"+state.day+":"+heroId+":debt-repayment"+visit,

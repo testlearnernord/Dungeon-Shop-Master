@@ -136,6 +136,7 @@ export interface GameState {
   /** Fishing score only; fish goods will use the normal economy when added. */
   readonly galvik:GalvikState;
   readonly cellarFishCaught: number;
+  readonly commissions?:readonly import("./forgeOrders.ts").Commission[];
   readonly shopCarts: readonly ShopCart[];
   readonly shopDebts: readonly ShopDebt[];
   readonly dungeonFloors: readonly DungeonFloorProgress[];

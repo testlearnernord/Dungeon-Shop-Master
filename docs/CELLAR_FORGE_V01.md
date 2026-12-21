@@ -1,6 +1,6 @@
 # Cellar Forge V0.1 / V0.2 — material-to-gear contract
 
-> Current contract: Alpha v58. The functional V0.1/V0.2 forge is merged; manual acceptance is tracked in #294.
+> Manual acceptance is tracked in #294.
 
 ## One physical chain, one source of authority
 
@@ -15,9 +15,9 @@
 3. Galvik approaches the **physical anvil in the cellar**, uses E or clicks it,
    and deliberately forges one item. `cellarForge.ts` checks all inputs and
    bag capacity before one atomic transaction, consuming every input once.
-4. Exactly one crafted T2 item enters Galvik's bag. It still needs a real
-   placed shelf, stock transfer, customer intent, actual held cart and staffed
-   checkout to become a paid sale. Forging alone adds **zero merchant income**.
+4. Exactly one crafted T2 item enters Galvik's bag. Ordinary sales
+   use a shelf. Accepted commissions reserve the unit for counter collection.
+   Both use an unpaid cart and staffed checkout. Forging alone adds **zero merchant income**.
 5. The hero equips only their **class-compatible** new gear, and the existing
    60Hz `groupCombat.ts` uses the same tier data as the UI and floor 10.
 
@@ -50,16 +50,21 @@ space, supplies and the optional customer request. No partial work is saved.
 
 A real visitor who reaches a waiting spot with an affordable, missing forge
 upgrade can ask Galvik for it. The anvil lists these visitors by deadline.
-Galvik can reserve a spare bag unit or use the normal recipe to prepare one.
-Release frees the unit without refunding materials. The original visitor
-deadline also frees an uncollected order. Stock the item on any appropriate
-shelf so its buyer can physically pick it up before the deadline.
+During the short offer, decline to end the visit, ignore it for normal expiry,
+or use the cellar directly for same-visit shelf service. Accept in the shop to
+replace the timer with a commitment through the end of the next game day.
+The buyer leaves normally. Their shopping budget excludes the agreed price
+until payment. A fresh need, injury or fight does not teleport the buyer.
 
-An outstanding order protects one unit of the promised grade from discard, credit and competing
-buyers. Stock stays transferable. Pickup ends the hold and starts the normal
-unpaid cart. Only checkout equips the buyer and pays Galvik. Save validation
-requires a real eligible buyer, a matching scheduled request and enough stock
-for all outstanding holds. See `tests/unit/forgeOrders.test.ts`.
+Forge for the named buyer or reserve a spare bag unit. The selected grade
+occupies bag space and cannot be stocked, discarded or given on credit.
+Release frees it without refunding materials. The buyer heads home via the
+existing dungeon route when ready. Allow one extra day beyond the due date
+for travel. Death, lost eligibility, insufficient gold, missed delivery or a
+no-show frees the hold. A queued ticket survives midnight and interrupted
+checkout. Only manual or employee checkout consumes the unit, equips it and
+transfers the quoted gold. No commission tips, deposits or late fees.
+See `tests/unit/forgeOrders.test.ts`.
 
 ## First-tier product matrix
 
@@ -88,7 +93,7 @@ Initial, deliberately small recipes:
   and carried products share these canonical models; equipped heroes
   retain their role-specific meshes with tier details. See
   [Equipment presentation V0.2](EQUIPMENT_PRESENTATION_V02.md).
-- Alpha v58 is the only supported campaign schema. Reject v57 and earlier explicitly; no migration or legacy adapter. Current-format Save/Load must be deterministic.
+- Use the current simulation version from `gameState.ts`. Saved commissions are optional and validated when present. Current-format Save/Load must be deterministic.
 
 ## Verification and next step
 
@@ -99,6 +104,17 @@ Initial, deliberately small recipes:
   shelf, completing a staffed sale, seeing new weapon meshes and comparing
   fights without/with T2, plus FPS/audio inspection.
 - Current acceptance belongs in [Roadmap](ROADMAP.md); prior forge evidence is indexed in [History](HISTORY.md).
+
+### Reproducible counter trial
+
+Seed 7351 in `forgeOrders.test.ts` uses Leif Heron as a healer. With the
+Masterwork grade supplied directly at exit, he returned at tick 470 (23.5
+seconds). The trial skips player travel, smithing time and physical queue
+movement. After one 25g payment, the next expedition used 7 weapon damage
+and 3 magic heals, up from 2 and 1. At the standard buyback prices, one
+ore and one coal cost 4g together, leaving 21g before other costs. The
+fixture supplies materials and checks the sale separately. This single
+case cannot estimate organic conversion, failure rates or player effort.
 
 ## V0.2 B — autonomous supply chain
 
