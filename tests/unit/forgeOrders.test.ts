@@ -1,3 +1,4 @@
+import {craftAtCellarForge} from "../../src/game/cellarForge.ts";
 import {checkoutQueueIndex,CHECKOUT_LINE_MAX_CUSTOMERS} from "../../src/game/checkoutQueue.ts";
 import {lastWorldTickOfDay} from "../../src/game/worldClock.ts";
 import {equipmentEffects} from "../../src/game/gearCatalog.ts";
@@ -16,10 +17,15 @@ import {customerBark} from "../../src/game/npcCustomerBarks.ts";
 
 const output="forged-staff";
 const price=ITEMS.find(i=>i.id===output)!.salePrice;
+function forgeFine(store:GameStore,id:string){
+  const result=serveForgeOrder(store.state,id,output,"craft","Fine");
+  store.restore(result.state);
+  return result.message;
+}
 function fixture(ore=1){
   const base=createStockedShopState(7351);
   const adventurers=base.adventurers.map((h,i)=>i>=3?h:{...h,role:"healer" as const,
-    gold:i===2?0:price,equipment:{weapon:"Staff",armor:"Leather Vest"},
+    gold:i===2?0:price,equipment:{weapon:"Staff",weaponQuality:"Fine" as const,armor:"Leather Vest"},
     inventory:{...h.inventory,bread:ECONOMY.breadTarget,healing:ECONOMY.healingTarget}});
   const initial={...base,adventurers,shopEconomy:{...base.shopEconomy,
     materialStorage:{"iron-ore":ore,coal:ore,"ghoul-leather":0},
@@ -40,12 +46,12 @@ test("a named order beats roster priority for one unit only, then pickup and pay
   const {store,first,second,slot,id,reload}=fixture();
   const money=store.state.shopEconomy.balance;
   const buyer=()=>store.state.adventurers[1];
-  assert.match(store.fulfilForgeOrder(id,output,"craft"),/held for/);
+  assert.match(forgeFine(store,id),/held for/);
   const crafted=store.state;
   assert.equal(crafted.shopEconomy.bag[output],1);
   assert.equal(crafted.shopEconomy.materialStorage.coal,0);
   assert.equal(store.shopRequestRemaining(second),80);
-  store.fulfilForgeOrder(id,output,"craft");
+  forgeFine(store,id);
   assert.equal(store.state,crafted);
   reload();
   assert.match(store.transfer(slot,output,"stock"),/Placed/);
@@ -73,10 +79,10 @@ test("a named order beats roster priority for one unit only, then pickup and pay
 
 test("stock on hand costs no extra ore, stays protected from credit and discard and can be released",()=>{
   const {store,id,slot,poor,first,second}=fixture(2);
-  store.craftAtForge(output);
+  store.restore(craftAtCellarForge(store.state,output,"Fine").state);
   assert.equal(availableForgeOrders(store.state)[0].action,"reserve");
   const ready=store.state;
-  store.fulfilForgeOrder(id,output,"craft");
+  forgeFine(store,id);
   assert.equal(store.state,ready);
   store.fulfilForgeOrder(id,output,"reserve");
   assert.equal(store.state.shopEconomy.materialStorage.coal,1);
@@ -95,7 +101,7 @@ test("stock on hand costs no extra ore, stays protected from credit and discard 
 
 test("expiry releases the real item without a sale or a material refund and rejects stale presses",()=>{
   const {store,id,second}=fixture();
-  store.fulfilForgeOrder(id,output,"craft");
+  forgeFine(store,id);
   store.advanceWorldTime(80);
   assert.equal(store.shopRequestRemaining(second),null);
   assert.equal(unclaimedStock(store.state,output).freeBag,1);
@@ -109,7 +115,7 @@ test("expiry releases the real item without a sale or a material refund and reje
 test("insufficient materials, wrong recipe, forged flags and oversubscribed saves are rejected",()=>{
   const {store,id}=fixture(0);
   const before=store.state;
-  assert.match(store.fulfilForgeOrder(id,output,"craft"),/Not enough/);
+  assert.match(forgeFine(store,id),/Not enough/);
   store.fulfilForgeOrder(id,"forged-spear","craft");
   assert.equal(store.state,before);
   for(const flag of [false,true]){
@@ -120,10 +126,10 @@ test("insufficient materials, wrong recipe, forged flags and oversubscribed save
 
 test("a second order cannot claim the same unit and unreserved surplus remains sellable",()=>{
   const {store,id,other,first,second,slot}=fixture(2);
-  store.fulfilForgeOrder(id,output,"craft");
+  forgeFine(store,id);
   store.fulfilForgeOrder(other,output,"reserve");
   assert.equal(availableForgeOrders(store.state)[1].action,"craft");
-  store.craftAtForge(output);
+  store.restore(craftAtCellarForge(store.state,output,"Fine").state);
   store.transfer(slot,output,"stock",2);
   const plans=forecastShoppingIntents(store.state);
   assert.equal(plans.get(first)?.items[0].quantity,1);
@@ -180,14 +186,14 @@ test("protected premium unit survives bulk stocking, another order and a missed 
   store.enableLiveDungeon();
   store.answerCommission(id,true);
   store.answerCommission(other,true);
-  store.restore(serveForgeOrder(store.state,id,output,"craft","Fine").state);
-  store.craftAtForge(output);
+  store.restore(serveForgeOrder(store.state,id,output,"craft","Superior").state);
+  store.restore(craftAtCellarForge(store.state,output,"Fine").state);
   store.transfer(slot,output,"stock",10);
   assert.equal(store.state.shopEconomy.slots[0].quantity,1);
-  assert.deepEqual(store.state.shopEconomy.grades?.[output],["Fine"]);
+  assert.deepEqual(store.state.shopEconomy.grades?.[output],["Superior"]);
   store.transfer(slot,output,"remove");
   store.fulfilForgeOrder(other,output,"reserve");
-  assert.deepEqual(store.state.commissions?.map(c=>c.grade),["Fine","Common"]);
+  assert.deepEqual(store.state.commissions?.map(c=>c.grade),["Superior","Fine"]);
   reload();
   const state=store.state;
   assert.throws(()=>serializeSave({...state,commissions:state.commissions!.map(c=>({...c,grade:"Fine"}))}));
@@ -215,7 +221,7 @@ test("sleep leaves the entire next day for delivery, overdue open orders expire"
   sleep();
   reload();
   assert.equal(store.state.commissions?.length,2);
-  store.fulfilForgeOrder(id,output,"craft");
+  forgeFine(store,id);
   sleep();
   reload();
   assert.deepEqual(store.state.commissions?.map(c=>c.eventId),[id]);
@@ -229,14 +235,14 @@ test("a failed payment, death or changed need releases stock without a receipt",
   const {store,id,second}=fixture();
   store.enableLiveDungeon();
   store.answerCommission(id,true);
-  store.fulfilForgeOrder(id,output,"craft");
+  forgeFine(store,id);
   const stage=(patch:object)=>({...store.state,adventurers:store.state.adventurers.map(h=>
     h.id===second?{...h,status:"at-shop" as const,...patch}:h)});
   const queued=reconcileCommissions(stage({}));
   assert.equal(queued.shopCarts.length,1);
   const broke={...queued,adventurers:stage({gold:0}).adventurers};
   assert.equal(payReservedShopCart(broke,second,false).state,broke);
-  for(const s of [broke,stage({health:0}),stage({equipment:{weapon:"Forged Staff",armor:null}})]){
+  for(const s of [broke,stage({health:0}),stage({equipment:{weapon:"Forged Staff",weaponQuality:"Fine",armor:null}})]){
     const cancelled=reconcileCommissions(s);
     assert.equal(cancelled.commissions?.length,0);
     assert.equal(cancelled.shopCarts.length,0);
@@ -250,7 +256,7 @@ test("counter pickup waits behind a full line, survives reload and can be served
   store.enableLiveDungeon();
   store.answerCommission(id,true);
   store.answerCommission(other,false);
-  store.fulfilForgeOrder(id,output,"craft");
+  forgeFine(store,id);
   assert.ok(store.completePhysicalShopExit(second,13));
   const s=store.state;
   const waiting=s.adventurers.slice(3,3+CHECKOUT_LINE_MAX_CUSTOMERS);
@@ -269,4 +275,65 @@ test("counter pickup waits behind a full line, survives reload and can be served
   assert.equal(paid.shopEconomy.bag[output],0);
   assert.equal(paid.shopCarts.length,0);
   parseSave(serializeSave(paid));
+});
+
+test("matched shelf demand distinguishes restock, minimum finish and direct purchase",()=>{
+  for(const seed of [7351,42]){
+    const s=createStockedShopState(seed);
+    for(const weapon of ["Staff","Forged Staff"])for(const grade of ["none","Common","Fine"]){
+      const buyer=s.adventurers[1];
+      const t={...s,adventurers:[{...buyer,role:"healer" as const,gold:price,
+        inventory:{...buyer.inventory,bread:2,healing:1},equipment:{weapon,armor:"Ghoul Leather Vest",armorQuality:"Masterwork" as const}}],
+        shopEconomy:{...s.shopEconomy,slots:s.shopEconomy.slots.map((slot,i)=>i||grade==="none"?slot:
+          {...slot,itemId:output,quantity:1,qualities:grade==="Fine"?["Fine" as const]:undefined})}};
+      const plan=forecastShoppingIntents(t).get(buyer.id)!;
+      const next=startShopRequest(t,buyer.id,output,"unavailable");
+      const offers=availableForgeOrders(next);
+      const direct=grade==="Fine"||grade==="Common"&&weapon==="Staff";
+      assert.equal(plan.items.length,Number(direct));
+      assert.equal(next.shopRequests.length,Number(!direct));
+      assert.equal(offers.length,Number(!direct&&weapon==="Forged Staff"));
+      if(offers.length)assert.equal(offers[0].minimum,"Fine");
+    }
+  }
+});
+
+test("a below-grade craft remains sellable and cannot satisfy a durable commission",()=>{
+  const {store,id,other,slot,reload}=fixture(2);
+  store.enableLiveDungeon();
+  store.answerCommission(other,false);
+  store.answerCommission(id,true);
+  assert.match(store.fulfilForgeOrder(id,output,"craft"),/still needs Fine/);
+  reload();
+  assert.equal(availableForgeOrders(store.state)[0].action,"craft");
+  assert.equal(store.state.commissions![0].grade,undefined);
+  assert.equal(unclaimedStock(store.state,output).freeBag,1);
+  assert.throws(()=>serializeSave({...store.state,commissions:store.state.commissions!.map(c=>({...c,grade:"Common" as const}))}));
+  store.transfer(slot,output,"stock");
+  forgeFine(store,id);
+  reload();
+  assert.equal(store.state.commissions![0].grade,"Fine");
+  assert.equal(store.state.shopEconomy.slots[0].quantity,1);
+  assert.equal(store.state.shopEconomy.materialStorage.coal,0);
+});
+
+test("the next tier-two finish uses the same wallet, grade ladder and shopping slot",()=>{
+  const {store,second,id,other}=fixture();
+  store.answerCommission(other,false);
+  const s=store.state;
+  const intent=(quality:"Fine"|"Superior"|"Masterwork",gold:number)=>{
+    const hero=s.adventurers[1];
+    return forecastShoppingIntents({...s,shopRequests:[],adventurers:[{...hero,gold,
+      equipment:{weapon:"Forged Staff",weaponQuality:quality,armor:"Ghoul Leather Vest",armorQuality:"Masterwork"}}]}).get(second)!;
+  };
+  assert.equal(intent("Fine",price).minimum,"Superior");
+  assert.equal(intent("Superior",price).minimum,"Masterwork");
+  assert.equal(intent("Masterwork",price).reason,"no-need");
+  assert.equal(intent("Fine",price-1).reason,"no-need");
+  store.answerCommission(id,true);
+  const visiting={...store.state,adventurers:s.adventurers.map(h=>h.id===second?{...h,gold:2*price}:h)};
+  assert.notEqual(forecastShoppingIntents(visiting).get(second)?.wantedItemId,output);
+  const old=store.state.commissions!.map(({minimum,...c})=>c);
+  const legacy=parseSave(serializeSave({...store.state,commissions:old}));
+  assert.equal(serveForgeOrder(legacy,id,output,"craft").state.commissions![0].grade,"Common");
 });

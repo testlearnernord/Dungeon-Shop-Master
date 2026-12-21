@@ -1,4 +1,4 @@
-import {premium,qualityBonus} from "./game/gearQuality.ts";
+import {premium,qualityBonus,type Quality} from "./game/gearQuality.ts";
 import {itemIcon} from "./uiIcons.ts";
 import {applySmithInput,beginWork,mark,mustTurn,workGrade,workHeat,workScore,type SmithInput} from "./game/smithing.ts";
 import {ITEMS} from "./game/economy.ts";
@@ -37,7 +37,7 @@ export function mountSmithing(dialog:HTMLDialogElement,store:GameStore,
   const pips=Array.from({length:6},()=>el(".smith-score div").appendChild(document.createElement("i")));
   let stop=()=>{};
   dialog.addEventListener("close",()=>stop());
-  return (output:ForgeOutput,order?:{eventId:string;customer:string})=>{
+  return (output:ForgeOutput,order?:{eventId:string;customer:string;minimum?:Quality})=>{
     if(!panel.hidden)return;
     const leather=output==="ghoul-leather-vest";
     const draw=smithScene(canvas);
@@ -46,7 +46,7 @@ export function mountSmithing(dialog:HTMLDialogElement,store:GameStore,
     let work=beginWork(output),time=0,last=performance.now(),aim=.5,turnAt=-1,lastX=.5;
     let frame=0,feedback="",message="",settled=false;
     const title=ITEMS.find(i=>i.id===output)!.name;
-    el("header small").textContent=order?"For "+order.customer:"Galvik’s forge";
+    el("header small").textContent=order?"For "+order.customer+(order.minimum?" · "+order.minimum+"+":""):"Galvik’s forge";
     el("h2").textContent=title;
     el("label").textContent=leather?"Tension":"Heat";
     back.textContent="Back";

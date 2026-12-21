@@ -251,6 +251,7 @@ export function chooseLiveHeroDungeonDecision(
   bossPartyReady=false,previousFindCount?:number,onReason?:(reason:DungeonDecisionReason)=>void,
   priorDecision?:HeroDungeonDecision&{readonly depthWithdrawal?:DepthWithdrawal},bossAvailable=true,previousHealth?:number,
   worldTick?:number,readShopFeedback?:()=>ObservedShopFeedback|undefined,
+  hasCommission=false,
 ):HeroDungeonDecision {
   if(typeof hero.floor!=="number"||hero.floor<1||hero.floor>9||hero.health<=0||
     hero.status!=="exploring")
@@ -284,7 +285,7 @@ export function chooseLiveHeroDungeonDecision(
     (hero.lastShopExitTick===undefined||worldTick-hero.lastShopExitTick>=ELECTIVE_SHOP_REVISIT_TICKS);
   const freshReward=replay.steps.some(s=>s.action==="treasure"||s.action==="defeat-monster");
   if(electiveReady&&(freshReward||replay.outcome==="completed")&&base.action!=="shop"){
-    if(affordableForgedUpgrade(hero)){
+    if(!hasCommission&&affordableForgedUpgrade(hero)){
       onReason?.("forged-upgrade-resupply");return {goal:"resupply",action:"shop"};
     }
     // After the unique boss is cleared, an exhausted route with a real

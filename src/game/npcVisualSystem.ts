@@ -1250,7 +1250,9 @@ export class NpcVisualSystem {
         open[npc.gateSide] = true;
         // Both directions open this exact same physical door.
       }
-      if(npc.wishBubble&&this.wishBubblesVisible){
+      if(npc.wishBubble&&this.wishBubblesVisible&&npc.intent?.minimum){
+        npc.wishBubble.root.hidden=true;
+      }else if(npc.wishBubble&&this.wishBubblesVisible){
         updateNpcWishBubble(npc.wishBubble,this.scene,npc.root.position,
           npc.restockSeconds??RESTOCK_WAIT_SECONDS,
           npc.root.metadata.shoppingPhase==="leaving-upset");
