@@ -1,6 +1,6 @@
 import {mountSmithing} from "./smithHud.ts";
 import {itemIcon,uiIcon,setIconButton} from "./uiIcons.ts";
-import {availableForgeOrders} from "./game/forgeOrders.ts";
+import {orderFinish,availableForgeOrders} from "./game/forgeOrders.ts";
 import {WORLD_TICK_SECONDS} from "./game/worldClock.ts";
 import type {GameStore} from "./game/gameStore.ts";
 import {bagCapacity,bagCapacityLabel,ITEMS,MATERIAL_ITEMS} from "./game/economy.ts";
@@ -75,14 +75,14 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
     const label=document.createElement("h4");label.textContent="Customer orders";
     const list=document.createElement("div");list.className="forge-order-list";
     orders.append(label,list);
-    for(const {customer,output,dueTick,dueDay,queued,eventId,action,grade,awaitingPickup} of open){
+    for(const {customer,output,dueTick,dueDay,minimum,queued,eventId,action,grade,awaitingPickup} of open){
       const item=ITEMS.find(i=>i.id===output)!;
       const row=document.createElement("div");row.className="forge-order";
       const recipe=document.createElement("button");recipe.type="button";
       recipe.className="forge-order-recipe";
       const name=document.createElement("strong");name.textContent=customer;
       const description=document.createElement("span");
-      description.append(name,item.name+(grade?" · "+grade:"")+" · "+item.salePrice+"g");
+      description.append(name,item.name+orderFinish({minimum,grade,action})+" · "+item.salePrice+"g");
       recipe.append(itemIcon(output),description);
       recipe.title="Show recipe";
       recipe.onclick=()=>{selected=output;message.textContent="";render();};
@@ -106,7 +106,7 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
       button.setAttribute("aria-label",button.textContent+" for "+customer);
       button.onclick=()=>{
         selected=output;
-        if(action==="craft"){start(output,{eventId,customer});return;}
+        if(action==="craft"){start(output,{eventId,customer,minimum});return;}
         message.textContent=store.fulfilForgeOrder(eventId,output,action);
         render();
       };

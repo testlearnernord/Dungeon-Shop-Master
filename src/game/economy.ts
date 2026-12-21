@@ -1,4 +1,4 @@
-import {changeGrades,slotGrades,premium,removeGrade,type Grade,type Quality} from "./gearQuality.ts";
+import {WORKMANSHIP,rank,changeGrades,slotGrades,premium,removeGrade,type Grade,type Quality} from "./gearQuality.ts";
 import type { AdventurerState } from "./adventurers.ts";
 import { HEALING_HERB_HP, WAYBREAD_HP } from "./combatVitality.ts";
 import {heroProgression} from "./heroProgression.ts";
@@ -80,6 +80,23 @@ export function preferredShopItemOrder(
     [...equipment,"bread","healing-herb"];
 }
 
+/** Preference is independent of shelves. Preserve workmanship on a tier
+ * upgrade. A T2 owner seeks the next workmanship grade. */
+export function gearDemand(hero:AdventurerState,id:ItemId){
+  const gear=gearForItem(id);
+  if(!gear)return null;
+  const current=gearFromName(hero.equipment[gear.slot]);
+  const finish=hero.equipment[`${gear.slot}Quality`];
+  const compatible=current?.slot===gear.slot&&(current.role==="all"||current.role===hero.role);
+  const minimum:Quality|undefined=gear.tier===2&&compatible?
+    (current.tier===2?premium(WORKMANSHIP[rank(finish)+1]):finish):undefined;
+  const price=ITEMS.find(i=>i.id===id)!.salePrice;
+  // No premium request on credit. Ordinary necessities retain credit eligibility.
+  const target=hero.gold>=price?minimum:undefined;
+  if(!needsGearUpgrade(hero.role,hero.equipment,id,target))return null;
+  return {minimum:target,price};
+}
+
 /** A veteran can deliberately plan a return for a real upgrade without
  * knowing Galvik's current stock. Use the exact shop order and catalog prices.
  * Starter gear and urgent medical purchases retain their existing policy.
@@ -91,14 +108,13 @@ export function affordableForgedUpgrade(hero:AdventurerState):ItemId|null{
   const budget=hero.gold-reserve;
   for(const id of preferredShopItemOrder(hero)){
     const gear=gearForItem(id);
-    if(!gear||gear.tier!==2||
-      !needsGearUpgrade(hero.role,hero.equipment,id))continue;
+    if(!gear||gear.tier!==2)continue;
+    const demand=gearDemand(hero,id);
+    if(!demand)continue;
     const equipped=gearFromName(hero.equipment[gear.slot]);
-    // This is deliberate T1 -> T2 demand, not the starter-gear policy.
-    if(!equipped||equipped.slot!==gear.slot||equipped.tier!==1||
+    if(!equipped||equipped.slot!==gear.slot||
       (equipped.role!=="all"&&equipped.role!==hero.role))continue;
-    const price=ITEMS.find(item=>item.id===id)!.salePrice;
-    if(budget>=price)return id;
+    if(budget>=demand.price)return id;
   }
   return null;
 }

@@ -781,7 +781,7 @@ if(subject.includes("[forge-preview]")||process.env.DSM_FORGE_PREVIEWS==="1"){
       const {setupCellarForgeHud}=await import("/Dungeon-Shop-Master/src/forgeHud.ts");
       const s=createGameState(7351);
       const store=new GameStore({...s,adventurers:s.adventurers.map((h,i)=>i!==1?h:{
-        ...h,gold:30,role:"healer",inventory:{bread:2,healing:1},equipment:{weapon:"Staff",armor:null}}),
+        ...h,gold:30,role:"healer",inventory:{bread:2,healing:1},equipment:{weapon:"Staff",weaponQuality:"Fine",armor:null}}),
         shopEconomy:{...s.shopEconomy,materialStorage:{"iron-ore":1,coal:1,"ghoul-leather":2}}});
       store.startShopRequest(s.adventurers[1].id,"forged-staff","unavailable");
       document.querySelector("#cellar-forge-dialog")!.remove();
@@ -925,7 +925,7 @@ test("the shop announces named commissions once and keeps them distinct on reloa
     const {serializeSave,parseSave}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
     const s=createGameState(7351);
     const store=new GameStore({...s,adventurers:s.adventurers.map((h,i)=>i!==1&&i!==2?h:{
-      ...h,status:"at-shop",floor:"shop",gold:30,role:"healer",inventory:{...h.inventory,bread:2,healing:1},equipment:{weapon:"Staff",armor:null}})});
+      ...h,status:"at-shop",floor:"shop",gold:30,role:"healer",inventory:{...h.inventory,bread:2,healing:1},equipment:{weapon:"Staff",weaponQuality:"Fine",armor:null}})});
     const panel=document.createElement("aside");panel.id="shop-service-brief";
     document.getElementById(panel.id)!.replaceWith(panel);
     let cues=0;
@@ -948,7 +948,7 @@ test("the shop announces named commissions once and keeps them distinct on reloa
   await brief.getByRole("button",{name:/Commissions/}).click();
   await expect(brief.locator("li")).toHaveCount(2);
   for(const name of result.names)await expect(brief).toContainText(name);
-  await expect(brief).toContainText("T2 Staff · 25g");
+  await expect(brief).toContainText("T2 Staff · 25g · Fine+");
   await brief.getByRole("button",{name:/Accept · due Day 2/}).first().click();
   await expect(brief).toContainText("Cellar forge");
   await expect(brief.getByRole("button",{name:"Decline"})).toHaveCount(1);

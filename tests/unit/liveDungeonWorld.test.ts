@@ -1078,7 +1078,10 @@ test("veterans deliberately seek affordable class upgrades after real expedition
   assert.equal(affordableForgedUpgrade(hero),"forged-spear");
   assert.equal(affordableForgedUpgrade({...hero,gold:22}),null);
   assert.equal(affordableForgedUpgrade({...hero,inventory:{...hero.inventory,bread:0,healing:0}}),null);
-  assert.equal(affordableForgedUpgrade({...hero,equipment:{weapon:"Forged Spear",armor:"Ghoul Leather Vest"}}),null);
+  const equipped={...hero,equipment:{weapon:"Forged Spear",armor:"Ghoul Leather Vest"}};
+  assert.equal(affordableForgedUpgrade(equipped),"forged-spear");
+  assert.equal(affordableForgedUpgrade({...hero,equipment:{...equipped.equipment,weaponQuality:"Masterwork",armorQuality:"Masterwork"}}),null);
+  assert.notEqual(chooseLiveHeroDungeonDecision(hero,progress,reward,layout,undefined,false,0,undefined,undefined,true,hero.health,tick,undefined,true).action,"shop");
   assert.notEqual(decide(hero,replay,tick).action,"shop");
   assert.notEqual(decide(hero,reward,tick-1).action,"shop");
   assert.equal(decide(hero,reward,tick).action,"shop");

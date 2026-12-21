@@ -1,7 +1,7 @@
 import {rank as rankQuality,premium,qualityTag,type Quality} from "./gearQuality.ts";
 import {isForgeOutput} from "./cellarForge.ts";
 import {manuallyPaidVisitors} from "./npcVisitors.ts";
-import { allocateOrders,type StockHold,ECONOMY, ITEMS, preferredShopItemOrder, type ItemId, type Slot } from "./economy.ts";
+import { gearDemand,allocateOrders,type StockHold,ECONOMY, ITEMS, preferredShopItemOrder, type ItemId, type Slot } from "./economy.ts";
 import {equipOwnedGear} from "./gearCatalog.ts";
 import type { GameState } from "./gameState.ts";
 import type { AdventurerState } from "./adventurers.ts";
@@ -24,8 +24,9 @@ export interface ShoppingIntent {
   /** Requested sprite when unmet affordable needs have no stock. */
   readonly wantedItemId?: ItemId;
   readonly forgeOrder?: true;
+  readonly minimum?:Quality;
 }
-function missingNeed(hero:AdventurerState,reason:"unavailable"|"cannot-afford"){
+function missingNeed(hero:AdventurerState,reason:"unavailable"|"cannot-afford",reserved?:ItemId){
   // Restock/begging petitions represent urgent affordable necessities,
   // NOT the same budget trade-off as a funded purchase. Keep bread first
   // so a penniless hero asks Galvik for food instead of an 8g vest.
@@ -34,18 +35,19 @@ function missingNeed(hero:AdventurerState,reason:"unavailable"|"cannot-afford"){
     ...preferredShopItemOrder(hero).filter(id=>
       id!=="bread"&&id!=="healing-herb")];
   return priorities.find(id=>{
+    if(id===reserved)return false;
     const item=ITEMS.find(entry=>entry.id===id)!;
     if(reason==="unavailable"&&hero.gold<item.salePrice)return false;
     if(id==="bread")return hero.inventory.bread<ECONOMY.breadTarget;
     if(id==="healing-herb")return hero.inventory.healing<ECONOMY.healingTarget;
-    return equipOwnedGear(hero,id)!==null;
+    return gearDemand(hero,id)!==null;
   });
 }
 /** Plan actual shelf choices in stable roster/slot order against a private
  * quantity budget. No fabricated day, economy, revenue or sale events.
  * Gear ownership and gold are projected locally only to bound the plan. */
 function planShelfChoices(heroes:readonly AdventurerState[],slots:readonly Slot[],
-  orders:ReadonlyMap<string,StockHold>):Map<string,ShoppingInterest[]>{
+  orders:ReadonlyMap<string,StockHold>,contracts:GameState["commissions"]):Map<string,ShoppingInterest[]>{
   const {free,held}=allocateOrders(slots,orders.values());
   const availableSlots=[...free.values()];
   const remaining=new Map(availableSlots.map(s=>[s.id,s.quantity]));
@@ -59,6 +61,7 @@ function planShelfChoices(heroes:readonly AdventurerState[],slots:readonly Slot[
   for(const hero of heroes){
     if(orders.has(hero.id))continue;
     if(hero.status!=="at-shop"||hero.health<=0)continue;
+    const reserved=contracts?.find(c=>c.heroId===hero.id)?.output;
     const preferences=preferredShopItemOrder(hero);
     const rank=(id:ItemId|null)=>{
       const index=id===null?-1:preferences.indexOf(id);
@@ -72,8 +75,9 @@ function planShelfChoices(heroes:readonly AdventurerState[],slots:readonly Slot[
       rankQuality(nextGrade(b))-rankQuality(nextGrade(a)))){
       const item=ITEMS.find(i=>i.id===slot.itemId);
       const available=remaining.get(slot.id)??0;
-      if(!item||available<1)continue;
+      if(!item||available<1||item.id===reserved)continue;
       const quality=nextGrade(slot);
+      if(rankQuality(quality)<rankQuality(gearDemand(gearOwner,item.id)?.minimum))continue;
       const upgrade=equipOwnedGear(gearOwner,item.id,quality);
       const need=item.id==="bread"?Math.max(0,ECONOMY.breadTarget-bread):
         item.id==="healing-herb"?Math.max(0,ECONOMY.healingTarget-healing):upgrade?1:0;
@@ -105,7 +109,7 @@ export function forecastShoppingIntents(state: GameState): ReadonlyMap<string, S
       floor: "transit" as const, shopStayDays: 0 };
     const order=state.commissions?.find(c=>c.heroId===hero.id);
     if(cart?.lines[0]?.slotId==="commission")return {...hero,gold:0,status:"returning" as const,floor:"transit" as const};
-    if(order)hero={...equipOwnedGear(hero,order.output)??hero,gold:hero.gold-order.price};
+    if(order)hero={...hero,gold:hero.gold-order.price};
     if (!cart) return hero;
     let bread = hero.inventory.bread;
     let healing = hero.inventory.healing;
@@ -130,7 +134,7 @@ export function forecastShoppingIntents(state: GameState): ReadonlyMap<string, S
     if(hero?.status==="at-shop"&&hero.health>0&&missingNeed(hero,"unavailable")===request.itemId)
       orders.set(hero.id,request);
   }
-  const byHero=planShelfChoices(virtualHeroes,state.shopEconomy.slots,orders);
+  const byHero=planShelfChoices(virtualHeroes,state.shopEconomy.slots,orders,state.commissions);
   const results=new Map<string,ShoppingIntent>();
   for(const hero of state.adventurers){
     if(hero.status!=="at-shop"||hero.health<=0)continue;
@@ -140,30 +144,16 @@ export function forecastShoppingIntents(state: GameState): ReadonlyMap<string, S
     // and the customer's budget. Classify the remaining needs using
     // that same virtual inventory, not items already in the cart.
     const projectedHero=virtualHeroes.find(entry=>entry.id===hero.id)??hero;
-    let reason:ShoppingReason="interested";
-    if(!items.length){
-      const needs=ITEMS.filter(item=>{
-        if(item.id==="bread")return projectedHero.inventory.bread<ECONOMY.breadTarget;
-        if(item.id==="healing-herb")return projectedHero.inventory.healing<ECONOMY.healingTarget;
-        if(item.kind==="weapon"||item.kind==="armor")
-          return equipOwnedGear(projectedHero,item.id)!==null;
-        return false;
-      });
-      if(!needs.length)reason="no-need";
-      else if(needs.some(item=>projectedHero.gold>=item.salePrice)){
-        // Classify affordability against ALL unmet needs, not just goods
-        // currently on shelves. A hero with 4g can afford sold-out Waybread
-        // even if the only stocked product is a 9g sword. The empty forecast
-        // then means the affordable need is unavailable (or sold to an
-        // earlier buyer), so the 60-second restock wait must apply.
-        reason="unavailable";
-      }else reason="cannot-afford";
-    }
-    const wantedItemId=(reason==="unavailable"||reason==="cannot-afford")?
-      missingNeed(projectedHero,reason):undefined;
+    const contract=state.commissions?.find(c=>c.heroId===hero.id);
+    const empty=!items.length&&cartsByHero.get(hero.id)?.lines[0]?.slotId!=="commission";
+    const affordable=empty?missingNeed(projectedHero,"unavailable",contract?.output):undefined;
+    const wantedItemId=empty?affordable??missingNeed(projectedHero,"cannot-afford",contract?.output):undefined;
+    const reason:ShoppingReason=!empty?"interested":affordable?"unavailable":wantedItemId?"cannot-afford":"no-need";
+    const minimum=affordable&&!contract?
+      gearDemand(projectedHero,affordable)?.minimum:undefined;
     results.set(hero.id,{heroId:hero.id,items,total:items.reduce(
       (sum,item)=>sum+item.subtotal,0),reason,wantedItemId,
-      ...(orders.has(hero.id)?{forgeOrder:true as const}:{})});
+      ...(minimum?{minimum}:{}),...(orders.has(hero.id)?{forgeOrder:true as const}:{})});
   }
   return results;
 }

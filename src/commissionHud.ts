@@ -1,4 +1,4 @@
-import {availableForgeOrders,type ForgeOrder} from "./game/forgeOrders.ts";
+import {orderFinish,availableForgeOrders,type ForgeOrder} from "./game/forgeOrders.ts";
 import {ITEMS,type ItemId} from "./game/economy.ts";
 import type {GameStore} from "./game/gameStore.ts";
 import {WORLD_TICK_SECONDS} from "./game/worldClock.ts";
@@ -44,7 +44,7 @@ export function mountCommissionHud(panel:HTMLElement,store:GameStore,ring:()=>vo
     const name=document.createElement("strong"),product=document.createElement("span");
     const action=document.createElement("small"),left=document.createElement("time");
     name.textContent=o.customer;
-    product.textContent=item(o).name+(o.grade?" · "+o.grade:"")+" · "+item(o).salePrice+"g";
+    product.textContent=item(o).name+" · "+item(o).salePrice+"g"+orderFinish(o);
     if(o.dueDay){
       action.textContent=o.queued?(o.heroId===atTill?"Collect payment at counter":"Waiting for checkout"):o.awaitingPickup?
         "Held for pickup · through Day "+(o.dueDay+1):o.action==="reserve"?

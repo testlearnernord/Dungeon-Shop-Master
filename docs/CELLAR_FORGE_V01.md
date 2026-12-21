@@ -48,8 +48,16 @@ space, supplies and the optional customer request. No partial work is saved.
 
 ## Customer orders
 
-A real visitor who reaches a waiting spot with an affordable, missing forge
-upgrade can ask Galvik for it. The anvil lists these visitors by deadline.
+A missing standard T2 upgrade triggers the normal restock bubble. A T1 owner
+with a premium finish seeks at least that finish on T2. A T2 owner can seek
+the next existing grade up to Masterwork. This is a trial rule. A matching
+shelf unit sells normally. Only an unmet, affordable quality goal produces
+an offer at the waiting spot. There is no quality surcharge or premium credit.
+The anvil lists offers by deadline. A Fine+ request also accepts Superior
+or Masterwork. A lower result consumes materials and becomes ordinary
+stock. The request remains open. Existing accepted orders without a minimum
+retain their original terms.
+
 During the short offer, decline to end the visit, ignore it for normal expiry,
 or use the cellar directly for same-visit shelf service. Accept in the shop to
 replace the timer with a commitment through the end of the next game day.

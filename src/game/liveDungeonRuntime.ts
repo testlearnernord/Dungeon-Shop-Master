@@ -813,7 +813,8 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
           plans.get(individual.adventurer.id),!clearedLevel10,
           byId.get(individual.adventurer.id)!.health,tick,
           ()=>individual.adventurer.lastShopExitTick===undefined?undefined:
-            readShopVisitFeedback(state.events,individual.adventurer.id,individual.adventurer.lastShopExitTick)));
+            readShopVisitFeedback(state.events,individual.adventurer.id,individual.adventurer.lastShopExitTick),
+          state.commissions?.some(c=>c.heroId===individual.adventurer.id)));
       if(detail)decisionDetails!.set(individual.adventurer.id,detail);
     }
     const agreed=readyGroup.length>1
@@ -1290,7 +1291,8 @@ function commitLiveCombatTick(state:GameState,diagnostic?:DungeonDiagnosticSink)
           undefined,undefined,bossReady,carriedDungeonFindCount(party.find(m=>m.id===h.id)!),
           reason=>{reasons.set(h.id,reason);},plans.get(h.id),bossAvailable,
           party.find(m=>m.id===h.id)!.health,state.worldClock.tick,
-          ()=>h.lastShopExitTick===undefined?undefined:readShopVisitFeedback(state.events,h.id,h.lastShopExitTick));
+          ()=>h.lastShopExitTick===undefined?undefined:readShopVisitFeedback(state.events,h.id,h.lastShopExitTick),
+          state.commissions?.some(c=>c.heroId===h.id));
       return [h.id,decision] as const;
     }));
     const agreed=negotiatePartyFloorDecisions(survivors,independent);

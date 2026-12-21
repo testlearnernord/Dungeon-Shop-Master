@@ -1303,7 +1303,7 @@ function validateState(value: unknown): asserts value is GameState {
   if("commissions" in state){
     for(const [i,raw] of array(state.commissions,"payload.commissions").entries()){
       const path="payload.commissions["+i+"]";
-      const c=object(raw,path,["eventId","heroId","output","price","acceptedDay","dueDay"],["grade"]);
+      const c=object(raw,path,["eventId","heroId","output","price","acceptedDay","dueDay"],["grade","minimum"]);
       const hero=text(c.heroId,path+".heroId");
       unique(hero,commissionHeroes,path+".heroId");
       const id=text(c.eventId,path+".eventId");
@@ -1313,6 +1313,7 @@ function validateState(value: unknown): asserts value is GameState {
       const accepted=integer(c.acceptedDay,path+".acceptedDay",1,day);
       if(c.dueDay!==accepted+1||!isForgeOutput(String(c.output))||
          c.price!==ITEMS.find(i=>i.id===c.output)?.salePrice||
+         ("minimum" in c&&(!isQuality(c.minimum)||("grade" in c&&(!isQuality(c.grade)||rank(c.grade)<rank(c.minimum)))))||
          ("grade" in c&&c.grade!=="Common"&&!isQuality(c.grade)))
         fail(path,"invalid contract terms");
     }
@@ -1322,7 +1323,7 @@ function validateState(value: unknown): asserts value is GameState {
   const requestHeroes=new Set<string|number>();
   for(const [i,value] of shopRequests.entries()){
     const path="payload.shopRequests["+i+"]";
-    const entry=object(value,path,["heroId","reason","itemId","startedTick","dueTick","eventId"],["forgeOrder"]);
+    const entry=object(value,path,["heroId","reason","itemId","startedTick","dueTick","eventId"],["forgeOrder","minimum"]);
     const heroId=text(entry.heroId,path+".heroId");
     unique(heroId,requestHeroes,path+".heroId");
     const hero=(state.adventurers as RecordValue[]).find(h=>h.id===heroId);
@@ -1332,6 +1333,10 @@ function validateState(value: unknown): asserts value is GameState {
       fail(path+".heroId","must be a living active shop visitor");
     choice(entry.reason,["unavailable","cannot-afford"],path+".reason");
     choice(entry.itemId,itemIds,path+".itemId");
+    if("minimum" in entry&&(!isQuality(entry.minimum)||entry.reason!=="unavailable"||
+       !isForgeOutput(String(entry.itemId))||("forgeOrder" in entry&&
+       (!isQuality(entry.forgeOrder)||rank(entry.forgeOrder)<rank(entry.minimum)))))
+      fail(path+".minimum","requires a matching forgeOrder grade");
     if("forgeOrder" in entry&&((entry.forgeOrder!=="Common"&&!isQuality(entry.forgeOrder))||entry.reason!=="unavailable"||
       !isForgeOutput(String(entry.itemId))))
       fail(path+".forgeOrder","requires an affordable forge request");
