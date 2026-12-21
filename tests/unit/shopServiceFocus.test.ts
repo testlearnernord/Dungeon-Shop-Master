@@ -17,7 +17,7 @@ test("empty shelf tells the player exactly which stock and quantity can be used"
   assert.equal(hint.tone,"ready");
   assert.match(hint.instruction,/Shift\+left-click: fill slot/);
   const noBag=describeShelfFocus(shelf(null,0),"iron-sword",economy.bag,false);
-  assert.match(noBag.instruction,/No Iron Sword in bag · B: Wholesale/);
+  assert.match(noBag.instruction,/No T1 Sword & Shield in bag · B: Wholesale/);
   assert.equal(noBag.tone,"warning");
 });
 

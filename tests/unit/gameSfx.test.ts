@@ -5,11 +5,15 @@ import {
 } from "../../src/sfxCatalog.ts";
 
 test("every registered effect has one explicit owner and audible category",()=>{
-  // Forge added two legitimate cues; do not make catalog size a brittle
-  // substitute for semantic coverage of the actual registered effects.
+  // Check the release inventory alongside the actual routing. Size alone
+  // cannot establish which controls mute a commission.
   assert.equal(SFX_CATALOG.find(e=>e.id==="forge-hammer")?.owner,"world");
   assert.equal(SFX_CATALOG.find(e=>e.id==="forge-leather")?.family,"environment");
-  assert.equal(SFX_CATALOG.length,37);
+  assert.equal(SFX_CATALOG.length,45);
+  const anvil=SFX_CATALOG.find(e=>e.id==="forge-hammer")!;
+  assert.equal(anvil.family,"environment");
+  assert.equal(passesSfxDebugFilter(anvil.owner,anvil.family,
+    {...blankSfxDebugFilters(),mutedOwners:new Set(["world"] as const)}),false);
   assert.equal(new Set(SFX_CATALOG.map(entry=>entry.id)).size,SFX_CATALOG.length);
   for(const entry of SFX_CATALOG){
     assert.ok(SFX_OWNERS.some(o=>o.id===entry.owner),entry.id+" owner");
