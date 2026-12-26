@@ -7,7 +7,7 @@ import { GameStore } from "../../src/game/gameStore.ts";
 import { createGameState } from "../../src/game/gameState.ts";
 import { forecastShoppingIntents } from "../../src/game/shopperIntents.ts";
 import { quoteBeggingRequest } from "../../src/game/shopCredit.ts";
-import { ITEMS,ECONOMY } from "../../src/game/economy.ts";
+import { ITEMS,ECONOMY,unclaimedStock } from "../../src/game/economy.ts";
 import {wantsChestBuyback} from "../../src/game/dungeonBuyback.ts";
 import {BUYBACK_DOCK} from "../../src/game/buybackChestPlacement.ts";
 import {FORGE_OUTPUTS,FORGE_RECIPES,isForgeOutput} from "../../src/game/cellarForge.ts";
@@ -18,7 +18,8 @@ import {heroProgression} from "../../src/game/heroProgression.ts";
 import {createProgressionLoopTelemetry} from "./progression-loop-telemetry.mjs";
 
 // Opt-in dynamic import keeps the copied historical baseline runner usable.
-const observeDemand=process.env.AUDIT_COMMISSION_DEMAND==="1"
+const trialPolicy=process.env.AUDIT_COMMISSION_TRIAL==="1"?await import("./commission-trial.mjs"):null;
+const observeDemand=trialPolicy||process.env.AUDIT_COMMISSION_DEMAND==="1"
   ?(await import("./commission-demand.mjs")).observeDemand:null;
 const createUtilityShadow=process.env.AUDIT_UTILITY_SHADOW==="1"
   ?(await import("./hero-utility-shadow.mjs")).createHeroUtilityShadow:null;
@@ -115,7 +116,9 @@ function restock(store,mode,metrics){
     for(let i=0;i<3;i++){
       const slot=store.state.shopEconomy.slots.find(s=>s.id===slotId);
       if(!slot || slot.quantity>=targets[itemId])break;
-      let available=store.state.shopEconomy.bag[itemId];
+      const availableUnits=()=>metrics.commissionTrial?unclaimedStock(store.state,itemId).freeBag:
+        store.state.shopEconomy.bag[itemId];
+      let available=availableUnits();
       if(!available&&isForgeOutput(itemId)){
         const reserve=store.state.shopEconomy.materialStorage;
         const recipe=FORGE_RECIPES[itemId];
@@ -127,7 +130,7 @@ function restock(store,mode,metrics){
         add(metrics.craftedUnits,itemId,1);
         metrics.merchantMilestones.firstCraft??={tick:store.state.worldClock.tick,itemId};
         for(const [id,n] of Object.entries(recipe))if(n)add(metrics.materialsConsumed,id,n);
-        available=store.state.shopEconomy.bag[itemId];
+        available=availableUnits();
       }
       if(!available){
         if(isForgeOutput(itemId))break; // Never buy T2 from the supplier.
@@ -142,7 +145,7 @@ function restock(store,mode,metrics){
         const diff=before-store.state.shopEconomy.balance;
         metrics.wholesaleSpent+=diff;
         add(metrics.wholesaleUnits,itemId,diff/itemById.get(itemId).wholesaleCost);
-        available=store.state.shopEconomy.bag[itemId];
+        available=availableUnits();
       }
       if(!available)break;
       const before=store.state.shopEconomy.bag[itemId];
@@ -170,6 +173,16 @@ function actShop(store,mode,metrics){
   // balance/HP/stat edits, but do not model a human's movement or timing.
   if(buysSalvage(mode))purchaseSalvage(store,metrics);
   if(buysUsedGear(mode))purchaseUsedGearForAudit(store,metrics,targets,eligibleSkus(mode));
+  const trial=metrics.commissionTrial;
+  if(trial&&trialPolicy.collectOrder(store,trial)){
+    metrics.servedCustomers++;
+    metrics.gateExits++;
+  }
+  if(trial?.paid!==undefined&&!trial.exploration){
+    const buyer=store.state.adventurers.find(h=>h.id===trial.heroId);
+    if(buyer?.status==="exploring"&&typeof buyer.floor==="number")
+      trial.exploration={tick:store.state.worldClock.tick,floor:buyer.floor,equipment:buyer.equipment};
+  }
   if(mode!=="absent")restock(store,mode,metrics);
   const people=store.state.adventurers.filter(h=>h.status==="at-shop");
   for(const hero of people){
@@ -233,6 +246,14 @@ function actShop(store,mode,metrics){
       store.startShopRequest(hero.id,forecast.wantedItemId,"unavailable");
       if(metrics.commissionDemand&&forecast.minimum)
         observeDemand(metrics.commissionDemand,store.state,hero,forecast);
+      if(trial&&forecast.minimum){
+        const output=trialPolicy.tryOrder(store,hero.id,trial);
+        if(output){
+          metrics.merchantMilestones.firstCraft??={tick:trial.ordered,itemId:output};
+          add(metrics.craftedUnits,output,1);
+          for(const [id,n] of Object.entries(FORGE_RECIPES[output]))if(n)add(metrics.materialsConsumed,id,n);
+        }
+      }
     }else {
       store.walkOutWithoutPurchase(hero.id,forecast.reason);
       // Count actual committed shop-walkout events in the day ledger.
@@ -314,6 +335,7 @@ function run(mode,treatment){
   const initial=snap(store.state,0);
   const metrics={
     mode,seed:SEED,daysRequested:DAYS,
+    ...(trialPolicy&&forges(mode)?{commissionTrial:{missingMaterials:0}}:{}),
     ...(observeDemand?{commissionDemand:{}}:{}),
     ...(galleryIntervention?{galleryIntervention}:{}),
     model:"real GameStore, scripted storefront and autonomous boss readiness",

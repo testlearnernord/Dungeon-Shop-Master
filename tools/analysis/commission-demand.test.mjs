@@ -1,3 +1,5 @@
+import {strikes} from "./commission-trial.mjs";
+import {finishWork,PATTERNS} from "../../src/game/smithing.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createStockedShopState} from "../../tests/unit/shopFixtures.ts";
@@ -34,3 +36,11 @@ for(const [expected,weapon,gold,shelf,bread,request] of [
     assert.deepEqual(state,before);
   });
 }
+
+test("the scripted smith earns the finish with both faces of each recipe",()=>{
+  for(const output of Object.keys(PATTERNS)){
+    const events=strikes(output);
+    assert.equal(finishWork(output,events),"Masterwork");
+    assert.equal(finishWork(output,events.slice(0,-1)),null);
+  }
+});

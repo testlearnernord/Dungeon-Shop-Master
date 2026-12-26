@@ -14,7 +14,7 @@ Current owner direction: lightweight LIVE combat dioramas and concurrent Galvik 
 
 ## Current development order
 
-[Priority index #623](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/623) · #617 exposes current commission requests upstairs. The #618 and #619 trial pairs next-day delivery with counter collection. #599 separates minimum-grade commissions from ordinary stockouts. Next, measure conversion, travel time and equipment effects on the following expedition under #599. Follow with #621 onboarding and #620 environmental arena work. HQ review #622 is deferred.
+[Priority index #623](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/623) · #617 exposes current commission requests upstairs. The #618 and #619 trial pairs next-day delivery with counter collection. #599 separates minimum-grade commissions from ordinary stockouts. The [merchant audit](MERCHANT_LOOP_AUDIT.md) records one naturally generated order through paid pickup and equipped re-entry. Next under #599, repeat across more seeds and measure unfilled demand and Tettel workload before tuning. Follow with #621 onboarding and #620 environmental arena work. HQ review #622 is deferred.
 
 | Issue | Scope | State |
 | --- | --- | --- |

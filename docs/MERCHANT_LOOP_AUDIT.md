@@ -4,6 +4,47 @@ Refs #599, #376, #595. No gameplay, price, reward, tier, save schema, or
 equipment-art change. The purpose is to establish a reliable measurement
 before designing new merchant unlocks or special equipment.
 
+## Premium demand and counter trial (#599, #619)
+
+Run from the repo root with Node 24. Save each JSON report before rerunning.
+
+    AUDIT_DAYS=3 AUDIT_SEED=7351 AUDIT_MODES=forge,forge-used AUDIT_COMMISSION_DEMAND=1 AUDIT_STATE_DIGEST=1 node tools/analysis/gameplay-100day-audit.mjs
+    AUDIT_DAYS=3 AUDIT_SEED=7351 AUDIT_MODES=forge AUDIT_COMMISSION_TRIAL=1 AUDIT_STATE_DIGEST=1 node tools/analysis/gameplay-100day-audit.mjs
+
+Repeat the first command with seed 42. Each row describes one run. Adding
+used gear purchasing produced the same counts and gross sales per seed.
+
+| Seed | Forecasts | No premium upgrade | Insufficient gold | Other basket | Matching premium shelf | Confirmed offers | Gross sales |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 42 | 46 | 31 | 3 | 12 | 0 | 0 | 755g |
+| 7351 | 62 | 31 | 0 | 25 | 0 | 6 | 872g |
+
+Counts describe scripted decisions, not unique visitors. The observer asks
+the real gear preference function whether the same hero could want a premium
+item at its catalog price, then checks actual funds and allocated shelf lines.
+A different basket takes precedence over a request even when gold remains.
+Only an available order after the request starts counts as an offer. Other
+needs, pending carts/contracts, held units and unconfirmed forecasts are
+separate buckets (all zero here). The baseline lets offers expire.
+
+The trial accepts the first craft request with materials available, scores
+six ideal strikes through the store and services the buyer's actual counter
+ticket. It attempts one order per run. It never credits a missing return.
+Inspect commissionTrial for the accepted ID, quote, ticks, equipment and
+first sampled post-payment expedition. An absent paid tick means no observed
+payment. The shop is scripted every 200 ticks. No human timing, employee
+workload or browser movement is inferred.
+
+Seed 7351, forge only, day 3. At tick 73,200 adventurer-5 requested a
+Fine or better forged spear (clock-6220). One ore and one coal from the
+buyback-funded reserve went into a Masterwork spear. The buyer paid 25g
+at 74,600, a wait of 1,400 ticks. At 75,000 the hero was exploring Floor 07
+with that weapon and grade. Gross sales rose from 872g to 897g and final
+cash from 218g to 247g. The cash difference includes other transactions.
+The six baseline offer observations do not imply six distinct buyers or
+six lost sales. This single paired result supports a longer trial before
+changing prices or unlocking rewards.
+
 ## Restored diagnostics
 
 - The ledger accounting projection is pure and can be tested without loading
