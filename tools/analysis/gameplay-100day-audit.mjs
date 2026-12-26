@@ -18,6 +18,8 @@ import {heroProgression} from "../../src/game/heroProgression.ts";
 import {createProgressionLoopTelemetry} from "./progression-loop-telemetry.mjs";
 
 // Opt-in dynamic import keeps the copied historical baseline runner usable.
+const observeDemand=process.env.AUDIT_COMMISSION_DEMAND==="1"
+  ?(await import("./commission-demand.mjs")).observeDemand:null;
 const createUtilityShadow=process.env.AUDIT_UTILITY_SHADOW==="1"
   ?(await import("./hero-utility-shadow.mjs")).createHeroUtilityShadow:null;
 
@@ -173,6 +175,8 @@ function actShop(store,mode,metrics){
   for(const hero of people){
     const forecast=forecastShoppingIntents(store.state).get(hero.id);
     if(!forecast)continue;
+    if(metrics.commissionDemand&&!forecast.minimum)
+      observeDemand(metrics.commissionDemand,store.state,hero,forecast);
     if(mode!=="absent" && forecast.items.length){
       let successes=0;
       for(const line of forecast.items){
@@ -227,6 +231,8 @@ function actShop(store,mode,metrics){
     if(forecast.reason==="unavailable"&&forecast.wantedItemId){
       // Real authoritative 60-second request expiry, not a fake free sale.
       store.startShopRequest(hero.id,forecast.wantedItemId,"unavailable");
+      if(metrics.commissionDemand&&forecast.minimum)
+        observeDemand(metrics.commissionDemand,store.state,hero,forecast);
     }else {
       store.walkOutWithoutPurchase(hero.id,forecast.reason);
       // Count actual committed shop-walkout events in the day ledger.
@@ -308,6 +314,7 @@ function run(mode,treatment){
   const initial=snap(store.state,0);
   const metrics={
     mode,seed:SEED,daysRequested:DAYS,
+    ...(observeDemand?{commissionDemand:{}}:{}),
     ...(galleryIntervention?{galleryIntervention}:{}),
     model:"real GameStore, scripted storefront and autonomous boss readiness",
     stockPolicy:eligibleSkus(mode),
