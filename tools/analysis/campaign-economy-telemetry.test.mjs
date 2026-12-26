@@ -78,3 +78,11 @@ test("unpaid carts remain merchant stock and dead gear is not living demand",()=
   assert.equal(gear["ghoul-leather-vest"].deadEquipped,1);
   assert.equal(gear["forged-sword-shield"].livingFinds,2);
 });
+
+test("commission tickets point into the bag while ordinary carts own removed shelf units",()=>{
+  const state=fixture();
+  const itemId="forged-staff";
+  const shopEconomy={...state.shopEconomy,bag:{...state.shopEconomy.bag,[itemId]:1}};
+  const shopCarts=["commission","shelf-1-slot-1"].map(slotId=>({lines:[{itemId,slotId,quantity:1}]}));
+  assert.deepEqual(merchantStock({...state,shopEconomy,shopCarts},itemId),{bag:1,shelf:0,unpaid:1,total:2});
+});
