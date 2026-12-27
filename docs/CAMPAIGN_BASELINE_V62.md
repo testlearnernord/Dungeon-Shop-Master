@@ -2,11 +2,15 @@
 
 Messbasis [#628](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/628) auf main 6bc3866. Refs #428, #599, #619, #376. Keine Änderungen an Spielverhalten, Ökonomie oder Balancing.
 
-Vier vollständige 100-Tage-Kampagnen und vier Zwischenstände. Die Testumgebung ging während der längeren Läufe offline. Die Tabellen enthalten ausschließlich abgelesene Werte. Die vollständigen Läufe ohne Handel und die kürzeren Handelsläufe haben verschiedene Beobachtungszeiten.
+Acht vollständige 100-Tage-Kampagnen, zwei Seeds, je vier Kombinationen. Alle vier Handelsläufe wurden nach Ausfall der ersten Testumgebung von Tag 1 an in [GitHub Actions #365](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/52079457897) wiederholt. Kasse, Heldengold und Angebotszahl stimmen jeweils am letzten lokal abgelesenen Tag überein. Alle vier Jobs und die 34 Diagnosetests bestanden. Die Rohdateien der ersten vier Läufe ohne Handel waren nach dem Ausfall nicht mehr abrufbar. Die folgenden Werte wurden vor dem Ausfall aus ihren Abschlussberichten ausgelesen.
+
+**Dringendster Befund** ist ein Stillstand trotz erfolgreichem Handel und besiegtem Boss. In Seed 42 mit Licht und Handel bleiben alle erfassten Heldenwerte von Tag 69 bis 100 identisch. In 31 Tagen kamen genau 31 neue Ereignisse hinzu, ausschließlich Tageswechsel. Der zweite Befund betrifft die Kasse. An 182 von 200 Tagesabschlüssen zwischen Tag 51 und 100 lagen maximal fünf Gold in der Kasse. Die beiden Befunde getrennt reproduzieren, bevor Preise, Prioritäten oder Kampfwerte geändert werden.
+
+[Messpunkte als CSV](campaign-v62-storefront.csv) · [Endstände und Rollen als JSON](campaign-v62-final.json) · Die vier vollständigen Handelsarchive mit Tageswerten und Kampagnenberichten liegen im verlinkten Workflow mit 14 Tagen Aufbewahrung.
 
 ## Vergleich am selben Stichtag
 
-Alle acht Welten haben Tag 21 erreicht. „Tiefe“ ist die tiefste beobachtete Ebene. Bereits zu Beginn können Helden auf Ebene 4 stehen. Die vier Handelsläufe erreichten Ebene 10 spätestens an Tag 7. Die vier Läufe ohne Handel erreichten bis Tag 7 höchstens Ebene 4.
+„Tiefe“ ist die tiefste beobachtete Ebene. Bereits zu Beginn können Helden auf Ebene 4 stehen. Alle vier Handelsläufe erreichten Ebene 10 spätestens an Tag 7. Die vier Läufe ohne Handel erreichten bis Tag 7 höchstens Ebene 4.
 
 | Seed | Laden | Licht | Erste Räumung Ebene 10 | Tote an Tag 7 | Kasse an Tag 7 |
 |---|---|---|---:|---:|---:|
@@ -41,20 +45,51 @@ Die Auswertung entfernt Mehrfachaufzeichnungen desselben Gruppenkampfs. Tote kö
 
 Die Messung zählt ab A–B–A–B alle weiteren direkt aufeinanderfolgenden Umkehrschritte. Sie vergleicht Positionen im Abstand von 50 Ticks auf derselben Ebene außerhalb von Kämpfen und Leichensuche. Der Anteil bezieht sich auf Schritte, nicht auf Helden oder Zeit. Ghule werden alle 200 Ticks anhand der im Rudel gespeicherten EP pro Kämpferplatz erfasst. Kurzlebige Spitzen sind möglich.
 
-**Höchste Prüfpriorität** hat Seed 42 mit Licht und ohne Handel. An Tag 100 waren 19 von 20 Helden auf Ebene 1 mit dem Status exploring und dem Plan stay. Seit Tag 13 gab es keine EP mehr. Nach Tag 20 lagen dennoch 536 Ankünfte und 536 Ladenabgänge ohne Kauf vor. Vor einer Änderung die Zielwahl, das letzte besuchte Feld, die Erreichbarkeit des Ziels und die Erholung nach erfolglosem Einkauf gemeinsam aufzeichnen. Ein bestimmter Fehler im Wegfinder ist noch nicht bewiesen.
+Ein weiterer reproduzierbarer Fall ist Seed 42 mit Licht und ohne Handel. An Tag 100 waren 19 von 20 Helden auf Ebene 1 mit dem Status exploring und dem Plan stay. Seit Tag 13 gab es keine EP mehr. Nach Tag 20 lagen dennoch 536 Ankünfte und 536 Ladenabgänge ohne Kauf vor. Vor einer Änderung die Zielwahl, das letzte besuchte Feld, die Erreichbarkeit des Ziels und die Erholung nach erfolglosem Einkauf gemeinsam aufzeichnen. Ein bestimmter Fehler im Wegfinder ist noch nicht bewiesen.
 
-## Handel · letzter gesicherter Stand pro Lauf
+## Handel nach 100 Tagen
 
-| Seed | Licht | Tage | Tote | Ø Level | Maximum | Kasse | Umsatz | Heldengold | Angebotsbeobachtungen |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 42 | aus | 49 | 53 | 19,70 | 44 | 0 | 10.136 | 6.462 | 1.873 |
-| 42 | an | 39 | 6 | 18,85 | 31 | 1 | 4.524 | 6.194 | 2.098 |
-| 7351 | aus | 37 | 2 | 29,55 | 40 | 1 | 6.210 | 8.316 | 4.059 |
-| 7351 | an | 38 | 5 | 28,95 | 44 | 0 | 6.681 | 7.686 | 3.811 |
+| Seed | Licht | Tote | Starthelden übrig | Ø Level | Maximum lebend | Auf Ebene 9 | Normale Kämpfe | Siege | Rückzüge | Niederlagen | Letzte EP |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 42 | aus | 59 | 0 | 36,35 | 80 | 9 | 4.809 | 4.588 | 199 | 22 | 100 |
+| 42 | an | 6 | 8 | 22,60 | 46 | 18 | 1.610 | 1.576 | 29 | 5 | 68 |
+| 7351 | aus | 5 | 8 | 54,15 | 95 | 13 | 3.326 | 3.289 | 32 | 5 | 100 |
+| 7351 | an | 6 | 6 | 61,45 | 102 | 13 | 3.957 | 3.852 | 99 | 6 | 100 |
 
-Die Umsatzsummen sind wegen der verschiedenen Laufzeiten nicht direkt vergleichbar. Die Kasse kann nach einem Nullstand wieder Einnahmen erzielen. Angebote können wiederholt vom selben Helden kommen. Der Test lässt sie auslaufen. Kein Schluss auf bezahlte Aufträge.
+In allen acht Welten lebten am Ende 20 Helden. Der tägliche Zuzug verdeckt die Unterschiede. Alle 31 beobachteten Bossversuche waren Zweiergruppen. Bei Seed 42 ohne Licht folgten auf 27 erfolglose Versuche ein Sieg von Heiler und Tank. In den anderen drei Läufen gewann jeweils ein Team aus DPS und Heiler beim ersten Versuch. Hohe Endlevel können lange nach dem Sieg entstehen.
 
-**Liquidität an Tag 13 bei Seed 7351.** Ohne Licht ergeben 20 Startgold plus 3.288 Umsatz minus 1.258 Großhandel minus 2.050 Ankauf genau 0 Gold. Mit Licht ergeben 20 plus 3.259 minus 1.241 minus 2.038 ebenfalls 0. Die Helden halten 4.116 bzw. 3.956 Gold. Vor Preisänderungen eine kontrollierte Händlervariante mit Ankaufslimit und Reserven für Brot und Heilkräuter gegenüberstellen. Die Einkaufsstrategie ist Teil des Testaufbaus.
+| Seed | Licht | Wiederholte Umkehr / Nachbarschritte | Anteil | Waffen / Rüstungen bei 20 Lebenden | Mit Brot / Heilung | Mitgeführte Funde |
+|---|---|---:|---:|---:|---:|---:|
+| 42 | aus | 356.384 / 825.370 | 43,2 % | 20 / 20 | 18 / 13 | 1.154 |
+| 42 | an | 808.865 / 987.617 | 81,9 % | 19 / 19 | 19 / 18 | 610 |
+| 7351 | aus | 522.473 / 893.804 | 58,5 % | 20 / 20 | 5 / 8 | 1.523 |
+| 7351 | an | 423.318 / 839.374 | 50,4 % | 20 / 20 | 17 / 13 | 1.828 |
+
+**Reproduktion für Ebene 9.** Seed 42, forge, kindle-shortcut. Letzter EP-Zuwachs an Tag 68. An allen 32 Tagesständen ab Tag 69 sind 18 Helden auf Ebene 9, einer auf 7 und einer auf 1. 19 Pläne lauten stay, einer descend. Bei denselben 20 Helden ändern sich weder Ebene, Status, HP, EP, Gold noch die erfassten Ausrüstungsnamen und Vorräte. Die Ereigniszahl steigt von 21.359 auf 21.390. Die Zähler für Kämpfe, Käufe und Besuche bleiben unverändert. Die Rudel bewegen sich weiter, an Tag 100 gab es 8.798 ROAMING-Stichproben. Das belegt keine eingefrorene Uhr. Genaue Koordinaten und Ziele nach der Bossräumung müssen gesondert geprüft werden.
+
+## Kasse, Versorgung und Schmiede
+
+| Seed | Licht | Umsatz | Davon Brot + Heilkräuter | Großhandel | Ankauf | Kasse | Tage mit höchstens 5 Gold ab Tag 51 | Gold lebender Helden | Erz / Kohle / Leder |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| 42 | aus | 13.835 | 9.666 | 5.489 | 8.366 | 0 | 43 / 50 | 11.929 | 1.718 / 747 / 665 |
+| 42 | an | 5.128 | 3.820 | 2.131 | 3.014 | 3 | 49 / 50 | 7.004 | 607 / 286 / 238 |
+| 7351 | aus | 10.868 | 9.494 | 4.988 | 5.900 | 0 | 47 / 50 | 14.315 | 1.277 / 551 / 494 |
+| 7351 | an | 12.032 | 10.686 | 5.584 | 6.464 | 4 | 43 / 50 | 16.732 | 1.447 / 645 / 502 |
+
+Alle 391 erfassten Kassenstände stimmen mit 20 Startgold plus Umsatz minus Großhandel und Ankauf überein. Keine gemeldeten Checkout-Fehler. Die Kasse kann nach einem Nullstand wieder Einnahmen erzielen. Eine niedrige Kasse ist kein Verlustnachweis, weil Waren und Material weiter im Besitz des Ladens bleiben. Die Einkaufsstrategie ist Teil des Testaufbaus. Vor Preisänderungen eine kontrollierte Variante mit Ankaufslimit und Reserven für Brot und Heilkräuter gegenüberstellen.
+
+| Seed | Licht | Bezahlte Besuche | Ohne Kauf | Hergestellt / T2 verkauft | Prognosen | Angebotsbeobachtungen | Anderer Korb | Zu wenig Gold für Premium |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| 42 | aus | 1.696 | 1.133 | 132 / 128 | 8.567 | 4.956 | 1.477 | 24 |
+| 42 | an | 719 | 621 | 45 / 41 | 4.479 | 3.653 | 654 | 7 |
+| 7351 | aus | 1.833 | 1.864 | 45 / 41 | 13.189 | 9.949 | 1.751 | 7 |
+| 7351 | an | 2.030 | 1.822 | 45 / 41 | 13.073 | 8.965 | 1.963 | 5 |
+
+Die Prognosen zählen Entscheidungen im Testintervall. Angebote können wiederholt vom selben Helden kommen. Der Test lässt Sonderaufträge auslaufen. Aus diesen Zahlen lassen sich weder eindeutige Kunden noch eine Abschlussquote ableiten. Weitere Kategorien im JSON umfassen fehlenden Premiumbedarf und andere vorrangige Wünsche. Eine Gegenprobe mit tatsächlicher Auftragsannahme fehlt für den 100-Tage-Vergleich.
+
+## Datenformat
+
+Die CSV nutzt die letzte im minutengenauen Joblog sichtbare Tageszeile je Spieltag. Frühe Tage ohne Protokollzeile wurden ausgelassen. Es fehlen bei Seed 42 ohne Licht Tag 1, 4 und 18, mit Licht Tag 1 und 3, bei Seed 7351 jeweils Tag 1 und 4. Alle Werte ab Tag 19 liegen vor. Die vollständigen Tageszeilen stehen in den vier Jobarchiven. Gold, Besucher, Kämpfe, Aufträge und Verkäufe sind kumuliert, Bestände und Bevölkerung Momentaufnahmen. Die Rudelstichproben zählen pro Tag und Rudel. Die Heldenfelder in day100.heroes enthalten der Reihe nach ID, Rolle, Level, EP, Gold, HP, Status, Ebene, Waffe, Rüstung, Brot und Heilvorrat. Für Kampfzahlen ausschließlich encounters und outcomes der Endberichte verwenden. Ein einzelnes Gruppengefecht kann in mehreren persönlichen Aufzeichnungen vorkommen.
 
 ## Kontrollierte Kämpfe
 
