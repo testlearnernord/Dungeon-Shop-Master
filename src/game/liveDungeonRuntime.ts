@@ -23,7 +23,7 @@ import {advanceRecoveryDungeon} from "./corpseRecovery.ts";
 import {recordFallenHeroes,recoverFallenAt,REMAINS_LOOT_TICKS,AUTONOMOUS_HERO_REMAINS_RECOVERY,cancelFallenHeroSearches} from "./fallenHeroes.ts";
 import {chooseLiveHeroDungeonDecision,selectKnownResourceSite,carriedDungeonFindCount,
   salvageReturnThreshold,isBossExpeditionCandidate,isBossExpeditionParty,
-  needsHealthResupply,needsExpeditionRecovery,unresolvedRecoveryPlan,canRiskOrdinaryDescent,
+  canPursueDungeonChest,needsHealthResupply,needsExpeditionRecovery,unresolvedRecoveryPlan,canRiskOrdinaryDescent,
   ordinaryExpeditionReadiness,awaitingDepthReassessment,type DepthWithdrawal,
   type HeroDungeonDecision,type DungeonDecisionReason} from "./dungeonDecisions.ts";
 import {choosePersistentDungeonParty,chooseBossRendezvous,negotiatePartyFloorDecisions,
@@ -616,8 +616,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     const resourceKind=priorPlan?.floor===floor?
       priorPlan.goal==="loot-chest"?"treasure":
       priorPlan.goal==="hunt-ghouls"?"monster":null:null;
-    const canLoot=!homeward&&!directed&&readyGroup.every(h=>!needsHealthResupply(h))&&
-      !isBossExpeditionCandidate(hero);
+    const canLoot=!homeward&&!directed&&canPursueDungeonChest(hero,readyGroup,clearedLevel10);
     const chest=canLoot?selectKnownResourceSite(layout,known,world,"treasure",readyGroup):null;
     const candidate=chest??(resourceKind==="monster"&&!homeward&&!directed?
       selectKnownResourceSite(layout,known,world,resourceKind,readyGroup):null);

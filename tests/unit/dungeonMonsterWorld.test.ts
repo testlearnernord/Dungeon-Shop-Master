@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
-import {generateExpeditionLayout,dungeonNeighbors,dungeonShortestPath,tileAt}
+import {generateExpeditionLayout,dungeonNeighbors,dungeonShortestPath,tileAt,isPilotSanctuary}
   from "../../src/game/dungeonLayout.ts";
 import {resolveDungeonSite} from "../../src/game/dungeonRegeneration.ts";
 import {emptySpatialDungeonWorld,prepareSpatialDungeonCombat,settleSpatialDungeonCombat,type SpatialDungeonReplay}
@@ -136,9 +136,10 @@ test("two simultaneously chasing packs cannot share the same hero contact tile",
   let candidates:readonly {x:number;z:number}[]=[];
   for(let z=0;z<layout.height&&!center;z++)for(let x=0;x<layout.width;x++){
     const p={x,z};
-    if(tileAt(layout,x,z)==="wall"||used.has(x+":"+z))continue;
+    // The first open junction may be inside the protected entrance.
+    if(tileAt(layout,x,z)==="wall"||isPilotSanctuary(layout,p)||used.has(x+":"+z))continue;
     const adjacent=dungeonNeighbors(layout,p).filter(n=>
-      !used.has(n.x+":"+n.z));
+      !isPilotSanctuary(layout,n)&&!used.has(n.x+":"+n.z));
     if(adjacent.length<2)continue;
     center=p;candidates=adjacent;break;
   }
@@ -174,9 +175,10 @@ test("two packs crossing each other's occupied edge cannot pass through one anot
   let from:{x:number;z:number}|null=null;
   let to:{x:number;z:number}|null=null;
   for(let z=0;z<layout.height&&!from;z++)for(let x=0;x<layout.width;x++){
-    if(tileAt(layout,x,z)==="wall"||used.has(x+":"+z))continue;
+    // The first open junction may be inside the protected entrance.
+    if(tileAt(layout,x,z)==="wall"||isPilotSanctuary(layout,{x,z})||used.has(x+":"+z))continue;
     const neighbor=dungeonNeighbors(layout,{x,z})
-      .find(p=>!used.has(p.x+":"+p.z));
+      .find(p=>!isPilotSanctuary(layout,p)&&!used.has(p.x+":"+p.z));
     if(neighbor){from={x,z};to=neighbor;break;}
   }
   assert(from&&to);

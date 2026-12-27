@@ -56,6 +56,12 @@ export function isBossExpeditionCandidate(hero:AdventurerState):boolean{
   return ordinaryExpeditionReadiness(hero)+Number(gearFromName(gear.vest)?.tier===2)
     >=(careful?9:reckless?7:8);
 }
+/** Readiness reserves the approach only while the Troll still lives. */
+export function canPursueDungeonChest(hero:AdventurerState,group:readonly AdventurerState[],
+  bossCleared:boolean):boolean{
+  return (bossCleared||!isBossExpeditionCandidate(hero))&&group.every(h=>!needsHealthResupply(h));
+}
+
 export function isBossExpeditionParty(members:readonly AdventurerState[]):boolean{
   return members.length>=2&&members.length<=3&&members.every(isBossExpeditionCandidate);
 }
