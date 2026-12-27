@@ -26,71 +26,53 @@ concurrency:
 jobs:
   audit:
     if: inputs.scope == 'long-campaign'
-    name: Real GameStore / scripted-storefront ${{ matrix.days }}-day scenarios / ${{ matrix.seed }} / ${{ matrix.modes }}
+    name: v62 / 100 days / ${{ matrix.seed }} / ${{ matrix.light }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - seed: "7351"
-            days: "100"
-            modes: "absent"
-          - seed: "7351"
-            days: "100"
-            modes: "consumables"
-          - seed: "7351"
-            days: "100"
-            modes: "equipment"
-          - seed: "7351"
-            days: "100"
-            modes: "full"
-          - seed: "7351"
-            days: "100"
-            modes: "tier1"
-          - seed: "7351"
-            days: "100"
-            modes: "buyback"
-          - seed: "7351"
-            days: "100"
-            modes: "forge"
-          - seed: "9321"
-            days: "100"
-            modes: "absent,full,tier1,buyback,forge"
-          - seed: "42"
-            days: "100"
-            modes: "absent,full,tier1,buyback,forge"
-          - seed: "2026"
-            days: "100"
-            modes: "absent,full,tier1,buyback,forge"
-          - seed: "42"
-            days: "200"
-            modes: "forge"
-          - seed: "7351"
-            days: "200"
-            modes: "forge"
+        seed: [42, 7351]
+        light: [passive, kindle-shortcut]
     env:
-      AUDIT_DAYS: ${{ matrix.days }}
+      AUDIT_DAYS: "100"
+      AUDIT_MODES: forge
       AUDIT_SEED: ${{ matrix.seed }}
-      AUDIT_MODES: ${{ matrix.modes }}
+      AUDIT_GALLERY_TREATMENTS: ${{ matrix.light }}
+      AUDIT_COMMISSION_DEMAND: "1"
+      AUDIT_PULSE: "1"
+      AUDIT_PROGRESSION_LOOP: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: 24
           cache: npm
       - run: npm ci
-      - name: Verify audit-only combat exposure accounting
-        run: node --experimental-strip-types --test tools/analysis/campaign-combat-exposure.test.mjs tools/analysis/dungeon-geometry-telemetry.test.mjs
-      - name: Run real GameStore / world clock comparison
-        run: node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs
-      - name: Upload detailed balance and survivor telemetry
+      - run: node --test tools/analysis/*.test.mjs
+      - name: Run campaign
+        timeout-minutes: 350
+        run: |
+          node --max-old-space-size=6144 tools/analysis/gameplay-100day-audit.mjs > audit.log 2>&1 &
+          pid=$!
+          while kill -0 "$pid" 2>/dev/null; do
+            sleep 60
+            if test -s campaign-pulse.jsonl; then tail -1 campaign-pulse.jsonl; fi
+          done
+          wait "$pid" || { tail -5 audit.log; exit 1; }
+          node - <<'JS'
+          const r=require('./gameplay-100day-audit.json').reports[0];
+          const p=r.progressionLoop,c=r.combatExposure;
+          console.log('FINAL '+JSON.stringify({final:r.final,dead:r.deathCauses,encounters:c.encounters,outcomes:c.encounterOutcomes,roles:c.byRole,boss:r.bossExposure.byComposition,offers:r.commissionDemand,lastXP:r.lastXpGrowthDay,adjacent:p.adjacentMoves,repeated:p.repeatedReversals,visits:p.portalArrivals,failed:r.failedCheckout,materials:r.remainingGoods.materialReserve}));
+          JS
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: gameplay-report-${{ matrix.days }}day-${{ matrix.seed }}-${{ strategy.job-index }}
-          path: gameplay-100day-audit.json
-          if-no-files-found: ignore
+          name: v62-${{ matrix.seed }}-${{ matrix.light }}
+          path: |
+            gameplay-100day-audit.json
+            campaign-pulse.jsonl
+            audit.log
           retention-days: 14
 
   boss-readiness:
