@@ -14,8 +14,8 @@ export const USED_GEAR_CASH_RESERVE=5; // one wholesale bread + herb; experiment
 export function merchantStock(state,id){
   const bag=state.shopEconomy.bag[id]??0;
   const shelf=sum(state.shopEconomy.slots.filter(s=>s.itemId===id),s=>s.quantity);
-  const unpaid=sum(state.shopCarts,cart=>sum(cart.lines.filter(l=>l.itemId===id),l=>l.quantity));
-  // Employee reservations are already in the bag. Unpaid cart stock was
+  const unpaid=sum(state.shopCarts,cart=>sum(cart.lines.filter(l=>l.itemId===id&&l.slotId!=="commission"),l=>l.quantity));
+  // Commission tickets and employee holds are already in the bag. Unpaid cart stock was
   // removed from the shelf and is still merchant-owned.
   return {bag,shelf,unpaid,total:bag+shelf+unpaid};
 }
