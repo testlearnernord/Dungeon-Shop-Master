@@ -18,6 +18,7 @@ import {heroProgression} from "../../src/game/heroProgression.ts";
 import {createProgressionLoopTelemetry} from "./progression-loop-telemetry.mjs";
 
 // Opt-in dynamic import keeps the copied historical baseline runner usable.
+const createPulse=process.env.AUDIT_PULSE==="1"?(await import("./campaign-pulse.mjs")).createPulse:null;
 const trialPolicy=process.env.AUDIT_COMMISSION_TRIAL==="1"?await import("./commission-trial.mjs"):null;
 const observeDemand=trialPolicy||process.env.AUDIT_COMMISSION_DEMAND==="1"
   ?(await import("./commission-demand.mjs")).observeDemand:null;
@@ -332,6 +333,7 @@ function run(mode,treatment){
   telemetry.sample(store.state);loop?.sample(store.state);shadow?.sample(store.state);
   const digest=()=>{if(stateDigest)stateDigest.update(JSON.stringify(store.state)).update("\n");};
   digest();
+  const pulse=createPulse?.(store.state,mode,treatment,SEED);
   const initial=snap(store.state,0);
   const metrics={
     mode,seed:SEED,daysRequested:DAYS,
@@ -380,6 +382,7 @@ function run(mode,treatment){
             tick:store.state.worldClock.tick,buyerId:hero.id,floor:hero.floor,weapon:hero.equipment.weapon,armor:hero.equipment.armor};
       }
       telemetry.sample(store.state);shadow?.sample(store.state);digest();
+      pulse?.sample(store.state);
       const active=store.state.adventurers.filter(h=>h.status!=="dead");
       metrics.activitySamples.living+=active.length;
       metrics.activitySamples.offDuty+=active.filter(h=>h.status==="off-duty").length;
@@ -425,6 +428,7 @@ function run(mode,treatment){
       metrics.xpGrowthDays.push(completed);
     classifyDeaths(metrics,before,store.state,added);
     const result=snap(store.state,completed);
+    pulse?.finish(store.state,result,metrics,telemetry.deepestFloor());
     metrics.gearEconomyDaily.push(gearEconomySnapshot(store.state));
     if([1,5,10,20,25,50,75,80,100,150,200].includes(completed)||
        completed===DAYS)metrics.milestones.push(result);
