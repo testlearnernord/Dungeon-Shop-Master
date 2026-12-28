@@ -1095,7 +1095,10 @@ test("a fully equipped hero on the exhausted final ordinary floor returns with a
     equipment:{weapon:"Forged Spear",armor:"Ghoul Leather Vest"},gold:80,
     inventory:{...source.inventory,bread:2,healing:1,finds:{"iron-ore":10}},
     lastShopExitTick:0};
-  const hero={...veteran,health:heroProgression(veteran).maxHealth};
+  const common={...veteran,health:heroProgression(veteran).maxHealth};
+  const equipped={...veteran,equipment:{...veteran.equipment,
+    weaponQuality:"Masterwork" as const,armorQuality:"Masterwork" as const}};
+  const hero={...equipped,health:heroProgression(equipped).maxHealth};
   const layout=generateExpeditionLayout(7351,9);
   const progress={heroId:hero.id,...layout.entrance,
     visited:layout.tiles.flatMap((tile,i)=>tile==="wall"?[]:[i])};
@@ -1106,6 +1109,12 @@ test("a fully equipped hero on the exhausted final ordinary floor returns with a
   const decide=(bossAvailable:boolean,tick:number)=>
     chooseLiveHeroDungeonDecision(hero,progress,replay,undefined,undefined,false,10,
       reason=>reasons.push(reason),undefined,bossAvailable,hero.health,tick);
+  // Common T2 still has a separate, affordable workmanship upgrade.
+  const upgrade=chooseLiveHeroDungeonDecision(common,progress,{...replay,
+    appearance:{role:common.role,equipment:common.equipment}},undefined,undefined,false,10,
+    reason=>reasons.push(reason),undefined,true,common.health,ELECTIVE_SHOP_REVISIT_TICKS);
+  assert.equal(upgrade.action,"shop");
+  assert.equal(reasons.at(-1),"forged-upgrade-resupply");
   assert.notEqual(decide(true,ELECTIVE_SHOP_REVISIT_TICKS).action,"shop");
   assert.notEqual(decide(false,ELECTIVE_SHOP_REVISIT_TICKS-1).action,"shop");
   assert.equal(decide(false,ELECTIVE_SHOP_REVISIT_TICKS).action,"shop");

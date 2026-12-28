@@ -368,6 +368,8 @@ function run(mode,treatment){
       if(loop){
         for(let sample=0;sample<4;sample++){
           store.advanceWorldTime(50);loop.sample(store.state);
+          if(step===0&&sample===0&&completed===Number(process.env.AUDIT_SURVEY_SNAPSHOT_DAY))
+            writeFileSync(`survey-${SEED}-${encodeURIComponent(mode)}-${treatment}-day${completed}.json`,JSON.stringify(store.state));
         }
       }else store.advanceWorldTime(200);
       const first=metrics.merchantMilestones.firstPaidForgedSale;
