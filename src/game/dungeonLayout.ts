@@ -96,14 +96,19 @@ export function dungeonShortestPath(
   if (!dungeonWalkable(layout,from)||!dungeonWalkable(layout,to)) return [];
   const start = indexOf(layout.width, from.x, from.z);
   const goal = indexOf(layout.width, to.x, to.z);
-  const queue = [start], previous = new Int32Array(layout.tiles.length).fill(-1);
+  const {width,height,tiles,flood}=layout;
+  const queue = [start], previous = new Int32Array(tiles.length).fill(-1);
   previous[start] = start;
   for (let cursor = 0; cursor < queue.length && previous[goal] === -1; cursor++) {
     const point = queue[cursor];
-    const x = point % layout.width, z = Math.floor(point / layout.width);
-    for (const next of dungeonNeighbors(layout, {x,z})) {
-      const key = indexOf(layout.width, next.x, next.z);
-      if (previous[key] !== -1) continue;
+    const x = point % width, z = Math.floor(point / width);
+    // Keep the canonical N/E/S/W tie order, without allocating four points
+    // and a filtered array for each visited cell.
+    for (const [dx,dz] of DIRECTIONS) {
+      const nx=x+dx,nz=z+dz;
+      if(nx<0||nz<0||nx>=width||nz>=height)continue;
+      const key = indexOf(width,nx,nz);
+      if (previous[key] !== -1||tiles[key]==="wall"||flood?.depth[key]===2) continue;
       previous[key] = point;
       queue.push(key);
     }
@@ -307,6 +312,8 @@ export function dungeonDownStair(layout:DungeonLayout):DungeonPoint {
   if(layout.pilot)return layout.pilot.descent;
   if(layout.flood)return layout.flood.descent;
   if(layout.descent)return layout.descent;
+  const cached=expeditionStairs.get(layout);
+  if(cached)return cached;
   let furthest:{point:DungeonPoint;distance:number}|null=null;
   for(const room of layout.rooms){
     const path=dungeonShortestPath(layout,layout.entrance,room);
@@ -319,6 +326,10 @@ export function dungeonDownStair(layout:DungeonLayout):DungeonPoint {
       furthest={point:{x:room.x,z:room.z},distance};
   }
   if(!furthest)throw new RangeError("Seeded dungeon has no reachable lower staircase.");
+  if(immutableExpeditionLayouts.has(layout)){
+    Object.freeze(furthest.point);
+    expeditionStairs.set(layout,furthest.point);
+  }
   return furthest.point;
 }
 
@@ -544,11 +555,42 @@ export function galleryTint(layout:DungeonLayout,index:number):string|undefined 
   return galleryDark(layout,index)?"#404858":layout.gallery.luminous&&layout.gallery.dark[index]?"#d5a862":"#87724e";
 }
 
+// Derived geometry only: bounded immutable projections, never saved state
+// or a second map authority. Reuse identity for existing perception caches.
+const EXPEDITION_CACHE_LIMIT=64;
+const expeditionLayouts=new Map<string,DungeonLayout>();
+const immutableExpeditionLayouts=new WeakSet<DungeonLayout>();
+const expeditionStairs=new WeakMap<DungeonLayout,DungeonPoint>();
+function freezeGeometry<T>(value:T):T{
+  if(value!==null&&typeof value==="object"&&!Object.isFrozen(value)){
+    for(const child of Object.values(value))freezeGeometry(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
 /** One seeded geometry contract for all ordinary floors. Floor 01 is the
  * active authored pilot; the legacy generator remains explicit only. */
 export function generateExpeditionLayout(
   campaignSeed: number, floor: number, openedWalls:readonly PilotWallId[] = [],lowered=false,luminous=false,terrain:readonly TerrainEdit[]=[],
 ): DungeonLayout {
+  dungeonSeed(campaignSeed,floor); // Validate before a possible cache hit.
+  const key=JSON.stringify([campaignSeed,floor,floor===1?openedWalls:[],
+    floor===floodedHalls.floor&&lowered,floor===3&&luminous,floor<=3?terrain:[]]);
+  const cached=expeditionLayouts.get(key);
+  if(cached){expeditionLayouts.delete(key);expeditionLayouts.set(key,cached);return cached;}
+  // Own the edits before freezing; never freeze caller-owned saved state.
+  const layout=freezeGeometry(buildExpeditionLayout(campaignSeed,floor,openedWalls,lowered,luminous,
+    terrain.map(edit=>({...edit}))));
+  immutableExpeditionLayouts.add(layout);
+  expeditionLayouts.set(key,layout);
+  if(expeditionLayouts.size>EXPEDITION_CACHE_LIMIT)expeditionLayouts.delete(expeditionLayouts.keys().next().value!);
+  return layout;
+}
+
+function buildExpeditionLayout(
+  campaignSeed:number,floor:number,openedWalls:readonly PilotWallId[],lowered:boolean,luminous:boolean,terrain:readonly TerrainEdit[],
+):DungeonLayout {
   if(floor===1)return applyTerrainEdits(openedWalls.reduce(previewPilotWallOpening,generateForgottenCatacombs(campaignSeed)),terrain);
   if(floor===floodedHalls.floor)return applyTerrainEdits(generateFloodedHalls(dungeonSeed(campaignSeed,floor),lowered),terrain);
   if(floor===3){
@@ -560,7 +602,7 @@ export function generateExpeditionLayout(
     : generateDungeonLayout(campaignSeed, floor);
 }
 
-/** Saved interventions and timed water level; no global mutable map/cache. */
+/** Saved interventions and timed water level are authoritative; cached geometry is derived and immutable. */
 export function liveExpeditionLayout(state:{readonly seed:number;readonly galvik?:{readonly ebbUntil:number;readonly lumenUntil?:number};readonly worldClock?:{readonly tick:number};readonly dungeonWorlds:readonly {readonly floor:number;readonly world:{readonly openedWalls?:readonly PilotWallId[];readonly terrain?:readonly TerrainEdit[]}}[]},floor:number):DungeonLayout {
   return generateExpeditionLayout(state.seed,floor,state.dungeonWorlds.find(w=>w.floor===floor)?.world.openedWalls,
     !!state.galvik&&state.galvik.ebbUntil>(state.worldClock?.tick??0),

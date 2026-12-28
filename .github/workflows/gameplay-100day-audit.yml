@@ -13,6 +13,7 @@ on:
           - upgrade-demand
           - employee-credit
           - boss-readiness
+          - matched-v62-compare
           - long-campaign
 
 permissions:
@@ -72,6 +73,7 @@ jobs:
     env:
       AUDIT_DAYS: ${{ matrix.days }}
       AUDIT_SEED: ${{ matrix.seed }}
+      AUDIT_PULSE: "1"
       AUDIT_MODES: ${{ matrix.modes }}
     steps:
       - uses: actions/checkout@v4
@@ -83,13 +85,16 @@ jobs:
       - name: Verify audit-only combat exposure accounting
         run: node --experimental-strip-types --test tools/analysis/campaign-combat-exposure.test.mjs tools/analysis/dungeon-geometry-telemetry.test.mjs
       - name: Run real GameStore / world clock comparison
+        timeout-minutes: 52
         run: node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs
       - name: Upload detailed balance and survivor telemetry
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: gameplay-report-${{ matrix.days }}day-${{ matrix.seed }}-${{ strategy.job-index }}
-          path: gameplay-100day-audit.json
+          path: |
+            gameplay-100day-audit.json
+            campaign-pulse.jsonl
           if-no-files-found: ignore
           retention-days: 14
 
@@ -132,6 +137,7 @@ jobs:
     env:
       AUDIT_DAYS: "45"
       AUDIT_SEED: ${{ matrix.seed }}
+      AUDIT_PULSE: "1"
       AUDIT_MODES: "forge"
     steps:
       - uses: actions/checkout@v4
@@ -141,12 +147,15 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Run matched campaign with deliberate upgrade demand
+        timeout-minutes: 14
         run: time node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: upgrade-forge-${{ matrix.seed }}
-          path: gameplay-100day-audit.json
+          path: |
+            gameplay-100day-audit.json
+            campaign-pulse.jsonl
           if-no-files-found: ignore
           retention-days: 14
 
@@ -164,6 +173,7 @@ jobs:
     env:
       AUDIT_DAYS: "30"
       AUDIT_SEED: ${{ matrix.seed }}
+      AUDIT_PULSE: "1"
       AUDIT_MODES: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
@@ -173,12 +183,15 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Measure natural credit demand in the scripted storefront
+        timeout-minutes: 23
         run: node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: employee-credit-${{ matrix.mode }}-${{ matrix.seed }}
-          path: gameplay-100day-audit.json
+          path: |
+            gameplay-100day-audit.json
+            campaign-pulse.jsonl
           if-no-files-found: ignore
           retention-days: 14
 
@@ -197,6 +210,7 @@ jobs:
     env:
       AUDIT_DAYS: "10"
       AUDIT_SEED: ${{ matrix.seed }}
+      AUDIT_PULSE: "1"
       AUDIT_MODES: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
@@ -208,11 +222,57 @@ jobs:
       - name: Verify actual receipt accounting and audit-only procurement
         run: node --experimental-strip-types --test tools/analysis/campaign-economy-telemetry.test.mjs
       - name: Run short matched merchant comparison
+        timeout-minutes: 18
         run: node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: living-economy-${{ matrix.mode }}-${{ matrix.seed }}
-          path: gameplay-100day-audit.json
+          path: |
+            gameplay-100day-audit.json
+            campaign-pulse.jsonl
           if-no-files-found: ignore
           retention-days: 14
+
+
+  # Explicitly dispatched only. Isolated scenarios preserve partial daily
+  # evidence after a controlled step failure/timeout; not save-game resume.
+  matched-v62-comparison:
+    if: inputs.scope == 'matched-v62-compare'
+    name: 15-day V62 comparison / ${{ matrix.seed }} / ${{ matrix.mode }} / ${{ matrix.treatment }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [42, 7351]
+        mode: [absent, forge]
+        treatment: [passive, kindle-shortcut]
+    env:
+      AUDIT_DAYS: "15"
+      AUDIT_SEED: ${{ matrix.seed }}
+      AUDIT_MODES: ${{ matrix.mode }}
+      AUDIT_GALLERY_TREATMENTS: ${{ matrix.treatment }}
+      AUDIT_PROGRESSION_LOOP: "1"
+      AUDIT_COMMISSION_DEMAND: "1"
+      AUDIT_PULSE: "1"
+      AUDIT_STATE_DIGEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Run isolated short comparison
+        timeout-minutes: 23
+        run: node --max-old-space-size=6144 --experimental-strip-types tools/analysis/gameplay-100day-audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: matched-v62-${{ matrix.seed }}-${{ matrix.mode }}-${{ matrix.treatment }}
+          path: |
+            gameplay-100day-audit.json
+            campaign-pulse.jsonl
+          if-no-files-found: warn
+          retention-days: 30
