@@ -1,7 +1,13 @@
-import {appendFileSync} from "node:fs";
+import {appendFileSync,closeSync,openSync} from "node:fs";
 import {monsterLevel} from "../../src/game/monsterProgression.ts";
 
-export function createPulse(initial,mode,treatment,seed){
+// Claim a fresh output once per invocation, not once per matrix scenario.
+export function initializePulse(path="campaign-pulse.jsonl"){
+  closeSync(openSync(path,"wx"));
+  return (initial,mode,treatment,seed)=>createPulse(initial,mode,treatment,seed,path);
+}
+
+export function createPulse(initial,mode,treatment,seed,path="campaign-pulse.jsonl"){
   const starters=new Set(initial.adventurers.map(h=>h.id));
   let modes={},maxLevel=1,active=0,samples=0;
   function sample(s){
@@ -21,7 +27,7 @@ export function createPulse(initial,mode,treatment,seed){
       heroes:heroes.map(h=>[h.id,h.role,h.level,h.xp,h.gold,h.health,h.status,h.floor,h.equipment.weapon,h.equipment.armor,h.inventory.bread,h.inventory.healing]),
       salesUnits,salesRevenue,servedCustomers,wholesaleSpent,buybackGold,commissionDemand,
       craftedUnits,eventTypes,encounterOutcomes,deathCauses,failedCheckout};
-    appendFileSync("campaign-pulse.jsonl",JSON.stringify(row)+"\n");
+    appendFileSync(path,JSON.stringify(row)+"\n");
     modes={};maxLevel=1;active=0;samples=0;
   }
   return {sample,finish};

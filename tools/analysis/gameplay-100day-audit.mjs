@@ -1,7 +1,7 @@
 // Diagnostic runner only. Never called by gameplay or the normal PR CI.
 // Executes the real GameStore/clock/combat engine with explicit scripted
 // merchant actions. Physical NPC walking is NOT emulated in Node.
-import { writeFileSync } from "node:fs";
+import { renameSync, writeFileSync } from "node:fs";
 import {createHash} from "node:crypto";
 import { GameStore } from "../../src/game/gameStore.ts";
 import { createGameState } from "../../src/game/gameState.ts";
@@ -18,7 +18,7 @@ import {heroProgression} from "../../src/game/heroProgression.ts";
 import {createProgressionLoopTelemetry} from "./progression-loop-telemetry.mjs";
 
 // Opt-in dynamic import keeps the copied historical baseline runner usable.
-const createPulse=process.env.AUDIT_PULSE==="1"?(await import("./campaign-pulse.mjs")).createPulse:null;
+const createPulse=process.env.AUDIT_PULSE==="1"?(await import("./campaign-pulse.mjs")).initializePulse():null;
 const trialPolicy=process.env.AUDIT_COMMISSION_TRIAL==="1"?await import("./commission-trial.mjs"):null;
 const observeDemand=trialPolicy||process.env.AUDIT_COMMISSION_DEMAND==="1"
   ?(await import("./commission-demand.mjs")).observeDemand:null;
@@ -541,21 +541,26 @@ function logReport(metrics){
     combatExposure:exposureSummary,bossExposure:bossSummary}));
 }
 const reports=[],failures=[];
+function persistReports(){
+  const path="gameplay-100day-audit.json";
+  writeFileSync(path+".tmp",JSON.stringify({reports,failures},null,2));
+  renameSync(path+".tmp",path);
+}
 console.log("AUDIT_START "+JSON.stringify({DAYS,SEED,MODES,treatments,commit:process.env.GITHUB_SHA??"local"}));
 for(const mode of MODES)for(const treatment of treatments){
   try{
     const report=run(mode,treatment);
     reports.push(report);
     console.log("AUDIT_REPORT_PHASE "+JSON.stringify({mode,treatment,phase:"persist"}));
-    writeFileSync("gameplay-100day-audit.json",JSON.stringify({reports,failures},null,2));
+    persistReports();
     logReport(report);
   }
   catch(error){
     const failure={mode,treatment,message:String(error),stack:error?.stack??""};
     failures.push(failure);
     console.error("AUDIT_FAILURE "+JSON.stringify(failure));
-    writeFileSync("gameplay-100day-audit.json",JSON.stringify({reports,failures},null,2));
+    persistReports();
   }
 }
-writeFileSync("gameplay-100day-audit.json",JSON.stringify({reports,failures},null,2));
+persistReports();
 if(failures.length)process.exitCode=1;

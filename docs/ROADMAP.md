@@ -14,6 +14,8 @@ Current owner direction: lightweight LIVE combat dioramas and concurrent Galvik 
 
 ## Current development order
 
+**2026-12-28 stability checkpoint:** #628, #629, #630 and #633 merged. [Recovered campaign evidence and performance checkpoint](CAMPAIGN_RECOVERY_AND_PERFORMANCE.md): all eight original reports and 575 post-fix daily observations preserved; one matched 100-day report, seven partial scenarios. Prioritize a bounded veteran-economy design under #376/#599, distinguish merchant liquidity from actual hero expenditure, and retain #428/#294 manual acceptance. No automatic long campaigns or new tier/durability mechanics until their scoped design is approved.
+
 [Priority index #623](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/623) · #617 exposes current commission requests upstairs. The #618 and #619 trial pairs next-day delivery with counter collection. #599 separates minimum-grade commissions from ordinary stockouts. The [merchant audit](MERCHANT_LOOP_AUDIT.md) records one naturally generated order through paid pickup and equipped re-entry. Next under #599, repeat across more seeds and measure unfilled demand and Tettel workload before tuning. Follow with #621 onboarding and #620 environmental arena work. HQ review #622 is deferred.
 
 | Issue | Scope | State |
