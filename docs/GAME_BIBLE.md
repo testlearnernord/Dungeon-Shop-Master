@@ -68,6 +68,7 @@ Ordinary combat and autonomy: All live encounters and the isolated Combat Lab us
 ### Heroes, combat and records
 
 - Heroes have independent HP, equipment, gold, inventory, roles, intentions and histories. **No hunger or starvation.** Waybread and Healing Herbs restore HP; a monster attack or actual trap may cause a fatal zero-HP outcome.
+- Explorers finishing a survey reconsider their destination at the landmark, including spent chests and pack sites. Occupied sites still cannot renew. After the Troll falls, capable veterans can pursue known chests under the ordinary safety rules.
 - Parties are voluntary and temporary. A shared chest, enemy or renewable site cannot be consumed once *per member*; finite treasure and recorded fight outcome belong to the actual encounter.
 - All combat results come from deterministic actual steps. Boss cinematics, spectator cameras, animation, music and SFX can only *present* authentic cues.
 - The magical LIVE Board and E/R roster expose committed current hero health, level, role, gear, floor and activity. This is a merchant information tool, not hero AI knowledge or control. Historical records never borrow present data; detailed geometry and combat footage remain explicit viewer actions.

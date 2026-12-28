@@ -573,6 +573,11 @@ function ordinaryTravelStep(
     // a cleared sight frontier must not start a tour of empty old spawns.
     (options.deferCombat?null:chooseRenewedSiteStep(layout,current,observed,resolved));
   if(next)return next;
+  // Complete a reached LIVE survey at the landmark. Stepping off first
+  // would keep the old plan and route the explorer straight back. If no
+  // replacement exists the scheduler drops it and evacuation runs next tick.
+  if(options.deferCombat&&options.surveyTarget?.x===current.x&&
+    options.surveyTarget.z===current.z)return null;
   // Do not camp on an exhausted renewal point. One known, non-feature
   // neighbour is enough to clear the physical spawn. A quiet floor does
   // not otherwise fabricate wandering, income or newly discovered tiles.

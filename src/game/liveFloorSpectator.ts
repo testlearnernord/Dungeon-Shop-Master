@@ -7,7 +7,7 @@ import {REMAINS_LOOT_TICKS,AUTONOMOUS_HERO_REMAINS_RECOVERY,type FallenHero} fro
 import type {AdventurerState} from "./adventurers.ts";
 import type {SpatialDungeonFloor} from "./spatialDungeonExploration.ts";
 import type {DungeonMonsterState} from "./dungeonMonsterWorld.ts";
-import {needsHealthResupply,needsExpeditionRecovery,isBossExpeditionCandidate,selectKnownResourceSite} from "./dungeonDecisions.ts";
+import {canPursueDungeonChest,needsHealthResupply,needsExpeditionRecovery,isBossExpeditionCandidate,selectKnownResourceSite} from "./dungeonDecisions.ts";
 import {chooseDungeonThreatReaction,chooseRememberedThreatReaction,recentDungeonThreat,type DungeonThreatAction}
   from "./dungeonThreatDecisions.ts";
 import {galleryDark,generateExpeditionLayout,liveExpeditionLayout,dungeonDownStair,type DungeonPoint} from "./dungeonLayout.ts";
@@ -140,7 +140,7 @@ export function selectLiveFloorSpectatorFrame(
         !state.liveDungeon.plans.some(p=>p.heroId===h.id&&p.action!=="stay"));
       const chest=world&&site&&tacticalLayout&&!returning&&!fight&&
         plan?.action!=="ascend"&&plan?.action!=="descend"&&plan?.action!=="shop"&&
-        !isBossExpeditionCandidate(hero)&&group.every(h=>!needsHealthResupply(h))
+        canPursueDungeonChest(hero,group,state.dungeonFloors.some(f=>f.floor===10&&f.cleared))
         ?selectKnownResourceSite(tacticalLayout,site,world,"treasure",group):null;
       const threat=world&&site&&!fight&&returning?.phase!=="portal"&&tacticalLayout
         ?chooseDungeonThreatReaction(tacticalLayout,world,
