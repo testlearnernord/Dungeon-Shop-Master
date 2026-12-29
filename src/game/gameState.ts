@@ -30,7 +30,7 @@ import type {OwnedRelic,UniqueRelicId} from "./uniqueRelics.ts";
 import type {FallenHero} from "./fallenHeroes.ts";
 import type {GalvikState} from "./galvikPowers.ts";
 import type {CorpseRecovery,GraveyardEntry} from "./corpseRecovery.ts";
-export const SIMULATION_VERSION = 62;
+export const SIMULATION_VERSION = 63;
 
 export interface ShopEconomyState {
   readonly balance: number;
@@ -135,6 +135,7 @@ export interface GameState {
   readonly fallenHeroes:readonly FallenHero[];
   /** Fishing score only; fish goods will use the normal economy when added. */
   readonly galvik:GalvikState;
+  readonly galvikXpTenths:number;
   readonly cellarFishCaught: number;
   readonly commissions?:readonly import("./forgeOrders.ts").Commission[];
   readonly shopCarts: readonly ShopCart[];
@@ -192,6 +193,7 @@ export function createGameState(seed = DEFAULT_SEED, config: Partial<PopulationC
     uniqueRelics:[],caveTrollXp:0,corpseRecovery:null,graveyard:[],
     fallenHeroes:[],
     galvik:{spent:0,since:0,ebbUntil:0,lumenUntil:0},
+    galvikXpTenths:0,
     cellarFishCaught: 0,
     shopCarts: [],
     shopDebts: [],

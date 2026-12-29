@@ -1,3 +1,4 @@
+import {galvikUnlockBlock,galvikUnlockLevel} from "./game/galvikProgression.ts";
 import {galleryDark,liveExpeditionLayout} from "./game/dungeonLayout.ts";
 import {TERRAIN_COST,type TerrainBrush} from "./game/terrainIntervention.ts";
 import {manaAvailable} from "./game/galvikPowers.ts";
@@ -169,7 +170,7 @@ export function setupLiveDungeonHud(
     if(tutorial.hidden)return;
      const heading=rel?"The Forgotten Crystal":opened?"A mysterious crystal":"A sealed chamber";
     if(tutorialTitle.textContent!==heading)tutorialTitle.textContent=heading;
-    const text=rel?"Recover the body from the Graveyard.":opened?"Let a hero discover the crystal.":"Open the seal with Wallbreaker.";
+    const text=rel?(galvikUnlockBlock(s,"graveyard")??"Recover the body from the Graveyard."):opened?"Let a hero discover the crystal.":(galvikUnlockBlock(s,"wall")??"Open the seal with Wallshaper.");
     if(tutorialText.textContent!==text)tutorialText.textContent=text;
   }
   const bar=node("section","galvik-panel galvik-powers");bar.setAttribute("aria-label","LIVE dungeon tools");
@@ -211,8 +212,9 @@ export function setupLiveDungeonHud(
     context.hidden=!hasHero;
   }
   function inspectPower(button:HTMLButtonElement,name:string,sprite:GalvikSprite,description:string){
-    for(const entry of powerButtons)entry.setAttribute("aria-pressed",String(entry===button));
     const brush:TerrainBrush|null=sprite==="wall"?"wall":sprite==="ebb"?"water":sprite==="lumen"?"light":null;
+    if(brush&&galvikUnlockBlock(store.state,brush))return;
+    for(const entry of powerButtons)entry.setAttribute("aria-pressed",String(entry===button));
     viewer.setTerrainBrush(brush);
     const devHint=brush==="wall"?"LMB Break · RMB Raise":brush==="water"?"LMB Raise · RMB Drain":"LMB Kindle · RMB Extinguish";
     brushStatus.textContent=brush?(store.state.devMode?devHint+" · Free":description):"";
@@ -299,6 +301,12 @@ export function setupLiveDungeonHud(
         if(active)inspectFreeze();
       }
       const state=store.state;
+      for(const [button,feature,hint] of [[wall,"wall","Left: break · Right: raise"],[ebb,"water","Raise or drain water"],[lumen,"light","Kindle or extinguish light"]] as const){
+        const lock=galvikUnlockBlock(state,feature);
+        button.disabled=!!lock;button.title=lock??hint;
+        if(lock)button.dataset.unlockLevel="Lv "+galvikUnlockLevel(feature);else delete button.dataset.unlockLevel;
+        if(lock&&button.getAttribute("aria-pressed")==="true")inspectFreeze();
+      }
       const heading=floor===2?floodedHalls.title:floor===3?"The Lantern Galleries":active?"Divine intervention":"Observation";
       if(subtitle.textContent!==heading)subtitle.textContent=heading;
       syncContext();

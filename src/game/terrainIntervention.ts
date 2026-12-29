@@ -1,3 +1,4 @@
+import {galvikUnlockBlock} from "./galvikProgression.ts";
 import {applyTerrainEdits,dungeonDownStair,dungeonShortestPath,dungeonWalkable,isPilotSanctuary,liveExpeditionLayout,tileAt,type DungeonPoint,type TerrainEdit} from "./dungeonLayout.ts";
 import {dungeonWorldAt,setDungeonWorld} from "./dungeonWorldState.ts";
 import {changeMana,manaAvailable,POWER_COST} from "./galvikPowers.ts";
@@ -18,6 +19,8 @@ const same=(a:DungeonPoint|undefined,b:DungeonPoint)=>!!a&&a.x===b.x&&a.z===b.z;
  * No mana, occupancy, geometry or rewards are owned by the renderer. */
 export function terrainIntervention(state:GameState,floor:number,brush:TerrainBrush,point:DungeonPoint,reverse:boolean):TerrainResult{
   const blocked=(message:string):TerrainResult=>({state,message});
+  const lock=galvikUnlockBlock(state,brush);
+  if(lock)return blocked(lock);
   const required=brush==="wall"?1:brush==="water"?2:3;
   if(floor!==required||!state.liveDungeon.enabled)return blocked("Power unavailable on this floor.");
   if(!Number.isSafeInteger(point.x)||!Number.isSafeInteger(point.z))return blocked("Aim at a dungeon tile.");

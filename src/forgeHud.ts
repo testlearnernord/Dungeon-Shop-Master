@@ -1,3 +1,4 @@
+import {galvikUnlockBlock} from "./game/galvikProgression.ts";
 import {mountSmithing} from "./smithHud.ts";
 import {itemIcon,uiIcon,setIconButton} from "./uiIcons.ts";
 import {orderFinish,availableForgeOrders} from "./game/forgeOrders.ts";
@@ -159,6 +160,7 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
   });
   return {
     open():boolean{
+      if(galvikUnlockBlock(store.state,"forge"))return false;
       if(dialog.open)return true;
       if(document.querySelector("dialog[open]"))return false;
       if(document.pointerLockElement)document.exitPointerLock();

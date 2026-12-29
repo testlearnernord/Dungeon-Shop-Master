@@ -29,7 +29,7 @@
 #hud #open-dungeon{color:var(--ld-text);font-weight:bold}
 #hud #open-dungeon .ui-icon{color:var(--ld-gold)}
 #hud #save-status[data-error=true]{position:absolute;top:58px;left:8px;max-width:90vw;background:#390f09;z-index:6}
-#hud :is(#shop-status-content,#adventurer-details,.controls-keys){
+#hud :is(#shop-status-content,#galvik-progress-details,#adventurer-details,.controls-keys){
  position:absolute;z-index:8;top:58px;pointer-events:auto;width:min(385px,94vw);max-height:calc(100dvh - 128px);overflow:auto;
  background:var(--shop-paper);box-shadow:var(--ld-shadow);border:var(--shop-seam);border-top-color:var(--ld-line);padding:16px;
  font:var(--shop-face);color:var(--ld-text);border-radius:var(--ld-radius);line-height:1.55
@@ -158,4 +158,48 @@ dialog .ui-gold-icon{width:19px;height:19px;vertical-align:middle}
 @media(prefers-reduced-motion:no-preference){
  .commission-brief[data-notice=true] li{animation:commission-in .34s ease-out}
  @keyframes commission-in{from{opacity:0;transform:translateX(10px)}}
+}
+
+/* Galvik's progression shares the shop's bronze seams, typography and
+   disclosure surface. The narrow bar stays in the original left HUD. */
+#hud .shop-hud-core{display:flex;flex-direction:column;min-width:0;gap:1px}
+#hud #galvik-progress-toggle{display:flex;align-items:center;gap:7px;min-width:0;padding:2px 6px 5px;text-align:left;color:var(--ld-gold)}
+#hud .galvik-progress-level{display:flex;align-items:center;gap:4px;white-space:nowrap;font-weight:600}
+#hud #galvik-progress-toggle .ui-icon{width:15px;height:15px;flex:none}
+#hud #galvik-progress-toggle>.ui-icon{width:13px;height:13px;opacity:.7}
+#hud #galvik-progress-toggle[aria-expanded=true]>.ui-icon{transform:rotate(180deg)}
+#hud .galvik-progress-track{height:8px;flex:1;min-width:24px;position:relative;overflow:hidden;border:1px solid var(--ld-line);border-radius:2px;background:#120d16;box-shadow:inset 0 1px 3px #000b}
+#hud .galvik-progress-fill{display:block;height:100%;width:0;background:linear-gradient(90deg,#654480,#b57bd5 84%,#edcbff);box-shadow:0 0 7px #c17cf4;transition:width .34s cubic-bezier(.15,.7,.25,1)}
+#hud .galvik-progress-value{font-size:.77em;white-space:nowrap;color:var(--ld-text);font-variant-numeric:tabular-nums}
+#hud #galvik-progress-toggle[data-level-up=true]{animation:galvik-attained 1.15s ease-in-out 2;background:var(--shop-halo);color:#fff3cb}
+#hud #galvik-progress-toggle[data-level-up=true] .galvik-progress-fill{background:linear-gradient(90deg,#b77a35,#fff0b0)}
+@keyframes galvik-attained{0%,100%{filter:none}50%{filter:drop-shadow(0 0 7px #f4c688) brightness(1.4)}}
+#hud #galvik-progress-details{left:10px;top:86px}
+#hud #shop-status-content{top:86px}
+#hud .galvik-progress-heading{display:flex;flex-direction:column;gap:1px;color:var(--ld-gold);border-bottom:var(--shop-seam);padding-bottom:10px}
+#hud .galvik-progress-heading strong{font-size:1.13em;letter-spacing:.025em}
+#hud .galvik-progress-heading small,#hud .galvik-milestone-threshold{color:var(--ld-gold);font-size:.78em;opacity:.82}
+#hud .galvik-milestones{list-style:none;padding:0;margin:6px 0 0}
+#hud .galvik-milestone{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:12px;padding:10px 0;border-bottom:var(--shop-seam)}
+#hud .galvik-milestone:last-child{border-bottom:0}
+#hud .galvik-milestone-level{padding:5px 2px;text-align:center;border:var(--shop-seam);border-radius:var(--ld-radius);color:var(--ld-gold);font-size:.88em}
+#hud .galvik-milestone[data-next=true] .galvik-milestone-level{border-color:var(--ld-line);background:var(--shop-halo);color:#fff0c1}
+#hud .galvik-milestone-content{display:grid;gap:7px}
+#hud .galvik-milestone-reward{display:flex;align-items:center;gap:10px;min-width:0}
+#hud .galvik-milestone-reward>svg{width:33px;height:33px;flex:none;color:var(--ld-gold);filter:drop-shadow(0 1px 2px #000)}
+#hud .galvik-milestone-copy{display:grid;gap:0;min-width:0;line-height:1.25}
+#hud .galvik-milestone-copy strong{font-weight:600;color:var(--ld-text)}
+#hud .galvik-milestone-copy small{color:var(--ld-text);opacity:.73;font-size:.78em}
+#hud .galvik-milestone-complete{padding-top:10px;color:var(--ld-gold)}
+#hud #save-status[data-error=true]{top:86px}
+@media(max-width:720px){
+ #hud #galvik-progress-toggle{gap:4px;padding-inline:0}
+ #hud .galvik-progress-value{font-size:.72em}
+ #hud .adventurer-panel{top:68px}
+ #hud #shop-service-brief{top:117px}
+ #hud :is(#shop-status-content,#galvik-progress-details,#adventurer-details){position:fixed;top:113px;max-height:calc(100dvh - 125px)}
+}
+@media(prefers-reduced-motion:reduce){
+ #hud .galvik-progress-fill{transition:none}
+ #hud #galvik-progress-toggle[data-level-up=true]{animation:none}
 }

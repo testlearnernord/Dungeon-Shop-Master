@@ -35,7 +35,8 @@ test("adventurer sells salvage at the chest before the player forges and persist
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
     const {withStockedSmallShelf}=await import("/Dungeon-Shop-Master/tests/browserShelfFixture.ts");
     const {ECONOMY}=await import("/Dungeon-Shop-Master/src/game/economy.ts");
-    const state=withStockedSmallShelf(createGameState(7351));
+    const {withUnlockedGalvik}=await import("/Dungeon-Shop-Master/tests/galvikFixture.ts");
+    const state=withUnlockedGalvik(withStockedSmallShelf(createGameState(7351)));
     const seller=state.adventurers.find(h=>h.role==="DPS")!;
     if(!seller)throw Error("Fixture needs a DD");
     const seeded={...state,adventurers:state.adventurers.map(hero=>

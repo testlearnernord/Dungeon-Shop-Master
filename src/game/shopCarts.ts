@@ -1,3 +1,4 @@
+import {awardGalvikXp,checkoutXp} from "./galvikProgression.ts";
 import {changeGrades,premium,slotGrades,removeGrade,gradedLabel} from "./gearQuality.ts";
 import {currentShopVisitEvents,shopVisitSuffix} from "./npcVisitors.ts";
 import { ITEMS, type ItemId } from "./economy.ts";
@@ -257,7 +258,7 @@ export function payReservedShopCart(state:GameState,heroId:string,perfectTiming=
   if(repaymentEvent&&state.events.some(e=>e.id===repaymentEvent.id))
     return failed(state,"This customer already repaid debt during this visit.");
   return {
-    state:{...paid,
+    state:{...paid,galvikXpTenths:awardGalvikXp(state,checkoutXp(total,!!employeeName,counter)),
       adventurers:tip+repaid>0?paid.adventurers.map(person=>person.id===heroId
         ? {...person,gold:person.gold-tip-repaid}:person):paid.adventurers,
       shopEconomy:tip+repaid>0?{...paid.shopEconomy,

@@ -1,3 +1,4 @@
+import {galvikUnlockBlock} from "./galvikProgression.ts";
 import {rank,gradedLabel,premium,type Quality,type Grade} from "./gearQuality.ts";
 import {craftAtCellarForge,isForgeOutput,type ForgeOutput} from "./cellarForge.ts";
 import {ITEMS,unclaimedStock} from "./economy.ts";
@@ -47,6 +48,7 @@ function offeredUnit(state:GameState,output:ForgeOutput,minimum?:Quality){
 /** A visitor can only commission the affordable upgrade they are physically
  * waiting for. There is no separate order clock or synthetic customer. */
 export function availableForgeOrders(state:GameState):ForgeOrder[]{
+  if(galvikUnlockBlock(state,"forge"))return [];
   const requests=state.shopRequests.filter(r=>(r.minimum||r.forgeOrder)&&r.reason==="unavailable"&&
     r.dueTick>state.worldClock.tick&&isForgeOutput(r.itemId)&&
     !state.shopCarts.some(c=>c.heroId===r.heroId));
@@ -73,13 +75,13 @@ export function availableForgeOrders(state:GameState):ForgeOrder[]{
   return orders.sort((a,b)=>a.dueTick-b.dueTick);
 }
 
-export function serveForgeOrder(state:GameState,eventId:string,output:ForgeOutput,action:ForgeOrderAction,quality?:Quality){
+export function serveForgeOrder(state:GameState,eventId:string,output:ForgeOutput,action:ForgeOrderAction,quality?:Quality,handForged=false){
   const order=availableForgeOrders(state).find(o=>o.eventId===eventId&&o.output===output&&o.action===action);
   if(!order)return {state,message:"This order has changed. Check the current requests."};
   if(order.queued)return {state,message:"Already at the counter."};
   let next=state;
   if(action==="craft"){
-    const result=craftAtCellarForge(state,output,quality);
+    const result=craftAtCellarForge(state,output,quality,handForged);
     if(result.state===state)return result;
     next=result.state;
   }

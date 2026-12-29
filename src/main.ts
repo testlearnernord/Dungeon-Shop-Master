@@ -1,3 +1,4 @@
+import {setupGalvikProgressHud} from "./galvikProgressHud.ts";
 import {DUNGEON_STEP_INTERVAL_TICKS} from "./game/dungeonPacing.ts";
 import {createBuybackChest} from "./game/buybackChestVisual.ts";
 import {setupShopRewardFeedback} from "./game/shopRewardFeedback.ts";
@@ -589,6 +590,8 @@ setupExpeditionArchiveHud(canvas,camera,store,
 isShopActive=()=>!arena.isActive&&!dungeon.isActive&&
   !observationTransition.isTransitioning&&
   !(bedtime?.isBlocking??false)&&!(fishing?.isActive??false);
+setupGalvikProgressHud(store,sfx,()=>!replacingCampaign&&!arena.isActive&&!dungeon.isActive&&
+  !observationTransition.isTransitioning&&!(bedtime?.isBlocking??false));
 setupShopRewardFeedback(scene,camera,store,sfx,()=>!replacingCampaign&&!arena.isActive&&!dungeon.isActive&&
   !observationTransition.isTransitioning&&!(bedtime?.isBlocking??false));
 store.subscribeCommitted((before,after,source)=>{

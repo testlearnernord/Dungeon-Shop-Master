@@ -1,7 +1,8 @@
+import {withUnlockedGalvik} from "../galvikFixture.ts";
 import {Quickbar,quickbarIndexForKey} from "../../src/game/quickbar.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createGameState} from "../../src/game/gameState.ts";
+import {createUnlockedGameState as createGameState} from "../galvikFixture.ts";
 import type {AdventurerState} from "../../src/game/adventurers.ts";
 import {buyWholesale,ECONOMY,ITEMS}
   from "../../src/game/economy.ts";
@@ -121,7 +122,7 @@ for(const [role,t1,t2,t2Name] of [
   ["healer","Staff","forged-staff","Forged Staff"],
 ] as const){
   test("forge loop: "+role+" loot ownership, paid buyback, crafting, reserved till and next combat",()=>{
-    const original=createStockedShopState(7351);
+    const original=withUnlockedGalvik(createStockedShopState(7351));
     const buyer=original.adventurers.find(hero=>hero.role===role);
     assert(buyer);
     const hero={...buyer,status:"at-shop" as const,floor:"shop" as const,
@@ -224,7 +225,7 @@ for(const [role,t1,t2,t2Name] of [
 }
 
 test("full bag rejects forging without consuming paid materials; stocking frees exactly one slot",()=>{
-  const original=createStockedShopState(7351);
+  const original=withUnlockedGalvik(createStockedShopState(7351));
   const initial={...original,shopEconomy:{...original.shopEconomy,
     materialStorage:{"iron-ore":1,coal:1,"ghoul-leather":2},
     bag:{...Object.fromEntries(ITEMS.map(i=>[i.id,0])) as typeof original.shopEconomy.bag,
@@ -302,7 +303,7 @@ function supplySiteFixture(kind:"monster"|"treasure",reward?:"healing-herb"){
         rollDungeonSiteLoot(seed,1,f.id,0,kind)).itemIds.some(id=>
         reward?id===reward:kind==="monster"?id==="ghoul-leather":id==="iron-ore"||id==="coal"));
     if(!site)continue;
-    const base=createStockedShopState(seed,{dailyInflux:0,maxActive:10});
+    const base=withUnlockedGalvik(createStockedShopState(seed,{dailyInflux:0,maxActive:10}));
     const source=base.adventurers[3];
     // Give this veteran a stable willingness to engage rather than the
     // generated recruit's (potentially Careful) threat policy.

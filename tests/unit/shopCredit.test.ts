@@ -1,3 +1,4 @@
+import {withUnlockedGalvik} from "../galvikFixture.ts";
 import {createStockedShopState as createGameState} from "./shopFixtures.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -135,7 +136,7 @@ test("crafted gear credit uses canonical equipment for all roles without phantom
       equipment:{weapon,armor:"Ghoul Leather Vest"}};
     const stocked={...original,adventurers:original.adventurers.map(h=>h.id===hero.id?hero:h),
       shopEconomy:{...original.shopEconomy,materialStorage:{"iron-ore":1,coal:1,"ghoul-leather":0}}};
-    const crafted=craftAtCellarForge(stocked,output).state;
+    const crafted=craftAtCellarForge(withUnlockedGalvik(stocked),output).state;
     assert.equal(quoteBeggingRequest(crafted,hero.id)?.itemId,output);
     const credited=issueShopCredit(crafted,hero.id).state;
     const upgraded=credited.adventurers.find(h=>h.id===hero.id)!;

@@ -2,7 +2,7 @@ import {galleryLightingPlan,GALLERY_LOCAL_LIGHT_LIMIT} from "../../src/game/gall
 import {galleryDark,gallerySourceCoverage,generateExpeditionLayout,applyTerrainEdits} from "../../src/game/dungeonLayout.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createGameState} from "../../src/game/gameState.ts";
+import {createUnlockedGameState as createGameState} from "../galvikFixture.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {parseSave,serializeSave} from "../../src/game/campaignSave.ts";
 import {liveExpeditionLayout,dungeonWalkable,dungeonDownStair,dungeonShortestPath,tileAt} from "../../src/game/dungeonLayout.ts";

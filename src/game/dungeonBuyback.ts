@@ -1,3 +1,4 @@
+import {awardGalvikXp,GALVIK_XP} from "./galvikProgression.ts";
 import {gradedLabel,changeGrades,qualityTag,type Quality} from "./gearQuality.ts";
 import {buybackDock} from "./buybackChestPlacement.ts";
 import {currentShopVisitEvents} from "./npcVisitors.ts";
@@ -78,7 +79,8 @@ export function buybackAtChest(state:GameState,heroId:string,position:{x:number;
     });
   }
   if(!receipts.length)return state;
-  return {...state,adventurers:state.adventurers.map(h=>h.id===heroId?
+  return {...state,galvikXpTenths:awardGalvikXp(state,receipts.reduce((sum,r)=>sum+(r.type==="hero-buyback"?(r.cost??0)*GALVIK_XP.materialBuyback:0),0)),
+    adventurers:state.adventurers.map(h=>h.id===heroId?
     {...h,gold,inventory:{...h.inventory,finds}}:h),
     uniqueRelics,
     shopEconomy:{...state.shopEconomy,balance,materialStorage:reserve},

@@ -1,3 +1,4 @@
+import {withUnlockedGalvik} from "../galvikFixture.ts";
 import {WALL_TORCH_IDS} from "../../src/game/furnitureRegistry.ts";
 import {wallTorchPose} from "../../src/game/wallTorchSupport.ts";
 import {buybackDock,buybackPose} from "../../src/game/buybackChestPlacement.ts";
@@ -142,7 +143,7 @@ test("secret portrait swing is clear by default and rejects intersecting furnitu
 });
 
 test("unique forge moves and rotates through the shared placement contract",()=>{
-  const initial=createGameState(),store=new GameStore(initial);
+  const initial=withUnlockedGalvik(createGameState()),store=new GameStore(initial);
   const draft={id:"cellar-forge" as const,x:4,z:-29,rotation:1 as const};
   assert.deepEqual(blueprintAtSurface("cellar-forge","floor",draft,1),draft);
   assert.equal(surfaceForFurniture("cellar-forge","stone-floor"),null);
@@ -184,7 +185,7 @@ test("recovered goods chest relocation rotates the real customer dock",()=>{
 });
 
 test("one open fishing pond moves immediately and keeps its catch record",()=>{
-  const initial=createGameState(),store=new GameStore(initial);
+  const initial=withUnlockedGalvik(createGameState()),store=new GameStore(initial);
   assert.equal(employeeWalkable(initial,cellarPondPose(initial)),false);
   const draft={id:"cellar-pond" as const,x:7.5,z:-28,rotation:1 as const};
   assert.match(store.previewFurniturePlacement({...draft,x:4.5,z:-31})??"",/Graveyard/);

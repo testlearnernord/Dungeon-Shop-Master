@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createGameState} from "../../src/game/gameState.ts";
+import {createUnlockedGameState as createGameState} from "../galvikFixture.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave,serializeSave} from "../../src/game/campaignSave.ts";
 import {generateExpeditionLayout,liveExpeditionLayout,dungeonDownStair,dungeonShortestPath,
@@ -110,9 +110,9 @@ test("flooded chests keep actual hero loot; drying and catching fish never grant
   assert.equal(reload.state.shopEconomy.materialStorage["iron-ore"],ore);
 });
 
-test("v62 rejects older and malformed campaign data",()=>{
+test("v63 rejects older and malformed campaign data",()=>{
   const save=createSave(createGameState(seed));
-  assert.throws(()=>parseSave(JSON.stringify({...save,simulationVersion:61})));
+  assert.throws(()=>parseSave(JSON.stringify({...save,simulationVersion:62})));
   for(const patch of [{since:1},{spent:-1},{spent:126},{ebbUntil:EBB_TICKS+1},{lumenUntil:LUMEN_TICKS+1},{lumenUntil:-1},{salvage:"pond"},{salvageCell:106}]){
     const payload={...save.payload,galvik:{...save.payload.galvik,...patch}};
     assert.throws(()=>parseSave(JSON.stringify({...save,payload})),/galvik/);

@@ -60,6 +60,7 @@ export const SFX_CATALOG = [
   {id:"fishing-bite",label:"Fishing · bite",owner:"world",family:"environment"},
   {id:"fishing-flick",label:"Fishing · counter flick",owner:"world",family:"movement"},
   {id:"fishing-miss",label:"Fishing · lost tension",owner:"world",family:"environment"},
+  {id:"galvik-level-up",label:"Galvik · level attained",owner:"world",family:"magic"},
   {id:"fishing-catch",label:"Fishing · landed fish",owner:"world",family:"environment"},
   {id:"register-cash",label:"Register · drawer, bell and coins",owner:"world",family:"environment"},
   {id:"forge-hammer",label:"Forge · hammer and anvil",owner:"world",family:"environment"},

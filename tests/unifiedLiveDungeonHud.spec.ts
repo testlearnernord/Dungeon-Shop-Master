@@ -1,3 +1,4 @@
+import {unlockGalvikForBrowserFixture} from "./browserGalvikFixture";
 import {writeFile} from "node:fs/promises";
 import {spawnSync} from "node:child_process";
 import {seedLiveBattle} from "./seedLiveBattle";
@@ -52,7 +53,8 @@ if(shopPreview){
     };
     await page.setViewportSize({width:1280,height:720});
     await page.goto("./?e2e-pause-world");
-    await expect(page.locator("#save-status")).toContainText("Saved Day 1",{timeout:35000});
+    await unlockGalvikForBrowserFixture(page);
+    await expect(page.locator("#save-status")).toContainText("Continued saved Day 1",{timeout:35000});
     await page.evaluate(()=>{(window as any).__shopTestAdvanceDungeonTick();});
     await expect.poll(()=>page.evaluate(async()=>
       (await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectShopDressing().clock),{timeout:35000}).toBe(true);
@@ -162,6 +164,7 @@ test("LIVE Dungeon shares its roster, map and context across Observation and Gal
   }
   await page.setViewportSize({width:1600,height:900});
   await page.goto("./?e2e-pause-world");
+    await unlockGalvikForBrowserFixture(page);
   await expect(page.locator("#day")).toHaveText("Day 1",{timeout:15000});
   await expect.poll(()=>page.evaluate(()=>typeof (window as any).__shopTestAdvanceDungeonTick),{timeout:30000}).toBe("function");
   await page.evaluate(()=>{(window as any).__shopTestAdvanceDungeonTick();});
@@ -701,6 +704,7 @@ if(process.env.DSM_LIVE_PREVIEWS==="1"){
     const capture=(name:string)=>page.screenshot({path:testInfo.outputPath("live-shop-"+name+".jpg"),quality:90});
     await page.setViewportSize({width:960,height:540});
     await page.goto("./?e2e-pause-world");
+    await unlockGalvikForBrowserFixture(page);
     await expect(page.locator("#save-status")).toHaveText(/Saved Day 1|Continued saved Day 1/,{timeout:35000});
     await page.setViewportSize({width:1440,height:810});
     await page.reload();
@@ -779,7 +783,8 @@ if(subject.includes("[forge-preview]")||process.env.DSM_FORGE_PREVIEWS==="1"){
       const {GameStore}=await import("/Dungeon-Shop-Master/src/game/gameStore.ts");
       const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
       const {setupCellarForgeHud}=await import("/Dungeon-Shop-Master/src/forgeHud.ts");
-      const s=createGameState(7351);
+      const {withUnlockedGalvik}=await import("/Dungeon-Shop-Master/tests/galvikFixture.ts");
+    const s=withUnlockedGalvik(createGameState(7351));
       const store=new GameStore({...s,adventurers:s.adventurers.map((h,i)=>i!==1?h:{
         ...h,gold:30,role:"healer",inventory:{bread:2,healing:1},equipment:{weapon:"Staff",weaponQuality:"Fine",armor:null}}),
         shopEconomy:{...s.shopEconomy,materialStorage:{"iron-ore":1,coal:1,"ghoul-leather":2}}});
@@ -836,6 +841,7 @@ if(subject.includes("[forge-preview]")||process.env.DSM_FORGE_PREVIEWS==="1"){
 test("Galvik terrain brushes use real left and right clicks without a confirmation rail",async({page},testInfo)=>{
   await page.setViewportSize({width:1440,height:810});
   await page.goto("./?e2e-pause-world");
+    await unlockGalvikForBrowserFixture(page);
   await expect.poll(()=>page.evaluate(()=>typeof (window as any).__shopTestAdvanceDungeonTick),{timeout:30000}).toBe("function");
   await page.evaluate(()=>{(window as any).__shopTestAdvanceDungeonTick();});
   await page.locator("#open-dungeon").click();
@@ -923,7 +929,8 @@ test("the shop announces named commissions once and keeps them distinct on reloa
     const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
     const {mountCommissionHud}=await import("/Dungeon-Shop-Master/src/commissionHud.ts");
     const {serializeSave,parseSave}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
-    const s=createGameState(7351);
+    const {withUnlockedGalvik}=await import("/Dungeon-Shop-Master/tests/galvikFixture.ts");
+    const s=withUnlockedGalvik(createGameState(7351));
     const store=new GameStore({...s,adventurers:s.adventurers.map((h,i)=>i!==1&&i!==2?h:{
       ...h,status:"at-shop",floor:"shop",gold:30,role:"healer",inventory:{...h.inventory,bread:2,healing:1},equipment:{weapon:"Staff",weaponQuality:"Fine",armor:null}})});
     const panel=document.createElement("aside");panel.id="shop-service-brief";

@@ -1,3 +1,4 @@
+import {galvikUnlockBlock} from "./game/galvikProgression.ts";
 import {uiIcon} from "./uiIcons.ts";
 import type {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
 import type {Scene} from "@babylonjs/core/scene";
@@ -368,7 +369,7 @@ export function setupFishingHud(
 
   return {
     open(){
-      if(active)return false;
+      if(active||galvikUnlockBlock(store.state,"fishing"))return false;
       active=true;phase="ready";reel=null;
       correct=0;misses=0;round=0;
       aim.dataset.grade="";

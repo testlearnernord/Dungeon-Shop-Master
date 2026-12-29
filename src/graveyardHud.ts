@@ -1,3 +1,4 @@
+import {galvikUnlockBlock} from "./game/galvikProgression.ts";
 import type {GameStore} from "./game/gameStore.ts";
 import type {Camera} from "@babylonjs/core/Cameras/camera";
 import {cellarGraveyardPose} from "./game/cellarRoom.ts";
@@ -55,7 +56,10 @@ export function setupGraveyardHud(store:GameStore,camera:Camera,shopActive:()=>b
   }
   if(!list.children.length)list.textContent=page==="stored"?"No bodies interred yet.":"No adventurers awaiting recovery.";
  }
- const open=()=>{if(entry.hidden||dialog.open||document.querySelector("dialog[open]"))return;if(document.pointerLockElement)document.exitPointerLock();signature="";message.textContent="";render();dialog.showModal();};
+ const open=()=>{if(entry.hidden||galvikUnlockBlock(store.state,"graveyard")||dialog.open||document.querySelector("dialog[open]"))return;if(document.pointerLockElement)document.exitPointerLock();signature="";message.textContent="";render();dialog.showModal();};
  entry.onclick=open;window.addEventListener("keydown",event=>{if(event.code==="KeyE"&&!event.repeat&&!entry.hidden&&!dialog.open&&!document.querySelector("dialog[open]")&&!(event.target instanceof HTMLElement&&event.target.matches("input,textarea,select,button"))){event.preventDefault();open();}},true);
- return {update(){entry.hidden=!shopActive()||dialog.open||Math.abs(camera.position.y-CELLAR_FLOOR_Y-1.6)>2||Math.hypot(camera.position.x-cellarGraveyardPose(store.state).x,camera.position.z-cellarGraveyardPose(store.state).z)>3;if(dialog.open)render();}};
+ return {update(){entry.hidden=!shopActive()||dialog.open||Math.abs(camera.position.y-CELLAR_FLOOR_Y-1.6)>2||Math.hypot(camera.position.x-cellarGraveyardPose(store.state).x,camera.position.z-cellarGraveyardPose(store.state).z)>3;const block=galvikUnlockBlock(store.state,"graveyard");
+   const label=block??"E · Graveyard";
+   if(entry.textContent!==label)entry.textContent=label;entry.disabled=!!block;
+   if(dialog.open)render();}};
 }

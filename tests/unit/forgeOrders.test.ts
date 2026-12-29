@@ -1,3 +1,4 @@
+import {withUnlockedGalvik} from "../galvikFixture.ts";
 import {craftAtCellarForge} from "../../src/game/cellarForge.ts";
 import {checkoutQueueIndex,CHECKOUT_LINE_MAX_CUSTOMERS} from "../../src/game/checkoutQueue.ts";
 import {lastWorldTickOfDay} from "../../src/game/worldClock.ts";
@@ -23,7 +24,7 @@ function forgeFine(store:GameStore,id:string){
   return result.message;
 }
 function fixture(ore=1){
-  const base=createStockedShopState(7351);
+  const base=withUnlockedGalvik(createStockedShopState(7351));
   const adventurers=base.adventurers.map((h,i)=>i>=3?h:{...h,role:"healer" as const,
     gold:i===2?0:price,equipment:{weapon:"Staff",weaponQuality:"Fine" as const,armor:"Leather Vest"},
     inventory:{...h.inventory,bread:ECONOMY.breadTarget,healing:ECONOMY.healingTarget}});
@@ -272,6 +273,7 @@ test("counter pickup waits behind a full line, survives reload and can be served
   reload();
   const paid=payReservedShopCart(store.state,second,false,"Tettel").state;
   assert.equal(paid.shopEconomy.balance,store.state.shopEconomy.balance+price);
+  assert.equal(paid.galvikXpTenths,store.state.galvikXpTenths+price*5+80);
   assert.equal(paid.shopEconomy.bag[output],0);
   assert.equal(paid.shopCarts.length,0);
   parseSave(serializeSave(paid));
@@ -279,7 +281,7 @@ test("counter pickup waits behind a full line, survives reload and can be served
 
 test("matched shelf demand distinguishes restock, minimum finish and direct purchase",()=>{
   for(const seed of [7351,42]){
-    const s=createStockedShopState(seed);
+    const s=withUnlockedGalvik(createStockedShopState(seed));
     for(const weapon of ["Staff","Forged Staff"])for(const grade of ["none","Common","Fine"]){
       const buyer=s.adventurers[1];
       const t={...s,adventurers:[{...buyer,role:"healer" as const,gold:price,

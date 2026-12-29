@@ -23,6 +23,19 @@ test("title menu starts no campaign until New Game / Load Game and preserves cur
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
   await expect(page.locator("#music-track")).toHaveText("A Place to Return – Reimagined");
   const original=await saved(page);expect(original).not.toBeNull();
+  expect(original?.galvikXpTenths).toBe(0);
+  const progression=page.locator("#galvik-progress-toggle");
+  await expect(progression).toContainText("Lv 1");
+  await expect(progression).toContainText("0 / 20 XP");
+  await progression.click();
+  const milestones=page.locator("#galvik-progress-details");
+  await expect(milestones).toBeVisible();
+  await expect(milestones.locator(".galvik-milestone")).toHaveCount(5);
+  await expect(milestones).toContainText("Wallshaper");
+  await expect(milestones).toContainText("Lightweaver");
+  await expect(milestones).toContainText("Graveyard");
+  await page.keyboard.press("Escape");
+  await expect(milestones).toBeHidden();
   // The actual owner-supplied Tettel rig must load in the physical shop.
   // This is a read-only visual probe, not an employee simulation.
   await expect.poll(async()=>page.evaluate(async()=>{
@@ -90,6 +103,7 @@ test("Dev Mode starts stocked, permits a bulk order and leaves both saves intact
   await page.locator("#menu-dev").click();
   await expect(page.locator("#save-status")).toContainText("Dev Mode",{timeout:30000});
   await expect(page.locator("#inventory .capacity")).toContainText("∞");
+  await expect(page.locator("#galvik-progress-toggle")).toContainText("All unlocked");
   await expect(page.locator("#inventory [data-quickbar-slot][data-item-id]")).toHaveCount(6);
   await expect(page.locator("#export-save,#import-save,#recover-save")).toHaveCount(0);
   await page.keyboard.press("b");

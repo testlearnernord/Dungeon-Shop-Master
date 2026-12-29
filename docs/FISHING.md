@@ -1,10 +1,9 @@
-# Cellar fishing — Alpha v62
+# Cellar fishing — Alpha v63
 
 The owner-rejected flooded-chest/Dredge/pond ore transfer has been removed.
 Fishing keeps the existing successful-catch counter and recovery of up to 15
 spent mana; ordinary dungeon chest loot and workshop material ownership are
-unchanged. The strict v62 schema rejects v61 and older, including old salvage
-fields in a forged v62 save. No migration (previous owner direction).
+unchanged. Fishing unlocks at Galvik level 4 and each successful catch awards 3 merchant XP in the same commit, in addition to the existing mana recovery. The strict v63 schema rejects v62 and older, including old salvage fields in a forged current save. No migration (previous owner direction).
 
 A successful reel bar commits exactly one catch in GameStore. The presentation
 then uses the real hooked shadow coordinates, lifts a reused physical fish
