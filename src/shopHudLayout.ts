@@ -43,10 +43,18 @@ export function setupShopStatusToggle():void {
     audio.setAttribute("aria-expanded",String(open));
   };
   audio.addEventListener("click",()=>toggleAudio(audio.getAttribute("aria-expanded")!=="true"));
+  const progression=document.querySelector<HTMLButtonElement>("#galvik-progress-toggle")!;
+  const milestones=document.querySelector<HTMLElement>("#galvik-progress-details")!;
+  const showProgress=(open:boolean)=>{
+    progression.setAttribute("aria-expanded",String(open));milestones.hidden=!open;
+    if(open)show(false);
+  };
+  progression.addEventListener("click",()=>showProgress(!!milestones.hidden));
   const dismiss=(target:EventTarget|null)=>{
     const inside=(el:Element)=>target instanceof Node&&el.contains(target);
     if(!inside(mixer)&&!inside(audio))toggleAudio(false);
     if(!inside(button)&&!inside(content)&&!content.hidden)show(false);
+    if(!inside(progression)&&!inside(milestones))showProgress(false);
     if(!inside(controls))controls.open=false;
     if(!inside(people)&&!inside(document.querySelector("#adventurer-details")!)&&
        people.getAttribute("aria-expanded")==="true")people.click();

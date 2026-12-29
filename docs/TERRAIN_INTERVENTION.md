@@ -1,4 +1,4 @@
-# Galvik world brushes — Alpha v62
+# Galvik world brushes — Alpha v63
 
 ## Owner intent
 Observation remains the primary experience; interventions are optional, local,
@@ -13,7 +13,7 @@ denied casts neither spend mana nor generate a successful effect.
 | 02 Flooded Halls | Tideweaver | Dry → shallow → deep (5 per step) | Deep → shallow → dry (5 per step) |
 | 03 Lantern Galleries | Lightweaver | Kindle local source (10) | Extinguish selected source (5) |
 
-Mana costs are proposals for playtesting, not final balance. The cursor predicts
+Wallshaper requires Galvik level 2, Tideweaver level 5 and Lightweaver level 6 (Dev Mode bypasses these gates). Locked tools and direct command paths share the same eligibility check. Mana costs are proposals for playtesting, not final balance. The cursor predicts
 each action through the same command that commits it. Time freeze remains free;
 stationary clicks cast, drag orbits, and returning to observation resumes time.
 Selecting a brush uses the full divine map without closing the inspected dossier.

@@ -1,3 +1,4 @@
+import {galvikUnlockBlock} from "./galvikProgression.ts";
 import {buybackPose,buybackSolid,buybackDock} from "./buybackChestPlacement.ts";
 import {wallTorchPlacementProblem} from "./wallTorchSupport.ts";
 import {isWallTorchId,pointTouchesShopBounds} from "./furnitureRegistry.ts";
@@ -35,6 +36,9 @@ export function resolveFurniturePlacement(
   const unchanged=(problem:string,message:string):FurniturePlacementResult=>({
     state,problem,message,
   });
+  const feature=draft.id==="cellar-forge"?"forge":draft.id==="cellar-pond"?"fishing":draft.id==="cellar-graveyard"?"graveyard":null;
+  const block=feature&&galvikUnlockBlock(state,feature);
+  if(block)return unchanged(block,block);
   if(draft.id==="galvik-portrait")return unchanged("The portrait is a fixed secret passage.", "The portrait is a fixed secret passage.");
   if(isWallTorchId(draft.id)){
     const pose={id:draft.id,x:draft.x,z:draft.z,rotation:draft.rotation};

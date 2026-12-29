@@ -1119,7 +1119,7 @@ function validateState(value: unknown): asserts value is GameState {
     "seed", "rngState", "populationConfig", "nextAdventurerId",
     "dungeonWorlds", "shopLayout", "shopCarts", "shopDebts",
     "shopRoom","bedroomFurniture","rosterBoard","wallClock",
-    "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","galvik","buybackChestOpen","fallenHeroes",
+    "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","galvik","galvikXpTenths","buybackChestOpen","fallenHeroes",
   ], ["commissions","wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics","caveTrollXp","corpseRecovery","graveyard","cellarGraveyard"]);
   if(state.caveTrollXp!==undefined){const xp=integer(state.caveTrollXp,"payload.caveTrollXp",0,100000000);if(xp%MONSTER_XP_PER_KILL)fail("payload.caveTrollXp","must be whole kill awards");}
   const room=state.shopRoom;
@@ -1150,6 +1150,7 @@ function validateState(value: unknown): asserts value is GameState {
       rotation:integer(raw.rotation,"payload.cellarPond.rotation",0,3) as 0|1|2|3};
   }
   integer(state.cellarFishCaught,"payload.cellarFishCaught",0,1000000);
+  integer(state.galvikXpTenths,"payload.galvikXpTenths",0,Number.MAX_SAFE_INTEGER);
   if(typeof state.buybackChestOpen!=="boolean")fail("payload.buybackChestOpen","must be a boolean");
   if(typeof state.cellarDoorOpen!=="boolean")
     fail("payload.cellarDoorOpen","must be a boolean");

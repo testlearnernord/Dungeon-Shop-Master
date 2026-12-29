@@ -3,7 +3,7 @@ import test from "node:test";
 import {FISHING_FLICKS,scoreFishingFlick,REQUIRED_FLICKS,
   FLICK_DISTANCE_BY_COUNTER,FLICK_SAMPLE_MS,FLICK_WINDOW_MS,fishingFlickDistanceFor,
   fishingFlickProgress,fishingDirectionFor} from "../../src/game/fishingSkill.ts";
-import {createGameState} from "../../src/game/gameState.ts";
+import {createUnlockedGameState as createGameState} from "../galvikFixture.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 

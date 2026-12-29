@@ -1,3 +1,4 @@
+import {galvikLevel} from "./galvikProgression.ts";
 import type {GameState,WorldEvent} from "./gameState.ts";
 import {ITEMS} from "./economy.ts";
 import {getCounterPlacement} from "./shopLayout.ts";
@@ -84,5 +85,16 @@ export function projectShopRewards(before:GameState,after:GameState,source:strin
   if(source==="fish"&&after.cellarFishCaught>before.cellarFishCaught)
     result.push({...cellarPondPose(after),y:CELLAR_FLOOR_Y+1.4,label:"CAVE FISH CAUGHT",
       tokens:[{kind:"fish",amount:after.cellarFishCaught-before.cellarFishCaught}]});
+  const delta=after.galvikXpTenths-before.galvikXpTenths;
+  if(delta>0){
+    // One award per committed operation, at its existing feedback anchor.
+    const index=result.findIndex(r=>r.registerCash||r.label.endsWith("SOLD LOOT")||r.label==="FORGED"||r.label==="CAVE FISH CAUGHT");
+    if(index>=0){
+      const reward=result[index],level=galvikLevel(after);
+      const tokens:RewardToken[]=[...reward.tokens,{kind:"xp",amount:delta/10}];
+      if(level>galvikLevel(before))tokens.push({kind:"level",amount:level});
+      result[index]={...reward,tokens};
+    }
+  }
   return result;
 }

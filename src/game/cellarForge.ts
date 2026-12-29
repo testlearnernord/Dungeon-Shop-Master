@@ -1,3 +1,4 @@
+import {awardGalvikXp,forgeXp,galvikUnlockBlock} from "./galvikProgression.ts";
 import {changeGrades,gradedLabel,type Quality} from "./gearQuality.ts";
 import type {GameState} from "./gameState.ts";
 import {bagCapacity,ITEMS,type ItemId,type MaterialItemId} from "./economy.ts";
@@ -17,8 +18,10 @@ export const isForgeOutput=(id:string):id is ForgeOutput=>
   Object.hasOwn(FORGE_RECIPES,id);
 
 export function craftAtCellarForge(
-  state:GameState,output:ForgeOutput,quality?:Quality,
+  state:GameState,output:ForgeOutput,quality?:Quality,handForged=false,
 ):{state:GameState;message:string}{
+  const block=galvikUnlockBlock(state,"forge");
+  if(block)return {state,message:block};
   if(!isForgeOutput(output))
     return {state,message:"That recipe is not available at the cellar forge."};
   const item=ITEMS.find(value=>value.id===output);
@@ -39,7 +42,7 @@ export function craftAtCellarForge(
   for(const key of Object.keys(recipe) as MaterialItemId[])
     nextStorage[key]-=recipe[key];
   const stock=quality?changeGrades(state.shopEconomy,output,[...(state.shopEconomy.grades?.[output]??[]),quality]):state.shopEconomy;
-  return {state:{...state,shopEconomy:{...stock,
+  return {state:{...state,galvikXpTenths:awardGalvikXp(state,forgeXp(quality,handForged)),shopEconomy:{...stock,
     materialStorage:nextStorage,
     bag:{...state.shopEconomy.bag,[output]:
       state.shopEconomy.bag[output]+1} as Record<ItemId,number>}},

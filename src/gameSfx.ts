@@ -598,6 +598,13 @@ export class GameSfx {
         this.noise(output,now+.12,.14,1350,.09,"bandpass",1.2);
         this.tone(output,now+.19,.09,210*pitch,130*pitch,.055,"triangle");
         break;
+      case "galvik-level-up":
+        // Resonant glass and bronze, using the existing SFX mixer.
+        this.tone(output,now,.82,770,770,.20,"sine");
+        this.tone(output,now+.03,.66,1540,1525,.065,"triangle");
+        this.tone(output,now+.12,1.08,1155,1155,.17,"sine");
+        this.tone(output,now+.12,.78,2310,2280,.045,"sine");
+        break;
       case "fishing-catch":
         this.tone(output,now,.22,460*pitch,650*pitch,.19,"sine");
         this.tone(output,now+.17,.38,630*pitch,970*pitch,.16,"triangle");

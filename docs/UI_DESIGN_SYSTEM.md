@@ -12,7 +12,11 @@ The burial court and volcanic mine share one scene-local stone material pair per
 > and [ROADMAP](ROADMAP.md). Implemented capabilities and future packages
 > are distinguished there; package numbers are not reserved.
 
-## Galvik direct terrain tools (v62)
+## Galvik progression (v63)
+
+The left shop glance owns the merchant level and narrow violet XP bar beneath the existing day/gold row. Click to open a compact bronze disclosure with the next five authored milestones, existing ability/item sprites, short labels and cumulative thresholds. It uses the same dismissal behavior, spacing, palette, dialog hiding and input modes as shop details. An earned level briefly glows and plays a mixer-controlled SFX; real committed shop rewards use the existing floating XP/level tokens. No new modal, art atlas, state authority or feedback engine. Honor reduced motion; the current cap shows MAX and accrued XP. See [progression](GALVIK_PROGRESSION.md).
+
+## Galvik direct terrain tools (v63)
 
 The bottom dock selects a brush, never a confirmation sheet. Hover a visible
 tile for left/right action, cost and rejection reasons. A stationary click casts;

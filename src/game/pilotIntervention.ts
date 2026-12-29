@@ -1,3 +1,4 @@
+import {galvikUnlockBlock} from "./galvikProgression.ts";
 import {changeMana,manaAvailable,POWER_COST} from "./galvikPowers.ts";
 import type {SpatialDungeonWorld} from "./spatialDungeonExploration.ts";
 import {hasDungeonLineOfSight} from "./heroPerception.ts";
@@ -15,6 +16,8 @@ export function witnessedOpening(world:SpatialDungeonWorld,id:string,tick:number
 
 /** Only valid authored seals, monotonic committed overlay. Caller owns divine pause. */
 export function openPilotWall(state:GameState,floor:number,id:PilotWallId):{state:GameState;message:string}{
+  const block=galvikUnlockBlock(state,"wall");
+  if(block)return {state,message:block};
   if(!state.liveDungeon.enabled||floor!==1)return {state,message:"Wallbreaker is only available on the pilot floor."};
   const layout=liveExpeditionLayout(state,1),wall=layout.pilot?.walls.find(w=>w.id===id);
   if(!wall||tileAt(layout,wall.x,wall.z)!=="wall")return {state,message:"No intact seal at this target."};

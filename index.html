@@ -34,11 +34,22 @@
       <section id="hud" aria-live="polite">
 
         <section class="day-panel" aria-label="Day clock">
+          <div class="shop-hud-core">
           <div class="shop-hud-glance" aria-label="Shop status">
             <div class="shop-title">Galvik’s Shop</div>
             <strong id="day">Loading…</strong>
             <p id="merchant-gold"></p>
             <button id="toggle-shop-status" class="shop-panel-toggle" type="button" aria-expanded="false" aria-controls="shop-status-content">Show shop details</button>
+          </div>
+          <button id="galvik-progress-toggle" type="button" aria-expanded="false" aria-controls="galvik-progress-details">
+            <span class="galvik-progress-level"></span>
+            <span class="galvik-progress-track" aria-hidden="true"><span class="galvik-progress-fill"></span></span>
+            <span class="galvik-progress-value"></span>
+          </button>
+          </div>
+          <div id="galvik-progress-details" hidden aria-label="Galvik progression">
+            <div class="galvik-progress-heading"><strong>The Progression of Galvik</strong><small></small></div>
+            <ol class="galvik-milestones" aria-label="Upcoming unlocks"></ol>
           </div>
           <p id="save-status" role="status">Loading campaign…</p>
           <nav class="shop-quick-actions" aria-label="Shop actions">

@@ -103,7 +103,7 @@ test("Monster progression is individual, real killer-attributed and reward-scale
   assert.deepEqual(loot,rollProgressionBonusLoot(seed,site.id,0,[400]));
 });
 
-import {createGameState} from "../../src/game/gameState.ts";
+import {createUnlockedGameState as createGameState} from "../galvikFixture.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {serializeSave,parseSave} from "../../src/game/campaignSave.ts";
 import {claimUniqueRelics,galvikManaCapacity} from "../../src/game/uniqueRelics.ts";

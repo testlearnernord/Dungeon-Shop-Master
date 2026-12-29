@@ -1,11 +1,18 @@
+import {unlockGalvikForBrowserFixture} from "./browserGalvikFixture";
 import {test,expect} from "@playwright/test";
 
-test("the pond is visible on first entry and opens fishing by E @ci-smoke",async({page})=>{
+test("the pond is visible on first entry, unlocks at level 4 and opens fishing by E @ci-smoke",async({page})=>{
   test.setTimeout(90000);
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
-  await page.goto("./");
+  await page.goto("./?e2e-pause-world");
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtFishingPond());
+  await page.keyboard.press("e");
+  await expect(page.locator("#fishing-hud")).toBeHidden();
+  await expect(page.locator("#status")).toContainText("level 4");
+  await unlockGalvikForBrowserFixture(page);
+  await page.evaluate(()=>{(window as any).__shopTestPauseWorld(false);});
   const water=await page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectFishingPond());
   expect(water).toEqual({exists:true,visible:true,pickable:true});
@@ -135,6 +142,7 @@ test("lands a real fish through alternating mouse input and lifts it into view",
   page.on("pageerror",e=>errors.push(e.message));
   await page.goto("./?e2e-pause-world");
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
+  await unlockGalvikForBrowserFixture(page);
   await page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtFishingPond());
   await page.keyboard.press("e");

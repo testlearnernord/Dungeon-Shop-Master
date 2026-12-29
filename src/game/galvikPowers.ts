@@ -1,3 +1,4 @@
+import {galvikUnlockBlock} from "./galvikProgression.ts";
 import type {GameState} from "./gameState.ts";
 import {galvikManaCapacity} from "./uniqueRelics.ts";
 import {WORLD_TICKS_PER_GAME_MINUTE} from "./worldClock.ts";
@@ -32,6 +33,8 @@ export function changeMana(state:GameState,cost:number):GalvikState{
 }
 
 export function floodPowerBlock(state:GameState,floor:number,power:FloodPower):string|null{
+  const lock=galvikUnlockBlock(state,"water");
+  if(lock)return lock;
   if(power!=="ebb")return "Unknown flood power.";
   if(!state.liveDungeon.enabled||floor!==2)return "Available on Floor 02.";
   if(power==="ebb"&&state.galvik.ebbUntil>state.worldClock.tick)return "The water is already low.";
@@ -48,6 +51,8 @@ export function castFloodPower(state:GameState,floor:number,power:FloodPower){
 
 /** Floor-wide light is deliberately symmetric: monsters see further too. */
 export function lumenPowerBlock(state:GameState,floor:number):string|null{
+  const lock=galvikUnlockBlock(state,"light");
+  if(lock)return lock;
   if(!state.liveDungeon.enabled||floor!==3)return "Available on Floor 03.";
   if(state.galvik.lumenUntil>state.worldClock.tick)return "The galleries are already illuminated.";
   return manaAvailable(state)<POWER_COST.lumen?"Not enough mana.":null;

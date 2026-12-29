@@ -1,3 +1,4 @@
+import {awardGalvikXp,GALVIK_XP,galvikUnlockBlock} from "./galvikProgression.ts";
 import {refillDevResources} from "./devSession.ts";
 import {terrainIntervention,type TerrainBrush} from "./terrainIntervention.ts";
 import type {DungeonPoint} from "./dungeonLayout.ts";
@@ -216,8 +217,8 @@ export class GameStore {
     const grade=finishWork(output,events);
     if(!grade)return {grade:null,message:"Finish both sides first."};
     const quality=grade==="Common"?undefined:grade;
-    const result=orderId?serveForgeOrder(this.current,orderId,output,"craft",quality):
-      craftAtCellarForge(this.current,output,quality);
+    const result=orderId?serveForgeOrder(this.current,orderId,output,"craft",quality,true):
+      craftAtCellarForge(this.current,output,quality,true);
     if(result.state===this.current)return {grade:null,message:result.message};
     this.replace(result.state,"forge");
     return {grade,message:result.message};
@@ -303,9 +304,11 @@ export class GameStore {
   }
 
   recordCellarCatch():string {
+    const block=galvikUnlockBlock(this.current,"fishing");
+    if(block)return block;
     if(this.current.cellarFishCaught>=1000000)return "Fishing record is full.";
     const state=this.current,galvik=changeMana(state,-CATCH_MANA);
-    this.replace({...state,galvik,cellarFishCaught:state.cellarFishCaught+1},"fish");
+    this.replace({...state,galvik,galvikXpTenths:awardGalvikXp(state,GALVIK_XP.catch),cellarFishCaught:state.cellarFishCaught+1},"fish");
     const restored=manaAvailable(this.current)-manaAvailable(state);
     return "Cave fish caught! Total: "+this.current.cellarFishCaught+"."+
       (restored?" +"+restored+" mana.":"");

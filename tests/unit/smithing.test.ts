@@ -1,3 +1,4 @@
+import {withUnlockedGalvik} from "../galvikFixture.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {GameStore} from "../../src/game/gameStore.ts";
@@ -25,7 +26,7 @@ function sequence(output:ForgeOutput,offset=0){
 }
 const item="forged-staff";
 function workshop(){
-  const state=createStockedShopState(7351);
+  const state=withUnlockedGalvik(createStockedShopState(7351));
   const adventurers=state.adventurers.map((h,i)=>i!==1?{...h,gold:0}:{...h,gold:30,
     equipment:{weapon:"Staff",weaponQuality:"Fine" as const,armor:null},
     inventory:{...h.inventory,bread:2,healing:1}});

@@ -1,3 +1,4 @@
+import {withUnlockedGalvik} from "../galvikFixture.ts";
 import {createStockedShopState} from "./shopFixtures.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -214,7 +215,7 @@ test("real credit is silent; cash and repayment are grouped into a single paid r
   assert.deepEqual(reward.tokens.find(t=>t.kind==="debt"),{kind:"debt",amount:-principal});
 });
 test("forge feedback reports actual consumed inputs and created output, not unsuccessful attempts",()=>{
-  const base=shopState();
+  const base=withUnlockedGalvik(shopState());
   const stocked={...base,shopEconomy:{...base.shopEconomy,materialStorage:{"iron-ore":1,coal:1,"ghoul-leather":0}}};
   const crafted=craftAtCellarForge(stocked,"forged-staff").state;
   assert.notStrictEqual(crafted,stocked);

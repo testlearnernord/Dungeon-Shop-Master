@@ -1,3 +1,4 @@
+import {galvikUnlockBlock} from "./galvikProgression.ts";
 import {itemIcon} from "../uiIcons.ts";
 import type { MerchantAction } from "./merchantActions.ts";
 import type { GameStore } from "./gameStore.ts";
@@ -336,11 +337,11 @@ export class InteractionSystem {
       } else if(target?.kind==="buyback-chest"&&button===0&&this.store){
         this.message=hit.distance<=this.maxInteractionDistance?this.store.toggleBuybackChest():"Move closer to the chest.";
       } else if(target?.kind==="cellar-pond"&&button===0){
-        this.message=hit.distance<=this.maxInteractionDistance&&this.openFishing()
-          ?"Fishing at the underground pond.":"Move closer to the water.";
+        this.message=hit.distance>this.maxInteractionDistance?"Move closer to the water.":
+          (this.store&&galvikUnlockBlock(this.store.state,"fishing"))??(this.openFishing()?"Fishing at the underground pond.":"The water cannot be reached.");
       } else if(target?.kind==="cellar-forge"&&button===0){
-        this.message=hit.distance<=this.maxInteractionDistance&&this.openForge()
-          ?"The cellar forge is ready.":"Move closer to the anvil.";
+        this.message=hit.distance>this.maxInteractionDistance?"Move closer to the anvil.":
+          (this.store&&galvikUnlockBlock(this.store.state,"forge"))??(this.openForge()?"The cellar forge is ready.":"The anvil cannot be reached.");
       } else if(target?.kind==="cellar-door"&&button===0&&this.store){
         this.message=hit.distance<=this.maxInteractionDistance
           ?this.store.toggleCellarDoor():"Move closer to the portrait.";
@@ -369,11 +370,9 @@ export class InteractionSystem {
     } else if(target?.kind==="buyback-chest"&&this.store){
       this.message=this.store.toggleBuybackChest();
     } else if(target?.kind==="cellar-pond"){
-      this.message=this.openFishing()
-        ?"Fishing at the underground pond.":"The water cannot be reached.";
+      this.message=(this.store&&galvikUnlockBlock(this.store.state,"fishing"))??(this.openFishing()?"Fishing at the underground pond.":"The water cannot be reached.");
     } else if(target?.kind==="cellar-forge"){
-      this.message=this.openForge()
-        ?"The cellar forge is ready.":"The anvil cannot be reached.";
+      this.message=(this.store&&galvikUnlockBlock(this.store.state,"forge"))??(this.openForge()?"The cellar forge is ready.":"The anvil cannot be reached.");
     } else if(target?.kind==="cellar-door"&&this.store){
       this.message=this.store.toggleCellarDoor();
     } else if(target?.kind==="debt-book"){

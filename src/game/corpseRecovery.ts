@@ -1,3 +1,4 @@
+import {galvikUnlockBlock} from "./galvikProgression.ts";
 import type {GameState} from "./gameState.ts";
 import {liveExpeditionLayout,dungeonDownStair,dungeonShortestPath,tileAt,type DungeonPoint} from "./dungeonLayout.ts";
 import {employeeRoute,employeeSegmentClear,employeeCustomerSegmentClear,employeeWalkable} from "./employeeNavigation.ts";
@@ -30,6 +31,8 @@ const distance=(a:DungeonPoint,b:DungeonPoint)=>Math.hypot(a.x-b.x,a.z-b.z);
 const portal=shopPortalServicePoint("leaving"),arrival=shopPortalServicePoint("entering");
 /** A manual, exclusive assignment. No automatic hero corpse looting. */
 export function startCorpseRecovery(state:GameState,heroId:string):{state:GameState;message:string}{
+ const block=galvikUnlockBlock(state,"graveyard");
+ if(block)return {state,message:block};
  if(state.corpseRecovery&&state.corpseRecovery.phase!=="delivered")return {state,message:"Tettel already has a recovery assignment."};
  const body=state.fallenHeroes.find(b=>b.heroId===heroId);
  if((state.graveyard??[]).some(b=>b.heroId===heroId))return {state,message:"This body is already in the Graveyard."};
