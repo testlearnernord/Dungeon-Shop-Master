@@ -13,6 +13,7 @@ import {createMerchantActions} from "./game/merchantActions.ts";
 import "./cursedThreshold.css";
 
 const lines={
+  market:["Is that… fresh butter?"],
   trapdoor:["Fresh timber. Somebody’s been busy."],
   ferry:["Passage to the other side. One way."],
   wake:["Lilies. Someone’s gone to considerable expense."],
@@ -21,6 +22,7 @@ const lines={
   daylight:["I’d forgotten what green looked like.","Gods. It’s still there."],
 };
 const verdict={
+  market:["I was going to open on Sundays."],
   trapdoor:["He put me with the returns. Fair enough."],
   ferry:["The other side. Of the bloody counter."],
   wake:["Lovely service. I’d have stayed for the burial."],
@@ -73,7 +75,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     age=ending=ash=0;ready=false;
     body=createMerchantActions(trip.scene,trip.lens,()=>sfx.soundEnabled,()=>sfx.soundVolume,
       ()=>!trip?.story||!ending,()=>ash);
-    hud.inert=true;
+
     store.beginEscape();
     armed=false;opening=0;hint.hidden=true;response.hidden=true;
     document.body.classList.add("curse-active");
@@ -103,7 +105,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     camera.movement.resetPanVelocity();camera.movement.resetRotationVelocity();
     body?.dispose();body=null;
     trip.story?.dispose?.();trip.scene.dispose();trip=null;
-    hud.inert=false;vision.hidden=dust.hidden=true;
+    vision.hidden=dust.hidden=true;
     flash.style.opacity="0";
     delete ui.dataset.journey;delete ui.dataset.phase;
     vision.style.removeProperty("--blink");
@@ -118,12 +120,21 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     if(trip)leave(true);
     armed=false;opening=0;response.hidden=true;hint.hidden=true;
   }
+  // Keep the live shop status and reticle accessible without activating
+  // remote shop commands (including keyboard-generated button clicks).
+  hud.addEventListener("click",event=>{
+    if(trip){event.preventDefault();event.stopImmediatePropagation();}
+  },true);
+  function serve(){
+    if(ready&&!ending&&trip?.story?.interact?.())body?.play("checkout");
+  }
   window.addEventListener("keydown",event=>{
     if(event.ctrlKey||event.metaKey||event.altKey)return;
     const code=event.code;
     if(trip){
       if(code==="KeyM"||travelKeys.has(code))return;
       event.stopImmediatePropagation();event.preventDefault();
+      if(!event.repeat&&code==="KeyE")serve();
       if(!event.repeat&&(code==="Escape"||code==="KeyQ"))leave(true);
       return;
     }
@@ -143,7 +154,8 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     }
     sfx.play("portal-lock");
   },true);
-  canvas.addEventListener("pointerdown",()=>{
+  canvas.addEventListener("pointerdown",event=>{
+    if(trip&&event.button===0)serve();
     if(trip&&!document.pointerLockElement)void canvas.requestPointerLock()?.catch(()=>{});
   });
   function renderTrip(dt:number){
@@ -162,7 +174,10 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     if(!ending){
       age+=dt;
       exit=trip.walk(dt);
-      if(kind==="daylight"&&lens.position.z>8){
+      if(trip.story?.caption){
+        const line=trip.story.caption();
+        if(saying.textContent!==line)saying.textContent=line;
+      }else if(kind==="daylight"&&lens.position.z>8){
         if(saying.textContent!=="Oh. It’s warm.")saying.textContent="Oh. It’s warm.";
       }
       else if(age>4&&saying.textContent)saying.textContent="";
@@ -181,7 +196,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
         if(beat.done){leave();return;}
         if(ui.dataset.phase!==beat.phase)ui.dataset.phase=beat.phase;
         if(saying.textContent!==beat.caption)saying.textContent=beat.caption;
-        flash.style.background="#060408";flash.style.opacity=String(beat.blackout);
+        flash.style.background=beat.flashColor??"#060408";flash.style.opacity=String(beat.blackout);
         vision.style.setProperty("--blink",String(beat.blackout));
         if(!beat.rendered)trip.scene.render();
         return;
@@ -228,7 +243,8 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     veil(time,aperture);
     if(armed&&opening===1&&camera.position.z>=SHOP_PORTAL_DOOR_Z-.88)enter();
   }
-  return {door,update,cancel,get active(){return !!trip;},
+  return {door,update,cancel,get marketMusic(){return !!trip&&ready&&kind==="market"&&ui.dataset.phase!=="lightning";},
+    get active(){return !!trip;},
     render:(seconds:number)=>renderTrip(document.hidden?0:Math.min(.1,seconds))};
 }
 

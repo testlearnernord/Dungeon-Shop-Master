@@ -2,7 +2,8 @@ body.curse-active #game>:not(#renderCanvas,#hud),
 body.curse-ending #hud,
 body.curse-active #hud :is(#shop-shelf-focus,#status,#mining-mode-indicator,#shop-service-brief),
 body.curse-active :is(.npc-wish-bubble,#world-event-feed){visibility:hidden!important}
-body.shop-closed #hud #day::after{content:" · Closed";color:#ffb689}
+body.curse-active #hud *{pointer-events:none!important}
+body.shop-closed:not(:has(#threshold[data-journey="market"])) #hud #day::after{content:" · Closed";color:#ffb689}
 #threshold{position:fixed;inset:0;pointer-events:none;z-index:240;user-select:none;
  text-align:center;color:var(--ld-text);font:var(--shop-face);text-shadow:0 2px 6px #000,0 1px 2px #000}
 #threshold [hidden]{display:none}

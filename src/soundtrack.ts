@@ -69,7 +69,7 @@ export class SceneSoundtrack {
         const audio=new Audio(import.meta.env.BASE_URL+"audio/"+track.file);
         audio.id="music-"+scene+(index===0?"":index===1?"-previous":"-legacy")+"-audio";
         audio.loop=true;
-        audio.preload=index===0&&scene!=="menu"?"metadata":"none";
+        audio.preload=index===0&&scene!=="menu"&&scene!=="market"?"metadata":"none";
         audio.volume=0;audio.hidden=true;audio.setAttribute("aria-hidden","true");
         audio.addEventListener("error",()=>{
           if(this.audioFor(this.scene)!==audio||!this.enabled)return;
@@ -211,6 +211,11 @@ export class SceneSoundtrack {
     }else if(!isFightScene(next)){
       this.dungeonBed=null;
     }
+    if(previous==="market"){
+      const tune=this.audioFor(previous);
+      tune.pause();tune.volume=0;
+    }
+    if(next==="market")this.audioFor(next).currentTime=0;
     this.scene=next;
     this.combatEntrySeconds=entry;
     if(this.enabled&&this.started)this.fadeTo(next,previous);

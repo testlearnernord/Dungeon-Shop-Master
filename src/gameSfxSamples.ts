@@ -9,6 +9,7 @@ export interface SfxSample {
   readonly maxSeconds: number;
 }
 export const SFX_SAMPLES: Partial<Record<GameSfxCue, readonly SfxSample[]>> = {
+  "market-lightning": [{file:"market-lightning.mp3",gain:.92,maxSeconds:3.85}],
   "ghoul-aggro": [{file:"ghoul/ghoul_aggro_shriek.wav",gain:.44,maxSeconds:1.70}],
   "ghoul-attack": [{file:"ghoul/ghoul_attack_grunt.wav",gain:.39,maxSeconds:.65}],
   "ghoul-growl": [

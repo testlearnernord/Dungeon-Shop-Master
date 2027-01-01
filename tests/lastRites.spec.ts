@@ -23,14 +23,14 @@ test("the hatch, last ferry and wake play through from a saved valley visit",asy
   await expect.poll(async()=>page.evaluate(async()=>
     (await import("/Dungeon-Shop-Master/tests/scene.ts")).shopSceneReady()),{timeout:45000}).toBe(true);
   const count=(await inspect()).scenes;
-  for(const kind of ["trapdoor","ferry","wake","choices"]){
+  for(const kind of ["trapdoor","ferry","wake","market","choices"]){
     await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts"))
       .inspectPlayer({x:-4,y:1.7,z:10.98}));
     await expect(hint).toBeVisible({timeout:15000});
     await expect(hint).toContainText("Open shop");
     await page.keyboard.press("e");
     await expect(ward).toHaveAttribute("data-journey",kind,{timeout:35000});
-    if(kind==="choices"){
+    if(kind==="choices"||kind==="market"){
       await page.keyboard.press("q");
     }else{
       await still(kind,930);
@@ -38,7 +38,8 @@ test("the hatch, last ferry and wake play through from a saved valley visit",asy
       try{
         await expect(ward).toHaveAttribute("data-phase",/fall|crossing|vigil/,{timeout:32000});
       }finally{await page.keyboard.up("w");}
-      const phases=kind==="trapdoor"?["blackout","entrance","drag","shop"]:
+      if(kind==="trapdoor")await still("shaft",1040);
+      const phases=kind==="trapdoor"?["blackout","entrance","arrival","drag","shop"]:
         kind==="ferry"?["bank"]:["refused"];
       for(const phase of phases){
         await expect(ward).toHaveAttribute("data-phase",phase,{timeout:35000});

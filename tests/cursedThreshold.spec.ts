@@ -19,7 +19,7 @@ test("all three false doors return to the till across two full escape cycles",as
   await page.keyboard.press("o");
   await expect(hint).toContainText("Open shop");
   const count=(await inspect()).scenes;
-  const cycle=["choices","leash","daylight","trapdoor","ferry","wake"];
+  const cycle=["choices","leash","daylight","trapdoor","ferry","wake","market"];
   const attempts=[...cycle,...cycle,"choices"];
   for(const [index,kind] of attempts.entries()){
     await place(10.98);
@@ -37,8 +37,8 @@ test("all three false doors return to the till across two full escape cycles",as
     }
     await page.waitForTimeout(780);
     if(index<3)await still(kind);
-    if(index===6||index===12){
-      const strafe=index===6?"a":"d";
+    if(index===cycle.length||index===2*cycle.length){
+      const strafe=index===cycle.length?"a":"d";
       await page.keyboard.down(strafe);
       await expect.poll(async()=>Math.abs((await inspect()).walkX??0),
         {timeout:14000,intervals:[45]}).toBeGreaterThan(3.2);
@@ -66,7 +66,7 @@ test("all three false doors return to the till across two full escape cycles",as
     expect(back.collisions&&back.gravity).toBe(true);
     expect((await inspect()).scenes).toBe(count);
     if(kind==="choices")await expect(page.locator(".ward-verdict")).toContainText(
-      index===0?"Freedom":index===6?"Home":"Mercy");
+      index===0?"Freedom":index===cycle.length?"Home":"Mercy");
     if(index<3)await still("return-"+kind);
   }
   await place(8);

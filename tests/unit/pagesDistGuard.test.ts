@@ -21,6 +21,7 @@ function fixture(){
   put("dist/assets/index-123.css","body{color:inherit}");
   const audio=[
     "voice/galvik-prologue.mp3",
+    "a-penny-for-tomorrow.mp3","sfx/market-sparrows.mp3","sfx/market-lightning.mp3",
     "the-lean-season.mp3","beneath-the-surface.mp3","no-safe-passage.mp3",
     "desperate-measures.mp3","the-things-that-remain.mp3",
     "behind-the-fifth-door-quiet-hours.mp3","beneath-the-threshold-v2.mp3","blood-on-credit.mp3",
@@ -56,7 +57,7 @@ test("Pages dist contains correctly based JS/CSS, 32 creature sounds and all req
     const status=verifyPagesDist(root);
     assert.equal(status.base,BASE);
     assert.equal(status.htmlAssets,2);
-    assert.equal(status.audio.count,44);
+    assert.equal(status.audio.count,47);
     assert.equal(status.models.count,3);
     assert.equal(status.hq.count,12);
     assert.equal(status.audio.bytes>0,true);

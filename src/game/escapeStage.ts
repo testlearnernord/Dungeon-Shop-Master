@@ -27,10 +27,13 @@ export interface EscapeBeat{
   blackout:number;
   done:boolean;
   rendered?:boolean;
+  flashColor?:string;
 }
 export interface EscapeStory{
   walk(dt:number):number;
   finish(t:number,reduced:boolean):EscapeBeat;
+  interact?():boolean;
+  caption?():string;
   castReady?():boolean;
   dispose?():void;
 }

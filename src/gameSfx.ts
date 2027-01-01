@@ -399,6 +399,51 @@ export class GameSfx {
     osc.start(at); osc.stop(at + duration + 0.015);
   }
 
+  /** Decode the thunder while the customers approach. The birds belong
+   * only to the market and follow the effects mix, independently of music. */
+  marketAmbience(){
+    const ctx=this.unlock();
+    if(ctx)this.queueSample("market-lightning.mp3",ctx);
+    const birds=new Audio(import.meta.env.BASE_URL+"audio/sfx/market-sparrows.mp3");
+    birds.loop=true;birds.volume=0;
+    let started=false;
+    return {
+      update:()=>{
+        birds.volume=this.soundEnabled&&this.passesPreviewMix("world","environment")?this.soundVolume*.88:0;
+        if(!started&&birds.volume>0){
+          started=true;
+          void birds.play().catch(()=>{});
+        }
+      },
+      stop:()=>{birds.pause();birds.removeAttribute("src");birds.load();},
+    };
+  }
+
+  /** Follow the displayed fall, even if a shader stalls. Stop at contact
+   * or cancellation instead of letting a fixed-length whoosh play on. */
+  shaftWind(){
+    if(!this.soundEnabled||!this.passesPreviewMix("world","environment"))return;
+    const ctx=this.unlock(),out=this.route();
+    if(!ctx||!out||!this.noiseBuffer)return;
+    const air=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
+    air.buffer=this.noiseBuffer;air.loop=true;
+    filter.type="bandpass";filter.Q.value=.72;
+    air.connect(filter);filter.connect(out);
+    out.gain.value=0;
+    air.start();
+    return {
+      follow:(depth:number)=>{
+        out.gain.setTargetAtTime(.055+.34*Math.sqrt(depth),ctx.currentTime,.034);
+        filter.frequency.setTargetAtTime(190+1080*depth,ctx.currentTime,.05);
+      },
+      stop:()=>{
+        out.gain.setTargetAtTime(0,ctx.currentTime,.004);
+        air.stop(ctx.currentTime+.02);
+        air.onended=()=>{air.disconnect();filter.disconnect();out.disconnect();};
+      },
+    };
+  }
+
   private noise(
     out: AudioNode, at: number, duration: number,
     cutoff: number, level: number, filterType: BiquadFilterType = "lowpass",
@@ -540,7 +585,7 @@ export class GameSfx {
       case "curse-impact":
         this.noise(output,now,.14,630,.35,"lowpass",.72);
         this.tone(output,now,.37,149,32,.32,"sine");
-        this.tone(output,now+.06,2.4,1860,1640,.032,"sine");
+        this.tone(output,now+.04,1.52,1740,1440,.021,"sine");
         break;
       case "curse-drag":
         this.noise(output,now,.58,570,.105,"bandpass",.7);
