@@ -104,6 +104,7 @@ test("universal wall furniture mounts to real mined wall, survives saves and blo
     uniqueRelics:[{id:"surveyor-plan",status:"carried",heroId,foundDay:1}],
     dungeonWorlds:[{floor:source.floor,world:{...emptySpatialDungeonWorld(),
       resolvedFeatureIds:[source.siteId],siteCycles:[{id:source.siteId,cycle:0,resolvedDay:1}]}}]});
+  assert(store.setBuybackReserve(0));
   assert(store.buybackAtChest(heroId,buybackDock(initial.shopLayout)));
   const room=carvedWall();
   store.restore({...store.state,shopRoom:room});

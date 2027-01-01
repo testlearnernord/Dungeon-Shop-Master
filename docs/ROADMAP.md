@@ -15,12 +15,13 @@ Current owner direction: lightweight LIVE combat dioramas and concurrent Galvik 
 
 ## Current development order
 
-**2026-12-28 stability checkpoint:** #628, #629, #630 and #633 merged. [Recovered campaign evidence and performance checkpoint](CAMPAIGN_RECOVERY_AND_PERFORMANCE.md): all eight original reports and 575 post-fix daily observations preserved; one matched 100-day report, seven partial scenarios. Owner-approved next direction: #636 Galvik progression foundation first, then #635 veteran economy / authentic hero gold sinks under #376/#599. Distinguish merchant liquidity from actual hero expenditure and retain #428/#294 manual acceptance. No automatic long campaigns or new tier/durability mechanics until their scoped design is approved.
+**2026-12-28 stability checkpoint:** #628, #629, #630 and #633 merged. [Recovered campaign evidence and performance checkpoint](CAMPAIGN_RECOVERY_AND_PERFORMANCE.md): all eight original reports and 575 post-fix daily observations preserved; one matched 100-day report, seven partial scenarios. The #636 foundation shipped in #637 at `c32c59a` with [Pages run 52557994419](https://github.com/testlearnernord/Dungeon-Shop-Master/actions/runs/52557994419). First-session work covers #638 and part of #621. Veteran spending remains a separate design under #635, #376 and #599. Distinguish merchant liquidity from actual hero expenditure and retain #428/#294 manual acceptance. No automatic long campaigns or new tier/durability mechanics until their scoped design is approved.
 
 [Priority index #623](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/623) · #617 exposes current commission requests upstairs. The #618 and #619 trial pairs next-day delivery with counter collection. #599 separates minimum-grade commissions from ordinary stockouts. The [merchant audit](MERCHANT_LOOP_AUDIT.md) records one naturally generated order through paid pickup and equipped re-entry. The new progression gates change the opening economy, so earlier v62 evidence is historical. Check short representative v63 sessions before #635 veteran economy; align #621 onboarding and #620 environmental arena work with the same trajectory. HQ review #622 is deferred.
 
 | Issue | Scope | State |
 | --- | --- | --- |
+| [#638](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/638) | The first day of Galvik | Cash reserve, discounted material sales, skippable live service hints and missed unlocks. Keep #621 open for real commission teaching and a first-time playtest. |
 | [#636](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/636) | The Progression of Galvik | Initial levels 1–6, earned XP, shared HUD and existing facility/power access; manual pacing, interface and audio acceptance pending |
 | [#594](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/594) | Flooded Halls and mana | Direct water editing plus six templates merged; rejected pond salvage removed in v62 |
 | [#595](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/595) | Floor 03: light, visibility, autonomous route decisions | Six authored galleries and local lighting merged; observer lighting and compact brush feedback refined by the gallery rendering change; local attack recovery implemented, manual art/audio/interaction and balance remain open |
@@ -86,7 +87,7 @@ Central manual gameplay and visual checklist, including all transferred acceptan
 ## Ideas / icebox — no implementation authorization
 
 - #447: optional paid Galvik's Inn/guest house and possible relationships.
-- #448: exploratory fishing, Tettel progression and rare cosmetic rewards. Meaningful fishing integration remains open; fish-for-XP is not approved.
+- #448: exploratory fishing, Tettel progression and rare cosmetic rewards. Meaningful fishing integration remains open; fish award Galvik XP. Tettel gains no fishing XP.
 - Longer-term save/roster/event/recording growth, validation latency and dependency cleanup: open a focused task when measured evidence justifies it.
 - Additional floors, T3, new monsters, employee types, topology, broader lore and the 100-floor ambition remain uncommitted.
 
@@ -147,7 +148,7 @@ HQ Animation Completion candidate: seven missing semantic slots now selectable (
 **HQ RC checkpoint (2026-12-13):** #562 exact-head gates passed and merged (`2fc5bb6`). [Release-candidate audit](HQ_HERO_RELEASE_CANDIDATE.md) records actual surface coverage and open gates. Full roster matrix and real LIVE floor/arena saved-fixture test are explicitly scoped to RC; no default activation. Historical exploration, table miniatures, real-device and owner art acceptance remain open. No equipment thaw.
 
 
-**Owner override (2026-12-13):** Hero Memory & Relationships #566 frozen indefinitely, not next after HQ. #563 merged 82ddff6 with all 34 identities and both real LIVE tests green. Immediate priority extreme CI reduction: ordinary PR TypeScript + six core unit files and one title/save/load smoke; all HQ/RC/roster/headwear/scheduled checks manual. Actual Pages deployment retains baked build/verification. #564/#565 remain outstanding, no new gameplay epic authorized. See CI_POLICY.md.
+**Owner override (2026-12-13):** Hero Memory & Relationships #566 frozen indefinitely, not next after HQ. #563 merged 82ddff6 with all 34 identities and both real LIVE tests green. Immediate priority extreme CI reduction: ordinary PR TypeScript, the curated unit suite and the menu smoke suite; all HQ/RC/roster/headwear/scheduled checks manual. Actual Pages deployment retains baked build/verification. #564/#565 remain outstanding, no new gameplay epic authorized. See CI_POLICY.md.
 
 **Owner stop decision (2026-12-13):** finish only #564 historical exploration and #565 Galvik's Table in that order, then CUT / pause HQ development. No automatic follow-on features, no automatic Hero Memory, no equipment thaw. Technical/visual acceptance and default-mode decision are not silently implied; report unresolved items and wait for owner direction.
 

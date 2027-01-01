@@ -15,7 +15,7 @@ export function withPurchasedSurveyorPlan(state:GameState):GameState{
   if(!hero)throw Error("Fixture requires a living shop visitor");
   const prior=state.dungeonWorlds.find(w=>w.floor===source.floor);
   if(prior)throw Error("Fixture requires an untouched discovery floor");
-  const staged:GameState={...state,
+  const staged:GameState={...state,shopEconomy:{...state.shopEconomy,buybackReserve:0},
     uniqueRelics:[...(state.uniqueRelics??[]),{id:"surveyor-plan",status:"carried",heroId:hero.id,cycle:0,foundDay:state.day}],
     dungeonWorlds:[...state.dungeonWorlds,{floor:source.floor,world:{
       heroes:[],resolvedFeatureIds:[source.siteId],
@@ -24,5 +24,5 @@ export function withPurchasedSurveyorPlan(state:GameState):GameState{
   };
   const bought=buybackAtChest(staged,hero.id,BUYBACK_DOCK);
   if(!bought.uniqueRelics?.some(r=>r.id==="surveyor-plan"&&r.status==="purchased"))throw Error("Fixture purchase was rejected");
-  return bought;
+  return {...bought,shopEconomy:{...state.shopEconomy,balance:bought.shopEconomy.balance}};
 }

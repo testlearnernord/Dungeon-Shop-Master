@@ -590,8 +590,7 @@ setupExpeditionArchiveHud(canvas,camera,store,
 isShopActive=()=>!arena.isActive&&!dungeon.isActive&&
   !observationTransition.isTransitioning&&
   !(bedtime?.isBlocking??false)&&!(fishing?.isActive??false);
-setupGalvikProgressHud(store,sfx,()=>!replacingCampaign&&!arena.isActive&&!dungeon.isActive&&
-  !observationTransition.isTransitioning&&!(bedtime?.isBlocking??false));
+const progressionHud=setupGalvikProgressHud(store,sfx,()=>!replacingCampaign&&isShopActive());
 setupShopRewardFeedback(scene,camera,store,sfx,()=>!replacingCampaign&&!arena.isActive&&!dungeon.isActive&&
   !observationTransition.isTransitioning&&!(bedtime?.isBlocking??false));
 store.subscribeCommitted((before,after,source)=>{
@@ -778,6 +777,8 @@ engine.runRenderLoop(() => {
           // Same boundary as the accounting ledger: dawn is included,
           // new-day physical services are not, even at the same tick.
           worldFeed.finishSleepCapture(dawn.worldClock.tick,true);
+          // The ledger owns overnight milestones. First-tick services still get a shop notice.
+          progressionHud.acknowledgeNight();
           advanceSharedPhysicalStep();
         }finally{shopTickInProgress=false;}
         ledger!.open(session.before,dawn,worldFeed.lastSleep);
@@ -845,6 +846,7 @@ engine.runRenderLoop(() => {
   } else {
     // The tabletop contains an actual 3D diorama inside THIS shop Scene.
     // It reads the selected LIVE floor, never running a second world engine.
+    progressionHud.present();
     buybackChest.update(engine.getDeltaTime()/1000);
     tableVisuals.updateLiveFloor(dungeon.selectedLiveFloor,camera.position);
     employeeVisuals.render(paused||worldClockPacer.isPaused?1:worldClockPacer.presentationAlpha);

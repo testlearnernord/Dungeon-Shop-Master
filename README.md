@@ -24,7 +24,7 @@ Current contract: V.005 ALPHA, strict campaign schema v63 (npm version and displ
 | Shop | First-person physical shop, mining, movable furniture, four-slot shelves, 24-unit bag, TAB inventory and six editable quickbar slots |
 | Commerce | Wholesale T1 stock, actual physical customers, unpaid carts, staffed LIVE cashier, receipts, credit/debt, restock waits and automatic physical material buyback and explicit used-equipment purchase |
 | World | One 50-ms saved world tick; 28,800 ticks per day (24 unpaused real minutes). Galvik's movable wall clock reads it. Bed accelerates the same ticks to dawn; three-chapter ledger with missed World Echoes |
-| Dungeon | Authored Floors 01–02, existing seeded Floors 03–09, autonomous heroes and parties, real loot, traps, renewable Ghoul packs and returns |
+| Dungeon | Authored Floors 01–03, existing seeded Floors 04–09, autonomous heroes and parties, real loot, traps, renewable Ghoul packs and returns |
 | Boss | Floor-10 Cave Troll for eligible 2–3-hero parties; shared combat engine, unique grabs/throws and lava |
 | Forge | Real material buyback, T2 class gear, named customer requests, two-face hand smithing and workmanship grades independent of tier |
 | Cellar | Secret portrait passage, stairs, fishing pond, forge, Galvik's Table and Tettel's Graveyard |
@@ -52,12 +52,13 @@ Build shelves with N, buy wholesale stock with B, organize your bag/quickbar wit
 | Middle-click on shelf | Assign selected quickbar product; click again with the same product (or an empty selection) to clear an empty, unreserved slot |
 | Shift + left / right click | Fill / empty reachable slot, respecting stock rules |
 | B / F | Open wholesale / select urgent restock item |
+| B → Recovered | Keep 10g by default for restocking, adjust the automatic purchase reserve or sell materials at a loss when short on cash |
 | E / hold E at bed | Interact / end the day |
 | Y / N at a waiting gear seller | Accept one offered item / decline the offer |
 | N | Build a shelf; interact with the fixed portrait to access the cellar |
 | P / R / Q while placing | Move furniture / rotate |
 | U / Shift+U | Mine exposed rock / unlock another expansion tier (shop tiers 2–3 require the purchased Surveyor's Plan), including in the cellar. Exposed stone and flagstone now share world-aligned UVs with the original shop and dungeon viewer |
-| E at cellar pond | Cast a line; perform three quick accurate mouse flicks to catch a fish |
+| E at cellar pond | From level 4, track the fish with alternating reel inputs and counter breakouts |
 | R outside placement | Adventurer roster |
 | G / H | Dungeon spectator / Expedition Archive |
 | J / V | Employee priorities / Developer Combat Lab and asset inspector |

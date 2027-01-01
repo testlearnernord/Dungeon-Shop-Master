@@ -1,6 +1,6 @@
 # Documentation index
 
-Trait 2.0 candidate based on main f303af5, 2026-12-02. **V.005 ALPHA, strict campaign schema v55.** Source, tests and explicit owner decisions outrank prose. Open PRs are not merged functionality.
+**V.005 ALPHA, strict campaign schema v63.** Source, tests and explicit owner decisions outrank prose. Open PRs are not merged functionality.
 
 ## Start here
 

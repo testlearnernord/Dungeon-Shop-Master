@@ -6,3 +6,12 @@
 .buyback-token-row{margin-left:auto;flex-wrap:wrap}
 .buyback-token{color:var(--ld-gold)}
 .buyback-token svg{width:32px;height:32px}
+.buyback-settings,.buyback-salvage{
+ display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:10px 8px;border-block:var(--shop-seam)
+}
+#trade #buyback-reserve{width:7em;padding:5px}
+.buyback-settings strong,.market-warning{color:var(--ld-gold)}
+.buyback-settings small,.buyback-salvage small{flex:1 0 100%;color:var(--ld-muted)}
+.buyback-salvage button{display:inline-flex;align-items:center;gap:6px}
+.buyback-salvage svg{width:28px;height:28px}
+.buyback-salvage[hidden],.buyback-salvage [hidden],.market-warning:empty{display:none}

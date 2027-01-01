@@ -73,7 +73,7 @@ test("paid physical discovery unlocks expansion, conserves gold and validates sa
   assert.match(store.unlockShopExpansion(2),/Surveyor/);
   const atShop:GameState={...store.state,adventurers:store.state.adventurers.map(h=>h.id!==plan.heroId?h:{
     ...h,status:"at-shop",floor:"shop",inventory:{...h.inventory,finds:{}},
-  }),shopEconomy:{...store.state.shopEconomy,balance:SURVEYOR_PLAN_PRICE}};
+  }),shopEconomy:{...store.state.shopEconomy,buybackReserve:0,balance:SURVEYOR_PLAN_PRICE}};
   const closed={...atShop,buybackChestOpen:false};
   const broke={...atShop,shopEconomy:{...atShop.shopEconomy,balance:SURVEYOR_PLAN_PRICE-1}};
   for(const unavailable of [closed,broke]){

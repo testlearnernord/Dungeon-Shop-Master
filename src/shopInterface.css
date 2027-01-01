@@ -203,3 +203,14 @@ dialog .ui-gold-icon{width:19px;height:19px;vertical-align:middle}
  #hud .galvik-progress-fill{transition:none}
  #hud #galvik-progress-toggle[data-level-up=true]{animation:none}
 }
+#hud #shop-service-brief .first-day-hint{
+ max-width:min(322px,90vw);text-align:left;white-space:normal;
+ font-size:.9em;line-height:1.4;background:var(--shop-paper);border-left:2px solid var(--ld-line)
+}
+#hud .first-day-hint button{border-left:var(--shop-seam);padding-inline-start:10px}
+#hud .day-panel:has(#galvik-progress-details:not([hidden])){z-index:9}
+#hud .galvik-unlock-notice{
+ position:absolute;left:var(--ld-inset);top:86px;padding:8px 14px;max-width:min(350px,88vw);
+ color:var(--ld-gold);background:var(--shop-paper);border-left:2px solid var(--ld-line);pointer-events:none
+}
+@media(max-width:720px){#hud .galvik-unlock-notice{top:113px}}

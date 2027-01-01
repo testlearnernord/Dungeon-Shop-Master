@@ -215,7 +215,7 @@ test("Surveyor is one canonical catalogue relic with paid or Graveyard acquisiti
  const relics=claimUniqueRelics([],result,1,0,seed);
  assert.equal(relics.length,1);assert.equal(relics[0].id,"surveyor-plan");assert.equal(relics[0].heroId,hero.id);
  assert.equal(claimUniqueRelics(relics,result,1,0,seed),relics);
- const atShop={...state,uniqueRelics:relics,adventurers:state.adventurers.map(h=>h.id===hero.id?{...h,status:"at-shop" as const,floor:"shop" as const,inventory:{...h.inventory,finds:{}}}:h),dungeonWorlds:[{floor:hero.floor,world:{...result.world,heroes:[]}}]};
+ const atShop={...state,shopEconomy:{...state.shopEconomy,balance:22},uniqueRelics:relics,adventurers:state.adventurers.map(h=>h.id===hero.id?{...h,status:"at-shop" as const,floor:"shop" as const,inventory:{...h.inventory,finds:{}}}:h),dungeonWorlds:[{floor:hero.floor,world:{...result.world,heroes:[]}}]};
  const bought=buybackAtChest(atShop,hero.id,buybackDock(atShop.shopLayout));
  assert.equal(relicExpansionTier(bought),2);assert.equal(bought.shopEconomy.balance,atShop.shopEconomy.balance-12);
  assert.equal(bought.events.filter(e=>e.type==="relic-buyback"&&e.relicId==="surveyor-plan").length,1);

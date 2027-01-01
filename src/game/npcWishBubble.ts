@@ -67,7 +67,10 @@ export function positionNpcBubble(
   }
   const gutter=dungeon?Math.min(rail+132,rect.width/2):0;
   const x=Math.max(gutter,Math.min(rect.width-gutter,clip.x));
-  const y=dungeon?Math.min(clip.y-16,rect.height-88):clip.y;
+  // Keep the full request icon and countdown below the shop toolbar.
+  // The compact layout stacks a second row. Other NPC labels stay anchored.
+  const shopTop=root.classList.contains("npc-wish-bubble")?(rect.width<=720?176:142):0;
+  const y=dungeon?Math.min(clip.y-16,rect.height-88):Math.max(clip.y,shopTop);
   root.hidden=false;
   root.style.transform=`translate(${Math.round(rect.left+x)}px,
     ${Math.round(rect.top+y)}px) translate(-50%,-100%)`;

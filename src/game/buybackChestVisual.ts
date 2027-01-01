@@ -6,6 +6,7 @@ import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
 import {DynamicTexture} from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import type {Scene} from "@babylonjs/core/scene";
 import type {GameStore} from "./gameStore.ts";
+import {buybackBudget} from "./economy.ts";
 import {BUYBACK_CHEST as C,buybackPose} from "./buybackChestPlacement.ts";
 
 export function createBuybackChest(scene:Scene,store:GameStore){
@@ -54,20 +55,22 @@ export function createBuybackChest(scene:Scene,store:GameStore){
     ctx.strokeStyle="#bd9458";ctx.lineWidth=8;ctx.strokeRect(8,8,1008,204);
     ctx.textAlign="center";ctx.fillStyle="#f5d7a2";ctx.font="bold 86px Georgia";ctx.fillText("SELL LOOT HERE",512,110,970);
     ctx.font="bold 38px sans-serif";ctx.fillStyle=store.state.buybackChestOpen?"#a1d3ab":"#e0a099";
-    ctx.fillText(store.state.buybackChestOpen?"OPEN · RECOVERED GOODS":"CLOSED",512,174);tex.update();
+    ctx.fillText(prior?"OPEN · "+budget+"g TO SPEND · B FOR TERMS":"CLOSED",512,174,965);tex.update();
   };
   // One picking/collision hull; decorative mesh parts are not service targets.
   const mesh=MeshBuilder.CreateBox("recovered-goods-chest",{width:W,height:H,depth:D},scene);
   mesh.parent=root;mesh.position.y=H/2;mesh.visibility=0;mesh.isPickable=true;mesh.checkCollisions=true;
   mesh.metadata={kind:"buyback-chest"};
-  let prior=store.state.buybackChestOpen;
+  let prior=store.state.buybackChestOpen,budget=buybackBudget(store.state.shopEconomy);
   hinge.rotation.x=prior?-Math.PI*.57:0;paint();
   store.subscribe(()=>{
     const state=store.state;
     const next=buybackPose(state.shopLayout);
     if(next!==pose){pose=next;root.position.set(pose.x,0,pose.z);root.rotation.y=pose.rotation*Math.PI/2;}
-    if(prior!==state.buybackChestOpen){prior=state.buybackChestOpen;paint();}
-
+    const available=buybackBudget(state.shopEconomy);
+    if(prior!==state.buybackChestOpen||(prior&&available!==budget)){
+      prior=state.buybackChestOpen;budget=available;paint();
+    }
   });
   return {mesh,update(dt:number){
     const target=prior?-Math.PI*.57:0;

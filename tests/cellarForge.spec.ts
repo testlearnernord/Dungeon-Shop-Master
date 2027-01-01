@@ -49,7 +49,7 @@ test("adventurer sells salvage at the chest before the player forges and persist
         // underprepared Floor-4 retreaters competing for the same door.
         {...hero,status:"off-duty" as const,floor:"away" as const,
           offDutyUntilTick:4800,shopStayDays:0}),
-      shopEconomy:{...state.shopEconomy,slots:state.shopEconomy.slots.map(slot=>
+      shopEconomy:{...state.shopEconomy,buybackReserve:0,slots:state.shopEconomy.slots.map(slot=>
         ({...slot,itemId:null,quantity:0}))}};
     await new CampaignStorage().saveGame(seeded);
     return {heroId:seller.id,shopGold:seeded.shopEconomy.balance,

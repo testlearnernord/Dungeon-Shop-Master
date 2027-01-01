@@ -1,4 +1,4 @@
-import {GALVIK_UNLOCK_NAMES,formatGalvikXp,galvikProgress,galvikLevel,type GalvikUnlock} from "./game/galvikProgression.ts";
+import {newlyUnlocked,GALVIK_UNLOCK_NAMES,formatGalvikXp,galvikProgress,galvikLevel,type GalvikUnlock} from "./game/galvikProgression.ts";
 import type {GameStore} from "./game/gameStore.ts";
 import type {GameSfx} from "./gameSfx.ts";
 import {galvikSprite} from "./galvikPowerSprites.ts";
@@ -29,6 +29,9 @@ export function setupGalvikProgressHud(store:GameStore,sfx:Pick<GameSfx,"play">,
   const numeral=element("span","galvik-level-number");
   level.append(uiIcon("spark"),numeral);
   button.append(uiIcon("chevron"));
+  const notice=element("div","galvik-unlock-notice");
+  notice.hidden=true;notice.setAttribute("role","status");details.after(notice);
+  let pending:GalvikUnlock[]=[];
   let previousLevel=0,lastDev=false,timeout:number|undefined;
   const render=()=>{
     const state=store.state,p=galvikProgress(state);
@@ -60,21 +63,28 @@ export function setupGalvikProgressHud(store:GameStore,sfx:Pick<GameSfx,"play">,
       content.append(threshold);return row;
     }));
   };
+  const clear=()=>{
+    window.clearTimeout(timeout);delete button.dataset.levelUp;
+    notice.hidden=true;level.removeAttribute("title");
+  };
+  const present=()=>{
+    if(!pending.length||document.hidden||!canPresent()||document.querySelector("dialog[open]"))return;
+    clear();
+    const text="Level "+galvikLevel(store.state)+" · "+pending.map(id=>GALVIK_UNLOCK_NAMES[id]).join(" · ");
+    pending=[];
+    void button.offsetWidth;
+    button.dataset.levelUp="true";
+    level.title=text;notice.textContent=text;notice.hidden=false;
+    sfx.play("galvik-level-up");
+    timeout=window.setTimeout(clear,4500);
+  };
   render();
   store.subscribeCommitted((before,after,source)=>{
     if(before.galvikXpTenths===after.galvikXpTenths&&before.devMode===after.devMode&&source!=="restore")return;
     render();
-    if(source==="restore"){
-      window.clearTimeout(timeout);delete button.dataset.levelUp;return;
-    }
-    if(!after.devMode&&galvikLevel(after)>galvikLevel(before)&&canPresent()&&!document.hidden){
-      window.clearTimeout(timeout);delete button.dataset.levelUp;
-      // Restart the existing HUD element's short flourish, not a blocking modal.
-      void button.offsetWidth;
-      button.dataset.levelUp="true";
-      level.title="Level "+galvikLevel(after)+" attained";
-      sfx.play("galvik-level-up");
-      timeout=window.setTimeout(()=>delete button.dataset.levelUp,4000);
-    }
+    if(source==="restore"||after.devMode){pending=[];clear();return;}
+    pending.push(...newlyUnlocked(before.galvikXpTenths,after.galvikXpTenths));
+    present();
   });
+  return {present,acknowledgeNight:()=>{pending=[];}};
 }

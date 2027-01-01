@@ -1,4 +1,4 @@
-import {bagCapacity,bagCapacityLabel,SHELF_GOODS,WHOLESALE_GOODS} from "./game/economy";
+import {buybackReserve,DEFAULT_BUYBACK_RESERVE,MATERIAL_ITEMS,bagCapacity,bagCapacityLabel,SHELF_GOODS,WHOLESALE_GOODS} from "./game/economy";
 import {gearForItem} from "./game/gearCatalog.ts";
 import type {GameStore} from "./game/gameStore.ts";
 import {goldIcon,itemIcon,uiIcon} from "./uiIcons.ts";
@@ -22,6 +22,9 @@ export function setupEconomyHud(canvas:HTMLCanvasElement,store:GameStore,
   const filter=document.querySelector<HTMLSelectElement>("#wholesale-category")!;
   const count=document.querySelector<HTMLElement>("#wholesale-count")!;
   const message=document.querySelector<HTMLElement>("#wholesale-message")!;
+  const warning=document.createElement("small");
+  warning.className="market-warning";
+  dialog.querySelector("#market-item")!.append(warning);
   const focus=dialog.querySelector<HTMLElement>(".market-focus")!;
   const buy=dialog.querySelector<HTMLButtonElement>("#market-buy")!;
   const presets=Array.from(dialog.querySelectorAll<HTMLButtonElement>("[data-units]"));
@@ -87,6 +90,12 @@ export function setupEconomyHud(canvas:HTMLCanvasElement,store:GameStore,
     title.title=purpose;
     const {units,limit}=quote(item);
     for(const option of presets)option.setAttribute("aria-pressed",String(preset===option.dataset.units));
+    const economy=store.state.shopEconomy;
+    const remaining=economy.balance-units*item.wholesaleCost;
+    warning.textContent=economy.balance<Math.max(1,units)*item.wholesaleCost&&economy.balance<DEFAULT_BUYBACK_RESERVE&&MATERIAL_ITEMS.some(i=>economy.materialStorage[i.id])
+      ?"Short of cash? Open Recovered to sell stored materials."
+      :!limit&&remaining<Math.max(buybackReserve(economy),2)
+        ?"Leaves "+remaining+"g in the till. The reserve only limits automatic buying.":"";
     buy.disabled=!!limit;
     buy.textContent=limit||"Buy "+units+"  ·  "+units*item.wholesaleCost+"g";
     buy.setAttribute("aria-label",limit||"Buy "+units+" "+item.name);

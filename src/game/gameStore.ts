@@ -10,8 +10,8 @@ import {openPilotWall} from "./pilotIntervention.ts";
 import {startCorpseRecovery} from "./corpseRecovery.ts";
 import type {PilotWallId} from "./dungeonLayout.ts";
 import { advanceDay, createGameState, type GameState } from "./gameState.ts";
-import { buyWholesale, discardBag, transferShelf, assignShelfItem, type ItemId } from "./economy.ts";
-import {buybackAtChest,acceptUsedGearAtChest} from "./dungeonBuyback.ts";
+import { buyWholesale, discardBag, transferShelf, assignShelfItem, type MaterialItemId, type ItemId } from "./economy.ts";
+import {buybackAtChest,acceptUsedGearAtChest,sellStoredMaterial} from "./dungeonBuyback.ts";
 import {answerCommission,reconcileCommissions,serveForgeOrder,type ForgeOrderAction} from "./forgeOrders.ts";
 import {craftAtCellarForge,type ForgeOutput} from "./cellarForge.ts";
 import type {FurnitureDraft} from "./furnitureBlueprint.ts";
@@ -195,6 +195,21 @@ export class GameStore {
     const result=openPilotWall(this.current,floor,id);
     if(result.state!==this.current)this.replace(result.state,"galvik-wallbreaker");
     return result.message;
+  }
+  dismissFirstDayHints():void{
+    if(!this.current.shopEconomy.firstDayHintsDismissed)
+      this.replace({...this.current,shopEconomy:{...this.current.shopEconomy,firstDayHintsDismissed:true}});
+  }
+  setBuybackReserve(gold:number):boolean{
+    if(!Number.isSafeInteger(gold)||gold<0)return false;
+    this.replace({...this.current,shopEconomy:{...this.current.shopEconomy,buybackReserve:gold}});
+    return true;
+  }
+  sellStoredMaterial(id:MaterialItemId,quantity:number):boolean{
+    const next=sellStoredMaterial(this.current,id,quantity);
+    if(next===this.current)return false;
+    this.replace(next,"wholesale-salvage");
+    return true;
   }
   toggleBuybackChest():string{
     const open=!this.current.buybackChestOpen;

@@ -1,3 +1,4 @@
+import {GameStore} from "../../src/game/gameStore.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createGameState,advanceDay,type GameState} from "../../src/game/gameState.ts";
@@ -70,7 +71,7 @@ test("partial payment leaves unpaid materials and all non-material finds owned",
   const after=buybackAtChest(full,id,BUYBACK_DOCK);
   assert.equal(after.adventurers[0].inventory.finds?.["healing-herb"],1);
   assert.deepEqual(after.shopEconomy.bag,bag);
-  const poor={...full,shopEconomy:{...full.shopEconomy,balance:2}};
+  const poor={...full,shopEconomy:{...full.shopEconomy,buybackReserve:0,balance:2}};
   const partial=buybackAtChest(poor,id,BUYBACK_DOCK);
   assert.equal(partial.shopEconomy.balance,0);
   assert.equal(partial.adventurers[0].inventory.finds?.["iron-ore"],1);
@@ -258,4 +259,64 @@ test("a real dungeon upgrade keeps the old owned weapon and respects bounded car
   assert.equal(hero.inventory.finds,undefined);
   const full={...hero,inventory:{...hero.inventory,finds:{"iron-ore":1000}}};
   assert.deepEqual(distributeDungeonFinds([full],["forged-sword-shield"],"upgrade",0),[full]);
+});
+
+test("the automatic budget protects real cash and is rechecked at the dock",()=>{
+  const base=stockedHero(),id=base.adventurers[0].id;
+  const store=new GameStore({...base,shopEconomy:{...base.shopEconomy,balance:13}});
+  assert.equal(wantsChestBuyback(store.state,id),true);
+  assert(store.setBuybackReserve(12));
+  assert.equal(store.buybackAtChest(id,BUYBACK_DOCK),false);
+  for(const amount of [-1,0.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1])
+    assert.equal(store.setBuybackReserve(amount),false);
+  assert.equal(store.state.shopEconomy.buybackReserve,12);
+  assert(store.setBuybackReserve(10));
+  assert(store.buybackAtChest(id,BUYBACK_DOCK));
+  assert.equal(store.state.shopEconomy.balance,11);
+  assert.deepEqual(store.state.adventurers[0].inventory.finds,{"iron-ore":1,coal:1});
+  assert.deepEqual(parseSave(serializeSave(store.state)),store.state);
+  assert.throws(()=>serializeSave({...base,shopEconomy:{...base.shopEconomy,buybackReserve:-1}}));
+});
+
+test("relic and materials share a single budget, with no transfer below the floor",()=>{
+  const base=stockedHero(),heroId=base.adventurers[0].id;
+  const ready=(balance:number):GameState=>({...base,shopEconomy:{...base.shopEconomy,balance},
+    uniqueRelics:[{id:"surveyor-plan",status:"carried",heroId,foundDay:1}]});
+  const blocked=buybackAtChest(ready(21),heroId,BUYBACK_DOCK);
+  assert.equal(blocked.uniqueRelics![0].status,"carried");
+  assert.equal(blocked.shopEconomy.balance,15);
+  for(const balance of [22,24]){
+    const after=buybackAtChest(ready(balance),heroId,BUYBACK_DOCK);
+    assert.equal(after.uniqueRelics![0].status,"purchased");
+    assert.equal(after.shopEconomy.balance,10);
+    assert.equal(after.shopEconomy.materialStorage["iron-ore"],(balance-22)/2);
+    assert.equal(after.adventurers[0].gold,base.adventurers[0].gold+balance-10);
+  }
+});
+
+test("stranded v63 shops can turn real materials into five bread without XP or revenue",()=>{
+  for(const [seed,ore,coal] of [[42,12,3],[7351,8,7]]){
+    const base=createGameState(seed);
+    const stuck={...base,galvikXpTenths:496,shopEconomy:{...base.shopEconomy,balance:0,
+      bag:{...base.shopEconomy.bag,bread:0,"healing-herb":0},
+      materialStorage:{"iron-ore":ore,coal,"ghoul-leather":7}}};
+    const store=new GameStore(parseSave(serializeSave(stuck)));
+    assert.equal(store.state.shopEconomy.buybackReserve,undefined);
+    assert.match(store.purchase("bread",1,1),/Not enough gold/);
+    const before=store.state;
+    for(const n of [0,1.2,-1,NaN,8])assert.equal(store.sellStoredMaterial("ghoul-leather",n),false);
+    assert.equal(store.sellStoredMaterial("coal",coal+1),false);
+    assert.equal(store.state,before);
+    assert(store.sellStoredMaterial("ghoul-leather",5));
+    assert.equal(store.sellStoredMaterial("iron-ore",1),false);
+    assert.equal(store.state.shopEconomy.materialStorage["ghoul-leather"],2);
+    assert.equal(store.state.shopEconomy.balance,10);
+    assert.equal(store.state.events,before.events);
+    assert.equal(store.state.shopEconomy.dailySales,before.shopEconomy.dailySales);
+    assert.match(store.purchase("bread",5,2),/Bought 5 Waybread/);
+    assert.equal(store.state.shopEconomy.balance,0);
+    assert.equal(store.state.shopEconomy.bag.bread,5);
+    assert.equal(store.state.galvikXpTenths,496);
+    assert.deepEqual(parseSave(serializeSave(store.state)),store.state);
+  }
 });
