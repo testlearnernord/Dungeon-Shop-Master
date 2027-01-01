@@ -2,6 +2,7 @@ import type {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {createFloodSurface} from "./floodSurface.ts";
 import {Constants} from "@babylonjs/core/Engines/constants";
 import {ShaderMaterial} from "@babylonjs/core/Materials/shaderMaterial";
+import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {VertexData} from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -131,6 +132,13 @@ export function createChamberAtmosphere(scene:Scene,layout:DungeonLayout,plans:r
   const data=new VertexData();
   data.positions=positions;data.uvs=uvs;data.uvs2=uvs2;data.colors=colors;data.indices=indices;
   data.applyToMesh(mesh);
+  if(parent&&positions.length){
+    // CPU vertices contain only centres. In local tile space the furthest
+    // halo corner reaches hypot(1.55,1.55,.46) * 1.24 < 2.8, including
+    // the table's maximum aspect stretch. Embers rise 2.32 plus their rim.
+    const bounds=mesh.getBoundingInfo(),pad=new Vector3(3,3,3);
+    bounds.reConstruct(bounds.minimum.subtract(pad),bounds.maximum.add(pad),mesh.computeWorldMatrix(true));
+  }
   const lamps=plans.flatMap(({room,wearSeed})=>{
     const light=scene.getLightByName("dungeon-torchlight-"+room.id);
     return light?[{light,phase:wearSeed/4294967296}]:[];
