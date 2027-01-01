@@ -36,6 +36,9 @@ export interface ShopEconomyState {
   readonly balance: number;
   readonly grades?:QualityMap;
   readonly bag: Record<ItemId, number>;
+  /** Player-set minimum for automatic chest spending only. */
+  readonly buybackReserve?:number;
+  readonly firstDayHintsDismissed?:boolean;
   /** Separate forge-input reserve. Not a bag slot, shelf, wholesale good or hotbar item. */
   readonly materialStorage:Record<MaterialItemId,number>;
   readonly slots: Slot[];

@@ -129,6 +129,15 @@ export function createEmptyShelfSlots(shelfId:string):Slot[]{
   }));
 }
 
+/** Five Waybread orders remain affordable even after a busy run of returns. */
+export const DEFAULT_BUYBACK_RESERVE=10;
+export function buybackReserve(economy:ShopEconomyState):number{
+  return economy.buybackReserve??DEFAULT_BUYBACK_RESERVE;
+}
+export function buybackBudget(economy:ShopEconomyState):number{
+  return Math.max(0,economy.balance-buybackReserve(economy));
+}
+
 export function createEconomy(): ShopEconomyState {
   return {
     balance: ECONOMY.startingGold,

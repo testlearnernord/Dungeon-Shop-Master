@@ -1,5 +1,6 @@
 import type {GameState} from "./gameState.ts";
 import type {SpatialDungeonPartyTick} from "./spatialDungeonExploration.ts";
+import {buybackBudget} from "./economy.ts";
 import {surveyorPlanSource} from "./dungeonDiscovery.ts";
 export interface RelicDefinition {
  readonly id:string;readonly name:string;readonly floor:number;readonly siteId:string;
@@ -47,6 +48,6 @@ export function claimUniqueRelics(previous:readonly OwnedRelic[],result:SpatialD
 export function availableRelicOffers(state:GameState,heroId:string):readonly OwnedRelic[]{
  const hero=state.adventurers.find(h=>h.id===heroId);
  if(!state.buybackChestOpen||!hero||hero.health<=0||hero.status!=="at-shop"||hero.floor!=="shop")return [];
- return (state.uniqueRelics??[]).filter(r=>r.status==="carried"&&r.heroId===heroId&&UNIQUE_RELICS.some(raw=>{const d:RelicDefinition=raw;return d.id===r.id&&d.acquisition!=="graveyard"&&d.price<=state.shopEconomy.balance&&hero.gold<=Number.MAX_SAFE_INTEGER-d.price;}));
+ return (state.uniqueRelics??[]).filter(r=>r.status==="carried"&&r.heroId===heroId&&UNIQUE_RELICS.some(raw=>{const d:RelicDefinition=raw;return d.id===r.id&&d.acquisition!=="graveyard"&&d.price<=buybackBudget(state.shopEconomy)&&hero.gold<=Number.MAX_SAFE_INTEGER-d.price;}));
 }
 export function galvikManaCapacity(state:GameState):number{return 100+UNIQUE_RELICS.reduce((n,d)=>n+(ownsRelic(state,d.id)?d.manaCapacity:0),0);}

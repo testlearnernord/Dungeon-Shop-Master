@@ -3,6 +3,7 @@
 // merchant actions. Physical NPC walking is NOT emulated in Node.
 import { renameSync, writeFileSync } from "node:fs";
 import {createHash} from "node:crypto";
+import {galvikUnlockBlock} from "../../src/game/galvikProgression.ts";
 import { GameStore } from "../../src/game/gameStore.ts";
 import { createGameState } from "../../src/game/gameState.ts";
 import { forecastShoppingIntents } from "../../src/game/shopperIntents.ts";
@@ -121,6 +122,7 @@ function restock(store,mode,metrics){
         store.state.shopEconomy.bag[itemId];
       let available=availableUnits();
       if(!available&&isForgeOutput(itemId)){
+        if(galvikUnlockBlock(store.state,"forge"))break;
         const reserve=store.state.shopEconomy.materialStorage;
         const recipe=FORGE_RECIPES[itemId];
         const used=Object.values(store.state.shopEconomy.bag).reduce((n,q)=>n+q,0);

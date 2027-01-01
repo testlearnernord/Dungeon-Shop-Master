@@ -3,7 +3,7 @@ import {gradedLabel,changeGrades,qualityTag,type Quality} from "./gearQuality.ts
 import {buybackDock} from "./buybackChestPlacement.ts";
 import {currentShopVisitEvents} from "./npcVisitors.ts";
 import type {GameState,WorldEvent} from "./gameState.ts";
-import {MATERIAL_ITEMS,ITEMS,bagCapacity,type MaterialItemId,type ItemId} from "./economy.ts";
+import {MATERIAL_ITEMS,ITEMS,bagCapacity,buybackReserve,buybackBudget,DEFAULT_BUYBACK_RESERVE,type MaterialItemId,type ItemId} from "./economy.ts";
 import {availableRelicOffers,UNIQUE_RELICS} from "./uniqueRelics.ts";
 
 export interface ChestMaterial {
@@ -36,7 +36,7 @@ export function wantsChestBuyback(state:GameState,heroId:string):boolean{
   const hero=state.adventurers.find(h=>h.id===heroId);
   if(!hero)return false;
   return availableRelicOffers(state,heroId).length>0||availableChestMaterials(state,heroId).some(o=>
-    o.price<=state.shopEconomy.balance&&hero.gold<=Number.MAX_SAFE_INTEGER-o.price&&
+    o.price<=buybackBudget(state.shopEconomy)&&hero.gold<=Number.MAX_SAFE_INTEGER-o.price&&
     state.shopEconomy.materialStorage[o.itemId]<Number.MAX_SAFE_INTEGER);
 }
 /** The only buyback mutation. One atomic paid drop-off; one auditable
@@ -50,20 +50,21 @@ export function buybackAtChest(state:GameState,heroId:string,position:{x:number;
   const hero=state.adventurers.find(h=>h.id===heroId)!;
   const finds={...hero.inventory.finds};
   const reserve={...state.shopEconomy.materialStorage};
+  const floor=buybackReserve(state.shopEconomy);
   let balance=state.shopEconomy.balance,gold=hero.gold;
   const receipts:WorldEvent[]=[];
   let uniqueRelics=state.uniqueRelics??[];
   // Buy unique relics first; the remaining balance funds ordinary materials.
   for(const offer of availableRelicOffers(state,heroId)){
     const def=UNIQUE_RELICS.find(r=>r.id===offer.id)!;
-    if(balance<def.price||gold>Number.MAX_SAFE_INTEGER-def.price)continue;
+    if(balance-floor<def.price||gold>Number.MAX_SAFE_INTEGER-def.price)continue;
     balance-=def.price;gold+=def.price;
     uniqueRelics=uniqueRelics.map(r=>r.id===offer.id?{...r,status:"purchased" as const}:r);
     receipts.push({id:"day-"+state.day+":"+heroId+":relic-buyback:"+def.id,type:"relic-buyback",day:state.day,adventurerId:heroId,relicId:def.id,cost:def.price,message:"Galvik acquired "+def.name+" from "+hero.name+"."});
   }
   for(const offer of availableChestMaterials(state,heroId)){
     const id=offer.itemId,price=offer.price;
-    const n=Math.min(offer.count,Math.floor(balance/price),
+    const n=Math.min(offer.count,Math.floor((balance-floor)/price),
       Math.floor((Number.MAX_SAFE_INTEGER-gold)/price),Number.MAX_SAFE_INTEGER-reserve[id]);
     if(n<=0)continue;
     balance-=n*price;gold+=n*price;reserve[id]+=n;
@@ -85,6 +86,21 @@ export function buybackAtChest(state:GameState,heroId:string,position:{x:number;
     uniqueRelics,
     shopEconomy:{...state.shopEconomy,balance,materialStorage:reserve},
     events:[...state.events,...receipts]};
+}
+
+/** Wholesale salvage is a voluntary exchange of stored inputs. Like a
+ * wholesale order it has no adventurer, sale receipt, tip or XP award. */
+export function salvagePrice(id:MaterialItemId):number{
+  return Math.floor(dungeonBuybackPrice(id)/2);
+}
+export function sellStoredMaterial(state:GameState,id:MaterialItemId,quantity:number):GameState{
+  const economy=state.shopEconomy,stock=economy.materialStorage;
+  if(economy.balance>=DEFAULT_BUYBACK_RESERVE||!Number.isSafeInteger(quantity)||quantity<1||
+    !MATERIAL_ITEMS.some(item=>item.id===id)||quantity>stock[id])return state;
+  const price=salvagePrice(id);
+  if(!price||quantity>Math.ceil((DEFAULT_BUYBACK_RESERVE-economy.balance)/price))return state;
+  return {...state,shopEconomy:{...economy,balance:economy.balance+price*quantity,
+    materialStorage:{...stock,[id]:stock[id]-quantity}}};
 }
 
 /** Used gear is never auto-purchased. Offers are projections of real ownership. */

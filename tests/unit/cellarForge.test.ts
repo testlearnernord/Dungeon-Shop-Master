@@ -154,6 +154,7 @@ for(const [role,t1,t2,t2Name] of [
     const goldBefore=initial.shopEconomy.balance+owner.gold;
     const currentHero=()=>store.state.adventurers.find(h=>h.id===hero.id)!;
     const reload=()=>store.restore(parseSave(JSON.stringify(createSave(store.state))));
+    assert(store.setBuybackReserve(0)); // Opt into buying this entire haul.
     assert.equal(store.buybackAtChest(hero.id,BUYBACK_DOCK),true);
     const costs=initial.shopEconomy.balance-store.state.shopEconomy.balance;
     assert(costs>0);
@@ -393,6 +394,7 @@ test("LIVE Ghoul victory initiates a physical salvage return and funds the next 
   assert.deepEqual(store.state,restored.state);
   assert.equal(store.state.events.filter(e=>e.type==="shop-arrival"&&e.adventurerId===hero.id).length,1);
   const gold=store.state.shopEconomy.balance+current().gold;
+  assert(store.setBuybackReserve(0)); // Opt into buying this entire haul.
   assert.equal(store.buybackAtChest(hero.id,BUYBACK_DOCK),true);
   assert.equal(availableChestMaterials(store.state).filter(o=>o.heroId===hero.id).length,0);
   assert.match(store.craftAtForge("forged-spear"),/Forged 1/);

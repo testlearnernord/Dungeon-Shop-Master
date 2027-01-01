@@ -1623,7 +1623,11 @@ function validateState(value: unknown): asserts value is GameState {
     createEmptyShelfSlots(shelf.id));
   const economy = object(state.shopEconomy, "payload.shopEconomy", [
     "balance", "bag", "materialStorage", "slots", "dailySales",
-  ],["grades"]);
+  ],["grades","buybackReserve","firstDayHintsDismissed"]);
+  if(economy.buybackReserve!==undefined)
+    integer(economy.buybackReserve,"payload.shopEconomy.buybackReserve",0);
+  if(economy.firstDayHintsDismissed!==undefined&&typeof economy.firstDayHintsDismissed!=="boolean")
+    fail("payload.shopEconomy.firstDayHintsDismissed","must be a boolean");
   const reserve=object(economy.materialStorage,"payload.shopEconomy.materialStorage",
     ["iron-ore","coal","ghoul-leather"]);
   for(const id of ["iron-ore","coal","ghoul-leather"] as const)
