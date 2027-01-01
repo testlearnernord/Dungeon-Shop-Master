@@ -7,6 +7,12 @@ body.prologue-active :is(.npc-wish-bubble,#world-event-feed){visibility:hidden!i
  color:var(--ld-text);font-family:var(--ld-face);cursor:default;
  text-shadow:0 2px 6px #000,0 1px 2px #000;user-select:none
 }
+.prologue-hold,.prologue-still{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:-3
+}
+.prologue-hold{z-index:-2;opacity:0}
+.prologue-still.recovering{opacity:0;transition:opacity .8s ease}
+.prologue-still[hidden]{display:none}
 #galvik-prologue::before,.prologue-curtain{
  content:"";position:absolute;inset:0;background:#050407;z-index:-1
 }

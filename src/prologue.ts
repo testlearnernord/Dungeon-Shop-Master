@@ -2,7 +2,7 @@ import {FreeCamera} from "@babylonjs/core/Cameras/freeCamera";
 import {PointLight} from "@babylonjs/core/Lights/pointLight";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
-import {Mesh} from "@babylonjs/core/Meshes/mesh";
+import {createProloguePicture} from "./prologuePicture.ts";
 import {shopFinish} from "./game/shopJoinery.ts";
 import {aura,Stonework} from "./game/arenaDressing.ts";
 import {SHOP_PORTAL_X,SHOP_PORTAL_DOOR_Z} from "./game/shopPortal.ts";
@@ -65,8 +65,10 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
   const aim=Vector3.Zero();
   const events=new AbortController();
   const {signal}=events;
-  const voice=sfx.soundEnabled&&sfx.soundVolume>0?new Audio(import.meta.env.BASE_URL+"audio/voice/galvik-prologue.mp3"):null;
+  const voice=sfx.soundEnabled&&sfx.soundVolume>0?new Audio(import.meta.env.BASE_URL+"audio/voice/galvik-prologue.mp3?v=morning"):null;
   let active=true,started=false,paused=false,skipped=false,leaving=false;
+  const picture=createProloguePicture(root,curtain);
+  let current=prologueFrame(0,motion.matches);
   let roomDrawn=false,warmStart:number|null=null;
   let lens:FreeCamera,fill:PointLight,restore:()=>void;
   let portal:ReturnType<typeof createThreshold>,strike:()=>void;
@@ -97,6 +99,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
     if(leaving)return;
     leaving=true;
     events.abort();
+    picture.dispose();
     voice?.pause();voice?.removeAttribute("src");voice?.load();voice?.remove();
     music.setPrologueGain(1);
     if(mode==="preview"){
@@ -127,6 +130,9 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
   return {
     get active(){return active;},
     get paused(){return paused;},
+    afterRender(canvas:HTMLCanvasElement){
+      roomDrawn=picture.present(canvas,current,performance.now());
+    },
     mount(scene:Scene,player:FreeCamera,canvas:HTMLCanvasElement,flash:()=>void,onReturn:()=>void){
       player.detachControl();
       lens=new FreeCamera("galvik-prologue",Vector3.Zero(),scene);
@@ -136,15 +142,12 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       fill.range=5;fill.renderPriority=10;
       strike=flash;
       portal=createThreshold(scene);
-      const wall=scene.getMeshByName("back-middle-wall");
-      const drawn=wall instanceof Mesh?wall.onBeforeDrawObservable.addOnce(()=>{roomDrawn=true;}):null;
       const labels=scene.meshes.filter(mesh=>mesh.isVisible&&
         (mesh.name==="employee-label-tettel"||mesh.name.startsWith("npc-")&&mesh.name.endsWith("-label")));
       for(const label of labels)label.isVisible=false;
       restore=()=>{
         scene.activeCamera=player;
         fill.dispose();lens.dispose();
-        drawn?.remove();
         portal.root.dispose();
         for(const label of labels)label.isVisible=true;
         player.attachControl(canvas,true);canvas.focus({preventScroll:true});
@@ -160,10 +163,10 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       if(paused)return started?lens:null;
       const now=performance.now();
       if(!started){
-        // A ready scene can still be compiling shaders. Wait for the first
-        // actual wall draw, bounded in case a future layout hides that wall.
+        // Do not start the score on isolated emissive effects. A cold driver
+        // has a short grace period before the first still takes over.
         warmStart??=now;
-        if(roomDrawn||now-warmStart>=6000){
+        if(roomDrawn||now-warmStart>=3500){
           started=true;
           music.setPrologueGain(voice&&!voice.error ? .52 : 1);
           music.setScene("shop");
@@ -175,12 +178,13 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       const t=started?time.sample(now,media):0;
       if(t>=PROLOGUE_SECONDS){finish();return null;}
       const frame=prologueFrame(t,motion.matches);
+      current=frame;
       const cue=prologueAccent(previous,t);
       if(cue==="forge-hammer"&&!motion.matches)strike();
       if(cue)sfx.play(cue);
       if(voice&&!voice.paused&&t-voice.currentTime>1)voice.pause();
       const speaking=voice&&!voice.paused&&!voice.error;
-      music.setPrologueGain(speaking ? .52+.48*Math.max(0,t-59.4)/1.3 : 1);
+      music.setPrologueGain(speaking ? .52+.48*Math.max(0,t-91.6)/2.5 : 1);
       const pulse=motion.matches?0:Math.sin(t*2.52);
       const atDoor=frame.id==="threshold"||frame.id==="footsteps";
       portal.root.setEnabled(atDoor);
@@ -199,8 +203,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       }
       if(started&&root.dataset.shot!==frame.id)root.dataset.shot=frame.id;
       root.style.setProperty("--matte",String(frame.matte));
-      curtain.style.opacity=String(frame.darkness);
-      chapter.style.opacity=String(Math.max(0,Math.min(1,5.5-t)));
+      chapter.style.opacity=String(Math.max(0,Math.min(1,9-t)));
       title.style.opacity=String(frame.title);
       dialogue.style.opacity=String(frame.captionAlpha);
       if(caption.textContent!==frame.caption)caption.textContent=frame.caption;

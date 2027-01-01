@@ -20,9 +20,11 @@
 
 `src/soundtrack.ts` uses `import.meta.env.BASE_URL + "audio/" + filename`; Vite's GitHub Pages base is `/Dungeon-Shop-Master/`. All eleven canonical scene MP3s must remain at their current URLs and must not be re-encoded, renamed or replaced by cleanup without explicit owner approval. The four Alpha 005 uploads were relocated by exact Git blob identity from owner commit `cc3c798`, including the explicitly uploaded `The Things That Remain (1).mp3` version. The other root `The Things That Remain.mp3` is a distinct source and remains unchanged. The owner explicitly approved replacing the three December 2 tracks on December 3. Their old runtime paths and root copies were removed; the three approved new root uploads were moved to distinct cache-safe public URLs by exact blob identity. The title track and independent older scores are unchanged. V10 LIVE entry uses 20 s; older scores retain the 5.2 s / 13.5 s cues and local cinematic timing is unchanged. Dungeon-to-fight fades use 450 ms, fight-to-dungeon 1.4 s, with the exploration bed advancing silently during observed combat. Acoustic acceptance is open; no beat-perfect synchronization is claimed.
 
-### Prologue narration
+### Prologue narration and stills
 
-`public/audio/voice/galvik-prologue.mp3` is an original English performance generated for Galvik with OpenAI Sound, edited to the camera cues and encoded as mono speech. It contains no music. Only the opening requests it, at the Effects setting. The existing shop soundtrack stays separate and continues into play.
+`public/audio/voice/galvik-prologue.mp3` is an original English performance generated for Galvik with OpenAI Sound, recorded as one continuous monologue, edited for pauses and encoded as mono speech. It contains no music. Only the opening requests it, at the Effects setting. The existing shop soundtrack stays separate and continues into play.
+
+The ten `public/assets/prologue/<shot id>.webp` files are 1440 × 810 renders of the actual starting shop. For updated poses, render the midpoint of each shot from `galvikPrologue.ts` after the models have loaded. Capture only the Babylon canvas immediately after rendering, before the drawing buffer is discarded. Exclude captions, mattes and HUD. These stills cover missing geometry and never enter the save. The Pages verifier checks the published files against their source bytes.
 
 ### Exact duplicate removal (B1 merged as #237)
 

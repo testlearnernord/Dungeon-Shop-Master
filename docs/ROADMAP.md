@@ -21,7 +21,7 @@ Current owner direction: lightweight LIVE combat dioramas and concurrent Galvik 
 
 | Issue | Scope | State |
 | --- | --- | --- |
-| [#640](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/640) | The Price of Bread | A narrated, skippable camera tour leads into the first live sale. #621 retains the first commission and playtesting. #294 retains listening and device acceptance. |
+| [#640](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/640) | The Price of Bread | The #642 revision follows Galvik’s morning conversation with the portrait into the first live sale. Verify picture recovery on the reporting device. #621 retains the first commission and playtesting. #294 retains listening and device acceptance. |
 | [#638](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/638) | The first day of Galvik | Cash reserve, discounted material sales, skippable live service hints and missed unlocks. Keep #621 open for real commission teaching and a first-time playtest. |
 | [#636](https://github.com/testlearnernord/Dungeon-Shop-Master/issues/636) | The Progression of Galvik | Initial levels 1–6, earned XP, shared HUD and existing facility/power access; manual pacing, interface and audio acceptance pending |
 | [#594](https://github.com/testlearnernord/Dungeon-Shop-Master/pull/594) | Flooded Halls and mana | Direct water editing plus six templates merged; rejected pond salvage removed in v62 |
