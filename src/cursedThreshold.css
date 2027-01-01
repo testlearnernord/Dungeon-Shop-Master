@@ -18,3 +18,10 @@ body.shop-closed #hud #day::after{content:" · Closed";color:#ffb689}
 #threshold small{margin-top:3vh;font-size:clamp(11px,.94vw,16px)}
 #threshold p{position:absolute;bottom:5vh;width:100%;margin:0;font:clamp(19px,2vw,34px)/1.35 var(--ld-face)}
 #threshold .ward-flash{opacity:0;z-index:2}
+#threshold[data-journey="trapdoor"] .ward-letterbox::before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse at center,transparent 35%,#060408b3 89%,#060408);
+ transform:scaleY(calc(1 - .9 * var(--blink,0)));box-shadow:0 0 0 100vh #060408
+}
+#threshold[data-phase] small{opacity:.68}
+#threshold[data-phase] p{padding:0 6vw;box-sizing:border-box}

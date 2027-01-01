@@ -537,6 +537,21 @@ export class GameSfx {
         this.tone(output,now,.48,740,110,.14,"triangle");
         this.noise(output,now,.3,750,.13,"bandpass",.9);
         break;
+      case "curse-impact":
+        this.noise(output,now,.14,630,.35,"lowpass",.72);
+        this.tone(output,now,.37,149,32,.32,"sine");
+        this.tone(output,now+.06,2.4,1860,1640,.032,"sine");
+        break;
+      case "curse-drag":
+        this.noise(output,now,.58,570,.105,"bandpass",.7);
+        this.noise(output,now+.33,.34,1380,.063,"highpass",.9);
+        this.tone(output,now+.54,.145,117,43,.115,"triangle");
+        break;
+      case "passing-bell":
+        for(const [hz,gain] of [[146,.13],[301,.064],[431,.042],[793,.024],[1103,.019]])
+          this.tone(output,now,3.8,hz,hz*.995,gain,"sine");
+        this.noise(output,now,.085,975,.09,"bandpass",.72);
+        break;
       case "portal-lock":
         for(const t of [now,now+.16]){
           this.noise(output,t,.12,680,.19,"bandpass",1.3);
