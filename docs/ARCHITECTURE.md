@@ -28,6 +28,8 @@ The main loop renders the original Babylon scene through a temporary lens while 
 
 `game/galvikPrologue.ts` defines camera curves, caption windows and single-use sound accents. The director follows the narration playhead, then the existing shop track or foreground time if playback fails. The music mix is transient. The default score informed shot timing, while alternative tracks retain their own phrasing. Space and background visibility suspend playback independently.
 
+The prologue uses ten eased shots over 96.45 seconds. `prologuePicture.ts` checks a 24×14 sample of the actual GL buffer immediately after rendering. A wall draw alone cannot establish that the camera sees the room. When most of the picture is clear, the matching engine still covers the shot while rendering continues. A valid live view fades back in. The outgoing frame is held on a separate canvas for dissolves, below the captions and above the new view. The probe samples on shot changes, before a hold and at bounded intervals. No GL readback runs during ordinary play.
+
 ## 1. Execution model and ownership
 
 ```text

@@ -20,11 +20,11 @@ Ordinary chambers have deterministic presentation themes: pillared hall, burial 
 
 ## The Price of Bread
 
-Everyone who walks through that door is free to leave. Except Galvik. His opening pitch is for the heroes who can pay and the ones who must sign for their bread. At the portrait, he lets slip what his lost love would have charged. Then Tettel grins and Galvik gets back to business.
+Before opening the shop Galvik talks to his fiancée’s portrait. He tried the door again. The curse dragged him back. His left boot got away.
 
-The counter, debt book, recovered goods, forge, living dungeon table and graveyard all belong to the same shop. The camera looks ahead to what Galvik can do as he grows. Watching the prologue grants no powers. The heroes choose their routes. Whether to risk their lives for a profit is up to the merchant.
+In Galvik's telling, he accepted a shop with an endless stream of customers without reading the small print. He was already pricing the bread. Now he would trade the place for one more walk home with her. He suspects a way out is buried beneath the shop. Since he cannot look for it himself, it pays to keep adventurers alive long enough to make a discovery. Even Tettel, who has to fetch the bodies, should appreciate that.
 
-The first footsteps bring the player back to the counter with two Waybread and five Healing Herbs. The first-day service brief follows actual requests, reserved goods and buyers. The first sale still has to happen in the world.
+The first footsteps interrupt him. He still has to pay for a pair of boots. The first-day service brief takes over with two Waybread, five Healing Herbs and actual customers. No prologue action changes the world, grants a power or assigns the heroes a quest.
 
 ## LIVE combat dioramas
 
@@ -100,7 +100,7 @@ The [Living Dungeon design](THE_LIVING_DUNGEON.md) supplies the deeper current c
 
 **LOCKED:** Galvik is a cursed merchant whose greed is central to the shopkeeper fantasy. He has a past, tangible personal objects in his room and a darkly comic voice. Heroes die, survive, return and carry their own consequences. The dungeon must have a coherent identity rather than being a random backdrop to separate shop and arena games.
 
-**OPEN / NON-CANON:** precise origin and enforcement of Galvik's curse, whether dead adventurers become Ghouls, a singular extremely greedy adventurer becoming a bound shopkeeper, potential transfer of the curse to another character, 400-year service, a new protagonist/NG+, the ending choice, specific alliances and a broader 100-floor mythology. These are promising *story concepts*, not locked implemented triggers. A previously discarded amulet should not be smuggled back as a mandatory explanation.
+**OPEN / NON-CANON:** the identity of the other party, the precise terms of the bargain, whether Galvik is right about a cure, whether dead adventurers become Ghouls, a singular extremely greedy adventurer becoming a bound shopkeeper, potential transfer of the curse to another character, 400-year service, a new protagonist/NG+, the ending choice, specific alliances and a broader 100-floor mythology. These are promising *story concepts*, not locked implemented triggers. A previously discarded amulet should not be smuggled back as a mandatory explanation.
 
 **Implemented:** the physical cellar, fiancée portrait passage, open side aisles, fishing pond and functional forge exist. The forge opens at Galvik level 3 and the pond at level 4. Dev Mode unlocks both immediately. At the anvil, Galvik can hold a missing upgrade for a paying customer until their original deadline. The customer still needs a stocked shelf and checkout. Gear quality ranges from Common through Fine and Superior to Masterwork. It affects combat independently of tier. Hand forging rewards accurate strikes on both faces. Quick forge produces Common. Only the shop has mineable walls. T1 gear is wholesale; T2 class-specific weapons and armor are crafted using owned materials. **Deferred:** expanded material economy, permanent social leadership and individual hero wearable rigs remain separate design work, not automatic commitments. Any new monster or hero must respect actual rig/equipment requirements and the existing [asset pipeline](MONSTER_ASSET_PIPELINE.md).
 
