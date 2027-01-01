@@ -1,3 +1,7 @@
+import type {Journey} from "./escapeJourney.ts";
+import type {EscapeContext,EscapeStory} from "./escapeStage.ts";
+import {createTrapdoor} from "./escapeTrapdoor.ts";
+import {createFerry,createWake} from "./escapeUnderworld.ts";
 import {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
 import {HemisphericLight} from "@babylonjs/core/Lights/hemisphericLight";
 import {PointLight} from "@babylonjs/core/Lights/pointLight";
@@ -15,8 +19,7 @@ import {buildHighlands} from "./highlands.ts";
 
 const rgb=Color3.FromHexString;
 const clamp=(v:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,v));
-export const journeys=["choices","leash","daylight"] as const;
-export type Journey=typeof journeys[number];
+
 
 function inscription(scene:Scene,x:number,z:number,word:string){
   const map=new DynamicTexture(word,{width:512,height:96},scene,true);
@@ -32,8 +35,8 @@ function inscription(scene:Scene,x:number,z:number,word:string){
 }
 
 /** A temporary first-person set, with no simulation, pathfinding or input owner. */
-export function createEscapeRoom(shop:Scene,kind:Journey){
-  const scene=new Scene(shop.getEngine());
+export function createEscapeRoom(context:EscapeContext,kind:Journey){
+  const scene=new Scene(context.shop.getEngine());
   scene.clearColor.set(.04,.023,.052,1);
   const lens=new UniversalCamera("cursed-walk",new Vector3(0,1.63,0),scene);
   lens.minZ=.025;lens.fov=.96;lens.maxZ=360;
@@ -55,6 +58,12 @@ export function createEscapeRoom(shop:Scene,kind:Journey){
     light.diffuse=rgb(colour);light.range=range;light.intensity=intensity;
     return light;
   };
+  const stage={scene,lens,surface,lamp};
+  let story:EscapeStory|undefined;
+  if(kind==="trapdoor")story=createTrapdoor(stage,context);
+  if(kind==="ferry")story=createFerry(stage,context);
+  if(kind==="wake")story=createWake(stage,context);
+  if(story)return {scene,lens,walk:story.walk,story};
   const end=choices?gate+4:gate;
   surface(0,-.17,(end-3)/2,width+.5,.34,end+3,floor);
   surface(0,4.7,(end-3)/2,width+.5,.4,end+3);
@@ -163,5 +172,5 @@ export function createEscapeRoom(shop:Scene,kind:Journey){
     }
     return p.z>=gate+(outside?5.8:.37)?nearest:-1;
   }
-  return {scene,lens,walk};
+  return {scene,lens,walk,story};
 }

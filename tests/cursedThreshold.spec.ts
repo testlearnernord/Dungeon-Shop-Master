@@ -1,6 +1,6 @@
 import {expect,test} from "@playwright/test";
 
-test("the sealed shop gives Galvik three playable ways back to the till",async({page},info)=>{
+test("all three false doors return to the till across two full escape cycles",async({page},info)=>{
   test.setTimeout(360000);
   const errors:string[]=[];
   page.on("pageerror",error=>{errors.push(error.message);console.error(error.message);});
@@ -19,7 +19,8 @@ test("the sealed shop gives Galvik three playable ways back to the till",async({
   await page.keyboard.press("o");
   await expect(hint).toContainText("Open shop");
   const count=(await inspect()).scenes;
-  const attempts=["choices","leash","daylight","choices","leash","daylight","choices"];
+  const cycle=["choices","leash","daylight","trapdoor","ferry","wake"];
+  const attempts=[...cycle,...cycle,"choices"];
   for(const [index,kind] of attempts.entries()){
     await place(10.98);
     await expect(hint).toBeVisible({timeout:15000});
@@ -28,7 +29,7 @@ test("the sealed shop gives Galvik three playable ways back to the till",async({
     await expect.poll(async()=>(await inspect()).walkZ).toBe(0);
     await page.keyboard.press("p");
     await expect(page.locator("body")).not.toHaveClass(/blueprint-active/);
-    if(index===4||index===5){
+    if(index>=3&&kind!=="choices"){
       await page.keyboard.press("q");
       await expect(ward).not.toHaveAttribute("data-journey",kind);
       await expect(page.locator(".ward-verdict")).toContainText("Back to work");
@@ -36,8 +37,8 @@ test("the sealed shop gives Galvik three playable ways back to the till",async({
     }
     await page.waitForTimeout(780);
     if(index<3)await still(kind);
-    if(index===3||index===6){
-      const strafe=index===3?"a":"d";
+    if(index===6||index===12){
+      const strafe=index===6?"a":"d";
       await page.keyboard.down(strafe);
       await expect.poll(async()=>Math.abs((await inspect()).walkX??0),
         {timeout:14000,intervals:[45]}).toBeGreaterThan(3.2);
@@ -65,7 +66,7 @@ test("the sealed shop gives Galvik three playable ways back to the till",async({
     expect(back.collisions&&back.gravity).toBe(true);
     expect((await inspect()).scenes).toBe(count);
     if(kind==="choices")await expect(page.locator(".ward-verdict")).toContainText(
-      index===0?"Freedom":index===3?"Home":"Mercy");
+      index===0?"Freedom":index===6?"Home":"Mercy");
     if(index<3)await still("return-"+kind);
   }
   await place(8);

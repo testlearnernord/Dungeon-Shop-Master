@@ -59,13 +59,14 @@ export function createThresholdDoor(scene:Scene,name:string,x:number,z:number){
 }
 
 /** A recessed, opaque star well hides the offstage visitor queue. */
-export function portalVeil(scene:Scene,x:number,z:number){
+export function portalVeil(scene:Scene,x:number,z:number,height=4.15){
   const mat=metal(scene,"portal-depth","#130923");
   mat.disableLighting=true;mat.emissiveColor=Color3.FromHexString("#140b21");
-  const back=MeshBuilder.CreatePlane("the-other-side",{width:2.55,height:4.15},scene);
+  const back=MeshBuilder.CreatePlane("the-other-side",{width:2.55,height},scene);
   back.material=mat;back.isPickable=false;
-  back.position.set(x,2,z);
+  back.position.set(x,height/2-.075,z);
   const orbit=new TransformNode("portal-orbit",scene);orbit.position.set(x,1.58,z-.04);
+  orbit.scaling.setAll(Math.min(1,height/3.55));
   const dust=new Stonework(scene,"portal-dust");
   const star=metal(scene,"ward-sparks","#ba82ff");
   star.emissiveColor=Color3.FromHexString("#dea9ff");
@@ -75,6 +76,7 @@ export function portalVeil(scene:Scene,x:number,z:number){
   }
   dust.finish(orbit);
   const halo=aura(scene,x,1.6,z-.11,"#9440ff",4,.94);
+  halo.billboardMode=0;
   return (time:number,opening:number)=>{
     halo.visibility=opening*(.83+.14*Math.sin(time*4));
     orbit.rotation.z=time*.38;orbit.setEnabled(opening>0);
