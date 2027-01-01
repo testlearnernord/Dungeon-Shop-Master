@@ -102,6 +102,7 @@ export function firstDayHint(state:GameState,ready:boolean,wanted:ItemId|null):s
       return "Out of "+item.name+". Press B to order more for "+item.wholesaleCost+"g each. Recovered sets the chest reserve.";
     return null;
   }
-  return (requested?"Look away from heroes and press F for "+item.name+". ":"Select "+item.name+" on the quickbar. ")+
-    "Left-click a shelf slot to stock it. Tab opens your bag.";
+  return (requested?"Press F for "+item.name+". If the bag opens, choose a quickbar slot. ":
+    "Press Tab to assign "+item.name+" to a quickbar slot. Select it with 1–6. ")+
+    "Left-click a shelf slot to stock it.";
 }

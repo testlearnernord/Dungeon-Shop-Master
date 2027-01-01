@@ -85,7 +85,7 @@ test("first-day guidance follows the current request, queue and real payment",()
   assert.match(firstDayHint(ready,false,"bread")!,/Tettel.*G lets you watch/);
   assert.match(firstDayHint(ready,true,"bread")!,/press E/);
   const empty={...ready,shopEconomy:{...ready.shopEconomy,slots:ready.shopEconomy.slots.map(s=>({...s,quantity:0}))}};
-  assert.match(firstDayHint(empty,false,"bread")!,/Waybread.*Left-click.*Tab/);
+  assert.match(firstDayHint(empty,false,"bread")!,/Waybread.*quickbar.*Left-click/);
   const paid={...empty,shopEconomy:{...empty.shopEconomy,dailySales:{day:1,units:1,revenue:4}}};
   assert.equal(firstDayHint(paid,false,null),null);
   const soldOut={...paid,shopEconomy:{...paid.shopEconomy,bag:{...paid.shopEconomy.bag,bread:0,"healing-herb":0}}};
