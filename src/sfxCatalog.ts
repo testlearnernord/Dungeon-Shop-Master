@@ -53,6 +53,8 @@ export const SFX_CATALOG = [
   {id:"water-drain",label:"Galvik · Receding tide",owner:"world",family:"magic"},
   {id:"light-kindled",label:"Galvik · Kindle light",owner:"world",family:"magic"},
   {id:"light-extinguished",label:"Galvik · Extinguish light",owner:"world",family:"magic"},
+  {id:"portal-lock",label:"Shop · seal and bolts",owner:"world",family:"environment"},
+  {id:"curse-recoil",label:"Galvik · the leash snaps back",owner:"world",family:"magic"},
   {id:"wallbreaker",label:"Galvik · Wallbreaker",owner:"world",family:"magic"},
   {id:"relic-lightning",label:"Forgotten Crystal · lightning strike",owner:"world",family:"magic"},
   {id:"rock-crumble",label:"Rock · crumble",owner:"world",family:"environment"},

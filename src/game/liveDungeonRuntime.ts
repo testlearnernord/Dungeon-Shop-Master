@@ -235,6 +235,14 @@ function commitPortalReturn(state:GameState,event:ScheduledWorldEvent):GameState
      journey.dueTick!==state.worldClock.tick||
      !hero||hero.status!=="traveling"||hero.floor!=="transit")
     throw new RangeError("Portal arrival lacks a committed physical return.");
+  // Closing mid-crossing (or during the boss return) leaves exactly one
+  // ticket outside. A retry neither admits a customer nor rolls new loot.
+  if(state.shopClosed){
+    const startedTick=state.worldClock.tick,dueTick=startedTick+SHOP_PORTAL_TRANSIT_TICKS;
+    return {...state,worldClock:scheduleWorldEvent(state.worldClock,"report",dueTick,event.subjectId),
+      liveDungeon:{...state.liveDungeon,returns:state.liveDungeon.returns.map(j=>
+        j===journey?{...j,startedTick,dueTick}:j)}};
+  }
   // Multiple genuine visits in a day are legal. The identity is tied
   // to the ONE consumed portal crossing, not to a lossy per-day hero flag.
   // Paid goods remain protected by the current physical visit ledger.
@@ -565,6 +573,8 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
     if(homeward){
       const current=getSpatialDungeonProgress(world,hero.id,layout);
       if(current.x===layout.entrance.x&&current.z===layout.entrance.z){
+        // Remain at the actual entrance until Galvik admits new visitors.
+        if(state.shopClosed){processed.add(hero.id);continue;}
         const journey=beginPortalReturn(hero,tick,clock,returns);
         byId.set(hero.id,journey.hero);
         clock=journey.clock;returns=journey.returns;
@@ -903,7 +913,7 @@ function commitDungeonTick(state:GameState,diagnostic?:DungeonDiagnosticSink):Ga
         if(!existing&&decision?.action==="shop")
           returns.push({heroId:id,fromFloor:floor,
             startedTick:tick,phase:"backtrack"});
-        if((existing||returns.some(j=>j.heroId===id&&j.phase==="backtrack"))&&
+        if(!state.shopClosed&&(existing||returns.some(j=>j.heroId===id&&j.phase==="backtrack"))&&
            progress?.x===layout.entrance.x&&progress?.z===layout.entrance.z){
           const journey=beginPortalReturn(individual.adventurer,tick,clock,returns);
           clock=journey.clock;returns=journey.returns;

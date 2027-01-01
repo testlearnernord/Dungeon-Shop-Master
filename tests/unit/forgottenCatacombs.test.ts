@@ -119,7 +119,7 @@ test("Wallbreaker commits a persistent opening once and never advances the clock
   const loaded=parseSave(serializeSave(store.state));
   assert.deepEqual(loaded.dungeonWorlds.find(w=>w.floor===1)?.world.openedWalls,["relic-seal"]);
 });
-import {startCorpseRecovery,advanceRecoveryDungeon,advanceRecoveryShop,corpseRecoveryProblem} from "../../src/game/corpseRecovery.ts";
+import {recoveryNeedsGate,startCorpseRecovery,advanceRecoveryDungeon,advanceRecoveryShop,corpseRecoveryProblem} from "../../src/game/corpseRecovery.ts";
 test("Tutorial crystal kills exactly one collector and remains unique even for a party",()=>{
   const state=createGameState(seed);
   const party=state.adventurers.slice(0,2).map(h=>({...h,floor:1 as const,status:"exploring" as const}));
@@ -138,21 +138,28 @@ test("Tutorial crystal kills exactly one collector and remains unique even for a
   const returned={...state,uniqueRelics:owned,adventurers:state.adventurers.map(h=>h.id===dead[0].adventurer.id?dead[0].adventurer:h),
     cellarDoorOpen:true,dungeonWorlds:[{floor:1 as const,world:result.world}],
     fallenHeroes:[{heroId:dead[0].adventurer.id,floor:1 as const,x:relic.x,z:relic.z,day:1}]};
-  const dispatched=startCorpseRecovery(returned,dead[0].adventurer.id);assert(dispatched.state.corpseRecovery,dispatched.message);
+  const dispatched=startCorpseRecovery({...returned,shopClosed:true},dead[0].adventurer.id);assert(dispatched.state.corpseRecovery,dispatched.message);
   assert.equal(startCorpseRecovery(dispatched.state,dead[0].adventurer.id).state,dispatched.state);
   let moving=dispatched.state;
-  const phases=new Set<string>();
+  const phases=new Set<string>(),gateRequests=new Set<string>();
   for(let n=1;n<6500&&moving.corpseRecovery?.phase!=="delivered";n++){
     moving={...moving,worldClock:{...moving.worldClock,tick:n}};
     if(n%50===0)moving=advanceRecoveryDungeon(moving);
     moving=advanceRecoveryShop(moving);
     if(moving.corpseRecovery){
       phases.add(moving.corpseRecovery.phase);
+      if(recoveryNeedsGate(moving))gateRequests.add(moving.corpseRecovery.phase);
+      const worker=moving.employees.find(e=>e.id==="tettel")!;
+      if(moving.corpseRecovery.phase.startsWith("cross-")&&Math.abs(worker.z-11.7)<1)
+        assert(recoveryNeedsGate(moving),"The door must stay open across both physical passages");
       if(moving.corpseRecovery.phase==="pickup"){assert.equal(moving.fallenHeroes.length,1);assert.equal(galvikManaCapacity(moving),100);}
       if(moving.corpseRecovery.phase==="deposit"){assert.equal(moving.graveyard?.length,0);assert.equal(galvikManaCapacity(moving),100);}
     }
   }
   assert.equal(moving.corpseRecovery?.phase,"delivered",JSON.stringify(moving.corpseRecovery));
+  assert.deepEqual([...gateRequests],["cross-out","cross-in"]);
+  assert.equal(moving.shopClosed,true);
+  assert(!recoveryNeedsGate(moving));
   assert(phases.has("cross-out")&&phases.has("search")&&phases.has("pickup")&&phases.has("carry")&&phases.has("cross-in")&&phases.has("to-cellar")&&phases.has("deposit"));
   assert.equal(moving.fallenHeroes.length,0);
   assert.equal(moving.graveyard?.[0].heroId,dead[0].adventurer.id);

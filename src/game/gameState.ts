@@ -128,6 +128,9 @@ export interface GameState {
   readonly cellarForge?: CellarForgePlacement;
   readonly cellarPond?: CellarPondPlacement;
   readonly cellarGraveyard?:CellarGraveyardPlacement;
+  /** Absent in older v63 saves. Visitors are admitted by default. */
+  readonly shopClosed?:boolean;
+  readonly escapeAttempts?:number;
   readonly cellarDoorOpen: boolean;
   readonly buybackChestOpen:boolean;
   /** One campaign-unique recovered discovery, not bulk material stock. */

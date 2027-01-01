@@ -1,3 +1,4 @@
+import {recoveryNeedsGate} from "./corpseRecovery.ts";
 import {gradedLabel} from "./gearQuality.ts";
 import type { ShopRoomGeometry } from "./shopRoomGeometry.ts";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -9,7 +10,7 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Scene } from "@babylonjs/core/scene";
 import { currentShopVisitEvents, reconcileVisitors, shouldLeaveShopVisual, type GateSide, type VisitorRole, type VisitorSnapshot } from "./npcVisitors";
-import {SHOP_PORTAL_GATE,SHOP_PORTAL_X,SHOP_PORTAL_INNER_Z,
+import {DOOR_CLOSED_Y,DOOR_OPEN_Y,SHOP_PORTAL_GATE,SHOP_PORTAL_X,SHOP_PORTAL_INNER_Z,
   SHOP_PORTAL_OUTER_Z} from "./shopPortal.ts";
 import { salesByHero, type SaleReceipt } from "./saleView.ts";
 import { heroPortraitIndex,legacyHeroPortraitIndex } from "./heroIdentity.ts";
@@ -121,8 +122,6 @@ interface PendingCustomerBark {
 
 const WALK_SPEED = 2.1;
 const PERSONAL_SPACE = NPC_CENTER_CLEARANCE;
-const DOOR_CLOSED_Y = 0.9;
-const DOOR_OPEN_Y = 3.8;
 const DOOR_PASSAGE_CLEAR_Y = 3.4;
 const CORRIDOR_X: Record<GateSide, number> = {portal:SHOP_PORTAL_X};
 const CORRIDOR_INNER_Z=SHOP_PORTAL_INNER_Z;
@@ -713,7 +712,7 @@ export class NpcVisualSystem {
       // at-shop for simulation but the customer must physically exit NOW.
       const manuallyPaid=paidHeroIds.has(npc.visitor.id);
       if(wasInitialized&&manuallyPaid&&!priorPaid.has(npc.visitor.id))
-        this.queueCustomerBark(npc,this.voiceSource?paymentLine(this.voiceSource(),npc.visitor.id):"paid");
+        this.queueCustomerBark(npc,this.readState?paymentLine(this.readState(),npc.visitor.id):"paid");
       const isShopping=!shouldLeaveShopVisual(npc.visitor.status)&&!manuallyPaid;
       const held=isShopping?(cartByHero.get(npc.visitor.id)?.lines??[]):[];
       const changed=this.syncCarriedProducts(npc,held);
@@ -789,17 +788,17 @@ export class NpcVisualSystem {
 
   /** Event-driven and cosmetic only. Bound per hero/visit, with no RNG, save
    * writes, route changes or automatic shop actions. */
-  private voiceSource?:()=>GameState;
+  private readState?:()=>GameState;
   private voiceFocus?:()=>string|null;
-  setVoiceSource(read:()=>GameState,focus:()=>string|null):void{
-    this.voiceSource=read;this.voiceFocus=focus;
+  setStateSource(read:()=>GameState,focus:()=>string|null):void{
+    this.readState=read;this.voiceFocus=focus;
   }
   private unattended():boolean{
-    const state=this.voiceSource?.(),camera=this.scene.activeCamera?.globalPosition;
+    const state=this.readState?.(),camera=this.scene.activeCamera?.globalPosition;
     return !!state&&!!camera&&unattendedCheckout(state,camera);
   }
   private queueChatter():void{
-    const state=this.voiceSource?.();
+    const state=this.readState?.();
     if(!state)return;
     const tick=state.worldClock.tick;
     let first:NpcVisual|undefined,second:NpcVisual|undefined;
@@ -854,7 +853,7 @@ export class NpcVisualSystem {
     const key=kind+":"+(itemId??"");
     if(npc.barkedEvents.has(key))return;
     npc.barkedEvents.add(key);
-    const state=this.voiceSource?.(),id=npc.visitor.id;
+    const state=this.readState?.(),id=npc.visitor.id;
     const hero=state?.adventurers.find(h=>h.id===id);
     const visit=state?currentShopVisitEvents(state.events,state.day,id):[];
     const serial=state?.events.filter(e=>e.adventurerId===id&&e.type==="shop-arrival").length??0;
@@ -1173,7 +1172,8 @@ export class NpcVisualSystem {
   private updateStep(delta:number):void {
     if(this.worldPaused)return; // World clock is frozen; never simulate a scene frame.
     // One physical threshold: the old right-side rock never retracts.
-    const open:Record<GateSide,boolean>={portal:false};
+    const state=this.readState?.();
+    const open:Record<GateSide,boolean>={portal:!!state&&recoveryNeedsGate(state)};
     // Compute from the same snapshot for every visitor this frame. Otherwise
     // the first actor moved would change right-of-way for subsequent actors.
     const gateActors:GateTrafficActor[]=[...this.npcs.values()]
@@ -1331,7 +1331,7 @@ export class NpcVisualSystem {
         if(npc.wait<=0){
           if(npc.root.metadata.shoppingPhase==="selling-loot"){
             const sold=this.onBuyback?.(npc.visitor.id,{x:npc.root.position.x,z:npc.root.position.z});
-            const after=this.voiceSource?.().adventurers.find(h=>h.id===npc.visitor.id);
+            const after=this.readState?.().adventurers.find(h=>h.id===npc.visitor.id);
             if(sold&&after&&(["iron-ore","coal","ghoul-leather"] as const).some(id=>(after.inventory.finds?.[id]??0)>0))
               this.queueCustomerBark(npc,"partial-sale");
             if(npc.root.metadata.shoppingPhase==="selling-loot"){
@@ -1360,7 +1360,7 @@ export class NpcVisualSystem {
             npc.confirmedSeconds=1.15;
             npc.root.metadata.confirmedPickups=
               Number(npc.root.metadata.confirmedPickups??0)+1;
-            const funds=this.voiceSource?.().adventurers.find(h=>h.id===npc.visitor.id)?.gold;
+            const funds=this.readState?.().adventurers.find(h=>h.id===npc.visitor.id)?.gold;
             const cart=this.carts.find(c=>c.heroId===npc.visitor.id);
             const exact=cart&&cart.lines.length===1&&cartTotal(cart)===funds&&
               ITEMS.some(i=>i.id===item.itemId&&i.salePrice===funds);
@@ -1838,7 +1838,7 @@ export class NpcVisualSystem {
         if(npc.root.metadata.shoppingPhase==="walking-to-buyback"){
           npc.phase="considering";npc.wait=.9;
           npc.root.metadata.phase=npc.phase;npc.root.metadata.shoppingPhase="selling-loot";
-          const finds=this.voiceSource?.().adventurers.find(h=>h.id===npc.visitor.id)?.inventory.finds;
+          const finds=this.readState?.().adventurers.find(h=>h.id===npc.visitor.id)?.inventory.finds;
           const material=(["iron-ore","coal","ghoul-leather"] as const).find(id=>(finds?.[id]??0)>0);
           this.queueCustomerBark(npc,"buyback",material??null);
           return;

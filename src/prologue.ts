@@ -1,10 +1,8 @@
 import {FreeCamera} from "@babylonjs/core/Cameras/freeCamera";
 import {PointLight} from "@babylonjs/core/Lights/pointLight";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
-import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
+import type {createThresholdDoor} from "./game/thresholdDoor.ts";
 import {createProloguePicture} from "./prologuePicture.ts";
-import {shopFinish} from "./game/shopJoinery.ts";
-import {aura,Stonework} from "./game/arenaDressing.ts";
 import {SHOP_PORTAL_X,SHOP_PORTAL_DOOR_Z} from "./game/shopPortal.ts";
 import type {GameSfx} from "./gameSfx.ts";
 import type {Scene} from "@babylonjs/core/scene";
@@ -12,41 +10,6 @@ import {PROLOGUE_SECONDS,PrologueTime,prologueFrame,prologueAccent} from "./game
 import {galvikSprite} from "./galvikPowerSprites.ts";
 import type {SceneSoundtrack} from "./soundtrack.ts";
 import "./prologue.css";
-
-/** The curse seen through Galvik's eyes. All ornament is grouped by
- * material and leaves with the lens. The physical portal never moves. */
-function createThreshold(scene:Scene){
-  const root=new TransformNode("prologue-threshold",scene);
-  root.position.set(SHOP_PORTAL_X,1.52,SHOP_PORTAL_DOOR_Z-.16);
-  const {woodEdge,wood,iron,bronze,gold,amethyst}=shopFinish(scene);
-  const door=new Stonework(scene,"prologue-door");
-  door.block(iron,0,.47,0,2.38,4,.045);
-  for(const side of [-1,1]){
-    for(let i=0;i<5;i++)door.block(wood,(.12+.223*i)*side,.47,-.034,.215,3.98,.034);
-    for(const x of [.035,1.09]){
-      door.block(woodEdge,x*side,.47,-.07,.095,3.96,.07);
-      door.block(bronze,x*side,.47,-.111,.012,3.94,.014);
-    }
-    for(const y of [-1.25,-.87,.87,1.25]){
-      door.block(iron,.57*side,y,-.086,1.06,.105,.055);
-      for(const x of [.22,.53,.86])door.drum(bronze,x*side,y,-.125,.056,.028,.039,8).rotation.x=Math.PI/2;
-    }
-  }
-  door.drum(iron,0,0,-.139,1.52,.087,1.54,48).rotation.x=Math.PI/2;
-  for(const r of [1.48,1.27,1.06])door.ring(bronze,0,0,-.19,r,.037);
-  for(let i=0;i<24;i++){
-    const angle=i*Math.PI/12;
-    door.block(i%3?gold:amethyst,.69*Math.sin(angle),.69*Math.cos(angle),-.2,
-      .037,i%3 ? .055 : .093,.035).rotation.z=Math.PI/4-angle;
-    if(i%3===0)door.block(gold,.37*Math.sin(angle),.37*Math.cos(angle),-.198,.044,.26,.033).rotation.z=-angle;
-  }
-  door.ring(gold,0,0,-.21,.43,.042);
-  door.drum(amethyst,0,0,-.22,.39,.135,.16,8).rotation.x=-Math.PI/2;
-  door.finish(root);
-  const glow=aura(scene,0,0,-.33,"#9f68ff",2.35,.48);
-  glow.parent=root;
-  return {root,glow};
-}
 
 /** One temporary lens in the real shop. This director has no GameStore. */
 export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:GameSfx){
@@ -77,7 +40,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
   let roomDrawn=false,playing=false,blocked=false;
   let picture:ReturnType<typeof createProloguePicture>;
   let lens:FreeCamera,fill:PointLight,restore:()=>void;
-  let portal:ReturnType<typeof createThreshold>,strike:()=>void;
+  let portal:ReturnType<typeof createThresholdDoor>,strike:()=>void;
   game.inert=true;
   title.prepend(galvikSprite("eye"));
   root.hidden=false;
@@ -179,20 +142,20 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       fill.range=5;fill.renderPriority=10;
       picture=createProloguePicture(scene,root);
     },
-    mount(scene:Scene,player:FreeCamera,canvas:HTMLCanvasElement,flash:()=>void,onReturn:()=>void){
+    mount(scene:Scene,player:FreeCamera,canvas:HTMLCanvasElement,entrance:typeof portal,flash:()=>void,onReturn:()=>void){
       player.detachControl();
       lens=new FreeCamera("galvik-prologue",Vector3.Zero(),scene);
       lens.minZ=.012;
       scene.activeCamera=lens;
       strike=flash;
-      portal=createThreshold(scene);
+      portal=entrance;
       const labels=scene.meshes.filter(mesh=>mesh.isVisible&&
         (mesh.name==="employee-label-tettel"||mesh.name.startsWith("npc-")&&mesh.name.endsWith("-label")));
       for(const label of labels)label.isVisible=false;
       restore=()=>{
         scene.activeCamera=player;
         fill.dispose();lens.dispose();
-        portal.root.dispose();
+        portal.root.setEnabled(true);
         for(const label of labels)label.isVisible=true;
         player.attachControl(canvas,true);canvas.focus({preventScroll:true});
         onReturn();

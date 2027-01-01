@@ -97,7 +97,9 @@ export function buildWorld(scene: Scene): WorldInteractable[] {
     {width:2.2,height:1.8,depth:0.25},
     new Vector3(SHOP_PORTAL_X,0.9,SHOP_PORTAL_DOOR_Z),
     new Color3(0.26,0.12,0.1),false);
+  // Keep the checkpointed traffic actuator independent of the two visible leaves.
   portalDoor.isPickable=false;
+  portalDoor.isVisible=false;
   const playerBarrier=box(scene,"cursed-portal-player-barrier",
     {width:2.2,height:1.8,depth:0.25},
     new Vector3(SHOP_PORTAL_X,0.9,SHOP_PORTAL_DOOR_Z),
@@ -106,19 +108,7 @@ export function buildWorld(scene: Scene): WorldInteractable[] {
   playerBarrier.isPickable=false;
 
   dressShopHall(scene);
-  const counter=NEW_GAME_COUNTER_PLACEMENT;
-  const counterDefinition=shopFurnitureDefinition("counter");
-  const desk=box(scene, "checkout-counter", { width: counterDefinition.body.width, height: 0.84, depth: counterDefinition.body.depth },
-    new Vector3(counter.x, 0.42, counter.z), new Color3(0.32, 0.2, 0.12), true, surfaces.wood);
-  box(scene, "counter-top", { width: counterDefinition.focus.width, height: 0.12, depth: counterDefinition.focus.depth },
-    new Vector3(counter.x, 0.90, counter.z), new Color3(0.42, 0.29, 0.17), true, surfaces.woodEdge);
-  box(scene, "register-base", { width: 0.49, height: 0.17, depth: 0.39 },
-    new Vector3(counter.x+counterDefinition.register.x, 1.05, counter.z+counterDefinition.register.z),
-    rock, false, surfaces.wood);
-  const register = box(scene, "cash-register", { width: 0.39, height: 0.26, depth: 0.18 },
-    new Vector3(counter.x+counterDefinition.register.x, 1.22, counter.z+counterDefinition.register.z),
-    rock, false, surfaces.woodEdge);
-  dressCounter(scene,desk,register);
+  const register=buildCounter(scene,NEW_GAME_COUNTER_PLACEMENT.x,NEW_GAME_COUNTER_PLACEMENT.z);
   register.metadata = { kind: "register" };
   const bookMeshNames=["bedroom-account-book","bedroom-account-pages","bedroom-account-spine"];
   const bookInteractables:WorldInteractable[]=bookMeshNames
@@ -127,4 +117,22 @@ export function buildWorld(scene: Scene): WorldInteractable[] {
     .map(mesh=>({id:mesh.name,mesh,kind:"debt-book" as const}));
   return [{ id: "checkout-register", mesh: register, kind: "register" },
     { id: "galvik-bed", mesh: bed, kind: "bed" },...bookInteractables];
+}
+
+/** The doors in the curse all look in on this very same till. */
+export function buildCounter(scene:Scene,x:number,z:number){
+  const surfaces=getDungeonSurfaces(scene);
+  const counterDefinition=shopFurnitureDefinition("counter");
+  const desk=box(scene, "checkout-counter", { width: counterDefinition.body.width, height: 0.84, depth: counterDefinition.body.depth },
+    new Vector3(x, 0.42, z), new Color3(0.32, 0.2, 0.12), true, surfaces.wood);
+  box(scene, "counter-top", { width: counterDefinition.focus.width, height: 0.12, depth: counterDefinition.focus.depth },
+    new Vector3(x, 0.90, z), new Color3(0.42, 0.29, 0.17), true, surfaces.woodEdge);
+  box(scene, "register-base", { width: 0.49, height: 0.17, depth: 0.39 },
+    new Vector3(x+counterDefinition.register.x, 1.05, z+counterDefinition.register.z),
+    surfaces.wood.diffuseColor, false, surfaces.wood);
+  const register = box(scene, "cash-register", { width: 0.39, height: 0.26, depth: 0.18 },
+    new Vector3(x+counterDefinition.register.x, 1.22, z+counterDefinition.register.z),
+    surfaces.wood.diffuseColor, false, surfaces.woodEdge);
+  dressCounter(scene,desk,register);
+  return register;
 }

@@ -90,6 +90,7 @@ Ordinary combat and autonomy: All live encounters and the isolated Combat Lab us
 
 The [Living Dungeon design](THE_LIVING_DUNGEON.md) supplies the deeper current contract.
 
+- **Trading hours and the curse (#648)** — Galvik starts open. Closing holds arriving heroes outside until reopening. It leaves admitted customers, purchases, departures, time and Tettel’s recovery route intact. Galvik can try to leave either way. The dungeon offers three doors, a sunlit tunnel and a mountain valley in succession. Every road leads back to the current till. These are first-person illusions with no new floor, damage or loot.
 - **IMPLEMENTED design topology:** the shop is Galvik's single cursed, **unnumbered realm**, not ordinary Dungeon Floor 5. Normal arrivals and exits use one physical threshold, and the saved `shopRoom` and hero `"shop"` location are canonical in Alpha v60. Historic room names are source-module labels, not extra saved doors or a numbered shop.
 - Heroes choose **stay / deeper / higher** based on individual medium-term goals such as farming, testing gear, survival or progress. Plans and actual inter-floor movement persist; authored deep-floor variety remains open.
 - **IMPLEMENTED core:** from any ordinary floor an upward/return choice may lead by physically connected, saved backtracking and timed portal transit to Galvik's shop. This is an expedition abort, not a free teleport; actual 3D crossing/reentry still requires playtesting.
