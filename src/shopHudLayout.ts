@@ -107,7 +107,9 @@ export function setupShopServiceBrief(
   const skip=document.createElement("button");
   skip.type="button";skip.textContent="Skip";skip.setAttribute("aria-label","Skip first-day tips");
   skip.onclick=()=>{store.dismissFirstDayHints();guide.hidden=true;};
-  guide.append(step,skip);panel.append(guide);
+  const copy=document.createElement("div"),title=document.createElement("strong");
+  copy.append(title,step);
+  guide.append(galvikSprite("eye"),copy,skip);panel.append(guide);
   let urgentItem:ItemId|null=null;
   let lastText="";
   const update=()=>{
@@ -148,7 +150,14 @@ export function setupShopServiceBrief(
         "assets/ui-item-icons.svg#"+wanted.id);
     }
     const hint=firstDayHint(store.state,ready,summary.restock?.itemId??null);
-    if(hint&&step.textContent!==hint)step.textContent=hint;
+    if(hint&&step.textContent!==hint){
+      title.textContent=store.state.shopEconomy.dailySales.units?"Replenish supplies":"Day I · First sale";
+      const words=hint.split(/\b(Tab|1–6|[NBEFGJ])\b/g);
+      step.replaceChildren(...words.map((word,i)=>{
+        if(i%2===0)return word;
+        const key=document.createElement("kbd");key.textContent=word;return key;
+      }));
+    }
     guide.hidden=!hint;
     panel.hidden=!hint&&!orders.length&&!ready&&!summary.restock&&!summary.creditCount;
   };

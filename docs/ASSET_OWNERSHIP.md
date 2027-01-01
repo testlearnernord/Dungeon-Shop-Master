@@ -20,6 +20,10 @@
 
 `src/soundtrack.ts` uses `import.meta.env.BASE_URL + "audio/" + filename`; Vite's GitHub Pages base is `/Dungeon-Shop-Master/`. All eleven canonical scene MP3s must remain at their current URLs and must not be re-encoded, renamed or replaced by cleanup without explicit owner approval. The four Alpha 005 uploads were relocated by exact Git blob identity from owner commit `cc3c798`, including the explicitly uploaded `The Things That Remain (1).mp3` version. The other root `The Things That Remain.mp3` is a distinct source and remains unchanged. The owner explicitly approved replacing the three December 2 tracks on December 3. Their old runtime paths and root copies were removed; the three approved new root uploads were moved to distinct cache-safe public URLs by exact blob identity. The title track and independent older scores are unchanged. V10 LIVE entry uses 20 s; older scores retain the 5.2 s / 13.5 s cues and local cinematic timing is unchanged. Dungeon-to-fight fades use 450 ms, fight-to-dungeon 1.4 s, with the exploration bed advancing silently during observed combat. Acoustic acceptance is open; no beat-perfect synchronization is claimed.
 
+### Prologue narration
+
+`public/audio/voice/galvik-prologue.mp3` is an original English performance generated for Galvik with OpenAI Sound, edited to the camera cues and encoded as mono speech. It contains no music. Only the opening requests it, at the Effects setting. The existing shop soundtrack stays separate and continues into play.
+
 ### Exact duplicate removal (B1 merged as #237)
 
 Before historical PR #237, `No Safe Passage.mp3` in the root **and** `public/audio/no-safe-passage.mp3` had the same Git blob SHA `a911c4a43359e98229d281d6a985bf75701e07f3`, each **7,152,000 bytes**. The root path is not the music load target. B1 removed the **root duplicate only**. The exact music bytes remain in `public/audio/no-safe-passage.mp3` and in Git history. This saves 7,152,000 bytes from the *current tracked tree*, **not** automatically the repository's historical Git storage.

@@ -1,0 +1,62 @@
+body.prologue-active #game>:not(#renderCanvas),
+body.prologue-active :is(.npc-wish-bubble,#world-event-feed){visibility:hidden!important}
+#galvik-prologue[hidden]{display:none}
+#galvik-prologue{
+ --matte:1;--bar:clamp(34px,8.5vh,110px);
+ position:fixed;inset:0;z-index:1100;isolation:isolate;overflow:hidden;
+ color:var(--ld-text);font-family:var(--ld-face);cursor:default;
+ text-shadow:0 2px 6px #000,0 1px 2px #000;user-select:none
+}
+#galvik-prologue::before,.prologue-curtain{
+ content:"";position:absolute;inset:0;background:#050407;z-index:-1
+}
+#galvik-prologue::before{
+ opacity:var(--matte);
+ background:linear-gradient(#050407 var(--bar),transparent var(--bar),transparent 62%,#09060a9c 83%,#050407ec calc(100% - var(--bar)),#050407 calc(100% - var(--bar))),
+ radial-gradient(ellipse at 50% 46%,transparent 34%,#10091755 74%,#060108b3 108%)
+}
+.prologue-controls{
+ position:absolute;right:3.2vw;top:0;height:var(--bar);display:flex;align-items:center;gap:1em;opacity:var(--matte)
+}
+.prologue-controls button{
+ color:#d5be9e;background:none;border:0;padding:6px;cursor:pointer;text-transform:uppercase;
+ font:500 clamp(11px,1vw,16px)/1.2 var(--ld-face);letter-spacing:.13em
+}
+.prologue-controls button:is(:hover,:focus-visible){color:#fff3d4;text-shadow:0 0 9px #f4ac52}
+.prologue-chapter{
+ position:absolute;left:4vw;top:calc(var(--bar) + 5.2vh);opacity:0;letter-spacing:.27em;
+ text-transform:uppercase;font-size:clamp(11px,1.05vw,20px);color:var(--ld-gold)
+}
+.prologue-chapter span{
+ display:block;color:#ffefcf;font-size:1.55em;letter-spacing:.11em;
+ border-top:1px solid #d5ab7296;padding-top:.28em;margin-top:.38em
+}
+.prologue-dialogue{
+ position:absolute;inset:auto 4vw calc(var(--bar) * .66);text-align:center;opacity:0;
+ font-size:clamp(18px,min(2.35vw,4.6vh),40px);line-height:1.24
+}
+.prologue-dialogue p{margin:.28em auto 0;color:#fffaea;max-width:38em;text-wrap:balance}
+.prologue-dialogue span{
+ display:flex;gap:.92em;align-items:center;justify-content:center;text-transform:uppercase;
+ font-size:max(11px,.58em);letter-spacing:.31em;color:#ffda8b;font-weight:bold
+}
+.prologue-dialogue span::before,.prologue-dialogue span::after{
+ content:"";height:1px;width:5em;background:linear-gradient(90deg,transparent,#e9c27f)
+}
+.prologue-dialogue span::after{transform:rotate(180deg)}
+.prologue-title{
+ position:absolute;top:43%;transform:translateY(-50%);width:100%;opacity:0;text-align:center;
+ font:400 min(7vw,10vh)/.97 var(--ld-face);color:#fff3d2;letter-spacing:.17em;text-transform:uppercase;
+ text-shadow:0 2px 5px #0f0705,0 3px 21px #190802,0 2px 50px #110707
+}
+.prologue-title span{display:block;font-size:.73em;color:var(--ld-gold);margin-top:.16em}
+#galvik-prologue .prologue-title svg{display:block;width:1em;height:1em;margin:0 auto .18em;filter:drop-shadow(0 2px 7px #130a05)}
+.prologue-progress{
+ position:absolute;bottom:0;left:0;right:0;height:2px;opacity:var(--matte);background:linear-gradient(90deg,#764627,#ffd594);
+ transform-origin:left;transform:scaleX(0)
+}
+#main-menu #menu-prologue svg{width:1.32em;height:1.32em}
+.prologue-title::before{
+ content:"";position:absolute;inset:-40% 0;z-index:-1;
+ background:radial-gradient(ellipse closest-side,#0b0609d9 11%,#0b060999 54%,transparent)
+}

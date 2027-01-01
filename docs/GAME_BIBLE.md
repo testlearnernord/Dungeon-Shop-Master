@@ -18,6 +18,14 @@ Ordinary chambers have deterministic presentation themes: pillared hall, burial 
 
 **Combat contract:** All live encounters and the isolated Combat Lab use the same 60-Hz group motor, hero attributes, gear, tactics, defense and physical retreat policy. Enemy abilities and terrain may differ; hero rules do not. There is no elapsed-time fight cap. After 30 seconds without an effective HP cue or measurable retreat advance, the shared progress policy requests retreat; persistent blockage can resolve as a recorded stalemate. Combat can cross day boundaries. Stored positions are capped at 2,401 frames, preserving the initial frame and latest minute at 10 Hz; older positions are thinned, not the combat events.
 
+## The Price of Bread
+
+Everyone who walks through that door is free to leave. Except Galvik. His opening pitch is for the heroes who can pay and the ones who must sign for their bread. At the portrait, he lets slip what his lost love would have charged. Then Tettel grins and Galvik gets back to business.
+
+The counter, debt book, recovered goods, forge, living dungeon table and graveyard all belong to the same shop. The camera looks ahead to what Galvik can do as he grows. Watching the prologue grants no powers. The heroes choose their routes. Whether to risk their lives for a profit is up to the merchant.
+
+The first footsteps bring the player back to the counter with two Waybread and five Healing Herbs. The first-day service brief follows actual requests, reserved goods and buyers. The first sale still has to happen in the world.
+
 ## LIVE combat dioramas
 
 The full-floor LIVE view presents one clickable miniature formation per active fight, with actual participants, HP and deaths. Generic staggered motion is not a recorded attack or a second combat simulation. The same canonical HQ hero models are eligible for the existing bounded overview budget during combat, with legacy figures only as a loading/failure/budget fallback. The actual arena remains exclusive and opens through the existing click or encounter locator. Historical beacons are unchanged. No new save fields; manual visual and hardware acceptance remain open. Portable torches and wading boots are deferred; terrain remains an optional intervention challenge. Galvik may edit the map while an arena fight runs. Existing valid exit routes affect the actual retreat handoff; environmental combat stat effects remain a separate future slice.

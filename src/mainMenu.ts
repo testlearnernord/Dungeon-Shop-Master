@@ -5,7 +5,7 @@ import {createGameState} from "./game/gameState.ts";
 import {parseSave} from "./game/campaignSave.ts";
 import type {loadCampaign} from "./campaignHud.ts";
 
-type Campaign=Awaited<ReturnType<typeof loadCampaign>>;
+type Campaign=Awaited<ReturnType<typeof loadCampaign>> & {opening?:"new"|"preview"};
 
 /** No GameStore, engine, clock or autosave exists until the player chooses. */
 export function chooseCampaign(campaign:Campaign):Promise<Campaign>{
@@ -13,6 +13,9 @@ export function chooseCampaign(campaign:Campaign):Promise<Campaign>{
   const status=document.querySelector<HTMLElement>("#menu-status")!;
   const load=document.querySelector<HTMLButtonElement>("#menu-load")!;
   const start=document.querySelector<HTMLButtonElement>("#new-game")!;
+  const preview=document.querySelector<HTMLButtonElement>("#menu-prologue")!;
+  preview.hidden=!campaign.continued;
+  preview.prepend(galvikSprite("eye"));
   const importButton=document.querySelector<HTMLButtonElement>("#menu-import")!;
   const recover=document.querySelector<HTMLButtonElement>("#menu-recover")!;
   const file=document.querySelector<HTMLInputElement>("#menu-save-file")!;
@@ -65,7 +68,8 @@ export function chooseCampaign(campaign:Campaign):Promise<Campaign>{
       selected=true;
       window.removeEventListener("keydown",dismiss);
       showAudio(false);
-      for(const button of [load,start,dev,importButton,recover])button.disabled=true;
+      for(const button of [load,start,dev,importButton,recover,preview])button.disabled=true;
+      if(choice.opening)document.body.classList.add("prologue-active");
       hideMainMenu();
       resolve(choice);
     };
@@ -74,10 +78,13 @@ export function chooseCampaign(campaign:Campaign):Promise<Campaign>{
       try{finish({...campaign,state:createDevSession(),continued:false,error:""});}
       catch(error){hint.textContent="Dev setup failed: "+String(error);}
     });
+    preview.addEventListener("click",()=>{
+      finish({...campaign,state:createGameState(),continued:false,error:"",opening:"preview"});
+    });
     start.addEventListener("click",()=>{
       if((campaign.continued||campaign.error)&&!window.confirm(
         "Start a new campaign at Day 1? This replaces your current campaign. Export it from the shop first to keep it."))return;
-      finish({...campaign,state:createGameState(),continued:false,error:""});
+      finish({...campaign,state:createGameState(),continued:false,error:"",opening:"new"});
     });
     importButton.addEventListener("click",()=>file.click());
     file.addEventListener("change",async()=>{

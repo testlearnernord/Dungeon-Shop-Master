@@ -42,6 +42,8 @@ export class SceneSoundtrack {
   private galvikMix=false;
   private galvikAudio:{context:AudioContext;filter:BiquadFilterNode;gain:GainNode;routed:Set<HTMLAudioElement>}|null=null;
   private resting=false;
+  private prologueGain=1;
+  private prologuePaused=false;
   private arenaVolume=.16;
   private started=false;
   private error:string|null=null;
@@ -124,7 +126,24 @@ export class SceneSoundtrack {
     for(const audio of this.allTracks())audio.muted=active;
   }
   get soundVolume():number{return this.arenaMixActive?this.arenaVolume:this.volume;}
-  private get mixVolume():number{return this.soundVolume*(this.galvikMix&&!this.galvikAudio?.routed.has(this.audioFor(this.scene))?0.36:1);}
+  /** Keep the chosen shop recording running through the handoff to play. */
+  get shopPlayhead():number|null{
+    const audio=this.audioFor("shop");
+    return this.enabled&&this.scene==="shop"&&!audio.paused&&audio.readyState>=2?audio.currentTime:null;
+  }
+  setPrologueGain(gain:number):void{
+    if(gain===this.prologueGain)return;
+    this.prologueGain=clamp(gain);
+    if(this.scene==="shop"&&this.started&&this.animationFrame===null)this.audioFor("shop").volume=this.mixVolume;
+  }
+  setProloguePaused(paused:boolean):void{
+    if(this.prologuePaused===paused)return;
+    this.prologuePaused=paused;
+    if(!this.enabled||!this.started)return;
+    if(paused){this.cancelFade();this.pauseAll();}
+    else this.fadeTo(this.scene);
+  }
+  private get mixVolume():number{return this.soundVolume*this.prologueGain*(this.galvikMix&&!this.galvikAudio?.routed.has(this.audioFor(this.scene))?0.36:1);}
   /** The track continues at its original playhead. A low-pass and attenuation
    * are presentation only, never persisted as a user volume setting. */
   setGalvikMix(active:boolean):void{
@@ -203,7 +222,7 @@ export class SceneSoundtrack {
     this.renderUi();
   }
   private start():void{
-    if(!this.enabled)return;
+    if(!this.enabled||this.prologuePaused)return;
     this.started=true;this.error=null;this.fadeTo(this.scene);this.renderUi();
   }
   private cancelFade():number{
