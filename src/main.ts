@@ -767,7 +767,7 @@ engine.runRenderLoop(() => {
     if(lens){
       tableVisuals.updateLiveFloor(1,lens.position);
       employeeVisuals.render(1);
-      scene.render();
+      scene.render(true,prologue.paused);
     }
     return;
   }
