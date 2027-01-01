@@ -89,12 +89,11 @@ export function verifyPagesDist(root){
   for(const name of ["ashen-tunnel-mauler-tripo.glb",...REQUIRED_GENERATED_MODELS])
     requireFile(join(modelDir,name),"Required curated/generated model");
   const audio=checkMirrored(project,"audio");
-  const prologue=checkMirrored(project,"assets/prologue");
   const models=checkMirrored(project,"assets/models");
   const hq=verifyHqPreviewDeployment(dist);
   if(existsSync(resolve(project,"public",HQ_ANATOMY_PATH)))throw Error("HQ baked library leaked into public tree");
   const anatomy=verifyHqBakedDeployment(dist,process.env.HQ_ANATOMY_BAKE==="required");
-  return {base:BASE,htmlAssets:assets.length,audio,prologue,models,hq,anatomy};
+  return {base:BASE,htmlAssets:assets.length,audio,models,hq,anatomy};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const result=verifyPagesDist(process.cwd());

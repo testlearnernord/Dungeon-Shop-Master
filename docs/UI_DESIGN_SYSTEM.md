@@ -14,7 +14,7 @@ The burial court and volcanic mine share one scene-local stone material pair per
 
 ## Prologue and first sale
 
-New Game opens with the shop at rest. Watch Prologue is available alongside an existing save. Keep Pause / Resume (Space) and Skip (Esc) in the upper matte. In preview, Esc returns to the menu. The lower matte carries English dialogue even with audio off. Carry one continuous performance across slow camera moves. Dissolve between rooms over roughly two seconds, with captions independent of the transition. Reduced motion holds one composition per shot. Fade the title and mattes out into the ordinary first-person shop.
+New Game opens with the shop at rest. Watch Prologue is available alongside an existing save. Keep Voice, Pause / Resume (Space) and Skip (Esc) in the upper matte. In preview, Esc returns to the menu. Voice follows Effects on entry and can be changed for the film alone. If playback is blocked, offer Play voice and Captions only before advancing. The lower matte carries English dialogue even with audio off. Carry one continuous performance across slow camera moves. Ease through a dark tint over roughly two seconds across each cut, with captions independent of the transition. Reduced motion holds one live composition per shot. Fade the title and mattes out into the ordinary first-person shop.
 
 The first-sale cue lives in the service brief with Galvik’s eye, highlighted keys and its own Skip control. Skipping the film leaves the playable tips available. Dismissing tips has no effect on future prologue playback.
 

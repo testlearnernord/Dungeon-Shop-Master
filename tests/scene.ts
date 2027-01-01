@@ -29,6 +29,13 @@ function currentTestScene(){
     scene.getMeshByName("cellar-table-collider")!==null)??latest;
 }
 
+export function inspectPrologueCamera(){
+  const scene=currentTestScene()!;
+  const wall=scene.getMeshByName("back-middle-wall")!;
+  return {z:scene.activeCamera!.position.z,lights:(wall.material as StandardMaterial).maxSimultaneousLights,
+    lantern:!!scene.getLightByName("prologue-lantern")};
+}
+
 /** The static Day 1 label can exist before Babylon has booted.
  * Wait for an actual ready physical shop scene, not just HTML paint. */
 export function shopSceneReady():boolean{
