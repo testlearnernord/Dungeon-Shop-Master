@@ -118,7 +118,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
   function setVoice(enabled:boolean){
     voiced=enabled;blocked=false;playing=false;
     if(enabled){
-      if(!voice.src||voice.error)voice.src=import.meta.env.BASE_URL+"audio/voice/galvik-prologue.mp3";
+      if(!voice.src||voice.error)voice.src=import.meta.env.BASE_URL+"audio/voice/galvik-prologue.mp3?v=spikes";
       if(time.seconds>0)voice.currentTime=time.seconds;
     }
     sync();
@@ -163,10 +163,12 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
     if(event.code==="Space")toggle();
   },{capture:true,signal});
   return {
+    get sample(){return current;},
+    get seconds(){return time.seconds;},
     get active(){return active;},
     get paused(){return paused;},
-    afterRender(canvas:HTMLCanvasElement){
-      const drawn=picture.present(canvas,current.id,performance.now());
+    afterRender(canvas:HTMLCanvasElement,castReady=true){
+      const drawn=castReady&&picture.present(canvas,current.id,performance.now());
       if(drawn!==roomDrawn){roomDrawn=drawn;sync();}
       curtain.style.opacity=String(roomDrawn?current.fade:1);
     },
@@ -217,7 +219,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       const cue=prologueAccent(previous,t);
       if(cue==="forge-hammer"&&!motion.matches)strike();
       if(cue)sfx.play(cue);
-      music.setPrologueGain(playing ? .52+.48*Math.max(0,t-91.6)/2.5 : 1);
+      music.setPrologueGain(playing ? .52+.48*Math.max(0,t-102.6)/2.5 : 1);
       const pulse=motion.matches?0:Math.sin(t*2.52);
       const atDoor=frame.id==="threshold"||frame.id==="footsteps";
       portal.root.setEnabled(atDoor);
@@ -230,6 +232,14 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       else if(frame.shade==="violet")fill.diffuse.set(.7,.44,1);
       else fill.diffuse.set(1,frame.shade==="fire" ? .62 : .78,.44);
       fill.intensity=(frame.id==="portrait" ? .08 : frame.shade ? .94 : .38)*frame.matte;
+      if(frame.id==="trap"||frame.id==="wall"){
+        // Stay over the real table while its GLB loads. The stage maps the
+        // shot to crypt space as soon as the miniature is available.
+        lens.position.set(.1,-2.75,-32.35);
+        lens.setTarget(aim.set(0,-3.49,-33));
+        fill.position.set(.22,-3.18,-32.74);
+        fill.intensity=.24;
+      }
       if(atDoor){
         fill.position.set(SHOP_PORTAL_X,1.53,SHOP_PORTAL_DOOR_Z-1.3);
         fill.diffuse.set(.57,.33,1);fill.intensity=.85+.16*pulse;

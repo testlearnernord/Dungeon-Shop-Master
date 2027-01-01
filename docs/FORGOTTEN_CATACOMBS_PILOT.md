@@ -11,5 +11,5 @@ Owner approved the six-room concept, optional Galvik, shop gear advantage, share
 ## Remaining approved scope, NOT implemented by this slice
 1. Persisted mutable geometry overlay with all AI/render/save/replay consumers using same effective map; Wallbreaker target validation and actual wall rendering, unique relic room, generic one-owner relic system; candidate Forgotten Crystal +25 max mana (real mana usage prerequisite).
 2. Kill-attributed persistent monster XP, levels and reward scaling (#579); Divine Healing, Empower, Decoy; no costs/balance finalized. Do not claim concepts execute before real commands exist.
-3. Tettel shoulder-carry and cellar Graveyard (#577). Hero corpse loot frozen separately (#578).
+3. Tettel body retrieval by the boots and cellar Graveyard (#577). Hero corpse loot frozen separately (#578).
 4. Actual no-intervention / solo/party / equipment / long farming and regeneration playtest and tuning. Three sites and shorter respawns are initial knobs, not proven balance.

@@ -7,7 +7,7 @@ import type {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {galleryTint,dungeonRoomContains} from "./dungeonLayout.ts";
 import {waterTint} from "./floodedHalls.ts";
 import {battleAction,battleClock,paintBattleTitle} from "../combatInterface.ts";
-import {VertexBuffer} from "@babylonjs/core/Buffers/buffer";
+import {shadeWallCrown,createRoomStones,createGalleryLanterns} from "./dungeonMasonry.ts";
 import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
@@ -42,7 +42,7 @@ import {getDungeonSurfaces} from "./dungeonSurfaces.ts";
 import {WORLD_TICK_SECONDS} from "./worldClock.ts";
 import {createChamberAtmosphere} from "./chamberAtmosphere.ts";
 import {createDungeonRoomArt,createDungeonPassageArt} from "./ghoulCryptArt.ts";
-import {dungeonRoomArtPlan,dungeonPassageArtPlan,dungeonRoomTileThemes,ROOM_SURFACE_TINTS,ROOM_THEMES,ROOM_THEME_NAMES,dungeonOverviewTileColor,dungeonOverviewRoomLabel,type DungeonRoomTheme} from "./dungeonRoomArtPlan.ts";
+import {dungeonRoomArtPlan,dungeonPassageArtPlan,dungeonRoomTileThemes,ROOM_THEMES,ROOM_THEME_NAMES,dungeonOverviewTileColor,dungeonOverviewRoomLabel,type DungeonRoomTheme} from "./dungeonRoomArtPlan.ts";
 import {projectMonsterCards,type MonsterCardView} from "./monsterCardView.ts";
 import {renderMonsterCard} from "../monsterCard.ts";
 import {createGhoulMapIconMaterial} from "./dungeonGhoulMapIcon.ts";
@@ -1178,16 +1178,7 @@ export class DungeonViewer {
     const roomArt=dungeonRoomArtPlan(layout);
     const roomThemes=dungeonRoomTileThemes(layout,roomArt);
     this.roomThemes=roomThemes;
-    const roomStone=new Map(ROOM_THEMES.map(theme=>{
-      const mat=new StandardMaterial("dungeon-room-flagstone-"+theme,scene);
-      mat.diffuseTexture=floor.diffuseTexture;
-      mat.bumpTexture=floor.bumpTexture;
-      mat.diffuseColor=new Color3(...ROOM_SURFACE_TINTS[theme]);
-      mat.specularColor=floor.specularColor.clone();
-      mat.specularPower=floor.specularPower;
-      mat.ambientColor=floor.ambientColor.clone();
-      return [theme,mat] as const;
-    }));
+    const roomStone=createRoomStones(scene,floor);
     const featurePaint=createDungeonFeaturePalette(scene);
     const ghoulIcon=createGhoulMapIconMaterial(scene);
     const ghoulMarkerMat=makeMat("dungeon-3d-ghoul-site-hitbox","#442d26");
@@ -1203,14 +1194,7 @@ export class DungeonViewer {
     const wallPrefab=MeshBuilder.CreateBox("dungeon-wall-template",{
       width:TILE_SIZE-0.025,height:WALL_HEIGHT,depth:TILE_SIZE-0.025,
     },scene);
-    // Recede the cut surface into shadow. Colour only the upward face of
-    // the instanced source so the exposed wall keeps its shared stone relief.
-    const normals=wallPrefab.getVerticesData(VertexBuffer.NormalKind)!;
-    const colours:number[]=[];
-    for(let i=1;i<normals.length;i+=3)
-      if(normals[i]>.9)colours.push(...(layout.floor===3?[.41,.43,.50,1]:[.32,.33,.40,1]));
-      else colours.push(1,1,1,1);
-    wallPrefab.setVerticesData(VertexBuffer.ColorKind,colours);
+    shadeWallCrown(wallPrefab,layout.floor);
     wallPrefab.material=rock;
     wallPrefab.isPickable=false;
     const floorPrefab=MeshBuilder.CreateBox("dungeon-floor-template",{
@@ -1287,23 +1271,10 @@ export class DungeonViewer {
     // Actual supernatural lanterns and scoped warm point lights. Ambient
     // applies only to the spectator, never to hero sight or saved knowledge.
     if(layout.gallery?.sources){
-      const gold=makeMat("gallery-light-orb","#ffd38a",true);gold.disableLighting=true;
-      gold.emissiveColor=new Color3(1,.66,.23);
-      const brass=makeMat("gallery-lantern-brass","#b89151");brass.specularColor=new Color3(.3,.22,.11);
+      const lantern=createGalleryLanterns(scene);
       for(const cell of layout.gallery.sources){
-        const x=cell%layout.width,z=Math.floor(cell/layout.width),p=getWorld(layout,{x,z});
-        const part=(mesh:Mesh,y:number,mat:StandardMaterial)=>{
-          mesh.position.copyFrom(p);mesh.position.y=y;mesh.material=mat;mesh.isPickable=false;
-          replayTiles.push({x,z,mesh});return mesh;
-        };
-        const orb=part(MeshBuilder.CreateSphere("gallery-light-source-"+cell,{diameter:.58,segments:12},scene),1.45,gold);
-        // A small floating cage, not an invisible point or black floor decal.
-        for(const [suffix,y] of [["base",1.14],["crown",1.76]] as const)
-          part(MeshBuilder.CreateCylinder("gallery-lantern-"+suffix+"-"+cell,{diameter:.75,height:.12,tessellation:10},scene),y,brass);
-        for(let i=0;i<4;i++){
-          const rail=part(MeshBuilder.CreateBox("gallery-lantern-rib-"+cell+"-"+i,{width:.066,height:.63,depth:.066},scene),1.45,brass);
-          rail.position.x+=Math.cos(i*Math.PI/2)*.34;rail.position.z+=Math.sin(i*Math.PI/2)*.34;
-        }
+        const x=cell%layout.width,z=Math.floor(cell/layout.width);
+        const orb=lantern(cell,getWorld(layout,{x,z}),mesh=>replayTiles.push({x,z,mesh}));
         const light=new PointLight("gallery-source-light-"+cell,orb.position.clone(),scene);
         light.diffuse=new Color3(1,.67,.29);light.intensity=3.1;light.range=TILE_SIZE*3.85;
         light.includedOnlyMeshes=sourceMembers.get(cell)??[];

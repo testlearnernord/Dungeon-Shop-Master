@@ -237,8 +237,8 @@ export class HqDungeonDetail{
       const recordedKey=target.replayTime===undefined?undefined:JSON.stringify([target.replayTime,target.replayDead,target.walking,root.position.asArray(),root.rotation.y]);
       if(recordedKey!==undefined&&active.recordedPoseKey===recordedKey&&actor.anchor.isEnabled())return;
       if(target.corpseMounted){
-        // Copy the same horizontal world transform (including Tettel's
-        // parent), without parenting shared HQ assets to a disposable proxy.
+        // Follow the floor slope and trailing heading of the body proxy.
+        // Keep shared HQ assets independent of the disposable proxy.
         const rotation=actor.anchor.rotationQuaternion??Quaternion.Identity();
         root.computeWorldMatrix(true).decompose(actor.anchor.scaling,rotation,actor.anchor.position);
         actor.anchor.rotationQuaternion=rotation;

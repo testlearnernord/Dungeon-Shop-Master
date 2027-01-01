@@ -267,9 +267,15 @@ export function setupWorldClockVisuals(scene:Scene,store:GameStore):void{
       mesh.checkCollisions=false;
     }
     const light=new PointLight("world-clock-face-light",new Vector3(.35,2.54,1.53),scene);
-    light.parent=mount;light.includedOnlyMeshes=physicalMeshes;
+    light.parent=mount;light.renderPriority=1;
+    // Keep the face light in budget even when the clock is the last GLB
+    // to arrive. Lamps below the stairs cannot illuminate the shop clock.
+    for(const source of scene.lights)
+      if(source.name.startsWith("cellar-torch-")||source.name==="graveyard-vigil")
+        source.excludedMeshes.push(...physicalMeshes);
+    light.includedOnlyMeshes=physicalMeshes;
     light.diffuse=new Color3(1,.76,.58);light.range=3.85;
-    light.intensity=2.15;light.renderPriority=1;
+    light.intensity=2.15;
     backupRoot.setEnabled(false);
   }).catch(error=>{
     console.warn("World Clock GLB unavailable. Keeping functional face.",error);

@@ -1,3 +1,4 @@
+import type {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {createFloodSurface} from "./floodSurface.ts";
 import {Constants} from "@babylonjs/core/Engines/constants";
 import {ShaderMaterial} from "@babylonjs/core/Materials/shaderMaterial";
@@ -17,7 +18,7 @@ const vertexSource=`
   attribute vec3 position;
   attribute vec2 uv, uv2;
   attribute vec4 color;
-  uniform mat4 view, projection;
+  uniform mat4 world, view, projection;
   uniform float time;
   varying vec2 local, ground;
   varying vec4 tint;
@@ -46,11 +47,12 @@ const vertexSource=`
       opacity=sin(rise*3.141593)*(.77+.23*sin(a*2.35));
     }
     ground=p.xz;
-    vec4 eye=view*vec4(p,1.);
+    vec4 eye=view*world*vec4(p,1.);
+    float scale=length(world[0].xyz);
     if(kind<2.5){
-      eye.xy+=uv*size;
-      if(kind<.5)eye.z-=.46;
-      if(kind>.5)opacity*=1.-smoothstep(24.,51.,eye.z);
+      eye.xy+=uv*size*scale;
+      if(kind<.5)eye.z-=.46*scale;
+      if(kind>.5)opacity*=1.-smoothstep(24.,51.,eye.z/scale);
     }
     tint=vec4(color.rgb,opacity);
     gl_Position=projection*eye;
@@ -95,12 +97,13 @@ const fragmentSource=`
 
 /** Single additive batch for the spectator scene, disposed with that scene.
  * No global particle system or frame observers. No lights on the miniature. */
-export function createChamberAtmosphere(scene:Scene,layout:DungeonLayout,plans:readonly DungeonRoomArtPlan[]){
+export function createChamberAtmosphere(scene:Scene,layout:DungeonLayout,plans:readonly DungeonRoomArtPlan[],parent?:TransformNode){
   const groups=chamberAtmospherePlan(layout,plans);
-  if(!groups.length)return;
+  if(!groups.length&&!layout.flood)return;
   const mesh=new Mesh("chamber-atmosphere",scene);
+  if(parent)mesh.parent=parent;
   const material=new ShaderMaterial(mesh.name,scene,{vertexSource,fragmentSource},{
-    attributes:["position","uv","uv2","color"],uniforms:["view","projection","time"],
+    attributes:["position","uv","uv2","color"],uniforms:["world","view","projection","time"],
     needAlphaBlending:true,
   });
   material.backFaceCulling=false;material.disableDepthWrite=true;
@@ -108,7 +111,8 @@ export function createChamberAtmosphere(scene:Scene,layout:DungeonLayout,plans:r
   mesh.material=material;mesh.alphaIndex=-1;
   mesh.isPickable=false;mesh.checkCollisions=false;
   // Shader expansion can put a mote just outside the CPU centre bounds.
-  mesh.alwaysSelectAsActiveMesh=true;
+  mesh.alwaysSelectAsActiveMesh=!parent;
+  if(parent)mesh.onDisposeObservable.addOnce(()=>material.dispose());
   const positions:number[]=[],uvs:number[]=[],uvs2:number[]=[],colors:number[]=[],indices:number[]=[];
   const owners:number[]=[];
   for(const [i,group] of groups.entries()){
@@ -131,7 +135,7 @@ export function createChamberAtmosphere(scene:Scene,layout:DungeonLayout,plans:r
     const light=scene.getLightByName("dungeon-torchlight-"+room.id);
     return light?[{light,phase:wearSeed/4294967296}]:[];
   });
-  const water=createFloodSurface(scene,layout);
+  const water=createFloodSurface(scene,layout,parent);
   const visibility=chamberVisibility(groups);
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
   let previous=-1;

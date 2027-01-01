@@ -29,10 +29,31 @@ function currentTestScene(){
     scene.getMeshByName("cellar-table-collider")!==null)??latest;
 }
 
+export function observePrologueAction(){
+  const scene=currentTestScene()!;
+  const seen=new Set<string>();
+  const onFrame=scene.onAfterRenderObservable.add(()=>{
+    const ghoul=scene.getTransformNodeByName("dungeon-ghoul-prologue");
+    const debtor=scene.getTransformNodeByName("prologue-Alric");
+    const spike=scene.getMeshByName("trap-spike-prologue-0");
+    const wall=scene.getMeshByName("prologue-wall");
+    if(ghoul?.isEnabled()&&debtor?.isEnabled())seen.add("fight");
+    if(spike?.isEnabled()&&spike.scaling.y>1)seen.add("spikes");
+    if(debtor?.isEnabled()&&!debtor.parent&&debtor.rotationQuaternion&&debtor.position.y<1)seen.add("drag");
+    if(wall?.isEnabled()&&wall.scaling.y>.97&&scene.getTransformNodeByName("prologue-Bram")?.isEnabled())seen.add("wall");
+  });
+  return ()=>{scene.onAfterRenderObservable.remove(onFrame);return [...seen].sort();};
+}
+
 export function inspectPrologueCamera(){
   const scene=currentTestScene()!;
   const wall=scene.getMeshByName("back-middle-wall")!;
-  return {z:scene.activeCamera!.position.z,lights:(wall.material as StandardMaterial).maxSimultaneousLights,
+  const clock=scene.getMeshByName("world-clock-model-0");
+  return {clock:!!(clock?.isEnabled()&&clock.isVisible&&clock.subMeshes[0]?.effect?.isReady()&&
+      (clock.material as StandardMaterial).maxSimultaneousLights<=10&&
+      clock.lightSources.some(light=>light.name==="world-clock-face-light")),
+    stage:!!scene.getTransformNodeByName("prologue-crypt"),
+    z:scene.activeCamera!.position.z,lights:(wall.material as StandardMaterial).maxSimultaneousLights,
     lantern:!!scene.getLightByName("prologue-lantern")};
 }
 
@@ -56,6 +77,11 @@ export function inspectGalviksLiveTable(){
   const diorama=scene?.getTransformNodeByName("cellar-table-diorama-root");
   const wallA=scene?.getMeshByName("cellar-table-diorama-walls-a");
   const wallB=scene?.getMeshByName("cellar-table-diorama-walls-b");
+  const scaled=scene?.getTransformNodeByName("cellar-table-diorama-live-art-scale");
+  const uvSpan=(mesh:typeof wallA)=>{
+    const uv=mesh?.getVerticesData("uv");
+    return uv?.length?Math.max(...uv)-Math.min(...uv):0;
+  };
   const base=scene?.getMeshByName("cellar-table-diorama-base");
   const floorLabel=scene?.getMeshByName("cellar-table-floor-label");
   const allMeshes=scene?.meshes.filter(mesh=>
@@ -88,6 +114,11 @@ export function inspectGalviksLiveTable(){
         "cellar-table-diorama-bedrock-facets-1")?.thinInstanceCount??0),
     bedrockSides:[-1,1].filter(side=>!!scene?.getMeshByName(
       "cellar-table-diorama-bedrock-side-"+(side<0?"left":"right"))).length,
+    wallTextureSpan:uvSpan(wallA),
+    floorTextureSpan:uvSpan(scene?.getMeshByName("cellar-table-diorama-corridors")),
+    atmosphere:!!scaled&&scene?.getMeshByName("chamber-atmosphere")?.parent===scaled,
+    water:!!scaled&&scene?.getMeshByName("flooded-halls-water")?.parent===scaled,
+    lanterns:!!scaled&&scene?.meshes.some(m=>m.name.startsWith("gallery-light-source-")&&m.parent===scaled),
     wallMaterial:wallA?.material?.name??null,
     floorMaterial:scene?.getMeshByName("cellar-table-diorama-corridors")?.material?.name??null,
     authoredProps:diorama?.metadata?.authoredProps??null,
@@ -1624,7 +1655,8 @@ export function galviksDioramaWallPixels(){
     const matrices=mesh.thinInstanceGetWorldMatrices();
     const stride=Math.max(1,Math.floor(matrices.length/40));
     for(let i=0;i<matrices.length;i+=stride){
-      const h=mesh.getBoundingInfo().boundingBox.maximum.y;
+      // The matrix already contains the elevation of this instance.
+      const h=mesh.getBoundingInfo().boundingBox.extendSize.y;
       const world=Vector3.TransformCoordinates(new Vector3(0,h,0),
         matrices[i]!.multiply(mesh.getWorldMatrix()));
       const p=Vector3.Project(world,Matrix.Identity(),scene.getTransformMatrix(),vp);

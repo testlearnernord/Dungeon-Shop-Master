@@ -1,3 +1,4 @@
+import type {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {ShaderMaterial} from "@babylonjs/core/Materials/shaderMaterial";
 import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {VertexData} from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -10,7 +11,7 @@ const vertexSource=`
   attribute vec3 position;
   attribute vec2 uv,uv2;
   attribute vec4 color;
-  uniform mat4 view,projection;
+  uniform mat4 world,view,projection;
   varying vec2 ground,local,basin;
   varying vec4 shore;
   void main(){
@@ -18,7 +19,7 @@ const vertexSource=`
     local=uv;
     basin=uv2;
     shore=color;
-    gl_Position=projection*view*vec4(position,1.);
+    gl_Position=projection*view*world*vec4(position,1.);
   }`;
 const fragmentSource=`
   precision highp float;
@@ -46,13 +47,17 @@ const fragmentSource=`
 
 /** One transparent sheet, clipped to exactly the spectator's visible cells.
  * World-space highlights continue across adjacent tiles. No reflection pass. */
-export function createFloodSurface(scene:Scene,layout:DungeonLayout){
+export function createFloodSurface(scene:Scene,layout:DungeonLayout,parent?:TransformNode){
   if(!layout.flood)return;
   const mesh=new Mesh("flooded-halls-water",scene);
   const material=new ShaderMaterial(mesh.name,scene,{vertexSource,fragmentSource},{
-    attributes:["position","uv","uv2","color"],uniforms:["view","projection","time"],
+    attributes:["position","uv","uv2","color"],uniforms:["world","view","projection","time"],
     needAlphaBlending:true,
   });
+  if(parent){
+    mesh.parent=parent;
+    mesh.onDisposeObservable.addOnce(()=>material.dispose());
+  }
   mesh.isPickable=false;
   mesh.material=material;mesh.alphaIndex=-2;
   material.backFaceCulling=false;material.disableDepthWrite=true;

@@ -1,14 +1,9 @@
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
-import {PBRMaterial} from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type {Scene} from "@babylonjs/core/scene";
 import {hasRoomPicture} from "./game/galvikPrologue.ts";
 
-/** WebGL2 only guarantees 12 fragment uniform blocks. The glTF loader
- * raises the light limit of EVERY material after each asynchronous import.
- * With eleven lights plus Scene and Material the shop can exceed that
- * minimum, while the unlit flames and the isolated clock still draw. */
+/** If even the bounded lit shaders fail, keep the same live geometry. */
 export function createProloguePicture(scene:Scene,root:HTMLElement){
-  const original=new Map<StandardMaterial|PBRMaterial,number>();
   const emissives=new Map<StandardMaterial,StandardMaterial["emissiveColor"]>();
   const probe=document.createElement("canvas");
   probe.width=24;probe.height=14;
@@ -30,15 +25,9 @@ export function createProloguePicture(scene:Scene,root:HTMLElement){
 
   return {
     beforeRender(){
+      if(!simple)return;
       for(const mat of scene.materials){
-        if(!(mat instanceof StandardMaterial||mat instanceof PBRMaterial))continue;
-        if(mat.maxSimultaneousLights>8){
-          original.set(mat,mat.maxSimultaneousLights);
-          mat.maxSimultaneousLights=8;
-        }
-        // Last resort for drivers where even the bounded lit shaders fail.
-        // Keep all geometry, diffuse maps, UVs and the moving camera live.
-        if(simple&&mat instanceof StandardMaterial&&!mat.disableLighting){
+        if(mat instanceof StandardMaterial&&!mat.disableLighting){
           emissives.set(mat,mat.emissiveColor);
           mat.emissiveColor=mat.emissiveColor.add(mat.diffuseColor.scale(.62));
           mat.disableLighting=true;
@@ -72,12 +61,11 @@ export function createProloguePicture(scene:Scene,root:HTMLElement){
       return visible;
     },
     dispose(){
-      for(const [mat,count] of original)mat.maxSimultaneousLights=count;
       for(const [mat,emission] of emissives){
         mat.emissiveColor=emission;
         mat.disableLighting=false;
       }
-      original.clear();emissives.clear();
+      emissives.clear();
     },
   };
 }

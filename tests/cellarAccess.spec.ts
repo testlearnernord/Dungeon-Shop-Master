@@ -58,6 +58,8 @@ test("portrait reveals a physical staircase to the open cellar @ci-smoke",async(
   } finally {
     await page.keyboard.up("w");
   }
+  // Crossing the last tread can precede the next gravity frame.
+  await expect.poll(async()=>(await position()).y).toBeLessThan(-2.3);
   const after=await page.evaluate(async()=>{
     const helper=await import("/Dungeon-Shop-Master/tests/scene.ts");
     return {player:helper.inspectPlayer(),hits:helper.inspectCellarCollisions()};
@@ -120,6 +122,11 @@ test("Galvik's Table shows a live physical 3D dungeon with selected floor @ci-sm
     baseExists:true,floorLabelExists:true,
     flatLegacyInset:false,shopMode:true,inShopScene:true,
   });
+  // The paused opening has one sealed chest. Only the scheduled first
+  // dungeon step creates the three real monster packs in the Catacombs.
+  expect((await inspect())!.featureCount).toBe(1);
+  await page.evaluate(()=>(window as Window&{__shopTestAdvanceDungeonTick:()=>void}).__shopTestAdvanceDungeonTick());
+  await expect.poll(async()=>(await inspect())?.featureCount,{timeout:15000}).toBe(4);
   const first=await inspect();
   expect(first).not.toBeNull();
   expect(first!.dioramaLocalYaw).toBeCloseTo(Math.PI,9);
@@ -148,12 +155,15 @@ test("Galvik's Table shows a live physical 3D dungeon with selected floor @ci-sm
   // Real authored figures and crypt props must remain legible above the
   // masonry when Galvik stands at the table, without a second camera.
   expect(first!.artHeightScale).toBeGreaterThan(.03);
-  expect(first!.featureCount).toBeGreaterThan(5);
+  expect(first!.featureCount).toBe(4);
+  expect(first!.wallTextureSpan).toBe(1);
+  expect(first!.floorTextureSpan).toBe(1);
+  expect(first!.atmosphere).toBe(true);
   expect(first!.sceneMeshCount).toBeGreaterThan(5);
   // Existing LIVE art assets, not colored geometry-only placeholders.
   expect(first!.wallMaterial).toContain("live-stone");
   expect(first!.floorMaterial).toContain("live-flagstones");
-  expect(first!.authoredProps).toBeGreaterThan(3);
+  expect(first!.authoredProps).toBe(1);
   expect(first!.cryptCount).toBeGreaterThan(1);
   expect(first!.stairCount).toBeGreaterThan(0);
   if(first!.actorCount>0)
@@ -197,12 +207,16 @@ test("Galvik's Table shows a live physical 3D dungeon with selected floor @ci-sm
   const wallLuminance=wallColors.map(rgb=>Math.max(...rgb));
   console.log("GALVIK_WALL_PIXEL_DIAGNOSTIC",JSON.stringify({
     count:wallLuminance.length,
-    lit:wallLuminance.filter(v=>v>32).length,
+    lit:wallLuminance.filter(v=>v>10).length,
     min:Math.min(...wallLuminance),
     max:Math.max(...wallLuminance),
   }));
-  expect(wallLuminance.filter(value=>value>32).length)
-    .toBeGreaterThan(Math.floor(wallLuminance.length*.3));
+  // The cut surfaces now match the dark tops in LIVE. Catch both missing
+  // geometry and a regression to the old, uniformly bright stone.
+  const median=[...wallLuminance].sort((a,b)=>a-b)[Math.floor(wallLuminance.length/2)];
+  expect(median).toBeGreaterThan(10);
+  expect(median).toBeLessThan(48);
+  expect(Math.max(...wallLuminance)-Math.min(...wallLuminance)).toBeGreaterThan(6);
   const bankLuminance=colors.slice(points.length+wallPoints.length)
     .map(rgb=>Math.max(...rgb));
   // Both banks must be visibly textured and lit, not just counted meshes
@@ -246,5 +260,29 @@ test("Galvik's Table shows a live physical 3D dungeon with selected floor @ci-sm
   await testInfo.attach("galviks-floor-06-table",{
     body:await page.screenshot(),contentType:"image/png",
   });
+  expect(errors).toEqual([]);
+});
+
+test("the miniature rebuilds Flooded Halls water and gallery lanterns with the selected floor",async({page})=>{
+  const errors:string[]=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto("./?e2e-pause-world=1");
+  const inspect=()=>page.evaluate(async()=>{
+    const helper=await import("/Dungeon-Shop-Master/tests/scene.ts");
+    if(!helper.shopSceneReady())return null;
+    helper.aimAtGalviksTable();
+    return helper.inspectGalviksLiveTable();
+  });
+  await expect.poll(inspect,{timeout:35000}).toMatchObject({dioramaEnabled:true,observedFloor:1});
+  for(const floor of [2,3,1]){
+    await page.locator("#open-dungeon").click();
+    await page.locator('#dungeon-floor-controls [data-floor="'+floor+'"]').click();
+    await expect(page.locator("#dungeon-floor-select")).toHaveValue(String(floor));
+    await page.locator("#close-dungeon").click();
+    await expect.poll(inspect,{timeout:30000}).toMatchObject({
+      observedFloor:floor,water:floor===2,lanterns:floor===3,atmosphere:true,
+      wallTextureSpan:1,floorTextureSpan:1,
+    });
+  }
   expect(errors).toEqual([]);
 });
