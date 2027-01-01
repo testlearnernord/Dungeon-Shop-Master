@@ -100,7 +100,8 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
   const {scene,lens,lamp,surface}=stage;
   const {iron,wood,woodEdge,bronze,gold,stone,floor}=shopFinish(scene);
   const walk=aisle(lens,1.08,4.92);
-  lens.position.y=DROP+1.63;lens.rotation.x=.175;
+  const heading=lens.rotation.clone();
+  lens.position.y+=DROP;
   const hatch=new Stonework(scene,"hatch-frame");
   // There is an actual hole between the two landings.
   surface(0,DROP-.16,.19,4.8,.32,6.38);
@@ -175,7 +176,7 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
     [8.14,"curse-drag"],[9.29,"curse-drag"],[10.45,"curse-drag"]]);
   return {
     castReady:()=>loaded,
-    walk:walk.walk,
+    walk(){heading.copyFrom(lens.rotation);return walk.walk();},
     finish(t,reduced){
       const beat=rescueBeat(t);
       sounds(t);veil(t,1);blue.intensity=1.28+.21*Math.sin(t*4);
@@ -183,8 +184,10 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
       flaps[0].rotation.z=-swing;flaps[1].rotation.z=swing;
       let caption="";
       if(t<IMPACT){
-        lens.position.set(walk.start.x*(1-ease(t,0,.4)),DROP+1.63-beat.drop,walk.start.z);
-        lens.rotation.set(reduced?.25:beat.pitch,0,reduced?0:-.42*ease(t,.6,IMPACT));
+        const held=1-ease(t,0,.45);
+        lens.position.set(walk.start.x*held,walk.start.y-beat.drop,walk.start.z);
+        lens.rotation.set(heading.x*held+(reduced?.25*(1-held):beat.pitch),
+          Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*held,reduced?0:-.42*ease(t,.6,IMPACT));
       }else if(t<4){
         lens.position.set(-.38,.22,4.94);lens.rotation.set(-.15,.075,reduced?0:.29);
         if(t>IMPACT+1.2)caption="Floor One. I know that stain.";

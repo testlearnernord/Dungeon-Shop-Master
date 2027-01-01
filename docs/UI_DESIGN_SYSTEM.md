@@ -132,6 +132,7 @@ The nightly book has accounting, receipts and the missed World Echoes folio, not
   reachability tests must follow the new geometry. The shared double door retracts behind
   its stone jambs. Face the violet seal for O (trading hours) or E (attempt
   escape). Closed appears beside the day. While walking in the curse,
+  Keep the original reticle, day, merchant status and quickbar while walking beyond the seal. Suppress stale shop interactions and keep the HUD read-only. Dialogue sits above the quickbar without a movement tutorial. Hide the HUD only when a scripted ending takes control.
   Q returns to the till, including during the rescue. Reduced motion suppresses the tunnel pull, fall roll and ferry sway. The hatch sequence uses brief blackouts and captions between glimpses. Only a completed rescue can leave Galvik downstairs.
 - **Floor 10 gate:** show a truthful blocked-party attempt when fewer than
   two living, eligible, saved temporary companions reach the real Floor-9

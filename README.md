@@ -45,7 +45,7 @@ Build shelves with N, buy wholesale stock with B, organize your bag/quickbar wit
 
 | Input | Purpose |
 | --- | --- |
-| WASD / mouse / Shift | Move, look, sprint |
+| WASD / mouse / Shift | Move, look and sprint in the shop and beyond the seal |
 | O at the violet seal | Close or reopen the shop to arriving adventurers. Visitors inside may finish shopping and Tettel can still pass. |
 | E at the seal, then walk forward | Try one of six escape routes in turn. Press Q to cut an attempt short and return to the till. |
 | 1–6 / mouse wheel | Select a custom quickbar slot |

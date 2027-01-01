@@ -16,6 +16,7 @@ export interface EscapeStage{
 }
 export interface EscapeContext{
   shop:Scene;
+  player:UniversalCamera;
   state:GameState;
   sfx:GameSfx;
   employee:()=>TettelVisual;
@@ -28,7 +29,7 @@ export interface EscapeBeat{
   rendered?:boolean;
 }
 export interface EscapeStory{
-  walk(dt:number,forward:number,right:number):number;
+  walk(dt:number):number;
   finish(t:number,reduced:boolean):EscapeBeat;
   castReady?():boolean;
   dispose?():void;
@@ -46,10 +47,10 @@ export function aisle(lens:UniversalCamera,halfWidth:number,end:number){
   const start=new Vector3();
   return {
     start,
-    walk(dt:number,forward:number,right:number){
-      const p=lens.position,s=Math.sin(lens.rotation.y),c=Math.cos(lens.rotation.y);
-      p.x=Math.max(-halfWidth,Math.min(halfWidth,p.x+dt*(forward*s+right*c)));
-      p.z=Math.max(-2,Math.min(end,p.z+dt*(forward*c-right*s)));
+    walk(){
+      const p=lens.position;
+      p.x=Math.max(-halfWidth,Math.min(halfWidth,p.x));
+      p.z=Math.max(-2,Math.min(end,p.z));
       if(p.z<end)return -1;
       start.copyFrom(p);
       return 0;

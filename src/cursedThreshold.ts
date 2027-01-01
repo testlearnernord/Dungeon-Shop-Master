@@ -41,20 +41,18 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   const ui=document.createElement("section");
   ui.id="threshold";
   ui.innerHTML=`<div class="ward-hint" hidden><strong></strong><span></span></div>
-    <div class="ward-letterbox" hidden><small>W A S D · Walk　 /　 Q · Return</small>
-    <p></p></div><div class="ward-flash"></div><canvas hidden></canvas>
+    <div class="ward-letterbox" hidden><p></p></div><div class="ward-flash"></div><canvas hidden></canvas>
     <div class="ward-verdict" role="status" hidden></div>`;
   document.body.append(ui);
   const hint=ui.querySelector<HTMLElement>(".ward-hint")!;
   const title=hint.querySelector("strong")!,action=hint.querySelector("span")!;
   const vision=ui.querySelector<HTMLElement>(".ward-letterbox")!;
-  const controls=vision.querySelector("small")!;
+  const hud=document.querySelector<HTMLElement>("#hud")!;
   const saying=vision.querySelector("p")!;
   const response=ui.querySelector<HTMLElement>(".ward-verdict")!;
   const dust=ui.querySelector("canvas")!;
   const flash=ui.querySelector<HTMLElement>(".ward-flash")!;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-  const keys=new Set<string>();
   let time=0,armed=false,opening=0,captionUntil=0;
   let trip:ReturnType<typeof createEscapeRoom>|null=null;
   let body:ReturnType<typeof createMerchantActions>|null=null;
@@ -71,12 +69,11 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   }
   function enter(){
     kind=journeyAt(store.state.escapeAttempts??0);
-    trip=createEscapeRoom({shop:scene,state:store.state,sfx,employee},kind);
-    controls.textContent="W A S D · Walk　 /　 Q · Return";
+    trip=createEscapeRoom({shop:scene,player:camera,state:store.state,sfx,employee},kind);
     age=ending=ash=0;ready=false;
     body=createMerchantActions(trip.scene,trip.lens,()=>sfx.soundEnabled,()=>sfx.soundVolume,
       ()=>!trip?.story||!ending,()=>ash);
-    camera.detachControl();
+    hud.inert=true;
     store.beginEscape();
     armed=false;opening=0;hint.hidden=true;response.hidden=true;
     document.body.classList.add("curse-active");
@@ -102,14 +99,15 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       camera.position.set(dock.x,1.7,dock.z);
       camera.rotation.set(.26,Math.atan2(shopLayout.counter.x-dock.x,shopLayout.counter.z-dock.z),0);
     }
-    camera.cameraDirection.setAll(0);camera.cameraRotation.setAll(0);
+    if(!ending)camera.detachControl();
+    camera.movement.resetPanVelocity();camera.movement.resetRotationVelocity();
     body?.dispose();body=null;
     trip.story?.dispose?.();trip.scene.dispose();trip=null;
-    keys.clear();vision.hidden=dust.hidden=true;
+    hud.inert=false;vision.hidden=dust.hidden=true;
     flash.style.opacity="0";
     delete ui.dataset.journey;delete ui.dataset.phase;
     vision.style.removeProperty("--blink");
-    document.body.classList.remove("curse-active");
+    document.body.classList.remove("curse-active","curse-ending");
     camera.attachControl(canvas,true);canvas.focus({preventScroll:true});
     sfx.play(cellar?"light-kindled":"register-cash");
     fade(cellar?"#080507":kind==="daylight"?"#ffeac4":"#9063af");
@@ -123,9 +121,8 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   window.addEventListener("keydown",event=>{
     if(event.ctrlKey||event.metaKey||event.altKey)return;
     const code=event.code;
-    if(travelKeys.has(code))keys.add(code);
     if(trip){
-      if(code==="KeyM")return;
+      if(code==="KeyM"||travelKeys.has(code))return;
       event.stopImmediatePropagation();event.preventDefault();
       if(!event.repeat&&(code==="Escape"||code==="KeyQ"))leave(true);
       return;
@@ -140,23 +137,15 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       armed=false;
       say(closed?"Closed. Those already inside may finish bleeding on the floor.":
         "Open for business. Cash preferred. Next of kin accepted.",3.5);
-    }else armed=!armed;
+    }else{
+      armed=!armed;
+      if(armed)canvas.focus({preventScroll:true});
+    }
     sfx.play("portal-lock");
   },true);
-  window.addEventListener("keyup",event=>keys.delete(event.code),true);
-  window.addEventListener("blur",()=>keys.clear());
-  window.addEventListener("pointerdown",event=>{
-    if(!trip)return;
-    event.stopImmediatePropagation();
-    if(!document.pointerLockElement)void canvas.requestPointerLock()?.catch(()=>{});
-  },true);
-  window.addEventListener("mousemove",event=>{
-    if(!trip||!ready||ending||(!document.pointerLockElement&&!event.buttons))return;
-    const rot=trip.lens.rotation;
-    rot.y+=event.movementX/camera.angularSensibility;
-    rot.x=Math.min(1.25,Math.max(-1.25,rot.x+event.movementY/camera.angularSensibility));
+  canvas.addEventListener("pointerdown",()=>{
+    if(trip&&!document.pointerLockElement)void canvas.requestPointerLock()?.catch(()=>{});
   });
-  const held=(a:string,b:string)=>Number(keys.has(a)||keys.has(b));
   function renderTrip(dt:number){
     if(!trip)return;
     const {lens}=trip;
@@ -172,23 +161,22 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     }
     if(!ending){
       age+=dt;
-      const forward=held("KeyW","ArrowUp")-held("KeyS","ArrowDown");
-      const right=held("KeyD","ArrowRight")-held("KeyA","ArrowLeft");
-      const speed=(held("ShiftLeft","ShiftRight")?5.9:3.4)/Math.max(1,Math.hypot(forward,right));
-      exit=trip.walk(dt,speed*forward,speed*right);
+      exit=trip.walk(dt);
       if(kind==="daylight"&&lens.position.z>8){
         if(saying.textContent!=="Oh. It’s warm.")saying.textContent="Oh. It’s warm.";
       }
       else if(age>4&&saying.textContent)saying.textContent="";
       if(exit>=0){
         ending=.001;saying.textContent="";
-        if(trip.story)controls.textContent="Q · Return";
+        camera.detachControl();
+        document.body.classList.add("curse-ending");
         if(kind==="leash")sfx.play("curse-recoil");
         if(kind==="daylight")sfx.play("light-extinguished");
       }
     }else{
       ending+=dt;
       if(trip.story){
+        if(!reduced.matches)lens.fov=camera.fov+(.96-camera.fov)*clamp(ending/.6);
         const beat=trip.story.finish(ending,reduced.matches);
         if(beat.done){leave();return;}
         if(ui.dataset.phase!==beat.phase)ui.dataset.phase=beat.phase;
@@ -202,7 +190,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       if(kind==="leash"&&!reduced.matches){
         const pull=clamp((progress-.26)/.74);
         lens.position.z=26-25.8*pull*pull;
-        lens.fov=.96+.32*Math.sin(pull*Math.PI);
+        lens.fov=camera.fov+.32*Math.sin(pull*Math.PI);
         lens.rotation.z=.055*Math.sin(pull*13)*pull;
       }
       if(kind==="daylight"){
@@ -226,10 +214,10 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     if(trip)return;
     const show=near();
     if(!show)armed=false;
-    hint.hidden=!show;
+    hint.hidden=!show||armed;
     if(show){
       const label=closed?"Shop closed":"Shop open";
-      const text=(armed?"Walk through the seal":"E · Try to leave")+"　 /　 O · "+(closed?"Open shop":"Close shop");
+      const text="E · Try to leave　 /　 O · "+(closed?"Open shop":"Close shop");
       if(title.textContent!==label)title.textContent=label;
       if(action.textContent!==text)action.textContent=text;
     }
