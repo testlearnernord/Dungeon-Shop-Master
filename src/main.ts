@@ -1,3 +1,4 @@
+import {createPrologue} from "./prologue.ts";
 import {setupGalvikProgressHud} from "./galvikProgressHud.ts";
 import {DUNGEON_STEP_INTERVAL_TICKS} from "./game/dungeonPacing.ts";
 import {createBuybackChest} from "./game/buybackChestVisual.ts";
@@ -112,8 +113,8 @@ if(showMenu&&import.meta.env.VITE_HQ_SHOP_PREVIEW==="1"&&hqAnatomyEnabled(locati
   void import("./game/hqShopPreviewBootstrap.ts").then(module=>module.prefetchHqRuntimeLibrary(import.meta.env.BASE_URL)).catch(error=>console.warn("HQ menu prefetch unavailable",error));
 }
 const loadedCampaign=await loadCampaign();
-const campaign=showMenu?await chooseCampaign(loadedCampaign):loadedCampaign;
-soundtrack.setScene("shop");
+const campaign=showMenu?await chooseCampaign(loadedCampaign):{...loadedCampaign,opening:undefined};
+if(!campaign.opening)soundtrack.setScene("shop");
 setupInterfaceIcons();
 watchInterfaceDialogs();
 setupShopStatusToggle();
@@ -126,6 +127,7 @@ if (!canvas || !inventoryElement || !statusElement) {
   throw new Error("The game canvas and HUD must exist before the game starts.");
 }
 
+const prologue=campaign.opening?createPrologue(campaign.opening,soundtrack,sfx):null;
 setupHudMouseMode(canvas);
 
 const statusHud = statusElement;
@@ -140,7 +142,7 @@ const runtimePerf=setupPerformanceHud({
 const camera = createFirstPersonCamera(canvas, scene);
 const worldItems = buildWorld(scene);
 const store = new GameStore(campaign.state);
-let isShopActive = () => true;
+let isShopActive = () => !prologue?.active;
 setupWallTorchPlacements(scene,store);
 const heroCards = new WorldHeroCards(store,visible=>{
   // The world keeps ticking, but an inspection must release FPS mouse-look.
@@ -457,7 +459,8 @@ store.subscribe(()=>{
 setupSalesHud(store);
 const quickbar=new Quickbar(store.state.devMode?["bread","healing-herb","iron-sword","spear","staff","leather-vest"]:loadQuickbar());
 let inventoryView:ReturnType<typeof setupInventoryHud>|null=null;
-setupCampaignHud(store, campaign, () => {
+// Preview owns no persistence listeners, including pagehide and autosave.
+if(campaign.opening!=="preview")setupCampaignHud(store, campaign, () => {
   replacingCampaign=true;
   npcVisuals.reconcile([], []);
   npcVisuals.clearHqActingFacts();
@@ -587,7 +590,7 @@ const worldFeed=setupWorldEventFeed(store,jumpToWorldEcho,entries=>dungeon.showW
 setupExpeditionArchiveHud(canvas,camera,store,
   (eventId,seconds)=>dungeon.openReplayAt(eventId,seconds),
   eventId=>dungeon.openRecordedPartyBoss(eventId));
-isShopActive=()=>!arena.isActive&&!dungeon.isActive&&
+isShopActive=()=>!prologue?.active&&!arena.isActive&&!dungeon.isActive&&
   !observationTransition.isTransitioning&&
   !(bedtime?.isBlocking??false)&&!(fishing?.isActive??false);
 const progressionHud=setupGalvikProgressHud(store,sfx,()=>!replacingCampaign&&isShopActive());
@@ -679,7 +682,7 @@ ledger=setupMerchantLedger(()=>{
     if(!opened)camera.detachControl();
   }
 },()=>sfx.soundEnabled,()=>sfx.soundVolume);
-if(ledger.resumePending(store.state))camera.detachControl();
+if(!campaign.opening&&ledger.resumePending(store.state))camera.detachControl();
 // Foreground and sleep share the identical ordered physical step. No
 // render-only or overnight trade/employee shortcut is allowed.
 function advanceSharedPhysicalStep():void{
@@ -750,8 +753,24 @@ cashier=setupCashierHud(canvas,camera,store,()=>npcVisuals.readyCheckoutHeroId()
     return result;
   },message=>{statusHud.textContent=message;},cashierSfx.play,cashierSfx.pulse);
 
+if(prologue){
+  worldClockPacer.setPaused("prologue",true);
+  prologue.mount(scene,camera,canvas,forgeVisuals.flash,()=>{
+    worldClockPacer.setPaused("prologue",false);
+    ignoreNextClockFrame=true;
+  });
+}
 let lastResolutionFrame=0;
 engine.runRenderLoop(() => {
+  if(prologue?.active){
+    const lens=prologue.frame();
+    if(lens){
+      tableVisuals.updateLiveFloor(1,lens.position);
+      employeeVisuals.render(1);
+      scene.render(true,prologue.paused);
+    }
+    return;
+  }
   if(overnight){
     tableVisuals.suspendHq();
     const session=overnight;

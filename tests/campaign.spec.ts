@@ -152,6 +152,8 @@ test("imports validate before confirmation; new game and overwrite require confi
   await expect(page.locator("#menu-load")).toBeEnabled();
   page.once("dialog",dialog=>dialog.accept());
   await page.locator("#new-game").click();
+  await page.locator("#skip-prologue").click();
+  await expect(page.locator("#galvik-prologue")).toBeHidden({timeout:20000});
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
   expect((await exportSave(page)).payload).toEqual(initial.payload);
   await confirmImport(page,JSON.stringify(saved),false);
@@ -177,6 +179,8 @@ test("storage denial remains playable and exportable without destroying data",as
   await expect(page.locator("#new-game")).toBeEnabled();
   page.once("dialog",dialog=>dialog.accept());
   await page.locator("#new-game").click();
+  await page.locator("#skip-prologue").click();
+  await expect(page.locator("#galvik-prologue")).toBeHidden({timeout:20000});
   await expect(page.locator("#day")).toHaveText("Day 1");
   await expect(page.locator("#save-status")).toContainText("Save error:");
 });

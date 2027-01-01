@@ -21,6 +21,7 @@
           <button id="new-game" type="button" disabled>New Game</button>
           <button id="menu-dev" type="button" disabled aria-describedby="dev-hint">Dev Mode</button>
           <button id="menu-import" type="button" disabled>Import Save</button>
+          <button id="menu-prologue" type="button" hidden>Watch Prologue</button>
           <button id="menu-recover" type="button" hidden disabled>Recover Previous Save</button>
           <input id="menu-save-file" type="file" accept=".json,application/json" hidden />
         </nav>
@@ -28,6 +29,20 @@
         <p id="menu-status" role="status">Checking saved campaign…</p>
         <p class="main-menu-caption">Click or press a key to hear the theme</p>
       </div>
+    </section>
+    <section id="galvik-prologue" aria-label="The Price of Bread · Prologue" hidden>
+      <div class="prologue-curtain"></div>
+      <div class="prologue-chapter" aria-hidden="true">Prologue <span>The Price of Bread</span></div>
+      <div class="prologue-title" aria-hidden="true">Dungeon <span>Shop Master</span></div>
+      <div class="prologue-dialogue">
+        <span>Galvik</span>
+        <p aria-live="polite" aria-atomic="true"></p>
+      </div>
+      <div class="prologue-controls">
+        <button type="button" id="pause-prologue" aria-keyshortcuts="Space">Pause</button>
+        <button type="button" id="skip-prologue" aria-keyshortcuts="Escape">Skip · Esc</button>
+      </div>
+      <div class="prologue-progress" aria-hidden="true"></div>
     </section>
     <main id="game">
       <canvas id="renderCanvas" tabindex="0" aria-label="Dungeon shop game scene"></canvas>

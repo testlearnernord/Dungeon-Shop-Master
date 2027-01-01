@@ -20,6 +20,10 @@ test("title menu starts no campaign until New Game / Load Game and preserves cur
   expect(await page.evaluate(()=>typeof (window as any).__shopTestTraffic)).toBe("undefined");
   await page.locator("#new-game").click();
   await expect(page.locator("#main-menu"),"New Game must leave title menu; page errors: "+errors.join("; ")).toBeHidden();
+  await expect(page.locator("#galvik-prologue")).toBeVisible();
+  await expect(page.locator("#hud")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#galvik-prologue")).toBeHidden({timeout:20000});
   await expect(page.locator("#save-status")).toHaveText("Saved Day 1.");
   await expect(page.locator("#music-track")).toHaveText("A Place to Return – Reimagined");
   const original=await saved(page);expect(original).not.toBeNull();
@@ -72,6 +76,7 @@ test("title menu starts no campaign until New Game / Load Game and preserves cur
   await expect(page.locator("#main-menu")).toBeVisible();
   expect(await saved(page)).toEqual(original);
   await page.locator("#menu-load").click();
+  await expect(page.locator("#galvik-prologue")).toBeHidden();
   await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
   expect(await saved(page)).toEqual(original);
   expect(errors).toEqual([]);
@@ -101,6 +106,7 @@ test("Dev Mode starts stocked, permits a bulk order and leaves both saves intact
   await page.locator("#menu-dev").hover();
   await expect(page.locator("#dev-hint")).toBeVisible();
   await page.locator("#menu-dev").click();
+  await expect(page.locator("#galvik-prologue")).toBeHidden();
   await expect(page.locator("#save-status")).toContainText("Dev Mode",{timeout:30000});
   await expect(page.locator("#inventory .capacity")).toContainText("∞");
   await expect(page.locator("#galvik-progress-toggle")).toContainText("All unlocked");
@@ -122,6 +128,7 @@ test("Dev Mode starts stocked, permits a bulk order and leaves both saves intact
   await expect(page.locator("#menu-load")).toBeEnabled({timeout:20000});
   expect(await snapshot()).toEqual(original);
   await page.locator("#menu-load").click();
+  await expect(page.locator("#galvik-prologue")).toBeHidden();
   await expect(page.locator("#save-status")).toHaveText("Continued saved Day 1.");
   await expect(page.locator("#inventory .capacity")).toContainText("/24");
   expect(errors).toEqual([]);

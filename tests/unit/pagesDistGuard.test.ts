@@ -20,6 +20,7 @@ function fixture(){
   put("dist/assets/index-123.js","console.log('compiled')");
   put("dist/assets/index-123.css","body{color:inherit}");
   const audio=[
+    "voice/galvik-prologue.mp3",
     "the-lean-season.mp3","beneath-the-surface.mp3","no-safe-passage.mp3",
     "desperate-measures.mp3","the-things-that-remain.mp3",
     "behind-the-fifth-door-quiet-hours.mp3","beneath-the-threshold-v2.mp3","blood-on-credit.mp3",
@@ -55,7 +56,7 @@ test("Pages dist contains correctly based JS/CSS, 32 creature sounds and all req
     const status=verifyPagesDist(root);
     assert.equal(status.base,BASE);
     assert.equal(status.htmlAssets,2);
-    assert.equal(status.audio.count,43);
+    assert.equal(status.audio.count,44);
     assert.equal(status.models.count,3);
     assert.equal(status.hq.count,12);
     assert.equal(status.audio.bytes>0,true);
@@ -73,6 +74,8 @@ test("broken Pages base and missing production files fail independently",()=>{
     put("dist/assets/index-123.js","console.log('compiled')");
     put("dist/audio/no-safe-passage.mp3","truncated audio");
     assert.throws(()=>verifyPagesDist(root),/differs from source/);
+    rmSync(resolve(root,"public/audio/voice/galvik-prologue.mp3"));
+    assert.throws(()=>verifyPagesDist(root),/Prologue narration missing/);
   }finally{rmSync(root,{recursive:true,force:true});}
 });
 test("generated GLB corruption is detected despite a matching filename",()=>{

@@ -205,7 +205,15 @@ dialog .ui-gold-icon{width:19px;height:19px;vertical-align:middle}
 }
 #hud #shop-service-brief .first-day-hint{
  max-width:min(322px,90vw);text-align:left;white-space:normal;
- font-size:.9em;line-height:1.4;background:var(--shop-paper);border-left:2px solid var(--ld-line)
+ font-size:.9em;line-height:1.45;gap:10px;padding:10px 12px;
+ background:linear-gradient(110deg,#301e32ef,#170f17f5 54%,#20151af2);border-block:1px solid var(--ld-line)
+}
+#hud .first-day-hint strong{
+ display:block;color:var(--ld-gold);text-transform:uppercase;letter-spacing:.13em;font-size:.86em;margin-bottom:3px
+}
+#hud .first-day-hint svg{flex:none;filter:drop-shadow(0 0 6px #b567c980)}
+#hud .first-day-hint kbd{
+ font:inherit;color:#ffe1a3;background:#463125;border:var(--shop-seam);padding-inline:4px;white-space:nowrap
 }
 #hud .first-day-hint button{border-left:var(--shop-seam);padding-inline-start:10px}
 #hud .day-panel:has(#galvik-progress-details:not([hidden])){z-index:9}

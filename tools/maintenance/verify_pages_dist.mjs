@@ -79,6 +79,7 @@ export function verifyPagesDist(root){
   const audioDir=resolve(project,"public/audio");
   for(const music of REQUIRED_MUSIC)
     requireFile(join(audioDir,music),"Canonical soundtrack");
+  requireFile(join(audioDir,"voice/galvik-prologue.mp3"),"Prologue narration");
   const ghoul=listFiles(join(audioDir,"sfx/ghoul")).filter(x=>x.endsWith(".wav"));
   const troll=listFiles(join(audioDir,"sfx/cave-troll")).filter(x=>x.endsWith(".mp3"));
   if(ghoul.length!==21||troll.length!==11)

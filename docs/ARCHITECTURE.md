@@ -20,6 +20,14 @@
 
 Store knownTraps only on the survivor’s per-floor spatial progress. The optional list must be unique, personally visited trap cells. The shared travel selector and preview respect this knowledge before a normal step. The tactical AI retains priority. dungeonVoiceFacts associates transient observations with immutable personal steps via a WeakMap. The spectator reads the committed recipient, threat reaction and pre/post negotiation actions. FloorVoices gates output by world ticks, focus, presence and visibility. CombatVoices consumes only presented live cues, counting actual successful heals in herb-first order. No speech RNG, writes to the world feed, saved dialogue queues or replay reconstruction.
 
+## Title to first sale
+
+Only an explicit New Game or Watch Prologue choice enters `prologue.ts`. The latter uses a fresh, disposable opening state, skips campaign persistence and returns to the title. Load, import, recovery and Dev Mode bypass the sequence. A confirmed New Game retains normal initial save semantics.
+
+The main loop renders the original Babylon scene through a temporary lens while the world pacer is held. No simulation steps, save fields, scripted buyers or additional render loops. The director releases the lens, light, portal glow, input capture and narration on exit. The first shop frame discards elapsed cinematic time. The ordinary service brief takes over.
+
+`game/galvikPrologue.ts` defines camera curves, caption windows and single-use sound accents. The director follows the narration playhead, then the existing shop track or foreground time if playback fails. The music mix is transient. The default score informed shot timing, while alternative tracks retain their own phrasing. Space and background visibility suspend playback independently.
+
 ## 1. Execution model and ownership
 
 ```text
