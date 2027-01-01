@@ -22,9 +22,9 @@
 
 ### Prologue narration
 
-`public/audio/voice/galvik-prologue.mp3` is an original English performance generated for Galvik with OpenAI Sound, recorded as one continuous monologue, edited for pauses and encoded as mono speech. It contains no music. Only the opening requests it. Voice defaults to the Effects setting and can be toggled for this screening. The existing shop soundtrack stays separate and continues into play. The Pages verifier checks the published audio against the source bytes.
+`public/audio/voice/galvik-prologue.mp3` is an original English performance generated for Galvik with OpenAI Sound, performed as one continuous 104.5-second take and mastered as mono speech. It contains no music. Only the opening requests it. Voice defaults to the Effects setting and can be toggled for this screening. The existing shop soundtrack stays separate and continues into play. The Pages verifier checks the published audio against the source bytes.
 
-All prologue shots render the physical shop. There are no separate still assets or screenshot overlays.
+The film renders the shop and the live table using existing Tettel, hero, ghoul, plate, masonry and spell assets. The two actors belong to the film only. No new rig, screenshot or alternate dungeon artwork is required.
 
 ### Exact duplicate removal (B1 merged as #237)
 

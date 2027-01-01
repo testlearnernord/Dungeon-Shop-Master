@@ -1,3 +1,5 @@
+import {createPrologueAction} from "./game/prologueAction.ts";
+import {installShopLightBudget} from "./game/shopLighting.ts";
 import {createPrologue} from "./prologue.ts";
 import {setupGalvikProgressHud} from "./galvikProgressHud.ts";
 import {DUNGEON_STEP_INTERVAL_TICKS} from "./game/dungeonPacing.ts";
@@ -140,6 +142,7 @@ const runtimePerf=setupPerformanceHud({
   cycleQuality:()=>renderQuality.cycle(),
 });
 const camera = createFirstPersonCamera(canvas, scene);
+installShopLightBudget(scene,()=>!!prologue?.active);
 prologue?.prepare(scene);
 const worldItems = buildWorld(scene);
 const store = new GameStore(campaign.state);
@@ -754,9 +757,11 @@ cashier=setupCashierHud(canvas,camera,store,()=>npcVisuals.readyCheckoutHeroId()
     return result;
   },message=>{statusHud.textContent=message;},cashierSfx.play,cashierSfx.pulse);
 
+let prologueAction=prologue?createPrologueAction(scene,employeeVisuals.tettel,hqOwner):undefined;
 if(prologue){
   worldClockPacer.setPaused("prologue",true);
   prologue.mount(scene,camera,canvas,forgeVisuals.flash,()=>{
+    prologueAction?.dispose();prologueAction=undefined;employeeVisuals.reset();
     worldClockPacer.setPaused("prologue",false);
     ignoreNextClockFrame=true;
   });
@@ -766,10 +771,11 @@ engine.runRenderLoop(() => {
   if(prologue?.active){
     const lens=prologue.frame();
     if(lens){
-      tableVisuals.updateLiveFloor(1,lens.position);
-      employeeVisuals.render(1);
+      tableVisuals.updateLiveFloor(1,lens.position,prologue.seconds);
+      if(prologue.sample.id!=="tettel")employeeVisuals.render(1);
+      const castReady=prologueAction?.sample(prologue.seconds,prologue.sample,lens,tableVisuals.filmStage);
       scene.render(true,prologue.paused);
-      prologue.afterRender(canvas);
+      prologue.afterRender(canvas,castReady);
     }
     return;
   }

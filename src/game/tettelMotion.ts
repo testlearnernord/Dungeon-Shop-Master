@@ -110,7 +110,7 @@ export function tettelCashierReachWeight(serviceAgeSeconds:number){
 
 /** Compact supplies must not trigger the two-handed pose used for armor and
  * weapons. The existing cargo GLB stays at its current visual size. */
-export type TettelCarryStyle="none"|"one-hand"|"two-hand"|"shoulder";
+export type TettelCarryStyle="none"|"one-hand"|"two-hand"|"drag";
 const COMPACT_SHOP_GOODS:ReadonlySet<ItemId>=new Set(["bread","healing-herb","mana-potion"]);
 export function tettelCarryStyle(item:ItemId|null):TettelCarryStyle{
   return item===null?"none":COMPACT_SHOP_GOODS.has(item)?"one-hand":"two-hand";

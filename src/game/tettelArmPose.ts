@@ -28,6 +28,7 @@ export interface TettelArmInput {
   headAttentionBlend:number;
 }
 export interface TettelArmPose {
+  dragGrip():Vector3;
   apply(input:TettelArmInput):number;
 }
 const UP=new Vector3(0,1,0);
@@ -345,6 +346,7 @@ export function createTettelArmPose(
     return Vector3.Distance(point(arm.hand),goal);
   };
   return {
+    dragGrip:()=>point(right.hand),
     apply(input:TettelArmInput){
       const carry=clamp(input.carryWeight,0,1);
       const receive=clamp(input.receiveWeight,0,1);
@@ -364,12 +366,11 @@ export function createTettelArmPose(
           curlFingers(right,.18*carry);
           return error;
         }
-        if(input.carryStyle==="shoulder"){
-          // Support the load at shoulder height, with the opposite hand
-          // stabilizing the lower body. Keep the approved gait below the waist.
-          const error=Math.max(aim(right,new Vector3(-.18,.79,.095),carry),
-            aim(left,new Vector3(.10,.67,.19),carry*.85));
-          curlFingers(right,.28*carry);curlFingers(left,.21*carry);
+        if(input.carryStyle==="drag"){
+          // Reach down and back alongside the hip. Leave his other arm
+          // counterbalancing the pull in the authored walk.
+          const error=aim(right,new Vector3(-.205,.39,-.19),carry);
+          curlFingers(right,.43*carry);
           return error;
         }
         if(input.carryStyle==="two-hand"){

@@ -1,3 +1,4 @@
+import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {AnimationGroup} from "@babylonjs/core/Animations/animationGroup";
 import {Material} from "@babylonjs/core/Materials/material";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
@@ -16,6 +17,7 @@ export const TETTEL_VISUAL_HEIGHT=1.65;
 export interface TettelVisual {
   readonly root:TransformNode;
   readonly ready:Promise<boolean>;
+  dragGrip():Vector3;
   animate(phase:TettelPhase,time:number,walkDistanceMetres?:number,
     cargoItemId?:ItemId|null,cashierServiceAgeSeconds?:number,
     nearbyLookYaw?:number,nearbyLookPitch?:number,lookTargetKind?:string|null,carryingBody?:boolean):void;
@@ -89,7 +91,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
     // guided to the physical carried item after each authored pose sample.
     // Blend in/out without resetting the gait on every task switch.
     ambientSeconds+=dt;
-    const carryStyle=carryingBody?"shoulder":tettelCarryStyle(cargoItemId);
+    const carryStyle=carryingBody?"drag":tettelCarryStyle(cargoItemId);
     if(carryStyle!=="none")lastCarryStyle=carryStyle;
     // Small merchandise rides in one hand. Big equipment uses two separated
     // grips; never place both wrists on top of a tiny healing herb or loaf.
@@ -120,7 +122,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
     const cashier=phase==="cashier"&&carryStyle==="none"
       ?sampleTettelCashierGesture(cashierServiceAgeSeconds)
       :sampleTettelCashierGesture(Infinity);
-    const activeStyle=phase==="corpse-pickup"||phase==="corpse-deposit"?"shoulder":carryStyle!=="none"?carryStyle:lastCarryStyle;
+    const activeStyle=phase==="corpse-pickup"||phase==="corpse-deposit"?"drag":carryStyle!=="none"?carryStyle:lastCarryStyle;
     const handError=armPose?.apply({
       carryStyle:activeStyle,carryWeight:carryBlend,
       receiveWeight:cashier.receiveWeight,offerWeight:cashier.offerWeight,
@@ -241,6 +243,8 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   })();
   return {
     root,ready,animate,
+    dragGrip:()=>armPose?.dragGrip()??Vector3.TransformCoordinates(
+      new Vector3(.33,.69,-.27),root.computeWorldMatrix(true)),
     dispose(){
       disposed=true;
       transition?.previous.stop();

@@ -12,9 +12,15 @@ test("the entire monologue has non-overlapping captions on the same timeline as 
   }
   assert.equal(prologueFrame(34).id,"portrait");
   assert.equal(prologueFrame(64).id,"tettel");
-  assert.equal(prologueFrame(56).id,"forge");
+  assert.equal(prologueFrame(50).id,"forge");
+  assert.equal(prologueFrame(60).id,"trap");
+  assert.match(prologueFrame(60).caption,/spikes/);
+  assert.equal(prologueAccent(60.8,61),"hero-death");
+  assert.equal(prologueFrame(83.62).id,"wall");
+  assert.match(prologueFrame(83.62).caption,/wall/);
+  assert.equal(prologueAccent(83.52,83.8),"wall-raise");
   assert.equal(prologueFrame(74).id,"catacombs");
-  assert.equal(prologueFrame(93).title,1);
+  assert.equal(prologueFrame(103).title,1);
 });
 
 test("lenses stay finite, reduced motion holds a live pose per shot, last dolly lands at spawn",()=>{
@@ -50,14 +56,14 @@ test("a delayed or buffering voice cannot be overtaken by the camera",()=>{
   assert.equal(clock.sample(100000,3.55),3.55);
   const silent=new PrologueTime();
   silent.sample(200,null);
-  assert.ok(silent.sample(99000,null)>=PROLOGUE_SECONDS);
+  assert.ok(silent.sample(109000,null)>=PROLOGUE_SECONDS);
 });
 
 test("hammer and footsteps are crossed once and never batched after stalls",()=>{
-  assert.equal(prologueAccent(55,55.18),"forge-hammer");
-  assert.equal(prologueAccent(55.18,55.29),undefined);
-  assert.equal(prologueAccent(77,78.01),"hero-step");
-  assert.equal(prologueAccent(54,58),undefined);
+  assert.equal(prologueAccent(49.74,49.92),"forge-hammer");
+  assert.equal(prologueAccent(49.92,50.1),undefined);
+  assert.equal(prologueAccent(90.3,90.68),"hero-step");
+  assert.equal(prologueAccent(54,58.4),undefined);
 });
 
 test("the moving lens eases into and out of every cut without a held frame",()=>{

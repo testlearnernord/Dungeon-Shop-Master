@@ -16,6 +16,8 @@ The burial court and volcanic mine share one scene-local stone material pair per
 
 New Game opens with the shop at rest. Watch Prologue is available alongside an existing save. Keep Voice, Pause / Resume (Space) and Skip (Esc) in the upper matte. In preview, Esc returns to the menu. Voice follows Effects on entry and can be changed for the film alone. If playback is blocked, offer Play voice and Captions only before advancing. The lower matte carries English dialogue even with audio off. Carry one continuous performance across slow camera moves. Ease through a dark tint over roughly two seconds across each cut, with captions independent of the transition. Reduced motion holds one live composition per shot. Fade the title and mattes out into the ordinary first-person shop.
 
+Keep the action above the subtitle matte. Show the pressure plate before Galvik shouts, hold on the fallen debtor through his sigh, and track Tettel from the side of his grip. Lead the eye into the crypt on the return to the table. The wall rises to the adventurer’s right during the spoken line. Use the same stone relief, dark cut surfaces and room colours on both sides of the playable table transition.
+
 The first-sale cue lives in the service brief with Galvik’s eye, highlighted keys and its own Skip control. Skipping the film leaves the playable tips available. Dismissing tips has no effect on future prologue playback.
 
 ## Galvik progression (v63)

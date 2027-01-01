@@ -16,7 +16,8 @@ import "@babylonjs/loaders/glTF/2.0";
 /** The physical furniture and its child mini-world share the same transform.
  * The shop is still the only rendered Scene and the only FPS control owner. */
 export interface CellarTableVisuals {
-  updateLiveFloor(selectedFloor:number,cameraPosition:Vector3):void;
+  readonly filmStage:GalviksTableDiorama["filmStage"];
+  updateLiveFloor(selectedFloor:number,cameraPosition:Vector3,filmTime?:number):void;
   setHqOwner(owner:HqHeroPresentationScene|undefined):void;
   suspendHq():void;
 }
@@ -82,8 +83,9 @@ export function setupCellarTableVisuals(scene:Scene,store:GameStore):CellarTable
   return {
     setHqOwner:owner=>diorama.setHqOwner(owner),
     suspendHq:()=>diorama.suspendHq(),
-    updateLiveFloor:(selectedFloor,cameraPosition)=>{
-      diorama.update(selectedFloor,store.state,cameraPosition);
+    get filmStage(){return diorama.filmStage;},
+    updateLiveFloor:(selectedFloor,cameraPosition,filmTime)=>{
+      diorama.update(selectedFloor,store.state,cameraPosition,filmTime);
     },
   };
 }

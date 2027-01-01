@@ -22,7 +22,9 @@ Ordinary chambers have deterministic presentation themes: pillared hall, burial 
 
 Before opening the shop Galvik talks to his fiancée’s portrait. He tried the door again. The curse dragged him back. His left boot got away.
 
-In Galvik's telling, he accepted a shop with an endless stream of customers without reading the small print. He was already pricing the bread. Now he would trade the place for one more walk home with her. He suspects a way out is buried beneath the shop. Since he cannot look for it himself, it pays to keep adventurers alive long enough to make a discovery. Even Tettel, who has to fetch the bodies, should appreciate that.
+Galvik did read the small print. When he saw “Customers for all eternity,” he thought they meant the customers. Now he would trade the place for one more walk home with her. He suspects a way out lies beneath the shop. Since he cannot go himself, he sells the adventurers what they need to stay alive, even on credit.
+
+A debtor backs onto spikes while fighting a ghoul. Galvik calls for Tettel to drag him round the back. He’s just done the floor. Then he tells her what he discovered at the table. He cannot tell the next man which way to turn, but he can put a wall between him and a ghoul. This one might make it.
 
 The first footsteps interrupt him. He still has to pay for a pair of boots. The first-day service brief takes over with two Waybread, five Healing Herbs and actual customers. No prologue action changes the world, grants a power or assigns the heroes a quest.
 

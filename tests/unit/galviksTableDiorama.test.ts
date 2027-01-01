@@ -7,9 +7,9 @@ import {tableDioramaFit,tableDioramaPosition,TABLE_DIORAMA_WELL,
 test("adaptive border fit fills the entire GLB recess without warping LIVE floor topology",()=>{
   for(let floor=1;floor<=10;floor++){
     const layout=generateExpeditionLayout(7531,floor);
-    // The pilot is rectangular. Only the generated floors are square.
+    // The Catacombs and Lantern Galleries have rectangular plans.
     assert.deepEqual([layout.width,layout.height],
-      floor===1?[25,23]:floor<5?[19,19]:[31,31]);
+      floor===1||floor===3?[25,23]:floor<5?[19,19]:[31,31]);
     const fit=tableDioramaFit(layout);
     const ratio=Math.max(fit.tileWidth/fit.tileDepth,
       fit.tileDepth/fit.tileWidth);

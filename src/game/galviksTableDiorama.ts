@@ -1,6 +1,10 @@
-import {galleryDark,dungeonGeometryKey} from "./dungeonLayout.ts";
+import {WORLD_TICK_SECONDS} from "./worldClock.ts";
+import {createChamberAtmosphere} from "./chamberAtmosphere.ts";
+import {galleryLightingPlan} from "./galleryLightingPlan.ts";
+import {createTerrainBiomeRoomArt} from "./terrainBiomeArt.ts";
+import {shadeWallCrown,createRoomStones,createGalleryLanterns} from "./dungeonMasonry.ts";
 import {Color3} from "@babylonjs/core/Maths/math.color";
-import {Matrix,Vector3,Vector4} from "@babylonjs/core/Maths/math.vector";
+import {Matrix,Vector3} from "@babylonjs/core/Maths/math.vector";
 import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
 import type {Material} from "@babylonjs/core/Materials/material";
 import {ShaderMaterial} from "@babylonjs/core/Materials/shaderMaterial";
@@ -21,7 +25,7 @@ import {createDungeonFeaturePalette,createReadableDungeonChest,
 import {dungeonFloorStairways} from "./dungeonStairways.ts";
 import {createDungeonStairwayProp} from "./dungeonStairProps.ts";
 import {createDungeonRoomArt,createDungeonPassageArt} from "./ghoulCryptArt.ts";
-import {dungeonRoomArtPlan,dungeonPassageArtPlan,dungeonRoomTileThemes,ROOM_SURFACE_TINTS,ROOM_THEMES,type DungeonRoomTheme} from "./dungeonRoomArtPlan.ts";
+import {dungeonRoomArtPlan,dungeonPassageArtPlan,dungeonRoomTileThemes,ROOM_THEMES,type DungeonRoomTheme} from "./dungeonRoomArtPlan.ts";
 import {presentRemainsSearch} from "./heroRemainsPresentation.ts";
 import {HqTableMiniatures,hqTableNear} from "./hqTableMiniatures.ts";
 import type {HqHeroPresentationScene} from "./hqHeroPresentation.ts";
@@ -69,10 +73,12 @@ export class GalviksTableDiorama{
   private readonly floorMat:ShaderMaterial;
   private readonly palette:{
     stoneA:StandardMaterial;stoneB:StandardMaterial;
-    shallow:StandardMaterial;deep:StandardMaterial;dark:StandardMaterial;lumen:StandardMaterial;
+    seal:StandardMaterial;
     corridor:StandardMaterial;
     platform:StandardMaterial;entrance:StandardMaterial;
   };
+  private atmosphere?:ReturnType<typeof createChamberAtmosphere>;
+  private gallery:ReturnType<typeof galleryLightingPlan>=new Map();
   private readonly roomPalette:ReadonlyMap<DungeonRoomTheme,StandardMaterial>;
   private floorRoot:TransformNode|null=null;
   private miniatureWorldRoot:TransformNode|null=null;
@@ -117,8 +123,7 @@ export class GalviksTableDiorama{
     this.root.setEnabled(false); // GLB must be loaded before placing geometry
     this.root.onDisposeObservable.addOnce(()=>this.miniatures.clear());
     // Use the viewer's colour AND relief maps on the actual 3D tiles.
-    // The shop's first light is the fixed cavern hemisphere. Keep the
-    // miniature independent of competing local lamps and moving sconces.
+    // Keep the miniature independent of moving shop lamps.
     const live=getDungeonSurfaces(scene);
     const scaledSurface=(name:string,source:StandardMaterial,tint:number)=>{
       const mat=new StandardMaterial("table-diorama-live-"+name,scene);
@@ -133,21 +138,18 @@ export class GalviksTableDiorama{
       return mat;
     };
     this.palette={
-      stoneA:scaledSurface("stone",live.stone,1.18),
-      stoneB:scaledSurface("stone-accent",live.stoneAccent,.66),
-      shallow:material(scene,"shallows",new Color3(.13,.62,.65)),
-      deep:material(scene,"sluice",new Color3(.045,.28,.52)),
-      dark:material(scene,"unlit-gallery",new Color3(.14,.17,.23)),
-      lumen:material(scene,"lumen-gallery",new Color3(.83,.63,.36)),
+      stoneA:scaledSurface("stone",live.stone,1),
+      stoneB:scaledSurface("stone-accent",live.stone,1),
+      seal:material(scene,"pilot-seal",new Color3(.91,.67,.40)),
       corridor:scaledSurface("flagstones",live.floor,1.08),
       platform:material(scene,"platform",new Color3(.11,.14,.15)),
       entrance:material(scene,"entrance",new Color3(.24,.96,.74)),
     };
-    this.roomPalette=new Map(ROOM_THEMES.map(theme=>{
-      const mat=scaledSurface("room-flagstones-"+theme,live.floor,1);
-      mat.diffuseColor=new Color3(...ROOM_SURFACE_TINTS[theme]);
-      return [theme,mat] as const;
-    }));
+    this.roomPalette=createRoomStones(scene,live.floor,"table-diorama-live-room-flagstones-");
+    for(const mat of this.roomPalette.values()){
+      mat.maxSimultaneousLights=1;
+      mat.emissiveColor=mat.diffuseColor.scale(.23);
+    }
     this.featurePaint=createDungeonFeaturePalette(scene);
     for(const mat of Object.values(this.featurePaint))
       mat.emissiveColor=mat.diffuseColor.scale(.26);
@@ -203,8 +205,14 @@ void main(void){
     this.miniatureNear=false;this.miniatures.clear();
     if(this.root.metadata)this.root.metadata.hqMiniatures=this.miniatures.snapshot();
   }
-  /** Called only in normal shop mode. No spectator viewport is opened. */
-  update(selected:number,state:GameState,shopCamera:Vector3):void{
+  /** The prologue lens lives in the same scene as the physical table. */
+  get filmStage(){
+    const layout=this.layout,root=this.miniatureWorldRoot;
+    if(!layout||!root)return null;
+    const room=layout.rooms.find(r=>r.id==="pilot-crypt");
+    return room?{room,layout,root}:null;
+  }
+  update(selected:number,state:GameState,shopCamera:Vector3,filmTime?:number):void{
     if(!this.modelReady||!state.liveDungeon.enabled){this.suspendHq();return;}
     const table=state.cellarTable;
     // A fixed world-Y cutoff blocked real close-up observation from above
@@ -230,6 +238,8 @@ void main(void){
       this.lastResolved="~";
       this.lastUpdateAt=-Infinity;
     }
+    this.atmosphere?.sample(filmTime??state.worldClock.tick*WORLD_TICK_SECONDS,null);
+    if(filmTime!==undefined)return;
     const now=performance.now();
     // Smooth authored movement runs at render cadence. Expensive route/fog
     // projection remains throttled and never advances the world simulation.
@@ -261,24 +271,29 @@ void main(void){
     size:{width:number;height:number;depth:number;y:number},
     mat:Material,
   ):void{
-    const transforms:number[]=[];
+    const transforms:number[]=[],tints:number[]=[];
     for(let z=0;z<layout.height;z++){
       for(let x=0;x<layout.width;x++){
         if(!kind(x,z,layout.tiles[z*layout.width+x]!))continue;
         const pos=tableDioramaPosition(layout,{x,z});
         transforms.push(...Matrix.Translation(pos.x,size.y,pos.z).asArray());
+        if(layout.gallery){
+          // Reuse connected emitter reach, including warm light on the
+          // adjacent wall. No unbounded point lights in the shop scene.
+          const sources=this.gallery.get(z*layout.width+x)??[];
+          const spill=sources.reduce((sum,id)=>sum+Math.max(0,1-Math.hypot(
+            id%layout.width-x,Math.floor(id/layout.width)-z)/4.5),0);
+          const glow=layout.gallery.luminous?1:Math.min(1,spill);
+          tints.push(.24+glow*1.35,.32+glow*.84,.51+glow*.25,1);
+        }
       }
     }
     if(!transforms.length)return;
-    // One whole ashlar map per tiny cube repeated 32 bricks on every
-    // wall cap. Sample a single course on top and two down the sides.
-    // These are mesh UVs, so the shared shop textures stay unchanged.
-    const wall=mat===this.palette.stoneA||mat===this.palette.stoneB;
-    const faceUV=Array.from({length:6},(_,face)=>
-      new Vector4(0,0,.25,wall&&face>=4 ? .125 : .25));
     const mesh=MeshBuilder.CreateBox(name,{
-      width:size.width,height:size.height,depth:size.depth,faceUV,
+      width:size.width,height:size.height,depth:size.depth,
     },this.scene);
+    if(mat===this.palette.stoneA||mat===this.palette.stoneB)shadeWallCrown(mesh,layout.floor);
+    if(tints.length)mesh.thinInstanceSetBuffer("color",new Float32Array(tints),4,true);
     mesh.parent=this.floorRoot;
     mesh.material=mat;
     mesh.isPickable=false;mesh.checkCollisions=false;
@@ -408,6 +423,7 @@ void main(void){
     this.monsterObservedTick=null;
     this.monsterObservedDay=null;
     this.layout=layout;
+    this.gallery=galleryLightingPlan(layout);
 
     this.floorRoot=new TransformNode("cellar-table-diorama-floor-"+floor,this.scene);
     this.floorRoot.parent=this.root;
@@ -418,7 +434,7 @@ void main(void){
     // Same tile coordinates as the LIVE viewer; fit controls only the
     // physical art adapter, not saved topology or hero movement.
     const fit=tableDioramaFit(layout);
-    const artScaleY=.034,roomThickness=.009;
+    const artScaleY=.034,roomThickness=artScaleY*.10;
     this.miniatureWorldRoot.scaling.set(
       fit.coreWidth/(layout.width*2.5),artScaleY,
       fit.coreDepth/(layout.height*2.5));
@@ -453,26 +469,37 @@ void main(void){
       predicate:(x:number,z:number,tile:string)=>boolean,
       y:number,h:number,mat:Material)=>
       this.tileInstances(name,layout,predicate,{
-        width:xStep*.988,height:h,depth:zStep*.988,y,
+        width:xStep*(name.includes("wall")?.99:1),height:h,depth:zStep*(name.includes("wall")?.99:1),y,
       },mat);
 
     // The very same stone and flagstone procedural textures used in the
     // fullscreen LIVE viewer; only the geometry transform is miniature.
     thin("cellar-table-diorama-corridors",(_,__,tile)=>tile==="corridor",
-      TABLE_DIORAMA_WELL.floorY,.008,this.palette.corridor);
+      TABLE_DIORAMA_WELL.floorY,.09*artScaleY,this.palette.corridor);
     const roomArt=dungeonRoomArtPlan(layout);
     const roomThemes=dungeonRoomTileThemes(layout,roomArt);
     for(const theme of ROOM_THEMES)
       thin(theme==="hall"?"cellar-table-diorama-rooms":"cellar-table-diorama-rooms-"+theme,
         (x,z,tile)=>tile==="room"&&(roomThemes.get(z*layout.width+x)??"hall")===theme,
         TABLE_DIORAMA_WELL.floorY,roomThickness,this.roomPalette.get(theme)!);
-    if(layout.gallery?.luminous)thin("cellar-table-lumen-gallery",(x,z,tile)=>tile!=="wall"&&layout.gallery!.dark[z*layout.width+x],
-      TABLE_DIORAMA_WELL.floorY+.005,.002,this.palette.lumen);
-    if(layout.gallery)thin("cellar-table-unlit-gallery",(x,z,tile)=>tile!=="wall"&&galleryDark(layout,z*layout.width+x),
-      TABLE_DIORAMA_WELL.floorY+.005,.002,this.palette.dark);
-    if(layout.flood)for(const d of [1,2])
-      thin("cellar-table-water-"+d,(x,z)=>layout.flood!.depth[z*layout.width+x]===d,
-        TABLE_DIORAMA_WELL.floorY+.005,.001,d===1?this.palette.shallow:this.palette.deep);
+    if(layout.pilot?.walls.length){
+      this.tileInstances("cellar-table-pilot-seals",layout,
+        (x,z,tile)=>tile==="wall"&&layout.pilot!.walls.some(w=>w.x===x&&w.z===z),
+        {width:xStep*.76,depth:zStep*.76,height:.002,
+          y:TABLE_DIORAMA_WELL.wallY+TABLE_DIORAMA_WELL.wallHeight/2+.0015},this.palette.seal);
+    }
+    const biome=floor===2||floor===3;
+    this.atmosphere=createChamberAtmosphere(this.scene,layout,roomArt,this.miniatureWorldRoot);
+    if(layout.gallery?.sources?.length){
+      const start=this.scene.materials.length;
+      const lantern=createGalleryLanterns(this.scene);
+      for(const cell of layout.gallery.sources){
+        lantern(cell,this.worldPoint({x:cell%layout.width,z:Math.floor(cell/layout.width)}),
+          mesh=>{mesh.parent=this.miniatureWorldRoot;});
+      }
+      for(const mat of this.scene.materials.slice(start))
+        if(mat instanceof StandardMaterial)this.floorArtMaterials.push(mat);
+    }
     // After the documented 180° table observation alignment, the LOCAL
     // front (+Z) sees the original grid -Z edge, not its +Z edge.
     thin("cellar-table-diorama-front-cutaway",(_,z,tile)=>
@@ -497,7 +524,8 @@ void main(void){
     // Seat inlays on the actual miniature floor.
     for(const plan of roomArt){
       const materialStart=this.scene.materials.length;
-      const art=createDungeonRoomArt(this.scene,plan,this.worldPoint(plan.room),
+      const art=biome?createTerrainBiomeRoomArt(this.scene,plan,this.worldPoint(plan.room),floor):
+        createDungeonRoomArt(this.scene,plan,this.worldPoint(plan.room),
         roomThickness/(2*artScaleY),true);
       art.mesh.parent=this.miniatureWorldRoot;
       art.mesh.name="cellar-table-diorama-room-art-"+plan.room.id;
@@ -509,7 +537,7 @@ void main(void){
           mat.emissiveColor=mat.emissiveColor.add(mat.diffuseColor.scale(.19));
     }
 
-    for(const plan of dungeonPassageArtPlan(layout)){
+    if(!biome)for(const plan of dungeonPassageArtPlan(layout)){
       const materialStart=this.scene.materials.length;
       const art=createDungeonPassageArt(this.scene,plan,this.worldPoint(plan.cell));
       art.mesh.parent=this.miniatureWorldRoot;

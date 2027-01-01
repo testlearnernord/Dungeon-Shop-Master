@@ -1,6 +1,7 @@
 import {expect,test} from "@playwright/test";
 
 test("the full prologue holds the real opening tick and hands the running shop track to Day 1",async({page})=>{
+  test.setTimeout(240000);
   const errors:string[]=[];
   let release!:()=>void;
   const download=new Promise<void>(resolve=>{release=resolve;});
@@ -27,6 +28,7 @@ test("the full prologue holds the real opening tick and hands the running shop t
   await expect(page.locator("#pause-prologue")).toHaveText("Resume");
   await expect(reel.locator("audio")).toHaveJSProperty("paused",true);
   const held=await camera();
+  const sampled=await page.evaluateHandle(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).observePrologueAction());
   expect(held.lights).toBeLessThanOrEqual(8);
   await page.keyboard.press("b");
   await page.keyboard.press("n");
@@ -46,7 +48,10 @@ test("the full prologue holds the real opening tick and hands the running shop t
   await expect(reel).toBeHidden({timeout:100000});
   await expect(reel.locator("audio")).toHaveCount(0);
   await expect(reel).not.toHaveAttribute("data-lighting","simple");
-  expect((await camera()).lantern).toBe(false);
+  const action=await sampled.evaluate(stop=>stop());
+  expect(action.seen,action.frames.join(", ")).toEqual(["drag","fight","spikes","wall"]);
+  expect(await camera()).toMatchObject({lantern:false,stage:false});
+  await expect.poll(async()=>(await camera()).clock,{timeout:15000}).toBe(true);
   await expect(page.locator(".first-day-hint")).toContainText("Press N",{timeout:15000});
   await expect.poll(tick).toBeGreaterThan(opening);
   expect(await page.locator("#music-shop-audio").evaluate((a:HTMLAudioElement)=>[a.paused,a.currentTime>85,a.volume])).toEqual([false,true,.35]);
