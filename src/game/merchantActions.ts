@@ -18,6 +18,7 @@ export type {MerchantAction} from "./merchantMotion.ts";
 export function createMerchantActions(
   scene:Scene,camera:UniversalCamera,enabled:()=>boolean,volume:()=>number,
   isShopView:()=>boolean=()=>true,
+  ashProgress?:()=>number,
 ){
   const skin=new StandardMaterial("galvik-skin",scene);
   skin.diffuseColor=new Color3(.65,.49,.39);
@@ -66,7 +67,7 @@ export function createMerchantActions(
   const arms=[-1,1].map(side=>{
     const shoulder=new TransformNode(`galvik-arm-pivot-${side}`,scene);
     shoulder.parent=viewRoot;
-    shoulder.position.set(side*.38,-.35,.83);
+    shoulder.position.set(side*.38,ashProgress?-.54:-.35,.83);
     const forearm=cylinder(`galvik-forearm-${side}`,.48,.19,shoulder,
       [0,-.22,0],sleeve);
     forearm.rotation.z=side*.10;
@@ -115,7 +116,7 @@ export function createMerchantActions(
   // item at the action boundary, not the next inventory selection.
   let held:Mesh|null=null,heldId:ItemId|null=null;
   let templates:ReadonlyMap<ItemId,Mesh>|null=null,disposed=false;
-  void getShopStockTemplates(scene).then(stock=>{
+  if(!ashProgress)void getShopStockTemplates(scene).then(stock=>{
     if(!disposed&&!scene.isDisposed)templates=stock;
   }).catch(error=>console.error("Galvik stock GLB loading failed",error));
   const coin=sphere("galvik-held-coin",.14,arms[0],
@@ -233,6 +234,17 @@ export function createMerchantActions(
     arms[0].rotation.x=pose.leftPitch+breathing;
     arms[1].rotation.x=pose.rightPitch-breathing;
     arms[1].rotation.z=pose.rightRoll;
+    const ash=ashProgress?.()??0;
+    if(ash>0){
+      const lift=Math.min(1,ash*3);
+      for(const arm of arms)arm.rotation.x-=lift*2.35;
+      // Fingertips go first, then the palms and finally the sleeves.
+      for(const mesh of meshes){
+        const edge=mesh.material===skin?.26:mesh.material===cuff?.42:.5;
+        mesh.visibility=1-Math.min(1,Math.max(0,(ash-edge)*3));
+      }
+      skin.emissiveColor.set(.91,.42,.08).scaleInPlace(lift);
+    }
     pickParts.forEach(mesh=>mesh.setEnabled(pose.toolVisible));
     setItems(pose.itemVisible);
     coin.setEnabled(pose.coinVisible);

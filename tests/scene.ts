@@ -2168,3 +2168,11 @@ export function inspectGalleryObserverLighting(){
     batches:new Set(byTile.map(t=>t.batch)).size,tileCount:byTile.length,
     lanterns:scene.meshes.filter(m=>m.name.startsWith("gallery-lantern-crown-")&&m.isEnabled()).length};
 }
+
+export function inspectThreshold(){
+  const shop=currentTestScene()!;
+  const walk=shop.getEngine().scenes.find(s=>s.activeCamera?.name==="cursed-walk");
+  return {slide:shop.getTransformNodeByName("shop-threshold-leaf-1")?.position.x,
+    walkZ:walk?.activeCamera?.position.z??null,walkX:walk?.activeCamera?.position.x??null,
+    scenes:shop.getEngine().scenes.length};
+}

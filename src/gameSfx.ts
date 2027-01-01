@@ -537,6 +537,23 @@ export class GameSfx {
         this.tone(output,now,.48,740,110,.14,"triangle");
         this.noise(output,now,.3,750,.13,"bandpass",.9);
         break;
+      case "portal-lock":
+        for(const t of [now,now+.16]){
+          this.noise(output,t,.12,680,.19,"bandpass",1.3);
+          this.tone(output,t,.16,158,55,.2,"triangle");
+        }
+        this.tone(output,now+.18,.68,1140,1080,.036,"sine");
+        break;
+      case "curse-recoil":
+        // Strain, release and a rapidly damped rubber twang.
+        this.tone(output,now,.45,98,740,.12,"triangle");
+        this.noise(output,now+.4,.54,440,.25,"bandpass",.8);
+        for(let i=0;i<5;i++){
+          const start=now+.4+i*.122;
+          this.tone(output,start,.155,520-i*66,70+i*21,.23/(1+i),"triangle");
+          this.tone(output,start+.09,.098,70+i*21,360-i*46,.14/(1+i),"sine");
+        }
+        break;
       case "wallbreaker":
         this.tone(output,now,.45,210,48,.21,"triangle");
         this.noise(output,now,.12,2100,.32,"bandpass",1.2);

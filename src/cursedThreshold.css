@@ -1,0 +1,20 @@
+body.curse-active #game>:not(#renderCanvas),
+body.curse-active :is(.npc-wish-bubble,#world-event-feed){visibility:hidden!important}
+body.shop-closed #hud #day::after{content:" · Closed";color:#ffb689}
+#threshold{position:fixed;inset:0;pointer-events:none;z-index:240;user-select:none;
+ text-align:center;color:var(--ld-text);font:var(--shop-face);text-shadow:0 2px 6px #000,0 1px 2px #000}
+#threshold [hidden]{display:none}
+#threshold :is(.ward-hint,.ward-verdict){position:absolute;left:50%;transform:translateX(-50%);
+ width:max-content;max-width:92vw;box-sizing:border-box;padding:.6em 2.4em;background:linear-gradient(90deg,transparent,#100b12ed 12% 88%,transparent)}
+#threshold .ward-hint{bottom:22%}
+#threshold .ward-hint:after,#threshold .ward-hint:before{content:"";position:absolute;left:0;right:0;height:1px;background:var(--shop-rule)}
+#threshold .ward-hint:before{top:0}
+#threshold .ward-hint:after{bottom:0}
+#threshold strong,#threshold small{display:block;color:var(--ld-gold);text-transform:uppercase;letter-spacing:.15em}
+#threshold strong{font-size:.84em;margin-bottom:.3em}
+#threshold .ward-verdict{top:32%;font-size:clamp(15px,1.42vw,24px)}
+#threshold :is(canvas,.ward-flash,.ward-letterbox){position:absolute;inset:0;width:100%;height:100%}
+#threshold .ward-letterbox{background:linear-gradient(#090510b8,transparent 16% 76%,#090510d6)}
+#threshold small{margin-top:3vh;font-size:clamp(11px,.94vw,16px)}
+#threshold p{position:absolute;bottom:5vh;width:100%;margin:0;font:clamp(19px,2vw,34px)/1.35 var(--ld-face)}
+#threshold .ward-flash{opacity:0;z-index:2}

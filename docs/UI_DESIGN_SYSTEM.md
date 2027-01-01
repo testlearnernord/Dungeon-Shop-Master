@@ -129,8 +129,10 @@ The nightly book has accounting, receipts and the missed World Echoes folio, not
   old `level4/level6` physical traffic keys are retired, not two visible
   dungeon-floor directions. Do not restore legacy Floor 4/Floor 6 signage,
   unreachable checkout lines or blocked entry paths. Placement and
-  reachability tests must follow the new geometry. A swirling instance
-  portal is the proposed visual direction, not a finished asset.
+  reachability tests must follow the new geometry. The shared double door retracts behind
+  its stone jambs. Face the violet seal for O (trading hours) or E (attempt
+  escape). Closed appears beside the day. While walking in the curse,
+  Q returns to the till and reduced motion suppresses the tunnel pull.
 - **Floor 10 gate:** show a truthful blocked-party attempt when fewer than
   two living, eligible, saved temporary companions reach the real Floor-9
   lower stair. Respect autonomous medium-term goals; no merchant permission grants a party.

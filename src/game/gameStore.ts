@@ -307,6 +307,18 @@ export class GameStore {
     return "Rock excavated.";
   }
 
+  toggleShopClosed():boolean {
+    const shopClosed=!this.current.shopClosed;
+    this.replace({...this.current,shopClosed});
+    return shopClosed;
+  }
+
+  beginEscape():number {
+    const attempt=this.current.escapeAttempts??0;
+    this.replace({...this.current,escapeAttempts:attempt+1});
+    return attempt;
+  }
+
   toggleCellarDoor():string {
     if(!this.current.cellarDoorOpen){
       const problem=secretDoorFurnitureProblem(this.current.bedroomFurniture);

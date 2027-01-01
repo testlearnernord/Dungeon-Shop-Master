@@ -20,6 +20,13 @@ export interface CorpseRecovery{
  /** Optional for existing v58 checkpoints; mandatory during a handling gesture. */
  readonly gestureTick?:number;
 }
+/** Request the gate early enough to clear the outbound worker and keep
+ * it clear behind the returning worker until the body has passed. */
+export function recoveryNeedsGate(state:GameState):boolean{
+  const phase=state.corpseRecovery?.phase;
+  return (phase==="cross-in"||phase==="cross-out")&&
+    state.employees.some(worker=>worker.id==="tettel"&&worker.z>8.5);
+}
 export const recoveryInDungeon=(r:CorpseRecovery|null|undefined)=>r?.phase==="search"||r?.phase==="pickup"||r?.phase==="carry";
 export const recoveryCarrying=(r:CorpseRecovery|null|undefined)=>r?.phase==="carry"||r?.phase==="cross-in"||r?.phase==="to-cellar"||r?.phase==="deposit";
 export function recoveryGestureProgress(r:CorpseRecovery|null|undefined,tick:number):number{

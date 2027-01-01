@@ -1,3 +1,4 @@
+import {setupCursedThreshold} from "./cursedThreshold.ts";
 import {createPrologueAction} from "./game/prologueAction.ts";
 import {installShopLightBudget} from "./game/shopLighting.ts";
 import {createPrologue} from "./prologue.ts";
@@ -147,6 +148,7 @@ prologue?.prepare(scene);
 const worldItems = buildWorld(scene);
 const store = new GameStore(campaign.state);
 let isShopActive = () => !prologue?.active;
+const threshold=setupCursedThreshold(scene,camera,canvas,store,sfx,()=>isShopActive());
 setupWallTorchPlacements(scene,store);
 const heroCards = new WorldHeroCards(store,visible=>{
   // The world keeps ticking, but an inspection must release FPS mouse-look.
@@ -465,6 +467,7 @@ const quickbar=new Quickbar(store.state.devMode?["bread","healing-herb","iron-sw
 let inventoryView:ReturnType<typeof setupInventoryHud>|null=null;
 // Preview owns no persistence listeners, including pagehide and autosave.
 if(campaign.opening!=="preview")setupCampaignHud(store, campaign, () => {
+  threshold.cancel();
   replacingCampaign=true;
   npcVisuals.reconcile([], []);
   npcVisuals.clearHqActingFacts();
@@ -594,7 +597,7 @@ const worldFeed=setupWorldEventFeed(store,jumpToWorldEcho,entries=>dungeon.showW
 setupExpeditionArchiveHud(canvas,camera,store,
   (eventId,seconds)=>dungeon.openReplayAt(eventId,seconds),
   eventId=>dungeon.openRecordedPartyBoss(eventId));
-isShopActive=()=>!prologue?.active&&!arena.isActive&&!dungeon.isActive&&
+isShopActive=()=>!threshold.active&&!prologue?.active&&!arena.isActive&&!dungeon.isActive&&
   !observationTransition.isTransitioning&&
   !(bedtime?.isBlocking??false)&&!(fishing?.isActive??false);
 const progressionHud=setupGalvikProgressHud(store,sfx,()=>!replacingCampaign&&isShopActive());
@@ -619,7 +622,7 @@ const centeredShopHeroId=()=>{
   const rect=canvas.getBoundingClientRect();
   return shopHeroIdAt(rect.left+rect.width/2,rect.top+rect.height/2);
 };
-npcVisuals.setVoiceSource(()=>store.state,centeredShopHeroId);
+npcVisuals.setStateSource(()=>store.state,centeredShopHeroId);
 const canInspectShopHero=()=>isShopActive()&&
   !heroCards.isExpandedOpen&&
   !document.querySelector("dialog[open]")&&
@@ -760,7 +763,7 @@ cashier=setupCashierHud(canvas,camera,store,()=>npcVisuals.readyCheckoutHeroId()
 let prologueAction=prologue?createPrologueAction(scene,employeeVisuals.tettel,hqOwner):undefined;
 if(prologue){
   worldClockPacer.setPaused("prologue",true);
-  prologue.mount(scene,camera,canvas,forgeVisuals.flash,()=>{
+  prologue.mount(scene,camera,canvas,threshold.door,forgeVisuals.flash,()=>{
     prologueAction?.dispose();prologueAction=undefined;employeeVisuals.reset();
     worldClockPacer.setPaused("prologue",false);
     ignoreNextClockFrame=true;
@@ -841,7 +844,7 @@ engine.runRenderLoop(() => {
   // LIVE spectator is a camera only: the saved world and physical shop
   // customers must continue on the one authoritative 50ms clock.
   const paused=document.hidden||!!ledger?.isSuspended||
-    (!isShopActive()&&!(fishing?.isActive??false)&&
+    (!isShopActive()&&!threshold.active&&!(fishing?.isActive??false)&&
        !dungeon.isWatchingLive&&!observationTransition.isTransitioning)||
     !!document.querySelector("dialog[open]:not(#cashier-overlay)")||
     document.body.classList.contains("blueprint-active");
@@ -861,7 +864,11 @@ engine.runRenderLoop(() => {
   }
   graveyardHud.update();
   const renderStarted=performance.now();
-  if (dungeon.isActive) {
+  threshold.update(frameMs/1000);
+  if(threshold.active){
+    tableVisuals.suspendHq();
+    threshold.render(frameMs/1000);
+  } else if (dungeon.isActive) {
     tableVisuals.suspendHq();
     dungeon.update(engine.getDeltaTime() / 1000,worldClockPacer.presentationAlpha);
     liveDungeonHud.sync();

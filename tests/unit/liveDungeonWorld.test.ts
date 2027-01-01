@@ -1444,3 +1444,36 @@ test("exhausted party separates when a patient prepared hero can descend and a p
   assert.equal(a.state.liveDungeon.returns.length,0);
   assert.deepEqual(a.state.adventurers.find(h=>h.id===novice.id),novice);
 });
+
+test("the sealed shop holds both backtracks and in-flight tickets across save/load",()=>{
+  for(const inFlight of [false,true]){
+    const {store,heroId}=shortRealReturnFixture();
+    store.enableLiveDungeon();
+    for(let i=0;i<10;i++){
+      store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS);
+      if(store.state.liveDungeon.returns.some(j=>j.heroId===heroId&&j.phase===(inFlight?"portal":"backtrack")))break;
+    }
+    const admitted=store.state.adventurers.filter(h=>h.status==="at-shop");
+    assert.equal(store.toggleShopClosed(),true);
+    assert.deepEqual(store.state.adventurers.filter(h=>h.status==="at-shop"),admitted);
+    store.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS*8);
+    assert.equal(store.state.liveDungeon.returns.find(j=>j.heroId===heroId)?.phase,inFlight?"portal":"backtrack");
+    assert.equal(store.state.events.filter(e=>e.type==="shop-arrival"&&e.adventurerId===heroId).length,0);
+    assert.equal(store.beginEscape(),0);
+    const reloaded=new GameStore(parseSave(JSON.stringify(createSave(store.state))));
+    assert.deepEqual(reloaded.state,store.state);
+    assert.equal(reloaded.beginEscape(),1);
+    assert.equal(reloaded.toggleShopClosed(),false);
+    reloaded.advanceWorldTime(DUNGEON_STEP_INTERVAL_TICKS*2+SHOP_PORTAL_TRANSIT_TICKS);
+    assert.equal(reloaded.state.events.filter(e=>e.type==="shop-arrival"&&e.adventurerId===heroId).length,1);
+    assert.equal(reloaded.state.adventurers.find(h=>h.id===heroId)?.floor,"shop");
+  }
+});
+
+test("v63 accepts missing door options and rejects forged trading and escape fields",()=>{
+  const save=createSave(createGameState(7351));
+  assert.equal(parseSave(JSON.stringify(save)).shopClosed,undefined);
+  for(const bad of [{shopClosed:"false"},{escapeAttempts:-1},{escapeAttempts:1.5}]){
+    assert.throws(()=>parseSave(JSON.stringify({...save,payload:{...save.payload,...bad}})),/shopClosed|escapeAttempts/);
+  }
+});
