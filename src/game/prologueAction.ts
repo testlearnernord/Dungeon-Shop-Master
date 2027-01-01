@@ -29,7 +29,7 @@ function cast(scene:Scene,hq:HqHeroPresentationScene|undefined,name:string){
   const legacy=createHeroVisual(scene,identity,id);
   legacy.root.parent=root;
   legacy.root.rotation.y=Math.PI;
-  const request=hq?.create(identity,id+"-hq");
+  const request=hq?.create(identity,id+"-hq","scaled");
   const unarmed={...identity.equipment,weapon:null};
   return {
     root,

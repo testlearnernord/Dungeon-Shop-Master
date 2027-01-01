@@ -38,8 +38,10 @@ export function observePrologueAction(){
     const debtor=scene.getTransformNodeByName("prologue-Alric");
     const spike=scene.getMeshByName("trap-spike-prologue-0");
     const wall=scene.getMeshByName("prologue-wall");
-    if(ghoul?.isEnabled()&&debtor?.isEnabled())seen.add("fight");
     if(ghoul?.isEnabled()&&debtor?.isEnabled()){
+      seen.add("fight");
+      if(scene.transformNodes.some(n=>n.name.startsWith("prologue-Alric-hq-wearable-")&&
+        n.isEnabled()&&!n.isDescendantOf(debtor)))seen.add("unscaled weapon");
       const time=document.querySelector<HTMLAudioElement>("#galvik-prologue audio")?.currentTime;
       frames.push(time?.toFixed(2)+"/"+spike?.scaling.y.toFixed(2));
     }

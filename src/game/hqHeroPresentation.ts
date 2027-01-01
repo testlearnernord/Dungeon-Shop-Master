@@ -17,6 +17,10 @@ import {prepareHqRuntimeHead} from "./hqHeroPreparedCache.ts";
 import {hqActorLoadStage} from "./hqHeroLoadScheduling.ts";
 import {HqRuntimeHeadAssets,hqRuntimeFaceSample,type HqRuntimeFaceContext} from "./hqHeroRuntimeFace.ts";
 
+// Animated actors inside a scaled parent keep full anatomy, but their
+// weapons use the same local grip space as the static tabletop figures.
+type PresentationMode="world"|"scaled"|"miniature";
+
 export interface HqPresentationIdentity {
   readonly id:string;
   readonly name:string|null;
@@ -58,11 +62,13 @@ export class HqHeroPresentation {
   get bodyPerformance(){return this.bodyTiming;}
   private afterSync:(()=>void)|null=null;
   readonly ready:Promise<HqPresentationState>;
+  readonly miniature:boolean;
   readonly appearance:ReturnType<typeof hqAppearanceForIdentity>;
   get state():HqPresentationState{return this.current;}
   constructor(identity:HqPresentationIdentity,name:string,
     assets:HqHeroSceneAssets,weaponAssets:HqWeaponAssets,garmentAssets:HqHeroGarmentAssets,library:HqHeroPreviewLibrary,
-    private readonly release:()=>void,preview?:NonNullable<ReturnType<typeof hqAppearanceForIdentity>>,headAssets?:HqRuntimeHeadAssets,readonly miniature=false){
+    private readonly release:()=>void,preview?:NonNullable<ReturnType<typeof hqAppearanceForIdentity>>,headAssets?:HqRuntimeHeadAssets,mode:PresentationMode="world"){
+    const miniature=this.miniature=mode==="miniature";
     const appearance=preview??hqAppearanceForIdentity(identity.id,identity.name);
     this.appearance=appearance;
     const body=appearance?.body;
@@ -102,7 +108,7 @@ export class HqHeroPresentation {
           const start=performance.now();
           this.animation=new HqHeroAnimationController(created,library.catalog);
           this.root=new HqHeroPoseRoot(created);
-          this.weapons=weaponAssets.create(created,miniature);
+          this.weapons=weaponAssets.create(created,mode!=="world");
           this.weapons.setEquipment(role,equipment);gearMs=performance.now()-start;
         });
         if(signal.aborted){actor.dispose();return this.current;}
@@ -256,21 +262,21 @@ export class HqHeroPresentationScene{
     scene.onDisposeObservable.addOnce(()=>this.dispose());
   }
   get runtimeAnatomyEnabled(){return !!this.heads;}
-  create(identity:HqPresentationIdentity,name:string):HqHeroPresentation{
-    return this.createRequest(identity,name);
+  create(identity:HqPresentationIdentity,name:string,mode:"world"|"scaled"="world"):HqHeroPresentation{
+    return this.createRequest(identity,name,undefined,mode);
   }
   /** Static/sparsely sampled tabletop LOD: share templates, no anatomical
    * morph upload and no per-frame synchronization. Caller owns parent/pose. */
   createMiniature(identity:HqPresentationIdentity,name:string):HqHeroPresentation{
-    return this.createRequest(identity,name,undefined,true);
+    return this.createRequest(identity,name,undefined,"miniature");
   }
   /** Explicit review only. Never resolve a campaign hero through this path. */
   createPreview(portrait:number,body:HqHeroBody,role:AdventurerRole,equipment:HqPresentationIdentity["equipment"],name:string):HqHeroPresentation{
     return this.createRequest({id:name,name:null,role,equipment},name,hqAppearanceForPreview(portrait,body));
   }
-  private createRequest(identity:HqPresentationIdentity,name:string,preview?:NonNullable<ReturnType<typeof hqAppearanceForIdentity>>,miniature=false):HqHeroPresentation{
+  private createRequest(identity:HqPresentationIdentity,name:string,preview?:NonNullable<ReturnType<typeof hqAppearanceForIdentity>>,mode:PresentationMode="world"):HqHeroPresentation{
     if(this.closed||!name||this.requests.has(name))throw Error("Duplicate or closed HQ presentation: "+name);
-    const request=new HqHeroPresentation(identity,name,this.assets,this.weapons,this.garments,this.library,()=>this.requests.delete(name),preview,this.heads,miniature);
+    const request=new HqHeroPresentation(identity,name,this.assets,this.weapons,this.garments,this.library,()=>this.requests.delete(name),preview,this.heads,mode);
     this.requests.set(name,request);return request;
   }
   dispose():void{
