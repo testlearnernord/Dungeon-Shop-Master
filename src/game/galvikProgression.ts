@@ -19,6 +19,11 @@ export const GALVIK_UNLOCK_NAMES={
 export function galvikLevel(state:Pick<GameState,"galvikXpTenths">):number{
   return GALVIK_MILESTONES.reduce<number>((level,m)=>state.galvikXpTenths>=m.xp*10?m.level:level,1);
 }
+/** A committed XP interval can cross several thresholds at once. */
+export function newlyUnlocked(beforeTenths:number,afterTenths:number):GalvikUnlock[]{
+  return GALVIK_MILESTONES.filter(m=>beforeTenths<m.xp*10&&m.xp*10<=afterTenths)
+    .flatMap(m=>[...m.unlocks] as GalvikUnlock[]);
+}
 export function galvikUnlockLevel(feature:GalvikUnlock):number{
   return GALVIK_MILESTONES.find(m=>(m.unlocks as readonly GalvikUnlock[]).includes(feature))!.level;
 }

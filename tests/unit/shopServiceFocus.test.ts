@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createEconomy,type ItemId,type Slot} from "../../src/game/economy.ts";
-import {describeShelfFocus,prioritizeShopService,
+import {createStockedShopState} from "./shopFixtures.ts";
+import {createGameState} from "../../src/game/gameState.ts";
+import {GameStore} from "../../src/game/gameStore.ts";
+import {parseSave,serializeSave} from "../../src/game/campaignSave.ts";
+import {firstDayHint,describeShelfFocus,prioritizeShopService,
   type LiveServiceRequest} from "../../src/game/shopServiceFocus.ts";
 
 const economy=createEconomy();
@@ -72,4 +76,24 @@ test("empty and unbound slots do not advertise a phantom product or fixed key",(
   assert.match(describeShelfFocus(shelf(null,0),null,economy.bag,false).instruction,/TAB/);
   assert.match(describeShelfFocus(shelf("forged-spear",1),null,economy.bag,false).instruction,/Right-click: remove/);
   assert.match(describeShelfFocus(shelf(null,0),"forged-spear",economy.bag,false).instruction,/Forge in cellar/);
+});
+
+test("first-day guidance follows the current request, queue and real payment",()=>{
+  const base=createGameState(42);
+  assert.match(firstDayHint(base,false,"healing-herb")!,/Healing Herb.*Press N/);
+  const ready=createStockedShopState(42);
+  assert.match(firstDayHint(ready,false,"bread")!,/Tettel.*G lets you watch/);
+  assert.match(firstDayHint(ready,true,"bread")!,/press E/);
+  const empty={...ready,shopEconomy:{...ready.shopEconomy,slots:ready.shopEconomy.slots.map(s=>({...s,quantity:0}))}};
+  assert.match(firstDayHint(empty,false,"bread")!,/Waybread.*Left-click.*Tab/);
+  const paid={...empty,shopEconomy:{...empty.shopEconomy,dailySales:{day:1,units:1,revenue:4}}};
+  assert.equal(firstDayHint(paid,false,null),null);
+  const soldOut={...paid,shopEconomy:{...paid.shopEconomy,bag:{...paid.shopEconomy.bag,bread:0,"healing-herb":0}}};
+  assert.match(firstDayHint(soldOut,false,null)!,/Press B/);
+  assert.equal(firstDayHint({...base,day:2},false,"bread"),null);
+  assert.equal(firstDayHint({...base,devMode:true},false,"bread"),null);
+  const store=new GameStore(base);
+  store.dismissFirstDayHints();
+  assert.equal(firstDayHint(parseSave(serializeSave(store.state)),false,"bread"),null);
+  assert.equal(store.state.galvikXpTenths,0);
 });

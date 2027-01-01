@@ -96,3 +96,15 @@ test("ledger never redirects a historical echo to a live or unrelated fight",()=
   assert.equal(sleepEchoReplayTarget(recorded,{kind:"combat",fightId:"site"}),null);
   assert.equal(sleepEchoReplayTarget(recorded,{kind:"hero",heroId:state.adventurers[0].id}),null);
 });
+
+test("the pending ledger names only the unlocks earned inside the overnight boundary",()=>{
+  const before={...createGameState(42),galvikXpTenths:599};
+  const dawn={...advanceDay(before).state,galvikXpTenths:2100};
+  const marker=captureLedgerBoundary(before,dawn);
+  const later={...dawn,galvikXpTenths:3300};
+  const expected=["forge","fishing","water","graveyard"];
+  assert.deepEqual(summarizeLedger(before,dawn).overnightUnlocks,expected);
+  assert.deepEqual(restoreLedgerSummary(marker,later)?.overnightUnlocks,expected);
+  assert.deepEqual(summarizeLedger(before,{...dawn,galvikXpTenths:599}).overnightUnlocks,[]);
+  assert.equal(restoreLedgerSummary({...marker,afterXp:3301},later),null);
+});

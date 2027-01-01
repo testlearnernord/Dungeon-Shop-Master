@@ -1,5 +1,6 @@
+import type {GameState} from "./gameState.ts";
 import {gradedLabel} from "./gearQuality.ts";
-import {ITEMS,isWholesaleGood,type ItemId,type Slot} from "./economy.ts";
+import {ITEMS,MATERIAL_ITEMS,isWholesaleGood,type ItemId,type Slot} from "./economy.ts";
 
 /** Live visual customer requests. Never inferred from long-term forecast:
  * a real visitor must still be present with a live 60-second petition timer.
@@ -74,4 +75,33 @@ export function describeShelfFocus(
   return {title,instruction:"Left-click: stock "+selectedItem.name+
     " ("+inBag+" in bag) · Shift+left-click: fill slot"+
     (item&&slot.quantity>0?" · Right-click: remove one · Shift+right-click: empty stock":"")+assignmentHint,tone:"ready"};
+}
+
+/** One contextual step, driven by the same live petition and physical queue
+ * as the service brief. A completed sale ends the introductory sequence. */
+export function firstDayHint(state:GameState,ready:boolean,wanted:ItemId|null):string|null{
+  const e=state.shopEconomy;
+  if(state.devMode||e.firstDayHintsDismissed||state.day!==1)return null;
+  const paid=e.dailySales.units>0;
+  if(ready&&!paid)return "A buyer is ready. Face the register and press E to take payment.";
+  if(state.shopCarts.length&&!paid)return "The goods are reserved. Wait at the register for the buyer.";
+  const requested=ITEMS.find(i=>i.id===wanted&&isWholesaleGood(i.id));
+  const stocked=(id:ItemId)=>e.slots.some(slot=>slot.itemId===id&&slot.quantity>0);
+  const supplies=["bread","healing-herb"] as const;
+  const empty=!supplies.some(id=>e.bag[id]||stocked(id));
+  if(paid&&(!empty||ready||state.shopCarts.length))return null;
+  if(!state.shopLayout.shelves.length)
+    return (requested?"A buyer wants "+requested.name+". ":"")+"Press N to build a shelf. Aim at clear floor and left-click.";
+  const item=requested??ITEMS.find(i=>i.id===(supplies.find(id=>e.bag[id])??"bread"))!;
+  if(!paid&&(stocked(item.id)||(!requested&&supplies.some(stocked))))
+    return "Stock is ready. J opens Tettel’s tasks. G lets you watch heroes explore on their own.";
+  if(!e.bag[item.id]){
+    if(e.balance<item.wholesaleCost&&MATERIAL_ITEMS.some(i=>e.materialStorage[i.id]))
+      return "Materials are tied up in storage. Press B and open Recovered to sell some for cash.";
+    if(e.balance>=item.wholesaleCost)
+      return "Out of "+item.name+". Press B to order more for "+item.wholesaleCost+"g each. Recovered sets the chest reserve.";
+    return null;
+  }
+  return (requested?"Look away from heroes and press F for "+item.name+". ":"Select "+item.name+" on the quickbar. ")+
+    "Left-click a shelf slot to stock it. Tab opens your bag.";
 }

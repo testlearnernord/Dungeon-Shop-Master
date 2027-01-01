@@ -2,7 +2,7 @@ import {mountCommissionHud} from "./commissionHud.ts";
 import {galvikSprite} from "./galvikPowerSprites.ts";
 import {uiIcon,setIconButtonLabel} from "./uiIcons.ts";
 import {ITEMS,isWholesaleGood,type ItemId} from "./game/economy.ts";
-import {prioritizeShopService} from "./game/shopServiceFocus.ts";
+import {firstDayHint,prioritizeShopService} from "./game/shopServiceFocus.ts";
 import type {GameStore} from "./game/gameStore.ts";
 import type {NpcVisualSystem} from "./game/npcVisualSystem.ts";
 import type {Scene} from "@babylonjs/core/scene";
@@ -102,6 +102,12 @@ export function setupShopServiceBrief(
   const icon=document.querySelector<SVGUseElement>("#service-restock-icon");
   if(!panel||!register||!restock||!credit||!label||!icon)return;
   const commissions=mountCommissionHud(panel,store,ring,selectRequested);
+  const guide=document.createElement("div"),step=document.createElement("span");
+  guide.className="first-day-hint";guide.hidden=true;
+  const skip=document.createElement("button");
+  skip.type="button";skip.textContent="Skip";skip.setAttribute("aria-label","Skip first-day tips");
+  skip.onclick=()=>{store.dismissFirstDayHints();guide.hidden=true;};
+  guide.append(step,skip);panel.append(guide);
   let urgentItem:ItemId|null=null;
   let lastText="";
   const update=()=>{
@@ -141,7 +147,10 @@ export function setupShopServiceBrief(
       icon.setAttribute("href",import.meta.env.BASE_URL+
         "assets/ui-item-icons.svg#"+wanted.id);
     }
-    panel.hidden=!orders.length&&!ready&&!summary.restock&&!summary.creditCount;
+    const hint=firstDayHint(store.state,ready,summary.restock?.itemId??null);
+    if(hint&&step.textContent!==hint)step.textContent=hint;
+    guide.hidden=!hint;
+    panel.hidden=!hint&&!orders.length&&!ready&&!summary.restock&&!summary.creditCount;
   };
   restock.addEventListener("click",()=>{
     if(urgentItem&&isShopActive()&&

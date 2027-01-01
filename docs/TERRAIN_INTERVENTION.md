@@ -73,7 +73,7 @@ above the bottom dock, leaving the world under the pointer unobstructed.
 
 ## State and invariants
 - `terrainIntervention.ts` owns the pure preview/commit result; `GameStore`
-  is the actual mutation boundary. Save v62 stores sorted per-floor overrides. Rejected Dredge and chest
+  is the actual mutation boundary. Save v63 stores sorted per-floor overrides. Rejected Dredge and chest
   salvage coordinates are removed. No v61 migration.
 - `dungeonWalkable` and the connected navigation graph give depth two and
   walls the same blocking semantics. Protect stairs, authored seals, relics,

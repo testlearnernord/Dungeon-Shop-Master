@@ -1,3 +1,4 @@
+import {GALVIK_UNLOCK_NAMES} from "./game/galvikProgression.ts";
 import {echoIcon} from "./echoIcons.ts";
 import {heroDisplayNames} from "./game/heroIdentity.ts";
 import {renderHeroPortrait} from "./heroCard.ts";
@@ -248,6 +249,8 @@ export function setupMerchantLedger(
         metric("Overnight",(summary.overnightChange>=0?"+":"")+gold(summary.overnightChange),"Transactions during rest"),
         metric("At dawn",gold(summary.afterGold),"Before new-day physical services"));
       account.append(metrics);
+      if(summary.overnightUnlocks.length)
+        account.append(line("Unlocked overnight",summary.overnightUnlocks.map(id=>GALVIK_UNLOCK_NAMES[id]).join(" · ")));
       account.append(node("h3","ledger-subhead","THE FINAL TALLY"));
       account.append(line("Receipts entered",String(summary.receipts.length)));
       account.append(line("Goods sold",String(summary.soldUnits)+" units"));
@@ -432,7 +435,7 @@ export function setupMerchantLedger(
       summary=rebuilt;
       sleepRecap=restoreSleepEchoRecap(pending.sleepRecap,current.day);
       replayFocus=null;
-      pendingBoundary={seed:pending.seed,day:pending.day,beforeGold:pending.beforeGold,
+      pendingBoundary={beforeXp:pending.beforeXp,afterXp:pending.afterXp,seed:pending.seed,day:pending.day,beforeGold:pending.beforeGold,
         afterGold:pending.afterGold,visitorCount:pending.visitorCount,
         outstandingCreditGold:pending.outstandingCreditGold,
         beforeEvents:pending.beforeEvents,afterEvents:pending.afterEvents};

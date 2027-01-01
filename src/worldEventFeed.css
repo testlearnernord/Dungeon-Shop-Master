@@ -129,7 +129,7 @@
 @media(max-width:600px){#world-event-feed{bottom:110px;max-height:45dvh}#world-event-feed #world-feed-settings{max-height:27dvh}}
 @media(prefers-reduced-motion:reduce){#world-event-feed .world-feed-toast{animation:none!important}}
 /* Management remains above the notification lane when explicitly open. */
-#hud:has(#shop-status-content:not([hidden])){z-index:1007}
+#hud:has(:is(#shop-status-content,#galvik-progress-details):not([hidden])){z-index:1007}
 
 /* Shared notification controls; collapse is voluntary, queued events stay intact. */
 #world-event-feed .world-feed-lane{display:flex;gap:4px;align-items:center}

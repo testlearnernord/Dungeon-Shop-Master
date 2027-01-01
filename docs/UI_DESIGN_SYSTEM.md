@@ -114,7 +114,7 @@ The magical wall board is an operational LIVE glance, not a second archive or an
 
 The E/R roster keeps the shared Hero Card renderer. Expanded entries span the full row rather than stretching the adjacent card; the summary becomes a collapse control instead of duplicating the expanded identity. Empty slots use role-appropriate muted art and explicit names. All current heroes share the same information policy. The roster is read-only with respect to expedition willingness; the former merchant permission controls are removed. Current facts do not grant hero AI omniscience; historical footage and event signals remain authentic and separate. No campaign writes from presentation except existing explicit merchant actions.
 
-The nightly book has accounting, receipts and the missed World Echoes folio, not a second hero roster. Alpha v55 only, no save migration. See [LIVE_BOARD_LEDGER_AUDIT.md](LIVE_BOARD_LEDGER_AUDIT.md).
+The nightly book has accounting, receipts and the missed World Echoes folio, not a second hero roster. Overnight unlocks use the same accounting boundary as the nightly book. The XP disclosure takes priority over World Echoes and request bubbles. The service brief hosts skippable first-day tips. Alpha v63 only, no save migration. See [LIVE_BOARD_LEDGER_AUDIT.md](LIVE_BOARD_LEDGER_AUDIT.md).
 
 - **One portal visual and service contract:** current normal customer arrivals
   and exits share one cursed doorway in the physical shop. Retained
@@ -156,7 +156,7 @@ The worldwide Hero Cards, live event feed and shared 50-ms shop/dungeon world cl
   the screen. Mining mode does not presently hide the top service strip.
   The **F** shortcut only selects an existing hotbar item; no transfer,
   purchase, credit grant or reserve belongs in HUD code.
-- Existing valid version-13 saves, controls, dialogues and gameplay tests
+- Existing valid current-version saves, controls, dialogues and gameplay tests
   must continue working after UI changes; add visual/geometry checks for
   changed layout. Unsupported older campaigns are **not** silently migrated.
 - The current automated checks include `shopUiPass.spec.ts`,

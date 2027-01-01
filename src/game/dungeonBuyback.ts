@@ -2,7 +2,7 @@ import {awardGalvikXp,GALVIK_XP} from "./galvikProgression.ts";
 import {gradedLabel,changeGrades,qualityTag,type Quality} from "./gearQuality.ts";
 import {buybackDock} from "./buybackChestPlacement.ts";
 import {currentShopVisitEvents} from "./npcVisitors.ts";
-import type {GameState,WorldEvent} from "./gameState.ts";
+import type {GameState,WorldEvent,ShopEconomyState} from "./gameState.ts";
 import {MATERIAL_ITEMS,ITEMS,bagCapacity,buybackReserve,buybackBudget,DEFAULT_BUYBACK_RESERVE,type MaterialItemId,type ItemId} from "./economy.ts";
 import {availableRelicOffers,UNIQUE_RELICS} from "./uniqueRelics.ts";
 
@@ -93,12 +93,15 @@ export function buybackAtChest(state:GameState,heroId:string,position:{x:number;
 export function salvagePrice(id:MaterialItemId):number{
   return Math.floor(dungeonBuybackPrice(id)/2);
 }
+export function salvageLimit(economy:ShopEconomyState,id:MaterialItemId):number{
+  if(economy.balance>=DEFAULT_BUYBACK_RESERVE||!MATERIAL_ITEMS.some(item=>item.id===id))return 0;
+  const price=salvagePrice(id);
+  return price?Math.min(economy.materialStorage[id],Math.ceil((DEFAULT_BUYBACK_RESERVE-economy.balance)/price)):0;
+}
 export function sellStoredMaterial(state:GameState,id:MaterialItemId,quantity:number):GameState{
   const economy=state.shopEconomy,stock=economy.materialStorage;
-  if(economy.balance>=DEFAULT_BUYBACK_RESERVE||!Number.isSafeInteger(quantity)||quantity<1||
-    !MATERIAL_ITEMS.some(item=>item.id===id)||quantity>stock[id])return state;
+  if(!Number.isSafeInteger(quantity)||quantity<1||quantity>salvageLimit(economy,id))return state;
   const price=salvagePrice(id);
-  if(!price||quantity>Math.ceil((DEFAULT_BUYBACK_RESERVE-economy.balance)/price))return state;
   return {...state,shopEconomy:{...economy,balance:economy.balance+price*quantity,
     materialStorage:{...stock,[id]:stock[id]-quantity}}};
 }
