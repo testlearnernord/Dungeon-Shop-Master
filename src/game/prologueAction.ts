@@ -84,6 +84,7 @@ export function createPrologueAction(scene:Scene,worker:TettelVisual,hq?:HqHeroP
   let burst:ReturnType<typeof spawnTerrainEffect>|undefined,last=83.62;
   return {
     sample(t:number,f:ReturnType<typeof prologueFrame>,lens:FreeCamera,table:CellarTableVisuals["filmStage"]){
+      lens.maxZ=80;
       const fight=f.id==="trap",rescue=f.id==="wall",haul=f.id==="tettel";
       // Hold the cut for slow downloads. A failed asset or a stalled
       // request must still allow captions, fallback geometry and Skip.
@@ -111,6 +112,9 @@ export function createPrologueAction(scene:Scene,worker:TettelVisual,hq?:HqHeroP
       const at=dungeonTileWorldCenter(table.layout,table.room);
       stage.position.set(at.x,0,at.z);
       const world=stage.computeWorldMatrix(true);
+      // This close to the table the whole crypt fits inside half a
+      // metre. Cull the cellar behind it and retain precision on the plate.
+      lens.maxZ=.52;
       lens.position.copyFrom(Vector3.TransformCoordinates(new Vector3(f.x,f.y,f.z),world));
       lens.setTarget(Vector3.TransformCoordinates(new Vector3(f.aimX,f.aimY,f.aimZ),world));
       const {x,y,z}=table.root.scaling;

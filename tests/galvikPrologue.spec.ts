@@ -48,7 +48,8 @@ test("the full prologue holds the real opening tick and hands the running shop t
   await expect(reel).toBeHidden({timeout:100000});
   await expect(reel.locator("audio")).toHaveCount(0);
   await expect(reel).not.toHaveAttribute("data-lighting","simple");
-  expect(await sampled.evaluate(stop=>stop())).toEqual(["drag","fight","spikes","wall"]);
+  const action=await sampled.evaluate(stop=>stop());
+  expect(action.seen,action.frames.join(", ")).toEqual(["drag","fight","spikes","wall"]);
   expect(await camera()).toMatchObject({lantern:false,stage:false});
   await expect.poll(async()=>(await camera()).clock,{timeout:15000}).toBe(true);
   await expect(page.locator(".first-day-hint")).toContainText("Press N",{timeout:15000});
