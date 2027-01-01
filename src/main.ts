@@ -140,6 +140,7 @@ const runtimePerf=setupPerformanceHud({
   cycleQuality:()=>renderQuality.cycle(),
 });
 const camera = createFirstPersonCamera(canvas, scene);
+prologue?.prepare(scene);
 const worldItems = buildWorld(scene);
 const store = new GameStore(campaign.state);
 let isShopActive = () => !prologue?.active;

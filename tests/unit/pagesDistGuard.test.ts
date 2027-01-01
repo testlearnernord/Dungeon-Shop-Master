@@ -32,8 +32,6 @@ function fixture(){
     put("public/audio/"+name,"music/foley-"+name);
     put("dist/audio/"+name,"music/foley-"+name);
   }
-  put("public/assets/prologue/threshold.webp","gate");
-  put("dist/assets/prologue/threshold.webp","gate");
   const glb=Buffer.alloc(20);
   glb.write("glTF",0,"ascii");glb.writeUInt32LE(2,4);
   glb.writeUInt32LE(glb.length,8);
@@ -60,7 +58,6 @@ test("Pages dist contains correctly based JS/CSS, 32 creature sounds and all req
     assert.equal(status.htmlAssets,2);
     assert.equal(status.audio.count,44);
     assert.equal(status.models.count,3);
-    assert.equal(status.prologue.count,1);
     assert.equal(status.hq.count,12);
     assert.equal(status.audio.bytes>0,true);
   }finally{rmSync(root,{recursive:true,force:true});}

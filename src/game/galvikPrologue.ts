@@ -38,20 +38,20 @@ interface Shot {
   /** Horizontal bow of the dolly path, measured at its midpoint. */
   arc?:number;
   shade?:"violet"|"fire"|"ice";
-  /** Seconds of overlap with the held end of the preceding shot. */
-  dissolve:number;
+  /** Duration of the eased dip spanning this cut. */
+  fade:number;
 }
 export const shots:readonly Shot[]=[
-  {at:0,id:"threshold",from:[-1.6,2.38,-1.7,-3.6,1.66,6.6,.79],to:[-3.98,1.15,4.44,-4,1.52,10.7,.67],arc:-.53,dissolve:1.55},
-  {at:14.33,id:"credit",from:[-1.08,1.97,-8.32,-2.14,1.09,-9.26,.77],to:[-1.9,1.61,-8.56,-2.22,1.08,-9.34,.66],arc:.1,shade:"fire",dissolve:1.94},
-  {at:21.78,id:"shop",from:[-4.1,2.46,5.23,-1.3,1.4,-5.7,.9],to:[-2.27,1.41,-1.41,-3.98,1.29,-4.66,.72],arc:.44,dissolve:1.66},
-  {at:29.81,id:"portrait",from:[-1.45,1.37,-8.19,-.9,1.5,-11.99,.84],to:[-1.08,1.91,-9.8,-.84,1.79,-11.95,.72],arc:.22,dissolve:2.28},
-  {at:38.44,id:"table",from:[-1.42,-2.37,-29.47,0,-3.48,-33,.78],to:[.07,-1.28,-32.31,0,-3.47,-33,.58],arc:.23,shade:"ice",dissolve:2.55},
-  {at:51.39,id:"forge",from:[-2.38,-2.68,-25.34,-4,-3.53,-28.54,.73],to:[-3.54,-2.72,-26.75,-4,-3.24,-28.38,.68],arc:.17,shade:"fire",dissolve:1.95},
-  {at:58.80,id:"tettel",from:[-1.02,-3.15,-21.59,.08,-3.3,-24,.72],to:[.25,-2.88,-22.69,.015,-3.04,-24,.71],arc:.24,shade:"fire",dissolve:1.78},
-  {at:68.06,id:"catacombs",from:[.48,-2.72,-32.37,.03,-3.49,-33,.73],to:[-.31,-3.1,-32.56,.05,-3.49,-33.1,.68],arc:.12,shade:"ice",dissolve:1.92},
-  {at:77.94,id:"footsteps",from:[-4.03,.38,6.58,-4,1.32,11.52,.77],to:[-4.24,1.5,2.28,-4,1.59,9,.81],dissolve:1.78},
-  {at:85.35,id:"home",from:[-2.7,2.49,-2.4,-.14,1.94,6.5,.9],to:[0,1.7,-4.6,0,1.7,0,.8],arc:.39,dissolve:2.46},
+  {at:0,id:"threshold",from:[-1.6,2.38,-1.7,-3.6,1.66,6.6,.79],to:[-3.98,1.15,4.44,-4,1.52,10.7,.67],arc:-.53,fade:1.55},
+  {at:14.33,id:"credit",from:[-1.08,1.97,-8.32,-2.14,1.09,-9.26,.77],to:[-1.9,1.61,-8.56,-2.22,1.08,-9.34,.66],arc:.1,shade:"fire",fade:1.94},
+  {at:21.78,id:"shop",from:[-4.1,2.46,5.23,-1.3,1.4,-5.7,.9],to:[-2.27,1.41,-1.41,-3.98,1.29,-4.66,.72],arc:.44,fade:1.66},
+  {at:29.81,id:"portrait",from:[-1.45,1.37,-8.19,-.9,1.5,-11.99,.84],to:[-1.08,1.91,-9.8,-.84,1.79,-11.95,.72],arc:.22,fade:2.28},
+  {at:38.44,id:"table",from:[-1.42,-2.37,-29.47,0,-3.48,-33,.78],to:[.07,-1.28,-32.31,0,-3.47,-33,.58],arc:.23,shade:"ice",fade:2.55},
+  {at:51.39,id:"forge",from:[-2.38,-2.68,-25.34,-4,-3.53,-28.54,.73],to:[-3.54,-2.72,-26.75,-4,-3.24,-28.38,.68],arc:.17,shade:"fire",fade:1.95},
+  {at:58.80,id:"tettel",from:[-1.02,-3.15,-21.59,.08,-3.3,-24,.72],to:[.25,-2.88,-22.69,.015,-3.04,-24,.71],arc:.24,shade:"fire",fade:1.78},
+  {at:68.06,id:"catacombs",from:[.48,-2.72,-32.37,.03,-3.49,-33,.73],to:[-.31,-3.1,-32.56,.05,-3.49,-33.1,.68],arc:.12,shade:"ice",fade:1.92},
+  {at:77.94,id:"footsteps",from:[-4.03,.38,6.58,-4,1.32,11.52,.77],to:[-4.24,1.5,2.28,-4,1.59,9,.81],fade:1.78},
+  {at:85.35,id:"home",from:[-2.7,2.49,-2.4,-.14,1.94,6.5,.9],to:[0,1.7,-4.6,0,1.7,0,.8],arc:.39,fade:2.46},
 ];
 // Drop stale one-shots on a slow frame. A pause never replays an impact.
 const accents=[
@@ -75,42 +75,37 @@ export function prologueFrame(time:number,reduced=false){
   const mix=(i:number)=>shot.from[i]+(shot.to[i]-shot.from[i])*u;
   const bow=(shot.arc??0)*4*u*(1-u);
   const line=lines.find(([start,end])=>t>=start&&t<end);
-  const dissolve=1-ease(clamp(elapsed/shot.dissolve));
+  // Close on the moving outgoing camera, then open from the same colour.
+  const enter=1-ease(clamp(elapsed/(index?shot.fade/2:shot.fade)));
+  const exit=next?1-ease(clamp(left/(next.fade/2))):0;
+  const fade=Math.max(enter,exit);
   return {id:shot.id,shade:shot.shade,x:mix(0)+bow,y:mix(1),z:mix(2),
     aimX:mix(3),aimY:mix(4),aimZ:mix(5),fov:mix(6),
-    dissolve,remaining:left,caption:line?.[2]??"",captionAlpha:line?clamp(Math.min(t-line[0],line[1]-t)*8):0,
+    fade,caption:line?.[2]??"",captionAlpha:line?clamp(Math.min(t-line[0],line[1]-t)*8):0,
     title:ease(clamp(Math.min((t-89.3)/2,(95.9-t)/1.9))),matte:ease(clamp((PROLOGUE_SECONDS-t)/2)),
     fraction:t/PROLOGUE_SECONDS};
 }
 
-/** Prefer a running media playhead. If playback is unavailable, stalls or
- * jumps, finish on foreground time rather than making audio a gate. */
+/** The voice is the master clock, including while it buffers. When it
+ * ends or the viewer turns it off, continue from the same instant. */
 export class PrologueTime {
   seconds=0;
   private last:number|null=null;
-  private stalled=0;
-  private fallback=false;
   suspend(){this.last=null;}
-  sample(now:number,media:number|null){
+  sample(now:number,voice:number|null){
     const dt=this.last===null?0:Math.max(0,(now-this.last)/1000);
     this.last=now;
-    if(!this.fallback&&media!==null&&Number.isFinite(media)&&media>=this.seconds&&media<this.seconds+dt+1){
-      if(media>this.seconds){this.seconds=media;this.stalled=0;}
-      else this.stalled+=dt;
-      if(this.stalled<.65)return this.seconds;
-      this.fallback=true;
-    }
-    this.seconds+=dt;
+    this.seconds=voice!==null&&Number.isFinite(voice)?Math.max(this.seconds,voice):this.seconds+dt;
     return this.seconds;
   }
 }
 
-/** A clear buffer with a few bright torches is not a room. Count painted
- * area, not average brightness. The cave clear colour is RGB 14/11/10. */
+/** The clear colour is RGB 14/11/10. A bright clock and a couple of
+ * torches can pass a simple brightness test even with no room at all. */
 export function hasRoomPicture(rgba:Uint8ClampedArray):boolean{
-  let painted=0;
+  const columns=[0,0,0,0];
   for(let i=0;i<rgba.length;i+=4){
-    if(rgba[i+3]&&rgba[i]+rgba[i+1]+rgba[i+2]>62)painted++;
+    if(rgba[i+3]&&rgba[i]+rgba[i+1]+rgba[i+2]>62)columns[Math.floor((i/4%24)/6)]++;
   }
-  return painted>rgba.length/4*.16;
+  return columns.filter(n=>n>=16).length>=3;
 }

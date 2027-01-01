@@ -65,42 +65,77 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
   const aim=Vector3.Zero();
   const events=new AbortController();
   const {signal}=events;
-  const voice=sfx.soundEnabled&&sfx.soundVolume>0?new Audio(import.meta.env.BASE_URL+"audio/voice/galvik-prologue.mp3?v=morning"):null;
+  const voiceButton=root.querySelector<HTMLButtonElement>("#voice-prologue")!;
+  const captionsOnly=root.querySelector<HTMLButtonElement>("#captions-prologue")!;
+  const status=root.querySelector<HTMLElement>("#prologue-status")!;
+  const voice=new Audio();
+  voice.hidden=true;voice.preload="auto";voice.volume=sfx.soundVolume||.65;
+  root.append(voice);
+  let voiced=sfx.soundEnabled&&sfx.soundVolume>0;
   let active=true,started=false,paused=false,skipped=false,leaving=false;
-  const picture=createProloguePicture(root,curtain);
   let current=prologueFrame(0,motion.matches);
-  let roomDrawn=false,warmStart:number|null=null;
+  let roomDrawn=false,playing=false,blocked=false;
+  let picture:ReturnType<typeof createProloguePicture>;
   let lens:FreeCamera,fill:PointLight,restore:()=>void;
   let portal:ReturnType<typeof createThreshold>,strike:()=>void;
   game.inert=true;
   title.prepend(galvikSprite("eye"));
   root.hidden=false;
   if(mode==="preview")skip.textContent="Menu · Esc";
-  if(voice){
-    voice.hidden=true;voice.volume=sfx.soundVolume;voice.preload="auto";root.append(voice);
-    // If a slow download misses the opening, rejoin the current cut.
-    voice.addEventListener("playing",()=>{
-      const cue=Math.max(time.seconds,music.shopPlayhead??0);
-      if(Math.abs(voice.currentTime-cue)>.2&&cue<voice.duration)voice.currentTime=cue;
-    },{signal});
-  }
-  function speak(){
-    if(voice&&!voice.ended&&!voice.error)void voice.play().catch(()=>music.setPrologueGain(1));
-  }
-  function syncPause(){
-    time.suspend();
+
+  function updateControls(){
+    voiceButton.textContent=blocked?"Play voice":voiced?"Voice on":"Voice off";
+    voiceButton.setAttribute("aria-pressed",String(voiced&&!blocked));
+    voiceButton.toggleAttribute("data-retry",blocked);
+    captionsOnly.hidden=!blocked;
     pause.textContent=paused?"Resume":"Pause";
-    if(!started||leaving)return;
-    const suspended=paused||document.hidden;
-    music.setProloguePaused(suspended);
-    if(suspended)voice?.pause();else speak();
+    const text=!roomDrawn?"Preparing the shop…":blocked?"Choose Play voice to hear Galvik.":
+      voiced&&!playing&&!voice.ended&&!paused?"Loading Galvik’s voice…":"";
+    if(status.textContent!==text)status.textContent=text;
   }
+  function suspended(){return paused||document.hidden||!roomDrawn;}
+  function waiting(){return voiced&&!voice.ended&&!playing;}
+  function sync(){
+    if(leaving)return;
+    const hold=suspended();
+    if(hold||!voiced){
+      playing=false;
+      if(!voice.paused)voice.pause();
+    }else if(!blocked&&voice.paused&&!voice.ended){
+      // A late download or an autoplay rejection must never silently
+      // consume the first line. Only 'playing' releases the opening.
+      void voice.play().catch(error=>{
+        if(!leaving&&voiced&&error.name!=="AbortError"){
+          blocked=true;playing=false;sync();
+        }
+      });
+    }
+    const stalled=hold||waiting();
+    if(stalled)time.suspend();
+    if(started)music.setProloguePaused(stalled);
+    updateControls();
+  }
+  function setVoice(enabled:boolean){
+    voiced=enabled;blocked=false;playing=false;
+    if(enabled){
+      if(!voice.src||voice.error)voice.src=import.meta.env.BASE_URL+"audio/voice/galvik-prologue.mp3";
+      if(time.seconds>0)voice.currentTime=time.seconds;
+    }
+    sync();
+  }
+  voice.addEventListener("playing",()=>{playing=true;sync();},{signal});
+  voice.addEventListener("waiting",()=>{playing=false;sync();},{signal});
+  voice.addEventListener("ended",()=>{playing=false;sync();},{signal});
+  voice.addEventListener("error",()=>{if(voiced){blocked=true;playing=false;sync();}},{signal});
+  voiceButton.addEventListener("click",()=>setVoice(blocked||!voiced),{signal});
+  captionsOnly.addEventListener("click",()=>setVoice(false),{signal});
+  setVoice(voiced);
   function finish(){
     if(leaving)return;
     leaving=true;
     events.abort();
     picture.dispose();
-    voice?.pause();voice?.removeAttribute("src");voice?.load();voice?.remove();
+    voice.pause();voice.removeAttribute("src");voice.load();voice.remove();
     music.setPrologueGain(1);
     if(mode==="preview"){
       curtain.style.opacity="1";
@@ -114,10 +149,10 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
     active=false;
     restore();
   }
-  const toggle=()=>{paused=!paused;syncPause();};
+  const toggle=()=>{paused=!paused;sync();};
   pause.addEventListener("click",toggle,{signal});
   skip.addEventListener("click",()=>{skipped=true;},{signal});
-  document.addEventListener("visibilitychange",syncPause,{signal});
+  document.addEventListener("visibilitychange",sync,{signal});
   window.addEventListener("keydown",event=>{
     if(event.ctrlKey||event.metaKey||event.altKey)return;
     event.stopImmediatePropagation();
@@ -131,15 +166,22 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
     get active(){return active;},
     get paused(){return paused;},
     afterRender(canvas:HTMLCanvasElement){
-      roomDrawn=picture.present(canvas,current,performance.now());
+      const drawn=picture.present(canvas,current.id,performance.now());
+      if(drawn!==roomDrawn){roomDrawn=drawn;sync();}
+      curtain.style.opacity=String(roomDrawn?current.fade:1);
+    },
+    // Build the lantern before the room, so pre-existing meshes and
+    // asynchronously imported ones see the same first light slot.
+    prepare(scene:Scene){
+      fill=new PointLight("prologue-lantern",Vector3.Zero(),scene);
+      fill.range=5;fill.renderPriority=10;
+      picture=createProloguePicture(scene,root);
     },
     mount(scene:Scene,player:FreeCamera,canvas:HTMLCanvasElement,flash:()=>void,onReturn:()=>void){
       player.detachControl();
       lens=new FreeCamera("galvik-prologue",Vector3.Zero(),scene);
       lens.minZ=.012;
       scene.activeCamera=lens;
-      fill=new PointLight("prologue-lantern",Vector3.Zero(),scene);
-      fill.range=5;fill.renderPriority=10;
       strike=flash;
       portal=createThreshold(scene);
       const labels=scene.meshes.filter(mesh=>mesh.isVisible&&
@@ -158,33 +200,24 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       if(leaving)return null;
       if(skipped){finish();return null;}
       if(document.hidden)return null;
-      // The WebGL canvas has no preserved drawing buffer. Redraw the held
-      // shot even on pause so a resize or late model upload cannot erase it.
-      if(paused)return started?lens:null;
+      // Render through warm-up, buffering and pause, including on resize.
+      picture.beforeRender();
       const now=performance.now();
-      if(!started){
-        // Do not start the score on isolated emissive effects. A cold driver
-        // has a short grace period before the first still takes over.
-        warmStart??=now;
-        if(roomDrawn||now-warmStart>=3500){
-          started=true;
-          music.setPrologueGain(voice&&!voice.error ? .52 : 1);
-          music.setScene("shop");
-          speak();
-        }
+      const advancing=!suspended()&&!waiting();
+      if(!started&&advancing){
+        started=true;
+        music.setPrologueGain(playing ? .52 : 1);
+        music.setScene("shop");
       }
-      const media=voice&&!voice.paused&&voice.readyState>=2?voice.currentTime:music.shopPlayhead;
       const previous=time.seconds;
-      const t=started?time.sample(now,media):0;
+      const t=advancing?time.sample(now,playing?voice.currentTime:null):previous;
       if(t>=PROLOGUE_SECONDS){finish();return null;}
       const frame=prologueFrame(t,motion.matches);
       current=frame;
       const cue=prologueAccent(previous,t);
       if(cue==="forge-hammer"&&!motion.matches)strike();
       if(cue)sfx.play(cue);
-      if(voice&&!voice.paused&&t-voice.currentTime>1)voice.pause();
-      const speaking=voice&&!voice.paused&&!voice.error;
-      music.setPrologueGain(speaking ? .52+.48*Math.max(0,t-91.6)/2.5 : 1);
+      music.setPrologueGain(playing ? .52+.48*Math.max(0,t-91.6)/2.5 : 1);
       const pulse=motion.matches?0:Math.sin(t*2.52);
       const atDoor=frame.id==="threshold"||frame.id==="footsteps";
       portal.root.setEnabled(atDoor);

@@ -126,11 +126,6 @@ export class SceneSoundtrack {
     for(const audio of this.allTracks())audio.muted=active;
   }
   get soundVolume():number{return this.arenaMixActive?this.arenaVolume:this.volume;}
-  /** Keep the chosen shop recording running through the handoff to play. */
-  get shopPlayhead():number|null{
-    const audio=this.audioFor("shop");
-    return this.enabled&&this.scene==="shop"&&!audio.paused&&audio.readyState>=2?audio.currentTime:null;
-  }
   setPrologueGain(gain:number):void{
     if(gain===this.prologueGain)return;
     this.prologueGain=clamp(gain);

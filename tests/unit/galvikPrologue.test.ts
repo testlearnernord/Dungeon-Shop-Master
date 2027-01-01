@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {readFileSync} from "node:fs";
 import {hasRoomPicture,lines,PROLOGUE_SECONDS,PrologueTime,prologueFrame,prologueAccent,shots} from "../../src/game/galvikPrologue.ts";
 
 test("the entire monologue has non-overlapping captions on the same timeline as the shots",()=>{
@@ -18,7 +17,7 @@ test("the entire monologue has non-overlapping captions on the same timeline as 
   assert.equal(prologueFrame(93).title,1);
 });
 
-test("lenses stay finite, reduced motion holds a still per shot, last dolly lands at spawn",()=>{
+test("lenses stay finite, reduced motion holds a live pose per shot, last dolly lands at spawn",()=>{
   const pose=(t:number,reduced=false)=>{
     const f=prologueFrame(t,reduced);
     assert.ok(f.fov>0&&Math.hypot(f.x-f.aimX,f.y-f.aimY,f.z-f.aimZ)>.2);
@@ -35,19 +34,22 @@ test("lenses stay finite, reduced motion holds a still per shot, last dolly land
   assert.equal(prologueFrame(PROLOGUE_SECONDS).matte,0);
 });
 
-test("playhead tracks audio and ignores background time, stalls, bad seeks and missing media",()=>{
+test("a delayed or buffering voice cannot be overtaken by the camera",()=>{
   const clock=new PrologueTime();
-  assert.equal(clock.sample(200,null),0);
-  assert.equal(clock.sample(700,.48),.48);
+  assert.equal(clock.sample(200,0),0);
+  assert.equal(clock.sample(7700,0),0);
+  assert.equal(clock.sample(8200,.48),.48);
   clock.suspend();
   assert.equal(clock.sample(60500,.48),.48);
-  assert.ok(clock.sample(61500,.48)>.48);
-  assert.ok(clock.sample(62500,.48)>2);
-  assert.ok(clock.sample(63500,null)>3);
+  assert.equal(clock.sample(62500,.48),.48);
+  assert.equal(clock.sample(63500,1.48),1.48);
+  assert.equal(clock.sample(64500,null),2.48);
+  clock.suspend();
+  assert.equal(clock.sample(98000,null),2.48);
+  assert.equal(clock.sample(99000,2.4),2.48);
+  assert.equal(clock.sample(100000,3.55),3.55);
   const silent=new PrologueTime();
   silent.sample(200,null);
-  assert.equal(silent.sample(700,300),.5);
-  assert.equal(silent.sample(1200,0),1);
   assert.ok(silent.sample(99000,null)>=PROLOGUE_SECONDS);
 });
 
@@ -58,17 +60,17 @@ test("hammer and footsteps are crossed once and never batched after stalls",()=>
   assert.equal(prologueAccent(54,58),undefined);
 });
 
-test("every cut has a long ease, a real WebP fallback and time to settle",()=>{
+test("the moving lens eases into and out of every cut without a held frame",()=>{
   for(const [i,shot] of shots.entries()){
     const end=shots[i+1]?.at??PROLOGUE_SECONDS;
-    assert.ok(shot.dissolve>=1.5&&end-shot.at-shot.dissolve>4.5);
-    assert.ok(prologueFrame(shot.at).dissolve>.999);
-    assert.ok(Math.abs(prologueFrame(shot.at+shot.dissolve/2).dissolve-.5)<.001);
-    assert.equal(prologueFrame(end-.5).dissolve,0);
-    const data=readFileSync(new URL("../../public/assets/prologue/"+shot.id+".webp",import.meta.url));
-    assert.equal(data.toString("ascii",8,12),"WEBP");
-    assert.equal(data.readUInt32LE(4)+8,data.length);
+    assert.ok(shot.fade>=1.5&&end-shot.at-shot.fade>4.5);
+    assert.equal(prologueFrame(shot.at).fade,1);
+    assert.equal(prologueFrame((shot.at+end)/2).fade,0);
+    if(i>0)for(const sign of [-1,1]){
+      assert.ok(Math.abs(prologueFrame(shot.at+sign*shot.fade/4).fade-.5)<.001);
+    }
   }
+  assert.equal(prologueFrame(PROLOGUE_SECONDS).fade,0);
 });
 
 test("isolated flames on the clear colour cannot pass for a rendered cellar",()=>{
@@ -76,6 +78,9 @@ test("isolated flames on the clear colour cannot pass for a rendered cellar",()=
   for(let i=0;i<pixels.length;i+=4)pixels.set([14,11,10,255],i);
   assert.equal(hasRoomPicture(pixels),false);
   for(let i=0;i<60;i+=4)pixels.set([250,191,85,255],i);
+  assert.equal(hasRoomPicture(pixels),false);
+  // Bright GLB clock occupying the right third, but no wall, floor or door.
+  for(let i=0;i<pixels.length;i+=4)if(i/4%24>=16)pixels.set([130,68,31,255],i);
   assert.equal(hasRoomPicture(pixels),false);
   for(let i=0;i<pixels.length;i+=12)pixels.set([33,25,20,255],i);
   assert.equal(hasRoomPicture(pixels),true);
