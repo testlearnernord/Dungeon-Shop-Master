@@ -1,12 +1,11 @@
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
-import {brazier,contact,inlay,metal,Stonework} from "./arenaDressing.ts";
+import {brazier,inlay,metal,Stonework} from "./arenaDressing.ts";
 import {createRipplingWater} from "./cellarPondVisuals.ts";
 import {hqHeroBodyForIdentity} from "./heroIdentity.ts";
-import {createHeroVisual} from "./heroVisual.ts";
-import {createHqShopPreviewOwner} from "./hqShopPreviewBootstrap.ts";
-import type {HqHeroPresentation} from "./hqHeroPresentation.ts";
+import {tableChamber} from "./escapeTreasury.ts";
+import {escapeCast} from "./escapeCast.ts";
 import {createTettelVisual} from "./tettelVisual.ts";
 import {shopFinish} from "./shopJoinery.ts";
 import {dialogue} from "./escapeDialogue.ts";
@@ -89,35 +88,24 @@ export function createGhoul(stage:EscapeStage,{state,sfx}:EscapeContext):EscapeS
   const first=buyer??tanks.find(h=>h.equipment.weapon)??tanks[0];
   const lead={id:first?.id??"vision",name:first?.name??"Alric",role:"tank" as const,
     equipment:{...first?.equipment,weapon:first?.equipment.weapon??"Iron Sword",armor:first?.equipment.armor??null}};
-  const party=[lead,...alive.filter(h=>h!==first&&hqHeroBodyForIdentity(h.id,h.name)).slice(0,2)].map((identity,i)=>{
-    const root=new TransformNode("hunters-"+i,scene);
+  const cast=escapeCast(scene,"hunters",[lead,...alive.filter(h=>h!==first&&hqHeroBodyForIdentity(h.id,h.name)).slice(0,2)],"scaled");
+  const party=cast.roots;
+  party.forEach((root,i)=>{
     root.position.set(i===1?-2:i===2?2:0,0,i===0?8.6:10);
-    const actor=createHeroVisual(scene,identity,"hunter-"+i);
-    actor.root.parent=root;actor.root.rotation.y=Math.PI;
-    const shade=contact(scene,0,.024,0,1.4,.95,.8);shade.parent=root;
-    return {root,identity,actor,hq:undefined as HqHeroPresentation|undefined};
-  });
-  let loaded=false;
-  if(import.meta.env.VITE_HQ_SHOP_PREVIEW!=="1")loaded=true;
-  else void createHqShopPreviewOwner(scene,import.meta.env.BASE_URL).then(owner=>{
-    if(!scene.isDisposed)party.forEach((h,i)=>h.hq=owner?.create(h.identity,"hunter-hq-"+i,"scaled"));
-    loaded=true;
+    root.rotation.y=Math.PI;
   });
   function animate(time:number,advance:number,swing=0){
     flames(time);cold.position.copyFrom(lens.position);cold.position.y+=.44;
     const p=lens.position;
-    party.forEach(({root,actor,hq},i)=>{
+    party.forEach((root,i)=>{
       const x=p.x-root.position.x,z=p.z-root.position.z;
       const walk=Math.max(0,Math.min(advance,Math.hypot(x,z)-(i?2.54:1.04)));
       root.rotation.y=Math.atan2(x,z);
       root.position.x+=Math.sin(root.rotation.y)*walk;root.position.z+=Math.cos(root.rotation.y)*walk;
       const step=(time*2.35+i*.21)%1,attack=i===0&&swing>0;
-      if(hq?.state.status==="ready"){
-        hq.state.actor.anchor.parent=root;
-        const motion=attack?"combat.attack.sword_shield":walk?"hero.walk":"hero.idle";
-        if(hq.pose(motion,attack?swing:step).status==="selected"){actor.root.setEnabled(false);return;}
-      }
-      actor.root.setEnabled(true);
+      const motion=attack?"combat.attack.sword_shield":walk?"hero.walk":"hero.idle";
+      const actor=cast.pose(i,motion,attack?swing:step,{time});
+      if(!actor)return;
       const stride=walk?.5*Math.sin(step*6.28):0;
       actor.legs[0].rotation.x=stride;actor.legs[1].rotation.x=-stride;
       actor.arms[0].rotation.x=.85-stride;
@@ -129,12 +117,12 @@ export function createGhoul(stage:EscapeStage,{state,sfx}:EscapeContext):EscapeS
   const heading=lens.rotation.clone();
   let time=0;
   return {
-    castReady:()=>loaded&&party.every(h=>h.hq?.state.status!=="loading"),
+    castReady:cast.ready,
     walk(dt){
       time+=dt;sounds(time);hands(time);
       const p=lens.position;
       p.x=clamp(p.x,-4.76,4.76);p.z=clamp(p.z,-3,10.96);p.y=1.38+.022*Math.sin(time*3);
-      for(const {root} of party){
+      for(const root of party){
         const dx=p.x-root.position.x,dz=p.z-root.position.z;
         const distance=Math.hypot(dx,dz);
         if(distance<.84){
@@ -144,11 +132,11 @@ export function createGhoul(stage:EscapeStage,{state,sfx}:EscapeContext):EscapeS
       }
       animate(time,dt*(time<2.8?0:time>9?8:2.9));
       heading.copyFrom(lens.rotation);
-      return time>3.32&&(Math.hypot(party[0].root.position.x-p.x,party[0].root.position.z-p.z)<1.46||time>15)?0:-1;
+      return time>3.32&&(Math.hypot(party[0].position.x-p.x,party[0].position.z-p.z)<1.46||time>15)?0:-1;
     },
     caption:()=>time<2.68?"What’s that smell?":buyer?"Wait. I sold you that sword!":lead.name+"? It’s me!",
     finish(t,reduced){
-      const look=ease(t,0,.53),fall=ease(t,.99,1.83),hero=party[0].root.position;
+      const look=ease(t,0,.53),fall=ease(t,.99,1.83),hero=party[0].position;
       const yaw=Math.atan2(hero.x-lens.position.x,hero.z-lens.position.z);
       lens.rotation.set(heading.x*(1-look)-.13*look-.47*fall,heading.y+wrap(yaw-heading.y)*look,reduced?0:.93*fall);
       lens.position.y=1.38-1.19*fall;
@@ -162,13 +150,8 @@ export function createGhoul(stage:EscapeStage,{state,sfx}:EscapeContext):EscapeS
 
 export function createGlass(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
   const {scene,lens,lamp,surface}=stage,flames=vault(stage,true);
-  const {gold,iron,wood}=shopFinish(scene);
-  surface(0,25,0,90,1,86,wood);
-  for(const s of [-1,1]){
-    surface(0,2,s*36,86,54,1);
-    surface(s*39,2,0,1,54,80);
-    for(let i=-2;i<=2;i++)surface(s*36,4,14*i,4,49,3,wood);
-  }
+  const {gold,iron}=shopFinish(scene);
+  tableChamber(stage);
   const giant=createTettelVisual(scene,"apprentice");let ready=false;
   giant.root.scaling.setAll(17);giant.root.position.set(0,-21,23);giant.root.rotation.y=Math.PI;
   void giant.ready.then(ok=>{ready=true;if(!scene.isDisposed)giant.root.setEnabled(ok);});

@@ -34,7 +34,7 @@ export interface EscapeStory{
   finish(t:number,reduced:boolean):EscapeBeat;
   interact?():boolean;
   caption?():string;
-  castReady?():boolean;
+  castReady?(expired?:boolean):boolean;
   readonly roll?:{text:string,progress:number};
   readonly gain?:number;
   readonly score?:"home"|"credits"|"silence";

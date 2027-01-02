@@ -43,7 +43,7 @@ function bough(scene:Scene,random:()=>number){
   return leaf;
 }
 
-export function mountainPass(road:TransformNode){
+export function mountainPass(road:TransformNode,tracks=true){
   const scene=road.getScene();
   let seed=1209;
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -55,8 +55,8 @@ export function mountainPass(road:TransformNode){
   snow.emissiveColor.set(.12,.14,.15);
   const leaf=bough(scene,random);
   const forest=new Stonework(scene,"forest");
-  forest.block(snow,0,-.21,0,66,.31,94);
-  forest.block(rock,0,-.08,0,4,.09,92);
+  forest.block(snow,0,tracks?-.21:-.156,0,66,.31,94);
+  if(tracks)forest.block(rock,0,-.08,0,4,.09,92);
   const positions:number[]=[],normals:number[]=[],uvs:number[]=[],indices:number[]=[],colors:number[]=[];
   function branch(x:number,y:number,z:number,a:number,length:number,slope:number,tint:number){
     const ex=Math.cos(a),ez=Math.sin(a),width=length*.46,tilt=(random()-.5)*width;
@@ -69,7 +69,7 @@ export function mountainPass(road:TransformNode){
     indices.push(start,start+1,start+2,start+1,start+3,start+2);
   }
   for(const s of [-1,1]){
-    forest.block(iron,s*.94,-.029,0,.137,.018,86);
+    if(tracks)forest.block(iron,s*.94,-.029,0,.137,.018,86);
     for(let i=0;i<76;i++){
       const z=1.01*i-33+random()*1.24,x=s*(3.25+random()*2.9+3.45*(i%4));
       const height=5.1+random()*9,base=Math.abs(x)*.13-.67;

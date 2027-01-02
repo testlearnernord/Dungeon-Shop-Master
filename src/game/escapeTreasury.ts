@@ -57,19 +57,63 @@ function coffer({scene}:EscapeStage,z:number,giant=false){
   };
 }
 
+/** Both miniature visions take place on the same table in the same shop. */
+export function tableChamber({scene,surface}:EscapeStage){
+  const {wood,woodEdge,bronze,gold,iron}=shopFinish(scene);
+  const set=new Stonework(scene,"great-hall");
+  // Scale the masonry with the room so the bricks read as shop-sized
+  // next to the master, even when looking over his shoulder.
+  surface(0,38,7,56,1,78,wood);
+  surface(0,-2.3,7,55,1,77,wood);
+  const amber=glass(scene,"#ffc879");
+  for(let i=-2;i<=2;i++){
+    const z=7+i*14;
+    set.block(woodEdge,0,36,z,54,3.2,1.65);
+    for(const s of [-1,1]){
+      set.block(wood,s*24,17,z,2.62,40,2.45);
+      set.block(woodEdge,s*21.2,32,z,1.36,11,1.55).rotation.z=-s*.78;
+      for(const y of [6,25,32])set.block(bronze,s*24,y,z,2.82,.84,2.64);
+    }
+  }
+  for(const side of [-1,1]){
+    surface(side*26,18,7,1.6/8,41/8,77/8).scaling.setAll(8);
+    surface(0,18,7+side*37.5,55/8,41/8,1.6/8).scaling.setAll(8);
+    set.block(woodEdge,side*20,3,7,3,10,75);
+    for(const y of [5,26]){
+      set.block(woodEdge,0,y,7+side*36,52,1.42,1.78);
+      set.block(woodEdge,side*25,y,7,1.52,1.42,74);
+    }
+    for(const end of [-1,1]){
+      const x=side*12,z=7+end*27;
+      set.drum(iron,x,27,z,.31,19);
+      for(const y of [13,18.3]){
+        set.drum(bronze,x,y,z,4.21,.69,4.21,8);
+        set.drum(gold,x,y+.41,z,4,.17,4,8);
+      }
+      set.drum(amber,x,15.72,z,3.35,5.13,3.35,8);
+      for(let i=0;i<8;i++){
+        const angle=i*Math.PI/4;
+        set.drum(iron,x+1.71*Math.cos(angle),15.72,z+1.71*Math.sin(angle),.21,5.41);
+      }
+      set.drum(bronze,x,19.5,z,4.36,2.1,.86,8);
+      set.drum(gold,x,12,z,.47,1.4,2.85,8);
+      aura(scene,x,15.64,z-end*2,"#ff9b40",17,.66);
+    }
+  }
+  set.finish();
+}
+
 export function createTable(stage:EscapeStage,context:EscapeContext):EscapeStory{
   const {scene,lens,lamp,surface}=stage;
-  const {wood,woodEdge,iron,stone,bronze,gold,floor,amethyst}=shopFinish(scene);
+  const {woodEdge,iron,stone,bronze,gold,floor,amethyst}=shopFinish(scene);
+  tableChamber(stage);
   const set=new Stonework(scene,"miniature");
-  surface(0,38,5,120,1,106,wood);
-  for(let i=-3;i<=3;i++)set.block(woodEdge,0,36,i*13,110,3.2,1.65);
   for(const side of [-1,1]){
-    set.block(woodEdge,side*20,3,7,3,24,85);
     for(let i=0;i<7;i++){
       const z=3*i-2;
       surface(side*4.45,1.36,z,1.1,2.72,3);
       set.block(bronze,side*4.45,2.74,z,1.22,.11,3.04);
-      for(let j=-1;j<=1;j++)surface(j*2.61,-.14,z,2.61,.28,3,floor);
+      if(side===1)for(let j=-1;j<=1;j++)surface(j*2.61,-.14,z,2.61,.28,3,floor);
       if(i%2===1){
         set.drum(gold,side*3.86,2.72,z,.46,.39,.69);
         set.drum(amethyst,side*3.86,3.13,z,.59,.78,0,5);
@@ -102,7 +146,9 @@ export function createTable(stage:EscapeStage,context:EscapeContext):EscapeStory
     hand.drum(gold,i*.85-1.28,1.1,-.35,.795,.13,.79,9);
   }
   hand.block(leather,-2,2.28,-.45,.82,1.94,.88).rotation.z=-.49;
-  hand.finish(glove);
+  hand.drum(woodEdge,0,24,2.14,3.9,28,5.3,10);
+  hand.drum(bronze,0,10.48,2.01,4.11,.82,4.28,10);
+  hand.finish(glove);glove.setEnabled(false);
   const pulse=lamp(0,2,4,"#cd81ff",3,6);
   const walls=[1,-1].map((side,i)=>{
     const z=4+i*4.3,x=-side*1.1;
@@ -124,7 +170,9 @@ export function createTable(stage:EscapeStage,context:EscapeContext):EscapeStory
     giant.animate("idle",time);
     const active=walls[1].age>=0?walls[1]:walls[0];
     const age=active.age;
-    glove.position.set(active.x+.44,12-10.83*ease(age,0,.56)+11*ease(age,.67,1.67),active.z+.07);
+    glove.setEnabled(age>=0&&age<1.67);
+    const reach=ease(age,0,.56)*(1-ease(age,.67,1.67));
+    glove.position.set(active.x+.44,1.17+10.83*(1-reach)+26*(1-reach)**6,active.z+.07);
     pulse.position.set(active.x,2.45,active.z-1);pulse.intensity=.85+3.1*ease(age,.38,.55)*(1-ease(age,.61,1.67));
   }
   return {

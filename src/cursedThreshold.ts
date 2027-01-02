@@ -89,6 +89,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   }):null;
   let trip:ReturnType<typeof createEscapeRoom>|null=null;
   let body:ReturnType<typeof createMerchantActions>|null=null;
+  let revealFrames=0,enteredAt=0;
   let kind:Journey="choices",age=0,ending=0,exit=0,ash=0,ready=false;
   const near=()=>shopActive()&&Math.abs(camera.position.x-SHOP_PORTAL_X)<1.32&&
     camera.position.z>=6.55&&camera.position.y>1&&Math.cos(camera.rotation.y)>.48&&
@@ -104,7 +105,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     preview=choice!=="next";
     kind=choice==="next"?journeyAt(store.state.escapeAttempts??0):choice;
     trip=createEscapeRoom({shop:scene,player:camera,state:store.state,sfx,employee},kind);
-    age=ending=ash=0;ready=false;
+    age=ending=ash=revealFrames=0;ready=false;enteredAt=performance.now();
     body=createMerchantActions(trip.scene,trip.lens,()=>sfx.soundEnabled,()=>sfx.soundVolume,
       ()=>kind!=="ghoul"&&(!trip?.story||!ending),()=>ash);
 
@@ -216,10 +217,14 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     if(!trip)return;
     const {lens}=trip;
     if(!ready){
+      // Shader frames spent waiting for actors do not warm the actors themselves.
+      // Settle a stalled cast before rendering its first visible frame.
+      const expired=performance.now()-enteredAt>=14000;
+      const castReady=trip.story?.castReady?.(expired)??true;
       trip.scene.render();
-      age+=dt;
-      const castReady=trip.story?.castReady?.()??true;
-      if((castReady&&trip.scene.isReady())||age>=5||(castReady&&trip.scene.getFrameId()>=45)){
+      if(!castReady&&!expired)return;
+      age+=dt;revealFrames++;
+      if(trip.scene.isReady()||age>=5||revealFrames>=45){
         age=0;
         ready=true;ui.dataset.journey=kind;flash.style.opacity="0";fade("#573963");
       }
