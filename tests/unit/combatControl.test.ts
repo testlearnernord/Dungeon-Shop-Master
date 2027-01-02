@@ -90,6 +90,23 @@ test("timed parry, sustained frontal guard, uncovered back and directional roll 
   assert.ok(dodge.actors[0].x>.9);
 });
 
+test("overlapping mouse buttons can raise a guard after committed contact and release independently",()=>{
+  const input=combatInput(),s=duel(),a=s.actors[0];
+  const tick=()=>stepGroupCombat(s,dt,undefined,false,input.sample(a.id,0));
+  input.set("Mouse0",true);tick();
+  for(let i=0;i<38;i++)tick();
+  assert.equal(a.phase,"strike");
+  input.set("Mouse2",true);tick();
+  input.set("Mouse0",false);
+  assert.equal(a.phase,"strike");
+  for(let i=0;i<32;i++)tick();
+  assert.equal(a.phase,"parry");
+  input.set("Mouse2",false);
+  for(let i=0;i<32;i++)tick();
+  assert.equal(a.phase,"move");
+  assert.equal(a.attacksStarted,1);
+});
+
 test("a sale requires the matching living buyer and equipment, including forged swords",()=>{
   const state=createGameState(7351),tank=state.adventurers.find(h=>h.role==="tank")!;
   const adventurers=[{...tank,equipment:{weapon:"Forged Sword & Shield",armor:null}}];

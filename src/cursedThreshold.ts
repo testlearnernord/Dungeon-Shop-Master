@@ -219,7 +219,16 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     sfx.play("portal-lock");
   },true);
   window.addEventListener("keyup",event=>trip?.story?.controls?.set(event.code,false),true);
-  window.addEventListener("pointerup",event=>trip?.story?.controls?.set("Mouse"+event.button,false),true);
+  // Pointer events only report the first button down and last button up.
+  // Also catch mouse chords so blocking during a held attack works and
+  // releasing either button cannot leave it stuck under pointer lock.
+  const pressButton=(event:MouseEvent)=>{
+    if(ready&&!ending)trip?.story?.controls?.set("Mouse"+event.button,true);
+  };
+  const releaseButton=(event:MouseEvent)=>trip?.story?.controls?.set("Mouse"+event.button,false);
+  canvas.addEventListener("mousedown",pressButton,true);
+  window.addEventListener("mouseup",releaseButton,true);
+  window.addEventListener("pointerup",releaseButton,true);
   const release=()=>trip?.story?.controls?.clear();
   window.addEventListener("blur",release);
   window.addEventListener("pointercancel",release);
@@ -227,9 +236,8 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   document.addEventListener("pointerlockchange",()=>{if(!document.pointerLockElement)release();});
   canvas.addEventListener("contextmenu",event=>{if(trip?.story?.controls)event.preventDefault();});
   canvas.addEventListener("pointerdown",event=>{
-    if(trip?.story?.controls){
-      if(ready&&!ending)trip.story.controls.set("Mouse"+event.button,true);
-    }else if(trip&&event.button===0)interact();
+    if(trip?.story?.controls)pressButton(event);
+    else if(trip&&event.button===0)interact();
     if(trip&&!document.pointerLockElement)void canvas.requestPointerLock()?.catch(()=>{});
   });
   function renderTrip(dt:number){

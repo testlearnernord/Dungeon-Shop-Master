@@ -608,8 +608,11 @@ function defend(a:GroupActor,reaction:"parry"|"roll",x=0,z=0){
  * same phase clock even if the camera switches actors mid-swing. */
 function directActor(s:GroupCombatState,a:GroupActor,input:CombatControl,dt:number,batch:GroupCombatCue[]){
   const {x,z}=combatSteering(input);
-  const reaction=chooseCombatDefense({threatened:!!(input.dodge||input.parry),stamina:a.stamina,
-    preferParry:!!input.parry,canParry:a.style==="melee",canRoll:!!input.dodge});
+  // A held button can reach the end of a locked strike before the actor
+  // is allowed to raise their guard. Never renew a guard already in progress.
+  const guard=!!input.parry||!!input.hold&&!input.dodge;
+  const reaction=chooseCombatDefense({threatened:!!input.dodge||guard,stamina:a.stamina,
+    preferParry:guard,canParry:a.style==="melee",canRoll:!!input.dodge});
   if(reaction!=="none"&&(a.phase==="move"||a.phase==="recover"||a.phase==="windup")){
     a.heading=input.heading;
     const length=Math.hypot(x,z);

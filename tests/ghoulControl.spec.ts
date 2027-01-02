@@ -19,9 +19,13 @@ test("the crypt takes over shop input only while the Ghoul is present",async({pa
   const still=async(name:string)=>{
     if(process.env.DSM_THRESHOLD_STILLS)await page.screenshot({path:info.outputPath(name+".jpg"),quality:90});
   };
-  await page.mouse.move(400,300);
+  if(!await page.evaluate(()=>!!document.pointerLockElement))await page.mouse.move(400,300);
+  await page.mouse.down();
   await page.mouse.down({button:"right"});
+  await page.mouse.up();
   await expect(hud.locator(".combat-wave span")).toHaveText("Guarding",{timeout:30000});
+  // The left button is up. Right must remain held beyond the timed parry.
+  await expect.poll(async()=>Number((await hud.locator("label").last().innerText()).split(" ").at(-1))).toBeLessThan(69);
   await still("guard");
   await page.mouse.up({button:"right"});
   await page.keyboard.down("a");
