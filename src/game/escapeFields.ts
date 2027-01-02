@@ -16,6 +16,7 @@ precision highp float;
 varying vec3 dir;
 uniform float time;
 uniform float dawn;
+uniform float winter;
 float hash(vec2 p){return fract(sin(dot(mod(p,256.),vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){
  vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
@@ -33,6 +34,13 @@ void main(){
  c+=vec3(.78,.51,.26)*exp(-a*9.)+vec3(1.,1.,.8)*(1.-smoothstep(.036,.039,a));
  c=mix(c,mix(vec3(1.,.88,.7),vec3(.31,.59,.78),smoothstep(.0,.4,h))
     +cloud*.15+vec3(1.,.88,.52)*exp(-a*9.)+vec3(1.-smoothstep(.028,.03,a)),dawn);
+ if(winter>.5){
+   float moon=length(d-normalize(vec3(.11,.326,1.)));
+   vec3 night=mix(vec3(.36,.44,.58),vec3(.055,.108,.216),smoothstep(.0,.68,h));
+   float veil=smoothstep(.35,.76,cloud)*smoothstep(.03,.24,h);
+   c=mix(night,vec3(.38,.47,.59),veil*.67);
+   c+=vec3(.62,.76,.92)*(.48*exp(-moon*7.)+1.-smoothstep(.041,.045,moon))*(1.-veil*.72);
+ }
  gl_FragColor=vec4(c,1.);
 }`;
 
@@ -52,17 +60,25 @@ void main(){
  shade=color.rgb*(1.+.087*gust*color.a);
  gl_Position=worldViewProjection*vec4(p,1.);
 }`;
-type P=[number,number,number];
-export function countryside(stage:EscapeStage,end:number,dawn=false){
-  const {scene,lens}=stage;
-  const root=new TransformNode("horizon",scene);
+export function visionSky({scene,lens}:EscapeStage,root:TransformNode,dawn=false,winter=false){
   const dome=MeshBuilder.CreateSphere("apricot-sky",{diameter:380,segments:24},scene);
   const heavens=new ShaderMaterial("evening",scene,{vertexSource:`
     precision highp float;attribute vec3 position;uniform mat4 worldViewProjection;varying vec3 dir;
     void main(){dir=position;gl_Position=worldViewProjection*vec4(position,1.);}`,fragmentSource:sky},
-    {attributes:["position"],uniforms:["worldViewProjection","time","dawn"]});
-  heavens.setFloat("dawn",Number(dawn));
+    {attributes:["position"],uniforms:["worldViewProjection","time","dawn","winter"]});
+  heavens.setFloat("dawn",Number(dawn));heavens.setFloat("winter",Number(winter));
   heavens.backFaceCulling=false;dome.material=heavens;dome.parent=root;
+  return (time:number)=>{
+    dome.position.copyFrom(lens.position);
+    heavens.setFloat("time",time);
+  };
+}
+
+type P=[number,number,number];
+export function countryside(stage:EscapeStage,end:number,dawn=false){
+  const {scene,lens}=stage;
+  const root=new TransformNode("horizon",scene);
+  const clouds=visionSky(stage,root,dawn);
   const light=scene.getLightByName("borrowed-sky") as HemisphericLight;
   light.intensity=.93;light.diffuse.set(1,.89,.82);light.groundColor.set(.51,.32,.28);
   const sun=new DirectionalLight("last-light",new Vector3(.44,-.23,-1),scene);
@@ -176,8 +192,7 @@ export function countryside(stage:EscapeStage,end:number,dawn=false){
     return {bird,wings,i};
   });
   return {root,update(t:number){
-    dome.position.copyFrom(lens.position);
-    mat.setFloat("time",t);heavens.setFloat("time",t);
+    clouds(t);mat.setFloat("time",t);
     for(const {bird,wings,i} of flocks){
       bird.position.set(25*Math.sin(t*.13+i*.076),6+Math.sin(i*37)+.9*Math.cos(t*.35+i),end+5+i*1.21);
       bird.rotation.y=Math.sin(t*.13+i*.076);

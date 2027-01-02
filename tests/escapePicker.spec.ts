@@ -49,9 +49,9 @@ test("the Dev Mode seal previews any room without advancing the ordered visits",
   await open();
   await page.keyboard.press("End");
   await expect(picker.locator('[data-route="home"]')).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("ArrowUp");
+  // The narrow picker has a single column. Traverse visible rows in either layout.
+  const columns=await routes.evaluateAll(rows=>rows.filter(r=>r.getBoundingClientRect().top===rows[0].getBoundingClientRect().top).length);
+  for(let i=journeys.indexOf("home");i>journeys.indexOf("well");i-=columns)await page.keyboard.press("ArrowUp");
   await expect(picker.locator('[data-route="well"]')).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(hint).toContainText("Troll & Cart");

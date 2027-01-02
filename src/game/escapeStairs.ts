@@ -1,3 +1,6 @@
+import {VertexBuffer} from "@babylonjs/core/Buffers/buffer";
+import {applyCaveWorldUV} from "./dungeonSurfaces.ts";
+import {CAVE_SURFACE_METRES_PER_REPEAT} from "./caveSurfaceProjection.ts";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {aura,metal,Stonework} from "./arenaDressing.ts";
@@ -23,21 +26,40 @@ export function createStairs({scene,lens,lamp}:EscapeStage,context:EscapeContext
     const puff=MeshBuilder.CreateSphere("cloud",{diameterX:10+i%6,diameterY:2+i%4,diameterZ:9,segments:5},scene);
     masonry.add(puff,cloud,radius+r*Math.cos(a),12.8+Math.sin(i),r*Math.sin(a));
   }
-  masonry.drum(stone,radius,top/2,0,3.98,top+9,3.98,32);
+  // Unwrap the curved shaft by circumference. One texture stretched
+  // over the entire tower makes the masonry look like vertical boards.
+  const shaft=masonry.drum(stone,radius,top/2,0,3.98,top+9,3.98,48);
+  const uv=shaft.getVerticesData(VertexBuffer.UVKind)!;
+  const repeats=Math.round(Math.PI*3.98/CAVE_SURFACE_METRES_PER_REPEAT);
+  for(let i=0;i<uv.length;i+=2){
+    uv[i]*=repeats;uv[i+1]*=(top+9)/CAVE_SURFACE_METRES_PER_REPEAT;
+  }
+  shaft.setVerticesData(VertexBuffer.UVKind,uv);
+  const wick=metal(scene,"tower-wick","#ffdf97");
+  wick.emissiveColor.set(1,.68,.26);
   for(let i=-3;i<=turns*steps+2;i++){
     const angle=i*da,y=rise*i,s=Math.sin(angle),c=Math.cos(angle);
     const part=(material:typeof stone,r:number,h:number,w:number,height:number,depth:number)=>{
       const mesh=masonry.block(material,radius-r*c,y+h,r*s,w,height,depth);
+      if(material===stone||material===floor)applyCaveWorldUV(mesh);
       mesh.rotation.y=angle;return mesh;
     };
     part(floor,radius,-.17,3.11,.34,.8);
     part(gold,radius,.007,2.77,.014,.025);
-    part(iron,outer,0,.34,1.96,.85);
+    part(stone,outer,0,.34,1.96,.85);
+    part(iron,outer-.16,.86,.11,.14,.86);
     part(bronze,outer-.055,.98,.44,.066,.86);
     part(stone,outer,4.54,.48,2.15,.88);
     if(i<30||i%5<2){
       part(stone,outer,2.13,.45,2.94,.87);
-      if(i%5===1)part(iron,outer-.22,2.28,.19,2.7,.22);
+      if(i%5===1){
+        part(iron,outer-.22,2.28,.19,2.7,.22);
+        for(const y of [1.09,3.51])part(bronze,outer-.22,y,.27,.15,.32);
+        part(bronze,outer-.32,2.31,.27,.16,.31);
+        part(wick,outer-.37,2.53,.14,.35,.14);
+        part(bronze,outer-.37,2.73,.19,.075,.2);
+        aura(scene,radius-(outer-.5)*c,y+2.55,(outer-.5)*s,"#ffab50",1.94,.72);
+      }
     }else{
       part(bronze,outer,3.42,.59,.14,.95);
       part(iron,outer,2.2,.055,2.55,.055);
@@ -52,9 +74,10 @@ export function createStairs({scene,lens,lamp}:EscapeStage,context:EscapeContext
   // An outer cavern gives way to firs, then cloud. The first landing is sealed.
   for(let i=0;i<steps;i++){
     const a=i*da;
-    masonry.block(stone,radius-7*Math.cos(a),.2,7*Math.sin(a),1.25,8,1.29).rotation.y=a;
+    const slab=masonry.block(stone,radius-7*Math.cos(a),.2,7*Math.sin(a),1.25,8,1.29);
+    applyCaveWorldUV(slab);slab.rotation.y=a;
   }
-  masonry.block(stone,.5,1.88,-1.37,4.6,5,.44);
+  applyCaveWorldUV(masonry.block(stone,.5,1.88,-1.37,4.6,5,.44));
   masonry.drum(stone,radius,top+4.4,0,10,.37,10,40);
   masonry.finish();
   const gate=createThresholdDoor(scene,"heavens-door",.28,1.36);
@@ -69,7 +92,7 @@ export function createStairs({scene,lens,lamp}:EscapeStage,context:EscapeContext
   const warm=lamp(0,2.5,0,"#ffbc74",1.64,6);
   lamp(.2,top+2.6,.33,"#ffdd88",2.5,5);
   const start=lens.rotation.clone();
-  let angle=0,clock=0,returning:ReturnType<typeof emerge>|undefined;
+  let angle=0,clock=0,travel=0,returning:ReturnType<typeof emerge>|undefined;
   const sound=scoreEffects(context.sfx,[[.5,"portal-lock"],[2.32,"light-kindled"],[3.3,"rock-crumble"]]);
   return {
     walk(dt){
@@ -77,6 +100,8 @@ export function createStairs({scene,lens,lamp}:EscapeStage,context:EscapeContext
       const p=lens.position,raw=Math.atan2(p.z,radius-p.x);
       const delta=Math.atan2(Math.sin(raw-angle),Math.cos(raw-angle));
       const next=Math.max(-.14,Math.min(tau*turns,angle+delta));
+      travel+=Math.abs(next-angle);
+      if(travel>=2*da){context.sfx.play("hero-step");travel%=2*da;}
       context.player.rotation.y+=next-angle;
       lens.rotation.y+=next-angle;angle=next;
       const r=Math.max(2.37,Math.min(4.21,Math.hypot(radius-p.x,p.z)));

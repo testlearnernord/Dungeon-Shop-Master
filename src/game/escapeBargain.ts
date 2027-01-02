@@ -7,15 +7,23 @@ import {aura,metal,Stonework} from "./arenaDressing.ts";
 import {shopFinish,dressShelf} from "./shopJoinery.ts";
 import {buildWorld} from "./world.ts";
 import {createTettelVisual} from "./tettelVisual.ts";
-import {seatedFigure} from "./escapePassenger.ts";
+import {escapeCast} from "./escapeCast.ts";
 import {ease} from "./escapeJourney.ts";
-import {aisle,type EscapeStage,type EscapeStory,type EscapeContext} from "./escapeStage.ts";
+import {aisle,scoreEffects,type EscapeStage,type EscapeStory,type EscapeContext} from "./escapeStage.ts";
 import {gildedSign,glass} from "./escapeUnderworld.ts";
 
 export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:EscapeContext):EscapeStory{
   const {woodEdge,wood,gold,iron,bronze,floor}=shopFinish(scene);
   const desk=new Stonework(scene,"office"),wax=metal(scene,"wax","#9d2032");
-  const witness=seatedFigure(scene,true);witness.root.position.set(0,.38,5.92);
+  const witness=escapeCast(scene,"notary",[{id:"deed-witness",name:"Joss Graves",role:"healer",
+    equipment:{armor:"Ghoul Leather Vest",weapon:null}}]);
+  const clerk=witness.roots[0];
+  desk.block(woodEdge,0,.138,6.11,2.1,.276,1.44);
+  clerk.position.set(0,.276,5.96);clerk.rotation.y=Math.PI;
+  const candles:ReturnType<typeof lamp>[]=[];
+  const vellum=metal(scene,"vellum","#c79c62");
+  const seal=lamp(-.63,2.33,5.02,"#ffc58c",1,2.94);
+  seal.specular.set(0,0,0);
   surface(0,-.18,3,8,.35,12,floor);surface(0,5.1,3,8,.29,12,wood);
   surface(0,2.4,-2.77,8,5.4,.28);
   surface(0,2.4,8.52,8,5.4,.28);
@@ -34,14 +42,37 @@ export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:
       desk.drum(flame,x,2*y-.95,5,.085,.21,.01,6);
       aura(scene,x,2*y-.93,5,"#ff9132",1.17,.54);
     }
-    lamp(s*1.38,1.88,4.37,"#ffae65",1.97,5);
+    candles.push(lamp(s*1.38,1.88,4.37,"#ffae65",1.25,4.5));
+    // Shelves of sealed deeds behind the witness.
+    for(let row=0;row<5;row++){
+      const y=.42+row*.43;
+      desk.block(woodEdge,s*1.84,y,7.88,2.13,.08,.77);
+      for(let j=0;j<9;j++){
+        if((row*11+j+3*s)%8===0)continue;
+        const x=s*(.98+j*.212),z=7.85+.084*Math.sin(j*13+row);
+        if((row+j)%4===0){
+          desk.block(woodEdge,x,y+.186,z,.133,.3,.46);
+          for(const h of [.11,.24])desk.block(gold,x,y+h,z-.23,.139,.018,.02);
+          continue;
+        }
+        desk.drum(vellum,x,y+.151,z,.194,.61,.194,10).rotation.x=Math.PI/2;
+        desk.drum(j%3?wax:gold,x,y+.152,z-.318,.075,.035,.071,7).rotation.x=Math.PI/2;
+      }
+    }
+    for(const x of [.78,2.9])desk.block(wood,s*x,1.33,7.88,.085,2.58,.81);
+    desk.block(woodEdge,s*1.84,2.59,7.88,2.3,.13,.86);
   }
-  gildedSign(scene,0,3.01,8.28,4.16,"DEED OF RELEASE","One life in perpetuity");
+  gildedSign(scene,0,3.45,8.28,4.16,"DEED OF RELEASE","One life in perpetuity");
   desk.block(wood,0,.46,4.84,5.56,.91,1.3);
   desk.block(woodEdge,0,.94,4.84,6,.12,1.49);
   desk.block(gold,0,.88,4.09,5.85,.026,.032);
-  desk.block(woodEdge,0,.51,5.92,.74,.36,.83);
-  desk.block(wood,0,1.14,6.27,.87,1.48,.21);
+  for(const s of [-1,1]){
+    desk.block(woodEdge,s*2.52,.43,4.15,.22,.85,.19);
+    for(const y of [.12,.76])desk.block(bronze,s*2.52,y,4.1,.26,.061,.16);
+    desk.block(gold,s*.36,.44,4.16,.042,.57,.036).rotation.z=s*.74;
+  }
+  desk.ring(bronze,0,.44,4.12,.52,.056);
+  desk.block(wax,0,.44,4.11,.21,.21,.04).rotation.z=.785;
   desk.drum(wax,.71,1.028,4.36,.196,.035,.16);
   desk.finish();
   const map=new DynamicTexture("contract",{width:1024,height:640},scene,true);
@@ -66,6 +97,18 @@ export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:
   underline.material=choice;underline.parent=sheet;
   const heading=lens.rotation.clone(),start=lens.position.clone();
   let time=0,decision=-1;
+  const binding=scoreEffects(context.sfx,[[1.15,"light-extinguished"],[3.29,"passing-bell"]]);
+  function preside(t:number,speaking:boolean,bargain=0){
+    const x=lens.position.x,z=lens.position.z;
+    clerk.rotation.y=Math.PI-Math.atan2(x,5.96-z);
+    const actor=witness.pose(0,speaking?"shop.conversation":"hero.idle",t*.43%1,
+      {time:t,worldTarget:[x,lens.position.y,z],speech:speaking?"speaker":"silent",
+        emotion:{emotion:"happy",intensity:.06+.74*bargain,sourceId:null}});
+    if(actor)actor.headPivot.rotation.x=.066*Math.sin(t*(speaking?7:2));
+    candles.forEach((light,i)=>light.intensity=(1.16+.065*Math.sin(t*7+i)+.048*Math.sin(t*11-i))*(1-.59*bargain));
+    seal.diffuse.set(1-.21*bargain,.77-.47*bargain,.55+.45*bargain);
+    seal.intensity=1+.39*bargain;
+  }
   function selected(){
     const p=lens.position;
     if(p.z<2.58||Math.cos(lens.rotation.y)<.46)return -1;
@@ -73,8 +116,9 @@ export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:
     return Math.abs(x)>.98||Math.abs(x)<.08?-1:x>0?1:0;
   }
   return {
+    castReady:witness.ready,
     walk(dt){
-      time+=dt;witness.pose(time,time<3);
+      time+=dt;preside(time,time<3);
       const p=lens.position;p.x=Math.max(-1.67,Math.min(1.67,p.x));p.z=Math.max(-1.84,Math.min(3.08,p.z));
       const side=selected();underline.setEnabled(side>=0);
       underline.position.set(side===1?.313:-.313,-.318,-.016);
@@ -92,7 +136,8 @@ export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:
     },
     finish(t){
       const q=ease(t,0,1.18),sign=decision===1;
-      witness.pose(time+t,sign&&t>3.5);
+      if(sign)binding(t);
+      preside(time+t,sign&&t>3.5,sign?ease(t,1.15,3.29):0);
       underline.setEnabled(false);
       lens.position.set(start.x*(1-q),start.y,start.z+(3.14-start.z)*q);
       lens.rotation.set(heading.x*(1-q)+.34*q-.3*ease(t,3.4,4.6),

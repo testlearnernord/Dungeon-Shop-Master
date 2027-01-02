@@ -6,7 +6,7 @@ import {DEFAULT_CELLAR_POND} from "./cellarRoom.ts";
 import {createRipplingWater} from "./cellarPondVisuals.ts";
 import {buildHighlands} from "./highlands.ts";
 import {setupFishingRodVisuals} from "./fishingRodVisuals.ts";
-import {villagers} from "./escapeMarket.ts";
+import {escapeCast,neighbours} from "./escapeCast.ts";
 import {ease} from "./escapeJourney.ts";
 import {scoreEffects,type EscapeStage,type EscapeStory,type EscapeContext} from "./escapeStage.ts";
 
@@ -58,9 +58,9 @@ function cottage({scene,lamp,surface}:EscapeStage){
   door.ring(gold,1.48,1.11,.144,.21,.046);
   door.finish(hinge);
   const valley=buildHighlands(scene,17);
-  const lake=MeshBuilder.CreateGround("lake",{width:46,height:25},scene);
-  lake.position.set(0,-.21,16.9);
-  const ripples=createRipplingWater(scene,46,25);lake.material=ripples;
+  const lake=MeshBuilder.CreateGround("lake",{width:46,height:34},scene);
+  lake.position.set(0,-.21,12.4);
+  const ripples=createRipplingWater(scene,46,34);lake.material=ripples;
   lamp(.1,2.35,4.56,"#ffe7b0",1.58,8);lamp(0,2.81,-3.94,"#ffe6b4",1.82,9);
   return (time:number,open:number)=>{
     hinge.rotation.y=-1.52*open;valley(time);ripples.setFloat("time",time);
@@ -68,46 +68,54 @@ function cottage({scene,lamp,surface}:EscapeStage){
   };
 }
 
-// A single shaded queue beyond two fully animated customers.
-function queue({scene,surface}:EscapeStage){
-  const {iron,wood,bronze,gold,floor}=shopFinish(scene);
-  const line=new Stonework(scene,"another-twenty");
-  const outfits=["#783b47","#596d51","#473641","#364974"].map(c=>metal(scene,"traveller",c));
-  const skin=metal(scene,"distant-face","#b47854");
-  surface(0,-.17,-10,25,.32,16,floor);
-  surface(0,2.35,-15,24,5.1,.52,wood);
-  for(let i=0;i<19;i++){
-    const x=(i%3-1)*.69+Math.sin(i*17)*.164,z=-5.4-Math.floor(i/3)*1.13;
-    const h=1.59+.14*Math.sin(i*8);
-    line.drum(outfits[i%4],x,.91,z,.6,1.17,.54,8);
-    line.drum(skin,x,h,z,.31,.41,.38,9);
-    line.drum(iron,x,h+.19,z,.49,.25,.33,10);
-    line.drum(gold,x,h+.11,z,.49,.043);
-    for(const s of [-1,1]){
-      line.drum(bronze,x+s*.31,h-.29,z,.18,.25,.24);
-      line.drum(iron,x+s*.066,h+.018,z+.17,.036,.031);
+// The queue turns the corner under the covered walk. Only the six people
+// in the doorway need a rig. The rest of the party is around the bend.
+function porch({scene,surface}:EscapeStage){
+  const {woodEdge,wood,gold,iron,floor}=shopFinish(scene);
+  const pen=new Stonework(scene,"porch");
+  const fires:ReturnType<typeof brazier>[]=[];
+  surface(0,-.17,-6.8,12,.32,9,floor);
+  surface(0,3.2,-6.8,12,.28,9,wood);
+  surface(-1,1.5,-8,9,3.25,.25);
+  for(const s of [-1,1]){
+    for(const z of [-3.6,-5.7,-7.76]){
+      pen.block(woodEdge,s*1.72,1.57,z,.22,3.2,.22);
+      for(const h of [.21,2.77])pen.block(gold,s*1.72,h,z,.25,.082,.25);
     }
-    if(i%2===0)line.drum(wood,x-.38,1.11,z,.046,2.22);
+    for(const y of [.42,.86])pen.block(wood,s*1.72,y,-4.58,.12,.124,3.64);
+    pen.drum(iron,s*1.1,2.76,-4.78,.045,.78);
+    fires.push(brazier(scene,pen,iron,s*1.1,2.05,-4.78));
   }
-  line.finish();
+  pen.finish();
+  return (t:number)=>fires.forEach(f=>f(t));
 }
 
 export function createRetirement(stage:EscapeStage,context:EscapeContext):EscapeStory{
   const {scene,lens}=stage;
   const animate=cottage(stage),birds=context.sfx.marketAmbience();
-  queue(stage);
-  const cast=villagers(stage,context);
+  const lights=porch(stage);
+  const cast=escapeCast(scene,"visitor",neighbours(context.state,6));
+  const places=[[0,-3.32],[-.44,-4.1],[.47,-4.61],[-.22,-5.31],[.6,-6.08],[1.35,-6.85]];
+  cast.roots.forEach((root,i)=>root.position.set(places[i][0],0,places[i][1]));
   const rod=setupFishingRodVisuals(scene,lens,()=>({...DEFAULT_CELLAR_POND,x:0,z:8.1}),-.21);
   const heading=lens.rotation.clone(),start=lens.position.clone();
   let time=0,seated=-1,castAt=-1,bitten=false,caught=-1;
-  const knock=scoreEffects(context.sfx,[[0,"cottage-knock"],[2.62,"portal-lock"]]);
+  const knock=scoreEffects(context.sfx,[[0,"cottage-knock"],[2.62,"portal-lock"],
+    [3.58,"hero-step"],[4.08,"hero-step"],[4.64,"hero-step"],[5.21,"hero-step"]]);
   function customers(t:number){
-    for(let i=0;i<2;i++){
-      cast.pose(i,time,1,-1,t>4.1&&i===0);
-      const root=cast.actors[i];
-      root.position.set(i===0?0:-.42,0,i===0?-3.32+1.23*ease(t,3.33,4.85):-4.01);
-      root.rotation.y=i?.18:0;
-    }
+    // Load in the background while fishing. Commit before the first crack of daylight.
+    lights(time+t);
+    if(!cast.ready(t>=2.45))return;
+    cast.roots.forEach((root,i)=>{
+      const [x,z]=places[i],start=3.33+i*.29,step=ease(t,start,start+1.52);
+      const walking=step>0&&step<1,speaking=i===0&&t>4.65&&t<7.22||i===1&&t>7.57&&t<9.21;
+      root.position.set(x*(1-(i>3?.3:0)*step),0,z+(i===0?1.23:.64)*step);
+      root.rotation.y=Math.atan2(-x,3)+.09*Math.sin(time+t+i);
+      const actor=cast.pose(i,walking?"hero.walk":speaking?"shop.conversation":"hero.idle",
+        walking?step*1.45%1:((time+t)*.46+i*.19)%1,
+        {time:time+t,worldTarget:[0,1.72,1.15],speech:speaking?"speaker":"silent"});
+      if(actor)actor.headPivot.rotation.x=.06*Math.sin((time+t)*(speaking?7:2)+i);
+    });
   }
   function sitOrFish(){
     if(seated<0){
@@ -125,9 +133,8 @@ export function createRetirement(stage:EscapeStage,context:EscapeContext):Escape
     return true;
   }
   return {
-    castReady:cast.ready,
     walk(dt){
-      time+=dt;animate(time,0);customers(0);birds.update();
+      time+=dt;animate(time,0);birds.update();
       const p=lens.position;
       if(seated<0){
         p.x=Math.max(-1.43,Math.min(1.43,p.x));

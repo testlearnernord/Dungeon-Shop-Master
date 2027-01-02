@@ -36,6 +36,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
     display(0,()=>employee);
     if(sweet.isEnabled()||pin.isEnabled())throw Error("keepsakes leaked between campaigns");
     for(const kind of kinds){
+      sounds.length=0;
       const count=engine.scenes.length;
       player.rotation.setAll(0);
       const {scene,lens,story}=createEscapeRoom({shop,player,state,sfx,employee:()=>employee},kind);
@@ -52,9 +53,34 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         for(let i=0;i<Math.round(seconds*20)&&result<0;i++)result=story!.walk(.05);
         return result;
       };
-      for(let i=0;i<250&&story.castReady&&!story.castReady();i++)await new Promise(r=>setTimeout(r,40));
+      const cast=kind==="ghoul"?["hunters",3] as const:kind==="replacement"?["notary",1] as const:
+        kind==="retirement"?["visitor",6] as const:null;
+      const hq=!!cast&&import.meta.env.VITE_HQ_SHOP_PREVIEW==="1";
+      // The fixture seeks through fishing much faster than a player. Let the
+      // background queue load before seeking to the knock.
+      const assembled=()=>!hq||!cast||Array.from({length:cast[1]},(_,i)=>
+        scene.getTransformNodeByName(cast[0]+"-"+i+"-hq:anchor")?.isEnabled()).every(Boolean);
+      // Development can be preparing all six unbaked portraits on one worker.
+      const deadline=performance.now()+(kind==="retirement"?90000:40000);
+      while((!assembled()||story.castReady?.()===false)&&performance.now()<deadline)
+        await new Promise(r=>setTimeout(r,40));
+      if(!assembled()||story.castReady?.()===false)throw Error(kind+" never assembled the cast");
       step(.1);
       await draw("start");
+      if(kind==="table"||kind==="glass"||kind==="boot"||kind==="retirement"){
+        const rotation=eye.clone(),clear=scene.clearColor.clone();
+        scene.clearColor.set(1,0,1,1);
+        for(const [yaw,pitch] of [[0,0],[Math.PI,0],[0,-1.23],[-1.57,0],[1.57,0],[0,1.23]]){
+          eye.set(pitch,yaw,0);
+          scene.render();
+          const pixels=await engine.readPixels(0,0,canvas.width,canvas.height);
+          let missing=0;
+          for(let i=0;i<pixels.length;i+=4)
+            if(pixels[i]>248&&pixels[i+1]<7&&pixels[i+2]>248)missing++;
+          if(missing>canvas.width*canvas.height*.001)throw Error(kind+" exposed the clear colour at "+yaw+","+pitch);
+        }
+        eye.copyFrom(rotation);scene.clearColor.copyFrom(clear);
+      }
       let end=-1;
       if(kind==="table"){
         p.z=3.65;step(1.2);
@@ -78,7 +104,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
           end=step(.05);
           if(i===168||i===270)await draw("level"+i);
         }
-        if(p.y<19)throw Error("stairs");
+        if(p.y<19||!sounds.includes("hero-step"))throw Error("stairs");
       }
       if(kind==="lastCustomer"){p.z=2.42;end=step(.1);}
       if(kind==="mimic"){p.z=2.97;step(1.76);await draw("teeth");p.z=8.5;end=step(.1);}
@@ -154,11 +180,36 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         }
         if((kind==="home"?[51,90,178]:kind==="glass"?[19,66,142]:kind==="ghoul"?[14,36]:kind==="penny"?[25,46]:kind==="well"?[6,10,176,292,328,376,405]:[73,109,144]).includes(i)&&!done&&!beat.rendered)await draw("beat"+i);
       }
+      if(kind==="retirement"&&sounds.filter(c=>c==="hero-step").length!==4)throw Error("visitors did not walk in");
+      if(kind==="boot"&&sounds.filter(c=>c==="hero-step").length!==3)throw Error("boot hops lost sync");
+      if(kind==="replacement"&&sounds.includes("passing-bell")!==(end===1))
+        throw Error("deed bell fired on wrong choice");
       if(!done)throw Error(kind+" stuck");
       story.dispose?.();scene.dispose();
       if(engine.scenes.length!==count||shop.activeCamera!==player||JSON.stringify(state)!==before)
         throw Error(kind+" leaked a scene, camera or world change");
     }
     return phases;
+  }finally{engine.dispose();}
+}
+
+// Expire one scene while the real manifest request is held. A second
+// scene loads normally once the response is released.
+export async function testCastDeadline(){
+  const {escapeCast,neighbours}=await import("../src/game/escapeCast.ts");
+  const canvas=document.createElement("canvas");
+  const engine=new Engine(canvas,true);
+  try{
+    const people=neighbours(createGameState(7351),2);
+    const stalled=new Scene(engine),next=new Scene(engine);
+    const cast=escapeCast(stalled,"first",people);
+    const initial=cast.ready(),expired=cast.ready(true);
+    const visible=()=>cast.roots.filter((_,i)=>cast.pose(i,"hero.idle",.25)?.root.isEnabled()).length;
+    const first=visible();
+    const group=escapeCast(next,"second",people);
+    for(let i=0;i<1000&&!group.ready();i++)await new Promise(r=>setTimeout(r,40));
+    const normal=group.roots.filter((_,i)=>next.getTransformNodeByName("second-"+i+"-hq:anchor")?.isEnabled()).length;
+    if(stalled.transformNodes.some(n=>n.name.endsWith("-hq:anchor")))throw Error("late cast appeared");
+    return {initial,expired,first,late:visible(),normal};
   }finally{engine.dispose();}
 }

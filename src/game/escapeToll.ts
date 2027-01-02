@@ -6,6 +6,7 @@ import {brazier,aura,metal,Stonework} from "./arenaDressing.ts";
 import {shopFinish} from "./shopJoinery.ts";
 import {createThresholdDoor} from "./thresholdDoor.ts";
 import {cottage} from "./escapeCottage.ts";
+import {visionSky} from "./escapeFields.ts";
 import {mountainPass} from "./escapePines.ts";
 import {dialogue} from "./escapeDialogue.ts";
 import {gildedSign,glass} from "./escapeUnderworld.ts";
@@ -16,13 +17,17 @@ export function createBoot(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
   const {scene,lens}=stage;
   const {woodEdge,gold,iron,bronze}=shopFinish(scene);
   const wood=new TransformNode("woodland",scene);
-  const snow=mountainPass(wood);
+  const snow=mountainPass(wood,false),clouds=visionSky(stage,wood,false,true);
   const cabin=cottage(stage,13,true);
   scene.fogMode=Scene.FOGMODE_EXP2;scene.fogDensity=.049;
   scene.clearColor.set(.36,.44,.58,1);scene.fogColor=new Color3(.36,.44,.58);
   const prints=new Stonework(scene,"one-left-foot");
   const sole=metal(scene,"sole","#475061");
-  prints.block(snow,0,-.045,4,4.2,.087,32);
+  // Windblown drifts across the far end of the lane, beyond the footprints.
+  for(let i=0;i<7;i++){
+    const drift=MeshBuilder.CreateIcoSphere("drift",{radiusX:4,radiusY:1.28+i*.38,radiusZ:3.64,subdivisions:3,flat:false},scene);
+    prints.add(drift,snow,(i%3-1)*3.1,-.38,-17-i*1.53);
+  }
   for(let i=0;i<18;i++){
     const x=.29*Math.sin(i*.48),z=.62*i+.83;
     prints.block(sole,x,.004,z,.117,.006,.107).rotation.y=-.12;
@@ -67,8 +72,9 @@ export function createBoot(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
   const voice=dialogue(sfx,["boot"]);
   const start=lens.position.clone(),heading=lens.rotation.clone();
   let time=0,knock=false;
+  const hops=scoreEffects(sfx,[[1.61,"hero-step"],[1.99,"hero-step"],[2.68,"hero-step"]]);
   function pose(t:number){
-    cabin.update(time+t);flicker(time+t);
+    hops(t);clouds(time+t);cabin.update(time+t);flicker(time+t);
     flakes.position.set(.56*Math.sin((time+t)*.62),-((time+t)*.78%6),0);
     partner.rotation.y=-.51+.69*ease(t,.41,1);
     children.forEach((c,i)=>c.position.y=1.02+.061*Math.max(0,Math.sin((time+t)*6+i)));

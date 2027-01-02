@@ -39,6 +39,23 @@ body.curse-active:not(.curse-ending) #threshold[data-journey="credits"] p.credit
 #threshold .credits-roll::first-line{color:var(--ld-gold);letter-spacing:.13em;font-weight:700}
 #threshold:is([data-journey="penny"],[data-journey="ghoul"]) p{z-index:3}
 #threshold .ward-flash{opacity:0;z-index:2}
+/* Hold the seal in view during a cold load. No extra overlay or input mode. */
+body.curse-active #threshold:not([data-journey]) .ward-flash{
+ background:radial-gradient(ellipse,#512867,#1c1029 42%,#08070c 78%)!important
+}
+body.curse-active #threshold:not([data-journey]) .ward-flash::before{
+ content:"";position:absolute;inset:0;margin:auto;width:20vmin;height:20vmin;
+ border-radius:50%;border:1px solid #d6a960;outline:1px solid #926344;outline-offset:1vmin;
+ box-shadow:0 0 7vmin #ca70ff4d,inset 0 0 3vmin #d688ff70;
+ background:radial-gradient(circle,#fff 2%,#c677ff 5%,#692898 16%,#ecc482 17%,#1c1029 19% 23%,
+ transparent 24% 62%,#d19e59 63%,#251832 64%),
+ repeating-conic-gradient(from -1deg,#ffe4aa 0deg 2deg,#2c1b35 3deg 45deg);
+ animation:ward-breathe 2.8s ease-in-out infinite alternate
+}
+@keyframes ward-breathe{from{opacity:.52}to{opacity:.95;transform:scale(1.055)}}
+@media (prefers-reduced-motion:reduce){
+ body.curse-active #threshold:not([data-journey]) .ward-flash::before{animation:none}
+}
 #threshold[data-journey="trapdoor"][data-phase] .ward-letterbox::before{
  content:"";position:absolute;inset:0;pointer-events:none;
  background:radial-gradient(ellipse at center,transparent 35%,#060408b3 89%,#060408);
