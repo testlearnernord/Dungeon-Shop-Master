@@ -1,8 +1,20 @@
-/** Only the existing attempt count is persisted. Keep the original three
+/** The existing attempt count selects the room. Keep the original visits
  * in order so an adventurer who has just seen the valley gets the hatch. */
-export const journeys=["choices","leash","daylight","trapdoor","ferry","wake","market"] as const;
+export const journeys=["choices","leash","daylight","trapdoor","ferry","wake","market",
+  "table","retirement","replacement","stairs","lastCustomer","mimic","well"] as const;
 export type Journey=typeof journeys[number];
 export function journeyAt(attempt:number){return journeys[attempt%journeys.length];}
+
+// One eligible visit in four per keepsake, offset by the campaign seed.
+// A reload cannot reroll the visit or consume any simulation randomness.
+export const HONEY_DROP=1, FORGET_ME_NOT=2;
+export function keepsakeForVisit(seed:number,attempt:number){
+  const cycle=Math.floor(attempt/journeys.length);
+  const phase=(seed+cycle) & 3;
+  const room=journeyAt(attempt);
+  return room==="market"&&phase===0?HONEY_DROP:
+    room==="retirement"&&phase===2?FORGET_ME_NOT:0;
+}
 
 export const clamp01=(n:number)=>Math.min(1,Math.max(0,n));
 export function ease(t:number,from:number,to:number){

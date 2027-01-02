@@ -20,7 +20,7 @@ export interface TettelVisual {
   dragGrip():Vector3;
   animate(phase:TettelPhase,time:number,walkDistanceMetres?:number,
     cargoItemId?:ItemId|null,cashierServiceAgeSeconds?:number,
-    nearbyLookYaw?:number,nearbyLookPitch?:number,lookTargetKind?:string|null,carryingBody?:boolean):void;
+    nearbyLookYaw?:number,nearbyLookPitch?:number,lookTargetKind?:string|null,carryingBody?:boolean,embrace?:number):void;
   dispose():void;
 }
 
@@ -52,7 +52,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   scene.onDisposeObservable.addOnce(()=>{disposed=true;});
   const animate=(phase:TettelPhase,time:number,walkDistanceMetres=0,
     cargoItemId:ItemId|null=null,cashierServiceAgeSeconds=Infinity,
-    nearbyLookYaw=0,nearbyLookPitch=0,lookTargetKind:string|null=null,carryingBody=false)=>{
+    nearbyLookYaw=0,nearbyLookPitch=0,lookTargetKind:string|null=null,carryingBody=false,embrace=0)=>{
     if(disposed)return;
     if(fallback){
       fallback.animate(phase==="move"?"move":"idle",time);
@@ -124,7 +124,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       :sampleTettelCashierGesture(Infinity);
     const activeStyle=phase==="corpse-pickup"||phase==="corpse-deposit"?"drag":carryStyle!=="none"?carryStyle:lastCarryStyle;
     const handError=armPose?.apply({
-      carryStyle:activeStyle,carryWeight:carryBlend,
+      carryStyle:activeStyle,carryWeight:carryBlend,embrace,
       receiveWeight:cashier.receiveWeight,offerWeight:cashier.offerWeight,
       receivePinch:cashier.receivePinch,
       scratchWeight:scratchBlend,scratchStroke:ambient.scratchStroke,

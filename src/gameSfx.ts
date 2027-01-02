@@ -419,6 +419,25 @@ export class GameSfx {
     };
   }
 
+  cartRide(){
+    const clips=["prison-cart","awake"].map(name=>{
+      const audio=new Audio(import.meta.env.BASE_URL+"audio/sfx/"+name+".mp3");
+      audio.preload="auto";audio.load();return audio;
+    });
+    let started=false,spoken=false;
+    const play=(audio:HTMLAudioElement)=>{void audio.play().catch(()=>{});};
+    return {
+      update:(time:number)=>{
+        const [cart,prisoner]=clips;
+        cart.volume=this.soundEnabled&&this.passesPreviewMix("world","environment")?this.soundVolume*.88:0;
+        prisoner.volume=this.soundEnabled&&this.passesPreviewMix("world","voice")?this.soundVolume:0;
+        if(!started){started=true;play(cart);}
+        if(!spoken&&time>=5.96){spoken=true;play(prisoner);}
+      },
+      stop:()=>{for(const clip of clips){clip.pause();clip.removeAttribute("src");clip.load();}},
+    };
+  }
+
   /** Follow the displayed fall, even if a shader stalls. Stop at contact
    * or cancellation instead of letting a fixed-length whoosh play on. */
   shaftWind(){
@@ -581,6 +600,26 @@ export class GameSfx {
       case "light-extinguished":
         this.tone(output,now,.48,740,110,.14,"triangle");
         this.noise(output,now,.3,750,.13,"bandpass",.9);
+        break;
+      case "cottage-knock":
+        for(const delay of [0,.24,.63]){
+          this.noise(output,now+delay,.076,820,.2,"bandpass");
+          this.tone(output,now+delay,.15,144,82,.31,"sine");
+          this.tone(output,now+delay,.11,311,262,.079,"triangle");
+        }
+        break;
+      case "mimic-swallow":
+        this.noise(output,now,1.14,238,.36,"lowpass",.79);
+        this.tone(output,now,1.18,98,31,.18,"triangle");
+        for(let i=0;i<9;i++){
+          const start=now+.06*i+.009*i*i;
+          this.tone(output,start,.113,78+(i*91)%148,373-i*19,.1,"sine");
+        }
+        break;
+      case "mimic-spit":
+        this.tone(output,now,.45,62,317,.3,"triangle");
+        this.noise(output,now+.08,.43,1480,.21,"bandpass",.76);
+        this.noise(output,now+.4,.16,493,.23);
         break;
       case "curse-impact":
         this.noise(output,now,.14,630,.35,"lowpass",.72);

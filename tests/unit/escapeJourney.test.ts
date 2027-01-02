@@ -5,10 +5,10 @@ import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 
-test("the seven visits keep their order through reload and wrap to the three doors",()=>{
+test("the fourteen visits keep their order through reload and wrap to the three doors",()=>{
   const state=createGameState(7351);
   let store=new GameStore({...state,shopClosed:true});
-  for(const [index,name] of ["choices","leash","daylight","trapdoor","ferry","wake","market","choices"].entries()){
+  for(const [index,name] of ["choices","leash","daylight","trapdoor","ferry","wake","market","table","retirement","replacement","stairs","lastCustomer","mimic","well","choices"].entries()){
     assert.equal(journeyAt(store.beginEscape()),name);
     assert.deepEqual(store.state,{...state,shopClosed:true,escapeAttempts:index+1});
     store=new GameStore(parseSave(JSON.stringify(createSave(store.state))));
@@ -36,4 +36,25 @@ test("impact and blinks separate the entrance, retrieval and shop at different f
     assert.deepEqual([...phases],["fall","entrance","arrival","drag","shop"]);
   }
   assert(rescueBeat(RESCUE_END).done);
+});
+
+test("only completed visits leave rare keepsakes, independent of simulation and reloads",()=>{
+  const state=createGameState(7351);
+  const visits=new GameStore(state);
+  for(let i=0;i<56;i++){
+    visits.beginEscape();
+    const before=visits.state;
+    const earned=i===20?1:i===50?2:0;
+    visits.finishEscape();
+    visits.finishEscape();
+    assert.deepEqual(visits.state,earned?{...before,escapeKeepsakes:(before.escapeKeepsakes??0)|earned}:before);
+    assert.deepEqual(parseSave(JSON.stringify(createSave(visits.state))),visits.state);
+  }
+  assert.equal(visits.state.escapeKeepsakes,3);
+  const skip=new GameStore({...state,escapeAttempts:20});
+  assert.equal(journeyAt(skip.beginEscape()),"market");
+  skip.beginEscape();
+  skip.finishEscape();
+  assert.equal(skip.state.escapeKeepsakes,undefined);
+  for(const escapeKeepsakes of [-1,.5,4])assert.throws(()=>createSave({...state,escapeKeepsakes}));
 });

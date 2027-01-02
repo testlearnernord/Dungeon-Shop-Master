@@ -1120,7 +1120,7 @@ function validateState(value: unknown): asserts value is GameState {
     "dungeonWorlds", "shopLayout", "shopCarts", "shopDebts",
     "shopRoom","bedroomFurniture","rosterBoard","wallClock",
     "cellarRoom","cellarChest","cellarTable","cellarDoorOpen","cellarFishCaught","galvik","galvikXpTenths","buybackChestOpen","fallenHeroes",
-  ], ["shopClosed","escapeAttempts","commissions","wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics","caveTrollXp","corpseRecovery","graveyard","cellarGraveyard"]);
+  ], ["shopClosed","escapeAttempts","escapeKeepsakes","commissions","wallPortrait","dungeonParties","cellarForge","cellarPond","wallTorches","uniqueRelics","caveTrollXp","corpseRecovery","graveyard","cellarGraveyard"]);
   if(state.caveTrollXp!==undefined){const xp=integer(state.caveTrollXp,"payload.caveTrollXp",0,100000000);if(xp%MONSTER_XP_PER_KILL)fail("payload.caveTrollXp","must be whole kill awards");}
   const room=state.shopRoom;
   if (!isValidShopRoomGeometry(room))
@@ -1154,6 +1154,8 @@ function validateState(value: unknown): asserts value is GameState {
   if(typeof state.buybackChestOpen!=="boolean")fail("payload.buybackChestOpen","must be a boolean");
   if(state.shopClosed!==undefined&&typeof state.shopClosed!=="boolean")
     fail("payload.shopClosed","must be a boolean");
+  if(state.escapeKeepsakes!==undefined)
+    integer(state.escapeKeepsakes,"payload.escapeKeepsakes",0,3);
   if(state.escapeAttempts!==undefined)
     integer(state.escapeAttempts,"payload.escapeAttempts",0,Number.MAX_SAFE_INTEGER);
   if(typeof state.cellarDoorOpen!=="boolean")

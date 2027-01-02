@@ -11,7 +11,7 @@ import {shopFinish} from "./shopJoinery.ts";
 import {createThresholdDoor} from "./thresholdDoor.ts";
 import {buildCounter} from "./world.ts";
 
-function gildedSign(scene:Scene,x:number,y:number,z:number,width:number,line:string,sub:string){
+export function gildedSign(scene:Scene,x:number,y:number,z:number,width:number,line:string,sub:string){
   const map=new DynamicTexture(line,{width:1024,height:256},scene,true);
   const c=map.getContext() as CanvasRenderingContext2D;
   c.fillStyle="#1d151b";c.fillRect(0,0,1024,256);
@@ -24,7 +24,7 @@ function gildedSign(scene:Scene,x:number,y:number,z:number,width:number,line:str
   panel.position.set(x,y,z);panel.material=mat;
   return panel;
 }
-function glass(scene:Scene,colour:string){
+export function glass(scene:Scene,colour:string){
   const mat=metal(scene,"lit-glass",colour);
   mat.emissiveColor=Color3.FromHexString(colour);
   return mat;

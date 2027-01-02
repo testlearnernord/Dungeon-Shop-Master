@@ -1,6 +1,7 @@
-export type SoundtrackScene="menu"|"market"|"shop"|"dungeon"|"combat"|"boss";
+export type SoundtrackScene="menu"|"cart"|"market"|"shop"|"dungeon"|"combat"|"boss";
 export type MusicTrack={readonly title:string;readonly file:string};
 export const SCENE_TRACKS:Readonly<Record<SoundtrackScene,readonly MusicTrack[]>>={
+  cart:[{title:"A Road Through Snow",file:"a-road-through-snow.mp3"}],
   market:[{title:"A Penny for Tomorrow",file:"a-penny-for-tomorrow.mp3"}],
   menu:[{title:"The Things That Remain",file:"the-things-that-remain.mp3"}],
   shop:[{title:"A Place to Return – Reimagined",file:"a-place-to-return-reimagined.mp3"},
@@ -27,6 +28,7 @@ export const COMBAT_EXIT_FADE_MS=1400;
 export const isFightScene=(scene:SoundtrackScene):scene is "combat"|"boss"=>
   scene==="combat"||scene==="boss";
 export function sceneFadeMs(previous:SoundtrackScene|undefined,next:SoundtrackScene,synchronized:boolean):number{
+  if(next==="cart")return 240;
   if(previous==="dungeon"&&isFightScene(next))return COMBAT_ENTRY_FADE_MS;
   if(previous&&isFightScene(previous)&&next==="dungeon")return COMBAT_EXIT_FADE_MS;
   return synchronized?AMBIENT_FADE_MS:SCENE_FADE_MS;

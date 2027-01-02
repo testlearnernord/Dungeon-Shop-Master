@@ -7,7 +7,7 @@ import {ease} from "./escapeJourney.ts";
 import type {EscapeStage,EscapeContext,EscapeStory} from "./escapeStage.ts";
 import {marketSquare} from "./marketSquare.ts";
 
-function villagers({scene,lens}:EscapeStage,{state}:EscapeContext){
+export function villagers({scene,lens}:EscapeStage,{state}:EscapeContext){
   const ink=metal(scene,"market-ink","#37211e");
   const cast=([0,1] as const).map(i=>{
     const hero=state.adventurers[i];
@@ -46,6 +46,7 @@ function villagers({scene,lens}:EscapeStage,{state}:EscapeContext){
   }).catch(()=>{}).finally(()=>{loading=false;});
   return {
     ready:()=>!loading,
+    actors:cast.map(c=>c.root),
     pose(i:number,time:number,arrive:number,paid:number,speaking:boolean){
       const {root,model,hq}=cast[i];
       const side=i?1:-1,leave=ease(paid,1.45,4.35);

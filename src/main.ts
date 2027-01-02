@@ -825,8 +825,9 @@ engine.runRenderLoop(() => {
   observationTransition.update(engine.getDeltaTime()/1000);
   // Table proximity is an audio-only projection. Viewer and arena cues
   // retain priority; entering or leaving the table does not touch world time.
+  soundtrack.setQuietVision(threshold.quiet);
   if(!arena.isActive&&!dungeon.isActive)
-    soundtrack.setScene(threshold.marketMusic?"market":observationTransition.isTransitioning?"dungeon":ambientScene());
+    soundtrack.setScene(threshold.cartMusic?"cart":threshold.marketMusic?"market":observationTransition.isTransitioning?"dungeon":ambientScene());
   const frameMs=ignoreNextClockFrame?0:engine.getDeltaTime();
   ignoreNextClockFrame=false;
   // Read-only crosshair affordance. Avoid costly pointer projections at 144Hz.

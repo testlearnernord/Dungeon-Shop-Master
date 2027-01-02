@@ -1,3 +1,4 @@
+import {keepsakeForVisit} from "./escapeJourney.ts";
 import {awardGalvikXp,GALVIK_XP,galvikUnlockBlock} from "./galvikProgression.ts";
 import {refillDevResources} from "./devSession.ts";
 import {terrainIntervention,type TerrainBrush} from "./terrainIntervention.ts";
@@ -317,6 +318,14 @@ export class GameStore {
     const attempt=this.current.escapeAttempts??0;
     this.replace({...this.current,escapeAttempts:attempt+1});
     return attempt;
+  }
+
+  finishEscape():void {
+    const {escapeAttempts=0,escapeKeepsakes=0,seed}=this.current;
+    if(!escapeAttempts)return;
+    const earned=keepsakeForVisit(seed,escapeAttempts-1);
+    if(earned&&!(escapeKeepsakes&earned))
+      this.replace({...this.current,escapeKeepsakes:escapeKeepsakes|earned});
   }
 
   toggleCellarDoor():string {

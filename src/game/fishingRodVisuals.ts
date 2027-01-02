@@ -16,7 +16,7 @@ import type {ScreenPull} from "./fishingPullPresentation.ts";
 /** Camera-held rod, one real 3D line leading into the already excavated pond,
  * and a water-space bobber. Pure presentation; never mutates the world clock
  * or creates a second physics, collision or fishing-state subsystem. */
-export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPond:()=>CellarPondPlacement=()=>DEFAULT_CELLAR_POND){
+export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPond:()=>CellarPondPlacement=()=>DEFAULT_CELLAR_POND,waterY=CELLAR_FLOOR_Y+.09){
   const rig=new TransformNode("fishing-first-person-rod-rig",scene);
   rig.parent=camera;
   rig.position.set(.36,-.32,.58);
@@ -64,9 +64,9 @@ export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPon
   tip.parent=rig;tip.position.copyFrom(points[points.length-1]);
 
   const initial=getPond();
-  const water=new Vector3(initial.x,CELLAR_FLOOR_Y+.17,initial.z);
-  const hookedFish=setupFishingFishVisuals(scene,camera,getPond);
-  const landing=setupFishingLandingVisual(scene,camera);
+  const water=new Vector3(initial.x,waterY+.08,initial.z);
+  const hookedFish=setupFishingFishVisuals(scene,camera,getPond,waterY);
+  const landing=setupFishingLandingVisual(scene,camera,waterY);
   let line:LinesMesh=MeshBuilder.CreateLines("fishing-rod-visible-line",{
     points:[new Vector3(0,0,0),new Vector3(0,0,0),
       new Vector3(0,0,0),water.clone()],updatable:true,
@@ -87,7 +87,7 @@ export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPon
     diameter:.39,thickness:.015,tessellation:24,
   },scene);
   ring.position.copyFrom(water);
-  ring.position.y=CELLAR_FLOOR_Y+.105;
+  ring.position.y=waterY+.015;
   const rippleMat=new StandardMaterial("fishing-bobber-ripple-mat",scene);
   rippleMat.diffuseColor=new Color3(.42,.79,.79);
   rippleMat.emissiveColor=new Color3(.11,.20,.20);
@@ -146,7 +146,7 @@ export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPon
     setActive(enabled:boolean){
       active=enabled;landing.clear();
       if(enabled){
-        const pond=getPond();water.set(pond.x,CELLAR_FLOOR_Y+.17,pond.z);
+        const pond=getPond();water.set(pond.x,waterY+.08,pond.z);
         originalYaw=camera.rotation.y;originalPitch=camera.rotation.x;
         elapsed=0;impact=0;resolveRemaining=0;
         hookedFish.setActive(true);

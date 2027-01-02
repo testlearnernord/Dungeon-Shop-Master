@@ -10,14 +10,14 @@ import {turnShopOffset} from "./furnitureRegistry.ts";
 import {fishPullAgainst,fishPullOnWater,keepFishInsidePond,
   type ScreenPull,type WorldPull} from "./fishingPullPresentation.ts";
 
-const WATER_Y=CELLAR_FLOOR_Y+.09;
+
 const follow=(current:number,target:number,dt:number,speed:number)=>
   current+(target-current)*(1-Math.exp(-dt*speed));
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
 
 /** Diegetic hooked fish. This ONLY animates committed fishing target directions
  * from the existing HUD. No extra fish rolls, input scoring, time or rewards. */
-export function setupFishingFishVisuals(scene:Scene,camera:UniversalCamera,getPond:()=>CellarPondPlacement=()=>DEFAULT_CELLAR_POND){
+export function setupFishingFishVisuals(scene:Scene,camera:UniversalCamera,getPond:()=>CellarPondPlacement=()=>DEFAULT_CELLAR_POND,WATER_Y=CELLAR_FLOOR_Y+.09){
   let pond=getPond();
   const fish=new TransformNode("fishing-hooked-shadow-root",scene);
   fish.position.set(pond.x,WATER_Y+.026,pond.z);

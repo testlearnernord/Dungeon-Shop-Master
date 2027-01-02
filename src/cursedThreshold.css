@@ -29,3 +29,9 @@ body.curse-active:not(.curse-ending) #threshold p{
  transform:scaleY(calc(1 - .9 * var(--blink,0)));box-shadow:0 0 0 100vh #060408
 }
 #threshold[data-phase] p{padding:0 6vw;box-sizing:border-box}
+#threshold[data-journey="well"][data-phase="title"] .ward-letterbox{z-index:3;display:grid;place-items:center}
+#threshold[data-journey="well"][data-phase="title"] p{
+ position:static;color:#eee9da;font:small-caps 500 clamp(20px,3vw,54px)/1.4 Georgia,serif;
+ letter-spacing:.16em;animation:cart-title 2.8s ease-in-out both
+}
+@keyframes cart-title{0%,100%{opacity:0}32%,72%{opacity:1}}

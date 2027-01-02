@@ -1,7 +1,7 @@
 import {expect,test} from "@playwright/test";
 
 test("all three false doors return to the till across two full escape cycles",async({page},info)=>{
-  test.setTimeout(360000);
+  test.setTimeout(600000);
   const errors:string[]=[];
   page.on("pageerror",error=>{errors.push(error.message);console.error(error.message);});
   await page.goto("./?e2e-pause-world=1");
@@ -19,7 +19,7 @@ test("all three false doors return to the till across two full escape cycles",as
   await page.keyboard.press("o");
   await expect(hint).toContainText("Open shop");
   const count=(await inspect()).scenes;
-  const cycle=["choices","leash","daylight","trapdoor","ferry","wake","market"];
+  const cycle=["choices","leash","daylight","trapdoor","ferry","wake","market","table","retirement","replacement","stairs","lastCustomer","mimic","well"];
   const attempts=[...cycle,...cycle,"choices"];
   for(const [index,kind] of attempts.entries()){
     await place(10.98);
