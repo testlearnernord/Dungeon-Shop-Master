@@ -20,9 +20,12 @@ function coffer({scene}:EscapeStage,z:number,giant=false){
   const ivory=metal(scene,"tooth","#fff0cb");
   for(const s of [-1,1]){
     casework.block(wood,s*2.88,-.37,0,.24,3.16,4.86);
-    casework.block(woodEdge,0,.5,s*2.34,6,1.44,.15);
+    // Leave the real stair exit visible under the raised hinge.
+    if(giant&&s>0){
+      for(const side of [-1,1])casework.block(woodEdge,side*2.11,.5,2.34,1.78,1.44,.15);
+    }else casework.block(woodEdge,0,.5,s*2.34,6,1.44,.15);
     for(const h of [.11,1.17]){
-      casework.block(gold,0,h,s*2.35,6.12,.13,.245);
+      if(!giant||s<0||h>1)casework.block(gold,0,h,s*2.35,6.12,.13,.245);
       casework.block(bronze,2.96*s,h,0,.16,.13,4.71);
     }
     for(const x of [1.32,2.72]){
@@ -38,10 +41,19 @@ function coffer({scene}:EscapeStage,z:number,giant=false){
   cap.block(bronze,0,-.076,-4.98,.8,.68,.14);
   cap.block(amethyst,0,-.09,-5.066,.28,.28,.08).rotation.z=.785;
   if(giant){
+    const palate=metal(scene,"palate","#5e1825",.51);
+    for(let row=0;row<8;row++){
+      const z=-.44-row*.54;
+      for(const side of [-1,1]){
+        const rib=cap.drum(palate,side*1.17,-.039,z,.26,2.5,.14);
+        rib.rotation.z=1.57;rib.rotation.y=side*(.14+.09*Math.sin(row*.7));
+      }
+    }
     for(let i=-9;i<=9;i++){
       const len=.53+.42*Math.cos(i*1.6)**2;
       teeth.drum(ivory,i*.307,-len*.5,-4.57,.013,len,.284,8);
-      teeth.drum(ivory,i*.29,-len*.35,-.84,.01,len*.75,.25,7);
+      for(const side of [-1,1])
+        teeth.drum(ivory,i*.29,-len*.39,-1.34+side*.43,.01,len*.81,.25,7);
     }
     for(let i=0;i<154;i++){
       const row=i%7,side=i%2?1:-1;
@@ -232,12 +244,28 @@ export function createMimic(stage:EscapeStage,context:EscapeContext):EscapeStory
   gate.root.position.y-=1.73;gate.pose(1);
   const sun=glass(scene,"#ffe7ac");
   surface(0,.08,11.38,2.77,3.59,.31,sun);
-  surface(0,3.94,11.38,10,4,.34);
+  surface(0,4.14,11.38,10,4.7,.34);
+  surface(0,-2.16,8.48,9,.32,6.68,floor);
+  surface(0,-1.93,11.38,9,.42,.4);
+  for(const s of [-1,1])surface(s*2.93,0,11.38,3.37,4,.34);
   const steps=new Stonework(scene,"tongue");
   for(let i=0;i<7;i++)steps.block(woodEdge,0,i*.19-.05,3.55+i*.3,2.2,.48,.316);
   for(let i=0;i<=12;i++){
     steps.block(iron,0,1.13-i*.19,5.58+i*.383,2.24,.32,.41);
     steps.block(gold,0,1.296-i*.19,5.425+i*.383,2.22,.027,.059);
+  }
+  const gums=metal(scene,"gums","#601932",.44);
+  for(const side of [-1,1]){
+    for(let i=0;i<13;i++){
+      const y=1.13-i*.19,z=5.58+i*.383;
+      steps.block(woodEdge,side*1.97,y-.38,z,1.76,.86,.406);
+      steps.drum(gums,side*1.18,y+.063,z,.29,.45,.32).rotation.x=1.57;
+      if(i%2)steps.drum(gold,side*1.54,y+.096,z,.42,.09,.42,14);
+    }
+    for(let i=0;i<31;i++){
+      const x=side*(1.34+1.24*(.5+.5*Math.sin(i*24)));
+      steps.drum(i%3?gold:iron,x,.037,3.54+Math.cos(i*13.4)*1.6,.18,.045,.18,12).rotation.x=.1*Math.sin(i);
+    }
   }
   steps.finish();
   const breath=lamp(0,1.7,7,"#ffce82",2,4.8);
@@ -253,6 +281,10 @@ export function createMimic(stage:EscapeStage,context:EscapeContext):EscapeStory
       if(!spread&&p.z>=1.15)context.sfx.play("portal-lock");
       if(spread>0||p.z>=1.15)spread=Math.min(1,spread+dt*.72);
       open(ease(spread,0,1));
+      const warning=ease(p.z,5.5,8.32);
+      breath.diffuse.set(1,.8-.76*warning,.51-.48*warning);
+      breath.intensity=2+warning;
+      breath.renderPriority=1;
       p.z=Math.max(-2,Math.min(spread<1?3.2:8.33,p.z));
       p.y=eye+1.33*clamp01((p.z-3.23)/2.16)-.497*Math.max(0,p.z-5.49);
       start.copyFrom(p);heading.copyFrom(lens.rotation);

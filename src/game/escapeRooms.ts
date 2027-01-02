@@ -1,5 +1,7 @@
 import {walkThroughThreshold} from "./firstPersonController.ts";
-import type {Journey} from "./escapeJourney.ts";
+import {flecks} from "./escapeFlecks.ts";
+import {bindings} from "./escapeBindings.ts";
+import {ease,type Journey} from "./escapeJourney.ts";
 import type {EscapeContext,EscapeStory,EscapeStage} from "./escapeStage.ts";
 import {createBoot,createPenny} from "./escapeToll.ts";
 import {createGhoul,createGlass} from "./escapeReversal.ts";
@@ -85,7 +87,7 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
     if(dt>0)walkThroughThreshold(player,lens);
     return story?story.walk(dt):corridor(dt,wasOutside);
   }
-  if(story)return {scene,lens,walk,story};
+  if(story)return {scene,lens,walk,story,afterWalk:undefined,poseArms:undefined};
   const end=choices?gate+4:gate;
   surface(0,-.17,(end-3)/2,width+.5,.34,end+3,floor);
   surface(0,4.7,(end-3)/2,width+.5,.4,end+3);
@@ -147,17 +149,67 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
   lamp(0,2.8,gate-3.5,"#fdb77d",1.23,7);
   const sun=kind==="leash"?aura(scene,0,1.8,gate-.55,"#fff4c2",10,1):null;
   if(sun){
-    const glow=metal(scene,"beyond","#fffbe7");glow.emissiveColor.set(1,1,.85);
-    surface(0,2.3,gate,4.8,4.6,.12,glow);
+    for(const s of [-1,1]){
+      surface(1.91*s,2.25,gate,.98,4.5,.84);
+      work.block(bronze,1.43*s,1.79,gate-.44,.18,3.54,.12);
+    }
+    surface(0,4.08,gate,3,.94,.84);
+    for(let i=0;i<=12;i++){
+      const a=i*Math.PI/12;
+      work.block(i===6?gold:bronze,1.48*Math.cos(a),2.29+1.39*Math.sin(a),gate-.52,.28,.39,.19).rotation.z=a;
+    }
     scene.fogMode=Scene.FOGMODE_LINEAR;
     scene.fogColor=rgb("#ffe9bc");scene.fogStart=10;scene.fogEnd=34;
     lamp(0,2,4,"#be83fa",1.7,9);lamp(0,2,14,"#d390ff",2.3,10);
   }
-  const meadow=outside?buildHighlands(scene,gate):null;
+  if(outside){
+    // Close the seam between the jambs and tunnel walls, including the
+    // reverse view from either edge of the meadow.
+    for(const s of [-1,1]){
+      surface(2.28*s,2.25,gate,.64,4.52,1.08);
+      surface(2.12*s,2.19,gate+.62,.52,4.46,.32);
+      for(const y of [.23,3.83])work.block(bronze,2.12*s,y,gate+.63,.59,.19,.4);
+    }
+    surface(0,4.62,gate,5.21,.38,1.6);
+    surface(0,-.071,gate+.37,3,.12,.84,floor);
+  }
+  const meadow=outside||sun?buildHighlands(scene,gate,outside):null;
+  const pollen=outside?flecks(scene,"summer-ash",114,["#ffdb7d","#fff9d6","#fff1a7"]):null;
+  const runes=choices?flecks(scene,"forked-oath",60,["#77f9fb","#ffdf8d","#ff9766"]):null;
+  const cords=sun?bindings(stage):null;
+  const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+  let bound=false;
+  const latched=centres.map(()=>true);
   work.finish();
   let time=0;
-  function corridor(dt:number,wasOutside:boolean){
+  function afterWalk(dt:number,progress:number){
     time+=dt;
+    const still=reduced.matches;
+    for(const flicker of flames)flicker(time);
+    meadow?.(time);
+    cords?.update(time,progress,still);
+    if(sun)sun.visibility=.67+.07*Math.sin(time*4)+.26*ease(progress,0,.26);
+    if(runes){
+      for(let i=0;i<60;i++){
+        const d=i%3,f=(Math.floor(i/3)+.5)/20;
+        const pulse=still?.5:.5+.5*Math.cos(time*4-12*f);
+        const size=.018+.024*pulse+.038*openings[d];
+        runes.put(i,centres[d]*ease(f,0,.92),.033,3.5+4*f,size,0,size*1.65);
+      }
+      runes.flush();
+    }
+    if(pollen){
+      for(let i=0;i<114;i++){
+        const t=still?0:time,phase=(i*.618+t*.061)%1;
+        const lift=still?0:progress*progress;
+        const x=phase*11-5.5,y=.65+.44*Math.sin(i*7+t)+1.85*(i%9)/9;
+        const r=(.012+.006*Math.cos(i+t)+.021*lift)*Math.sin(phase*Math.PI);
+        pollen.put(i,x*(1-.64*lift),y+lift*Math.sin(i)*2.1,gate+1+(i*19%89)*.126,r,r*1.43,.006,r*Math.sin(i+t));
+      }
+      pollen.flush();
+    }
+  }
+  function corridor(dt:number,wasOutside:boolean){
     const p=lens.position;
     const reach=outside&&p.z>gate+1.1?2.8:width/2-.85;
     p.x=clamp(p.x,-reach,reach);
@@ -171,16 +223,17 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
         }
       }
     }
-    for(const flicker of flames)flicker(time);
-    meadow?.(time);
+    afterWalk(dt,0);
     if(sun){
-      sun.visibility=.95+.1*Math.sin(time*4);
+      if(!bound&&p.z>=15){bound=true;context.sfx.play("binding-taut");}
       return p.z>=gate-4?0:-1;
     }
     const nearest=choices?clamp(Math.round(p.x/3.8)+1,0,2):0;
     for(const [i,door] of doors.entries()){
       const near=(outside||Math.abs(p.x-centres[i])<1.6)&&p.z>gate-(outside?6:3.85);
       openings[i]=clamp(openings[i]+dt*(near?1.36:-.95),0,1);
+      if(latched[i]&&openings[i]>.08){context.sfx.play("portal-lock");latched[i]=false;}
+      if(openings[i]===0)latched[i]=true;
       door.pose(openings[i]);
       door.glow.visibility=.46+.14*Math.sin(time*2+i);
     }
@@ -190,5 +243,5 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
     }
     return p.z>=gate+(outside?5.8:.37)?nearest:-1;
   }
-  return {scene,lens,walk,story};
+  return {scene,lens,walk,story,afterWalk,poseArms:cords?.pose};
 }

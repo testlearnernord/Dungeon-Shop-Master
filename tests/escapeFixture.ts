@@ -4,6 +4,7 @@ import {Scene} from "@babylonjs/core/scene";
 import {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {createGameState} from "../src/game/gameState.ts";
+import {createMerchantActions} from "../src/game/merchantActions.ts";
 import {createEscapeRoom} from "../src/game/escapeRooms.ts";
 import type {Journey} from "../src/game/escapeJourney.ts";
 import type {GameSfx} from "../src/gameSfx.ts";
@@ -39,14 +40,51 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       sounds.length=0;
       const count=engine.scenes.length;
       player.rotation.setAll(0);
-      const {scene,lens,story}=createEscapeRoom({shop,player,state,sfx,employee:()=>employee},kind);
-      if(!story)throw Error(kind);
+      const {scene,lens,story,walk,afterWalk,poseArms}=createEscapeRoom({shop,player,state,sfx,employee:()=>employee},kind);
       const p=lens.position,eye=lens.rotation;
       async function draw(name:string){
         scene.render();
         await scene.whenReadyAsync();
         scene.render();
         await snap(kind+"-"+name,canvas.toDataURL("image/jpeg",.9));
+      }
+      async function enclosed(){
+        const rotation=eye.clone(),clear=scene.clearColor.clone();
+        scene.clearColor.set(1,0,1,1);
+        for(const [yaw,pitch] of [[0,0],[Math.PI,0],[0,-1.23],[-1.57,0],[1.57,0],[0,1.23]]){
+          eye.set(pitch,yaw,0);
+          scene.render();
+          const pixels=await engine.readPixels(0,0,canvas.width,canvas.height);
+          let missing=0;
+          for(let i=0;i<pixels.length;i+=4)
+            if(pixels[i]>248&&pixels[i+1]<7&&pixels[i+2]>248)missing++;
+          if(missing>canvas.width*canvas.height*.001)throw Error(kind+" exposed the clear colour at "+yaw+","+pitch);
+        }
+        eye.copyFrom(rotation);scene.clearColor.copyFrom(clear);
+      }
+      if(!story){
+        if(!afterWalk)throw Error("missing corridor clock");
+        const tether=kind==="leash";
+        const hands=createMerchantActions(scene,lens,()=>false,()=>0,()=>true,()=>0,poseArms);
+        p.z=tether?21:5;
+        for(let i=0;i<20;i++)walk(.05);
+        await draw("approach");
+        if(tether){
+          const knots=scene.meshes.filter(m=>m.name==="curse-knot"&&m.isEnabled());
+          if(knots.length!==2||knots.some(k=>!k.parent?.name.startsWith("galvik-arm-pivot-")))
+            throw Error("unbound");
+          eye.y=Math.PI;afterWalk(.05,0);await draw("seal");eye.y=0;
+        }
+        if(kind==="daylight"){p.z=11.2;walk(.05);await draw("valley");await enclosed();}
+        p.z=tether?26:kind==="daylight"?13.9:8.42;
+        if(walk(.05)!==(kind==="choices"?1:0))throw Error("missing return");
+        afterWalk(.05,.94);scene.render();
+        if(tether&&scene.getMeshByName("curse-thread")?.isEnabled())throw Error("binding did not release");
+        if(sounds.join(",")!==(tether?"binding-taut":"portal-lock"))throw Error("repeated latch");
+        phases.push(kind);hands.dispose();scene.dispose();
+        if(engine.scenes.length!==count||shop.activeCamera!==player||JSON.stringify(state)!==before)
+          throw Error(kind+" leaked a scene, camera or world change");
+        continue;
       }
       const step=(seconds:number)=>{
         let result=-1;
@@ -67,21 +105,12 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       if(!assembled()||story.castReady?.()===false)throw Error(kind+" never assembled the cast");
       step(.1);
       await draw("start");
-      if(kind==="table"||kind==="glass"||kind==="boot"||kind==="retirement"){
-        const rotation=eye.clone(),clear=scene.clearColor.clone();
-        scene.clearColor.set(1,0,1,1);
-        for(const [yaw,pitch] of [[0,0],[Math.PI,0],[0,-1.23],[-1.57,0],[1.57,0],[0,1.23]]){
-          eye.set(pitch,yaw,0);
-          scene.render();
-          const pixels=await engine.readPixels(0,0,canvas.width,canvas.height);
-          let missing=0;
-          for(let i=0;i<pixels.length;i+=4)
-            if(pixels[i]>248&&pixels[i+1]<7&&pixels[i+2]>248)missing++;
-          if(missing>canvas.width*canvas.height*.001)throw Error(kind+" exposed the clear colour at "+yaw+","+pitch);
-        }
-        eye.copyFrom(rotation);scene.clearColor.copyFrom(clear);
-      }
+      if(kind==="table"||kind==="glass"||kind==="boot"||kind==="retirement")await enclosed();
       let end=-1;
+      if(kind==="trapdoor"||kind==="wake"||kind==="ferry"){
+        p.z=kind==="trapdoor"?5:kind==="ferry"?6.5:8;
+        end=step(.1);
+      }
       if(kind==="table"){
         p.z=3.65;step(1.2);
         if(p.z>3.1)throw Error("walked through first wall");
@@ -107,7 +136,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         if(p.y<19||!sounds.includes("hero-step"))throw Error("stairs");
       }
       if(kind==="lastCustomer"){p.z=2.42;end=step(.1);}
-      if(kind==="mimic"){p.z=2.97;step(1.76);await draw("teeth");p.z=8.5;end=step(.1);}
+      if(kind==="mimic"){p.z=2.97;step(1.76);await draw("teeth");p.z=8.5;end=step(.1);await enclosed();}
       if(kind==="well"){
         p.z=2.3;step(1.7);await draw("fall");
         step(2.31);await draw("foundry");
@@ -122,7 +151,9 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       if(kind==="penny"){
         p.z=8;step(.15);
         if(p.z>5||!story.interact!())throw Error("toll");
-        step(2);p.z=6.01;step(.1);
+        step(2);
+        if(sounds.filter(c=>c==="copper-roll").length!==1)throw Error("missing or repeated return");
+        p.z=6.01;step(.1);
         if(phases.includes("refund"))p.z=13;
         else if(!story.interact!())throw Error("change");
         end=step(.1);
@@ -136,7 +167,8 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         if(!sounds.includes("relic-lightning"))throw Error("no power");
       }
       if(kind==="credits"){
-        p.z=4;step(4);if(story.score!=="credits")throw Error("no fanfare");end=step(14);
+        p.z=4;step(4);if(story.score!=="credits")throw Error("no fanfare");
+        p.z=27;end=step(14);
       }
       if(kind==="home"){
         const companion=scene.getTransformNodeByName("walking-companion")!;
@@ -158,8 +190,16 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       }
       if(end<0)throw Error(kind+" never ended");
       let done=false;
-      for(let i=0;!done&&i<=(kind==="well"?445:360);i++){
+      for(let i=0;!done&&i<=(kind==="well"||kind==="trapdoor"?445:360);i++){
         const beat=story.finish(i/20,false);done=beat.done;
+        if(kind==="credits"&&i===65){
+          await draw("stage");
+          await enclosed();
+          const spot=scene.lights.find(l=>l.parent?.name==="backstage");
+          if(!spot||Math.abs(spot.getAbsolutePosition().z-p.z)>3)throw Error("missed the stage");
+        }
+        if((kind==="trapdoor"&&i===45)||(kind==="wake"&&i===49)||(kind==="mimic"&&i===20))
+          await draw("reveal");
         if(kind==="well"&&i===405){
           const grin=scene.getMeshByName("tettel-grin");
           if(!grin?.isEnabled()||scene.getTransformNodeByName("northman")?.isEnabled()||

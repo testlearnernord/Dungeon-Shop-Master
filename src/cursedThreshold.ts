@@ -107,7 +107,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     trip=createEscapeRoom({shop:scene,player:camera,state:store.state,sfx,employee},kind);
     age=ending=ash=revealFrames=0;ready=false;enteredAt=performance.now();
     body=createMerchantActions(trip.scene,trip.lens,()=>sfx.soundEnabled,()=>sfx.soundVolume,
-      ()=>kind!=="ghoul"&&(!trip?.story||!ending),()=>ash);
+      ()=>kind!=="ghoul"&&(!trip?.story||!ending),()=>ash,trip.poseArms);
 
     if(!preview)store.beginEscape();
     armed=null;opening=0;hint.hidden=true;response.hidden=true;
@@ -270,6 +270,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
         lens.fov=camera.fov+.32*Math.sin(pull*Math.PI);
         lens.rotation.z=.055*Math.sin(pull*13)*pull;
       }
+      trip.afterWalk?.(dt,progress);
       if(kind==="daylight"){
         ash=progress;
         drawAsh(dust,ash);

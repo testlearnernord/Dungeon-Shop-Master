@@ -7,7 +7,10 @@ import {aura} from "./arenaDressing.ts";
 
 /** The impossible valley. Flat shaded triangles, lit and misted at generation
  * time, keep all the mountains, firs, flowers and shadows in a single draw. */
-export function buildHighlands(scene:Scene,gate:number){
+export function buildHighlands(scene:Scene,entrance:number,walkable=true){
+  // Author the entire basin in one coordinate system, including the lake,
+  // sail and tree line. Only the meadow allows a walk around the jambs.
+  const gate=8,offset=entrance-gate;
   type Point=[number,number,number];
   const positions:number[]=[],indices:number[]=[],colors:number[]=[];
   let seed=217;
@@ -27,6 +30,7 @@ export function buildHighlands(scene:Scene,gate:number){
   const dome=[[-40,mist],[9,mist],[38,rgb("#b1e2fa")],[105,blue],[205,azure]] as const;
   for(let i=0;i<80;i++){
     const a=i/80*tau,b=(i+1)/80*tau;
+    tri(polar(a,194,-40),polar(b,194,-40),polar(0,0,-40),mist);
     for(let j=1;j<dome.length;j++){
       const [low,tint]=dome[j-1],[high,top]=dome[j];
       const r=j===4?0:194;
@@ -34,8 +38,8 @@ export function buildHighlands(scene:Scene,gate:number){
       tri(p,q,u,tint,tint,top);tri(q,u,v,tint,top,top);
     }
   }
-  const sun=aura(scene,-54,44,144,"#ffedab",139,.65);
-  aura(scene,-54,44,144,"#fff9e2",28,2.7);
+  const sun=aura(scene,-54,44,144+offset,"#ffedab",139,.65);
+  aura(scene,-54,44,144+offset,"#fff9e2",28,2.7);
   for(let i=0;i<33;i++){
     const x=random()*280-140,y=random()*48+24;
     for(let j=0;j<10;j++){
@@ -87,6 +91,15 @@ export function buildHighlands(scene:Scene,gate:number){
     return -.018+bank*(1.6+.84*Math.sin(z*.43+x*.38))-
       Math.max(0,z-17)*.23+Math.max(0,gate-z)*.12;
   };
+  // Wrap the bank behind the portal as well. A player can stand
+  // outside either jamb and look back along the exterior of the tunnel.
+  if(walkable)for(let i=-54;i<54;i++){
+    const x=i*.6;
+    const edge=(u:number):Point=>[u,height(u,gate),gate];
+    const back=(u:number):Point=>[u,height(u,gate)+3,-12];
+    tri(edge(x),edge(x+.6),back(x),rgb("#8fa645"));
+    tri(edge(x+.6),back(x+.6),back(x),rgb("#719446"));
+  }
   const path=(z:number)=>Math.sin((z-gate)*.51)*Math.max(0,z-gate-4)*.26;
   for(let i=-54;i<54;i++)for(let j=0;j<48;j++){
     const x=i*.6,z=gate+j*.6;
@@ -100,6 +113,7 @@ export function buildHighlands(scene:Scene,gate:number){
   const pine=rgb("#123f42"),tips=rgb("#57915e");
   for(let i=0;i<440;i++){
     const x=random()*56-28,z=random()*28;
+    if(!walkable&&z<gate)continue;
     if(Math.abs(x)<4.4+Math.max(0,z-14)*.22)continue;
     const y=height(x,z),h=1.1+random()*5;
     if(y<-.9)continue;
@@ -137,6 +151,7 @@ export function buildHighlands(scene:Scene,gate:number){
   data.applyToMesh(mesh);
   const mat=new StandardMaterial("midsummer",scene);
   mat.backFaceCulling=false;mat.disableLighting=true;
-  mat.emissiveColor=Color3.White();mesh.material=mat;mesh.freezeWorldMatrix();
+  mat.emissiveColor=Color3.White();mesh.material=mat;
+  mesh.position.z=offset;mesh.freezeWorldMatrix();
   return (time:number)=>{sun.visibility=.64+Math.sin(time*.6)*.035;};
 }
