@@ -27,39 +27,54 @@ export function escapeLanding(state:GameState,place:"staff"|"door"|"cellar"|"por
 export interface Crossing extends Passage {y:number;pitch:number}
 
 // The last few seconds take place in the live shop, even with moved furniture.
-// Only the borrowed camera and the little rim at its feet belong to the dream.
-export function emerge(context:EscapeContext,fromChest:boolean){
+// Both returns end in the exact pose that the threshold hands back.
+export function emerge(context:EscapeContext,mimic:boolean){
   const scene=context.shop;
   const eye=new FreeCamera("back-in-the-shop",Vector3.Zero(),scene);
   eye.minZ=.025;eye.fov=.96;
   const rim=new TransformNode("way-back",scene);
-  const lip=new Stonework(scene,"trap-rim"),{iron,bronze,woodEdge}=shopFinish(scene);
-  for(const s of [-1,1]){
-    lip.block(woodEdge,.44*s,0,0,.088,.26,.92);
-    lip.block(woodEdge,0,0,.42*s,.88,.26,.088);
-    lip.block(bronze,.44*s,.134,0,.08,.026,.92);
-    lip.block(iron,0,.134,.42*s,.8,.026,.08);
-  }
-  lip.finish(rim);
-  const dock=staffLanding(context.state);
-  const chest=scene.getMeshByName("bed-chest-lid"),lock=scene.getMeshByName("bed-chest-lock");
-  if(fromChest&&chest&&lock){
-    rim.position.copyFrom(chest.getAbsolutePosition());
-    rim.position.y+=.09;
-    const direction=lock.getAbsolutePosition().subtract(rim.position);
-    rim.rotation.y=Math.atan2(direction.x,direction.z);
-    rim.scaling.z=.68;
+  const lip=new Stonework(scene,mimic?"last-coin":"trap-rim"),{iron,bronze,gold,woodEdge}=shopFinish(scene);
+  const dock=escapeLanding(context.state,"staff");
+  const point=new Vector3(dock.x,dock.y,dock.z);
+  const till=scene.getMeshByName("counter-top");
+  if(mimic){
+    // One last coin follows him out. Use the actual moved counter's top,
+    // even when a blocked staff approach requires the foyer landing.
+    lip.drum(gold,0,0,0,.112,.012,.112,32);
+    lip.ring(bronze,0,.006,0,.083,.005).rotation.x=0;
+    lip.block(bronze,0,.006,0,.009,.004,.046);
+    lip.block(bronze,0,.006,-.022,.028,.004,.006);
+    lip.block(bronze,.005,.006,.02,.016,.004,.006).rotation.y=.64;
+    rim.setEnabled(!!till);
+    if(till){
+      till.computeWorldMatrix(true);
+      rim.position.copyFrom(Vector3.TransformCoordinates(new Vector3(-.14,0,.18),till.getWorldMatrix()));
+      rim.position.y=till.getBoundingInfo().boundingBox.maximumWorld.y+.006;
+    }
   }else{
+    for(const s of [-1,1]){
+      lip.block(woodEdge,.44*s,0,0,.088,.26,.92);
+      lip.block(woodEdge,0,0,.42*s,.88,.26,.088);
+      lip.block(bronze,.44*s,.134,0,.08,.026,.92);
+      lip.block(iron,0,.134,.42*s,.8,.026,.08);
+    }
     rim.position.set(dock.x,.05,dock.z);
-    rim.rotation.y=dock.yaw;
   }
+  lip.finish(rim);rim.rotation.y=dock.yaw;
+  const rest=rim.position.y;
   return {
     render(t:number,reduced:boolean){
-      const lift=ease(t,0,fromChest?.69:1.75);
-      const bounce=fromChest&&!reduced?.65*Math.sin(lift*Math.PI):0;
-      eye.position.copyFrom(rim.position);
-      eye.position.y+=.066+(fromChest?.91:1.64)*lift+bounce;
-      eye.rotation.set(-.37+.7*lift,rim.rotation.y,reduced?0:bounce*.28);
+      const lift=ease(t,0,mimic?.78:1.75);
+      const bounce=mimic&&!reduced?.38*Math.sin(lift*Math.PI):0;
+      eye.position.copyFrom(point);
+      eye.position.y-=(mimic?.49:1.584)*(1-lift)-bounce;
+      const inspect=mimic?ease(t,.57,1.26)*(1-ease(t,2.4,3.03)):0;
+      eye.rotation.set(-.37*(1-lift)+dock.pitch*lift+.37*inspect,dock.yaw,bounce*.26);
+      if(mimic){
+        const drop=ease(t,.59,1.05),skip=ease(t,1.05,1.43);
+        rim.position.y=rest+.69*(1-drop)+.065*Math.sin(Math.PI*skip);
+        rim.rotation.x=reduced?0:Math.PI*2*(1-drop)+.7*Math.sin(Math.PI*skip);
+      }
       const original=scene.activeCamera;
       try{scene.activeCamera=eye;scene.render();}finally{scene.activeCamera=original;}
     },

@@ -74,7 +74,8 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
     if(dt>0)walkThroughThreshold(player,lens,!story?.controls);
     return passage?passage.walk(dt):story?story.walk(dt):corridor(dt,wasOutside);
   }
-  if(story||passage)return {scene,lens,walk,story,passage,afterWalk:undefined,cords:undefined};
+  const render=story?.render??(()=>scene.render());
+  if(story||passage)return {scene,lens,walk,render,story,passage,afterWalk:undefined,cords:undefined};
   const end=gate;
   surface(0,-.17,(end-3)/2,width+.5,.34,end+3,floor);
   surface(0,4.7,(end-3)/2,width+.5,.4,end+3);
@@ -181,5 +182,5 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
       p.z=wasOutside?gate+1.1:gate-.9;
     return p.z>=gate+5.8?0:-1;
   }
-  return {scene,lens,walk,story,passage,afterWalk,cords};
+  return {scene,lens,walk,render,story,passage,afterWalk,cords};
 }

@@ -55,6 +55,7 @@ export const SFX_CATALOG = [
   {id:"light-extinguished",label:"Galvik · Extinguish light",owner:"world",family:"magic"},
   {id:"market-lightning",label:"Market · lightning strike",owner:"world",family:"environment"},
   {id:"cottage-knock",label:"Cottage · knuckles on oak",owner:"world",family:"environment"},
+  {id:"mimic-bite",label:"Mimic · lid slam and bone crunch",owner:"world",family:"environment"},
   {id:"mimic-swallow",label:"Mimic · swallow and rumble",owner:"world",family:"environment"},
   {id:"mimic-spit",label:"Mimic · rejected goods",owner:"world",family:"environment"},
   {id:"stone-impact",label:"Galvik · flagstones and ringing ears",owner:"world",family:"environment"},

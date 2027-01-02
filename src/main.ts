@@ -148,7 +148,8 @@ prologue?.prepare(scene);
 const worldItems = buildWorld(scene);
 const store = new GameStore(campaign.state);
 let isShopActive = () => !prologue?.active;
-const threshold=setupCursedThreshold(scene,camera,canvas,store,sfx,()=>isShopActive(),()=>employeeVisuals.tettel);
+const threshold=setupCursedThreshold(scene,camera,canvas,store,sfx,()=>isShopActive(),()=>employeeVisuals.tettel,
+  ()=>({visuals:tableVisuals,floor:dungeon.selectedLiveFloor}));
 setupWallTorchPlacements(scene,store);
 const heroCards = new WorldHeroCards(store,visible=>{
   // The world keeps ticking, but an inspection must release FPS mouse-look.

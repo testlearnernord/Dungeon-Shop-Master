@@ -639,6 +639,19 @@ export class GameSfx {
           this.tone(output,now+delay,.11,311,262,.079,"triangle");
         }
         break;
+      case "mimic-bite":
+        // A heavy plank first, then several close, uneven fractures and
+        // a wet compression. Leave a beat of silence before the gulp.
+        this.noise(output,now,.081,890,.57,"lowpass");
+        this.tone(output,now,.234,167,48,.43,"triangle");
+        this.tone(output,now,.123,394,172,.17,"sine");
+        for(const [delay,hz] of [[.048,2730],[.083,1790],[.102,3520],[.174,2230],[.252,1190]]){
+          this.noise(output,now+delay,.044,hz,.38,"bandpass",1.24);
+          this.tone(output,now+delay,.065,hz*.25,91,.12,"triangle");
+        }
+        this.noise(output,now+.103,.43,522,.35,"lowpass",1.75);
+        this.tone(output,now+.172,.36,120,28,.26,"sine");
+        break;
       case "mimic-swallow":
         this.noise(output,now,1.14,238,.36,"lowpass",.79);
         this.tone(output,now,1.18,98,31,.18,"triangle");
