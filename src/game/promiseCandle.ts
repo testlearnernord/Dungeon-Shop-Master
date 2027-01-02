@@ -30,7 +30,8 @@ export function promiseCandle(scene:Scene,lit:boolean){
       .map(([r,h])=>new Vector3(r,h,0));
     const flame=MeshBuilder.CreateLathe("wick-flame",{shape,tessellation:16},scene);
     candle.add(flame,fire,.01,.374,0).rotation.z=.125;
-    aura(scene,.01,.418,0,"#ff9b30",.69,.75).parent=root;
+    // Keep the glow on the lens side of the wax along the prologue arc.
+    aura(scene,-.036,.441,.06,"#ff9b30",.69,.65).parent=root;
   }
   candle.finish(root);
   return root;

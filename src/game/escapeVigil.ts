@@ -102,18 +102,22 @@ function oldAge(root:TransformNode){
       const scene=root.getScene(),groom=new TransformNode("vigil-whiskers",scene);
       groom.parent=head;groom.setPreTransformMatrix(skull.getAbsoluteInverseBindMatrix().clone());
       const hair=new Stonework(scene,"whiskers");
-      const grey=metal(scene,"pewter","#756f6b",.05),white=metal(scene,"silver","#aca396",.09);
-      for(let i=0;i<75;i++){
-        const s=i%2?1:-1,u=i/75;
-        const x=.056+s*u*.06,y=.809+.041*u*u+.005*Math.cos(i*8),z=.186-.051*u*u+.004*Math.sin(i*17);
-        const h=.067-.025*u+.016*Math.sin(i*17);
-        const strand=MeshBuilder.CreateTube("curl",{
-          path:[new Vector3(x,y,z-.025),new Vector3(x,y-.009,z+.004),
-            new Vector3(x-.004*s+.005*Math.cos(i*5),y-.034,z+.011),new Vector3(x*.92+.004,y-h*.81,z+.012+.008*Math.cos(i*6)),
-            new Vector3(x-.008*s+.005*Math.cos(i),y-h-.016,z+.014+.008*Math.cos(i))],
-          radiusFunction:j=>[.012,.009,.006,.005,.0007][j],tessellation:6,
+      const grey=metal(scene,"pewter","#473f3b",.012),white=metal(scene,"silver","#70645b",.016);
+      // A dense undercoat and longer wisps swept towards the chin. Vary
+      // their depth so a close view never resolves into parallel spikes.
+      for(let i=0;i<180;i++){
+        const s=i%2?1:-1,u=i/180,layer=Math.sin(i*17),wisp=i%3===0;
+        const x=.056+s*u*.06,y=.809+.041*u*u+.005*Math.cos(i*8),z=.186-.051*u*u+.005*layer;
+        const h=.077-.038*u+.016*layer+(wisp?.014:0);
+        const path=Array.from({length:9},(_,j)=>{
+          const t=j/8,bend=Math.sin(t*Math.PI);
+          return new Vector3(x-s*.015*u*t*t+.004*Math.sin(5*t+i*5),
+            y-h*t,z-.02*(1-t)**9+.018*bend+.003*Math.cos(8*t+i*6)+.006*t);
+        });
+        const strand=MeshBuilder.CreateTube("curl",{path,
+          radiusFunction:j=>(wisp?.0028:.0063)*(1-(j/8)**1.37)+.00014,tessellation:5,
         },scene);
-        hair.add(strand,i%3?grey:white,0,0,0);
+        hair.add(strand,wisp?white:grey,0,0,0);
       }
       hair.finish(groom);
     }
