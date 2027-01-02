@@ -286,12 +286,10 @@ export function createRetirement(stage:EscapeStage,context:EscapeContext):Escape
     },
     interact:sitOrFish,
     caption(){
-      if(seated<0)return nearSeat()?"Sit down   ·   E":thresholdLines["retirement.chair"];
+      if(seated<0)return nearSeat()?"Sit down   ·   E":"";
       const t=time-seated-lower;
       if(bitten&&caught<0)return "Reel in   ·   E";
-      if(t<4.46)return thresholdLines["retirement.old"]+
-        (t>=0&&castAt<0?"   ·   E   Cast":"");
-      if(t<7.5)return thresholdLines["retirement.clever"]+(castAt<0?"   ·   E   Cast":"");
+      if(t<0)return "";
       if(caught>=0)return thresholdLines["retirement.supper"];
       if(castAt<0)return "Cast   ·   E";
       return thresholdLines["retirement.float"];
@@ -307,8 +305,7 @@ export function createRetirement(stage:EscapeStage,context:EscapeContext):Escape
       const round=ease(t,2.01,2.83)-ease(t,4.35,5.61);
       lens.position.set(-1.12*round,1.7-.35*bend,
         seatZ+(frontZ-seatZ)*ease(t,1.2,2.02)-2.46*ease(t,2.83,4.34));
-      return {phase:t<4.6?"knock":"customers",caption:t<3.84?thresholdLines["retirement.still"]:
-        t<5.89?"":t<8.48?thresholdLines["retirement.loaves"]:
+      return {phase:t<4.6?"knock":"customers",caption:t<5.89?"":t<8.48?thresholdLines["retirement.loaves"]:
         t<10.9?thresholdLines["retirement.tell"]:
         t<14.77?thresholdLines["retirement.word"]:
         thresholdLines["retirement.thoughtful"],

@@ -129,7 +129,7 @@ export function createBoot(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
       start.copyFrom(p);heading.copyFrom(lens.rotation);return knock?0:-1;
     },
     interact(){if(!near()||knock)return false;knock=true;sfx.play("cottage-knock");return true;},
-    caption:()=>near()?"Knock on the window   ·   E":time<4?lines["winter.trail"]:"",
+    caption:()=>near()?"Knock on the window   ·   E":"",
     finish(t,reduced){
       beats(t);pose(t);
       const q=ease(t,0,1.35),lean=ease(t,2.15,5.75),pan=ease(t,9.61,11.31);
@@ -268,10 +268,10 @@ export function createPenny(stage:EscapeStage,{sfx,state}:EscapeContext):EscapeS
     const self=buyer===1,raise=self?0:ease(t,.06,1.12);
     const reveal=ease(t,3.22,4.64)*raise;
     const pointAt=ease(age,4.46,5.8),auction=age>=firstAsk;
-    const talking=age>=0&&(t<0?age<4.2||auction&&age<lastAsk+2.02:t>=2.42&&t<5.13);
+    const talking=age>=0&&(t<0?age<6.36||auction&&age<lastAsk+2.02:t>=2.42&&t<5.13);
     const price=prices.reduce((n,_,i)=>age>=firstAsk+i*interval?i:n,-1);
     board.write(t>=2.42?"SOLD":price<0?"LOT XVI":prices[price],
-      t>=2.42?self?"To Mr Galvik":"To the gentleman in the back":age<0?"Ring for service":"One shopkeeper");
+      t>=2.42?self?"Owner: Galvik  ·  Self-employed shopkeeper":"To the gentleman in the back":age<0?"Ring for service":"One shopkeeper");
     for(const glow of flames)glow(clock);
     button.position.y=1.395-.059*(ease(age,0,.09)-ease(age,.09,.27));
     hammer.rotation.z=.029+.93*(ease(t,1.4,2.1)-ease(t,2.23,2.42));
@@ -314,10 +314,10 @@ export function createPenny(stage:EscapeStage,{sfx,state}:EscapeContext):EscapeS
       buyer=1;sfx.play("copper-roll");return true;
     },
     caption(){
-      if(age<0)return facing()?"Ring the bell   ·   E":lines["lot.enter"];
+      if(age<0)return facing()?"Ring the bell   ·   E":"";
       if(age<4.2)return lines["lot.sale"];
       if(age<6.36)return lines["lot.who"];
-      if(age<firstAsk)return lines["lot.me"];
+      if(age<firstAsk)return "";
       if(age<lastAsk)return lines["lot.price"];
       if(age<lastAsk+1.85)return lines["lot.last"];
       return (facing()?"Bid one penny   ·   E":"Return to the bell to bid")+"     /     Pass   ·   Wait";

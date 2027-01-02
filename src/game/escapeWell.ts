@@ -167,7 +167,7 @@ export function createWell(stage:EscapeStage,context:EscapeContext):EscapeStory{
     caption(){
       if(flight<0)return lens.position.z>=RIM?"Jump   ·   E":thresholdLines["well.wish"];
       if(chase<0)return "";
-      return chase<2.52?thresholdLines["well.floor"]:chase<6.36?thresholdLines["well.swords"]:"";
+      return chase<2.52?thresholdLines["well.floor"]:"";
     },
     finish(t,reducedMotion){
       const dt=t-previous;previous=t;time+=dt;

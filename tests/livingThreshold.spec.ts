@@ -46,7 +46,7 @@ test("the four passages share a shop, respect visibility and release their camer
   await page.keyboard.down("w");
   try{
     await expect(ward).not.toHaveAttribute("data-journey","choices",{timeout:50000});
-    await expect(page.locator(".ward-verdict")).toContainText("notice");
+    await expect(page.locator(".ward-verdict")).toContainText("I’ll do two weeks");
     const player=()=>page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectPlayer());
     const p=await player();
     await expect.poll(async()=>{const q=await player();return Math.hypot(q.x-p.x,q.z-p.z);}).toBeGreaterThan(.05);
@@ -65,27 +65,9 @@ test("previewing the ferry lands just inside the locked entrance and a rescue le
   await page.locator("#menu-dev").click();
   await expect(page.locator("#save-status")).toContainText("Dev Mode",{timeout:45000});
   const hint=page.locator(".ward-hint"),ward=page.locator("#threshold");
-  // Observe actual decoded speech starts, including the line back at the
-  // till. A successful response alone does not establish audible playback.
-  await page.evaluate(()=>{
-    const start=AudioBufferSourceNode.prototype.start;
-    const stop=AudioBufferSourceNode.prototype.stop;
-    const played=new WeakMap<AudioBufferSourceNode,number>();
-    const offsets:number[]=[],stopped:number[]=[];
-    AudioBufferSourceNode.prototype.start=function(when,offset,duration){
-      if(this.buffer&&this.buffer.duration>10&&duration&&offset&&this.context.state==="running"){
-        played.set(this,Math.round(offset*1000));
-        offsets.push(Math.round(offset*1000));
-      }
-      start.call(this,when,offset,duration);
-    };
-    AudioBufferSourceNode.prototype.stop=function(when){
-      const offset=played.get(this);
-      if(offset!==undefined)stopped.push(offset);
-      stop.call(this,when);
-    };
-    (window as any).playedOffsets=offsets;
-    (window as any).stoppedOffsets=stopped;
+  const oldReels:string[]=[];
+  page.on("request",request=>{
+    if(/threshold-(ferry|trapdoor)\.mp3/.test(request.url()))oldReels.push(request.url());
   });
   const gate=()=>page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectCellarGate());
   const before=await gate();
@@ -100,17 +82,12 @@ test("previewing the ferry lands just inside the locked entrance and a rescue le
     await page.keyboard.down("w");
     try{await expect(ward).toHaveAttribute("data-phase",/.+/,{timeout:30000});}
     finally{await page.keyboard.up("w");}
+    if(kind==="ferry")await expect(ward.locator("p")).toContainText("How much to take me back?",{timeout:32000});
     await expect(ward).not.toHaveAttribute("data-journey",kind,{timeout:110000});
     expect(await gate()).toEqual(before);
     if(kind==="ferry"){
-      await expect(page.locator(".ward-verdict")).toContainText("Of my own front door.");
-      const {thresholdCues}=await import("../src/game/escapeVoiceCues.ts");
-      for(const key of ["ferry.board","ferry.paid","ferry.bank","ferry.return"] as const){
-        const offset=thresholdCues.ferry![key]![0];
-        await expect.poll(()=>page.evaluate(()=>(window as any).playedOffsets)).toContain(offset);
-      }
-      // The ferry returns facing away from the door. Q still owns this
-      // reply unless another shop control is using the key.
+      await expect(page.locator(".ward-verdict")).toBeHidden();
+      expect(oldReels).toEqual([]);
       const guarded=await page.evaluate(()=>{
         const input=document.createElement("input"),dialog=document.createElement("dialog");
         document.body.append(input,dialog);
@@ -122,10 +99,6 @@ test("previewing the ferry lands just inside the locked entrance and a rescue le
         return inputFree&&dialogFree&&blueprintFree;
       });
       expect(guarded).toBe(true);
-      await expect(page.locator(".ward-verdict")).toBeVisible();
-      await page.keyboard.press("q");
-      await expect(page.locator(".ward-verdict")).toBeHidden();
-      expect(await page.evaluate(()=>(window as any).stoppedOffsets)).toContain(thresholdCues.ferry!["ferry.return"]![0]);
       const p=await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectPlayer());
       expect(p.x).toBeCloseTo(-4);expect(p.z).toBeCloseTo(10.3);expect(Math.cos(p.yaw)).toBeCloseTo(-1);
       await expect(hint).toBeHidden();

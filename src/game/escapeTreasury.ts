@@ -178,7 +178,7 @@ export function createTable(stage:EscapeStage,context:EscapeContext):EscapeStory
     },
     caption(){
       return walls[1].age>=0?thresholdLines["table.chest"]:walls[0].age>.48?
-        thresholdLines["table.wall"]:thresholdLines["table.floor"];
+        thresholdLines["table.wall"]:"";
     },
     finish(t,reduced){
       sounds(t);animate(clock+t);open(ease(t,.15,1.07));
@@ -268,7 +268,7 @@ export function createMimic(stage:EscapeStage,context:EscapeContext):EscapeStory
       start.copyFrom(p);heading.copyFrom(lens.rotation);
       return p.z>=8.33?0:-1;
     },
-    caption(){return spread<1?thresholdLines["mimic.gold"]:lens.position.z<6.12?
+    caption(){return spread<1?"":lens.position.z<6.12?
       thresholdLines["mimic.count"]:thresholdLines["mimic.hundred"];},
     finish(t,reduced){
       sounds(t);
@@ -280,7 +280,7 @@ export function createMimic(stage:EscapeStage,context:EscapeContext):EscapeStory
       breath.diffuse.set(1,.03,.015);
       if(t>=5.1){returning??=emerge(context);returning.render(t-5.1,reduced);}
       return {phase:t<1.45?"teeth":t<5.1?"swallowed":"spit",
-        caption:t>=6.15?thresholdLines["mimic.one"]:t>2&&t<4.64?thresholdLines["mimic.inside"]:"",
+        caption:t>=6.15?thresholdLines["mimic.one"]:"",
         blackout:t<5.1?ease(t,1.14,1.41):1-ease(t,5.1,5.42)+ease(t,8.27,8.82),
         done:t>=8.84,rendered:t>=5.1};
     },

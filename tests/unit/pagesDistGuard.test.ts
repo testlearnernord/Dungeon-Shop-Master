@@ -21,7 +21,7 @@ function fixture(){
   put("dist/assets/index-123.js","console.log('compiled')");
   put("dist/assets/index-123.css","body{color:inherit}");
   const audio=[
-    "voice/galvik-prologue.mp3",
+    "voice/galvik-prologue.mp3","voice/galvik-prologue-alric.mp3",
     ...Object.keys(thresholdCues).map(room=>"voice/threshold-"+room+".mp3"),
     "the-long-way-home.mp3","a-hero-at-last.mp3","sfx/barley.mp3",
     "voice/lane.mp3","voice/bread.mp3","voice/slow.mp3","voice/hand.mp3","voice/tomorrow.mp3",
@@ -66,7 +66,7 @@ test("Pages dist contains correctly based JS/CSS, 32 creature sounds and all req
     const status=verifyPagesDist(root);
     assert.equal(status.base,BASE);
     assert.equal(status.htmlAssets,2);
-    assert.equal(status.audio.count,62+Object.keys(thresholdCues).length);
+    assert.equal(status.audio.count,63+Object.keys(thresholdCues).length);
     assert.equal(status.models.count,3);
     assert.equal(status.hq.count,12);
     assert.equal(status.audio.bytes>0,true);
@@ -82,12 +82,14 @@ test("broken Pages base and missing production files fail independently",()=>{
     rmSync(resolve(root,"dist/assets/index-123.js"));
     assert.throws(()=>verifyPagesDist(root),/Vite HTML asset.*missing/);
     put("dist/assets/index-123.js","console.log('compiled')");
-    const reel="audio/voice/threshold-ferry.mp3";
+    const reel="audio/voice/threshold-market.mp3";
     rmSync(resolve(root,"dist/"+reel));
-    assert.throws(()=>verifyPagesDist(root),/threshold-ferry/);
+    assert.throws(()=>verifyPagesDist(root),/threshold-market/);
     put("dist/"+reel,readFileSync(resolve(root,"public/"+reel)));
     put("dist/audio/no-safe-passage.mp3","truncated audio");
     assert.throws(()=>verifyPagesDist(root),/differs from source/);
+    rmSync(resolve(root,"public/audio/voice/galvik-prologue-alric.mp3"));
+    assert.throws(()=>verifyPagesDist(root),/The Price of Bread dialogue missing/);
     rmSync(resolve(root,"public/audio/voice/galvik-prologue.mp3"));
     assert.throws(()=>verifyPagesDist(root),/Prologue narration missing/);
   }finally{rmSync(root,{recursive:true,force:true});}

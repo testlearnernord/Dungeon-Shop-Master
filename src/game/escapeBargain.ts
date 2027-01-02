@@ -161,6 +161,10 @@ export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:
     seal.diffuse.set(1-.21*bargain,.77-.47*bargain,.55+.45*bargain);
     seal.intensity=1+.39*bargain;
   }
+  // Accept a quick decision without cutting off the question that makes
+  // the refusal intelligible. Only play the unheard part before the stamp.
+  const offerAt=2.15,answered=4.38;
+  const exchange=(age:number)=>age<offerAt?lines["deed.read"]:age<answered?lines["deed.offer"]:"";
   // Project the centre ray into the angled sheet. Both axes must hit
   // one printed choice. Never accept a yaw alone above the desk.
   function selected(){
@@ -182,7 +186,7 @@ export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:
       time+=dt;
       const p=lens.position;p.x=Math.max(-1.67,Math.min(1.67,p.x));p.z=Math.max(-1.84,Math.min(3.08,p.z));
       if(read<0&&p.z>=2.48)read=time;
-      preside(time,read<0&&time<3);
+      preside(time,read<0?time<3:time-read>=offerAt&&time-read<answered);
       const side=selected();underline.setEnabled(side>=0&&decision<0);
       underline.position.set((side===1?1:-1)*offset*width/px,(.5-(buttonTop+buttonHeight-12)/py)*height,-.016);
       if(decision>=0){heading.copyFrom(lens.rotation);start.copyFrom(p);}
@@ -196,13 +200,22 @@ export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:
     caption(){
       if(lens.position.z<2.48)return lines["deed.enter"];
       const i=selected();
-      return i<0?(time-read<2.55?lines["deed.read"]:"Aim at REFUSE or SIGN   ·   E"):i?"Sign   ·   E":"Refuse   ·   E";
+      const words=exchange(time-read);
+      const choice=i<0?"":i?"Sign   ·   E":"Refuse   ·   E";
+      return words&&choice?words+"   ·   "+choice:words||choice||"Aim at REFUSE or SIGN   ·   E";
     },
     finish(t,reduced){
+      const remaining=Math.max(0,answered-(time-read));
+      if(t<remaining){
+        const age=time-read+t;
+        preside(time+t,age>=offerAt);
+        return {phase:"reading",caption:exchange(age),blackout:0,done:false};
+      }
+      t-=remaining;
       const q=ease(t,0,1.1),sign=decision===1;
       const strike=sign?8.19:7.14,age=t-strike;
       (sign?renewal:refusal)(t);
-      preside(time+t,sign?t>=3.88&&t<6.45||t>8.66:t>=2.02&&t<4.26||t>7.72,sign?ease(t,1.15,3.29):0);
+      preside(time+remaining+t,sign&&(t>=3.88&&t<6.45||t>8.66),sign?ease(t,1.15,3.29):0);
       underline.setEnabled(false);
       const look=ease(t,sign?3.2:1.54,sign?3.99:2.08)*(1-ease(t,6.11,6.92));
       const inspect=ease(t,.18,1.12)*(1-look);
@@ -222,7 +235,7 @@ export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:
       const end=sign?11.05:10.72;
       return {phase:sign?"signature":"refuse",caption:sign?
         t<2.61?"":t<3.88?lines["deed.name"]:t<6.45?lines["deed.soul"]:t<8.19?lines["deed.ask"]:t<8.66?"":lines["deed.renew"]:
-        t<2.02?lines["deed.refuse"]:t<4.26?lines["deed.offer"]:t<7.14?lines["deed.answer"]:t<7.72?"":lines["deed.decline"],
+        t<2.02?lines["deed.refuse"]:t<3.37?"":t<6.55?lines["deed.answer"]:"",
         blackout:ease(t,end-.72,end),done:t>=end};
     },
   };

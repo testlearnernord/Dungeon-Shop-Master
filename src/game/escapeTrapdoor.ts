@@ -224,13 +224,13 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
           porter.animate("move",t,arrival*3.88,null,Infinity,0,0,null,false);
           porter.standOn(footing);
           if(t>ARRIVAL+.32)caption=thresholdLines["trapdoor.arrival"];
-        }else if(t>IMPACT+3.22)caption=thresholdLines["trapdoor.floor"];
+        }
       }else if(!beat.shop){
         const distance=(t-GRIP)*1.02;
         placePorter(distance-3.29);
         porter.root.rotation.y=0;
         boots.pose(porter,lens,distance,t,reduced);
-        if(t>GRIP+.5)caption=thresholdLines["trapdoor.drag"];
+        if(t>GRIP+.32)caption=t<GRIP+2.01?thresholdLines["trapdoor.drag"]:thresholdLines["trapdoor.fell"];
       }else{
         blink.render(t,reduced);
         if(t>SHOP_BLINK+.6)caption=thresholdLines["trapdoor.shop"];

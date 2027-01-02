@@ -1,6 +1,6 @@
 import {test,expect} from "@playwright/test";
 
-test("walk home from the Dev Mode seal, take her hand and hear the reply in the bedroom",async({page},info)=>{
+test("walk home from the Dev Mode seal, take her hand and read the reply in the bedroom",async({page},info)=>{
   test.setTimeout(360000);
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
@@ -9,13 +9,23 @@ test("walk home from the Dev Mode seal, take her hand and hear the reply in the 
   await expect(page.locator("#save-status")).toContainText("Dev Mode",{timeout:50000});
   const ward=page.locator("#threshold"),body=page.locator("body");
   await page.evaluate(async()=>{
-    // Voice and air use detached media. Capture audible playback, not a network request.
+    // A fast frame can miss a line in a poll. Capture each chapter where
+    // it actually appeared, independently from the audio playback probe.
+    const ward=document.querySelector("#threshold")!;
+    const caption=ward.querySelector("p")!;
+    const keys={lane:"Who locked up?",bread:"Did you go back and check?",slow:"How much bread",
+      hand:"Leave him the key tomorrow",tomorrow:"I’d like that."};
+    new MutationObserver(()=>{
+      for(const [name,words] of Object.entries(keys))if(caption.textContent?.includes(words))
+        document.body.dataset[name]=ward.getAttribute("data-phase")??"walk";
+    }).observe(caption,{childList:true,subtree:true,characterData:true});
     const play=HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play=function(){
       const name=this.src.split("/").pop()?.split(".")[0];
       if(name&&["lane","bread","slow","hand","tomorrow","barley"].includes(name))
         this.addEventListener("playing",()=>{
-          if(this.volume>0)document.body.dataset[name]=document.querySelector("#threshold")?.getAttribute("data-phase")??"walk";
+          if(name!=="barley")document.body.dataset.obsoleteTake=name;
+          else if(this.volume>0)document.body.dataset.barley=ward.getAttribute("data-phase")??"walk";
         },{once:true});
       return play.call(this);
     };
@@ -46,5 +56,6 @@ test("walk home from the Dev Mode seal, take her hand and hear the reply in the 
   expect(back.x).toBeCloseTo(-.85,1);
   await expect(page.locator(".ward-verdict")).toBeHidden();
   await expect(page.locator("#music-home-audio")).toHaveJSProperty("paused",true);
+  await expect(body).not.toHaveAttribute("data-obsolete-take",/.+/);
   expect(errors).toEqual([]);
 });

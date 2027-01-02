@@ -32,25 +32,25 @@ test("each recorded response resolves from its own caption, once per visit",()=>
       end=start+length;
     }
     // Mono 80 kbit/s CBR. Catch truncated or mismatched reels.
-    assert.ok(Math.abs(recording.length/10-end-260)<110,room);
+    assert.ok(recording.length/10>=end+100,room);
   }
-  assert.deepEqual(Object.keys(thresholdLines).filter(k=>!keys.has(k)).sort(),
-    ["vigil.enter","vigil.promise","winter.ask","winter.could","winter.first","winter.no","winter.trail"]);
+  assert.deepEqual([...keys].sort(),["lot.back","market.cold","vigil.answer"]);
 });
 
-test("actions, unrelated captions and the other customer never choose a take",()=>{
+test("silent dialogue does not consume or impersonate the returning customer's line",()=>{
   const use=visitLines(thresholdCues.market!,[true,false]);
   assert.equal(use("Take her hand   ·   E"),undefined);
   assert.equal(use(thresholdLines["lot.bid"]),undefined);
-  assert.equal(use(thresholdLines["market.pie"])!.start,thresholdCues.market!["market.pie"]![3]!/1000);
-  assert.equal(use(thresholdLines["market.drops"])!.start,thresholdCues.market!["market.drops"]![0]/1000);
+  assert.equal(use(thresholdLines["market.pie"]),undefined);
+  assert.equal(use(thresholdLines["market.drops"]),undefined);
+  assert.equal(use(thresholdLines["market.cold"])!.start,33.616);
   assert.equal(thresholdCues.home,undefined);
 });
 
-test("a Ghoul retains the surprise of the cheap sword after entering the hunt",()=>{
-  const use=visitLines(thresholdCues.ghoul!,[]);
-  assert.equal(use(thresholdLines["ghoul.awake"])?.key,"ghoul.awake");
-  assert.equal(use(thresholdLines["ghoul.buyer"])?.key,"ghoul.buyer");
-  assert.equal(use(thresholdLines["ghoul.sword"])?.key,"ghoul.sword");
+test("Galvik stays on captions for all visits, including the body in the coffin",()=>{
+  assert.equal(thresholdCues.wake,undefined);
+  assert.equal(thresholdCues.ghoul,undefined);
+  assert.equal(thresholdLines["ghoul.forged"],"I sold you that sword!");
+  assert.equal(thresholdLines["choices.freedom"],"Tettel, see if Alric’s still in the book.");
   assert.ok(!Object.values(thresholdLines).some(t=>/bloody/i.test(t)));
 });

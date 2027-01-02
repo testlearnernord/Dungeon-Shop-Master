@@ -1,3 +1,4 @@
+import {prologueShop} from "./prologueShop.ts";
 import type {Scene} from "@babylonjs/core/scene";
 import type {FreeCamera} from "@babylonjs/core/Cameras/freeCamera";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
@@ -18,7 +19,7 @@ import {spawnTerrainEffect} from "./terrainFx.ts";
 
 const span=(t:number,a:number,b:number)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
 const ease=(t:number)=>t*t*(3-2*t);
-type Action="hero.walk"|"hero.idle"|"combat.defend.parry"|"combat.death";
+type Action="shop.conversation"|"shop.checkout.paid"|"hero.walk"|"hero.idle"|"combat.defend.parry"|"combat.death";
 
 function cast(scene:Scene,hq:HqHeroPresentationScene|undefined,name:string){
   const id="prologue-"+name;
@@ -34,13 +35,13 @@ function cast(scene:Scene,hq:HqHeroPresentationScene|undefined,name:string){
   return {
     root,
     get loading(){return request?.state.status==="loading";},
-    pose(action:Action,progress:number,dragging=false){
-      const equipment=dragging?unarmed:identity.equipment;
+    pose(action:Action,progress:number,handsFree=false,dialogue?:{speaker:string;speechTime:number;time:number}){
+      const equipment=handsFree?unarmed:identity.equipment;
       if(request?.state.status==="ready"){
         const anchor=request.state.actor.anchor;
         anchor.parent=root;
-        if(dragging)request.setOccupiedHands(["Left","Right"]);
-        if(request.pose(action,progress).status==="selected"){
+        request.setOccupiedHands(handsFree?["Left","Right"]:[]);
+        if(request.pose(action,progress,0,1,undefined,dialogue?{time:dialogue.time,speech:dialogue.speaker==="Alric"?"speaker":"silent",speechTime:dialogue.speechTime}:undefined).status==="selected"){
           legacy.root.setEnabled(false);
           return;
         }
@@ -53,7 +54,7 @@ function cast(scene:Scene,hq:HqHeroPresentationScene|undefined,name:string){
       legacy.root.position.y=fall*.18;
       legacy.legs[0].rotation.x=stride;legacy.legs[1].rotation.x=-stride;
       legacy.arms[0].rotation.x=action==="combat.defend.parry"?1.5:-stride;
-      legacy.arms[1].rotation.x=dragging?0:.65+stride;
+      legacy.arms[1].rotation.x=handsFree?0:.65+stride;
     },
     dispose(){request?.dispose();root.dispose(false,true);},
   };
@@ -62,6 +63,7 @@ function cast(scene:Scene,hq:HqHeroPresentationScene|undefined,name:string){
 /** A vignette inside the real Floor 01 room. All actions are sampled from
  * narration time. No campaign hero, terrain command, RNG or combat tick. */
 export function createPrologueAction(scene:Scene,worker:TettelVisual,hq?:HqHeroPresentationScene){
+  const shop=prologueShop(scene,worker);
   const stage=new TransformNode("prologue-crypt",scene);
   stage.setEnabled(false);
   const debtor=cast(scene,hq,"Alric"),survivor=cast(scene,hq,"Bram");
@@ -83,21 +85,43 @@ export function createPrologueAction(scene:Scene,worker:TettelVisual,hq?:HqHeroP
   let waitUntil=0;
   let burst:ReturnType<typeof spawnTerrainEffect>|undefined,last=83.62;
   return {
-    sample(t:number,f:ReturnType<typeof prologueFrame>,lens:FreeCamera,table:CellarTableVisuals["filmStage"]){
+    sample(clock:number,f:ReturnType<typeof prologueFrame>,lens:FreeCamera,table:CellarTableVisuals["filmStage"]){
       lens.maxZ=80;
-      const fight=f.id==="trap",rescue=f.id==="wall",haul=f.id==="tettel";
+      shop.pose(clock,f,lens);
+      const customer=f.id==="threshold"||f.id==="shop"||f.id==="glass"||f.id==="credit";
+      // Fight and wall use their original animation markers in local time.
+      const t=clock-(f.id==="trap"?1.31:f.id==="wall"?1.89:0);
+      const approach=f.id==="table",fight=f.id==="trap",rescue=f.id==="wall",haul=f.id==="tettel";
       // Hold the cut for slow downloads. A failed asset or a stalled
       // request must still allow captions, fallback geometry and Skip.
-      const pending=(fight||rescue)&&(!table||ghoul.root.metadata.tripoStatus==="loading"||
+      const pending=(customer&&debtor.loading)||(fight||rescue)&&(!table||ghoul.root.metadata.tripoStatus==="loading"||
         (fight?debtor:survivor).loading);
       if(!pending)waitUntil=0;
       else if(!waitUntil)waitUntil=performance.now()+5000;
       if(pending&&performance.now()<waitUntil)return false;
-      stage.setEnabled(!!table&&(fight||rescue));
-      debtor.root.setEnabled(haul||fight&&!!table);
+      stage.setEnabled(!!table&&(approach||fight||rescue));
+      debtor.root.setEnabled(customer||haul||(approach||fight)&&!!table);
       survivor.root.setEnabled(rescue&&!!table);
+      if(customer){
+        const door=f.id==="threshold";
+        const step=ease(span(t,8,9.34));
+        debtor.root.parent=null;
+        debtor.root.rotationQuaternion=null;
+        if(door){
+          debtor.root.position.set(-4+.72*step,0,11.86-.86*step);
+          debtor.root.rotation.y=Math.PI+.48*step;
+        }else{
+          debtor.root.position.set(-3.28,0,-4.58);
+          debtor.root.rotation.y=-Math.PI/2;
+        }
+        const talking=f.speaker==="Alric",passing=t>=25.52&&t<26.91;
+        const startled=t>=21.8&&t<23.7;
+        debtor.pose(door&&step<1?"hero.walk":startled?"combat.defend.parry":passing?"shop.checkout.paid":talking?"shop.conversation":"hero.idle",
+          startled?span(t,21.8,23.7):passing?(t-25.52)/1.39:door&&step<1?step:(t*.47)%1,!startled,{...f,time:t});
+      }
       if(haul){
         const distance=7.2*ease(f.phase);
+        worker.root.setEnabled(true);
         worker.root.position.set(-4,0,4.6-distance);
         worker.root.rotation.y=Math.PI;
         worker.animate("move",t,distance,null,Infinity,0,0,null,true);
@@ -107,40 +131,50 @@ export function createPrologueAction(scene:Scene,worker:TettelVisual,hq?:HqHeroP
         debtor.root.rotationQuaternion=pose.rotation;
         debtor.pose("hero.idle",.25,true);
       }
-      if(!table||(!fight&&!rescue))return true;
+      if(!table||(!approach&&!fight&&!rescue))return true;
       stage.parent=table.root;
       const at=dungeonTileWorldCenter(table.layout,table.room);
       stage.position.set(at.x,0,at.z);
       const world=stage.computeWorldMatrix(true);
       // This close to the table the whole crypt fits inside half a
       // metre. Cull the cellar behind it and retain precision on the plate.
-      lens.maxZ=.52;
-      lens.position.copyFrom(Vector3.TransformCoordinates(new Vector3(f.x,f.y,f.z),world));
-      lens.setTarget(Vector3.TransformCoordinates(new Vector3(f.aimX,f.aimY,f.aimZ),world));
+      if(!approach){
+        lens.maxZ=.52;
+        lens.position.copyFrom(Vector3.TransformCoordinates(new Vector3(f.x,f.y,f.z),world));
+        lens.setTarget(Vector3.TransformCoordinates(new Vector3(f.aimX,f.aimY,f.aimZ),world));
+      }
       const {x,y,z}=table.root.scaling;
       const scale=.027;
       figures.scaling.set(scale/x,scale/y,scale/z);
       const step=x/scale;
       ghoul.root.setEnabled(ghoul.root.metadata.tripoStatus==="ready");
-      trap.setEnabled(fight);
+      trap.setEnabled(approach||fight);
       wall.setEnabled(rescue&&t>=83.62);
-      if(fight){
+      if(approach||fight){
         const retreat=span(t,57.56,60.87);
-        debtor.root.parent=figures;
+        debtor.root.parent=figures;debtor.root.rotationQuaternion=null;
         debtor.root.position.set((-1.85+4.35*retreat)*step,.28*span(t,60.18,60.66),0);
         debtor.root.rotation.y=-Math.PI/2;
-        if(t<56.8)debtor.pose("hero.idle",t%1);
+        if(approach){
+          // The two miniatures already occupy the same tiles when the
+          // cut takes us down to their height.
+          const entry=span(t,50.32,55.15);
+          debtor.root.position.z=-2.3*(1-entry)*z/scale;
+          debtor.root.rotation.y*=ease(span(entry,.73,1));
+          debtor.pose(entry<1?"hero.walk":"hero.idle",(t*.98)%1);
+        }else if(t<56.8)debtor.pose("hero.idle",t%1);
         else if(t<57.56)debtor.pose("combat.defend.parry",span(t,56.8,57.56));
         else if(t<60.91)debtor.pose("hero.walk",1-(retreat*3.7)%1);
         else debtor.pose("combat.death",span(t,60.91,62.12));
         ghoul.root.position.set((-5.4+1.6*span(t,54.9,57.28)+3.6*span(t,58.4,61.74))*step,0,.22);
         ghoul.root.rotation.y=Math.PI/2;
-        if(t<56.66)ghoul.animate("move",t-54.9);
+        if(approach)ghoul.animate("idle",t);
+        else if(t<56.66)ghoul.animate("move",Math.max(0,t-54.9));
         else if(t<57.28)ghoul.animate("windup",t-56.66);
         else if(t<57.61)ghoul.animate("strike",t-57.28);
         else if(t<58.33)ghoul.animate("recover",t-57.61);
         else ghoul.animate(t<61.74?"move":"idle",t-58.33);
-        // Leave the teeth half extended through Galvik’s sigh. Even if
+        // Leave the teeth half extended after Alric falls. Even if
         // a slow frame misses the thrust, its consequence stays legible.
         const extension=.05+3.1*span(t,60.86,60.98)*(1-.53*span(t,61.5,62.14));
         for(const spike of spikes){spike.scaling.y=extension;spike.position.y=.095+.215*extension;}
@@ -163,7 +197,7 @@ export function createPrologueAction(scene:Scene,worker:TettelVisual,hq?:HqHeroP
       return true;
     },
     dispose(){
-      burst?.dispose();debtor.dispose();survivor.dispose();ghoul.dispose();stage.dispose();
+      shop.dispose();burst?.dispose();debtor.dispose();survivor.dispose();ghoul.dispose();stage.dispose();
       for(const material of Object.values(paint))material.dispose();
     },
   };

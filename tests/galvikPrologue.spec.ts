@@ -5,7 +5,7 @@ test("the full prologue holds the real opening tick and hands the running shop t
   const errors:string[]=[];
   let release!:()=>void;
   const download=new Promise<void>(resolve=>{release=resolve;});
-  await page.route("**/audio/voice/galvik-prologue.mp3*",async route=>{
+  await page.route("**/audio/voice/galvik-prologue-alric.mp3*",async route=>{
     await download;await route.continue();
   });
   page.on("pageerror",error=>errors.push(error.message));
@@ -20,7 +20,7 @@ test("the full prologue holds the real opening tick and hands the running shop t
   await expect(reel).not.toHaveAttribute("data-shot",/.+/);
   expect(await page.locator("#music-shop-audio").evaluate((a:HTMLAudioElement)=>a.currentTime)).toBe(0);
   release();
-  await expect(reel).toHaveAttribute("data-shot","threshold",{timeout:25000});
+  await expect(reel).toHaveAttribute("data-shot","promise",{timeout:25000});
   await expect(reel.locator("img, canvas")).toHaveCount(0);
   const opening=await tick();
   const camera=()=>page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectPrologueCamera());
@@ -36,15 +36,15 @@ test("the full prologue holds the real opening tick and hands the running shop t
   await page.locator("#pause-prologue").click();
   await expect.poll(()=>reel.locator("audio").evaluate((a:HTMLAudioElement)=>a.currentTime),{timeout:20000}).toBeGreaterThan(1);
   await expect.poll(async()=>(await camera()).z,{timeout:15000}).not.toEqual(held.z);
-  await expect(reel).toHaveAttribute("data-shot","promise",{timeout:25000});
-  await expect(reel.locator("audio")).toHaveJSProperty("muted",true);
-  await expect(reel).toContainText(/Tettel I’d|candle burned/);
+  await expect(reel).toHaveAttribute("data-shot","threshold",{timeout:25000});
+  await expect(reel.locator("audio")).toHaveJSProperty("muted",false);
+  await expect(reel).toContainText(/After you|You all right|Come in/);
   if(process.env.DSM_THRESHOLD_STILLS){
     await page.keyboard.press("Space");
-    await page.screenshot({path:info.outputPath("promise.jpg")});
+    await page.screenshot({path:info.outputPath("threshold.jpg")});
     await page.keyboard.press("Space");
   }
-  await expect.poll(()=>reel.getAttribute("data-shot"),{timeout:60000}).toMatch(/portrait|tettel|forge|table|catacombs/);
+  await expect.poll(()=>reel.getAttribute("data-shot"),{timeout:60000}).toMatch(/portrait|stairs|table/);
   expect(await tick()).toBe(opening);
   const audio=await reel.locator("audio").evaluate((v:HTMLAudioElement)=>({
     audible:!v.muted&&!v.paused&&v.volume>0,seconds:v.currentTime,decoded:(v as any).webkitAudioDecodedByteCount,
@@ -103,7 +103,7 @@ test("reduced motion and muted preview returns to the title without touching eit
   });
   await page.locator("#menu-prologue").click();
   const reel=page.locator("#galvik-prologue");
-  await expect(reel).toHaveAttribute("data-shot","threshold",{timeout:45000});
+  await expect(reel).toHaveAttribute("data-shot","promise",{timeout:45000});
   await expect(page.locator("#voice-prologue")).toHaveText("Voice off");
   await expect(reel.locator("audio")).not.toHaveAttribute("src",/.+/);
   await expect(reel.locator("p")).not.toBeEmpty({timeout:20000});
@@ -111,7 +111,7 @@ test("reduced motion and muted preview returns to the title without touching eit
   await page.evaluate(()=>{(window as any).missingGeometry=true;});
   await expect(reel).toHaveAttribute("data-lighting","simple",{timeout:20000});
   await expect(reel).toHaveAttribute("data-picture","live",{timeout:20000});
-  await expect(reel).not.toHaveAttribute("data-shot","threshold",{timeout:30000});
+  await expect(reel).not.toHaveAttribute("data-shot","promise",{timeout:30000});
   await expect(reel.locator("img, canvas")).toHaveCount(0);
   await page.locator("#voice-prologue").click();
   await expect.poll(()=>reel.locator("audio").evaluate((a:HTMLAudioElement)=>!a.paused&&a.currentTime>14&&a.volume>0),{timeout:20000}).toBe(true);
@@ -139,7 +139,7 @@ test("a rejected narration start offers a real user gesture and resumes from the
   await expect(page.locator("#voice-prologue")).toHaveText("Play voice",{timeout:45000});
   await expect(reel).not.toHaveAttribute("data-shot",/.+/);
   await page.locator("#voice-prologue").click();
-  await expect(reel).toHaveAttribute("data-shot","threshold",{timeout:20000});
+  await expect(reel).toHaveAttribute("data-shot","promise",{timeout:20000});
   await expect.poll(()=>reel.locator("audio").evaluate((v:HTMLAudioElement)=>v.currentTime)).toBeGreaterThan(1);
   await page.keyboard.press("Escape");
   await expect(reel).toBeHidden({timeout:10000});

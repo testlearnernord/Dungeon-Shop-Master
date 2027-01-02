@@ -119,6 +119,6 @@ test("the false victory rolls on the balcony, then the painted city rises",async
   await expect.poll(()=>roll.evaluate(p=>getComputedStyle(p).transform)).not.toBe("none");
   if(process.env.DSM_THRESHOLD_STILLS)await page.screenshot({path:info.outputPath("victory.jpg")});
   await expect(ward).toHaveAttribute("data-phase","curtain",{timeout:28000});
-  await expect(page.locator(".ward-verdict")).toContainText("One waybread, please.",{timeout:32000});
+  await expect(page.locator(".ward-verdict")).toContainText("Can I pay you on the way back up?",{timeout:32000});
   await expect(page.locator("#music-credits-audio")).toHaveJSProperty("paused",true);
 });

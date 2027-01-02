@@ -33,7 +33,7 @@ test("every primary and alternate take decodes between silent boundaries",async(
     }
     return {count,bad};
   });
-  expect(result).toEqual({count:124,bad:[]});
+  expect(result).toEqual({count:4,bad:[]});
 });
 
 test("a stale decode, mute or cancellation cannot start a late response",async({page})=>{
@@ -56,23 +56,60 @@ test("a stale decode, mute or cancellation cannot start a late response",async({
       const buffer=await decode(bytes);decoded();return buffer;
     };
     let volume=1;
-    const speech=thresholdSpeech({visionVoiceBus:()=>({ctx,gain:ctx.createGain()}),
+    const cast=()=>thresholdSpeech({visionVoiceBus:()=>({ctx,gain:ctx.createGain()}),
       visionVolume:()=>volume},"market",[true,false]);
-    speech.update(thresholdLines["market.butter"]);
+    const speech=cast();
+    speech.update(thresholdLines["market.cold"]);
     speech.update("");
     await ready;
     await new Promise(resolve=>requestAnimationFrame(resolve));
     speech.update("");
-    const pie=thresholdLines["market.pie"];
-    speech.update(pie+"   ·   E");
-    speech.update(pie);
-    volume=0;speech.update(thresholdLines["market.back"]);
-    volume=1;speech.update(thresholdLines["market.back"]);
-    speech.update(thresholdLines["market.drops"]);
     speech.dispose();
-    speech.update(thresholdLines["market.extra"]);
+    // Start another visit. Only the matching visitor can start a take.
+    const next=cast();
+    await new Promise<void>(resolve=>{decoded=resolve;});
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    const pie=thresholdLines["market.cold"];
+    next.update(pie+"   ·   E");
+    next.update(pie);
+    volume=0;next.update(thresholdLines["market.back"]);
+    volume=1;next.update(thresholdLines["market.back"]);
+    next.update(thresholdLines["market.drops"]);
+    next.dispose();
+    next.update(pie);
     await ctx.close();
     return recorded;
   });
-  expect(starts).toEqual([30.82,19.694]);
+  expect(starts).toEqual([33.616]);
+});
+
+test("the two audible Galvik passages match the reference and the other captions remain silent",async({page})=>{
+  const result=await page.evaluate(async()=>{
+    const ctx=new OfflineAudioContext(1,1,48000);
+    async function read(name:string){
+      const response=await fetch("./audio/voice/"+name+".mp3");
+      const data=await ctx.decodeAudioData(await response.arrayBuffer());
+      return data.getChannelData(0);
+    }
+    const [original,edit]=await Promise.all([read("galvik-prologue"),read("galvik-prologue-alric")]);
+    let leak=0;
+    for(let i=0;i<edit.length;i++){
+      const t=i/48000;
+      if(t<33.8||t>35.74&&t<59.82||t>62.33)leak=Math.max(leak,Math.abs(edit[i]));
+    }
+    // Normalised correlation tolerates the loss of a second MP3 encode.
+    function match(from:number,at:number,duration:number){
+      let dot=0,source=0,cut=0;
+      for(let i=0;i<duration*48000;i++){
+        const a=original[Math.round(from*48000)+i],b=edit[Math.round(at*48000)+i];
+        dot+=a*b;source+=a*a;cut+=b*b;
+      }
+      return dot/Math.sqrt(source*cut);
+    }
+    return {duration:edit.length/48000,leak,love:match(.66,33.82,1.9),warning:match(58.87,59.84,2.45)};
+  });
+  expect(result.duration).toBeCloseTo(106.6,2);
+  expect(result.leak).toBeLessThan(.001);
+  expect(result.love).toBeGreaterThan(.97);
+  expect(result.warning).toBeGreaterThan(.97);
 });

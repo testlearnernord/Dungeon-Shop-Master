@@ -5,7 +5,6 @@ import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {aura,contact,inlay,metal,painted,Stonework} from "./arenaDressing.ts";
 import {flecks} from "./escapeFlecks.ts";
-import {thresholdLines} from "./escapeDialogue.ts";
 import {ease} from "./escapeJourney.ts";
 import {localPoint,passageRadius,shopPassages,throughPassage,worldPoint} from "./escapePassage.ts";
 import type {Crossing} from "./escapeReturn.ts";
@@ -145,7 +144,7 @@ export function createRotunda(stage:EscapeStage,context:EscapeContext){
   const wind=sfx.placedAmbience("barley.mp3",doors[1].frame);
   scene.onDisposeObservable.addOnce(()=>{birds.stop();wind.stop();});
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-  let secret=false,reveal=0,time=0,crossing:Crossing|undefined;
+  let secret=false,time=0,crossing:Crossing|undefined;
   function walk(dt:number){
     time+=dt;
     const p=lens.position,listener={x:p.x,z:p.z,yaw:lens.rotation.y};
@@ -182,7 +181,7 @@ export function createRotunda(stage:EscapeStage,context:EscapeContext){
     }
     if(!secret&&doors.slice(0,3).every(d=>d.open>=.86)){
       const last=doors[3];
-      secret=true;reveal=time;sfx.play("timber-strain",last.frame,listener);
+      secret=true;sfx.play("timber-strain",last.frame,listener);
       last.sign.setEnabled(true);last.pool.setEnabled(true);last.spill.setEnabled(true);
       last.door.root.setEnabled(true);last.surround.setEnabled(true);last.seal!.setEnabled(false);
     }
@@ -217,5 +216,5 @@ export function createRotunda(stage:EscapeStage,context:EscapeContext){
     return -1;
   }
   return {walk,get crossing(){return crossing;},
-    get caption(){return secret&&time-reveal<2.8?thresholdLines["choices.reveal"]:"";}};
+    caption:""};
 }
