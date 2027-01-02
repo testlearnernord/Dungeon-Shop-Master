@@ -97,3 +97,23 @@ body.curse-active #threshold:not([data-journey]) .ward-flash::before{
  #escape-picker .escape-routes{grid-template-columns:1fr}
  #escape-picker footer button{width:100%}
 }
+
+/* In the crypt the observer owns a pair of claws, not the shop reticle. */
+body:has(#threshold[data-journey="ghoul"]) #hud{visibility:hidden!important}
+#threshold:not([data-journey]) .combat-player,body.curse-ending .combat-player{display:none}
+#threshold[data-journey="ghoul"] p{box-sizing:border-box}
+.combat-player{position:absolute;inset:0;background:linear-gradient(#050c10bc,transparent 19% 73%,#060609da)}
+.combat-player::after{content:"";position:absolute;inset:0;z-index:4;background:#091319;opacity:var(--veil,0)}
+.combat-player.wounded{box-shadow:inset 0 0 9vmin #a5140e99}
+.combat-player .combat-wave{position:absolute;top:3%;width:100%;font-size:clamp(15px,1.35vw,22px)}
+.combat-player .combat-wave strong{font-family:var(--ld-face)}
+.combat-crosshair,.combat-contact{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%)}
+.combat-crosshair{width:5px;height:5px;background:#ffeac0;border:1px solid #251609;box-shadow:0 0 4px #000;transform:translate(-50%,-50%) rotate(45deg)}
+.combat-contact{top:57%;font:700 clamp(16px,1.4vw,25px)/1 var(--ld-face);color:#aff7d6}
+.wounded .combat-contact{color:#ffb6a4}
+.combat-resources{position:absolute;bottom:7.8%;width:100%;display:flex;justify-content:center;gap:2vw;--vital:#e56147}
+.combat-resources>div+div{--vital:#6ed1b6}
+.combat-resources label{font:600 clamp(13px,1.1vw,18px)/1.3 var(--ld-face);font-variant-numeric:tabular-nums}
+.combat-resources .arena-health-track{width:clamp(100px,18vw,290px);height:clamp(5px,.75vh,10px)}
+.combat-keys{position:absolute;bottom:2%;width:100%;color:#e8d6b7;font:clamp(12px,1.05vw,17px)/1.3 var(--ld-face)}
+@media(max-height:520px){body.curse-active:not(.curse-ending) #threshold[data-journey="ghoul"] p{bottom:19vh}}

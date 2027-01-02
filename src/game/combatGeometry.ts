@@ -15,6 +15,7 @@ export function rollInvulnerable(age: number): boolean {
   return age >= 0.09 && age <= 0.43;
 }
 
+export const PARRY_END=.36;
 export function parryActive(age: number): boolean {
-  return age >= 0.10 && age <= 0.36;
+  return age >= 0.10 && age <= PARRY_END;
 }

@@ -8,9 +8,11 @@ for(const [title,rooms,expected] of [
    ["table","retirement","replacement","replacement","stairs","lastCustomer","mimic","well"],
    ["trap","master","knock","customers","refuse","signature","gate","hatch",
      "recognition","embrace","teeth","swallowed","spit","strike","impact","title","cart","awake","grin"]],
+  ["the Ghoul can clear the first two parties on real motor contact",
+   ["ghoul"],["pair","trio","slain"]],
   ["the six new escapes, both toll endings and the quiet portrait",
    ["home","boot","penny","penny","ghoul","glass","credits"],
-   ["hand","door","portrait","family","drapes","refund","pursuit","attack","slain","glass","paper","lift","curtain"]],
+   ["hand","door","portrait","family","drapes","refund","pursuit","slain","glass","paper","lift","curtain"]],
 ] as const)test(title+" play to completion",async({page},info)=>{
   test.setTimeout(300000);
   const errors:string[]=[];
@@ -23,7 +25,7 @@ for(const [title,rooms,expected] of [
     await writeFile(info.outputPath(name+".jpg"),Buffer.from(src.split(",")[1],"base64"));
   });
   const phases=await page.evaluate(async kinds=>(await import("/Dungeon-Shop-Master/tests/escapeFixture.ts"))
-    .playRooms(kinds,window.saveFrame),[...rooms]);
+    .playRooms(kinds,window.saveFrame,kinds.length===1&&kinds[0]==="ghoul"),[...rooms]);
   expect(phases).toEqual(expected);
   expect(errors).toEqual([]);
 });

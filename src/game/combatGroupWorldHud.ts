@@ -29,12 +29,14 @@ export class CombatGroupWorldHud{
     private readonly specs:readonly CombatantSpec[],
     cueStartTime=0,
     private readonly displayName?:(id:string)=>string,
+    private readonly observerId?:string,
   ){
     this.cueTime=cueStartTime;
-    this.root.id="group-combat-world-hud";
+    if(!observerId)this.root.id="group-combat-world-hud";
     this.root.className="arena-world-hud";
     this.root.setAttribute("aria-hidden","true");
     for(const spec of specs){
+      if(spec.id===observerId)continue;
       const root=document.createElement("div");
       root.className="arena-actor-plate";
       root.dataset.actor=spec.team==="monsters"?"boss":"hero";
@@ -76,13 +78,14 @@ export class CombatGroupWorldHud{
     }
     const old=new Map(previous.actors.map(actor=>[actor.id,actor]));
     for(const actor of frame.actors){
+      if(actor.id===this.observerId)continue;
       const prior=old.get(actor.id);
       const diff=prior?actor.hp-prior.hp:0;
       if(Math.abs(diff)<.5)continue;
       const spec=this.specs.find(s=>s.id===actor.id);
       this.numbers.push((diff>0?"+":"")+Math.round(diff),
         diff>0?"heal":spec?.team==="heroes"?"troll":"hero",
-        new Vector3(actor.x,spec?.specialAbility==="grapple-throw"?7.2:2.5,actor.z));
+        new Vector3(actor.x,spec?.specialAbility==="grapple-throw"?7.2:this.observerId?1.52:2.5,actor.z));
     }
   }
 
@@ -109,10 +112,10 @@ export class CombatGroupWorldHud{
       }
       if(cue.kind!=="parry"&&cue.kind!=="dodge")continue;
       const actor=poses.get(cue.actorId);
-      if(!actor)continue;
+      if(!actor||cue.actorId===this.observerId)continue;
       this.numbers.push(cue.kind==="parry"?"PARRY!":"DODGE!",
         cue.kind==="parry"?"heal":"hero",
-        new Vector3(actor.x,2.4,actor.z));
+        new Vector3(actor.x,this.observerId?1.4:2.4,actor.z));
     }
     this.cueTime=time;
   }
@@ -128,13 +131,14 @@ export class CombatGroupWorldHud{
     const vw=window.innerWidth;
     const stride=36;
     for(const spec of this.specs){
+      if(spec.id===this.observerId)continue;
       const slot=this.plates.get(spec.id)!;
       const actor=actors.get(spec.id);
       if(!actor){slot.root.hidden=true;continue;}
       const isBoss=spec.specialAbility==="grapple-throw";
       const name=isBoss?"Cave Troll":spec.team==="monsters"?"Ghoul":
         this.displayName?.(spec.id)??spec.role;
-      const anchor=project(new Vector3(actor.x,isBoss?7.4:2.55,actor.z));
+      const anchor=project(new Vector3(actor.x,isBoss?7.4:this.observerId?2.08:2.55,actor.z));
       let point:CombatHudPoint|null=null;
       if(anchor){
         const width=isBoss?Math.max(164,Math.min(236,vw*.13)):Math.max(142,Math.min(204,vw*.11));

@@ -62,10 +62,11 @@ export function escapeCast(scene:Scene,name:string,identities:HqPresentationIden
       if(expired)fallback();
       return settled;
     },
-    pose(i:number,action:HqHeroAction,progress:number,face?:HqRuntimeFaceContext){
+    pose(i:number,action:HqHeroAction,progress:number,face?:HqRuntimeFaceContext,
+      transition?:ReturnType<typeof import("./hqCombatCue.ts").hqCombatTransition>,variant=0){
       if(!settled||legacy)return legacy?.[i];
       const request=requests[i];
-      if(request.pose(action,progress,0,1,undefined,face).status!=="selected")
+      if(request.pose(action,progress,variant,transition?.weight??1,transition?.source,face).status!=="selected")
         request.pose("hero.idle",progress);
     },
   };

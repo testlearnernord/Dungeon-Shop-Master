@@ -16,7 +16,7 @@ import "./cursedThreshold.css";
 
 const lines={
   boot:["Only one set of footprints. All left."],penny:["Freedom. One penny."],
-  ghoul:["What’s that smell?"],glass:["Tettel? Step away from the table."],credits:[""],home:[""],
+  ghoul:[thresholdLines["ghoul.awake"]],glass:["Tettel? Step away from the table."],credits:[""],home:[""],
   well:["I’ve dropped a fortune down wells. My turn."],
   table:["I know these flagstones. I put them there."],
   retirement:["Nobody’s ringing the bell."],
@@ -85,6 +85,8 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     armed=choice;
     if(choice)sfx.play("portal-lock");
   }):null;
+  // A walk can begin in the shop, before a vision or its shaders exist.
+  const heldTravel=new Set<string>();
   let trip:ReturnType<typeof createEscapeRoom>|null=null;
   let body:ReturnType<typeof createMerchantActions>|null=null;
   let revealFrames=0,enteredAt=0;
@@ -103,10 +105,11 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   function enter(choice:DoorChoice){
     preview=choice!=="next";
     kind=choice==="next"?journeyAt(store.state.escapeAttempts??0):choice;
-    trip=createEscapeRoom({shop:scene,player:camera,state:store.state,sfx,employee},kind);
+    trip=createEscapeRoom({shop:scene,player:camera,state:store.state,sfx,employee,overlay:ui},kind);
+    if(trip.story?.controls)for(const key of heldTravel)trip.story.controls.set(key,true);
     age=ending=ash=revealFrames=0;ready=false;enteredAt=performance.now();
-    body=createMerchantActions(trip.scene,trip.lens,()=>sfx.soundEnabled,()=>sfx.soundVolume,
-      ()=>kind!=="ghoul"&&(!trip?.story||!ending||!!trip.story.merchantView),
+    body=trip.story?.controls?null:createMerchantActions(trip.scene,trip.lens,()=>sfx.soundEnabled,()=>sfx.soundVolume,
+      ()=>!trip?.story||!ending||!!trip.story.merchantView,
       ()=>trip?.story?.merchantView??{ash},trip.cords);
 
     if(!preview)store.beginEscape();
@@ -182,8 +185,15 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     if(picker?.active){picker.key(event);return;}
     if(event.ctrlKey||event.metaKey||event.altKey)return;
     const code=event.code;
+    const travel=travelKeys.has(code);
+    if(travel)heldTravel.add(code);
     if(trip){
-      if(code==="KeyM"||travelKeys.has(code))return;
+      if(!ending&&trip.story?.controls&&(travel||ready&&code==="Space")){
+        event.preventDefault();event.stopImmediatePropagation();
+        if(travel||!event.repeat)trip.story.controls.set(code,true);
+        return;
+      }
+      if(code==="KeyM"||travel)return;
       event.stopImmediatePropagation();event.preventDefault();
       if(!event.repeat&&code==="KeyE")interact();
       if(!event.repeat&&(code==="Escape"||code==="KeyQ"))leave(true);
@@ -213,8 +223,29 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     }
     sfx.play("portal-lock");
   },true);
+  window.addEventListener("keyup",event=>{
+    heldTravel.delete(event.code);
+    trip?.story?.controls?.set(event.code,false);
+  },true);
+  // Pointer events only report the first button down and last button up.
+  // Also catch mouse chords so blocking during a held attack works and
+  // releasing either button cannot leave it stuck under pointer lock.
+  const pressButton=(event:MouseEvent)=>{
+    if(ready&&!ending)trip?.story?.controls?.set("Mouse"+event.button,true);
+  };
+  const releaseButton=(event:MouseEvent)=>trip?.story?.controls?.set("Mouse"+event.button,false);
+  canvas.addEventListener("mousedown",pressButton,true);
+  window.addEventListener("mouseup",releaseButton,true);
+  window.addEventListener("pointerup",releaseButton,true);
+  const release=()=>{heldTravel.clear();trip?.story?.controls?.clear();};
+  window.addEventListener("blur",release);
+  window.addEventListener("pointercancel",release);
+  document.addEventListener("visibilitychange",release);
+  document.addEventListener("pointerlockchange",()=>{if(!document.pointerLockElement)release();});
+  canvas.addEventListener("contextmenu",event=>{if(trip?.story?.controls)event.preventDefault();});
   canvas.addEventListener("pointerdown",event=>{
-    if(trip&&event.button===0)interact();
+    if(trip?.story?.controls)pressButton(event);
+    else if(trip&&event.button===0)interact();
     if(trip&&!document.pointerLockElement)void canvas.requestPointerLock()?.catch(()=>{});
   });
   function renderTrip(dt:number){
@@ -224,7 +255,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       // Shader frames spent waiting for actors do not warm the actors themselves.
       // Settle a stalled cast before rendering its first visible frame.
       const expired=performance.now()-enteredAt>=14000;
-      const castReady=(trip.story?.castReady?.(expired)??true)&&body?.settled;
+      const castReady=(trip.story?.castReady?.(expired)??true)&&(!body||body.settled);
       if((castReady||expired)&&!revealFrames)trip.story?.walk(0);
       trip.scene.render();
       if(!castReady&&!expired)return;
@@ -261,7 +292,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     }else{
       ending+=dt;
       if(trip.story){
-        if(!reduced.matches)lens.fov=camera.fov+(.96-camera.fov)*ease(ending,0,.6);
+        if(!reduced.matches&&!trip.story.controls)lens.fov=camera.fov+(.96-camera.fov)*ease(ending,0,.6);
         const beat=trip.story.finish(ending,reduced.matches);
         if(beat.done){leave(false,beat.flashColor??"#060408");return;}
         if(ui.dataset.phase!==beat.phase)ui.dataset.phase=beat.phase;

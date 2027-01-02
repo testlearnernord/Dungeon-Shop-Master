@@ -20,6 +20,7 @@ export interface EscapeContext{
   state:GameState;
   sfx:GameSfx;
   employee:()=>TettelVisual;
+  overlay?:HTMLElement;
 }
 export interface EscapeBeat{
   phase:string;
@@ -38,7 +39,8 @@ export interface EscapeStory{
   readonly roll?:{text:string,progress:number};
   readonly gain?:number;
   readonly merchantView?:import("./merchantActions.ts").MerchantView;
-  readonly score?:"home"|"credits"|"silence";
+  readonly score?:"home"|"credits"|"silence"|"combat";
+  readonly controls?:ReturnType<typeof import("./combatInput.ts").combatInput>;
   dispose?():void;
 }
 

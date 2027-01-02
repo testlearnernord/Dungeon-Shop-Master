@@ -41,6 +41,17 @@ export function dialogue(sfx:GameSfx,names:Take[],outside=false){
 
 /** Text-first cues. Keys stay stable when a take is added or a line is cut. */
 export const thresholdLines={
+  "ghoul.awake":"What’s that smell?",
+  "ghoul.hands":"Oh. That’s me.",
+  "ghoul.buyer":"Wait. I sold you that sword!",
+  "ghoul.retreat":"They’re running. From me.",
+  "ghoul.next":"Next, please.",
+  "ghoul.pair":"Two of you? I ought to charge admission.",
+  "ghoul.trio":"Look at that. A full party. Where were you on opening day?",
+  "ghoul.sword":"Well. At least the bloody sword works.",
+  "ghoul.spear":"Should’ve sold him a shorter spear.",
+  "ghoul.won":"Six customers. Nobody paid. Best day I’ve had in years.",
+  "ghoul.draw":"They’re waiting for me to close. So am I.",
   "wake.shift":"Your shift.",
   "ferry.board":"Passage to the other side. One way.",
   "ferry.paid":"For once, the fare’s already paid.",

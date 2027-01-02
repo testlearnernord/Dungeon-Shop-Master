@@ -25,7 +25,7 @@ import {CombatGroupWorldHud} from "./combatGroupWorldHud.ts";
 import {CombatPartyRoster} from "./combatPartyRoster.ts";
 import type {GameStore} from "./gameStore.ts";
 import {heroDisplayNames} from "./heroIdentity.ts";
-import {createHeroVisual,type HeroVisual} from "./heroVisual.ts";
+import {animateCombatHero,createHeroVisual,type HeroVisual} from "./heroVisual.ts";
 import type {HqCombatVisualAdapter} from "./hqCombatVisualAdapter.ts";
 import type {HqHeroPresentationScene,HqPresentationIdentity} from "./hqHeroPresentation.ts";
 import {createDungeonGhoulVisual,type GhoulVisual} from "./dungeonGhoulVisual.ts";
@@ -302,7 +302,7 @@ export class LiveGroupCombatArena{
         model.hero.root.metadata={...model.hero.root.metadata,
           hp:actor.hp,combatPhase:actor.phase,liveArenaOnly:true};
         const age=ghoulRecordedPhaseAge(fight.frames,id,frame.t);
-        animateHero(model.hero,actor.phase,frame.t,age);
+        animateCombatHero(model.hero,actor.phase,frame.t,age);
         model.hq?.update(model.spec,actor,frame.t,age,fight.frames,fight.cues??[],fight.actors,fight.id,fight.outcome,turn);
       }
       if(model.ghoul){
@@ -725,26 +725,4 @@ function fitBounds(actors:readonly CombatantSpec[]):{
   return {cx:(lowX+highX)/2,cz:(lowZ+highZ)/2,
     width:Math.max(12,highX-lowX+12),
     depth:Math.max(12,highZ-lowZ+12)};
-}
-
-function animateHero(
-  model:HeroVisual,phase:GroupPhase,time:number,phaseAge:number,
-):void{
-  const walking=phase==="move";
-  const swing=walking?Math.sin(time*12)*.46:0;
-  model.legs[0].rotation.x=swing;
-  model.legs[1].rotation.x=-swing;
-  model.arms[0].rotation.x=phase==="parry"?.65:
-    (phase==="strike"||phase==="windup")?.8:-swing*.55;
-  // A committed parry lifts the actual equipped weapon into the impact lane.
-  model.arms[1].rotation.x=phase==="parry"?-1.65:
-    phase==="strike"?-1.1:
-    phase==="cast"||phase==="heal"?-.65:swing*.55;
-  model.arms[1].rotation.z=phase==="parry"?-.38:0;
-  model.root.rotationQuaternion=null;
-  const roll=Math.min(1,Math.max(0,phaseAge/.53));
-  model.root.rotation.x=phase==="roll"?2*Math.PI*roll:0;
-  model.root.rotation.z=phase==="roll"?
-    .72*Math.sin(Math.PI*roll):phase==="parry"?-.22:0;
-  model.root.scaling.y=phase==="dead"?.48:1;
 }

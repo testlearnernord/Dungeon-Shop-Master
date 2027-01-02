@@ -6,7 +6,7 @@ import type {CombatStageBounds} from "./combatSpectatorStage.ts";
 
 /** The burial court. The broken front stays open for the spectator camera.
  * Every structural piece lies outside the original padded actor bounds. */
-export function buildCryptCombatArenaArt(scene:Scene,bounds:CombatStageBounds){
+export function buildCryptCombatArenaArt(scene:Scene,bounds:CombatStageBounds,enclosed=false){
   const {cx,cz,width,depth}=bounds;
   const halfW=width/2,halfD=depth/2;
   const {stone}=masonry(scene,false);
@@ -139,6 +139,21 @@ export function buildCryptCombatArenaArt(scene:Scene,bounds:CombatStageBounds){
       const piece=work.block(slate,cx+s*(halfW+1.1+.36*(i%3)),.06,z,.27+i%4*.11,.21,.4);
       piece.rotation.set(.16*i,i,.5);
     }
+  }
+  if(enclosed){
+    // Close the spectator cutaway when the lens can turn inside the ring.
+    const front=cz-halfD-3;
+    work.block(face,cx,3.8,front,width+9,8,1.3);
+    work.block(flank,cx,6.97,cz,width+10,.48,depth+10);
+    for(let i=-2;i<=2;i++){
+      const x=cx+i*(halfW+1)/2;
+      work.block(shafts,x,3.25,front+.86,1.15,7,1);
+      for(const y of [.35,5.65,6.24])work.block(trim,x,y,front+.82,1.42,.48,1.49);
+      work.block(bronze,x,2.4,front+1.35,.7,1.12,.18).rotation.z=Math.PI/4;
+      work.block(glint,x,2.4,front+1.49,.18,.64,.06).rotation.z=Math.PI/4;
+      aura(scene,x,2.4,front+1.56,"#48cbb1",1.82,.38);
+    }
+    for(const z of [-halfD,0,halfD])work.block(trim,cx,6.6,cz+z,width+6,.45,.8);
   }
   work.finish();
   scene.fogMode=Scene.FOGMODE_EXP2;

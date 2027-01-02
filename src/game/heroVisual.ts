@@ -233,3 +233,26 @@ export function setHeroVisualEquipment(model: HeroVisual, equipment: HeroEquipme
   model.root.metadata.swordVisible = sword;
   model.root.metadata.vestVisible = vest;
 }
+
+/** Lightweight combat fallback shared by the arena and first-person view. */
+export function animateCombatHero(
+  model:HeroVisual,phase:import("./groupCombat.ts").GroupPhase,time:number,phaseAge:number,
+):void{
+  const walking=phase==="move";
+  const swing=walking?Math.sin(time*12)*.46:0;
+  model.legs[0].rotation.x=swing;
+  model.legs[1].rotation.x=-swing;
+  model.arms[0].rotation.x=phase==="parry"?.65:
+    (phase==="strike"||phase==="windup")?.8:-swing*.55;
+  // A committed parry lifts the actual equipped weapon into the impact lane.
+  model.arms[1].rotation.x=phase==="parry"?-1.65:
+    phase==="strike"?-1.1:
+    phase==="cast"||phase==="heal"?-.65:swing*.55;
+  model.arms[1].rotation.z=phase==="parry"?-.38:0;
+  model.root.rotationQuaternion=null;
+  const roll=Math.min(1,Math.max(0,phaseAge/.53));
+  model.root.rotation.x=phase==="roll"?2*Math.PI*roll:0;
+  model.root.rotation.z=phase==="roll"?
+    .72*Math.sin(Math.PI*roll):phase==="parry"?-.22:0;
+  model.root.scaling.y=phase==="dead"?.48:1;
+}

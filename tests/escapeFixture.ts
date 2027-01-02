@@ -16,7 +16,7 @@ import {setupWallPortraitVisuals} from "../src/game/wallPortraitVisuals.ts";
 import {buildWorld} from "../src/game/world.ts";
 import {createTettelVisual} from "../src/game/tettelVisual.ts";
 
-export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>Promise<void>){
+export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>Promise<void>,holdAttack=false){
   const canvas=document.createElement("canvas");
   canvas.width=800;canvas.height=486;document.body.append(canvas);
   const engine=new Engine(canvas,true,{preserveDrawingBuffer:true});
@@ -119,7 +119,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         for(let i=0;i<Math.round(seconds*20)&&result<0;i++)result=story!.walk(.05);
         return result;
       };
-      const cast=kind==="ghoul"?["hunters",3] as const:kind==="replacement"?["notary",1] as const:
+      const cast=kind==="ghoul"?["hunters",1] as const:kind==="replacement"?["notary",1] as const:
         kind==="retirement"?["visitor",6] as const:kind==="market"?["neighbour",2] as const:null;
       const hq=!!cast&&import.meta.env.VITE_HQ_SHOP_PREVIEW==="1";
       // The fixture seeks through fishing much faster than a player. Let the
@@ -127,7 +127,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       const assembled=()=>!hq||!cast||Array.from({length:cast[1]},(_,i)=>
         scene.getTransformNodeByName(cast[0]+"-"+i+"-hq:anchor")?.isEnabled()).every(Boolean);
       // Development can be preparing all six unbaked portraits on one worker.
-      const deadline=performance.now()+(kind==="retirement"?90000:40000);
+      const deadline=performance.now()+(kind==="retirement"||kind==="ghoul"?90000:40000);
       while((!assembled()||story.castReady?.()===false)&&performance.now()<deadline)
         await new Promise(r=>setTimeout(r,40));
       if(!assembled()||story.castReady?.()===false)throw Error(kind+" never assembled the cast");
@@ -137,7 +137,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       story.walk(0);
       await draw("start");
       step(.1);
-      if(kind==="table"||kind==="glass"||kind==="boot"||kind==="retirement")await enclosed();
+      if(kind==="table"||kind==="glass"||kind==="boot"||kind==="retirement"||kind==="ghoul")await enclosed();
       if(kind==="wake"){
         const guest=scene.getTransformNodeByName("employee-mourner")!;
         const head=guest.getChildTransformNodes().find(n=>n.name==="mixamorig:Head")!;
@@ -223,9 +223,48 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         else if(!story.interact!())throw Error("change");
         end=step(.1);
       }
-      if(kind==="ghoul"){
-        p.x=1.3;step(3.82);await draw("pursuit");end=step(16);
-        if(!sounds.includes("ghoul-growl"))throw Error("ghoul");
+      if(kind==="ghoul"&&holdAttack){
+        story.controls!.set("Mouse0",true);
+        // Keep looking at the nearest living opponent. No HP, pose or
+        // contact injection. The final group should punish a held attack.
+        const party=Array.from({length:6},(_,i)=>scene.getTransformNodeByName("hunters-"+i)!);
+        const gap=(root:typeof party[number])=>Math.hypot(root.position.x-p.x,root.position.z-p.z);
+        for(let i=0;i<3000&&end<0;i++){
+          const active=party.filter(h=>h.isEnabled()&&h.metadata?.phase!=="dead").sort((a,b)=>gap(a)-gap(b));
+          if(active[0])eye.y=Math.atan2(active[0].position.x-p.x,active[0].position.z-p.z);
+          end=step(.05);
+          for(const [index,name] of [[1,"pair"],[3,"trio"]] as const){
+            if(party[index].isEnabled()&&!phases.includes(name)){
+              phases.push(name);await draw(name);
+            }
+          }
+        }
+        if(!sounds.includes("ghoul-claw-hit"))throw Error("no damage from player input");
+      }else if(kind==="ghoul"){
+        const input=story.controls!;
+        const mesh=scene.getMeshByName("ghoul-first-person-skin")!;
+        if(!mesh.isEnabled()||mesh.skeleton?.bones.length!==65||story.score!=="combat")
+          throw Error("missing the rig or combat score");
+        step(2.4);
+        input.set("KeyA",true);step(.2);input.set("KeyA",false);
+        if(p.x>-.55)throw Error("no steering");
+        const finger=mesh.skeleton!.bones.find(b=>b.name.endsWith("RightHandIndex2"))!.getTransformNode()!;
+        const resting=finger.rotationQuaternion!.clone();
+        input.set("Mouse2",true);step(.35);await draw("guard");
+        input.set("Mouse2",false);step(.4);
+        input.set("KeyD",true);input.set("Space",true);step(.2);await draw("dodge");
+        input.clear();step(.6);
+        if(p.x<2)throw Error("no directional dodge");
+        eye.y=Math.PI;
+        input.set("Mouse0",true);input.set("Mouse0",false);
+        step(.55);await draw("windup");step(.25);await draw("strike");
+        if(finger.rotationQuaternion!.equalsWithEpsilon(resting,.002))throw Error("rigid claw");
+        eye.y=0;step(1);
+        if(!sounds.includes("ghoul-growl")||!sounds.includes("ghoul-claw-whiff"))throw Error("no real miss");
+        if(step(12)>=0||sounds.includes("ghoul-death"))throw Error("scripted execution");
+        await draw("pursuit");
+        end=step(90);
+        if(sounds.filter(c=>c==="ghoul-death").length!==1)throw Error("missing fatal contact");
       }
       if(kind==="glass"){
         step(5.85);await draw("flood");step(1.21);await draw("bolt");end=step(5);
@@ -281,10 +320,6 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
           const aim=Math.atan2(.28-p.x,1.36-p.z);
           if(Math.abs(Math.sin(eye.y-aim))>.09||Math.cos(eye.y-aim)<0)throw Error("missed the gate");
           await draw("arrival");
-        }
-        if(kind==="ghoul"&&(i===24||i===25)){
-          if(sounds.includes("ghoul-hurt")!==(i===25)||beat.phase!==(i===25?"slain":"attack"))
-            throw Error("the hit and the downswing disagree");
         }
         if(kind==="glass"&&i===70){
           await draw("receipt");

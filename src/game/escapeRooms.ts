@@ -4,7 +4,8 @@ import {bindings} from "./escapeBindings.ts";
 import {ease,type Journey} from "./escapeJourney.ts";
 import type {EscapeContext,EscapeStory,EscapeStage} from "./escapeStage.ts";
 import {createBoot,createPenny} from "./escapeToll.ts";
-import {createGhoul,createGlass} from "./escapeReversal.ts";
+import {createGhoul} from "./escapeGhoul.ts";
+import {createGlass} from "./escapeReversal.ts";
 import {createCredits,createHome} from "./escapeHome.ts";
 import {createWell} from "./escapeWell.ts";
 import {createRetirement} from "./escapeRetirement.ts";
@@ -32,7 +33,7 @@ const rgb=Color3.FromHexString;
 const clamp=(v:number,lo:number,hi:number)=>Math.min(hi,Math.max(lo,v));
 
 
-/** A temporary first-person set, with no simulation, pathfinding or input owner. */
+/** Temporary first-person set. No campaign ticks, pathfinding or second camera controller. */
 export function createEscapeRoom(context:EscapeContext,kind:Journey){
   const scene=new Scene(context.shop.getEngine());
   scene.clearColor.set(.04,.023,.052,1);
@@ -70,7 +71,7 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
     undefined:stories[kind](stage,context);
   function walk(dt:number){
     const wasOutside=lens.position.z>=gate+1.1;
-    if(dt>0)walkThroughThreshold(player,lens);
+    if(dt>0)walkThroughThreshold(player,lens,!story?.controls);
     return passage?passage.walk(dt):story?story.walk(dt):corridor(dt,wasOutside);
   }
   if(story||passage)return {scene,lens,walk,story,passage,afterWalk:undefined,cords:undefined};

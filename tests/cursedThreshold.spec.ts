@@ -26,7 +26,7 @@ test("all three open doors lead back to the same shop across two full escape cyc
     await expect(hint).toBeVisible({timeout:15000});
     await page.keyboard.press("e");
     await expect(ward).toHaveAttribute("data-journey",kind,{timeout:25000});
-    await expect.poll(async()=>(await inspect()).walkZ).toBe(0);
+    await expect.poll(async()=>(await inspect()).walkZ).toBe(kind==="ghoul"?-3:0);
     await page.keyboard.press("p");
     await expect(page.locator("body")).not.toHaveClass(/blueprint-active/);
     if(index>=3&&kind!=="choices"){
