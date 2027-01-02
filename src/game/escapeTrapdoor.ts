@@ -1,21 +1,20 @@
 import {createGalvikBody} from "./galvikBody.ts";
-import type {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
-import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
+import {employeeFloorY} from "./employeeNavigation.ts";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {FreeCamera} from "@babylonjs/core/Cameras/freeCamera";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import type {Scene} from "@babylonjs/core/scene";
 import {aura,metal,Stonework} from "./arenaDressing.ts";
-import {dragPose} from "./bodyDrag.ts";
+import {dragPose,DRAG_LENGTH} from "./bodyDrag.ts";
 import {liveExpeditionLayout,tileAt} from "./dungeonLayout.ts";
-import {createRoomStones,shadeWallCrown} from "./dungeonMasonry.ts";
+import {dungeonTileSources,WALL_HEIGHT} from "./dungeonMasonry.ts";
 import {DUNGEON_WORLD_TILE_SIZE} from "./dungeonObservationOrientation.ts";
-import {dungeonRoomArtPlan,dungeonPassageArtPlan} from "./dungeonRoomArtPlan.ts";
+import {dungeonPassageArtPlan} from "./dungeonRoomArtPlan.ts";
 import {createDungeonStairwayProp} from "./dungeonStairProps.ts";
-import {dungeonFloorStairways} from "./dungeonStairways.ts";
-import {shaftFall} from "./escapeFlecks.ts";
-import {DROP,RELEASE,IMPACT,ARRIVAL,GRIP,SHOP_BLINK,ease,rescueBeat} from "./escapeJourney.ts";
+import {dungeonFloorStairways,exitStairSurface,exitTreadTop} from "./dungeonStairways.ts";
+import {shaftDescent} from "./escapeFlecks.ts";
+import {DROP,hatchFall,IMPACT,ARRIVAL,GRIP,SHOP_BLINK,ease,rescueBeat} from "./escapeJourney.ts";
 import {aisle,scoreEffects,type EscapeContext,type EscapeStage,type EscapeStory} from "./escapeStage.ts";
 import {createDungeonRoomArt,createDungeonPassageArt} from "./ghoulCryptArt.ts";
 import {shopFinish} from "./shopJoinery.ts";
@@ -25,23 +24,27 @@ import {createThresholdDoor,portalVeil} from "./thresholdDoor.ts";
 
 /** The same ankle grip as a normal recovery, seen from the other end.
  * The player sees his heels, the floor and the worker pulling him. */
-function draggedView(scene:Scene){
+function draggedView(scene:Scene,ground:(z:number)=>number,footing=ground){
   const actor=createGalvikBody(scene,"galvik-dragged"),rig=actor.root;
   rig.setEnabled(false);
   return {
     get settled(){return actor.settled;},
+    hide(){rig.setEnabled(false);},
     pose(worker:TettelVisual,lens:FreeCamera,distance:number,t:number,reduced:boolean){
       worker.animate("move",t,distance,null,Infinity,0,0,null,true);
+      worker.standOn(footing);
       const yaw=worker.root.rotation.y;
-      const pose=dragPose(worker.dragGrip(),yaw,()=>0);
+      // Allow the bulk of Galvik's coat under his shoulder blades.
+      const pose=dragPose(worker.dragGrip(),yaw,z=>ground(z)+.045);
       rig.setEnabled(true);
       rig.position.copyFrom(pose.boots);rig.rotationQuaternion=pose.rotation;
       actor.pose({resting:true,dragged:true});
       const bump=reduced?0:Math.sin(distance*16)*.013+Math.sin(distance*5)*.021;
       lens.position.copyFrom(pose.shoulders);
       lens.position.z-=Math.cos(yaw)*.24;
-      lens.position.y=.39+bump;
-      lens.rotation.set(-.235+bump*.51,yaw-.135,.115+bump);
+      lens.position.y=Math.max(lens.position.y+.2,ground(lens.position.z)+.37)+bump;
+      const slope=Math.atan2(ground(pose.boots.z)-ground(pose.shoulders.z),DRAG_LENGTH);
+      lens.rotation.set(-.235-slope*.78+bump*.51,yaw-.135,.115+bump);
     },
     dispose:actor.dispose,
   };
@@ -53,7 +56,7 @@ function shopGlimpse(context:EscapeContext){
   const {shop}=context;
   const lens=new FreeCamera("threshold-return",Vector3.Zero(),shop);
   lens.minZ=.025;lens.fov=1.03;
-  const boots=draggedView(shop);
+  const boots=draggedView(shop,employeeFloorY);
   return {
     get settled(){return boots.settled;},
     render(t:number,reduced:boolean){
@@ -71,7 +74,7 @@ function shopGlimpse(context:EscapeContext){
         boots.pose(worker,lens,metres+3.46,t,reduced);
         shop.activeCamera=lens;shop.render();
       }finally{
-        shop.activeCamera=camera;
+        boots.hide();shop.activeCamera=camera;
         root.position.copyFrom(pos);root.rotation.y=yaw;root.setEnabled(shown);
         for(const m of hide)m.isVisible=true;
       }
@@ -82,7 +85,7 @@ function shopGlimpse(context:EscapeContext){
 
 export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeStory{
   const {scene,lens,lamp,surface}=stage;
-  const {iron,wood,woodEdge,bronze,gold,stone,floor}=shopFinish(scene);
+  const {iron,wood,woodEdge,bronze,gold}=shopFinish(scene);
   const walk=aisle(lens,1.08,4.92);
   const heading=lens.rotation.clone();
   lens.position.y+=DROP;
@@ -119,7 +122,7 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
   lamp(0,DROP+2.75,4.5,"#f7a453",2.4,6);
   lamp(0,DROP+1.4,8.7,"#b780ff",1.3,4);
   // The hole is open from the hinged leaves to the sanctuary ceiling.
-  const ceiling=4.5,centre=4.98,shaft=new Stonework(scene,"lift-shaft");
+  const ceiling=WALL_HEIGHT,centre=4.98,shaft=new Stonework(scene,"lift-shaft");
   const ember=metal(scene,"hot-coals","#f99b36");
   ember.emissiveColor=new Color3(1,.32,.045);
   for(const side of [-1,1]){
@@ -140,51 +143,37 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
     }
   }
   shaft.finish();
-  const grit=shaftFall(scene,DROP,ceiling,centre,false);
+  const descent=shaftDescent(stage,context.sfx,hatchFall,DROP,ceiling,centre);
   const fallLight=lamp(0,DROP-1,centre,"#f99247",1.58,4.2);
 
-  // Use the viewer's tile size, one atlas per block, entrance decoration,
-  // both actual exits and their passage fixtures, rather than a sealed box.
+  // Project the visible entrance of this campaign's LIVE floor. Share tile
+  // sources and room plans with the viewer, without borrowing its HUD or fog.
   const layout=liveExpeditionLayout(context.state,1);
-  const plan=dungeonRoomArtPlan(layout).find(p=>p.room.id==="pilot-entrance")!;
+  const {roomArt,wallPrefab,floorAt}=dungeonTileSources(scene,layout);
   const way=dungeonFloorStairways(layout)[0],tile=DUNGEON_WORLD_TILE_SIZE;
   const z=centre+4.78;
   const world=(cell:{x:number;z:number})=>
     new Vector3((cell.x-way.x)*tile,0,z+(cell.z-way.z)*tile);
-  const roomStone=createRoomStones(scene,floor).get(plan.theme)!;
-  const prefab=(name:string,width:number,height:number,mat:typeof floor)=>{
-    const mesh=MeshBuilder.CreateBox(name,{width,depth:width,height},scene);
-    mesh.material=mat;mesh.position.y=-900;mesh.isPickable=false;
-    return mesh;
-  };
-  const wall=prefab("catacomb-wall",tile-.025,ceiling,stone);
-  shadeWallCrown(wall,1);
-  const hall=prefab("catacomb-hall",tile,.10,roomStone);
-  const path=prefab("catacomb-path",tile,.09,floor);
-  const nearby=(x:number,z:number)=>Math.abs(x-way.x)<=8&&Math.abs(z-way.z)<=3;
-  for(let dx=-8;dx<=8;dx++)for(let dz=-3;dz<=3;dz++){
-    const x=way.x+dx,row=way.z+dz,type=tileAt(layout,x,row);
-    const block=type==="wall"?wall:type==="room"?hall:path;
-    if(block===wall&&Math.abs(dx)>3&&Math.abs(dz)>1)continue;
-    const mesh=block.createInstance("catacomb-"+x+"-"+row);
-    mesh.position.copyFrom(world({x,z:row}));mesh.position.y=block===wall?ceiling/2:-.05;
+  const nearby=(x:number,row:number)=>Math.abs(x-way.x)<=8&&Math.abs(row-way.z)<=3;
+  for(let row=0;row<layout.height;row++)for(let x=0;x<layout.width;x++){
+    if(!nearby(x,row))continue;
+    const type=tileAt(layout,x,row);
+    const block=type==="wall"?wallPrefab:floorAt(row*layout.width+x,type==="room");
+    const mesh=block.createInstance("dungeon-"+type+"-"+x+"-"+row);
+    mesh.position.copyFrom(world({x,z:row}));
+    if(block===wallPrefab)mesh.position.y=ceiling/2;
   }
   for(const detail of dungeonPassageArtPlan(layout))
     if(nearby(detail.cell.x,detail.cell.z))createDungeonPassageArt(scene,detail,world(detail.cell));
-  createDungeonRoomArt(scene,plan,world(plan.room),0);
+  for(const plan of roomArt)
+    if(nearby(plan.room.x,plan.room.z))createDungeonRoomArt(scene,plan,world(plan.room));
   for(const side of [-1,1])surface(11.5*side,ceiling+.14,z,20,.28,19);
   surface(0,ceiling+.14,centre-3.1,3,.28,3);
   surface(0,ceiling+.14,centre+8.1,3,.28,13);
-  const stair=createDungeonStairwayProp(scene,way,world(way));
-  stair.scaling.setAll(1.42);
-  for(const part of [stair,...stair.getChildMeshes()]){
-    const face=part.material as StandardMaterial;
-    face.diffuseTexture=stone.diffuseTexture;face.bumpTexture=stone.bumpTexture;
-    face.specularColor.set(.066,.06,.054);
-    face.emissiveColor.scaleInPlace(.48);
-  }
-  const stairLift=(offset:number)=>ease(offset,-1.47,-1.05)*(.61+.36*ease(offset,-.79,.72));
-  const veil=portalVeil(scene,0,z+.96,2);
+  createDungeonStairwayProp(scene,way,world(way));
+  const ground=(at:number)=>exitStairSurface(at-z);
+  const footing=(at:number)=>exitTreadTop(at-z);
+  const veil=portalVeil(scene,0,z+.91,2.96,1.82);
   const blue=lamp(0,2.4,z-.67,"#6aedff",1,7);
   for(const side of [-1,1]){
     lamp(side*4.86,2.4,z-4.9,"#ffa252",2.15,8);
@@ -193,51 +182,51 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
   const porter=createTettelVisual(scene,"curse-rescue");
   let loaded=false;
   void porter.ready.then(()=>{loaded=true;});
-  const boots=draggedView(scene);
+  const boots=draggedView(scene,ground,footing);
+  function placePorter(offset:number){
+    const at=z+offset;
+    porter.root.setEnabled(true);
+    porter.root.position.set(-.23,ground(at),at);
+  }
   const blink=shopGlimpse(context);
-  let wind:ReturnType<typeof context.sfx.shaftWind>;
-  const stopWind=()=>{wind?.stop();wind=undefined;};
   const sounds=scoreEffects(context.sfx,[[0,"portal-lock"],[.11,"rock-crumble"],
-    [IMPACT-.045,"curse-impact"],[ARRIVAL-.46,"light-kindled"],
+    [IMPACT,"stone-impact"],[ARRIVAL-.46,"light-kindled"],
     [GRIP+.14,"curse-drag"],[GRIP+1.26,"curse-drag"],[GRIP+2.48,"curse-drag"],
     [SHOP_BLINK-.33,"light-kindled"],[SHOP_BLINK+.59,"curse-drag"],
     [SHOP_BLINK+1.75,"curse-drag"],[SHOP_BLINK+2.86,"curse-drag"]]);
   porter.root.setEnabled(false);
   return {
     castReady:()=>loaded&&boots.settled&&blink.settled,
-    walk(){heading.copyFrom(lens.rotation);return walk.walk();},
+    walk(){
+      heading.copyFrom(lens.rotation);
+      const result=walk.walk();
+      if(result>=0)descent.launch.copyFrom(walk.start);
+      return result;
+    },
     finish(t,reduced){
       const beat=rescueBeat(t);
-      grit(t,beat.drop,reduced);
-      if(t>=RELEASE&&t<IMPACT-.045){
-        wind??=context.sfx.shaftWind();
-        wind?.follow(beat.drop/(DROP+1.4));
-      }else stopWind();
+      descent.draw(t,reduced,heading,beat);
       sounds(t);veil(t,1);blue.intensity=.93+.14*Math.sin(t*4);
       fallLight.position.y=DROP-beat.drop;
       fallLight.intensity=(1-ease(beat.drop,DROP-8,DROP-4))*(1.55+.45*Math.sin(beat.drop*1.72));
       const swing=ease(t,.05,.52)*1.53;
       flaps[0].rotation.z=-swing;flaps[1].rotation.z=swing;
       let caption="";
-      if(t<IMPACT){
-        const held=1-ease(t,0,.45);
-        lens.position.set(walk.start.x*held,walk.start.y-beat.drop,walk.start.z);
-        lens.rotation.set(heading.x*held+(reduced?.25*(1-held):beat.pitch),
-          Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*held,reduced?0:-.42*ease(t,.6,IMPACT));
-      }else if(t<GRIP){
+      if(t<IMPACT)return {...beat,caption};
+      if(t<GRIP){
         const arrival=ease(t,ARRIVAL-.12,GRIP-.52);
-        lens.position.set(-.37,.19,centre-.12);
+        lens.position.set(-.37,ground(centre)+.19,centre-.12);
         lens.rotation.set(-.133-.21*arrival,-.47*(1-ease(t,IMPACT+3.11,ARRIVAL))+.076,reduced?0:.19);
         if(t>=ARRIVAL){
-          porter.root.setEnabled(true);
-          porter.root.position.set(-.3,stairLift(-.73-2.56*arrival),z-.73-2.56*arrival);
+          placePorter(.59-3.88*arrival);
           porter.root.rotation.y=Math.PI*(1-ease(t,GRIP-1.02,GRIP-.25));
-          porter.animate("move",t,arrival*2.56,null,Infinity,0,0,null,false);
+          porter.animate("move",t,arrival*3.88,null,Infinity,0,0,null,false);
+          porter.standOn(footing);
           if(t>ARRIVAL+.32)caption="Oh, thank the gods. Tettel.";
         }else if(t>IMPACT+3.22)caption="Floor One. I know that stain.";
       }else if(!beat.shop){
-        const distance=(t-GRIP)*.84;
-        porter.root.setEnabled(true);porter.root.position.set(-.3,stairLift(distance-3.29),z-3.29+distance);
+        const distance=(t-GRIP)*1.02;
+        placePorter(distance-3.29);
         porter.root.rotation.y=0;
         boots.pose(porter,lens,distance,t,reduced);
         if(t>GRIP+.5)caption="Tettel? I’m still breathing.";
@@ -247,6 +236,6 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
       }
       return {...beat,caption,rendered:beat.shop};
     },
-    dispose(){stopWind();blink.dispose();porter.dispose();boots.dispose();},
+    dispose(){descent.stop();blink.dispose();porter.dispose();boots.dispose();},
   };
 }

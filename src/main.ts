@@ -824,11 +824,6 @@ engine.runRenderLoop(() => {
   // One cinematic director advances BEFORE deciding which scene renders.
   // Both scenes continue to observe the single authoritative world clock.
   observationTransition.update(engine.getDeltaTime()/1000);
-  // Table proximity is an audio-only projection. Viewer and arena cues
-  // retain priority; entering or leaving the table does not touch world time.
-  soundtrack.setVisionGain(threshold.visionGain);
-  if(!arena.isActive&&!dungeon.isActive)
-    soundtrack.setScene(threshold.visionMusic??(threshold.cartMusic?"cart":threshold.marketMusic?"market":observationTransition.isTransitioning?"dungeon":ambientScene()));
   const frameMs=ignoreNextClockFrame?0:engine.getDeltaTime();
   ignoreNextClockFrame=false;
   // Read-only crosshair affordance. Avoid costly pointer projections at 144Hz.
@@ -899,6 +894,12 @@ engine.runRenderLoop(() => {
     tableVisuals.updateLiveFloor(dungeon.selectedLiveFloor,camera.position);
     presentShop(()=>profile("scene-render",()=>scene.render()));
   }
+  // Use the frame just presented, including landing and lethal contact.
+  // Table proximity is an audio-only projection. Viewer and arena cues
+  // retain priority; entering or leaving the table does not touch world time.
+  soundtrack.setVisionGain(threshold.visionGain);
+  if(!arena.isActive&&!dungeon.isActive)
+    soundtrack.setScene(threshold.visionMusic??(threshold.cartMusic?"cart":threshold.marketMusic?"market":observationTransition.isTransitioning?"dungeon":ambientScene()));
   const now=performance.now();
   const gapMs=lastResolutionFrame?now-lastResolutionFrame:0;
   lastResolutionFrame=now;

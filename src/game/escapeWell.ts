@@ -1,16 +1,16 @@
-import {shaftFall} from "./escapeFlecks.ts";
+import {shaftDescent} from "./escapeFlecks.ts";
 import {aura,Stonework} from "./arenaDressing.ts";
 import {applyCaveWorldUV} from "./dungeonSurfaces.ts";
 import {shopFinish} from "./shopJoinery.ts";
 import {buildCaveTrollArenaArt} from "./caveTrollArenaArt.ts";
 import {createTripoCaveTrollVisual} from "./tripoCaveTrollVisual.ts";
 import {CAVE_LAVA_RADIUS} from "./groupCombat.ts";
-import {cartBeat,ease} from "./escapeJourney.ts";
+import {cartBeat,ease,wellFall,WELL_HEIGHT as HEIGHT,VAULT} from "./escapeJourney.ts";
 import type {EscapeStage,EscapeStory,EscapeContext} from "./escapeStage.ts";
 import {winterCart} from "./escapeCart.ts";
 import {gildedSign} from "./escapeUnderworld.ts";
 
-const HEIGHT=36,CENTRE=4.8,JUMP=.49,DOWN=JUMP+Math.sqrt(2*(HEIGHT+1.18)/9.81);
+const CENTRE=4.8,RIM=1.17;
 function wishingWell({scene,lamp,surface}:EscapeStage){
   const {stone,floor,wood,woodEdge,bronze,gold}=shopFinish(scene);
   const well=new Stonework(scene,"wishing-well");
@@ -72,20 +72,20 @@ export function createWell(stage:EscapeStage,context:EscapeContext):EscapeStory{
   const troll=mauler.root;
   troll.position.set(0,0,14.36);troll.rotation.y=Math.PI;
   const travelLight=wishingWell(stage);
-  const spray=shaftFall(scene,HEIGHT,12,CENTRE,true);
+  const descent=shaftDescent(stage,sfx,wellFall,HEIGHT,12,CENTRE,VAULT);
   lamp(-4,6,8,"#ff8745",2.31,17);lamp(5,7,10,"#ffc39e",1.82,18);
   const cart=winterCart(stage),ride=sfx.cartRide();
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   sfx.prepareCombatSamples();
-  const eye=lens.position.y,heading=lens.rotation.clone(),launch=lens.position.clone();
+  const eye=lens.position.y,heading=lens.rotation.clone();
   lens.position.y=HEIGHT+eye;
   let loaded=false,time=0,flight=-1,chase=-1,distance=0,windup=-1;
-  let wind:ReturnType<typeof sfx.shaftWind>,hit=false;
+  let hit=false;
   void mauler.ready.then(()=>{loaded=true;});
-  function jump(){
-    if(flight>=0||lens.position.z<1.17)return false;
-    flight=0;launch.copyFrom(lens.position);
-    sfx.play("rock-crumble");wind=sfx.shaftWind();
+  function jump(source?:"keyboard"|"pointer"){
+    if(source!=="keyboard"||flight>=0||lens.position.z<RIM)return false;
+    flight=0;descent.launch.copyFrom(lens.position);
+    sfx.play("rock-crumble");
     return true;
   }
   function boss(dt:number,moved:number,swing=-1){
@@ -137,7 +137,9 @@ export function createWell(stage:EscapeStage,context:EscapeContext):EscapeStory{
   }
   let previous=0;
   return {
-    get merchantView(){return cart.seated()?{seated:true}:undefined;},
+    get score(){return chase>=0&&!cart.seated()?"chase" as const:undefined;},
+    get gain(){return hit&&!cart.seated()?0:1;},
+    get merchantView(){return cart.seated()?{seated:true,boundSeat:cart.seat}:undefined;},
     castReady:()=>loaded&&cart.ready(),
     interact:jump,
     walk(dt){
@@ -147,28 +149,22 @@ export function createWell(stage:EscapeStage,context:EscapeContext):EscapeStory{
       boss(dt,0);
       if(flight<0){
         p.x=Math.max(-1.11,Math.min(1.11,p.x));p.z=Math.max(-2.66,Math.min(2.24,p.z));
-        if(p.z>=2.24)jump();
         return -1;
       }
       flight+=dt;
-      const takeoff=ease(flight,0,JUMP+.22),fall=4.905*Math.max(0,flight-JUMP)**2;
-      p.set(launch.x*(1-takeoff),eye+HEIGHT+1.18*ease(flight,0,JUMP)-fall,
-        launch.z+(CENTRE-launch.z)*takeoff);
-      spray(flight,fall,reduced.matches);
-      const look=ease(flight,0,.81)*(1-ease(flight,DOWN-.9,DOWN));
-      // Looking down to jump must not pitch the camera through vertical.
-      const aim=context.player.rotation.x;
-      lens.rotation.x=aim+(Math.max(aim,reduced.matches?.27:1.28)-aim)*look;
-      travelLight.position.y=p.y;wind?.follow(Math.min(1,fall/(HEIGHT+1.18)));
-      if(flight>=DOWN){
-        wind?.stop();wind=undefined;travelLight.setEnabled(false);
+      const frame=wellFall.sample(flight);
+      descent.draw(flight,reduced.matches,context.player.rotation,frame);
+      travelLight.position.y=p.y;
+      if(frame.landed){
+        p.set(0,eye,CENTRE);lens.rotation.copyFrom(context.player.rotation);
+        travelLight.setEnabled(false);
         sfx.play("rock-crumble");sfx.play("troll-roar");
-        p.y=eye;chase=0;
+        chase=0;
       }
       return -1;
     },
     caption(){
-      if(flight<0)return lens.position.z>1.17?"Jump   ·   E":"I wish to get to the bottom of this.";
+      if(flight<0)return lens.position.z>=RIM?"Jump   ·   E":"I wish to get to the bottom of this.";
       if(chase<0)return "";
       return chase<2.52?"Floor Ten. Should’ve been more specific.":chase<6.36?"I haven’t even got a bloody spoon.":"";
     },
@@ -184,7 +180,7 @@ export function createWell(stage:EscapeStage,context:EscapeContext):EscapeStory{
           Math.atan2(Math.sin(yaw-heading.y),Math.cos(yaw-heading.y))*q,0);
         boss(dt,0,.43+t);animateArena(time);
       }else if(!hit){
-        hit=true;sfx.play("troll-impact");sfx.play("curse-impact");
+        hit=true;sfx.play("troll-impact");
       }
       if(roadTime<0)return {phase:t<cut?"strike":"impact",blackout:ease(t,cut-.055,cut+.04),
         flashColor:"#000",done:false,caption:""};
@@ -193,6 +189,6 @@ export function createWell(stage:EscapeStage,context:EscapeContext):EscapeStory{
       cart(roadTime,reducedMotion,beat);
       return beat;
     },
-    dispose(){wind?.stop();ride.stop();cart.dispose();},
+    dispose(){descent.stop();ride.stop();cart.dispose();},
   };
 }

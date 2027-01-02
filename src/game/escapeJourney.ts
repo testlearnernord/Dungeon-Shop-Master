@@ -22,11 +22,22 @@ export function ease(t:number,from:number,to:number){
   return u*u*(3-2*u);
 }
 
-/** The latch releases before gravity takes over. Every picture and cue
- * below the hatch uses the same impact time, including slow frames. */
+/** Release, contact and depth come from the same clock for both shafts.
+ * The well starts at the apex of a vault, the hatch ends at floor level. */
+export function shaftMotion(release:number,travel:number){
+  const impact=release+Math.sqrt(2*travel/9.81);
+  return {release,travel,impact,sample(time:number){
+    const elapsed=Math.max(0,time-release);
+    const landed=time>=impact;
+    const drop=landed?travel:9.81*elapsed*elapsed/2;
+    return {drop,depth:drop/travel,landed};
+  }};
+}
 export const DROP=42;
-export const RELEASE=.26;
-export const IMPACT=RELEASE+Math.sqrt(2*(DROP+1.4)/9.81);
+export const hatchFall=shaftMotion(.26,DROP+1.4);
+export const IMPACT=hatchFall.impact;
+export const WELL_HEIGHT=36,VAULT=1.18;
+export const wellFall=shaftMotion(.49,WELL_HEIGHT+VAULT);
 export const ARRIVAL=IMPACT+5.9;
 export const GRIP=ARRIVAL+3.45;
 export const SHOP_BLINK=GRIP+4.4;
@@ -40,8 +51,7 @@ export function rescueBeat(t:number){
     glimpse(GRIP+.11,SHOP_BLINK-.15)+glimpse(SHOP_BLINK+.1,RESCUE_END-.36);
   const phase=falling?"fall":light<=0?"blackout":shop?"shop":t>=GRIP?"drag":t>=ARRIVAL?"arrival":"entrance";
   return {phase,shop,blackout:1-light,done:t>=RESCUE_END,
-    drop:Math.min(DROP+1.4,4.905*Math.max(0,t-RELEASE)**2),
-    pitch:ease(t,.06,.65)*1.23-ease(t,IMPACT-.86,IMPACT)*2.22};
+    ...hatchFall.sample(t)};
 }
 
 // Seconds on the road, starting at the first hoofbeats under the title.

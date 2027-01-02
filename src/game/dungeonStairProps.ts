@@ -4,7 +4,8 @@ import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Scene} from "@babylonjs/core/scene";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
-import type {DungeonStairway} from "./dungeonStairways.ts";
+import {EXIT_STEPS,exitTreadTop,type DungeonStairway} from "./dungeonStairways.ts";
+import {getDungeonSurfaces} from "./dungeonSurfaces.ts";
 
 const material=(scene:Scene,name:string,hex:string,glow=0)=>{
   const m=new StandardMaterial(name,scene);
@@ -16,9 +17,10 @@ export function createDungeonStairwayProp(
   scene:Scene,way:DungeonStairway,world:Vector3,
 ):Mesh{
   const prefix="dungeon-"+way.kind+"-stair-"+way.id;
-  const root=MeshBuilder.CreateBox(prefix,
-    {width:1.84,depth:1.65,height:.2},scene);
-  root.position.set(world.x,.16,world.z);
+  const exit=way.kind==="exit";
+  const root=MeshBuilder.CreateBox(prefix,exit?
+    {width:1.85,depth:1.86,height:.1}:{width:1.84,depth:1.65,height:.2},scene);
+  root.position.set(world.x,exit?0:.16,world.z);
   root.material=material(scene,prefix+"-slate","#393e3d");
   root.metadata={dungeonStairwayId:way.id,visualKind:"3d-stairway",
     destinationFloor:way.destinationFloor,kind:way.kind,
@@ -34,6 +36,24 @@ export function createDungeonStairwayProp(
   const stone=material(scene,prefix+"-stone","#71685a");
   const trim=material(scene,prefix+"-trim",
     way.kind==="sealed"?"#ac5349":way.kind==="descend"?"#c19a55":"#65ad9d",.29);
+  if(exit){
+    const {first,run,count,base,end}=EXIT_STEPS;
+    const slate=getDungeonSurfaces(scene).stone;
+    for(let i=0;i<count;i++){
+      const front=first+i*run,depth=i===count-1?end-front:run;
+      const h=exitTreadTop(front)-base;
+      make("step-"+i,1.77,h,depth,0,base+h/2,front+depth/2,slate);
+    }
+    const crown=exitTreadTop(end)+2.16;
+    for(const side of [-1,1]){
+      const x=.94*side;
+      make(side<0?"post-left":"post-right",.23,crown,.34,x,crown/2,.83,slate);
+      make("capital-"+side,.34,.18,.42,x,crown-.09,.83,stone);
+      make("band-"+side,.26,.07,.37,x,crown-.33,.83,trim);
+    }
+    make("lintel",2.28,.24,.46,0,crown+.12,.83,trim);
+    return root;
+  }
   for(let i=0;i<4;i++){
     const height=way.kind==="descend"?.10+.05*i:.28+.10*i;
     make("step-"+i,1.35,height,.39,0,height/2+.08,-.57+i*.39,stone);

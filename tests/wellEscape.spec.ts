@@ -7,6 +7,9 @@ test("the fourteenth door gives the player a chase and a ride, then restores the
   await page.goto("./?e2e-main-menu");
   await expect(page.locator("#new-game")).toBeEnabled({timeout:35000});
   await page.evaluate(async()=>{
+    localStorage.setItem("dungeon-shop-master-music-v1",JSON.stringify({
+      enabled:true,volume:.35,selected:{combat:"blood-on-credit.mp3"},
+    }));
     const {createGameState}=await import("/Dungeon-Shop-Master/src/game/gameState.ts");
     const {CampaignStorage}=await import("/Dungeon-Shop-Master/src/game/campaignSave.ts");
     await new CampaignStorage().saveGame({...createGameState(7351),escapeAttempts:13,shopClosed:true});
@@ -34,15 +37,31 @@ test("the fourteenth door gives the player a chase and a ride, then restores the
   await expect(ward).toHaveAttribute("data-journey","well",{timeout:45000});
   await page.keyboard.down("w");
   try{
-    await expect.poll(async()=>(await inspect()).walkZ,{timeout:26000}).toBeGreaterThan(2.3);
+    await expect.poll(async()=>(await inspect()).walkZ,{timeout:26000}).toBeCloseTo(2.24,2);
+    await page.locator("#renderCanvas").dispatchEvent("pointerdown",{button:0});
+    await page.evaluate(()=>new Promise<void>(resolve=>{
+      let frames=0;
+      function step(){if(++frames<6)requestAnimationFrame(step);else resolve();}
+      requestAnimationFrame(step);
+    }));
+    expect((await inspect()).walkZ).toBeCloseTo(2.24,2);
+    await expect(ward.locator("p")).toContainText("Jump");
   }finally{await page.keyboard.up("w");}
+  await page.keyboard.press("e");
   await expect(ward.locator("p")).toContainText("Floor Ten",{timeout:47000});
+  const chase=page.locator("#music-combat-audio");
+  await expect(music).toHaveText("A Place to Die – Reimagined V10");
+  await expect(chase).toHaveJSProperty("paused",false);
+  expect(await chase.evaluate((a:HTMLAudioElement)=>a.currentTime)).toBeGreaterThanOrEqual(19.99);
   await expect(page.locator("#hud .crosshair")).toBeVisible();
   await page.keyboard.down("d");
   try{
     await expect.poll(async()=>(await inspect()).walkX,{timeout:14000}).toBeGreaterThan(.27);
   }finally{await page.keyboard.up("d");}
   await expect(ward).toHaveAttribute("data-phase","impact",{timeout:53000});
+  await expect(chase).toHaveJSProperty("paused",true);
+  await expect(chase).toHaveJSProperty("volume",0);
+  await expect(page.locator("#music-shop-audio")).toHaveJSProperty("paused",true);
   await expect(ward.locator("p")).toContainText("Bethesda presents",{timeout:20000});
   await expect(music).toHaveText("A Road Through Snow",{timeout:10000});
   await expect(page.locator("#music-shop-audio")).toHaveJSProperty("paused",true);
@@ -58,6 +77,8 @@ test("the fourteenth door gives the player a chase and a ride, then restores the
   await expect(ward).not.toHaveAttribute("data-journey","well",{timeout:38000});
   await expect(music).toHaveText("A Place to Return – Reimagined");
   await expect(page.locator("#music-cart-audio")).toHaveJSProperty("paused",true);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("dungeon-shop-master-music-v1")!).selected.combat))
+    .toBe("blood-on-credit.mp3");
   expect((await inspect()).scenes).toBe(before.scenes);
   expect((await inspect()).playerZ).toBeCloseTo(-4.5,1);
   expect(errors).toEqual([]);

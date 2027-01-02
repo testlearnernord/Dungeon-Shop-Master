@@ -1,3 +1,4 @@
+import type {AbstractMesh} from "@babylonjs/core/Meshes/abstractMesh";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {AnimationGroup} from "@babylonjs/core/Animations/animationGroup";
 import {Material} from "@babylonjs/core/Materials/material";
@@ -18,6 +19,7 @@ export interface TettelVisual {
   readonly root:TransformNode;
   readonly ready:Promise<boolean>;
   sit(anchor:Vector3,lookAt:Vector3,time:number):void;
+  standOn(ground:(z:number)=>number):void;
   dragGrip():Vector3;
   readonly canWave:boolean;
   wave(blend:number,swing:number):void;
@@ -42,6 +44,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   let transition:{previous:AnimationGroup,frame:number,elapsed:number}|null=null;
   let fallback:GhoulVisual|null=null;
   let armPose:TettelArmPose|null=null;
+  let footSupport:ReturnType<typeof soleSupport>;
   let seatTime=0;
   let seat:ReturnType<typeof seatedPose>|undefined;
   let carryBlend=0;
@@ -260,6 +263,15 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
     wave(blend,swing){
       if(this.canWave)armPose?.wave(blend,swing);
     },
+    standOn(ground){
+      if(disposed||!container)return;
+      const mesh=container.meshes.find(m=>m.skeleton&&m.getTotalVertices()>0);
+      if(mesh){
+        footSupport??=soleSupport(mesh);
+        root.position.y+=footSupport?.(ground)??0;
+        root.computeWorldMatrix(true);
+      }
+    },
     dragGrip:()=>armPose?.dragGrip()??Vector3.TransformCoordinates(
       new Vector3(.33,.69,-.27),root.computeWorldMatrix(true)),
     dispose(){
@@ -272,6 +284,42 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       fallback?.dispose();
       root.dispose(false,true);
     },
+  };
+}
+
+/** The walk has vertical root motion and long backward steps. Sample just
+ * the bound foot vertices against the support plane after the authored
+ * pose, before reading the drag wrist. Never skin the full actor on CPU. */
+function soleSupport(mesh:AbstractMesh){
+  const skin=mesh.skeleton,bind=mesh.getVerticesData("position");
+  const joints=mesh.getVerticesData("matricesIndices"),weights=mesh.getVerticesData("matricesWeights");
+  if(!skin||!bind||!joints||!weights)return;
+  const footBones=new Set(skin.bones.filter(b=>/(Foot|ToeBase|Toe_End)$/.test(b.name)).map(b=>b.getIndex()));
+  const soles:number[]=[];
+  for(let i=0;i<bind.length/3;i++){
+    for(let k=i*4;k<i*4+4;k++)if(weights[k]>0&&footBones.has(joints[k])){
+      soles.push(i);break;
+    }
+  }
+  const point=Vector3.Zero();
+  return (ground:(z:number)=>number)=>{
+    skin.prepare(true);
+    const matrices=skin.getTransformMatrices(mesh),world=mesh.computeWorldMatrix(true);
+    let lift=-Infinity;
+    for(const i of soles){
+      const x=bind[i*3],y=bind[i*3+1],z=bind[i*3+2];
+      let px=0,py=0,pz=0;
+      for(let k=i*4;k<i*4+4;k++){
+        const w=weights[k],j=joints[k]*16;
+        if(!w)continue;
+        px+=w*(x*matrices[j]+y*matrices[j+4]+z*matrices[j+8]+matrices[j+12]);
+        py+=w*(x*matrices[j+1]+y*matrices[j+5]+z*matrices[j+9]+matrices[j+13]);
+        pz+=w*(x*matrices[j+2]+y*matrices[j+6]+z*matrices[j+10]+matrices[j+14]);
+      }
+      Vector3.TransformCoordinatesFromFloatsToRef(px,py,pz,world,point);
+      lift=Math.max(lift,ground(point.z)-point.y);
+    }
+    return Number.isFinite(lift)?lift:0;
   };
 }
 

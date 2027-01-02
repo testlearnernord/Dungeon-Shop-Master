@@ -47,6 +47,9 @@ export class SceneSoundtrack {
   setVisionGain(gain:number){
     if(this.visionGain===gain)return;
     this.visionGain=clamp(gain);
+    if(this.scene==="chase"&&!this.visionGain){
+      this.cancelFade();this.pauseAll();return;
+    }
     if(this.started&&this.animationFrame===null)this.audioFor(this.scene).volume=this.mixVolume;
   }
   private prologueGain=1;
@@ -72,6 +75,9 @@ export class SceneSoundtrack {
     const preferences=loadPreferences();
     this.enabled=preferences.enabled;this.volume=preferences.volume;this.selected=preferences.selected;
     for(const scene of sceneKeys){
+      // Temporary cue, same already-preloaded element. No new stream or
+      // preference write when the player normally uses a different variant.
+      if(scene==="chase")continue;
       this.tracks.set(scene,SCENE_TRACKS[scene].map((track,index)=>{
         const audio=new Audio(import.meta.env.BASE_URL+"audio/"+track.file);
         audio.id="music-"+scene+(index===0?"":index===1?"-previous":"-legacy")+"-audio";
@@ -85,6 +91,7 @@ export class SceneSoundtrack {
         panel.append(audio);return audio;
       }));
     }
+    this.tracks.set("chase",[this.tracks.get("combat")![0]]);
     this.toggle.addEventListener("click",()=>{
       this.enabled=!this.enabled;this.savePreferences();
       if(this.enabled)this.start();else{this.cancelFade();this.pauseAll();this.started=false;}
@@ -123,7 +130,7 @@ export class SceneSoundtrack {
   private audioFor(scene:SoundtrackScene):HTMLAudioElement{
     return this.tracks.get(scene)![selectedTrackIndex(scene,this.selected[scene],false)];
   }
-  private allTracks():HTMLAudioElement[]{return [...this.tracks.values()].flat();}
+  private allTracks():HTMLAudioElement[]{return [...new Set([...this.tracks.values()].flat())];}
   private pauseAll():void{this.dungeonBed=null;for(const audio of this.allTracks()){audio.pause();audio.volume=0;}}
   get soundEnabled():boolean{return this.enabled;}
   /** Transient sleep presentation; do not overwrite saved music settings. */
@@ -195,7 +202,7 @@ export class SceneSoundtrack {
     this.combatEntrySeconds=Math.max(0,seconds);
     if(this.enabled&&this.started)this.seekCombatTrack(this.scene,this.combatEntrySeconds);
   }
-  private seekCombatTrack(scene:"combat"|"boss",seconds:number):void{
+  private seekCombatTrack(scene:"combat"|"boss"|"chase",seconds:number):void{
     try{this.audioFor(scene).currentTime=seconds;}catch{/* Audio is optional. */}
   }
   setScene(next:SoundtrackScene,combatEntrySeconds?:number,live=false):void{
@@ -217,6 +224,9 @@ export class SceneSoundtrack {
       this.dungeonBed=bed.paused?null:bed;
     }else if(!isFightScene(next)){
       this.dungeonBed=null;
+    }
+    if(previous==="chase"||next==="chase"){
+      this.cancelFade();this.pauseAll();
     }
     if(visionTrack(previous)){
       const tune=this.audioFor(previous);
@@ -247,6 +257,13 @@ export class SceneSoundtrack {
   private fadeTo(next:SoundtrackScene,previous?:SoundtrackScene):void{
     const id=this.cancelFade();
     const incoming=this.audioFor(next);
+    if(next==="chase"){
+      if(!this.visionGain)return; // Muting and unmuting in the blackout must stay silent.
+      this.seekCombatTrack("chase",liveCombatEntryCue(SCENE_TRACKS.chase[0].file,0));
+      incoming.volume=this.mixVolume;
+      void incoming.play().catch(()=>{if(id===this.transitionId)this.fail("Click to enable audio");});
+      return;
+    }
     const outgoing=this.allTracks().filter(track=>track!==incoming);
     const source=previous&&isAmbientScene(previous)&&isAmbientScene(next)&&
       previous!==next&&selectedTrackIndex(previous,this.selected[previous],false)===selectedTrackIndex(next,this.selected[next],false)&&

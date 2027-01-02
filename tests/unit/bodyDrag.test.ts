@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Vector3} from "@babylonjs/core/Maths/math.vector.js";
+import {exitStairSurface,exitTreadTop,EXIT_STEPS} from "../../src/game/dungeonStairways.ts";
 import {dragPose,DRAG_LENGTH} from "../../src/game/bodyDrag.ts";
 
 test("Tettel keeps the shoulders on the floor and the boots at his wrist on both ramp headings",()=>{
@@ -14,6 +15,30 @@ test("Tettel keeps the shoulders on the floor and the boots at his wrist on both
     assert.ok(Vector3.Distance(projected,shoulders)<1e-5);
     assert.equal(boots.y,grip.y-.12);
   }
+});
+
+test("each exit nosing supports the porter and the shoulders climb without breaking the grip",()=>{
+  const {first,run,count,rise,base,end}=EXIT_STEPS;
+  for(let i=0;i<count;i++){
+    const front=first+run*i;
+    assert.ok(Math.abs(exitStairSurface(front)-base-(i+1)*rise)<1e-6);
+    assert.ok(Math.abs(exitTreadTop(front)-exitStairSurface(front))<1e-6);
+    assert.ok(Math.abs(exitTreadTop(front-.001)-base-i*rise)<1e-6);
+  }
+  let previous=base+.19;
+  for(let z=first-1;z<end;z+=.01){
+    const grip=new Vector3(0,exitStairSurface(z)+.69,z-.27);
+    const {boots,shoulders}=dragPose(grip,0,exitStairSurface);
+    assert.ok(Math.abs(shoulders.y-exitStairSurface(shoulders.z)-.19)<.003);
+    assert.ok(Math.abs(shoulders.y-previous)<.015);
+    assert.ok(Math.abs(Vector3.Distance(boots,shoulders)-DRAG_LENGTH)<1e-5);
+    for(let i=0;i<=10;i++){
+      const body=Vector3.Lerp(boots,shoulders,i/10);
+      assert.ok(body.y>=exitStairSurface(body.z)+.16);
+    }
+    previous=shoulders.y;
+  }
+  assert.ok(previous>base+.4);
 });
 
 test("a corner pulls the trailing shoulders gradually and a teleport discards stale heading",()=>{

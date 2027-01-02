@@ -5,7 +5,10 @@ import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import type {Mesh} from "@babylonjs/core/Meshes/mesh";
 import type {Vector3} from "@babylonjs/core/Maths/math.vector";
 import type {Scene} from "@babylonjs/core/scene";
-import {ROOM_THEMES,ROOM_SURFACE_TINTS} from "./dungeonRoomArtPlan.ts";
+import {getDungeonSurfaces} from "./dungeonSurfaces.ts";
+import type {DungeonLayout} from "./dungeonLayout.ts";
+import {DUNGEON_WORLD_TILE_SIZE as TILE_SIZE} from "./dungeonObservationOrientation.ts";
+import {ROOM_THEMES,ROOM_SURFACE_TINTS,dungeonRoomArtPlan,dungeonRoomTileThemes} from "./dungeonRoomArtPlan.ts";
 
 /** Both scales sample the entire authored atlas once per tile. The room
  * material owns no texture. Its scene's cave palette owns the maps. */
@@ -31,6 +34,52 @@ export function shadeWallCrown(mesh:Mesh,floor:number){
     if(normals[i]>.9)colours.push(...(floor===3?[.41,.43,.50,1]:[.32,.33,.40,1]));
     else colours.push(1,1,1,1);
   mesh.setVerticesData(VertexBuffer.ColorKind,colours);
+}
+
+export const WALL_HEIGHT=4.5;
+
+/** Scene-local tile sources shared by LIVE and the threshold. Callers own
+ * visibility, lighting groups and camera origin, never a second tile map. */
+export function dungeonTileSources(scene:Scene,layout:DungeonLayout){
+  // Spectator geometry uses the SAME authored stone/flagstone textures as
+  // Galvik's main cave, cellar and excavated passages. Room tint preserves
+  // the existing room/corridor readability without an alternate stone art.
+  const cave=getDungeonSurfaces(scene);
+  const rock=cave.stone;
+  const floor=cave.floor;
+  // DynamicTexture.clone does not guarantee copying its painted canvas.
+  // Use the same baked texture as corridors and Galvik's Table.
+  const roomArt=dungeonRoomArtPlan(layout);
+  const roomThemes=dungeonRoomTileThemes(layout,roomArt);
+  const roomStone=createRoomStones(scene,floor);
+  // Instances share GPU buffers. Each layout cell is an actual rendered tile,
+  // while the exact same tile map can later drive physical navigation.
+  const wallPrefab=MeshBuilder.CreateBox("dungeon-wall-template",{
+    width:TILE_SIZE-0.025,height:WALL_HEIGHT,depth:TILE_SIZE-0.025,
+  },scene);
+  shadeWallCrown(wallPrefab,layout.floor);
+  wallPrefab.material=rock;
+  wallPrefab.isPickable=false;
+  const floorPrefab=MeshBuilder.CreateBox("dungeon-floor-template",{
+    width:TILE_SIZE,height:0.09,depth:TILE_SIZE,
+  },scene);
+  floorPrefab.material=floor;
+  const roomPrefabs=new Map(ROOM_THEMES.map(theme=>{
+    const mesh=MeshBuilder.CreateBox(theme==="hall"?"dungeon-room-template":"dungeon-room-template-"+theme,{
+      width:TILE_SIZE,height:0.10,depth:TILE_SIZE,
+    },scene);
+    mesh.material=roomStone.get(theme)!;
+    mesh.position.y=-900;
+    return [theme,mesh] as const;
+  }));
+  // Keep source geometry enabled off-map: Babylon instances depend on
+  // their source mesh remaining visible even when individual tiles are fogged.
+  wallPrefab.position.y=-900;
+  floorPrefab.position.y=-900;
+  function floorAt(cell:number,room:boolean){
+    return room?roomPrefabs.get(roomThemes.get(cell)??"hall")!:floorPrefab;
+  }
+  return {roomArt,roomThemes,wallPrefab,floorAt};
 }
 
 export function createGalleryLanterns(scene:Scene){

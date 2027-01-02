@@ -7,6 +7,7 @@ test("The Things That Remain Reimagined defaults and both historical alternative
   assert.equal(SCENE_TRACKS.shop[0].title,"A Place to Return – Reimagined");
   assert.equal(SCENE_TRACKS.dungeon[0].title,"A Place Beneath – Deep Below");
   assert.equal(SCENE_TRACKS.combat[0].title,"A Place to Die – Reimagined V10");
+  assert.deepEqual(SCENE_TRACKS.chase,[SCENE_TRACKS.combat[0]]);
   assert.equal(SCENE_TRACKS.boss[0].file,SCENE_TRACKS.combat[0].file);
   assert.deepEqual((["shop","dungeon","combat","boss"] as const).map(s=>SCENE_TRACKS[s][2].title),
     ["The Lean Season","Beneath the Surface","No Safe Passage","Desperate Measures"]);

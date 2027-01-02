@@ -1,6 +1,21 @@
 import {dungeonDownStair,type DungeonLayout,type DungeonPoint}
   from "./dungeonLayout.ts";
 
+/** Floor One's exit is crossed on foot. Local +Z points into the portal.
+ * The support plane joins the front top edges and clears every riser. */
+export const EXIT_STEPS={first:-.94,run:.36,rise:.144,count:5,base:.05,end:1.24};
+export function exitStairSurface(z:number){
+  const {first,run,rise,count,base}=EXIT_STEPS;
+  return base+rise*Math.max(0,Math.min(count,1+(z-first)/run));
+}
+
+/** A sole rests on a flat tread until it reaches the next edge. The much
+ * longer dragged body still spans the continuous line between nosings. */
+export function exitTreadTop(z:number){
+  const {first,run,rise,count,base}=EXIT_STEPS;
+  return base+rise*Math.max(0,Math.min(count,1+Math.floor((z-first)/run+1e-6)));
+}
+
 export type StairwayKind="exit"|"ascend"|"descend"|"sealed";
 export interface DungeonStairway extends DungeonPoint{
   readonly id:string;
