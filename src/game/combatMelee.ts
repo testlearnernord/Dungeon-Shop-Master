@@ -1,5 +1,5 @@
 import {
-  inAttackArc, parryActive, rollInvulnerable, type Point2,
+  inAttackArc, parryActive, PARRY_END, rollInvulnerable, type Point2,
 } from "./combatGeometry.ts";
 
 /**
@@ -83,7 +83,7 @@ export function meleeAbilityProfile(
   }
 }
 
-export type MeleeContact = "miss" | "dodge" | "parry" | "hit";
+export type MeleeContact = "miss" | "dodge" | "parry" | "block" | "hit";
 
 export interface MeleeContactInput {
   readonly attacker: Point2;
@@ -96,6 +96,7 @@ export interface MeleeContactInput {
   /** False when a wall blocks an otherwise reachable attack. */
   readonly lineClear?: boolean;
   /** A boss grab may require an equipped sword to parry, unlike a smash. */
+  readonly heldGuard?:boolean;
   readonly defenderHasWeapon?: boolean;
 }
 
@@ -108,10 +109,12 @@ export function resolveMeleeContact(input: MeleeContactInput): MeleeContact {
     input.lineClear===false) return "miss";
   if (defenderPhase==="roll" && rollInvulnerable(defenderPhaseAge))
     return "dodge";
-  if (defenderPhase==="parry" && parryActive(defenderPhaseAge) &&
+  if (defenderPhase==="parry" &&
     (!ability.parryRequiresWeapon || input.defenderHasWeapon===true) &&
     inAttackArc(defender,defenderHeading,attacker,
-      ability.parryReach,ability.parryHalfAngleRadians))
-    return "parry";
+      ability.parryReach,ability.parryHalfAngleRadians)){
+    if(parryActive(defenderPhaseAge))return "parry";
+    if(input.heldGuard&&defenderPhaseAge>PARRY_END)return "block";
+  }
   return "hit";
 }

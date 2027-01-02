@@ -1,3 +1,4 @@
+import {aimedOpponent,combatSteering,type CombatControl} from "./combatControl.ts";
 import { inAttackArc, type Point2 } from "./combatGeometry.ts";
 import {WEAPON_NAMES,ARMOR_NAMES,equipmentEffects,type GearName} from "./gearCatalog.ts";
 import { combatDirection, combatHeading, moveCombatant } from "./combatMovement.ts";
@@ -438,7 +439,7 @@ function attackerThreat(s: GroupCombatState, defender: GroupActor): GroupActor |
   })??null;
 }
 function tryStrike(s: GroupCombatState, attacker: GroupActor,
-  batch: GroupCombatCue[]): void {
+  batch: GroupCombatCue[],control?:CombatControl): void {
   const target = s.actors.find(a => a.id === attacker.targetId && a.hp > 0);
   if (!target) {
     cue(batch,s,attacker,"miss",attacker.targetId ?? undefined);
@@ -450,6 +451,7 @@ function tryStrike(s: GroupCombatState, attacker: GroupActor,
     attacker,lockedHeading:attacker.lockedHeading,defender:target,
     defenderHeading:target.heading,defenderPhase:target.phase,
     defenderPhaseAge:target.phaseAge,ability:skill,
+    heldGuard:control?.actorId===target.id&&control.hold&&target.stamina>=12,
     lineClear:lineClear(s,attacker,target),
   });
   if(contact==="miss"){
@@ -457,6 +459,11 @@ function tryStrike(s: GroupCombatState, attacker: GroupActor,
   }
   if(contact==="dodge"){
     cue(batch,s,target,"dodge",attacker.id);return;
+  }
+  if(contact==="block"){
+    target.stamina-=12;
+    cue(batch,s,target,"blocked",attacker.id);
+    return;
   }
   if(contact==="parry"){
     cue(batch,s,target,"parry",attacker.id);
@@ -580,7 +587,49 @@ function applyDamage(s: GroupCombatState, attacker: GroupActor, target: GroupAct
   }
 }
 
-function updateActor(s: GroupCombatState, a: GroupActor, dt: number, batch: GroupCombatCue[], darkGallery:boolean): void {
+function beginAttack(s:GroupCombatState,a:GroupActor,target:GroupActor|null,
+  action:GroupActor["activeMeleeAbility"],batch:GroupCombatCue[]){
+  const ranged=a.style==="ranged";
+  a.stamina-=13;a.targetId=target?.id??null;
+  a.attacksStarted++;
+  a.activeMeleeAbility=action;
+  a.lockedHeading=a.heading;
+  a.cooldown=offensiveCooldown(a,action);
+  phase(a,ranged?"cast":"windup");
+  cue(batch,s,a,ranged?"cast":"attack",target?.id);
+}
+function defend(a:GroupActor,reaction:"parry"|"roll",x=0,z=0){
+  a.stamina-=reaction==="parry"?20:28;
+  if(reaction==="roll"){a.rollX=x||0;a.rollZ=z||0;}
+  phase(a,reaction);
+}
+
+/** Override decisions only. Committed actions keep running through the
+ * same phase clock even if the camera switches actors mid-swing. */
+function directActor(s:GroupCombatState,a:GroupActor,input:CombatControl,dt:number,batch:GroupCombatCue[]){
+  const {x,z}=combatSteering(input);
+  const reaction=chooseCombatDefense({threatened:!!(input.dodge||input.parry),stamina:a.stamina,
+    preferParry:!!input.parry,canParry:a.style==="melee",canRoll:!!input.dodge});
+  if(reaction!=="none"&&(a.phase==="move"||a.phase==="recover"||a.phase==="windup")){
+    a.heading=input.heading;
+    const length=Math.hypot(x,z);
+    defend(a,reaction,length?x/length:-Math.sin(a.heading),length?z/length:-Math.cos(a.heading));
+    return true;
+  }
+  if(a.phase!=="move")return false;
+  a.heading=input.heading;
+  if(input.attack&&a.cooldown===0&&a.stamina>=13){
+    const target=aimedOpponent(s,a,other=>lineClear(s,a,other));
+    if(a.style==="melee"||target){
+      beginAttack(s,a,target,a.meleeAbility,batch);
+      return true;
+    }
+  }
+  move(s,a,x*a.speed*dt,z*a.speed*dt);
+  return true;
+}
+
+function updateActor(s: GroupCombatState, a: GroupActor, dt: number, batch: GroupCombatCue[], darkGallery:boolean,control?:CombatControl): void {
   if (a.hp <= 0) return;
   refreshCombatActorResources(a,dt,17);
   const behavior=combatBehaviorProfile(a);
@@ -617,12 +666,14 @@ function updateActor(s: GroupCombatState, a: GroupActor, dt: number, batch: Grou
     progressGroupGrappleVictim(s,a,dt,batch,tick.complete);
     return;
   }
+  const input=control?.actorId===a.id?control:undefined;
+  if(input&&directActor(s,a,input,dt,batch))return;
   const enemy = closestEnemy(s, a);
   if (!enemy) return;
   // All melee heroes may forfeit an unlanded windup or recovery against
   // an actual threatening action. Contact, stamina and defense windows
   // remain authoritative; an enemy ability may still be harder to read.
-  const canCancel=a.team==="heroes"&&a.style==="melee"&&
+  const canCancel=!input&&a.team==="heroes"&&a.style==="melee"&&
     (a.phase==="windup"||a.phase==="recover")&&a.stamina>=28;
   const threat=(a.phase==="move"||canCancel)?attackerThreat(s,a):undefined;
   // One deterministic read per opposing attack, not a fresh roll each tick.
@@ -650,11 +701,9 @@ function updateActor(s: GroupCombatState, a: GroupActor, dt: number, batch: Grou
       canParry:tankParry,
     });
     if(threat&&canReact&&reaction==="parry"){
-      a.stamina-=20;
       a.heading=combatHeading(a,threat);
-      phase(a,"parry");
+      defend(a,"parry");
     }else if(threat&&canReact&&reaction==="roll"){
-      a.stamina-=28;
       const escape=combatDirection(threat,a);
       let sign=a.id.localeCompare(threat.id)<0?1:-1;
       // A melee DPS prefers a compact sidestep with a clear physical flank.
@@ -670,8 +719,7 @@ function updateActor(s: GroupCombatState, a: GroupActor, dt: number, batch: Grou
         if(!clear(sign)&&clear(-sign))sign=-sign;
       }
       // JSON has only one zero; canonicalize signed zero at the source.
-      a.rollX=(-escape.z*sign)||0;a.rollZ=(escape.x*sign)||0;
-      phase(a,"roll");
+      defend(a,"roll",-escape.z*sign,escape.x*sign);
     }
     if(a.phase==="move"&&a.team==="heroes"&&s.retreat){
       if(!atRetreatExit(a,s.retreat)){
@@ -708,16 +756,7 @@ function updateActor(s: GroupCombatState, a: GroupActor, dt: number, batch: Grou
         ...(ranged?{withdrawWithin:4.5}:{}),
       });
       if(posture.attack){
-        a.stamina-=13;a.targetId=enemy.id;
-        a.attacksStarted++;
-        a.activeMeleeAbility=action;
-        a.lockedHeading=a.heading;
-        // Healing specialists retain the same cast contact and spell
-        // budget but invest more recovery time in offensive casting.
-        // This is a class rule, never an opponent-specific modifier.
-        a.cooldown=offensiveCooldown(a,action);
-        phase(a,ranged?"cast":"windup");
-        cue(batch,s,a,ranged?"cast":"attack",enemy.id);
+        beginAttack(s,a,enemy,action,batch);
       }else{
         moveForPosture(s,a,enemy,posture,dt);
       }
@@ -736,7 +775,7 @@ function updateActor(s: GroupCombatState, a: GroupActor, dt: number, batch: Grou
   } else if (a.phase === "strike") {
     if (tick.contactDue) {
       a.applied = true;
-      tryStrike(s,a,batch);
+      tryStrike(s,a,batch,control);
     }
     if (a.phase === "strike" && tick.complete)
       phase(a,"recover");
@@ -798,7 +837,13 @@ function updateActor(s: GroupCombatState, a: GroupActor, dt: number, batch: Grou
     move(s,a,a.rollX*speed*dt,a.rollZ*speed*dt);
     if (tick.complete) phase(a,"move");
   } else if (a.phase === "parry") {
-    if (a.phaseAge >= 0.53) phase(a,"move");
+    // A held guard has one timing window. Continued cover consumes more
+    // than passive regeneration and never refreshes the perfect parry.
+    if(input?.hold&&a.stamina>0){
+      a.heading=input.heading;
+      a.stamina=Math.max(0,a.stamina-31*dt);
+      if(!a.stamina)phase(a,"move");
+    }else if(tick.complete)phase(a,"move");
   } else if (a.phase === "hurt") {
     // A real interrupted Ghoul recoils along its recorded facing, through
     // the existing collision integrator. No invulnerability or extra damage.
@@ -886,7 +931,7 @@ function resolveArenaHazards(s:GroupCombatState,batch:GroupCombatCue[]):void{
     }
   }
 }
-function groupPipeline(allowedRetreatExit?:(exit:Point2)=>boolean,darkGallery=false):EncounterPipeline<GroupCombatState,GroupActor,GroupCombatCue>{return {
+function groupPipeline(allowedRetreatExit?:(exit:Point2)=>boolean,darkGallery=false,control?:CombatControl):EncounterPipeline<GroupCombatState,GroupActor,GroupCombatCue>{return {
   beforeActors:(state,dt,frame)=>{
     // LIVE ordinary combat can lose a real exit while other packs move.
     // Resume ordinary combat rather than finish a retreat into a blocked tile.
@@ -904,7 +949,7 @@ function groupPipeline(allowedRetreatExit?:(exit:Point2)=>boolean,darkGallery=fa
     }
   },
   actors:state=>state.actors,
-  updateActor:(state,actor,dt,frame)=>updateActor(state,actor,dt,frame.cues,darkGallery),
+  updateActor:(state,actor,dt,frame)=>updateActor(state,actor,dt,frame.cues,darkGallery,control),
   projectiles:(state,dt,frame)=>updateProjectiles(state,dt,frame.cues),
   finish:(state,dt,frame)=>{
     resolveArenaHazards(state,frame.cues);
@@ -952,9 +997,9 @@ const GROUP_PIPELINE=groupPipeline();
 
 /** Authoritative 60 Hz gameplay, never executed while watching a recording. */
 export function stepGroupCombat(
-  s:GroupCombatState,dt=COMBAT_STEP_SECONDS,allowedRetreatExit?:(exit:Point2)=>boolean,darkGallery=false,
+  s:GroupCombatState,dt=COMBAT_STEP_SECONDS,allowedRetreatExit?:(exit:Point2)=>boolean,darkGallery=false,control?:CombatControl,
 ):readonly GroupCombatCue[] {
-  return stepCombatEncounter(s,dt,allowedRetreatExit||darkGallery?groupPipeline(allowedRetreatExit,darkGallery):GROUP_PIPELINE);
+  return stepCombatEncounter(s,dt,allowedRetreatExit||darkGallery||control?groupPipeline(allowedRetreatExit,darkGallery,control):GROUP_PIPELINE);
 }
 export function captureGroupCombatFrame(s: GroupCombatState): GroupReplayFrame {
   return { t:round(s.time),

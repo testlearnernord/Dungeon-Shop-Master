@@ -66,7 +66,7 @@ export function settleHeroExperience(
 
 /** Canonical live hero combat attributes. Enemy type and arena never
  * modify the hero's own gear, class, progression or combat resources. */
-export function heroCombatAttributes(hero:AdventurerState){
+export function heroCombatAttributes(hero:ProgressionHero & Pick<AdventurerState,"equipment"|"inventory">){
   const progress=heroProgression(hero),gear=equipmentEffects(hero.role,hero.equipment);
   return {
     style:hero.role==="healer"?"ranged" as const:"melee" as const,

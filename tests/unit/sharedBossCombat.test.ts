@@ -25,12 +25,13 @@ test("canonical Troll encounters are deterministic in the actual group motor",()
 });
 test("seeded tanks retain physical parries and dodges against committed Troll strikes",()=>{
   let parries=0,dodges=0;
-  for(let seed=0;seed<32;seed++){
+  // Defense reads are keyed by both the encounter seed and attack ordinal.
+  for(const ordinal of [1,2,3])for(let seed=0;seed<32;seed++){
     const opts=buildDeveloperCombat({...DEFAULT_DEVELOPER_CONFIG,seed});
     const state=createGroupCombat(opts);
     const boss=state.actors.find(a=>a.team==="monsters")!,tank=state.actors.find(a=>a.team==="heroes")!;
     boss.phase="windup";boss.activeMeleeAbility="troll-smash";boss.phaseAge=.76;
-    boss.lockedHeading=Math.PI;boss.heading=Math.PI;boss.targetId=tank.id;boss.attacksStarted=2;
+    boss.lockedHeading=Math.PI;boss.heading=Math.PI;boss.targetId=tank.id;boss.attacksStarted=ordinal;
     tank.x=0;tank.z=0;boss.x=0;boss.z=3;
     for(let tick=0;tick<30;tick++)stepGroupCombat(state);
     if(state.events.some(e=>e.kind==="parry"&&e.actorId===tank.id))parries++;

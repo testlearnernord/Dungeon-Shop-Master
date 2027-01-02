@@ -28,10 +28,10 @@ test("Ghoul visual clips correspond to authored 14+Idle archive, not Troll throw
     attack_charge:12,walk_feral:13,idle_combat:14,
   });
   const expectations=[
-    ["move","walk_feral"],["windup","attack_leap"],
+    ["move","walk_feral"],["windup","attack_claw_right"],
     ["strike","attack_claw_right"],["hurt","hit_stagger"],
     ["dead","death_fall"],["roll","run_aggressive"],
-    ["recover","idle_combat"],["parry","idle_combat"],
+    ["recover","attack_claw_right"],["parry","idle_combat"],
   ] as const;
   for(const [phase,clip] of expectations)
     assert.equal(ghoulMotionForPhase(phase).clip,clip);
@@ -39,7 +39,14 @@ test("Ghoul visual clips correspond to authored 14+Idle archive, not Troll throw
   assert.equal(ghoulClipProgress(0,move),0);
   assert(ghoulClipProgress(7,move)>=0&&ghoulClipProgress(7,move)<1);
   assert.equal(ghoulClipProgress(10,ghoulMotionForPhase("dead")),1);
-  assert.equal(ghoulClipProgress(10,ghoulMotionForPhase("strike")),1);
+  for(const ordinal of [1,2]){
+    const [lift,hit,rest]=(["windup","strike","recover"] as const).map(p=>ghoulMotionForPhase(p,ordinal));
+    assert.equal(hit.clip,ordinal===1?"attack_claw_right":"attack_claw_left");
+    assert.equal(lift.clip,hit.clip);assert.equal(hit.clip,rest.clip);
+    assert.equal(ghoulClipProgress(10,lift),ghoulClipProgress(0,hit));
+    assert.equal(ghoulClipProgress(10,hit),ghoulClipProgress(0,rest));
+    assert.equal(ghoulClipProgress(10,rest),1);
+  }
   assert(!Object.values(GHOUL_CLIP_INDICES).some(x=>x>14));
 });
 
@@ -89,5 +96,5 @@ test("a new real Ghoul encounter records an actual enemy fight with no Troll spe
   assert(map.features.some(f=>f.id===monster.id&&f.subtype==="ghoul"));
   assert(day.replay.encounters.every(e=>e.combat.actors.every(a=>
     a.specialAbility!=="grapple-throw")));
-  assert(entrance.x===1&&entrance.z===1);
+  assert.deepEqual(entrance,{x:12,z:3}); // Floor 1 pilot crypt
 });

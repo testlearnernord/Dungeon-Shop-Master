@@ -3,10 +3,7 @@ import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {brazier,inlay,metal,painted,Stonework} from "./arenaDressing.ts";
 import {createRipplingWater} from "./cellarPondVisuals.ts";
-import {HQ_COMBAT_WALK_DISTANCE} from "./hqCombatCue.ts";
-import {hqHeroBodyForIdentity} from "./heroIdentity.ts";
 import {tableChamber} from "./escapeTreasury.ts";
-import {escapeCast} from "./escapeCast.ts";
 import {createTettelVisual} from "./tettelVisual.ts";
 import {shopFinish} from "./shopJoinery.ts";
 import {dialogue} from "./escapeDialogue.ts";
@@ -17,9 +14,9 @@ import {scoreEffects,type EscapeStage,type EscapeContext,type EscapeStory} from 
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
 const wrap=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle));
 
-function vault({scene,surface,lamp}:EscapeStage,miniature=false){
+function vault({scene,surface,lamp}:EscapeStage){
   const {floor,iron,gold,woodEdge}=shopFinish(scene),w=new Stonework(scene,"crypt");
-  const h=miniature?1.34:5.22;
+  const h=1.34;
   surface(0,-.17,4,13,.34,17,floor);
   inlay(scene,0,.009,4,4,false);
   const flames:Array<(time:number)=>void>=[];
@@ -33,135 +30,15 @@ function vault({scene,surface,lamp}:EscapeStage,miniature=false){
     }
     flames.push(brazier(scene,w,iron,s*5.45,1.08,s*3+4,false));
     lamp(s*4.74,2.1,s*3+4,"#ff9748",4.4,9);
-    if(miniature){
-      w.block(woodEdge,s*8,-.4,4,3.8,.92,24);
-      w.block(woodEdge,0,-.4,s*10+4,20,.92,3.8);
-    }
-  }
-  if(!miniature){
-    surface(0,h,4,14,.32,17);
-    for(let i=-6;i<=6;i++)w.drum(iron,i*.37,2,12.13,.089,4);
-    w.block(gold,0,3.94,12.11,4.93,.11,.14);
-    for(let i=0;i<=12;i++){
-      const a=i*Math.PI/12;
-      w.block(iron,2.6*Math.cos(a),1.89+2.6*Math.sin(a),12.07,.75,.66,.42).rotation.z=a;
-    }
+    w.block(woodEdge,s*8,-.4,4,3.8,.92,24);
+    w.block(woodEdge,0,-.4,s*10+4,20,.92,3.8);
   }
   w.finish();
   return (time:number)=>flames.forEach(f=>f(time));
 }
 
-function ghoulHands({scene,lens}:EscapeStage){
-  const flesh=metal(scene,"gangrene","#757d54"),skin=metal(scene,"sinew","#544942");
-  const claw=metal(scene,"nail","#d8c495"),cloth=metal(scene,"shroud","#3c2925");
-  const hands=[-1,1].map(s=>{
-    const hand=new TransformNode("claw",scene),w=new Stonework(scene,"rotting-hand");
-    hand.parent=lens;
-    w.drum(flesh,0,-.064,-.127,.103,.337,.062).rotation.x=1.09;
-    w.drum(cloth,0,-.039,-.085,.106,.084,.093).rotation.x=1.09;
-    w.add(MeshBuilder.CreateSphere("palm",{diameterX:.129,diameterY:.067,diameterZ:.165},scene),flesh,0,.014,.046);
-    for(let i=0;i<5;i++){
-      const thumb=i===0,x=s*(i-2.41)*.029,front=thumb?.024:.1;
-      const len=thumb?.057:.091-.009*Math.abs(2-i);
-      w.drum(skin,x,.04,front-.022,.022,.092,.008).rotation.x=1.33;
-      w.drum(flesh,x,.052,front+.028,.027,len,.019).rotation.x=1.06;
-      w.drum(flesh,x,.06,front+len,.021,.055,.014).rotation.x=2.06;
-      w.drum(claw,x,.024,front+len+.039,.016,.063,0).rotation.x=2.67;
-    }
-    w.finish(hand);return {hand,s};
-  });
-  return (t:number,fall=0)=>hands.forEach(({hand,s})=>{
-    hand.position.set(s*.23,-.187+.011*Math.sin(t*3+s)-.38*fall,.439+.014*Math.cos(t*2+s));
-    hand.rotation.set(-.11+.062*Math.cos(t*2+s),-.47*s,s*(.38+.12*Math.sin(t*2)));
-  });
-}
-
-export function createGhoul(stage:EscapeStage,{state,sfx}:EscapeContext):EscapeStory{
-  const {scene,lens,lamp}=stage,flames=vault(stage),hands=ghoulHands(stage);
-  const cold=lamp(0,1.96,2,"#aaffbb",.63,6.6);
-  const voice=dialogue(sfx,["ghoul"]);
-  // Snapshot identities only. A sale is remembered only if the corresponding
-  // weapon and the hero's receipt are both still present in this campaign.
-  const alive=state.adventurers.filter(h=>h.status!=="dead");
-  const tanks=alive.filter(h=>h.role==="tank");
-  const buyer=tanks.find(h=>h.equipment.weapon&&state.events.some(e=>
-    e.type==="sale"&&e.adventurerId===h.id&&e.itemId===(h.equipment.weapon==="Iron Sword"?"iron-sword":"forged-sword-shield")));
-  const first=buyer??tanks.find(h=>h.equipment.weapon)??tanks[0];
-  const lead={id:first?.id??"vision",name:first?.name??"Alric",role:"tank" as const,
-    equipment:{...first?.equipment,weapon:first?.equipment.weapon??"Iron Sword",armor:first?.equipment.armor??null}};
-  const cast=escapeCast(scene,"hunters",[lead,...alive.filter(h=>h!==first&&hqHeroBodyForIdentity(h.id,h.name)).slice(0,2)],"scaled");
-  const party=cast.roots;
-  party.forEach((root,i)=>{
-    root.position.set(i===1?-2:i===2?2:0,0,i===0?8.6:10);
-    root.rotation.y=Math.PI;
-  });
-  const travel=party.map(()=>0);
-  function animate(time:number,advance:number,swing=0,lunge=0){
-    flames(time);cold.position.copyFrom(lens.position);cold.position.y+=.44;
-    const p=lens.position;
-    party.forEach((root,i)=>{
-      const x=p.x-root.position.x,z=p.z-root.position.z;
-      const gap=Math.hypot(x,z),attack=i===0&&swing>0;
-      // The final step covers the remaining gap, even if the player ran
-      // until the chase timed out. Stay clear of the first-person camera.
-      const walk=Math.max(0,attack?(gap-.86)*lunge:Math.min(advance,gap-(i?2.54:1.04)));
-      root.rotation.y=Math.atan2(x,z);
-      root.position.x+=Math.sin(root.rotation.y)*walk;root.position.z+=Math.cos(root.rotation.y)*walk;
-      travel[i]+=walk;
-      const step=((walk?travel[i]/HQ_COMBAT_WALK_DISTANCE:time*.43)+i*.21)%1;
-      const motion=attack?"combat.attack.sword_shield":walk?"hero.walk":"hero.idle";
-      const actor=cast.pose(i,motion,attack?swing:step,{time});
-      if(!actor)return;
-      const stride=walk&&!attack?.5*Math.sin(travel[i]*4.3):0;
-      actor.legs[0].rotation.x=stride;actor.legs[1].rotation.x=-stride;
-      actor.arms[0].rotation.x=.85-stride;
-      actor.arms[1].rotation.x=.91+stride+1.93*Math.sin(swing*4.1);
-    });
-  }
-  const sounds=scoreEffects(sfx,[[.58,"ghoul-growl"],[2.62,"ghoul-aggro"],[3.29,"hero-step"],[3.7,"hero-step"]]);
-  // The blade crosses the lens late in the baked downswing.
-  const impact=1.22;
-  const strike=scoreEffects(sfx,[[.88,"hero-attack"],[impact,"ghoul-hurt"],[impact+.34,"ghoul-death"]]);
-  let stepIn=0;
-  const heading=lens.rotation.clone();
-  let time=0;
-  return {
-    castReady:cast.ready,
-    walk(dt){
-      time+=dt;sounds(time);hands(time);
-      const p=lens.position;
-      p.x=clamp(p.x,-4.76,4.76);p.z=clamp(p.z,-3,10.96);p.y=1.38+.022*Math.sin(time*3);
-      for(const root of party){
-        const dx=p.x-root.position.x,dz=p.z-root.position.z;
-        const distance=Math.hypot(dx,dz);
-        if(distance<.84){
-          const angle=Math.atan2(dx,dz);
-          p.x=root.position.x+.84*Math.sin(angle);p.z=root.position.z+.84*Math.cos(angle);
-        }
-      }
-      animate(time,dt*(time<2.8?0:time>9?8:2.9));
-      heading.copyFrom(lens.rotation);
-      return time>3.32&&(Math.hypot(party[0].position.x-p.x,party[0].position.z-p.z)<1.46||time>15)?0:-1;
-    },
-    caption:()=>time<2.68?"What’s that smell?":buyer?"Wait. I sold you that sword!":lead.name+"? It’s me!",
-    finish(t,reduced){
-      const look=ease(t,0,.53),fall=ease(t,impact,2.06),hero=party[0].position;
-      const yaw=Math.atan2(hero.x-lens.position.x,hero.z-lens.position.z);
-      lens.rotation.set(heading.x*(1-look)-.13*look-.47*fall,heading.y+wrap(yaw-heading.y)*look,reduced?0:.93*fall);
-      lens.position.y=1.38-1.19*fall;
-      const reach=ease(t,.68,impact);
-      animate(time+t,0,ease(t,.44,1.53),stepIn<1?(reach-stepIn)/(1-stepIn):0);
-      stepIn=reach;hands(time+t,fall);strike(t);
-      voice.update(t>1.92?"ghoul":undefined);
-      return {phase:t<impact?"attack":"slain",caption:t>2.09?"Well. At least the bloody sword works.":"",
-        flashColor:t<1.62?"#9e1912":"#070509",
-        blackout:t<1.62?(reduced?.1:.64)*ease(t,impact-.05,impact+.04)*(1-ease(t,impact+.04,1.62)):ease(t,4.36,5.69),done:t>6};
-    },dispose:voice.dispose,
-  };
-}
-
 export function createGlass(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
-  const {scene,lens,lamp,surface}=stage,flames=vault(stage,true);
+  const {scene,lens,lamp,surface}=stage,flames=vault(stage);
   const {gold,iron}=shopFinish(scene);
   tableChamber(stage);
   const giant=createTettelVisual(scene,"apprentice");let ready=false;

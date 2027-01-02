@@ -1,3 +1,4 @@
+import type {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {AnimationGroup} from "@babylonjs/core/Animations/animationGroup";
 import {Material} from "@babylonjs/core/Materials/material";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
@@ -21,7 +22,8 @@ export interface GhoulVisual {
 /** One skinned, textured model per actual recorded enemy, not a second
  * monster or combat simulator. Failures are visible in metadata and log.
  * The standalone spawn markers are labels in development preview only. */
-export function createDungeonGhoulVisual(scene:Scene,id:string,usage:"combat"|"employee"="combat"):GhoulVisual{
+export function createDungeonGhoulVisual(scene:Scene,id:string,usage:"combat"|"employee"|"first-person"="combat",
+  prepareView?:(model:AssetContainer,mesh:Mesh)=>void):GhoulVisual{
   const root=new TransformNode((usage==="employee"?"employee-":"dungeon-ghoul-")+id,scene);
   root.metadata={replayOnly:usage==="combat",recordedActorId:usage==="combat"?id:null,
     ...(usage==="employee"?{employeeId:id,peaceful:true}:{}),
@@ -71,6 +73,7 @@ export function createDungeonGhoulVisual(scene:Scene,id:string,usage:"combat"|"e
         ?Math.min(12,Math.max(.25,1.95/authoredHeight)):1;
       pivot.scaling.setAll(scale);
       pivot.position.y=-bounds.minimum.y*scale;
+      if(prepareView){pivot.position.y=0;pivot.scaling.setAll(1);prepareView(staged,geometry[0] as Mesh);}
       for(const node of staged.transformNodes)
         if(!node.parent)node.parent=pivot;
       for(const mesh of staged.meshes){
@@ -88,7 +91,7 @@ export function createDungeonGhoulVisual(scene:Scene,id:string,usage:"combat"|"e
         // Babylon glTF rig blending interpolates from the preceding bone
         // pose rather than snapping at every recorded phase boundary.
         // Animation groups are sampled ONLY in the opt-in fight scene.
-        group.enableBlending=true;
+        group.enableBlending=usage!=="first-person";
         group.blendingSpeed=.09;
       }
       container=staged;
@@ -96,7 +99,7 @@ export function createDungeonGhoulVisual(scene:Scene,id:string,usage:"combat"|"e
       root.metadata.tripoUrl=url;
       root.metadata.geometryCount=geometry.length;
       root.metadata.tripoClipCount=clips.length;
-      root.metadata.clipBlending=true;
+      root.metadata.clipBlending=usage!=="first-person";
       root.metadata.tripoBoneCount=65;
       root.metadata.visualHeight=1.95;
       return true;
