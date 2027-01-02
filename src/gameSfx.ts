@@ -400,6 +400,33 @@ export class GameSfx {
     osc.start(at); osc.stop(at + duration + 0.015);
   }
 
+  /** A placed loop uses the existing decoded sample cache and mix. Neither a
+   * deferred decode nor an unavailable audio device can outlive the room. */
+  placedAmbience(file:string,at:SoundPosition){
+    const ctx=this.unlock(),master=this.master;
+    if(ctx)this.queueSample(file,ctx);
+    let voice:AudioBufferSourceNode|undefined,gain:GainNode|undefined,pan:StereoPannerNode|undefined;
+    return {
+      update:(listener:SoundListener,volume:number)=>{
+        if(!ctx||!master)return;
+        const buffer=this.sampleBuffers.get(file);
+        if(!buffer)return;
+        if(!voice&&volume>0){
+          voice=ctx.createBufferSource();voice.buffer=buffer;voice.loop=true;
+          gain=ctx.createGain();gain.gain.value=0;pan=ctx.createStereoPanner();
+          voice.connect(gain);gain.connect(pan);pan.connect(master);voice.start();
+        }
+        if(!gain||!pan)return;
+        const dx=at.x-listener.x,dz=at.z-listener.z;
+        const right=dx*Math.cos(listener.yaw)-dz*Math.sin(listener.yaw);
+        pan.pan.setTargetAtTime(right/Math.max(1,Math.hypot(dx,dz)),ctx.currentTime,.045);
+        const audible=!document.hidden&&this.passesPreviewMix("world","environment");
+        gain.gain.setTargetAtTime(audible?volume:0,ctx.currentTime,.065);
+      },
+      stop:()=>{voice?.stop();voice?.disconnect();gain?.disconnect();pan?.disconnect();},
+    };
+  }
+
   /** Decode the thunder while the customers approach. The birds belong
    * only to the market and follow the effects mix, independently of music. */
   marketAmbience(){

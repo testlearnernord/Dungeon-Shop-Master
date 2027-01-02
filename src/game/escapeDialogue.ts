@@ -38,3 +38,17 @@ export function dialogue(sfx:GameSfx,names:Take[],outside=false){
     },
   };
 }
+
+/** Text-first cues. Keys stay stable when a take is added or a line is cut. */
+export const thresholdLines={
+  "ferry.board":"Passage to the other side. One way.",
+  "ferry.paid":"For once, the fare’s already paid.",
+  "ferry.bank":"Oh, you can’t be serious.",
+  "ferry.return":"The other side. Of my own bloody door.",
+  "choices.enter":"Three ways out. Generous of it.",
+  "choices.reveal":"I heard that.",
+  "choices.home":"Home. Of course. How fucking sentimental.",
+  "choices.freedom":"Freedom. Lovely. Where do I put the price tag?",
+  "choices.mercy":"Mercy. Oh, you can fuck right off.",
+  "choices.resign":"Two hundred years. You’d think that was enough notice.",
+} as const;

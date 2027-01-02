@@ -18,6 +18,7 @@ export interface TettelVisual {
   readonly root:TransformNode;
   readonly ready:Promise<boolean>;
   dragGrip():Vector3;
+  wave(blend:number,swing:number):void;
   animate(phase:TettelPhase,time:number,walkDistanceMetres?:number,
     cargoItemId?:ItemId|null,cashierServiceAgeSeconds?:number,
     nearbyLookYaw?:number,nearbyLookPitch?:number,lookTargetKind?:string|null,carryingBody?:boolean,embrace?:number):void;
@@ -243,6 +244,9 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   })();
   return {
     root,ready,animate,
+    wave(blend,swing){
+      if(!root.metadata.cargoItem&&root.metadata.carryBlend<.02)armPose?.wave(blend,swing);
+    },
     dragGrip:()=>armPose?.dragGrip()??Vector3.TransformCoordinates(
       new Vector3(.33,.69,-.27),root.computeWorldMatrix(true)),
     dispose(){

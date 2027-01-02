@@ -1,6 +1,6 @@
 import {expect,test} from "@playwright/test";
 
-test("all three false doors return to the till across two full escape cycles",async({page},info)=>{
+test("all three open doors lead back to the same shop across two full escape cycles",async({page},info)=>{
   test.setTimeout(600000);
   const errors:string[]=[];
   page.on("pageerror",error=>{errors.push(error.message);console.error(error.message);});
@@ -38,15 +38,13 @@ test("all three false doors return to the till across two full escape cycles",as
     await page.waitForTimeout(780);
     if(index<3)await still(kind);
     if(index===cycle.length||index===2*cycle.length){
-      const strafe=index===cycle.length?"a":"d";
-      await page.keyboard.down(strafe);
-      await expect.poll(async()=>Math.abs((await inspect()).walkX??0),
-        {timeout:14000,intervals:[45]}).toBeGreaterThan(3.2);
-      await page.keyboard.up(strafe);
+      const side=index===cycle.length?-1:1;
+      await page.evaluate(async s=>(await import("/Dungeon-Shop-Master/tests/scene.ts"))
+        .poseThreshold(0,2.25,s*Math.PI/6),side);
     }
     await page.keyboard.down("w");
     if(index===0||index===2){
-      await expect.poll(async()=>(await inspect()).walkZ??-1,{timeout:30000,intervals:[70,90]}).toBeGreaterThan(kind==="daylight"?9.25:5.35);
+      await expect.poll(async()=>(await inspect()).walkZ??-1,{timeout:30000,intervals:[70,90]}).toBeGreaterThan(kind==="daylight"?9.25:6.25);
       await page.keyboard.up("w");
       await page.waitForTimeout(850);
       await still(kind+"-beyond");
@@ -61,8 +59,13 @@ test("all three false doors return to the till across two full escape cycles",as
     await page.keyboard.up("w");
     await expect.poll(async()=>(await inspect()).walkZ).toBeNull();
     const back=await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectPlayer());
-    expect(back.z).toBeCloseTo(-4.5,1);
-    expect(back.x).toBeLessThan(-4.25);
+    if(kind==="choices"){
+      expect(Math.hypot(back.x+4.25,back.z+4.5)).toBeLessThan(4.5);
+      expect(Math.cos(back.yaw)*(-4.5-back.z)+Math.sin(back.yaw)*(-4.25-back.x)).toBeGreaterThan(0);
+    }else{
+      expect(back.z).toBeCloseTo(-4.5,1);
+      expect(back.x).toBeLessThan(-4.25);
+    }
     expect(back.collisions&&back.gravity).toBe(true);
     expect((await inspect()).scenes).toBe(count);
     if(kind==="choices")await expect(page.locator(".ward-verdict")).toContainText(

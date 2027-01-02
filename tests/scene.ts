@@ -2193,3 +2193,25 @@ export function inspectThreshold(){
     walkZ:walk?.activeCamera?.position.z??null,walkX:walk?.activeCamera?.position.x??null,
     scenes:shop.getEngine().scenes.length};
 }
+
+/** Pose the same input camera that drives the walk, even with no pointer lock. */
+export function poseThreshold(x:number,z:number,yaw=0,pitch=0){
+  const shop=currentTestScene()!,player=shop.activeCamera as UniversalCamera;
+  const walk=shop.getEngine().scenes.find(s=>s.activeCamera?.name==="cursed-walk")!;
+  player.rotation.set(pitch,yaw,0);
+  player.movement.resetPanVelocity();player.movement.resetRotationVelocity();
+  walk.activeCamera!.position.set(x,1.7,z);
+}
+
+export function inspectPassages(){
+  const shop=currentTestScene()!;
+  const walk=shop.getEngine().scenes.find(s=>s.activeCamera?.name==="cursed-walk");
+  return {
+    active:shop.activeCamera?.name,
+    eyes:shop.cameras.filter(c=>c.name.endsWith("-eye")).map(c=>c.name),
+    windows:walk?.meshes.filter(m=>m.name.endsWith("-view")&&m.isEnabled()).map(m=>m.name)??[],
+    secret:walk?.getMeshByName("RESIGNATION")?.isEnabled()??false,
+    counters:walk?.meshes.filter(m=>m.name==="checkout-counter").length??0,
+    targets:shop.textures.filter(t=>t.isRenderTarget&&t.name.endsWith("-shop")).length,
+  };
+}

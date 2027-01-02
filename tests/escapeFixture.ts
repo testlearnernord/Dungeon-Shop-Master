@@ -1,5 +1,6 @@
 import {displayKeepsakes} from "../src/game/escapeKeepsakes.ts";
 import {Ray} from "@babylonjs/core/Culling/ray";
+import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {Engine} from "@babylonjs/core/Engines/engine";
 import {Scene} from "@babylonjs/core/scene";
 import {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
@@ -25,7 +26,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
   const state=createGameState(7351),before=JSON.stringify(state);
   setupWallPortraitVisuals(shop,new GameStore(state));
   const sounds:string[]=[];
-  const sfx={visionVolume:()=>0,play:(name:string)=>sounds.push(name),marketAmbience:()=>({update(){},stop(){}}),
+  const sfx={placedAmbience:()=>({update(){},stop(){}}),visionVolume:()=>0,play:(name:string)=>sounds.push(name),marketAmbience:()=>({update(){},stop(){}}),
     prepareCombatSamples(){},cartRide:()=>({update(){},stop(){}}),shaftWind:()=>({follow(){},stop(){}}),soundEnabled:false,soundVolume:0} as unknown as GameSfx;
   const phases:string[]=[];
   try{
@@ -64,22 +65,31 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         eye.copyFrom(rotation);scene.clearColor.copyFrom(clear);
       }
       if(!story){
-        if(!afterWalk)throw Error("missing corridor clock");
+        if(!afterWalk&&kind!=="choices")throw Error("missing corridor clock");
         const tether=kind==="leash";
         const hands=createMerchantActions(scene,lens,()=>false,()=>0,()=>true,()=>0,poseArms);
-        p.z=tether?21:5;
+        p.z=tether?21:6;
         for(let i=0;i<20;i++)walk(.05);
         await draw("approach");
         if(tether){
           const knots=scene.meshes.filter(m=>m.name==="curse-knot"&&m.isEnabled());
           if(knots.length!==2||knots.some(k=>!k.parent?.name.startsWith("galvik-arm-pivot-")))
             throw Error("unbound");
-          eye.y=Math.PI;afterWalk(.05,0);await draw("seal");eye.y=0;
+          eye.y=Math.PI;afterWalk!(.05,0);await draw("seal");eye.y=0;
         }
         if(kind==="daylight"){p.z=11.2;walk(.05);await draw("valley");await enclosed();}
-        p.z=tether?26:kind==="daylight"?13.9:8.42;
+        if(kind==="choices"){
+          // A single large step can hop over an invisible stop at the seam.
+          while(p.z<9.35){
+            const last=p.z;
+            p.z+=.02;
+            walk(.01);
+            if(p.z<=last)throw Error("blocked before crossing");
+          }
+          p.z+=.02;
+        }else p.z=tether?26:13.9;
         if(walk(.05)!==(kind==="choices"?1:0))throw Error("missing return");
-        afterWalk(.05,.94);scene.render();
+        afterWalk?.(.05,.94);scene.render();
         if(tether&&scene.getMeshByName("curse-thread")?.isEnabled())throw Error("binding did not release");
         if(sounds.join(",")!==(tether?"binding-taut":"portal-lock"))throw Error("repeated latch");
         phases.push(kind);hands.dispose();scene.dispose();
@@ -296,4 +306,82 @@ export async function testCastDeadline(){
     if(stalled.transformNodes.some(n=>n.name.endsWith("-hq:anchor")))throw Error("late cast appeared");
     return {initial,expired,first,late:visible(),normal};
   }finally{engine.dispose();}
+}
+
+/** One displaced till and one customer. Count actual draws on the same actor,
+ * including the worker's wave, without advancing an extra simulation frame. */
+export async function inspectLivingShop(snap:(name:string,src:string)=>Promise<void>){
+  const {Shop}=await import("../src/game/shop.ts");
+  const {counterDockPoint}=await import("../src/game/shopLayout.ts");
+  const {escapeCast,neighbours}=await import("../src/game/escapeCast.ts");
+  const canvas=document.createElement("canvas");
+  canvas.width=innerWidth;canvas.height=innerHeight;document.body.append(canvas);
+  const engine=new Engine(canvas,true,{preserveDrawingBuffer:true});
+  try{
+    const shop=new Scene(engine);buildWorld(shop);
+    const player=new UniversalCamera("shop",new Vector3(0,1.7,0),shop);
+    player.minZ=.04;player.fov=1.1;
+    const initial=createGameState(7351);
+    const shopLayout={...initial.shopLayout,counter:{x:1.75,z:1,rotation:0 as const}};
+    const state={...initial,shopLayout},before=JSON.stringify(state);
+    new Shop(shop,new GameStore(state));
+    const staff=counterDockPoint(shopLayout,"staff"),buyer=counterDockPoint(shopLayout,"customer");
+    const worker=createTettelVisual(shop,"cashier");
+    const cast=escapeCast(shop,"witness",neighbours(state,1));
+    const start=performance.now();
+    while(!cast.ready(performance.now()-start>12000))await new Promise(requestAnimationFrame);
+    cast.roots[0].position.set(buyer.x,0,buyer.z);
+    cast.pose(0,"hero.idle",.25);
+    await worker.ready;
+    worker.root.setEnabled(true);
+    worker.root.position.set(staff.x,0,staff.z);
+    worker.root.rotation.y=Math.PI;
+    worker.animate("idle",0);
+    shop.render();
+    await shop.whenReadyAsync();
+    const waves=new Set<string>();
+    for(const mesh of worker.root.getChildMeshes())if(mesh instanceof Mesh)mesh.onBeforeRenderObservable.add(()=>{
+      waves.add(shop.activeCamera!.name);
+    });
+    const seen=new Set<string>();
+    for(const mesh of cast.roots[0].getChildMeshes())if(mesh instanceof Mesh)mesh.onBeforeRenderObservable.add(()=>{
+      seen.add(shop.activeCamera!.name);
+    });
+    let extra=0;
+    shop.onBeforeRenderObservable.add(()=>extra++);
+    const cameras=shop.cameras.length;
+    const sfx={placedAmbience:()=>({update(){},stop(){}}),play(){}} as unknown as GameSfx;
+    const {scene,lens,walk,passage}=createEscapeRoom({shop,player,state,sfx,employee:()=>worker},"choices");
+    function pose(x:number,z:number,dt:number){
+      lens.position.set(x,1.7,z);
+      worker.animate("idle",.42);
+      return walk(dt);
+    }
+    const measure=async(name:string)=>{
+      const times:number[]=[];
+      for(let i=0;i<7;i++){
+        seen.clear();waves.clear();
+        const t=performance.now();
+        pose(0,0,.03);scene.render();
+        // Force GPU completion. These are comparative costs, not a frame-rate target.
+        await engine.readPixels(0,0,1,1);
+        if(i>1)times.push(performance.now()-t);
+      }
+      await snap(name,canvas.toDataURL("image/jpeg",.92));
+      return Math.round(times.sort((a,b)=>a-b)[2]);
+    };
+    scene.render();await scene.whenReadyAsync();
+    const closed=await measure("closed");
+    pose(0,6.6,1.2);
+    const one=await measure("one");
+    pose(-2.2,6,1.2);pose(2.2,6,2.4);
+    const three=await measure("three");
+    const views=[...seen];
+    const waved=[...waves],wrist=worker.dragGrip().y;
+    const id=pose(.32,9.43,.05),arrival=passage!.crossing;
+    scene.dispose();
+    return {views,waved,wrist,extra,closed,one,three,id,arrival,
+      restored:shop.activeCamera===player&&shop.cameras.length===cameras&&
+        worker.root.rotation.y===Math.PI&&JSON.stringify(state)===before};
+  }finally{engine.dispose();canvas.remove();}
 }

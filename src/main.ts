@@ -865,10 +865,22 @@ engine.runRenderLoop(() => {
   }
   graveyardHud.update();
   const renderStarted=performance.now();
+  const presentShop=(draw:()=>void)=>{
+    const alpha=paused||worldClockPacer.isPaused?1:worldClockPacer.presentationAlpha;
+    employeeVisuals.render(alpha);
+    npcVisuals.advanceHqDialoguePresentation(engine.getDeltaTime()/1000);
+    npcVisuals.renderInterpolated(alpha,draw);
+  };
   threshold.update(frameMs/1000);
   if(threshold.active){
     tableVisuals.suspendHq();
-    threshold.render(frameMs/1000);
+    if(threshold.showsShop)presentShop(()=>{
+      scene.animate();
+      threshold.render(frameMs/1000);
+      // The crossing already consumed input and animation for this frame.
+      if(!threshold.active)scene.render(false,true);
+    });
+    else threshold.render(frameMs/1000);
   } else if (dungeon.isActive) {
     tableVisuals.suspendHq();
     dungeon.update(engine.getDeltaTime() / 1000,worldClockPacer.presentationAlpha);
@@ -884,11 +896,7 @@ engine.runRenderLoop(() => {
     progressionHud.present();
     buybackChest.update(engine.getDeltaTime()/1000);
     tableVisuals.updateLiveFloor(dungeon.selectedLiveFloor,camera.position);
-    employeeVisuals.render(paused||worldClockPacer.isPaused?1:worldClockPacer.presentationAlpha);
-    npcVisuals.advanceHqDialoguePresentation(engine.getDeltaTime()/1000);
-    npcVisuals.renderInterpolated(
-      paused||worldClockPacer.isPaused?1:worldClockPacer.presentationAlpha,
-      ()=>profile("scene-render",()=>scene.render()));
+    presentShop(()=>profile("scene-render",()=>scene.render()));
   }
   const now=performance.now();
   const gapMs=lastResolutionFrame?now-lastResolutionFrame:0;
