@@ -78,6 +78,10 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   await expect(liveCard.locator(".roster-card-extended .hero-card-item[aria-label='Iron Ore ×1']")).toHaveCount(1);
   await page.locator("#close-roster").click();
   await page.locator("#open-dungeon").click();
+  // Measure the mounted LIVE rails after the camera handoff, never the
+  // intermediate toolbar before the roster, counts and minimap move.
+  await expect(page.locator("#dungeon-hud")).toHaveClass(/live-dungeon-unified/);
+  await expect(page.locator("body")).not.toHaveClass(/observation-transitioning/);
   await expect(page.locator("#dungeon-floor-select")).toHaveValue("1");
   const floorOverview=page.locator("#dungeon-map-status");
   const partyCard=page.locator("#dungeon-temporary-party");
@@ -105,8 +109,8 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   const inspect=()=>page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectLiveDungeonFloor());
   const floorOne=await inspect();
-  // The actual seeded dungeon has recognisable three-dimensional treasure
-  // chests, pressure-plate spikes and true shared Tripo Ghoul instances.
+  // The authored entrance floor has chests and true Tripo Ghoul instances.
+  // Check the pressure plates on Floor 2 where the seeded layout places them.
   // No animated battle actors are allocated in the overview.
   const featureArt=()=>page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts"))
@@ -117,15 +121,15 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
     await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectDungeonStairMarkers());
   expect(stairArt).toHaveLength(2);
   expect(stairArt.map(stair=>stair.kind)).toEqual(["descend","exit"]);
-  expect(stairArt.map(stair=>stair.steps)).toEqual([4,4]);
+  expect(stairArt.map(stair=>stair.steps)).toEqual([4,5]);
   expect(stairArt.find(stair=>stair.kind==="descend")?.destination).toBe(2);
   expect(stairArt.find(stair=>stair.kind==="exit")?.destination).toBeNull();
   const visuals=await featureArt();
   expect(visuals.chests).toBeGreaterThan(0);
   expect(visuals.lids).toBe(visuals.chests);
   expect(visuals.chestBands).toBe(visuals.chests*2);
-  expect(visuals.traps).toBeGreaterThan(0);
-  expect(visuals.spikes).toBe(visuals.traps*5);
+  expect(visuals.traps).toBe(0);
+  expect(visuals.spikes).toBe(0);
   expect(visuals.ghoulModels).toBe(visuals.ghoulMarkers);
   expect(visuals.fallbackIcons).toBe(0);
   expect(visuals.errors).toEqual([]);
@@ -206,13 +210,16 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   await expect(strip.locator('button[data-hero-id="'+ids[3]+'"]')).toHaveCount(0);
   const portrait=strip.locator('button[data-hero-id="'+ids[2]+'"]');
   await expect(portrait.locator("[data-trait-id]")).toHaveCount(3);
-  const traitBounds=await portrait.evaluate(button=>{
-    const strip=button.querySelector(".hero-trait-strip")!.getBoundingClientRect();
+  // Unified LIVE keeps the traits in the expanded card. The compact
+  // roster shows the level next to the health and activity column.
+  await expect(portrait.locator(".hero-trait-strip")).toBeHidden();
+  const badge=await portrait.evaluate(button=>{
+    const info=button.querySelector(".live-roster-info")!.getBoundingClientRect();
     const level=button.querySelector(".dungeon-hero-portrait-level")!.getBoundingClientRect();
     const rect=button.getBoundingClientRect();
-    return {separate:strip.bottom<=level.top,inside:strip.top>=rect.top&&strip.left>=rect.left&&strip.right<=rect.right};
+    return {separate:level.right<=info.left,inside:level.top>=rect.top&&level.left>=rect.left&&level.bottom<=rect.bottom};
   });
-  expect(traitBounds).toEqual({separate:true,inside:true});
+  expect(badge).toEqual({separate:true,inside:true});
   await expect(strip.locator('button[data-hero-id="'+ids[0]+'"] [data-trait-id]')).toHaveCount(0);
   await expect(strip.locator('button[data-hero-id="'+ids[1]+'"] [data-category="negative"]')).toHaveCount(3);
   await portrait.click();
@@ -306,6 +313,9 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   },ids[2]);
   const minimap=page.locator("#dungeon-minimap");
   await expect(minimap).toHaveAttribute("tabindex","0");
+  // UniversalCamera publishes its new target on the next rendered view.
+  const presented=()=>page.evaluate(()=>new Promise<void>(resolve=>
+    requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   const clickMinimap=async(point:{x:number;z:number})=>{
     const bounds=await minimap.boundingBox();
     if(!bounds)throw Error("Minimap should be visible");
@@ -329,6 +339,7 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
     expect(topmost,"The requested LIVE minimap cell must receive clicks")
       .toBe("dungeon-minimap");
     await page.mouse.click(x,y);
+    await presented();
   };
   const beforeMinimap=await mapFocus();
   await clickMinimap(minimapTargets.known);
@@ -349,6 +360,7 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
     await minimap.focus();
     await page.keyboard.press(dx===1?"ArrowRight":dx===-1?
       "ArrowLeft":dz===1?"ArrowUp":"ArrowDown");
+    await presented();
     const afterArrow=await mapFocus();
     expect(afterArrow.target.x).toBeCloseTo(third.x,2);
     expect(afterArrow.target.z).toBeCloseTo(third.z,2);
@@ -408,6 +420,9 @@ test("Floor selector watches multiple saved heroes/parties and separates the arc
   await page.locator('#dungeon-floor-controls button[data-floor="2"]').click();
   await expect(page.locator("#dungeon-mode-description")).toContainText("Floor 2");
   const floorTwo=await inspect();
+  const floodedHall=await featureArt();
+  expect(floodedHall.traps).toBeGreaterThan(0);
+  expect(floodedHall.spikes).toBe(floodedHall.traps*5);
   expect(floorTwo.heroes.map(h=>h.id)).toEqual([ids[3]]);
   await expect(strip.locator("button[data-hero-id]")).toHaveCount(1);
   await expect(strip.locator('button[data-hero-id="'+ids[3]+'"]')).toBeVisible();

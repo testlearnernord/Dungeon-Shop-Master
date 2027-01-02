@@ -9,9 +9,11 @@ test("music uses the correct deployed assets and tracks shop / boss scenes", asy
   await expect(page.locator("#music-status")).toContainText("first click");
   const sources = await page.locator("#music-panel audio").evaluateAll(nodes =>
     nodes.map(node => (node as HTMLAudioElement).src));
-  expect(sources).toHaveLength(15);
+  // Home and credits own one element each. The well shares the combat element.
+  expect(sources).toHaveLength(17);
+  await expect(page.locator("#music-chase-audio")).toHaveCount(0);
   const filenames=sources.map(url=>new URL(url).pathname.split("/").pop());
-  expect(new Set(filenames)).toEqual(new Set(["a-road-through-snow.mp3","a-penny-for-tomorrow.mp3","the-things-that-remain.mp3","behind-the-fifth-door-quiet-hours.mp3",
+  expect(new Set(filenames)).toEqual(new Set(["the-long-way-home.mp3","a-hero-at-last.mp3","a-road-through-snow.mp3","a-penny-for-tomorrow.mp3","the-things-that-remain.mp3","behind-the-fifth-door-quiet-hours.mp3",
     "beneath-the-threshold-v2.mp3","blood-on-credit.mp3","the-lean-season.mp3",
     "beneath-the-surface.mp3","no-safe-passage.mp3","desperate-measures.mp3",
     "a-place-to-return-reimagined.mp3","a-place-beneath-deep-below.mp3","a-place-to-die-reimagined-v10.mp3"]));
