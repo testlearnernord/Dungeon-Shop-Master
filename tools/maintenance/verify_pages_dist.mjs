@@ -10,8 +10,11 @@ import {verifyHqBakedDeployment,HQ_ANATOMY_PATH} from "../asset_generation/hq_an
 
 const BASE="/Dungeon-Shop-Master/";
 const REQUIRED_MUSIC=[
+  "the-long-way-home.mp3","a-hero-at-last.mp3","sfx/barley.mp3",
+  "voice/lane.mp3","voice/bread.mp3","voice/slow.mp3","voice/hand.mp3","voice/tomorrow.mp3",
+  "voice/boot.mp3","voice/penny.mp3","voice/ghoul.mp3","voice/glass.mp3",
   "a-road-through-snow.mp3","sfx/prison-cart.mp3","sfx/awake.mp3","a-penny-for-tomorrow.mp3","sfx/market-sparrows.mp3","sfx/market-lightning.mp3",
-    "the-lean-season.mp3","beneath-the-surface.mp3",
+  "the-lean-season.mp3","beneath-the-surface.mp3",
   "no-safe-passage.mp3","desperate-measures.mp3",
   "the-things-that-remain.mp3","blood-on-credit.mp3",
   "behind-the-fifth-door-quiet-hours.mp3","beneath-the-threshold-v2.mp3",

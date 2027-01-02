@@ -1,7 +1,7 @@
 /** The existing attempt count selects the room. Keep the original visits
  * in order so an adventurer who has just seen the valley gets the hatch. */
 export const journeys=["choices","leash","daylight","trapdoor","ferry","wake","market",
-  "table","retirement","replacement","stairs","lastCustomer","mimic","well"] as const;
+  "table","retirement","replacement","stairs","lastCustomer","mimic","well","boot","penny","ghoul","glass","credits","home"] as const;
 export type Journey=typeof journeys[number];
 export function journeyAt(attempt:number){return journeys[attempt%journeys.length];}
 
@@ -58,4 +58,26 @@ export function cartBeat(time:number,reduced=false){
     jaw:Math.max(.52*mouth(1.28,.19),.29*mouth(2.33,.16),.64*mouth(2.57,.16),
       .37*mouth(2.78,.16),.26*mouth(2.93,.12),.65*mouth(3.13,.19)),
     change:ease(time,16.12,17.92),lean:ease(time,15.4,18.53)};
+}
+
+// In seconds within each conversation. Long pauses and exploration between
+// exchanges are deliberate. The last line is heard only in the bedroom.
+export const homeLines={
+  lane:[[.15,2.1,true,"You took your time."],[2.65,5.35,false,"I… had to lock up."]],
+  bread:[[.25,2.15,true,"Did you bring the bread?"],[2.58,4,false,"Most of it."],
+    [4.42,8.07,true,"Oh, you didn’t! You hollowed it out again!"],
+    [8.78,11,false,"Had to check it was fresh."],[11.3,13.43,true,"All the way through?"]],
+  slow:[[.29,1.98,true,"Are you limping?"],[2.38,3.54,false,"No."],
+    [3.83,6.83,true,"Then why are we walking so slowly?"],
+    [7.28,10.22,false,"I know where the road ends."],[10.61,13.72,true,"Well… we can stand here a while."]],
+  hand:[[.63,2.58,true,"Give me your hand."],[2.99,6.58,true,"We could take the long way tomorrow."]],
+  tomorrow:[[.46,2.48,false,"I’d like that."]],
+} as const;
+export type Exchange=keyof typeof homeLines;
+export function homeSpeech(exchange:Exchange,t:number){
+  const line=homeLines[exchange].find(([a,b])=>t>=a&&t<b);
+  if(!line)return {caption:"",jaw:0};
+  const [a,b,her,words]=line;
+  const syllables=Math.max(.02,.23+.165*Math.sin(24*t)+.18*Math.sin(t*35));
+  return {caption:(her?"":"Galvik: ")+words,jaw:her?syllables*ease(t,a,a+.13)*(1-ease(t,b-.22,b)):0};
 }

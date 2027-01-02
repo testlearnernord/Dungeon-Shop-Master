@@ -26,6 +26,10 @@
 
 The film renders the shop and the live table using existing Tettel, hero, ghoul, plate, masonry and spell assets. The two actors belong to the film only. No new rig, screenshot or alternate dungeon artwork is required.
 
+### The last six threshold visions
+
+The original instrumentals `public/audio/the-long-way-home.mp3` (59 s, looping) and `public/audio/a-hero-at-last.mp3` (15.65 s, one shot with an edited wind-down) were generated for this game. The field ambience is `public/audio/sfx/barley.mp3`. Under `public/audio/voice/`, `boot`, `penny`, `ghoul` and `glass` are individual Galvik lines. The conversation uses `lane`, `bread`, `slow`, `hand` and `tomorrow` in order. All nine speech files are mono MP3. The cast uses the existing Galvik voice and a second original performance. The two scores, ambience and voices are new OpenAI Sound recordings mastered for the game. The Pages verifier checks all twelve assets. The companion uses a private fit of the existing female head, a procedural gown and the existing bedroom painting for the return.
+
 ### Exact duplicate removal (B1 merged as #237)
 
 Before historical PR #237, `No Safe Passage.mp3` in the root **and** `public/audio/no-safe-passage.mp3` had the same Git blob SHA `a911c4a43359e98229d281d6a985bf75701e07f3`, each **7,152,000 bytes**. The root path is not the music load target. B1 removed the **root duplicate only**. The exact music bytes remain in `public/audio/no-safe-passage.mp3` and in Git history. This saves 7,152,000 bytes from the *current tracked tree*, **not** automatically the repository's historical Git storage.

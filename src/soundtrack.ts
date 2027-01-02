@@ -5,6 +5,7 @@ export type {SoundtrackScene} from "./soundtrackPolicy.ts";
 
 const PREFERENCE_KEY="dungeon-shop-master-music-v1";
 type Preferences={enabled:boolean;volume:number;selected:Partial<Record<SoundtrackScene,string>>;legacy?:Partial<Record<SoundtrackScene,boolean>>};
+const visionTrack=(scene:SoundtrackScene)=>scene==="market"||scene==="cart"||scene==="home"||scene==="credits";
 const sceneKeys=Object.keys(SCENE_TRACKS) as SoundtrackScene[];
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
 function loadPreferences():Preferences{
@@ -42,10 +43,10 @@ export class SceneSoundtrack {
   private galvikMix=false;
   private galvikAudio:{context:AudioContext;filter:BiquadFilterNode;gain:GainNode;routed:Set<HTMLAudioElement>}|null=null;
   private resting=false;
-  private quietVision=false;
-  setQuietVision(quiet:boolean){
-    if(quiet===this.quietVision)return;
-    this.quietVision=quiet;
+  private visionGain=1;
+  setVisionGain(gain:number){
+    if(this.visionGain===gain)return;
+    this.visionGain=clamp(gain);
     if(this.started&&this.animationFrame===null)this.audioFor(this.scene).volume=this.mixVolume;
   }
   private prologueGain=1;
@@ -74,8 +75,8 @@ export class SceneSoundtrack {
       this.tracks.set(scene,SCENE_TRACKS[scene].map((track,index)=>{
         const audio=new Audio(import.meta.env.BASE_URL+"audio/"+track.file);
         audio.id="music-"+scene+(index===0?"":index===1?"-previous":"-legacy")+"-audio";
-        audio.loop=scene!=="cart";
-        audio.preload=index===0&&scene!=="menu"&&scene!=="market"&&scene!=="cart"?"metadata":"none";
+        audio.loop=scene!=="cart"&&scene!=="credits";
+        audio.preload=index===0&&scene!=="menu"&&!visionTrack(scene)?"metadata":"none";
         audio.volume=0;audio.hidden=true;audio.setAttribute("aria-hidden","true");
         audio.addEventListener("error",()=>{
           if(this.audioFor(this.scene)!==audio||!this.enabled)return;
@@ -144,7 +145,7 @@ export class SceneSoundtrack {
     if(paused){this.cancelFade();this.pauseAll();}
     else this.fadeTo(this.scene);
   }
-  private get mixVolume():number{return this.quietVision?0:this.soundVolume*this.prologueGain*(this.galvikMix&&!this.galvikAudio?.routed.has(this.audioFor(this.scene))?0.36:1);}
+  private get mixVolume():number{return this.visionGain*this.soundVolume*this.prologueGain*(this.galvikMix&&!this.galvikAudio?.routed.has(this.audioFor(this.scene))?0.36:1);}
   /** The track continues at its original playhead. A low-pass and attenuation
    * are presentation only, never persisted as a user volume setting. */
   setGalvikMix(active:boolean):void{
@@ -217,14 +218,14 @@ export class SceneSoundtrack {
     }else if(!isFightScene(next)){
       this.dungeonBed=null;
     }
-    if(previous==="market"||previous==="cart"){
+    if(visionTrack(previous)){
       const tune=this.audioFor(previous);
       tune.pause();tune.volume=0;
     }
     // Leave the blackout in silence. A crossfade would bring the shop
     // score back under the first note of the cart cue.
-    if(next==="cart")this.pauseAll();
-    if(next==="market"||next==="cart")this.audioFor(next).currentTime=0;
+    if(next==="cart"||next==="credits")this.pauseAll();
+    if(visionTrack(next))this.audioFor(next).currentTime=0;
     this.scene=next;
     this.combatEntrySeconds=entry;
     if(this.enabled&&this.started)this.fadeTo(next,previous);

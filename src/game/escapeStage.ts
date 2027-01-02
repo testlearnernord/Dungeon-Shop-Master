@@ -35,6 +35,9 @@ export interface EscapeStory{
   interact?():boolean;
   caption?():string;
   castReady?():boolean;
+  readonly roll?:{text:string,progress:number};
+  readonly gain?:number;
+  readonly score?:"home"|"credits"|"silence";
   dispose?():void;
 }
 

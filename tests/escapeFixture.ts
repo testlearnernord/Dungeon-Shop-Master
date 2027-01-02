@@ -7,6 +7,8 @@ import {createGameState} from "../src/game/gameState.ts";
 import {createEscapeRoom} from "../src/game/escapeRooms.ts";
 import type {Journey} from "../src/game/escapeJourney.ts";
 import type {GameSfx} from "../src/gameSfx.ts";
+import {GameStore} from "../src/game/gameStore.ts";
+import {setupWallPortraitVisuals} from "../src/game/wallPortraitVisuals.ts";
 import {buildWorld} from "../src/game/world.ts";
 import {createTettelVisual} from "../src/game/tettelVisual.ts";
 
@@ -19,8 +21,9 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
   const player=new UniversalCamera("shop",new Vector3(0,1.7,0),shop);
   player.minZ=.04;
   const state=createGameState(7351),before=JSON.stringify(state);
+  setupWallPortraitVisuals(shop,new GameStore(state));
   const sounds:string[]=[];
-  const sfx={play:(name:string)=>sounds.push(name),marketAmbience:()=>({update(){},stop(){}}),
+  const sfx={visionVolume:()=>0,play:(name:string)=>sounds.push(name),marketAmbience:()=>({update(){},stop(){}}),
     prepareCombatSamples(){},cartRide:()=>({update(){},stop(){}}),shaftWind:()=>({follow(){},stop(){}}),soundEnabled:false,soundVolume:0} as unknown as GameSfx;
   const phases:string[]=[];
   try{
@@ -87,6 +90,46 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         end=step(30);
         if(!sounds.includes("troll-swing"))throw Error("no pursuit");
       }
+      if(kind==="boot"){
+        p.z=11.6;step(.1);await draw("hearth");story.interact!();end=step(.1);
+      }
+      if(kind==="penny"){
+        p.z=8;step(.15);
+        if(p.z>5||!story.interact!())throw Error("toll");
+        step(2);p.z=6.01;step(.1);
+        if(phases.includes("refund"))p.z=13;
+        else if(!story.interact!())throw Error("change");
+        end=step(.1);
+      }
+      if(kind==="ghoul"){
+        p.x=1.3;step(3.82);await draw("pursuit");end=step(16);
+        if(!sounds.includes("ghoul-growl"))throw Error("ghoul");
+      }
+      if(kind==="glass"){
+        step(5.85);await draw("flood");step(1.21);await draw("bolt");end=step(5);
+        if(!sounds.includes("relic-lightning"))throw Error("no power");
+      }
+      if(kind==="credits"){
+        p.z=4;step(4);if(story.score!=="credits")throw Error("no fanfare");end=step(14);
+      }
+      if(kind==="home"){
+        const companion=scene.getTransformNodeByName("walking-companion")!;
+        if(!scene.getTransformNodeByName("beloved-face")?.isEnabled()||
+          scene.getTransformNodeByName("waiting-portrait")?.isEnabled())throw Error("missing portrait rig");
+        if(story.interact!())throw Error("premature hand");
+        for(let i=0;i<743;i++){
+          p.z+=.11;step(.05);
+          if(i===278){
+            await draw("walk");step(1);
+            const z=companion.position.z;step(5);
+            if(z!==companion.position.z)throw Error("she walked away");
+            await draw("wait");
+          }
+        }
+        step(5);
+        if(!story.interact!()||story.score!=="home")throw Error("no hand");
+        end=step(.1);
+      }
       if(end<0)throw Error(kind+" never ended");
       let done=false;
       for(let i=0;!done&&i<=(kind==="well"?445:360);i++){
@@ -104,7 +147,12 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
           phases.push(beat.phase);
           if(!beat.rendered)await draw(beat.phase);
         }
-        if((kind==="well"?[6,10,176,292,328,376,405]:[73,109,144]).includes(i)&&!done&&!beat.rendered)await draw("beat"+i);
+        if(kind==="home"&&i===260){
+          if(!beat.rendered||!beat.caption.includes("like that")||story.score!=="silence")
+            throw Error("the reply must land in the quiet bedroom");
+          await snap("home-portrait",canvas.toDataURL("image/jpeg",.9));
+        }
+        if((kind==="home"?[51,90,178]:kind==="glass"?[19,66,142]:kind==="ghoul"?[14,36]:kind==="penny"?[25,46]:kind==="well"?[6,10,176,292,328,376,405]:[73,109,144]).includes(i)&&!done&&!beat.rendered)await draw("beat"+i);
       }
       if(!done)throw Error(kind+" stuck");
       story.dispose?.();scene.dispose();

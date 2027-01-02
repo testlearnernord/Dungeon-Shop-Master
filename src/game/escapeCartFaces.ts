@@ -57,25 +57,27 @@ function morph(mesh:Mesh,name:string,points:ArrayLike<number>){
   return target;
 }
 
-// Local frame is the seated costume's collar, eye line and crown in metres.
-// Both performers use the existing male pilots, including their facial hair,
-// eyelid shapes and oral meshes. No roster or campaign identity is created.
+// The female rig has a higher neck cut. Use the same skull dimensions in
+// its local frame, then position both fits relative to the eyes.
 const collar=[-.026,.804,-.025,.026,.804,.025,-.03655,.937,-.0505,.03655,.937,.0505];
+const femaleCollar=collar.map((v,i)=>i%3===1?v+.032:v);
 type Part={positions:number[];indices:number[];colors:number[];open?:number[];blink?:number[]};
 
-async function passenger(assets:HqRuntimeHeadAssets,parent:TransformNode,lead:boolean,change:()=>number){
+export async function visionHead(assets:HqRuntimeHeadAssets,parent:TransformNode,role:"lead"|"other"|"beloved",change=()=>0){
+  const lead=role==="lead",beloved=role==="beloved";
   const scene=parent.getScene();
-  const pair=await assets.load(lead?41:29,"male");
+  const pair=await assets.load(beloved?49:lead?41:29,beloved?"female":"male");
   if(scene.isDisposed)return;
   if(!pair)throw Error("Missing cart portrait");
   const {asset,oral}=pair;
-  const fit=hqAnatomicalIdentity(asset,fitHqAnatomicalHead(asset,collar,oral));
+  const fit=hqAnatomicalIdentity(asset,fitHqAnatomicalHead(asset,beloved?femaleCollar:collar,oral));
   fit.colors=hqSkinColors(fit.positions,fit.colors);
   const groom=buildHqAnatomicalGroom(asset,fit);
-  const skull=new TransformNode(lead?"northman":"captive",scene);
+  const skull=new TransformNode(beloved?"beloved-face":lead?"northman":"captive",scene);
   skull.parent=parent;skull.rotation.y=Math.PI;
   skull.scaling.set(lead?2.36:2.16,2.12,2.12);skull.position.y=-fit.eyes[0].center[1]*2.12;
   const lids:MorphTarget[]=[],lips:MorphTarget[]=[];
+  let smile:MorphTarget|undefined;
   function part(name:string,shape:Part,shade:string,shine=.045){
     if(!shape.positions.length)return;
     const mesh=new Mesh(name,scene);
@@ -92,6 +94,7 @@ async function passenger(assets:HqRuntimeHeadAssets,parent:TransformNode,lead:bo
     mat.backFaceCulling=false;
     if(lead)new Ash(mat,change,false);
     mesh.material=mat;mesh.parent=skull;mesh.isPickable=false;
+    if(beloved&&name==="windburn")smile=morph(mesh,"smile",fit.smile);
     if(shape.open)lips.push(morph(mesh,"jaw",shape.open));
     if(shape.blink)lids.push(morph(mesh,"blink",shape.blink));
     return mat;
@@ -111,18 +114,19 @@ async function passenger(assets:HqRuntimeHeadAssets,parent:TransformNode,lead:bo
   }
   const skin=part("windburn",{...fit,colors:groom.beardShadow},"#ffffff")!;
   skin.diffuseColor=Color3.FromInts(...asset.skin).scale(.92);
-  part("locks",groom.hair,"#b6b7b4",.061);
+  part("locks",groom.hair,beloved?"#b48461":"#b6b7b4",.061);
   part("beard",groom.beard,"#bca284");
   part("brows",groom.brows,"#ceb499");
   part("lashes",groom.lashes,"#c6b7a3");
   for(const eye of fit.eyes)part("eye",buildHqAnatomicalEye(eye.center,eye.radii,asset.iris),"#bdb7aa",.32);
   for(const oralPart of fitHqOralParts(asset,oral,fit).parts)
     part(oralPart.name,oralPart,oralPart.name==="tongue"?"#762e2e":"#c3ad94");
-  return (time:number,jaw:number,amount:number)=>{
+  return (time:number,jaw:number,amount:number,warmth=0)=>{
     skull.setEnabled(amount<1);
     const blink=Math.max(0,1-Math.abs(((time+(lead?0:1.75))%4.35)-2.5)/.14);
     for(const lid of lids)lid.influence=.11+.89*blink;
-    for(const lip of lips)lip.influence=jaw;
+    if(smile)smile.influence=warmth*(1-jaw);
+    for(const lip of lips)lip.influence=beloved?.55*jaw:jaw;
   };
 }
 
@@ -194,7 +198,7 @@ export function roadFaces(lead:TransformNode,other:TransformNode){
     };
   };
   const employee=grinningHead(lead,change);
-  const main=passenger(assets,lead,true,change),second=passenger(assets,other,false,change);
+  const main=visionHead(assets,lead,"lead",change),second=visionHead(assets,other,"other",change);
   let pose:((t:number,jaw:number,q:number,lean:number)=>void)|undefined;
   const ready=Promise.all([main.catch(()=>standIn(lead,true)),second.catch(()=>standIn(other,false)),
     employee.ready.catch(()=>undefined)]).then(([a,b,grin])=>{

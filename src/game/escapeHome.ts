@@ -1,0 +1,195 @@
+import {Vector3} from "@babylonjs/core/Maths/math.vector";
+import {FreeCamera} from "@babylonjs/core/Cameras/freeCamera";
+import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
+import {metal,Stonework} from "./arenaDressing.ts";
+import {shopFinish} from "./shopJoinery.ts";
+import {createTettelVisual} from "./tettelVisual.ts";
+import {cottage} from "./escapeCottage.ts";
+import {companion} from "./escapeCompanion.ts";
+import {countryside} from "./escapeFields.ts";
+import {dialogue} from "./escapeDialogue.ts";
+import {ease,homeSpeech,type Exchange} from "./escapeJourney.ts";
+import {scoreEffects,type EscapeStage,type EscapeContext,type EscapeStory} from "./escapeStage.ts";
+import type {GameState} from "./gameState.ts";
+import {furnitureTouchesActor} from "./furnitureRegistry.ts";
+import {SECRET_DOOR} from "./secretDoorSwing.ts";
+
+export function portraitLanding(state:GameState){
+  // Stay within the reserved part of the portrait swing, clear of the
+  // open panel, and tolerate old campaigns with a chest beside the door.
+  for(const z of [-10.26,-10.54,-10.77,-11.08])for(const x of [-.85,-.61,-1.13]){
+    if(!state.bedroomFurniture.some(p=>furnitureTouchesActor(p,{x,z,radius:.4})))return new Vector3(x,1.7,z);
+  }
+  return null;
+}
+
+const wrap=(v:number)=>Math.atan2(Math.sin(v),Math.cos(v));
+export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
+  const {lens}=stage;
+  const house=cottage(stage,42),fields=countryside(stage,42),love=companion(stage);
+  const voices=dialogue(context.sfx,["lane","bread","slow","hand","tomorrow"],true);
+  const bedroom=new FreeCamera("one-more-walk",portraitLanding(context.state)??new Vector3(-.85,1.7,-10.46),context.shop);
+  bedroom.setTarget(new Vector3(SECRET_DOOR.hingeX+SECRET_DOOR.panelOffset,1.94,SECRET_DOOR.hingeZ));
+  const hinge=context.shop.getTransformNodeByName("galvik-portrait-secret-hinge");
+  const heading=lens.rotation.clone(),start=lens.position.clone();
+  let time=0,z=0,x=0,age=0,chapter:Exchange="lane",selected=false,text="",last=0;
+  let still=false,inside=false,duck=0,steps=0,elapsed=0;
+  return {
+    castReady:love.ready,
+    get gain(){return (1-.34*duck)*(1-ease(last,7.66,10.15));},
+    get score(){return inside?"silence":"home";},
+    walk(dt){
+      time+=dt;
+      // Preserve the shop look controls. Limit the pair's pace to an
+      // evening stroll, including on a sprint or a long rendering frame.
+      const p=lens.position;
+      const limit=chapter==="lane"?10:chapter==="bread"?27:39.6;
+      const dx=p.x-x,dz=p.z-z;
+      const pace=Math.min(1,1.18*Math.min(dt,.29)/Math.max(.0001,Math.hypot(dx,dz)));
+      const oldX=x,oldZ=z;
+      x=p.x=Math.max(-1.48,Math.min(.03,x+dx*pace));
+      z=p.z=Math.max(-1,Math.min(limit,z+dz*pace));
+      steps+=Math.hypot(x-oldX,z-oldZ);
+      if(steps>=.71){steps-=.71;context.sfx.play("hero-step");}
+      if(chapter==="lane"&&age>=5.9&&z>=8){chapter="bread";age=elapsed=0;}
+      if(chapter==="bread"&&age>=14&&z>=24){chapter="slow";age=elapsed=0;}
+      const voice=voices.update(time>.94?chapter:undefined);
+      if(time>.94){
+        // A stalled media element must never wall off the rest of the path.
+        elapsed+=dt;
+        age=voice!==undefined&&voice>elapsed-1.6?voice:elapsed;
+      }
+      const speech=homeSpeech(chapter,age);
+      duck+=(Number(!!speech.caption)-duck)*Math.min(1,dt*4);
+      const target=Math.min(40.76,Math.max(3.54,z+1.57));
+      const here=love.root.position.z;
+      love.pose(time,dt,here+Math.max(-1.7*dt,Math.min(1.7*dt,target-here)),speech.jaw);
+      fields.update(time);house.update(time);
+      still=chapter==="slow"&&age>=14.25&&z>=38.65&&here>40.11;
+      text=still?"Take her hand   ·   E":speech.caption;
+      if(selected){start.copyFrom(p);heading.copyFrom(lens.rotation);}
+      return selected?0:-1;
+    },
+    interact(){if(!still)return false;selected=true;return true;},
+    caption:()=>text,
+    finish(t,reduced){
+      const dt=t-last;last=t;
+      duck=1-ease(t,6.42,7.58);
+      const take=ease(t,1.42,2.77),turn=ease(t,6.45,8.52),open=ease(t,8.1,9.78);
+      const q=ease(t,0,1.36),black=ease(t,9.05,10.17);
+      inside=t>=10.18;
+      const elapsed=voices.update(t>=11.53?"tomorrow":"hand",1-black);
+      const speech=homeSpeech(t>=11.53?"tomorrow":"hand",elapsed??(t>=11.53?t-11.53:t));
+      if(!inside){
+        fields.update(time+t);house.update(time+t);
+        lens.position.set(start.x*(1-q)-.14*q*(1-turn),1.7-.098*take+.098*turn,start.z+(39.44-start.z)*q+1.84*open);
+        lens.rotation.set(heading.x*(1-q)+.067*q+(reduced?.13:.289)*take*(1-ease(t,2.84,4.53)),
+          wrap(heading.y)*(1-q)+.53*q*(1-turn),0);
+        love.root.position.x=.58+.56*turn;
+        love.pose(time+t,dt,40.76,speech.jaw,take*(1-turn));
+        house.hinge.rotation.y=-1.52*open;
+      }else{
+        // Borrow the shop only for the last line. The portrait may already
+        // be open. Its latch, collision state and saved pose remain intact.
+        const shop=context.shop,old=shop.activeCamera,angle=hinge?.rotation.y;
+        bedroom.fov=1.27-.24*ease(t,10.1,14.54);
+        try{
+          if(hinge)hinge.rotation.y=0;
+          shop.activeCamera=bedroom;shop.render();
+        }finally{
+          if(hinge&&angle!==undefined)hinge.rotation.y=angle;
+          shop.activeCamera=old;
+        }
+      }
+      return {phase:inside?"portrait":turn?"door":"hand",caption:speech.caption,
+        flashColor:"#100b0b",blackout:black*(1-ease(t,10.38,11.74)),rendered:inside,done:t>=15.1};
+    },
+    dispose(){voices.dispose();love.dispose();bedroom.dispose();},
+  };
+}
+
+export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeStory{
+  const {scene,lens,lamp}=stage;
+  const fields=countryside(stage,36,true);
+  const {woodEdge,wood,iron,gold}=shopFinish(scene);
+  const wings=new TransformNode("backstage",scene),flat=new TransformNode("painted-flat",scene);
+  wings.setEnabled(false);flat.setEnabled(false);
+  const curtain=metal(scene,"velvet","#7c142c");
+  const theatre=new Stonework(scene,"stage"),canvas=new Stonework(scene,"scenery");
+  theatre.block(wood,0,-.17,0,45,.29,66);theatre.block(woodEdge,0,6,9,38,12,.5);
+  for(const s of [-1,1])theatre.block(woodEdge,s*14,5,0,.4,12,30);
+  for(const s of [-1,1]){
+    for(let i=0;i<16;i++){
+      theatre.drum(curtain,s*(4+i*.45),5.41,6+.36*Math.cos(i*3),1.19,11,.67);
+      theatre.ring(gold,s*(4+i*.45),3.29,6+.36*Math.cos(i*3),1.1,.08).rotation.x=0;
+    }
+    theatre.block(wood,s*2.9,3.8,7.53,.39,8,.31);
+    theatre.block(wood,0,4.23,7.43,8.18,.34,.34).rotation.z=s*.74;
+  }
+  const paint=metal(scene,"stage-sky","#f2ac75");
+  canvas.block(paint,0,4.5,0,21,9,.16);
+  canvas.block(wood,0,4.5,.15,21,9,.12);
+  for(let i=-16;i<=16;i++)canvas.drum(woodEdge,i*.61,1.48,-.17,2,2.4+Math.cos(i*.91),0,6);
+  // A floor-mounted winch with the backdrop rope running up to the flies.
+  for(const s of [-1,1]){
+    theatre.block(wood,.83+s*.26,.48,5.21,.14,.96,.29);
+    theatre.block(iron,.83+s*.26,.118,5.21,.34,.23,.55);
+    theatre.drum(gold,.83+s*.15,.78,5.18,.377,.08).rotation.z=Math.PI/2;
+  }
+  theatre.drum(iron,.83,.78,5.07,.129,.56).rotation.x=Math.PI/2;
+  theatre.drum(woodEdge,.83,4.36,5.13,.061,7.25);
+  theatre.finish(wings);canvas.finish(flat);
+  const crank=new TransformNode("crank",scene);crank.parent=wings;
+  const hub=new Stonework(scene,"winch");
+  hub.ring(iron,0,0,0,1.27,.1);
+  for(let i=0;i<4;i++)hub.block(gold,0,0,0,1.27,.051,.041).rotation.z=i*.785;
+  hub.drum(wood,0,.54,.146,.11,.44).rotation.x=Math.PI/2;
+  hub.finish(crank);crank.position.set(.83,.78,4.84);crank.scaling.setAll(.74);
+  const worker=createTettelVisual(scene,"director");worker.root.parent=wings;
+  worker.root.position.set(-.04,0,5.36);worker.root.rotation.y=Math.PI-.73;
+  let ready=false;
+  void worker.ready.then(ok=>{ready=true;if(!scene.isDisposed)worker.root.setEnabled(ok);});
+  const spot=lamp(-.18,2.75,2.6,"#ffdf95",3,6);spot.setEnabled(false);
+  const headings=[
+    "DUNGEON SHOP MASTER\nYou have broken the curse.",
+    "Directed by   ·   Tettel","Written by   ·   Tettel","Original Score   ·   Tettel",
+    "Emotional Damage   ·   Tettel","Special thanks to Galvik\nfor his continued employment.",
+  ];
+  const text=headings.join("\n\n");
+  let time=0,age=-1;
+  const start=lens.position.clone(),look=lens.rotation.clone();
+  const sounds=scoreEffects(context.sfx,[[.25,"portal-lock"],[1.69,"rock-crumble"],[3.45,"cottage-knock"]]);
+  return {
+    castReady:()=>ready,
+    get score(){return age<0?undefined:age>=15.62?"silence":"credits";},
+    walk(dt){
+      time+=dt;fields.update(time);
+      const p=lens.position;
+      p.x=Math.max(-1.6,Math.min(1.6,p.x));p.z=Math.max(-1,Math.min(27,p.z));
+      if(age<0&&p.z>=1.55)age=0;
+      if(age>=0)age+=dt;
+      start.copyFrom(p);look.copyFrom(lens.rotation);
+      return age>=15.5?0:-1;
+    },
+    get roll(){
+      if(age<0||age>=15.5)return;
+      // The final thanks hang in the air as the orchestra winds down.
+      return {text,progress:Math.min(1,Math.max(0,(age-1.6)/11.54))};
+    },
+    caption:()=>age<0?"":headings[age<3.6?0:age<5.55?1:age<7.36?2:age<9.18?3:age<11.45?4:5],
+    finish(t,reduced){
+      age=15.5+t;
+      const drop=ease(t,.17,1.84),approach=ease(t,1.54,4.4);
+      fields.root.setEnabled(false);wings.setEnabled(true);flat.setEnabled(true);spot.setEnabled(true);
+      wings.position.z=start.z;flat.position.z=start.z+2.25;flat.rotation.x=2.24*drop;
+      lens.position.set(start.x*(1-drop),1.7-.26*approach,start.z+1.97*approach);
+      lens.rotation.set(look.x*(1-drop)+.11*approach,wrap(look.y)*(1-drop),0);
+      crank.rotation.z=-5.2*drop;
+      worker.animate(t<2?"stock":"idle",t);
+      sounds(t);
+      return {phase:"curtain",caption:t>3.1?"Tettel.":"",flashColor:"#ffeaae",
+        blackout:Math.max((reduced?.22:1)*(1-ease(t,0,.45)),ease(t,5.66,6.3)),done:t>=6.32};
+    },
+    dispose:()=>worker.dispose(),
+  };
+}

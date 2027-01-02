@@ -48,7 +48,11 @@ test("the Dev Mode seal previews any room without advancing the ordered visits",
   await expect(hint).toContainText("Choose escape");
   await open();
   await page.keyboard.press("End");
-  await expect(routes.last()).toBeFocused();
+  await expect(picker.locator('[data-route="home"]')).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(picker.locator('[data-route="well"]')).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(hint).toContainText("Troll & Cart");
   await page.keyboard.down("w");
@@ -59,7 +63,16 @@ test("the Dev Mode seal previews any room without advancing the ordered visits",
   await leave("well");
   await face(10.98);
   await open();
-  await expect(routes.last()).toBeFocused();
+  await expect(picker.locator('[data-route="well"]')).toBeFocused();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await expect(ward).toHaveAttribute("data-journey","home",{timeout:45000});
+  const score=page.locator("#music-home-audio");
+  await expect.poll(()=>score.evaluate(a=>(a as HTMLAudioElement).currentTime)).toBeGreaterThan(0);
+  await leave("home");
+  await expect.poll(()=>score.evaluate(a=>(a as HTMLAudioElement).paused)).toBe(true);
+  await face(10.98);
+  await open();
   await picker.getByRole("button",{name:/Village Sweet Shop/}).click();
   await leave("market");
   await face(10.98);
@@ -84,4 +97,27 @@ test("a normal shop keeps the automatic door and never mounts the Dev Mode picke
   await page.keyboard.press("e");
   await expect(page.locator("#threshold")).toHaveAttribute("data-journey","choices",{timeout:35000});
   await expect(page.locator("#escape-picker")).toHaveCount(0);
+});
+
+test("the false victory rolls over a playable road, then the set falls",async({page},info)=>{
+  test.setTimeout(160000);
+  await page.goto("./?e2e-main-menu&e2e-pause-world");
+  await page.locator("#menu-dev").click();
+  await expect(page.locator("#save-status")).toContainText("Dev Mode",{timeout:45000});
+  await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectPlayer({x:-4,y:1.7,z:10.98}));
+  await expect(page.locator(".ward-hint")).toContainText("Choose escape",{timeout:20000});
+  await page.keyboard.press("e");
+  await page.getByRole("button",{name:/Congratulations/}).click();
+  const ward=page.locator("#threshold"),roll=ward.locator(".credits-roll");
+  await expect(ward).toHaveAttribute("data-journey","credits",{timeout:40000});
+  await page.keyboard.down("w");
+  try{
+    await expect(roll).toContainText("continued employment",{timeout:20000});
+  }finally{await page.keyboard.up("w");}
+  await expect(page.locator("#music-track")).toHaveText("A Hero at Last");
+  await expect.poll(()=>roll.evaluate(p=>getComputedStyle(p).transform)).not.toBe("none");
+  if(process.env.DSM_THRESHOLD_STILLS)await page.screenshot({path:info.outputPath("victory.jpg")});
+  await expect(ward).toHaveAttribute("data-phase","curtain",{timeout:28000});
+  await expect(page.locator(".ward-verdict")).toContainText("director",{timeout:22000});
+  await expect(page.locator("#music-credits-audio")).toHaveJSProperty("paused",true);
 });
