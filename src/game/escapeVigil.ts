@@ -200,7 +200,7 @@ export function createLastCustomer(stage:EscapeStage,context:EscapeContext):Esca
   return {
     castReady,reverseEntrance:true,
     get merchantView(){return embrace.amount>0?{embrace}:undefined;},
-    caption(){return near()?"Tettel?   ·   E":p.z> -11?"A trail through the dust.":"";},
+    caption(){return near()?"Tettel?   ·   E":p.z> -11?lines["vigil.trail"]:"";},
     interact(){
       if(chosen||!near())return false;
       chosen=true;return true;

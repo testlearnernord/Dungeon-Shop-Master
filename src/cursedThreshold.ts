@@ -3,7 +3,9 @@ import type {Scene} from "@babylonjs/core/scene";
 import type {GameStore} from "./game/gameStore.ts";
 import type {GameSfx} from "./gameSfx.ts";
 import {escapeLanding} from "./game/escapeReturn.ts";
-import {thresholdLines} from "./game/escapeDialogue.ts";
+import {thresholdLines,thresholdSpeech} from "./game/escapeDialogue.ts";
+import {neighbours} from "./game/escapeCast.ts";
+import {hqHeroBodyForIdentity} from "./game/heroIdentity.ts";
 import {DOOR_CLOSED_Y,DOOR_OPEN_Y,SHOP_PORTAL_DOOR_Z,SHOP_PORTAL_X} from "./game/shopPortal.ts";
 import {createThresholdDoor,portalVeil} from "./game/thresholdDoor.ts";
 import {createEscapeRoom} from "./game/escapeRooms.ts";
@@ -16,40 +18,40 @@ import "./cursedThreshold.css";
 
 const lines={
   boot:[thresholdLines["winter.trail"]],penny:[thresholdLines["lot.enter"]],
-  ghoul:[thresholdLines["ghoul.awake"]],glass:["Tettel? Step away from the table."],credits:[""],home:[""],
-  well:["I’ve dropped a fortune down wells. My turn."],
-  table:["I know these flagstones. I put them there."],
-  retirement:["Nobody’s ringing the bell."],
+  ghoul:[thresholdLines["ghoul.awake"]],glass:[thresholdLines["glass.table"]],credits:[""],home:[""],
+  well:[thresholdLines["well.wish"]],
+  table:[thresholdLines["table.floor"]],
+  retirement:[thresholdLines["retirement.chair"]],
   replacement:[thresholdLines["deed.enter"]],
-  stairs:["A draught. From above."],
-  lastCustomer:[thresholdLines["vigil.enter"]],
-  mimic:["Oh, you glorious, vulgar thing."],
-  market:["Is that… fresh butter?"],
-  trapdoor:["Fresh timber. Somebody’s been busy."],
+  stairs:[thresholdLines["stairs.air"]],
+  lastCustomer:[thresholdLines["vigil.trail"]],
+  mimic:[thresholdLines["mimic.gold"]],
+  market:[thresholdLines["market.butter"]],
+  trapdoor:[thresholdLines["trapdoor.enter"]],
   ferry:[thresholdLines["ferry.board"]],
-  wake:["Lilies. Someone’s gone to considerable expense."],
+  wake:[thresholdLines["wake.enter"]],
   choices:[thresholdLines["choices.enter"]],
-  leash:["I can hear the wind.","A little further. Don’t look back."],
-  daylight:["I’d forgotten what green looked like.","Gods. It’s still there."],
+  leash:[thresholdLines["leash.wind"]],
+  daylight:[thresholdLines["daylight.green"]],
 };
 const verdict={
   boot:[],penny:[],ghoul:[],glass:[],
   credits:[thresholdLines["credits.bread"]],home:[""],
-  well:["Wrong bloody game."],
-  table:["I’m taking his table privileges away."],
-  retirement:["I was retired for a whole afternoon."],
-  replacement:["He’s had quite enough of this place.","Should’ve read the small print."],
-  stairs:["Well. At least I got some exercise."],
+  well:[thresholdLines["well.return"]],
+  table:[thresholdLines["table.return"]],
+  retirement:[thresholdLines["retirement.return"]],
+  replacement:[thresholdLines["deed.safe"],thresholdLines["deed.ink"]],
+  stairs:[thresholdLines["stairs.return"]],
   lastCustomer:[""],
   mimic:[],
-  market:["I was going to open on Sundays."],
-  trapdoor:["He put me with the returns. Fair enough."],
+  market:[thresholdLines["market.return"]],
+  trapdoor:[thresholdLines["trapdoor.return"]],
   ferry:[thresholdLines["ferry.return"]],
-  wake:["Lovely service. I’d have stayed for the burial."],
+  wake:[thresholdLines["wake.return"]],
   choices:[thresholdLines["choices.home"],thresholdLines["choices.freedom"],
     thresholdLines["choices.mercy"],thresholdLines["choices.resign"]],
-  leash:["Centuries on a leash. Still haven’t learnt to heel."],
-  daylight:["I got to feel the sun. Briefly. Then I was the dust in it."],
+  leash:[thresholdLines["leash.heel"]],
+  daylight:[thresholdLines["daylight.dust"]],
 };
 const clamp=(v:number)=>Math.min(1,Math.max(0,v));
 const travelKeys=new Set(["KeyW","KeyS","KeyA","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft","ShiftRight"]);
@@ -90,6 +92,10 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   const heldTravel=new Set<string>();
   let trip:ReturnType<typeof createEscapeRoom>|null=null;
   let body:ReturnType<typeof createMerchantActions>|null=null;
+  let speech:ReturnType<typeof thresholdSpeech>;
+  function silence(){
+    speech?.dispose();speech=undefined;
+  }
   let revealFrames=0,enteredAt=0;
   let kind:Journey="choices",age=0,ending=0,exit=0,ash=0,ready=false;
   const near=()=>shopActive()&&Math.abs(camera.position.x-SHOP_PORTAL_X)<1.32&&
@@ -106,6 +112,10 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   function enter(choice:DoorChoice){
     preview=choice!=="next";
     kind=choice==="next"?journeyAt(store.state.escapeAttempts??0):choice;
+    silence();
+    const visitors=kind==="market"||kind==="retirement"?neighbours(store.state,2):
+      kind==="credits"?neighbours(store.state,1):[];
+    speech=thresholdSpeech(sfx,kind,visitors.map(v=>hqHeroBodyForIdentity(v.id,v.name)==="female"));
     trip=createEscapeRoom({shop:scene,player:camera,state:store.state,sfx,employee,table,overlay:ui},kind);
     if(trip.story?.controls)for(const key of heldTravel)trip.story.controls.set(key,true);
     age=ending=ash=revealFrames=0;ready=false;enteredAt=performance.now();
@@ -125,6 +135,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   }
   function leave(abandoned=false,cover?:string){
     if(!trip)return;
+    if(abandoned||!verdict[kind][exit])silence();
     if(!abandoned&&!preview)store.finishEscape();
     const rescued=kind==="trapdoor"&&!abandoned;
     const home=kind==="home"&&!abandoned;
@@ -167,11 +178,12 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     fade(cover??(cellar?"#080507":kind==="daylight"?"#ffeac4":"#9063af"));
     if(!abandoned&&!verdict[kind].length){response.hidden=true;return;}
     say(abandoned?"Back to work, then.":rescued&&!preview&&!cellar?
-      "Couldn’t open the cellar. He left me at the till.":verdict[kind][exit],4.8);
+      thresholdLines["trapdoor.till"]:verdict[kind][exit],4.8);
   }
   function cancel(){
     picker?.cancel();
     if(trip)leave(true);
+    silence();
     armed=null;opening=0;response.hidden=true;hint.hidden=true;
   }
   // Keep the live shop status and reticle accessible without activating
@@ -265,7 +277,8 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       age+=dt;revealFrames++;
       if(trip.scene.isReady()||age>=5||revealFrames>=45){
         age=0;
-        ready=true;ui.dataset.journey=kind;flash.style.opacity="0";fade("#573963");
+        ready=true;speech?.update(lines[kind][0]);
+        ui.dataset.journey=kind;flash.style.opacity="0";fade("#573963");
       }
       return;
     }
@@ -282,9 +295,10 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
         if(roll)saying.style.setProperty("--travel",String(roll.progress));
         if(saying.textContent!==line)saying.textContent=line;
       }else if(kind==="daylight"&&lens.position.z>8){
-        if(saying.textContent!=="Oh. It’s warm.")saying.textContent="Oh. It’s warm.";
+        if(saying.textContent!==thresholdLines["daylight.warm"])saying.textContent=thresholdLines["daylight.warm"];
       }
       else if(age>4&&saying.textContent)saying.textContent="";
+      if(exit<0)speech?.update(saying.textContent??"");
       if(exit>=0){
         ending=.001;saying.textContent="";
         camera.detachControl();
@@ -300,6 +314,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
         if(beat.done){leave(false,beat.flashColor??"#060408");return;}
         if(ui.dataset.phase!==beat.phase)ui.dataset.phase=beat.phase;
         if(saying.textContent!==beat.caption)saying.textContent=beat.caption;
+        speech?.update(beat.caption);
         flash.style.background=beat.flashColor??"#060408";flash.style.opacity=String(beat.blackout);
         vision.style.setProperty("--blink",String(beat.blackout));
         if(!beat.rendered)trip.render();
@@ -332,6 +347,8 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     const closed=!!store.state.shopClosed;
     document.body.classList.toggle("shop-closed",closed);
     if(trip)return;
+    if(response.hidden)silence();
+    else speech?.update(response.textContent??"");
     keepsakes(store.state.escapeKeepsakes??0,employee);
     const show=near();
     if(!show)armed=null;

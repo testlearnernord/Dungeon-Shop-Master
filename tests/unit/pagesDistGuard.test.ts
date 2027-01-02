@@ -5,7 +5,8 @@ import {tmpdir} from "node:os";
 import {resolve,dirname} from "node:path";
 import {verifyPagesDist} from "../../tools/maintenance/verify_pages_dist.mjs";
 import {createHash} from "node:crypto";
-import {readHqPreviewAssets,HQ_PREVIEW_PATH,HQ_PREVIEW_MANIFEST} from "../../tools/asset_generation/hq_hero_preview_assets.mjs";
+import {merchantAsset,readHqPreviewAssets,HQ_PREVIEW_PATH,HQ_PREVIEW_MANIFEST} from "../../tools/asset_generation/hq_hero_preview_assets.mjs";
+import {thresholdCues} from "../../src/game/escapeVoiceCues.ts";
 
 const BASE="/Dungeon-Shop-Master/";
 function fixture(){
@@ -21,6 +22,7 @@ function fixture(){
   put("dist/assets/index-123.css","body{color:inherit}");
   const audio=[
     "voice/galvik-prologue.mp3",
+    ...Object.keys(thresholdCues).map(room=>"voice/threshold-"+room+".mp3"),
     "the-long-way-home.mp3","a-hero-at-last.mp3","sfx/barley.mp3",
     "voice/lane.mp3","voice/bread.mp3","voice/slow.mp3","voice/hand.mp3","voice/tomorrow.mp3",
     "voice/boot.mp3","voice/penny.mp3","voice/ghoul.mp3","voice/glass.mp3",
@@ -44,6 +46,10 @@ function fixture(){
     put("public/assets/models/"+name,glb);
     put("dist/assets/models/"+name,glb);
   }
+  const source="assets/tripo/source/muscular male 3d model (1).glb";
+  put(source,readFileSync(new URL("../../"+source,import.meta.url)));
+  const merchant=merchantAsset(root);
+  put("dist/assets/models/"+merchant.name,merchant.bytes);
   const bodies=["female","male"].map(body=>{
     const sha256=createHash("sha256").update(glb).digest("hex");
     const file=body+"-hq-draft-"+sha256.slice(0,16)+".glb";
@@ -60,7 +66,7 @@ test("Pages dist contains correctly based JS/CSS, 32 creature sounds and all req
     const status=verifyPagesDist(root);
     assert.equal(status.base,BASE);
     assert.equal(status.htmlAssets,2);
-    assert.equal(status.audio.count,62);
+    assert.equal(status.audio.count,62+Object.keys(thresholdCues).length);
     assert.equal(status.models.count,3);
     assert.equal(status.hq.count,12);
     assert.equal(status.audio.bytes>0,true);
@@ -76,6 +82,10 @@ test("broken Pages base and missing production files fail independently",()=>{
     rmSync(resolve(root,"dist/assets/index-123.js"));
     assert.throws(()=>verifyPagesDist(root),/Vite HTML asset.*missing/);
     put("dist/assets/index-123.js","console.log('compiled')");
+    const reel="audio/voice/threshold-ferry.mp3";
+    rmSync(resolve(root,"dist/"+reel));
+    assert.throws(()=>verifyPagesDist(root),/threshold-ferry/);
+    put("dist/"+reel,readFileSync(resolve(root,"public/"+reel)));
     put("dist/audio/no-safe-passage.mp3","truncated audio");
     assert.throws(()=>verifyPagesDist(root),/differs from source/);
     rmSync(resolve(root,"public/audio/voice/galvik-prologue.mp3"));

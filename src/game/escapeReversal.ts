@@ -5,7 +5,7 @@ import {inlay,metal,painted,Stonework} from "./arenaDressing.ts";
 import {createRipplingWater} from "./cellarPondVisuals.ts";
 import {atTable} from "./escapeTable.ts";
 import {shopFinish} from "./shopJoinery.ts";
-import {dialogue,thresholdLines} from "./escapeDialogue.ts";
+import {thresholdLines} from "./escapeDialogue.ts";
 import {glass,inkStamp} from "./escapeUnderworld.ts";
 import {ease} from "./escapeJourney.ts";
 import {scoreEffects,type EscapeStage,type EscapeContext,type EscapeStory} from "./escapeStage.ts";
@@ -76,7 +76,6 @@ export function createGlass(stage:EscapeStage,context:EscapeContext):EscapeStory
     inkStamp(c,768,703,498,"RETURN TO STOCK");
     ink.update();stamped=true;
   }
-  const voice=dialogue(sfx,["glass"]);
   const spell=scoreEffects(sfx,[[1.38,"wall-raise"],[2.12,"wall-raise"],[2.86,"wall-raise"],[4.13,"water-rise"],[7,"relic-lightning"]]);
   const catchIt=scoreEffects(sfx,[[1.31,"portal-lock"],[2.18,"curse-drag"],[3.27,"cottage-knock"],[3.88,"light-kindled"]]);
   const pos=lens.position.clone(),heading=lens.rotation.clone();
@@ -107,8 +106,8 @@ export function createGlass(stage:EscapeStage,context:EscapeContext):EscapeStory
       heading.copyFrom(lens.rotation);pos.copyFrom(p);
       return time>=9.54?0:-1;
     },
-    caption:()=>time<2.24?"Tettel? Step away from the table.":time<3.86?thresholdLines["glass.left"]:
-      time<6.64?thresholdLines["glass.ask"]:time<8.48?thresholdLines["glass.did"]:"Careful with the—",
+    caption:()=>time<2.24?thresholdLines["glass.table"]:time<3.86?thresholdLines["glass.left"]:
+      time<6.64?thresholdLines["glass.ask"]:time<8.48?thresholdLines["glass.did"]:thresholdLines["glass.care"],
     finish(t,reduced){
       const catchGlass=ease(t,.21,1.41),tilt=ease(t,0,.74),read=ease(t,1.48,2.77),lift=ease(t,4.14,6.93);
       pose(time+t);catchIt(t);
@@ -124,9 +123,8 @@ export function createGlass(stage:EscapeStage,context:EscapeContext):EscapeStory
       lens.position.set(x,1.7+y,z);
       lens.rotation.set(heading.x*(1-tilt)+tilt*((reduced?-.23:-.69)*(1-read)+1.24*read*(1-lift)-(reduced?.52:.54)*lift),
         wrap(heading.y)*(1-tilt),reduced?0:.09*lift*Math.sin(t*3));
-      voice.update(t>=3.89?"glass":undefined);
       return {phase:t<1.45?"glass":t<4.14?"paper":"lift",caption:t>=4.1?thresholdLines["glass.down"]:"",
         blackout:ease(t,7.53,8.52),done:t>=8.56};
-    },dispose(){voice.dispose();table.dispose();},
+    },dispose(){table.dispose();},
   };
 }

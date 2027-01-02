@@ -1,3 +1,4 @@
+import {thresholdLines} from "./escapeDialogue.ts";
 import {escapeCast,neighbours} from "./escapeCast.ts";
 import {ease} from "./escapeJourney.ts";
 import {pursuit} from "./escapePursuit.ts";
@@ -17,10 +18,13 @@ export function createMarket(stage:EscapeStage,context:EscapeContext):EscapeStor
   const sounds=scoreEffects(context.sfx,[[0,"market-lightning"],[.28,"rock-crumble"],[.52,"market-fire"],
     [1.01,"ghoul-aggro"],[1.86,"market-fire"],[2.32,"ghoul-growl"],[3.19,"market-fire"],
     [4.57,"market-fire"],[5.95,"market-fire"],[6.28,"ghoul-leap-takeoff"]]);
+  // Accept input as soon as the order appears. Leave the buyer enough
+  // time to finish speaking before the reply and handoff, even on a tap.
   const sales:number[]=[];
+  const pieAt=2.55,secondArrival=2.62,giftTime=2.46;
   let hand:ReturnType<typeof scene.getTransformNodeByName>=null;
-  const arrive=(i:number)=>i===0?ease(time,0,2.55):
-    sales.length?ease(time-sales[0],.25,2.62):0;
+  const arrive=(i:number)=>i===0?ease(time,0,pieAt):
+    sales.length?ease(time-sales[0],.25,secondArrival):0;
   const canServe=()=>{
     if(sales.length>=2||arrive(sales.length)<1)return false;
     const dx=(sales.length ? .55 : -.55)-lens.position.x,dz=3.32-lens.position.z;
@@ -86,31 +90,33 @@ export function createMarket(stage:EscapeStage,context:EscapeContext):EscapeStor
       const p=lens.position;
       p.x=Math.max(-2.51,Math.min(2.51,p.x));p.z=Math.max(-1.27,Math.min(.94,p.z));
       birds.update();animate();
-      if(sales.length===2&&time-sales[1]>=2.25)return 0;
+      if(sales.length===2&&time-sales[1]>=giftTime)return 0;
       return -1;
     },
     interact(){
       if(!canServe())return false;
-      sales.push(time);
+      const end=sales.length?sales[0]+secondArrival+2.72:pieAt+2.64;
+      sales.push(Math.max(time,end));
       if(sales.length===2){heading.copyFrom(lens.rotation);lastPosition.copyFrom(lens.position);}
       context.sfx.play("register-cash");return true;
     },
     caption(){
-      if(time<2.55)return "Fresh butter. I’d forgotten the smell.";
-      if(sales.length===2)return "“One for you. You always give me an extra.”";
-      if(sales.length===1&&arrive(1)<1)return "If it’s cold, bring it back.";
+      if(time<pieAt)return thresholdLines["market.butter"];
+      if(sales.length===2)return time<sales[1]?thresholdLines["market.drops"]:thresholdLines["market.extra"];
+      if(sales.length===1&&time<sales[0])return thresholdLines["market.pie"];
+      if(sales.length===1&&arrive(1)<1)return thresholdLines["market.back"];
       const serve=canServe()?"   ·   E":"";
-      return (sales.length?"“Two honey drops, please. One’s for Mum.”":"“One meat pie. Hot this time, yeah?”")+serve;
+      return (sales.length?thresholdLines["market.drops"]:thresholdLines["market.pie"])+serve;
     },
     finish(t,reduced){
-      time=sales[1]+2.25+t;
+      time=sales[1]+giftTime+t;
       const q=ease(t,0,1.84),age=t-boltAt;
       if(age<.21)animate();
       lens.rotation.set(heading.x*(1-q)+.091*q+.161*ease(age,2.1,3.29),
         Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*(1-q),0);
       lens.position.set(lastPosition.x*(1-q),lastPosition.y,lastPosition.z*(1-q)+.014*q);
       if(t>=2.73&&!silent){birds.stop();silent=true;}
-      if(age<0)return {phase:"tomorrow",caption:t<1.53?"“See you tomorrow, Galvik!”":"Tomorrow. I’d like that.",
+      if(age<0)return {phase:"tomorrow",caption:t<1.53?thresholdLines["market.tomorrow"]:thresholdLines["market.reply"],
         blackout:0,done:false};
 
       sounds(age);storm(age,reduced);meadow(time,ease(age,0,.54));
@@ -150,7 +156,7 @@ export function createMarket(stage:EscapeStage,context:EscapeContext):EscapeStor
         }
       }
       return {phase:age<.45?"lightning":age<3.51?"ashes":"cold",caption:age<3.51?"":age<4.64?
-        "“It’s cold.”":age<6.57?"Only bloody thing in town that is.":"",
+        thresholdLines["market.cold"]:age<6.57?thresholdLines["market.again"]:"",
         flashColor:reduced?"#140f19":"#fff7e2",blackout:ease(age,0,.19)*(1-ease(age,.21,.56)),done:false};
     },
     dispose(){if(!silent)birds.stop();hunt.dispose();},

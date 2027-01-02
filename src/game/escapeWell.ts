@@ -1,3 +1,4 @@
+import {thresholdLines} from "./escapeDialogue.ts";
 import {shaftDescent} from "./escapeFlecks.ts";
 import {aura,Stonework} from "./arenaDressing.ts";
 import {applyCaveWorldUV} from "./dungeonSurfaces.ts";
@@ -164,9 +165,9 @@ export function createWell(stage:EscapeStage,context:EscapeContext):EscapeStory{
       return -1;
     },
     caption(){
-      if(flight<0)return lens.position.z>=RIM?"Jump   ·   E":"I wish to get to the bottom of this.";
+      if(flight<0)return lens.position.z>=RIM?"Jump   ·   E":thresholdLines["well.wish"];
       if(chase<0)return "";
-      return chase<2.52?"Floor Ten. Should’ve been more specific.":chase<6.36?"I haven’t even got a bloody spoon.":"";
+      return chase<2.52?thresholdLines["well.floor"]:chase<6.36?thresholdLines["well.swords"]:"";
     },
     finish(t,reducedMotion){
       const dt=t-previous;previous=t;time+=dt;

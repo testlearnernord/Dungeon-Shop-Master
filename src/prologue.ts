@@ -83,7 +83,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
   function setVoice(enabled:boolean){
     voiced=enabled;blocked=false;playing=false;
     if(enabled){
-      if(!voice.src||voice.error)voice.src=import.meta.env.BASE_URL+"audio/voice/galvik-prologue.mp3?v=spikes";
+      if(!voice.src||voice.error)voice.src=import.meta.env.BASE_URL+"audio/voice/galvik-prologue.mp3?v=promise";
       if(time.seconds>0)voice.currentTime=time.seconds;
     }
     sync();

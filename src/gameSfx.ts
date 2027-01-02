@@ -450,6 +450,16 @@ export class GameSfx {
   visionVolume(family:"voice"|"environment"){
     return this.soundEnabled&&this.passesPreviewMix("world",family)?this.soundVolume:0;
   }
+  /** Dialogue uses the same effects control, voice filter and peak limiter.
+   * Keep decoded speech local to the current vision, outside the combat cache. */
+  visionVoiceBus(){
+    const ctx=this.unlock();
+    if(!ctx||!this.master)return;
+    const gain=ctx.createGain();
+    gain.gain.value=1/.58;
+    gain.connect(this.master);
+    return {ctx,gain};
+  }
   cartRide(){
     const clips=["prison-cart","awake"].map(name=>{
       const audio=new Audio(import.meta.env.BASE_URL+"audio/sfx/"+name+".mp3");

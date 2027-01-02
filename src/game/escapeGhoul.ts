@@ -1,5 +1,5 @@
 import type {EscapeContext,EscapeStage,EscapeStory} from "./escapeStage.ts";
-import {dialogue,thresholdLines as lines} from "./escapeDialogue.ts";
+import {thresholdLines as lines} from "./escapeDialogue.ts";
 import {ease} from "./escapeJourney.ts";
 import {escapeCast} from "./escapeCast.ts";
 import {buildCryptCombatArenaArt} from "./cryptCombatArenaArt.ts";
@@ -37,7 +37,7 @@ export function createGhoul({scene,lens,lamp}:EscapeStage,{state,sfx,overlay,pla
   for(const s of [-1,1])lamp(4*s,2.38,maxZ+.79,"#ff9353",3.9,10);
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const parties=huntingParties(state),cast=escapeCast(scene,"hunters",parties.flat(),"scaled");
-  const hands=ghoulView(lens,HUNT_GHOUL),controls=combatInput(),voice=dialogue(sfx,["ghoul"]);
+  const hands=ghoulView(lens,HUNT_GHOUL),controls=combatInput();
   const hud=overlay?combatPlayerHud(scene,overlay):null;
   const heading=lens.rotation.clone();
   lens.fov=.99;
@@ -113,7 +113,7 @@ export function createGhoul({scene,lens,lamp}:EscapeStage,{state,sfx,overlay,pla
     if(age>(wave.index?3.2:5.72))return "";
     const lead=wave.party[0];
     return lead.buyer?lines["ghoul.buyer"]:wave.index===2?lines["ghoul.trio"]:
-      wave.index?lines["ghoul.pair"]:lead.name+"? It’s me!";
+      wave.index?lines["ghoul.pair"]:lines["ghoul.me"];
   }
   return {
     controls,score:"combat",caption,
@@ -177,13 +177,12 @@ export function createGhoul({scene,lens,lamp}:EscapeStage,{state,sfx,overlay,pla
       lens.position.y=1.42-1.23*fall;
       lens.rotation.set(heading.x*(1-fall)-.4*fall,heading.y,still?0:.89*fall);
       flames(time+t);hands.pose(followThrough(a,t),time+t,fall,false,still);paintHeroes(t);
-      voice.update(dead&&sword&&t>.68?"ghoul":undefined);
       const line=dead?(sword?lines["ghoul.sword"]:lines["ghoul.spear"]):draw?lines["ghoul.draw"]:lines["ghoul.won"];
       const blood=dead&&t<.42;
       return {phase:dead?"slain":draw?"stalemate":"survived",caption:t>.68?line:"",
         flashColor:blood?"#9e1912":"#070509",
         blackout:blood?(still?.1:.64)*(1-ease(t,0,.42)):ease(t,3.54,4.68),done:t>4.9};
     },
-    dispose(){controls.clear();hud?.dispose();hands.dispose();voice.dispose();},
+    dispose(){controls.clear();hud?.dispose();hands.dispose();},
   };
 }

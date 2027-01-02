@@ -1,3 +1,4 @@
+import {thresholdLines} from "./escapeDialogue.ts";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {brazier,contact,metal,painted,Stonework} from "./arenaDressing.ts";
@@ -272,7 +273,7 @@ export function createRetirement(stage:EscapeStage,context:EscapeContext):Escape
             castAt=-1;bitten=false;rod.resolve(false);context.sfx.play("fishing-miss");
           }
         }
-        if((caught>=0&&time-caught>4.32&&t>lower+8)||(caught<0&&t>lower+27)){
+        if((caught>=0&&time-caught>4.32&&t>lower+10.36)||(caught<0&&t>lower+27)){
           heading.copyFrom(lens.rotation);
           // The cellar rod restores the pre-cast view when stowed. Here
           // the knock must start from the last direction the player saw.
@@ -285,15 +286,15 @@ export function createRetirement(stage:EscapeStage,context:EscapeContext):Escape
     },
     interact:sitOrFish,
     caption(){
-      if(seated<0)return nearSeat()?"Sit down   ·   E":"A chair by the lake. For me?";
+      if(seated<0)return nearSeat()?"Sit down   ·   E":thresholdLines["retirement.chair"];
       const t=time-seated-lower;
       if(bitten&&caught<0)return "Reel in   ·   E";
-      if(t<3.9)return "I used to laugh at the old men who’d sit here all day and never catch a thing."+
+      if(t<4.46)return thresholdLines["retirement.old"]+
         (t>=0&&castAt<0?"   ·   E   Cast":"");
-      if(t<7.5)return "Clever bastards."+(castAt<0?"   ·   E   Cast":"");
-      if(caught>=0)return "Supper. And I didn’t have to sell a thing.";
+      if(t<7.5)return thresholdLines["retirement.clever"]+(castAt<0?"   ·   E   Cast":"");
+      if(caught>=0)return thresholdLines["retirement.supper"];
       if(castAt<0)return "Cast   ·   E";
-      return "There’s one under the float.";
+      return thresholdLines["retirement.float"];
     },
     finish(t,reduced){
       const turn=ease(t,1.82,reduced?4.44:3.88);
@@ -306,11 +307,11 @@ export function createRetirement(stage:EscapeStage,context:EscapeContext):Escape
       const round=ease(t,2.01,2.83)-ease(t,4.35,5.61);
       lens.position.set(-1.12*round,1.7-.35*bend,
         seatZ+(frontZ-seatZ)*ease(t,1.2,2.02)-2.46*ease(t,2.83,4.34));
-      return {phase:t<4.6?"knock":"customers",caption:t<3.84?"If I keep very still, I’m dead.":
-        t<5.89?"":t<8.48?"“Twenty-one loaves of waybread, please.”":
-        t<10.9?"I’m retired. Didn’t Tettel tell you?":
-        t<14.77?"“He did. Said it’d be cruel to make you walk all the way back.”":
-        "How very fucking thoughtful of him.",
+      return {phase:t<4.6?"knock":"customers",caption:t<3.84?thresholdLines["retirement.still"]:
+        t<5.89?"":t<8.48?thresholdLines["retirement.loaves"]:
+        t<10.9?thresholdLines["retirement.tell"]:
+        t<14.77?thresholdLines["retirement.word"]:
+        thresholdLines["retirement.thoughtful"],
         blackout:ease(t,17.1,17.86),done:t>=17.9};
     },
     dispose(){birds.stop();},

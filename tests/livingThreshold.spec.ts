@@ -65,6 +65,18 @@ test("previewing the ferry lands just inside the locked entrance and a rescue le
   await page.locator("#menu-dev").click();
   await expect(page.locator("#save-status")).toContainText("Dev Mode",{timeout:45000});
   const hint=page.locator(".ward-hint"),ward=page.locator("#threshold");
+  // Observe actual decoded speech starts, including the line back at the
+  // till. A successful response alone does not establish audible playback.
+  await page.evaluate(()=>{
+    const start=AudioBufferSourceNode.prototype.start;
+    const offsets:number[]=[];
+    AudioBufferSourceNode.prototype.start=function(when,offset,duration){
+      if(this.buffer&&this.buffer.duration>10&&duration&&offset&&this.context.state==="running")
+        offsets.push(Math.round(offset*1000));
+      start.call(this,when,offset,duration);
+    };
+    (window as any).playedOffsets=offsets;
+  });
   const gate=()=>page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectCellarGate());
   const before=await gate();
   for(const kind of ["ferry","trapdoor"]){
@@ -81,7 +93,12 @@ test("previewing the ferry lands just inside the locked entrance and a rescue le
     await expect(ward).not.toHaveAttribute("data-journey",kind,{timeout:110000});
     expect(await gate()).toEqual(before);
     if(kind==="ferry"){
-      await expect(page.locator(".ward-verdict")).toContainText("Of my own bloody door.");
+      await expect(page.locator(".ward-verdict")).toContainText("Of my own front door.");
+      const {thresholdCues}=await import("../src/game/escapeVoiceCues.ts");
+      for(const key of ["ferry.board","ferry.paid","ferry.bank","ferry.return"] as const){
+        const offset=thresholdCues.ferry![key]![0];
+        await expect.poll(()=>page.evaluate(()=>(window as any).playedOffsets)).toContain(offset);
+      }
       const p=await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectPlayer());
       expect(p.x).toBeCloseTo(-4);expect(p.z).toBeCloseTo(10.3);expect(Math.cos(p.yaw)).toBeCloseTo(-1);
       await expect(hint).toBeHidden();

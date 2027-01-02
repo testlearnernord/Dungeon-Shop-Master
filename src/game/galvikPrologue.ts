@@ -18,7 +18,7 @@ export const lines=[
   [22.85,24.07,"A shop of my own."],
   [24.6,27.56,"Customers for all eternity."],
   [28.55,30.9,"I thought they meant the customers."],
-  [32.13,34.35,"I’d give the whole bloody place"],
+  [32.13,34.35,"I’d give the whole place"],
   [34.9,38.2,"for one more walk home with you."],
   [38.95,42.71,"If there’s a way to break this curse, it’s down there."],
   [43.2,47.58,"And I can’t go, so I need these fools alive."],
