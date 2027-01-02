@@ -11,7 +11,7 @@ import type { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { SHELF_GOODS, type ItemId } from "./economy.ts";
 import {getShopStockTemplates,cloneShopStockModel} from "./shopStockAssets.ts";
-import { merchantActionPose, merchantGaitPose, type MerchantAction } from "./merchantMotion.ts";
+import { merchantActionPose, merchantGaitPose, merchantWalkDistance, type MerchantAction } from "./merchantMotion.ts";
 
 export type MerchantView={
   ash?:number;
@@ -177,17 +177,17 @@ export function createMerchantActions(
     const now=performance.now();
     const moved=Math.hypot(camera.position.x-lastX,camera.position.z-lastZ);
     lastX=camera.position.x;lastZ=camera.position.z;
-    const walking=moved>.001&&moved<.5;
-    if(walking)distanceWalked+=moved;
-    const gait=merchantGaitPose(distanceWalked,walking);
     const yaw=camera.rotation.y,seat=!!view.seated;
+    const step=merchantWalkDistance(moved,seat);
+    distanceWalked+=step;
+    const gait=merchantGaitPose(distanceWalked,step>0);
     bodyRoot.rotation.y=yaw;
     const lean=seat||view.fishing||view.contact?0:.075*ease(camera.rotation.x,.82,1.5);
     const eyeOffset=.085+lean;
     bodyRoot.position.set(camera.position.x-eyeOffset*Math.sin(yaw),camera.position.y-1.7+gait.sway,
       camera.position.z-eyeOffset*Math.cos(yaw));
     bodyRoot.computeWorldMatrix(true);
-    if(walking&&distanceWalked-lastFootstep>=.53){
+    if(step>0&&distanceWalked-lastFootstep>=.53){
       lastFootstep=distanceWalked;sound("step");
     }
     let elapsed=action?(now-started)/durations[action]:1;
@@ -246,7 +246,7 @@ export function createMerchantActions(
       }
       return {wrist,palm,forward,curl};
     });
-    actor.pose({stride:seat?0:gait.leftSwing,seated:seat,hands,ash});
+    actor.pose({stride:gait.leftSwing,seated:seat,hands,ash});
     cords?.pose(cuffs);
     pickGrip.rotation.set(pose.rightPitch,0,pose.rightRoll);
     pickParts.forEach(mesh=>mesh.setEnabled(pose.toolVisible));

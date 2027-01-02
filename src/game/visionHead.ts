@@ -65,7 +65,7 @@ const merchant={
   body:"male",skin:[205,149,112],iris:[133,88,41],hair:[227,218,209],brow:[87,69,55],
   style:"dark-moustache-sweep",family:"sweep",length:.68,age:.84,side:1,
   shape:[.069,-.041,.16,.08,.102,.069],browHeight:.149,browArc:.046,
-  beard:"full",beardLength:2.55,mustache:1.3,hoops:false,rest:[.24,-.04],
+  beard:"full",beardLength:2.55,beardThickness:2.05,mustache:1.3,hoops:false,rest:[.24,-.04],
 } as const;
 
 export async function visionHead(assets:HqRuntimeHeadAssets,parent:TransformNode,role:"lead"|"other"|"beloved"|"galvik",change=()=>0){

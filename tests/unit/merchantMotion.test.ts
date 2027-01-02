@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {merchantActionPose,merchantGaitPose,type MerchantAction}
+import {merchantActionPose,merchantGaitPose,merchantWalkDistance,type MerchantAction}
   from "../../src/game/merchantMotion.ts";
 
 test("every action returns arms to neutral after its cycle",()=>{
@@ -38,4 +38,14 @@ test("movement, not wall-clock time, animates opposite legs",()=>{
   assert.ok(Math.abs(walk.leftSwing+walk.rightSwing)<1e-12);
   assert.equal(walk.leftFootLift>0,walk.rightFootLift===0);
   assert.deepEqual(merchantGaitPose(NaN,true),idle);
+});
+
+test("cart travel, seated fishing and camera cuts never accumulate a step",()=>{
+  for(const fps of [20,30,60,120]){
+    const frame=1.92/fps;
+    assert.equal(merchantWalkDistance(frame,true),0);
+    assert.equal(merchantWalkDistance(frame,false),frame);
+  }
+  assert.equal(merchantWalkDistance(.002,true),0);
+  assert.equal(merchantWalkDistance(10,false),0);
 });
