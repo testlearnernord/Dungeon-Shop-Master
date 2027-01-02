@@ -83,8 +83,9 @@ test("a stale decode, mute or cancellation cannot start a late response",async({
   expect(starts).toEqual([33.616]);
 });
 
-test("the two audible Galvik passages match the reference and the other captions remain silent",async({page})=>{
+test("the full cast speaks in the caption windows and both original Galvik excerpts survive",async({page})=>{
   const result=await page.evaluate(async()=>{
+    const {lines,PROLOGUE_SECONDS}=await import("/Dungeon-Shop-Master/src/game/galvikPrologue.ts");
     const ctx=new OfflineAudioContext(1,1,48000);
     async function read(name:string){
       const response=await fetch("./audio/voice/"+name+".mp3");
@@ -92,11 +93,22 @@ test("the two audible Galvik passages match the reference and the other captions
       return data.getChannelData(0);
     }
     const [original,edit]=await Promise.all([read("galvik-prologue"),read("galvik-prologue-alric")]);
-    let leak=0;
-    for(let i=0;i<edit.length;i++){
-      const t=i/48000;
-      if(t<33.8||t>35.74&&t<59.82||t>62.33)leak=Math.max(leak,Math.abs(edit[i]));
+    let leak=0,previous=0;
+    const missing:string[]=[];
+    function checkGap(end:number){
+      for(let i=Math.ceil(previous*48000);i<Math.floor(end*48000);i++)
+        leak=Math.max(leak,Math.abs(edit[i]));
     }
+    for(const [a,b,words,speaker] of lines){
+      // The reference leads the portrait caption by 180 ms. Allow MP3 filter tails.
+      checkGap(a-(words.startsWith("Well, love.")?.21:.04));
+      let energy=0;
+      const start=Math.round(a*48000),end=Math.round(b*48000);
+      for(let i=start;i<end;i++)energy+=edit[i]*edit[i];
+      if(Math.sqrt(energy/(end-start))<.018)missing.push(speaker+" — "+words);
+      previous=b+.04;
+    }
+    checkGap(PROLOGUE_SECONDS);
     // Normalised correlation tolerates the loss of a second MP3 encode.
     function match(from:number,at:number,duration:number){
       let dot=0,source=0,cut=0;
@@ -106,9 +118,10 @@ test("the two audible Galvik passages match the reference and the other captions
       }
       return dot/Math.sqrt(source*cut);
     }
-    return {duration:edit.length/48000,leak,love:match(.66,33.82,1.9),warning:match(58.87,59.84,2.45)};
+    return {duration:edit.length/48000,leak,missing,love:match(.66,33.82,1.9),warning:match(58.87,59.84,2.45)};
   });
   expect(result.duration).toBeCloseTo(106.6,2);
+  expect(result.missing).toEqual([]);
   expect(result.leak).toBeLessThan(.001);
   expect(result.love).toBeGreaterThan(.97);
   expect(result.warning).toBeGreaterThan(.97);

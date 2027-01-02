@@ -74,6 +74,26 @@ export function prologueAccent(previous:number,t:number){
 
 const clamp=(t:number)=>Math.max(0,Math.min(1,t));
 const ease=(t:number)=>t*t*(3-2*t);
+
+// Keep the score down between replies. Only release it for a longer action beat.
+const exchanges:{start:number;end:number}[]=[];
+for(const [start,end] of lines){
+  const last=exchanges.at(-1);
+  if(last&&start-last.end<1.6)last.end=end;
+  else exchanges.push({start,end});
+}
+export function prologueMusicGain(t:number,playing:boolean){
+  if(!playing)return 1;
+  for(const {start,end} of exchanges){
+    if(t<start-.55)break;
+    if(t>end+.9)continue;
+    // The original "Well, love" starts just before the caption.
+    const distance=Math.max((start-.2-t)/.35,(t-end-.1)/.8);
+    return .52+.48*ease(clamp(distance));
+  }
+  return 1;
+}
+
 export function prologueFrame(time:number,reduced=false){
   const t=Math.max(0,Math.min(time,PROLOGUE_SECONDS));
   let index=0;

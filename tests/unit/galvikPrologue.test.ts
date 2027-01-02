@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {hasRoomPicture,lines,PROLOGUE_SECONDS,PrologueTime,prologueFrame,prologueAccent,shots} from "../../src/game/galvikPrologue.ts";
+import {hasRoomPicture,lines,PROLOGUE_SECONDS,PrologueTime,prologueFrame,prologueAccent,prologueMusicGain,shots} from "../../src/game/galvikPrologue.ts";
+
+test("the score makes room for all three speakers, holds through replies and recovers in silence",()=>{
+  for(const [a,b] of lines){
+    assert.equal(prologueMusicGain(a,true),.52);
+    assert.equal(prologueMusicGain(b,true),.52);
+    assert.equal(prologueMusicGain((a+b)/2,false),1);
+  }
+  for(const t of [3.2,23.44,33.82,59.56,97.1])assert.equal(prologueMusicGain(t,true),.52);
+  for(const t of [12,20,64,76,88,102])assert.equal(prologueMusicGain(t,true),1);
+  assert.ok(prologueMusicGain(14.3,true)>prologueMusicGain(14.42,true));
+  assert.ok(prologueMusicGain(62.5,true)<prologueMusicGain(62.86,true));
+});
 
 test("the prologue has non-overlapping captions on the same timeline as the shots",()=>{
   let end=0;
