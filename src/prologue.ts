@@ -139,6 +139,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
     get active(){return active;},
     get paused(){return paused;},
     afterRender(canvas:HTMLCanvasElement,castReady=true){
+      picture.submitted();
       const drawn=castReady&&picture.present(canvas,current.id,performance.now());
       if(drawn!==roomDrawn){roomDrawn=drawn;sync();}
       curtain.style.opacity=String(roomDrawn?current.fade:1);
@@ -175,7 +176,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
     frame(){
       if(leaving)return null;
       if(skipped){finish();return null;}
-      if(document.hidden)return null;
+      if(document.hidden||!picture.ready())return null;
       // Render through warm-up, buffering and pause, including on resize.
       picture.beforeRender();
       const now=performance.now();

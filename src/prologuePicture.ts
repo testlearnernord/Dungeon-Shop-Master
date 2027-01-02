@@ -5,6 +5,11 @@ import {hasRoomPicture} from "./game/galvikPrologue.ts";
 /** If even the bounded lit shaders fail, keep the same live geometry. */
 export function createProloguePicture(scene:Scene,root:HTMLElement){
   const emissives=new Map<StandardMaterial,StandardMaterial["emissiveColor"]>();
+  // A slow GPU can queue seconds of stale frames before the next picture
+  // check drains the queue. Leave the voice running and sample its current
+  // position when the GPU has room. Never block the browser on a fence.
+  const gl=scene.getEngine().getRenderingCanvas()?.getContext("webgl2");
+  const pending:WebGLSync[]=[];
   const probe=document.createElement("canvas");
   probe.width=24;probe.height=14;
   let sample=probe.getContext("2d",{willReadFrequently:true});
@@ -24,6 +29,16 @@ export function createProloguePicture(scene:Scene,root:HTMLElement){
   }
 
   return {
+    ready(){
+      if(!gl||pending.length<2)return true;
+      if(gl.clientWaitSync(pending[0],0,0)===gl.TIMEOUT_EXPIRED)return false;
+      gl.deleteSync(pending.shift()!);
+      return true;
+    },
+    submitted(){
+      const fence=gl?.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+      if(fence)pending.push(fence);
+    },
     beforeRender(){
       if(!simple)return;
       for(const mat of scene.materials){
@@ -61,6 +76,8 @@ export function createProloguePicture(scene:Scene,root:HTMLElement){
       return visible;
     },
     dispose(){
+      for(const fence of pending)gl?.deleteSync(fence);
+      pending.length=0;
       for(const [mat,emission] of emissives){
         mat.emissiveColor=emission;
         mat.disableLighting=false;
