@@ -153,6 +153,7 @@ export function createRetirement(stage:EscapeStage,context:EscapeContext):Escape
     return true;
   }
   return {
+    get merchantView(){return rod.isVisible?{seated:true,fishing:rod.grip}:undefined;},
     walk(dt){
       time+=dt;animate(time,0);birds.update();
       const p=lens.position;

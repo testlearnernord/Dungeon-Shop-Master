@@ -131,7 +131,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       while((!assembled()||story.castReady?.()===false)&&performance.now()<deadline)
         await new Promise(r=>setTimeout(r,40));
       if(!assembled()||story.castReady?.()===false)throw Error(kind+" never assembled the cast");
-      const viewer=kind==="home"||kind==="well"?
+      const viewer=kind==="home"||kind==="well"||kind==="retirement"?
         createMerchantActions(scene,lens,()=>false,()=>0,()=>!!story.merchantView,()=>story.merchantView??{}):null;
       await viewer?.ready;
       story.walk(0);
@@ -175,6 +175,10 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       if(kind==="retirement"){
         p.z=2;step(.1);story.interact!();step(1.04);story.interact!();step(2.4);
         eye.x=.25;await draw("fish");
+        const grip=scene.getTransformNodeByName("galvik-grounded-body-grip-1")!;
+        const rod=story.merchantView?.fishing;
+        if(!grip.isEnabled()||!rod||Vector3.Distance(grip.computeWorldMatrix(true).getTranslation(),rod)>.045)
+          throw Error("the lakeside rod is floating");
         const acrossLake=new Ray(p.clone(),new Vector3(0,0,1),19);
         if(scene.pickWithRay(acrossLake,m=>m.name==="freedom")?.hit)
           throw Error("the hillside crosses the view from the fishing chair");
