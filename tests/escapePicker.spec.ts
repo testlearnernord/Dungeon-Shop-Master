@@ -115,6 +115,7 @@ test("the false victory rolls on the balcony, then the painted city rises",async
     await expect(roll).toContainText("continued employment",{timeout:35000});
   }finally{await page.keyboard.up("w");}
   await expect(page.locator("#music-track")).toHaveText("A Hero at Last");
+  await expect(page.locator("#hud")).toBeHidden();
   await expect.poll(()=>roll.evaluate(p=>getComputedStyle(p).transform)).not.toBe("none");
   if(process.env.DSM_THRESHOLD_STILLS)await page.screenshot({path:info.outputPath("victory.jpg")});
   await expect(ward).toHaveAttribute("data-phase","curtain",{timeout:28000});

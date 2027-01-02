@@ -205,13 +205,18 @@ export function createPenny(stage:EscapeStage,{sfx,state}:EscapeContext):EscapeS
   cloak.add(MeshBuilder.CreateSphere("cowl",{diameterX:.83,diameterY:.92,diameterZ:.92},scene),wool,0,.08,0);
   cloak.drum(wool,0,-.21,0,.98,.53,.76,16);
   cloak.drum(wool,0,.47,.12,.66,.55,.045,12).rotation.x=.38;
-  cloak.drum(bronze,0,.024,0,.86,.036,.84,16);
-  cloak.drum(bronze,0,-.46,0,.99,.032,.98,16);
+  for(let i=0;i<12;i++){
+    const a=2*Math.PI*i/12;
+    const seam=cloak.drum(wool,.418*Math.sin(a),-.206,.418*Math.cos(a),.149,.506,.083,8);
+    seam.rotation.z=.21*Math.sin(a);seam.rotation.x=-.21*Math.cos(a);
+  }
+  cloak.drum(bronze,0,.024,0,.954,.03,.952,24);
+  cloak.drum(bronze,0,-.46,0,1.1,.032,1.091,24);
   cloak.finish(hood);
   const p=lens.position,heading=lens.rotation.clone(),start=p.clone(),point=new Vector3();
   const prices=["100 GOLD","50 GOLD","10 GOLD","1 GOLD","1 COPPER"];
-  const firstAsk=7.6,lastAsk=firstAsk+4*1.36,close=lastAsk+7;
-  const sales=scoreEffects(sfx,prices.map((_,i)=>[firstAsk+1.36*i,"auction-bell"]));
+  const firstAsk=7.6,interval=1.36,lastAsk=firstAsk+(prices.length-1)*interval,close=lastAsk+7;
+  const sales=scoreEffects(sfx,prices.map((_,i)=>[firstAsk+interval*i,"auction-bell"]));
   const sold=scoreEffects(sfx,[[2.42,"seal-stamp"],[2.62,"register-cash"]]);
   let time=0,age=-1,buyer=-1;
   function facing(){
@@ -223,12 +228,12 @@ export function createPenny(stage:EscapeStage,{sfx,state}:EscapeContext):EscapeS
     const reveal=ease(t,3.22,4.64)*raise;
     const pointAt=ease(age,4.46,5.8),auction=age>=firstAsk;
     const talking=age>=0&&(t<0?age<4.2||auction&&age<lastAsk+2.02:t>=2.42&&t<5.13);
-    const price=prices.reduce((n,_,i)=>age>=firstAsk+i*1.36?i:n,-1);
+    const price=prices.reduce((n,_,i)=>age>=firstAsk+i*interval?i:n,-1);
     board.write(t>=2.42?"SOLD":price<0?"LOT XVI":prices[price],
       t>=2.42?self?"To Mr Galvik":"To the gentleman in the back":age<0?"Ring for service":"One shopkeeper");
     for(const glow of flames)glow(clock);
     button.position.y=1.395-.059*(ease(age,0,.09)-ease(age,.09,.27));
-    hammer.rotation.z=.03+.93*(ease(t,1.4,2.1)-ease(t,2.23,2.42));
+    hammer.rotation.z=.029+.93*(ease(t,1.4,2.1)-ease(t,2.23,2.42));
     for(const [i,root] of cast.roots.entries()){
       const {x,z}=root.position;
       const turn=i===0?1:pointAt;

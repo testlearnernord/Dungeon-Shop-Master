@@ -98,7 +98,9 @@ export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:
     desk.drum(gold,s*.69,1.626,4.81,.089,.092,.032);
   }
   desk.finish();
-  const map=new DynamicTexture("contract",{width:1024,height:640},scene,true);
+  const width=1.41,height=.881,px=1024,py=640;
+  const offset=238,buttonWidth=374,buttonTop=444,buttonHeight=119;
+  const map=new DynamicTexture("contract",{width:px,height:py},scene,true);
   const c=map.getContext() as CanvasRenderingContext2D;
   let previous="";
   function write(sign:number,ink:number,stamped=false){
@@ -123,15 +125,16 @@ export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:
     }
     if(sign<0){
       for(const s of [-1,1]){
-        c.fillStyle="#532227";c.fillRect(512+s*238-187,444,374,119);
-        c.strokeStyle="#e1ae67";c.strokeRect(512+s*238-179,452,358,103);
-        c.fillStyle="#fff0c8";c.font="bold 53px Georgia";c.fillText(s>0?"SIGN":"REFUSE",512+s*238,522);
+        const x=px/2+s*offset,left=x-buttonWidth/2;
+        c.fillStyle="#532227";c.fillRect(left,buttonTop,buttonWidth,buttonHeight);
+        c.strokeStyle="#e1ae67";c.strokeRect(left+8,buttonTop+8,buttonWidth-16,buttonHeight-16);
+        c.fillStyle="#fff0c8";c.font="bold 53px Georgia";c.fillText(s>0?"SIGN":"REFUSE",x,buttonTop+78);
       }
     }else if(stamped)inkStamp(c,512,502,622,sign?"RENEWED":"DECLINED");
     map.update();
   }
   write(-1,0);
-  const sheet=MeshBuilder.CreatePlane("release",{width:1.41,height:.881},scene);
+  const sheet=MeshBuilder.CreatePlane("release",{width,height},scene);
   const paper=metal(scene,"paper","#fff6da",0);paper.disableLighting=true;paper.emissiveTexture=map;
   sheet.material=paper;sheet.position.set(0,1.36,4.52);sheet.rotation.x=.64;
   const choice=glass(scene,"#ffd275");
@@ -173,8 +176,10 @@ export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:
     const direction=new Vector3(Math.sin(y)*Math.cos(x),-Math.sin(x),Math.cos(y)*Math.cos(x));
     const ray=Vector3.TransformNormal(direction,inverse);
     if(ray.z<=0||p.z>=0)return -1;
-    const hit=p.add(ray.scale(-p.z/ray.z)),u=Math.abs(hit.x);
-    return u<.067||u>.597||Math.abs(hit.y+.253)>.089?-1:hit.x>0?1:0;
+    const hit=p.add(ray.scale(-p.z/ray.z));
+    const dx=Math.abs(hit.x)*px/width-offset,yPixel=(.5-hit.y/height)*py;
+    if(Math.abs(dx)>buttonWidth/2||yPixel<buttonTop||yPixel>buttonTop+buttonHeight)return -1;
+    return hit.x>0?1:0;
   }
   return {
     castReady:witness.ready,
@@ -184,7 +189,7 @@ export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:
       if(read<0&&p.z>=2.48)read=time;
       preside(time,read<0&&time<3);
       const side=selected();underline.setEnabled(side>=0&&decision<0);
-      underline.position.set(side===1?.328:-.328,-.319,-.016);
+      underline.position.set((side===1?1:-1)*offset*width/px,(.5-(buttonTop+buttonHeight-12)/py)*height,-.016);
       if(decision>=0){heading.copyFrom(lens.rotation);start.copyFrom(p);}
       return decision;
     },

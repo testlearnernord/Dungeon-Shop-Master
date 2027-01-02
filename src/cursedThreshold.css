@@ -106,8 +106,8 @@ body.curse-active #threshold:not([data-journey]) .ward-flash::before{
  #escape-picker footer button{width:100%}
 }
 
-/* In the crypt the observer owns a pair of claws, not the shop reticle. */
-body:has(#threshold[data-journey="ghoul"]) #hud{visibility:hidden!important}
+/* Keep the crypt controls and the false victory clear of the shop HUD. */
+body:has(#threshold:is([data-journey="ghoul"],[data-journey="credits"])) #hud{visibility:hidden!important}
 #threshold:not([data-journey]) .combat-player,body.curse-ending .combat-player{display:none}
 #threshold[data-journey="ghoul"] p{box-sizing:border-box}
 .combat-player{position:absolute;inset:0;background:linear-gradient(#050c10bc,transparent 19% 73%,#060609da)}

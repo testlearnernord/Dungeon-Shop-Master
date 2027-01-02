@@ -442,7 +442,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         if(story.score!=="credits"||!story.caption!().includes("broken"))throw Error("no fanfare");
         await draw("kingdom");
         p.z=27;step(2);
-        if(p.z>5.6||!story.caption!().includes("free"))throw Error("escaped the balcony");
+        if(p.z>4.3||!story.caption!().includes("free"))throw Error("escaped the balcony");
         step(2);
         if(!story.roll?.text.includes("Emotional Damage"))throw Error("lost the credits");
         await draw("balcony");await enclosed();
@@ -560,6 +560,16 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         if(kind==="credits"&&i===65){
           if(scene.getTransformNodeByName("painted-fan")!.rotation.x>-.8)throw Error("the prop never fell");
           await draw("fan");
+        }
+        if(kind==="credits"&&i>=94&&i<=140){
+          const director=scene.getTransformNodeByName("employee-director")!;
+          const wrist=director.getChildTransformNodes().find(n=>n.name==="mixamorig:LeftHand")!;
+          const wheel=scene.getTransformNodeByName("crank")!;
+          const handle=Vector3.TransformCoordinates(new Vector3(0,.54,.23),wheel.computeWorldMatrix(true));
+          const knuckle=director.getChildTransformNodes().find(n=>n.name==="mixamorig:LeftHandMiddle1")!;
+          const palm=Vector3.Lerp(wrist.computeWorldMatrix(true).getTranslation(),knuckle.computeWorldMatrix(true).getTranslation(),.74);
+          const gap=Vector3.Distance(palm,handle);
+          if(!(gap<.035))throw Error("director missed the winch by "+gap+" m at "+i);
         }
         if(kind==="credits"&&i===117){
           const city=scene.getTransformNodeByName("painted-city")!;

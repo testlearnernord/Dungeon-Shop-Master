@@ -6,7 +6,7 @@ import {drawCurtains} from "./escapeCurtain.ts";
 import {flecks} from "./escapeFlecks.ts";
 import {shopFinish} from "./shopJoinery.ts";
 import {escapeTettel} from "./escapeCast.ts";
-import {findArm,reachRigWrist} from "./tettelArmPose.ts";
+import {findArm,orientRigPalm,reachRigWrist} from "./tettelArmPose.ts";
 import {pageant} from "./escapePageant.ts";
 import {cottage} from "./escapeCottage.ts";
 import {companion} from "./escapeCompanion.ts";
@@ -185,7 +185,7 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
   theatre.block(bulbs,0,3.54,8.52,.3,.3,.05).rotation.z=.785;
   // A floor-mounted winch. Both the scenery and the wrist follow the
   // same drum, even when a frame is missed during the reveal.
-  const x=.46,y=1.09;
+  const x=.45,y=1.12;
   for(const s of [-1,1]){
     theatre.block(wood,x+s*.16,.53,5.14,.086,1.14,.22);
     theatre.block(iron,x+s*.16,.118,5.14,.29,.23,.55);
@@ -204,7 +204,7 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
   worker.root.parent=wings;
   worker.root.position.set(-.03,0,5.27);worker.root.rotation.y=Math.PI-.38;
   const spot=lamp(-.18,2.75,2.6,"#ffdf95",3,6);spot.parent=wings;
-  let arm:ReturnType<typeof findArm>;
+  let arm:ReturnType<typeof findArm>,origin:TransformNode|undefined;
   const handle=new Vector3(0,.54,.23),pole=new Vector3(1,-.7,.1);
   const headings=[
     "Directed by   ·   Tettel","Written by   ·   Tettel","Original Score   ·   Tettel",
@@ -227,9 +227,19 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
     worker.root.rotation.y=Math.PI-.38*(1-ease(t,7.05,7.92));
     worker.animate("idle",time+Math.max(0,t));
     if(t>=3.88&&t<7.74){
-      arm??=findArm(worker.root.getChildTransformNodes(),"Left");
-      if(arm)reachRigWrist(arm,Vector3.TransformCoordinates(handle,crank.computeWorldMatrix(true)),
-        pole,1-ease(t,7.04,7.74));
+      if(!arm){
+        const nodes=worker.root.getChildTransformNodes();
+        arm=findArm(nodes,"Left");origin=nodes.find(n=>n.name==="Armature");
+      }
+      if(arm&&origin){
+        // Aim the palm at the pin. Putting the wrist on the pin instead
+        // loses the outer arc and drives the fingers through the wheel.
+        const pin=Vector3.TransformCoordinates(handle,crank.computeWorldMatrix(true));
+        const forward=pin.subtract(arm.upper.computeWorldMatrix(true).getTranslation()).normalize();
+        const grip=1-ease(t,7.04,7.74);
+        reachRigWrist(arm,pin.subtract(forward.scale(.154)),pole,grip);
+        orientRigPalm(origin,arm,Vector3.Down(),grip,forward);
+      }
     }
   }
   return {
@@ -241,7 +251,7 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
       if(opening<0&&p.z>=.45){opening=time;context.sfx.play("timber-strain");}
       const open=opening<0?0:ease(time-opening,0,1.47);
       celebration.gate.pose(open);
-      p.z=Math.max(-2,Math.min(open<.97?1.95:5.52,p.z));
+      p.z=Math.max(-2,Math.min(open<.97?1.95:4.29,p.z));
       p.x=Math.max(-1.26,Math.min(1.26,p.x));
       if(age<0&&p.z>=3.86)age=0;
       if(age>=0)age+=dt;
@@ -261,7 +271,7 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
       const reframe=ease(t,.74,1.11),approach=ease(t,3.86,7.36);
       // Any heading can end the roll. Hide the return to the balcony
       // between the meeting of the curtains and the first gap in them.
-      lens.position.set(start.x*(1-reframe),1.7-.16*approach,start.z+(5.19-start.z)*reframe+.81*approach);
+      lens.position.set(start.x*(1-reframe),1.7-.16*approach,start.z+(4.47-start.z)*reframe+1.53*approach);
       lens.rotation.set(look.x*(1-reframe)+.092*reframe,wrap(look.y)*(1-reframe),0);
       perform(t,reduced);sounds(t);
       return {phase:t<3.44?"curtain":"encore",caption:t<7.11?"":t<8.37?lines["credits.director"]:lines["credits.after"],
