@@ -22,7 +22,7 @@
 
 ### Prologue narration
 
-`public/audio/voice/galvik-prologue.mp3` is an original English performance generated for Galvik with OpenAI Sound, mastered from a continuous 104.5-second take as mono speech. Keep this file unchanged as the voice reference. The active `galvik-prologue-alric.mp3` is an edit of that recording. The source intervals 0.66–2.56 and 58.87–61.32 seconds start at 33.82 and 59.84 seconds on a silent 106.6-second bed. No new actor or music is mixed in. Voice follows Effects on entry and has a screening-only toggle. The shop soundtrack continues into play.
+`public/audio/voice/galvik-prologue.mp3` is an original English performance generated for Galvik with OpenAI Sound, mastered from a continuous 104.5-second take as mono speech. Keep this file unchanged as the voice reference. The active `galvik-prologue-alric.mp3` carries all 27 [prologue captions](ESCAPE_DIALOGUE.md) on a 106.6-second, 48 kHz mono timeline. It retains the original “Well, love.” and “Mind the bloody spikes!” at the same offsets. The source intervals 0.66–2.56 and 58.87–61.32 seconds start at 33.82 and 59.84 seconds, respectively. All other dialogue is new English speech produced for this game with OpenAI Sound. Mix the V2 Galvik performance for the counter and urgent calls, and use the warmer V3 treatment of the same voice for the portrait, aftermath and grave. Tettel and Alric have separate parts. The track contains speech only. Voice follows Effects on entry and has a screening-only toggle. The shop soundtrack continues into play.
 
 The film renders the shop and the live table using existing Tettel, hero, ghoul, plate, masonry and spell assets. The two actors belong to the film only. No new rig, screenshot or alternate dungeon artwork is required.
 

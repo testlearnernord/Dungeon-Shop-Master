@@ -4,7 +4,9 @@
 
 New Game and Watch Prologue share this cut. The original `galvik-prologue.mp3` is the reference for Galvik, including the man in the coffin, the older man at the window and the walk home. Keep the delivery conversational. He asks for a name because he is entering a sale on credit. When Tettel asks again, Galvik remembers how the customer wanted it spelled.
 
-Only two fragments of the original performance play during the opening. Keep the rest on captions until the matching performances are available. The only other active speech comes from the returning market customer, Tettel at the grave, the prisoner on the cart and Joss at the auction. The auction caption follows the existing take (“in the back”). Customer voice variants follow the same visitor. The five superseded home mixes stay out of playback.
+All 27 lines of the opening have speech. Galvik uses the V2 counter and dungeon direction for ordinary conversation and warnings. For the portrait, the recovery request, the quiet reply at the wall and the grave, use the warmer V3 edit of the same voice. “Well, love.” and the warning about the spikes come from the original recording. Keep the dialogue and the pauses on the same timeline as the film.
+
+During escape attempts the current voiced exchanges feature the returning market customer, Tettel at the grave, the prisoner on the cart and Joss at the auction. The auction caption follows the existing take (“in the back”). Customer voice variants follow the same visitor. The five superseded home mixes stay out of playback.
 
 The opening uses seconds on the film clock. During a visit, movement, choices and combat decide which lines appear. Silent results such as Mercy and the refusal stamp need no extra line at the till. Keep the first exchange at the candle, the customer’s name and the closing conversation at home intact.
 
@@ -12,33 +14,33 @@ The opening uses seconds on the film clock. During a visit, movement, choices an
 
 | Seconds | Speaker | Caption | Audio |
 |---|---|---|---|
-| 0.55–3.05 | Galvik | Tettel, mind the shop, will you? | Captions |
-| 3.36–4.35 | Tettel | How long? | Captions |
-| 4.65–7.62 | Galvik | I’ll be back before that burns down. | Captions |
-| 9.05–10.36 | Alric | After you. | Captions |
-| 14.7–16.05 | Alric | You all right? | Captions |
-| 16.31–18.42 | Galvik | I’m all right. Come in. | Captions |
-| 21.72–23.36 | Galvik | Easy. He works here. | Captions |
-| 23.55–24.59 | Alric | Oh. Sorry. | Captions |
-| 24.8–26.06 | Tettel | Four gold, please. | Captions |
-| 26.42–29.03 | Alric | Could I pay you on the way back up? | Captions |
-| 29.54–30.55 | Galvik | Name? | Captions |
-| 30.75–32.87 | Alric | Alric. With a C. | Captions |
-| 34–39.27 | Galvik | Well, love. I thought if somebody held it open for me… | Original · “Well, love.” |
-| 40.32–43.44 | Galvik | I miss walking home with you. | Captions |
-| 44.46–49.05 | Galvik | I still reckon there’s something down there that’ll break this curse. | Captions |
-| 49.55–52.74 | Tettel | Did you ask him about the seal? | Captions |
-| 53.12–55.68 | Galvik | I’ll ask when he gets back. | Captions |
-| 57.71–59.32 | Galvik | Alric, behind you! | Captions |
+| 0.55–3.05 | Galvik | Tettel, mind the shop, will you? | V2 |
+| 3.36–4.35 | Tettel | How long? | Tettel |
+| 4.65–7.62 | Galvik | I’ll be back before that burns down. | V2 |
+| 9.05–10.36 | Alric | After you. | Alric |
+| 14.7–16.05 | Alric | You all right? | Alric |
+| 16.31–18.42 | Galvik | I’m all right. Come in. | V2 |
+| 21.72–23.36 | Galvik | Easy. He works here. | V2 |
+| 23.55–24.59 | Alric | Oh. Sorry. | Alric |
+| 24.8–26.06 | Tettel | Four gold, please. | Tettel |
+| 26.42–29.03 | Alric | Could I pay you on the way back up? | Alric |
+| 29.54–30.55 | Galvik | Name? | V2 |
+| 30.75–32.87 | Alric | Alric. With a C. | Alric |
+| 34–39.27 | Galvik | Well, love. I thought if somebody held it open for me… | Original “Well, love.” + V3 |
+| 40.32–43.44 | Galvik | I miss walking home with you. | V3 |
+| 44.46–49.05 | Galvik | I still reckon there’s something down there that’ll break this curse. | V3 |
+| 49.55–52.74 | Tettel | Did you ask him about the seal? | Tettel |
+| 53.12–55.68 | Galvik | I’ll ask when he gets back. | V2 |
+| 57.71–59.32 | Galvik | Alric, behind you! | V2 |
 | 59.85–62.24 | Galvik | Mind the bloody spikes! | Original |
-| 66.14–67.26 | Galvik | Tettel? | Captions |
-| 67.61–71.94 | Galvik | Will you go and get him? First floor, by the spikes. | Captions |
-| 79.22–80.99 | Galvik | Left. Go left. | Captions |
-| 81.42–83.8 | Tettel | He can’t hear you, boss. | Captions |
-| 84.17–85.04 | Galvik | I know. | Captions |
-| 92.57–95.01 | Tettel | What was his name, boss? | Captions |
-| 95.65–96.82 | Galvik | Alric. | Captions |
-| 97.57–98.95 | Galvik | With a C. | Captions |
+| 66.14–67.26 | Galvik | Tettel? | V3 |
+| 67.61–71.94 | Galvik | Will you go and get him? First floor, by the spikes. | V3 |
+| 79.22–80.99 | Galvik | Left. Go left. | V2 |
+| 81.42–83.8 | Tettel | He can’t hear you, boss. | Tettel |
+| 84.17–85.04 | Galvik | I know. | V3 |
+| 92.57–95.01 | Tettel | What was his name, boss? | Tettel |
+| 95.65–96.82 | Galvik | Alric. | V3 |
+| 97.57–98.95 | Galvik | With a C. | V3 |
 
 ## 1. Three Doors
 

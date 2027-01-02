@@ -7,7 +7,7 @@ import {createProloguePicture} from "./prologuePicture.ts";
 import {SHOP_PORTAL_X,SHOP_PORTAL_DOOR_Z} from "./game/shopPortal.ts";
 import type {GameSfx} from "./gameSfx.ts";
 import type {Scene} from "@babylonjs/core/scene";
-import {PROLOGUE_SECONDS,PrologueTime,prologueFrame,prologueAccent} from "./game/galvikPrologue.ts";
+import {PROLOGUE_SECONDS,PrologueTime,prologueFrame,prologueAccent,prologueMusicGain} from "./game/galvikPrologue.ts";
 import {galvikSprite} from "./galvikPowerSprites.ts";
 import type {SceneSoundtrack} from "./soundtrack.ts";
 import "./prologue.css";
@@ -36,7 +36,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
   const voice=new Audio();
   voice.hidden=true;voice.preload="auto";voice.volume=sfx.soundVolume||.65;
   root.append(voice);
-  voiceButton.title="Original voice excerpts · unrecorded lines are captioned";
+  voiceButton.title="Toggle spoken dialogue for this prologue. Captions stay on.";
   let voiced=sfx.soundEnabled&&sfx.soundVolume>0;
   let active=true,started=false,paused=false,skipped=false,leaving=false;
   let current=prologueFrame(0,motion.matches);
@@ -57,7 +57,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
     captionsOnly.hidden=!blocked;
     pause.textContent=paused?"Resume":"Pause";
     const text=!roomDrawn?"Preparing the shop…":blocked?"Choose Play voice to hear Galvik.":
-      voiced&&!playing&&!voice.ended&&!paused?"Loading Galvik’s voice…":"";
+      voiced&&!playing&&!voice.ended&&!paused?"Loading dialogue…":"";
     if(status.textContent!==text)status.textContent=text;
   }
   function suspended(){return paused||document.hidden||!roomDrawn;}
@@ -85,7 +85,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
   function setVoice(enabled:boolean){
     voiced=enabled;blocked=false;playing=false;
     if(enabled){
-      if(!voice.src||voice.error)voice.src=import.meta.env.BASE_URL+"audio/voice/galvik-prologue-alric.mp3";
+      if(!voice.src||voice.error)voice.src=import.meta.env.BASE_URL+"audio/voice/galvik-prologue-alric.mp3?cast=1";
       if(time.seconds>0)voice.currentTime=time.seconds;
     }
     sync();
@@ -183,7 +183,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       const advancing=!suspended()&&!waiting();
       if(!started&&advancing){
         started=true;
-        music.setPrologueGain(playing ? .52 : 1);
+        music.setPrologueGain(prologueMusicGain(time.seconds,playing));
         music.setScene("shop");
       }
       const previous=time.seconds;
@@ -194,9 +194,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       const cue=prologueAccent(previous,t);
 
       if(cue)sfx.play(cue);
-      // Duck the score only under speech actually present on the cut.
-      const distance=Math.min(Math.abs(t-34.75)-.69,Math.abs(t-61)-1.21);
-      music.setPrologueGain(playing?.52+.48*Math.max(0,Math.min(1,distance/.36)):1);
+      music.setPrologueGain(prologueMusicGain(t,playing));
       const pulse=motion.matches?0:Math.sin(t*2.52);
       const atDoor=frame.id==="threshold";
       candle.setEnabled(frame.id!=="credit");
