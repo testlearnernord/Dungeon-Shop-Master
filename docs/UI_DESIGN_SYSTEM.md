@@ -131,7 +131,8 @@ The nightly book has accounting, receipts and the missed World Echoes folio, not
   unreachable checkout lines or blocked entry paths. Placement and
   reachability tests must follow the new geometry. The shared double door retracts behind
   its stone jambs. Face the violet seal for O (trading hours) or E (attempt
-  escape). Closed appears beside the day. While walking in the curse,
+  escape). Closed appears beside the day.
+  In Dev Mode only, E opens the shop-style escape picker. Use the mouse or arrow keys and Enter to choose a numbered preview. **Next in order** runs the regular cycle. Esc dismisses the picker. Walk through the seal to enter or press E again to disarm the door.
   Keep the original reticle, day, merchant status and quickbar while walking beyond the seal. Suppress stale shop interactions and keep the HUD read-only. Dialogue sits above the quickbar without a movement tutorial. Hide the HUD only when a scripted ending takes control.
   Q returns to the till, including during the rescue. Reduced motion suppresses the tunnel pull, fall roll and ferry sway. The hatch sequence uses brief blackouts and captions between glimpses. Only a completed rescue can leave Galvik downstairs.
   In the village, show the order in the existing caption with E when the buyer is in reach. Left-click works too. Keep the two pennies on the dream counter only. The market tune uses Music and the birds and thunder use Effects. Reduced motion softens the lightning transition.

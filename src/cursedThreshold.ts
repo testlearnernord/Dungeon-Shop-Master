@@ -11,6 +11,7 @@ import {journeyAt,type Journey} from "./game/escapeJourney.ts";
 import {CELLAR_ENTRY_X,CELLAR_FLOOR_Y} from "./game/cellarRoom.ts";
 import type {TettelVisual} from "./game/tettelVisual.ts";
 import {createMerchantActions} from "./game/merchantActions.ts";
+import {createEscapePicker,routeName,type DoorChoice} from "./escapePicker.ts";
 import "./cursedThreshold.css";
 
 const lines={
@@ -71,7 +72,16 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   const dust=ui.querySelector("canvas")!;
   const flash=ui.querySelector<HTMLElement>(".ward-flash")!;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-  let time=0,armed=false,opening=0,captionUntil=0;
+  let time=0,opening=0,captionUntil=0;
+  let armed:DoorChoice|null=null;
+  let preview=false,restoreLock=false;
+  const picker=store.state.devMode?createEscapePicker(choice=>{
+    camera.attachControl(canvas,true);
+    canvas.focus({preventScroll:true});
+    if(restoreLock&&!document.pointerLockElement)void canvas.requestPointerLock()?.catch(()=>{});
+    armed=choice;
+    if(choice)sfx.play("portal-lock");
+  }):null;
   let trip:ReturnType<typeof createEscapeRoom>|null=null;
   let body:ReturnType<typeof createMerchantActions>|null=null;
   let kind:Journey="choices",age=0,ending=0,exit=0,ash=0,ready=false;
@@ -85,15 +95,16 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     flash.style.background=colour;
     flash.animate([{opacity:reduced.matches?.35:.98},{opacity:0}],{duration:720,easing:"ease-out"});
   }
-  function enter(){
-    kind=journeyAt(store.state.escapeAttempts??0);
+  function enter(choice:DoorChoice){
+    preview=choice!=="next";
+    kind=choice==="next"?journeyAt(store.state.escapeAttempts??0):choice;
     trip=createEscapeRoom({shop:scene,player:camera,state:store.state,sfx,employee},kind);
     age=ending=ash=0;ready=false;
     body=createMerchantActions(trip.scene,trip.lens,()=>sfx.soundEnabled,()=>sfx.soundVolume,
       ()=>!trip?.story||!ending,()=>ash);
 
-    store.beginEscape();
-    armed=false;opening=0;hint.hidden=true;response.hidden=true;
+    if(!preview)store.beginEscape();
+    armed=null;opening=0;hint.hidden=true;response.hidden=true;
     document.body.classList.add("curse-active");
     vision.hidden=false;saying.textContent=lines[kind][0];
     // Keep a veil until Babylon has compiled the new set. Shader warmup
@@ -103,7 +114,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   }
   function leave(abandoned=false){
     if(!trip)return;
-    if(!abandoned)store.finishEscape();
+    if(!abandoned&&!preview)store.finishEscape();
     const {shopLayout}=store.state;
     const dock=counterDockPoint(shopLayout,"staff");
     const rescued=kind==="trapdoor"&&!abandoned;
@@ -137,8 +148,9 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       "Couldn’t open the cellar. He left me at the till.":verdict[kind][exit],4.8);
   }
   function cancel(){
+    picker?.cancel();
     if(trip)leave(true);
-    armed=false;opening=0;response.hidden=true;hint.hidden=true;
+    armed=null;opening=0;response.hidden=true;hint.hidden=true;
   }
   // Keep the live shop status and reticle accessible without activating
   // remote shop commands (including keyboard-generated button clicks).
@@ -149,6 +161,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     if(ready&&!ending&&trip?.story?.interact?.()&&kind==="market")body?.play("checkout");
   }
   window.addEventListener("keydown",event=>{
+    if(picker?.active){picker.key(event);return;}
     if(event.ctrlKey||event.metaKey||event.altKey)return;
     const code=event.code;
     if(trip){
@@ -165,11 +178,19 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     if(event.repeat)return;
     if(code==="KeyO"){
       const closed=store.toggleShopClosed();
-      armed=false;
+      armed=null;
       say(closed?"Closed. Those already inside may finish bleeding on the floor.":
         "Open for business. Cash preferred. Next of kin accepted.",3.5);
     }else{
-      armed=!armed;
+      if(!armed&&picker){
+        restoreLock=document.pointerLockElement===canvas;
+        if(restoreLock)void document.exitPointerLock();
+        camera.detachControl();
+        camera.movement.resetPanVelocity();camera.movement.resetRotationVelocity();
+        picker.open(journeyAt(store.state.escapeAttempts??0));
+        return;
+      }
+      armed=armed?null:"next";
       if(armed)canvas.focus({preventScroll:true});
     }
     sfx.play("portal-lock");
@@ -249,11 +270,12 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     if(trip)return;
     keepsakes(store.state.escapeKeepsakes??0,employee);
     const show=near();
-    if(!show)armed=false;
-    hint.hidden=!show||armed;
+    if(!show)armed=null;
+    hint.hidden=!show||!!armed&&!picker;
     if(show){
-      const label=closed?"Shop closed":"Shop open";
-      const text="E · Try to leave　 /　 O · "+(closed?"Open shop":"Close shop");
+      const label=armed&&armed!=="next"?routeName(armed):closed?"Shop closed":"Shop open";
+      const prompt=armed?"Walk through · E to cancel":picker?"E · Choose escape":"E · Try to leave";
+      const text=prompt+"　 /　 O · "+(closed?"Open shop":"Close shop");
       if(title.textContent!==label)title.textContent=label;
       if(action.textContent!==text)action.textContent=text;
     }
@@ -262,7 +284,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     door.pose(aperture);
     door.glow.visibility=(closed?.22:.51)+.07*Math.sin(time*2.7);
     veil(time,aperture);
-    if(armed&&opening===1&&camera.position.z>=SHOP_PORTAL_DOOR_Z-.88)enter();
+    if(armed&&opening===1&&camera.position.z>=SHOP_PORTAL_DOOR_Z-.88)enter(armed);
   }
   const onCart=()=>!!trip&&kind==="well"&&["title","cart","awake","grin"].includes(ui.dataset.phase??"");
   return {door,update,cancel,

@@ -44,3 +44,23 @@ body.curse-active:not(.curse-ending) #threshold p{
 @media (prefers-reduced-motion: reduce){
  #threshold[data-journey="well"][data-phase="cart"] .ward-letterbox{backdrop-filter:none}
 }
+
+#escape-picker{--sheet:710px}
+#escape-picker :is(header,footer){display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#escape-picker small{font-size:.77em;text-transform:uppercase;letter-spacing:.18em;color:var(--ld-gold)}
+#escape-picker h2{margin:0;font-size:1.4em}
+#escape-picker .escape-routes{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1em;
+ margin:1em 0;border-top:var(--shop-seam)
+}
+#escape-picker .escape-routes button{
+ display:flex;align-items:center;gap:.72em;text-align:left;padding:.64em .5em;border-bottom:var(--shop-seam)
+}
+#escape-picker .escape-routes span{color:var(--ld-muted);font-size:.87em}
+#escape-picker .ui-icon{width:1.2em;height:1.2em;flex:none;color:var(--ld-gold)}
+#escape-picker button:focus-visible{outline:1px solid var(--ld-gold);outline-offset:-1px;background:var(--shop-halo)}
+#escape-picker footer span{color:var(--ld-muted);font-size:.85em}
+@media(max-width:640px){
+ #escape-picker .escape-routes{grid-template-columns:1fr}
+ #escape-picker footer button{width:100%}
+}
