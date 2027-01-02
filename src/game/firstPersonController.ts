@@ -44,3 +44,25 @@ export function createFirstPersonCamera(canvas: HTMLCanvasElement, scene: Scene)
   installCellarStairTraversal(camera,scene);
   return camera;
 }
+
+/** The shop scene is not rendered during a walk beyond the seal. Run its
+ * attached controller once per frame, sending the step to the visible room.
+ * That room owns its bounds. Keep the physical player parked at the door. */
+export function walkThroughThreshold(player:UniversalCamera,view:UniversalCamera){
+  const {x,y,z}=player.position;
+  const collisions=player.checkCollisions;
+  try{
+    player.checkCollisions=false;
+    player.update();
+    view.rotation.copyFrom(player.rotation);
+    // A long shader warmup can produce a multi-metre first step. Keep
+    // discrete doorway and pillar checks within one collision radius.
+    const dx=player.position.x-x,dz=player.position.z-z;
+    const scale=player.ellipsoid.x/Math.max(player.ellipsoid.x,Math.hypot(dx,dz));
+    view.position.x+=dx*scale;
+    view.position.z+=dz*scale;
+  }finally{
+    player.position.set(x,y,z);
+    player.checkCollisions=collisions;
+  }
+}

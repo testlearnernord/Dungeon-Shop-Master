@@ -1,5 +1,7 @@
+import {walkThroughThreshold} from "./firstPersonController.ts";
 import type {Journey} from "./escapeJourney.ts";
 import type {EscapeContext,EscapeStory} from "./escapeStage.ts";
+import {createMarket} from "./escapeMarket.ts";
 import {createTrapdoor} from "./escapeTrapdoor.ts";
 import {createFerry,createWake} from "./escapeUnderworld.ts";
 import {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
@@ -38,8 +40,10 @@ function inscription(scene:Scene,x:number,z:number,word:string){
 export function createEscapeRoom(context:EscapeContext,kind:Journey){
   const scene=new Scene(context.shop.getEngine());
   scene.clearColor.set(.04,.023,.052,1);
-  const lens=new UniversalCamera("cursed-walk",new Vector3(0,1.63,0),scene);
-  lens.minZ=.025;lens.fov=.96;lens.maxZ=360;
+  const {player}=context;
+  const lens=new UniversalCamera("cursed-walk",new Vector3(0,player.position.y,0),scene);
+  lens.rotation.copyFrom(player.rotation);
+  lens.minZ=player.minZ;lens.fov=player.fov;lens.maxZ=360;
   const choices=kind==="choices",outside=kind==="daylight";
   const gate=choices?8:outside?8:30;
   const width=choices?12:4.7;
@@ -59,11 +63,15 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
     return light;
   };
   const stage={scene,lens,surface,lamp};
-  let story:EscapeStory|undefined;
-  if(kind==="trapdoor")story=createTrapdoor(stage,context);
-  if(kind==="ferry")story=createFerry(stage,context);
-  if(kind==="wake")story=createWake(stage,context);
-  if(story)return {scene,lens,walk:story.walk,story};
+  const story:EscapeStory|undefined=kind==="trapdoor"?createTrapdoor(stage,context):
+    kind==="market"?createMarket(stage,context):
+    kind==="ferry"?createFerry(stage,context):kind==="wake"?createWake(stage,context):undefined;
+  function walk(dt:number){
+    const wasOutside=lens.position.z>=gate+1.1;
+    if(dt>0)walkThroughThreshold(player,lens);
+    return story?story.walk(dt):corridor(dt,wasOutside);
+  }
+  if(story)return {scene,lens,walk,story};
   const end=choices?gate+4:gate;
   surface(0,-.17,(end-3)/2,width+.5,.34,end+3,floor);
   surface(0,4.7,(end-3)/2,width+.5,.4,end+3);
@@ -134,16 +142,12 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
   const meadow=outside?buildHighlands(scene,gate):null;
   work.finish();
   let time=0;
-  function walk(dt:number,forward:number,right:number){
+  function corridor(dt:number,wasOutside:boolean){
     time+=dt;
-    const p=lens.position,s=Math.sin(lens.rotation.y),c=Math.cos(lens.rotation.y);
-    // Flat corridors use the same local bounds at every framerate, including sprinting.
-    const nextZ=Math.max(-2.2,p.z+dt*(forward*c-right*s));
-    const nextX=p.x+dt*(forward*s+right*c);
-    const reach=outside&&nextZ>gate+1.1?2.8:width/2-.85;
-    const wasOutside=p.z>=gate+1.1;
-    p.x=clamp(nextX,-reach,reach);
-    p.z=nextZ;
+    const p=lens.position;
+    const reach=outside&&p.z>gate+1.1?2.8:width/2-.85;
+    p.x=clamp(p.x,-reach,reach);
+    p.z=Math.max(-2.2,p.z);
     if(choices){
       for(const s of [-1,1]){
         const dx=p.x-s*1.9,dz=p.z-6.56,distance=Math.hypot(dx,dz);

@@ -1,6 +1,9 @@
-body.curse-active #game>:not(#renderCanvas),
+body.curse-active #game>:not(#renderCanvas,#hud),
+body.curse-ending #hud,
+body.curse-active #hud :is(#shop-shelf-focus,#status,#mining-mode-indicator,#shop-service-brief),
 body.curse-active :is(.npc-wish-bubble,#world-event-feed){visibility:hidden!important}
-body.shop-closed #hud #day::after{content:" · Closed";color:#ffb689}
+body.curse-active #hud *{pointer-events:none!important}
+body.shop-closed:not(:has(#threshold[data-journey="market"])) #hud #day::after{content:" · Closed";color:#ffb689}
 #threshold{position:fixed;inset:0;pointer-events:none;z-index:240;user-select:none;
  text-align:center;color:var(--ld-text);font:var(--shop-face);text-shadow:0 2px 6px #000,0 1px 2px #000}
 #threshold [hidden]{display:none}
@@ -10,18 +13,19 @@ body.shop-closed #hud #day::after{content:" · Closed";color:#ffb689}
 #threshold .ward-hint:after,#threshold .ward-hint:before{content:"";position:absolute;left:0;right:0;height:1px;background:var(--shop-rule)}
 #threshold .ward-hint:before{top:0}
 #threshold .ward-hint:after{bottom:0}
-#threshold strong,#threshold small{display:block;color:var(--ld-gold);text-transform:uppercase;letter-spacing:.15em}
+#threshold strong{display:block;color:var(--ld-gold);text-transform:uppercase;letter-spacing:.15em}
 #threshold strong{font-size:.84em;margin-bottom:.3em}
 #threshold .ward-verdict{top:32%;font-size:clamp(15px,1.42vw,24px)}
 #threshold :is(canvas,.ward-flash,.ward-letterbox){position:absolute;inset:0;width:100%;height:100%}
-#threshold .ward-letterbox{background:linear-gradient(#090510b8,transparent 16% 76%,#090510d6)}
-#threshold small{margin-top:3vh;font-size:clamp(11px,.94vw,16px)}
+body.curse-ending #threshold .ward-letterbox{background:linear-gradient(#090510b8,transparent 16% 76%,#090510d6)}
+body.curse-active:not(.curse-ending) #threshold p{
+ bottom:max(17vh,108px);font:var(--shop-face);padding:0 6vw
+}
 #threshold p{position:absolute;bottom:5vh;width:100%;margin:0;font:clamp(19px,2vw,34px)/1.35 var(--ld-face)}
 #threshold .ward-flash{opacity:0;z-index:2}
-#threshold[data-journey="trapdoor"] .ward-letterbox::before{
+#threshold[data-journey="trapdoor"][data-phase] .ward-letterbox::before{
  content:"";position:absolute;inset:0;pointer-events:none;
  background:radial-gradient(ellipse at center,transparent 35%,#060408b3 89%,#060408);
  transform:scaleY(calc(1 - .9 * var(--blink,0)));box-shadow:0 0 0 100vh #060408
 }
-#threshold[data-phase] small{opacity:.68}
 #threshold[data-phase] p{padding:0 6vw;box-sizing:border-box}

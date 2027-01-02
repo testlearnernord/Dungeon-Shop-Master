@@ -39,7 +39,6 @@ export function createFerry(stage:EscapeStage,context:EscapeContext):EscapeStory
   scene.fogMode=Scene.FOGMODE_LINEAR;
   scene.fogColor.set(.043,.115,.15);scene.fogStart=4;scene.fogEnd=22;
   scene.clearColor.set(.043,.115,.15,1);
-  lens.rotation.x=.22;
   const water=MeshBuilder.CreateGround("the-undertow",{width:28,height:53},scene);
   water.position.set(0,-.52,15);
   const waves=createRipplingWater(scene,28,53);water.material=waves;
@@ -100,17 +99,17 @@ export function createFerry(stage:EscapeStage,context:EscapeContext):EscapeStory
   let clock=0;
   boat.position.z=6.6;
   return {
-    walk(dt,forward,right){
+    walk(dt){
       clock+=dt;waves.setFloat("time",clock);
       heading.copyFrom(lens.rotation);
-      return walk.walk(dt,forward,right);
+      return walk.walk();
     },
     finish(t,reduced){
       sounds(t);waves.setFloat("time",clock+t);
       const q=ease(t,0,1.26),distance=21.53*ease(t,.28,7.22);
       const roll=reduced?0:Math.sin(t*2.7)*.021;
       boat.rotation.z=roll;boat.position.set(0,roll*2,6.6+distance);
-      lens.position.set(walk.start.x*(1-q),1.63-.37*q+roll*2,walk.start.z+distance-.89*q);
+      lens.position.set(walk.start.x*(1-q),walk.start.y+(1.26-walk.start.y)*q+roll*2,walk.start.z+distance-.89*q);
       lens.rotation.set(heading.x*(1-q)-.14*ease(t,4.9,7),Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*(1-q),roll);
       const caption=t<3.65?"For once, the fare’s already paid.":t>6.04?"Oh, you can’t be serious.":"";
       return {phase:t<6?"crossing":"bank",caption,blackout:ease(t,8.15,8.95),done:t>=9};
@@ -202,11 +201,11 @@ export function createWake(stage:EscapeStage,context:EscapeContext):EscapeStory{
   const heading=lens.rotation.clone();
   const sounds=scoreEffects(context.sfx,[[0,"passing-bell"],[1.7,"light-extinguished"],[2.62,"portal-lock"],[4.34,"register-cash"]]);
   return {
-    walk(dt,forward,right){heading.copyFrom(lens.rotation);return walk.walk(dt,forward,right);},
+    walk(){heading.copyFrom(lens.rotation);return walk.walk();},
     finish(t,reduced){
       sounds(t);
       const approach=ease(t,0,2.47);
-      lens.position.set(walk.start.x*(1-approach),1.63+(reduced?0:.32*approach),walk.start.z);
+      lens.position.set(walk.start.x*(1-approach),walk.start.y+(reduced?0:.32*approach),walk.start.z);
       lens.rotation.set(heading.x*(1-approach)+.37*approach-.21*ease(t,2.5,4.2),
         Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*(1-approach),0);
       for(const [i,flame] of candles.entries())flame.setEnabled(t<1.46+(i%11)*.103);

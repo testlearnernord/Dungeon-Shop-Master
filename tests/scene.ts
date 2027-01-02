@@ -2169,10 +2169,27 @@ export function inspectGalleryObserverLighting(){
     lanterns:scene.meshes.filter(m=>m.name.startsWith("gallery-lantern-crown-")&&m.isEnabled()).length};
 }
 
+/** Read the native mouse impulse before the frame-dependent inertia tail.
+ * Software WebGL can have very different frame times either side of the door. */
+export function turnAtThreshold(){
+  const shop=currentTestScene()!;
+  const player=shop.activeCamera as UniversalCamera;
+  const before=player.cameraRotation.clone();
+  shop.getEngine().getRenderingCanvas()!.dispatchEvent(new PointerEvent("pointermove",{
+    bubbles:true,pointerType:"mouse",pointerId:1,isPrimary:true,button:-1,
+    clientX:350,clientY:250,movementX:85,movementY:25,
+  }));
+  return {x:player.cameraRotation.x-before.x,y:player.cameraRotation.y-before.y,
+    inertia:player.inertia,sensitivity:player.angularSensibility};
+}
+
 export function inspectThreshold(){
   const shop=currentTestScene()!;
   const walk=shop.getEngine().scenes.find(s=>s.activeCamera?.name==="cursed-walk");
-  return {slide:shop.getTransformNodeByName("shop-threshold-leaf-1")?.position.x,
+  const player=shop.activeCamera as UniversalCamera;
+  const view=(walk?.activeCamera??player) as UniversalCamera;
+  return {yaw:view.rotation.y,pitch:view.rotation.x,fov:view.fov,playerYaw:player.rotation.y,playerPitch:player.rotation.x,
+    playerZ:player.position.z,speed:player.speed,slide:shop.getTransformNodeByName("shop-threshold-leaf-1")?.position.x,
     walkZ:walk?.activeCamera?.position.z??null,walkX:walk?.activeCamera?.position.x??null,
     scenes:shop.getEngine().scenes.length};
 }

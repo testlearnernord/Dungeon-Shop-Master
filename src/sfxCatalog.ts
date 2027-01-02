@@ -53,6 +53,7 @@ export const SFX_CATALOG = [
   {id:"water-drain",label:"Galvik · Receding tide",owner:"world",family:"magic"},
   {id:"light-kindled",label:"Galvik · Kindle light",owner:"world",family:"magic"},
   {id:"light-extinguished",label:"Galvik · Extinguish light",owner:"world",family:"magic"},
+  {id:"market-lightning",label:"Market · lightning strike",owner:"world",family:"environment"},
   {id:"curse-impact",label:"Galvik · impact and ringing ears",owner:"world",family:"environment"},
   {id:"curse-drag",label:"Tettel · boots over flagstones",owner:"world",family:"movement"},
   {id:"passing-bell",label:"Galvik · passing bell",owner:"world",family:"environment"},

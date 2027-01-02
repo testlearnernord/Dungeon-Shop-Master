@@ -132,7 +132,9 @@ The nightly book has accounting, receipts and the missed World Echoes folio, not
   reachability tests must follow the new geometry. The shared double door retracts behind
   its stone jambs. Face the violet seal for O (trading hours) or E (attempt
   escape). Closed appears beside the day. While walking in the curse,
+  Keep the original reticle, day, merchant status and quickbar while walking beyond the seal. Suppress stale shop interactions and keep the HUD read-only. Dialogue sits above the quickbar without a movement tutorial. Hide the HUD only when a scripted ending takes control.
   Q returns to the till, including during the rescue. Reduced motion suppresses the tunnel pull, fall roll and ferry sway. The hatch sequence uses brief blackouts and captions between glimpses. Only a completed rescue can leave Galvik downstairs.
+  In the village, show the order in the existing caption with E when the buyer is in reach. Left-click works too. Keep the two pennies on the dream counter only. The market tune uses Music and the birds and thunder use Effects. Reduced motion softens the lightning transition.
 - **Floor 10 gate:** show a truthful blocked-party attempt when fewer than
   two living, eligible, saved temporary companions reach the real Floor-9
   lower stair. Respect autonomous medium-term goals; no merchant permission grants a party.

@@ -1,6 +1,7 @@
-export type SoundtrackScene="menu"|"shop"|"dungeon"|"combat"|"boss";
+export type SoundtrackScene="menu"|"market"|"shop"|"dungeon"|"combat"|"boss";
 export type MusicTrack={readonly title:string;readonly file:string};
 export const SCENE_TRACKS:Readonly<Record<SoundtrackScene,readonly MusicTrack[]>>={
+  market:[{title:"A Penny for Tomorrow",file:"a-penny-for-tomorrow.mp3"}],
   menu:[{title:"The Things That Remain",file:"the-things-that-remain.mp3"}],
   shop:[{title:"A Place to Return – Reimagined",file:"a-place-to-return-reimagined.mp3"},
     {title:"Behind the Fifth Door – Quiet Hours",file:"behind-the-fifth-door-quiet-hours.mp3"},
