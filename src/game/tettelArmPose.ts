@@ -14,6 +14,7 @@ type Arm={
 export interface TettelArmInput {
   carryStyle:TettelCarryStyle;
   carryWeight:number;
+  embrace?:number;
   receiveWeight:number;
   offerWeight:number;
   receivePinch:number;
@@ -359,6 +360,11 @@ export function createTettelArmPose(
       applyTettelHeadLook(neck,head,rigOrigin,
         input.headYaw,tettelHeadPitchRadians(input.headNod,input.headPitch),
         input.headAttentionBlend);
+      if(input.embrace){
+        const weight=clamp(input.embrace,0,1);
+        return Math.max(...[left,right].map(arm=>
+          aim(arm,new Vector3(arm.side*(.39-.23*weight),.736,.36),weight)));
+      }
       if(carry>.001){
         if(input.carryStyle==="one-hand"){
           const error=aim(right,TETTEL_SMALL_ITEM_GRIP,carry);

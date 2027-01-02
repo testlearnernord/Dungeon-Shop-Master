@@ -1,8 +1,20 @@
-/** Only the existing attempt count is persisted. Keep the original three
+/** The existing attempt count selects the room. Keep the original visits
  * in order so an adventurer who has just seen the valley gets the hatch. */
-export const journeys=["choices","leash","daylight","trapdoor","ferry","wake","market"] as const;
+export const journeys=["choices","leash","daylight","trapdoor","ferry","wake","market",
+  "table","retirement","replacement","stairs","lastCustomer","mimic","well"] as const;
 export type Journey=typeof journeys[number];
 export function journeyAt(attempt:number){return journeys[attempt%journeys.length];}
+
+// One eligible visit in four per keepsake, offset by the campaign seed.
+// A reload cannot reroll the visit or consume any simulation randomness.
+export const HONEY_DROP=1, FORGET_ME_NOT=2;
+export function keepsakeForVisit(seed:number,attempt:number){
+  const cycle=Math.floor(attempt/journeys.length);
+  const phase=(seed+cycle) & 3;
+  const room=journeyAt(attempt);
+  return room==="market"&&phase===0?HONEY_DROP:
+    room==="retirement"&&phase===2?FORGET_ME_NOT:0;
+}
 
 export const clamp01=(n:number)=>Math.min(1,Math.max(0,n));
 export function ease(t:number,from:number,to:number){
@@ -30,4 +42,20 @@ export function rescueBeat(t:number){
   return {phase,shop,blackout:1-light,done:t>=RESCUE_END,
     drop:Math.min(DROP+1.4,4.905*Math.max(0,t-RELEASE)**2),
     pitch:ease(t,.06,.65)*1.23-ease(t,IMPACT-.86,IMPACT)*2.22};
+}
+
+// Seconds on the road, starting at the first hoofbeats under the title.
+// The recording has 1.15 s of lead-in and a pause after "Hey".
+export const CART_VOICE=12.25, CART_END=20;
+export function cartBeat(time:number,reduced=false){
+  const voice=time-CART_VOICE;
+  const phase=time<2.86?"title":voice<1.09?"cart":time<16.1?"awake":"grin";
+  const blink=reduced?0:.78*ease(time,4.41,4.78)*(1-ease(time,4.82,5.63));
+  const mouth=(centre:number,width:number)=>Math.max(0,1-Math.abs(voice-centre)/width);
+  return {phase,done:time>=CART_END,flashColor:"#000",
+    blackout:Math.min(1,1-ease(time,2.95,6.32)+blink+ease(time,18.96,19.82)),
+    caption:phase==="title"?"Bethesda presents…":phase==="awake"?"Ralof: Hey, you’re finally awake.":"",
+    jaw:Math.max(.52*mouth(1.28,.19),.29*mouth(2.33,.16),.64*mouth(2.57,.16),
+      .37*mouth(2.78,.16),.26*mouth(2.93,.12),.65*mouth(3.13,.19)),
+    change:ease(time,16.12,17.92),lean:ease(time,15.4,18.53)};
 }

@@ -13,7 +13,7 @@ import {FISH_LANDING_SECONDS,sampleFishLanding} from "./fishingLandingPose.ts";
 
 /** One physical, lit cave fish suspended from its actual mouth attachment.
  * Shared meshes are allocated once and re-used, not per landed catch. */
-export function setupFishingLandingVisual(scene:Scene,camera:UniversalCamera){
+export function setupFishingLandingVisual(scene:Scene,camera:UniversalCamera,waterY=CELLAR_FLOOR_Y+.09){
   const root=new TransformNode("fishing-landed-fish",scene);
   const finish=(name:string,color:Color3,shine:number)=>{
     const mat=new StandardMaterial(name,scene);mat.diffuseColor=color;
@@ -162,7 +162,7 @@ export function setupFishingLandingVisual(scene:Scene,camera:UniversalCamera){
   const ripple=finish("fishing-landing-ripple",new Color3(.51,.81,.82),.25);
   ripple.emissiveColor=new Color3(.12,.22,.21);splash.material=ripple;splash.isPickable=false;
   root.setEnabled(false);splash.setEnabled(false);
-  const waterY=CELLAR_FLOOR_Y+.09;
+
   let start=new Vector3(),end=new Vector3(),elapsed=0,active=false,yaw=0;
   const clear=()=>{active=false;root.setEnabled(false);splash.setEnabled(false);for(const m of spray)m.setEnabled(false);};
   return {

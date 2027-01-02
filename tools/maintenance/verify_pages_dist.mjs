@@ -10,7 +10,7 @@ import {verifyHqBakedDeployment,HQ_ANATOMY_PATH} from "../asset_generation/hq_an
 
 const BASE="/Dungeon-Shop-Master/";
 const REQUIRED_MUSIC=[
-  "a-penny-for-tomorrow.mp3","sfx/market-sparrows.mp3","sfx/market-lightning.mp3",
+  "a-road-through-snow.mp3","sfx/prison-cart.mp3","sfx/awake.mp3","a-penny-for-tomorrow.mp3","sfx/market-sparrows.mp3","sfx/market-lightning.mp3",
     "the-lean-season.mp3","beneath-the-surface.mp3",
   "no-safe-passage.mp3","desperate-measures.mp3",
   "the-things-that-remain.mp3","blood-on-credit.mp3",

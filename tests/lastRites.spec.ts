@@ -23,14 +23,14 @@ test("the hatch, last ferry and wake play through from a saved valley visit",asy
   await expect.poll(async()=>page.evaluate(async()=>
     (await import("/Dungeon-Shop-Master/tests/scene.ts")).shopSceneReady()),{timeout:45000}).toBe(true);
   const count=(await inspect()).scenes;
-  for(const kind of ["trapdoor","ferry","wake","market","choices"]){
+  for(const kind of ["trapdoor","ferry","wake","market","table"]){
     await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts"))
       .inspectPlayer({x:-4,y:1.7,z:10.98}));
     await expect(hint).toBeVisible({timeout:15000});
     await expect(hint).toContainText("Open shop");
     await page.keyboard.press("e");
     await expect(ward).toHaveAttribute("data-journey",kind,{timeout:35000});
-    if(kind==="choices"||kind==="market"){
+    if(kind==="table"||kind==="market"){
       await page.keyboard.press("q");
     }else{
       await still(kind,930);

@@ -4,7 +4,7 @@ import {test} from "node:test";
 import {createHash} from "node:crypto";
 
 test("soundtrack music is served from stable Vite public paths",()=>{
-  for(const name of ["a-penny-for-tomorrow.mp3","sfx/market-sparrows.mp3","sfx/market-lightning.mp3",
+  for(const name of ["a-road-through-snow.mp3","sfx/prison-cart.mp3","sfx/awake.mp3","a-penny-for-tomorrow.mp3","sfx/market-sparrows.mp3","sfx/market-lightning.mp3",
     "the-lean-season.mp3","beneath-the-surface.mp3",
     "no-safe-passage.mp3","desperate-measures.mp3","the-things-that-remain.mp3",
     "behind-the-fifth-door-quiet-hours.mp3","beneath-the-threshold-v2.mp3","blood-on-credit.mp3",

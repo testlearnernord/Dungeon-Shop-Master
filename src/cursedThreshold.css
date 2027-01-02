@@ -29,3 +29,38 @@ body.curse-active:not(.curse-ending) #threshold p{
  transform:scaleY(calc(1 - .9 * var(--blink,0)));box-shadow:0 0 0 100vh #060408
 }
 #threshold[data-phase] p{padding:0 6vw;box-sizing:border-box}
+#threshold[data-journey="well"][data-phase="title"] .ward-letterbox{z-index:3;display:grid;place-items:center}
+#threshold[data-journey="well"][data-phase="title"] p{
+ position:static;color:#eee9da;font:small-caps 500 clamp(20px,3vw,54px)/1.4 Georgia,serif;
+ letter-spacing:.16em;animation:cart-title 2.8s ease-in-out both
+}
+@keyframes cart-title{0%,100%{opacity:0}32%,72%{opacity:1}}
+#threshold[data-journey="well"]:is([data-phase="cart"],[data-phase="awake"],[data-phase="grin"]) .ward-letterbox{
+ background:radial-gradient(ellipse at 50% 47%,transparent 38%,#070f185c 82%,#05090dc9 108%);
+}
+#threshold[data-journey="well"][data-phase="cart"] .ward-letterbox{
+ backdrop-filter:blur(calc(var(--blink,0) * 7px));
+}
+@media (prefers-reduced-motion: reduce){
+ #threshold[data-journey="well"][data-phase="cart"] .ward-letterbox{backdrop-filter:none}
+}
+
+#escape-picker{--sheet:710px}
+#escape-picker :is(header,footer){display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#escape-picker small{font-size:.77em;text-transform:uppercase;letter-spacing:.18em;color:var(--ld-gold)}
+#escape-picker h2{margin:0;font-size:1.4em}
+#escape-picker .escape-routes{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1em;
+ margin:1em 0;border-top:var(--shop-seam)
+}
+#escape-picker .escape-routes button{
+ display:flex;align-items:center;gap:.72em;text-align:left;padding:.64em .5em;border-bottom:var(--shop-seam)
+}
+#escape-picker .escape-routes span{color:var(--ld-muted);font-size:.87em}
+#escape-picker .ui-icon{width:1.2em;height:1.2em;flex:none;color:var(--ld-gold)}
+#escape-picker button:focus-visible{outline:1px solid var(--ld-gold);outline-offset:-1px;background:var(--shop-halo)}
+#escape-picker footer span{color:var(--ld-muted);font-size:.85em}
+@media(max-width:640px){
+ #escape-picker .escape-routes{grid-template-columns:1fr}
+ #escape-picker footer button{width:100%}
+}

@@ -1,0 +1,230 @@
+import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
+import {aura,inlay,metal,Stonework} from "./arenaDressing.ts";
+import {createTettelVisual} from "./tettelVisual.ts";
+import {shopFinish} from "./shopJoinery.ts";
+import {createThresholdDoor} from "./thresholdDoor.ts";
+import {clamp01,ease} from "./escapeJourney.ts";
+import {aisle,scoreEffects,type EscapeContext,type EscapeStage,type EscapeStory} from "./escapeStage.ts";
+import {emerge} from "./escapeReturn.ts";
+import {glass} from "./escapeUnderworld.ts";
+
+/** Both lures have a real back hinge. The large one's open centre is walkable. */
+function coffer({scene}:EscapeStage,z:number,giant=false){
+  const {woodEdge,wood,iron,gold,bronze,amethyst}=shopFinish(scene);
+  const root=new TransformNode("bait",scene),lid=new TransformNode("jaw",scene);
+  root.position.z=z;lid.parent=root;lid.position.set(0,1.24,2.4);
+  if(!giant)root.scaling.set(.37,.54,.31);
+  const casework=new Stonework(scene,"strongbox"),cap=new Stonework(scene,"lid");
+  const teeth=new Stonework(scene,"fangs"),jaw=new TransformNode("grin",scene);
+  jaw.parent=lid;
+  const ivory=metal(scene,"tooth","#fff0cb");
+  for(const s of [-1,1]){
+    casework.block(wood,s*2.88,-.37,0,.24,3.16,4.86);
+    casework.block(woodEdge,0,.5,s*2.34,6,1.44,.15);
+    for(const h of [.11,1.17]){
+      casework.block(gold,0,h,s*2.35,6.12,.13,.245);
+      casework.block(bronze,2.96*s,h,0,.16,.13,4.71);
+    }
+    for(const x of [1.32,2.72]){
+      casework.block(iron,x*s,.59,-2.445,.27,1.38,.13);
+      cap.block(bronze,x*s,.22,-2.4,.33,.51,4.98);
+      for(const h of [.12,.41,.83,1.14])
+        casework.drum(gold,x*s,h,-2.529,.103,.08,.096,8).rotation.x=1.57;
+    }
+  }
+  cap.block(wood,0,.23,-2.4,6.08,.42,4.89);
+  cap.block(woodEdge,0,.5,-2.41,5.94,.18,4.52);
+  cap.block(gold,0,.082,-4.88,6.11,.16,.11);
+  cap.block(bronze,0,-.076,-4.98,.8,.68,.14);
+  cap.block(amethyst,0,-.09,-5.066,.28,.28,.08).rotation.z=.785;
+  if(giant){
+    for(let i=-9;i<=9;i++){
+      const len=.53+.42*Math.cos(i*1.6)**2;
+      teeth.drum(ivory,i*.307,-len*.5,-4.57,.013,len,.284,8);
+      teeth.drum(ivory,i*.29,-len*.35,-.84,.01,len*.75,.25,7);
+    }
+    for(let i=0;i<154;i++){
+      const row=i%7,side=i%2?1:-1;
+      const coin=casework.drum(i%8?gold:bronze,side*(1.17+row*.239),1.08+.24*Math.sin(row*.54)+.04*Math.sin(i),
+        -2.13+(i%11)*.42+side*.07,.34,.058,.34,12);
+      coin.rotation.x=.22*Math.sin(i*3);coin.rotation.z=.36*Math.cos(i);
+    }
+    teeth.finish(jaw);
+  }
+  casework.finish(root);cap.finish(lid);
+  return (open:number,bite=0)=>{
+    lid.rotation.x=open*1.62;jaw.scaling.y=Math.max(.001,bite);
+  };
+}
+
+export function createTable(stage:EscapeStage,context:EscapeContext):EscapeStory{
+  const {scene,lens,lamp,surface}=stage;
+  const {wood,woodEdge,iron,stone,bronze,gold,floor,amethyst}=shopFinish(scene);
+  const set=new Stonework(scene,"miniature");
+  surface(0,38,5,120,1,106,wood);
+  for(let i=-3;i<=3;i++)set.block(woodEdge,0,36,i*13,110,3.2,1.65);
+  for(const side of [-1,1]){
+    set.block(woodEdge,side*20,3,7,3,24,85);
+    for(let i=0;i<7;i++){
+      const z=3*i-2;
+      surface(side*4.45,1.36,z,1.1,2.72,3);
+      set.block(bronze,side*4.45,2.74,z,1.22,.11,3.04);
+      for(let j=-1;j<=1;j++)surface(j*2.61,-.14,z,2.61,.28,3,floor);
+      if(i%2===1){
+        set.drum(gold,side*3.86,2.72,z,.46,.39,.69);
+        set.drum(amethyst,side*3.86,3.13,z,.59,.78,0,5);
+        aura(scene,side*3.79,3.25,z,"#ba63ff",2.5,.9);
+      }
+    }
+  }
+  surface(0,1.5,-3.3,8.5,3,.4);surface(0,1.45,17.1,8.5,2.9,.45);
+  set.block(woodEdge,0,1,21,70,6,2);
+  set.block(gold,0,4.02,21,70,.15,2.1);
+  inlay(scene,0,.018,12,3.6,false);
+  const open=coffer(stage,14.4);
+  const spikes=new TransformNode("needle-trap",scene),trap=new Stonework(scene,"needles");
+  for(let i=-4;i<=4;i++)for(let j=-2;j<=2;j++){
+    trap.drum(iron,i*.37,.75,j*.47,.147,1.5,.018,6);
+    trap.drum(gold,i*.37,1.4,j*.47,.068,.12,.064,6);
+  }
+  trap.finish(spikes);spikes.position.set(0,-2,12);
+  const giant=createTettelVisual(scene,"gamemaster");let loaded=false;
+  giant.root.scaling.setAll(18);giant.root.position.set(0,-28,27);giant.root.rotation.y=Math.PI;
+  void giant.ready.then(ok=>{loaded=true;if(!scene.isDisposed)giant.root.setEnabled(ok);});
+  const glove=new TransformNode("tettels-glove",scene);
+  const hand=new Stonework(scene,"giant-fingers"),leather=metal(scene,"gauntlet","#89402b");
+  hand.block(leather,0,3.28,0,3.6,3.6,1.35);
+  hand.block(woodEdge,0,8,1.1,3.1,6.4,2.34).rotation.x=.32;
+  hand.block(bronze,0,5,0,4,.78,2.51);
+  for(let i=0;i<4;i++){
+    const len=i===1?2.16:1.04;
+    hand.drum(leather,i*.85-1.28,1.62-len*.5,-.35,.67,len,.79,9);
+    hand.drum(gold,i*.85-1.28,1.1,-.35,.795,.13,.79,9);
+  }
+  hand.block(leather,-2,2.28,-.45,.82,1.94,.88).rotation.z=-.49;
+  hand.finish(glove);
+  const pulse=lamp(0,2,4,"#cd81ff",3,6);
+  const walls=[1,-1].map((side,i)=>{
+    const z=4+i*4.3,x=-side*1.1;
+    const root=new TransformNode("wallshaper",scene),wall=new Stonework(scene,"courses");
+    root.position.set(x,-3.6,z);
+    for(let j=0;j<4;j++)for(let k=-1;k<=1;k++)
+      wall.block(stone,k*1.87,.42+j*.84,0,1.86,.831,1.1);
+    wall.block(bronze,0,3.39,0,5.69,.09,1.16);
+    wall.block(amethyst,side*2,1.65,-.57,.37,.37,.072).rotation.z=.785;
+    wall.finish(root);
+    return {root,z,x,side,age:-1};
+  });
+  set.finish();
+  lamp(0,2.42,12,"#ffc46c",2.63,7);lamp(1,11,17,"#ffd49a",3.3,20);
+  let clock=0,previousZ=0;
+  const walk=aisle(lens,3.48,12.2),heading=lens.rotation.clone();
+  const sounds=scoreEffects(context.sfx,[[.25,"portal-lock"],[1.2,"wall-raise"],[2.26,"curse-recoil"]]);
+  function animate(time:number){
+    giant.animate("idle",time);
+    const active=walls[1].age>=0?walls[1]:walls[0];
+    const age=active.age;
+    glove.position.set(active.x+.44,12-10.83*ease(age,0,.56)+11*ease(age,.67,1.67),active.z+.07);
+    pulse.position.set(active.x,2.45,active.z-1);pulse.intensity=.85+3.1*ease(age,.38,.55)*(1-ease(age,.61,1.67));
+  }
+  return {
+    castReady:()=>loaded,
+    walk(dt){
+      clock+=dt;const p=lens.position;
+      for(const wall of walls){
+        if(p.z>wall.z-3.85&&wall.age<0)wall.age=0;
+        if(wall.age<0)continue;
+        const old=wall.age;wall.age+=dt;
+        if(old<.51&&wall.age>=.51)context.sfx.play("wall-raise");
+        wall.root.position.y=-3.6*(1-ease(wall.age,.47,1.05));
+        // A full step cannot jump from one side of the slab to the other.
+        if(Math.abs(p.z-wall.z)<.94&&p.x*wall.side<2.1){
+          const edge=wall.z-.94;
+          if(previousZ<=edge+.001)p.z=edge;
+          else if(previousZ>=wall.z+.939)p.z=wall.z+.94;
+          else p.x=wall.side*2.1;
+        }
+      }
+      previousZ=p.z;animate(clock);heading.copyFrom(lens.rotation);
+      if(p.z>11.98&&Math.abs(p.x)>1.49)p.z=11.98;
+      return walk.walk();
+    },
+    caption(){
+      return walls[1].age>=0?"All right. I’ll take the chest.":walls[0].age>.48?
+        "That’s my Wallshaper. Who’s touching my table?":"I know these flagstones. I put them there.";
+    },
+    finish(t,reduced){
+      sounds(t);animate(clock+t);open(ease(t,.15,1.07));
+      spikes.position.y=-1.85+1.79*ease(t,1.2,1.43);
+      const q=ease(t,0,.95),look=ease(t,1.46,2.7);
+      lens.position.x=walk.start.x*(1-q);
+      lens.position.y=walk.start.y+(reduced?0:.32*Math.sin(Math.PI*ease(t,1.25,1.83)));
+      lens.rotation.set(heading.x*(1-q)+.32*q-1.05*look,Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*(1-q),0);
+      giant.root.position.y=-28+10.4*look;
+      return {phase:t<1.46?"trap":"master",caption:t>2.55?"Tettel. Put. That. Down.":"",
+        blackout:ease(t,5.18,5.84),done:t>=5.85};
+    },
+    dispose(){giant.dispose();},
+  };
+}
+
+export function createMimic(stage:EscapeStage,context:EscapeContext):EscapeStory{
+  const {scene,lens,lamp,surface}=stage;
+  const {woodEdge,iron,gold,floor}=shopFinish(scene);
+  const open=coffer(stage,7.86,true);
+  surface(0,-.18,.97,9,.36,9.1,floor);
+  surface(0,3,-3.2,10,7,.4);
+  surface(0,6.4,5,10,.5,20);
+  for(const s of [-1,1]){
+    surface(s*4.52,2.65,4.6,.38,8,18);
+    lamp(s*2.8,2.65,3.9,"#ffa333",2.4,7);
+    aura(scene,s*2.61,1.48,5.01,"#ffb441",2.45,.49);
+  }
+  const gate=createThresholdDoor(scene,"false-dawn",0,10.8);
+  gate.root.position.y-=1.73;gate.pose(1);
+  const sun=glass(scene,"#ffe7ac");
+  surface(0,.08,11.38,2.77,3.59,.31,sun);
+  surface(0,3.94,11.38,10,4,.34);
+  const steps=new Stonework(scene,"tongue");
+  for(let i=0;i<7;i++)steps.block(woodEdge,0,i*.19-.05,3.55+i*.3,2.2,.48,.316);
+  for(let i=0;i<=12;i++){
+    steps.block(iron,0,1.13-i*.19,5.58+i*.383,2.24,.32,.41);
+    steps.block(gold,0,1.296-i*.19,5.425+i*.383,2.22,.027,.059);
+  }
+  steps.finish();
+  const breath=lamp(0,1.7,7,"#ffce82",2,4.8);
+  const start=lens.position.clone(),heading=lens.rotation.clone();
+  let spread=0,returning:ReturnType<typeof emerge>|undefined;
+  const sounds=scoreEffects(context.sfx,[[1.24,"portal-lock"],[1.58,"mimic-swallow"],[3.18,"mimic-swallow"],[5.18,"mimic-spit"]]);
+  const eye=lens.position.y;
+  return {
+    walk(dt){
+      const p=lens.position;
+      const width=p.z>3.32?.86:2.45;
+      p.x=Math.max(-width,Math.min(width,p.x));
+      if(!spread&&p.z>=1.15)context.sfx.play("portal-lock");
+      if(spread>0||p.z>=1.15)spread=Math.min(1,spread+dt*.72);
+      open(ease(spread,0,1));
+      p.z=Math.max(-2,Math.min(spread<1?3.2:8.33,p.z));
+      p.y=eye+1.33*clamp01((p.z-3.23)/2.16)-.497*Math.max(0,p.z-5.49);
+      start.copyFrom(p);heading.copyFrom(lens.rotation);
+      return p.z>=8.33?0:-1;
+    },
+    caption(){return spread===1?"Stairs. Who the hell keeps stairs in a chest?":"Oh, you glorious, vulgar thing.";},
+    finish(t,reduced){
+      sounds(t);
+      const look=ease(t,0,.68),snap=ease(t,.91,1.42);
+      open(1-snap,ease(t,.05,.79));
+      lens.rotation.set(heading.x*(1-look)-1.12*look,Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*(1-look),
+        reduced?0:.32*Math.sin(t*5)*snap);
+      lens.position.y=start.y-.93*ease(t,.98,1.49);
+      breath.diffuse.set(1,.03,.015);
+      if(t>=5.1){returning??=emerge(context,true);returning.render(t-5.1,reduced);}
+      return {phase:t<1.45?"teeth":t<5.1?"swallowed":"spit",
+        caption:t>2&&t<4.64?"Oh, good. It’s got indigestion.":"",
+        blackout:t<5.1?ease(t,1.02,1.44):1-ease(t,5.1,5.42)+ease(t,7.09,7.68),
+        done:t>=7.7,rendered:t>=5.1};
+    },
+    dispose(){returning?.dispose();},
+  };
+}

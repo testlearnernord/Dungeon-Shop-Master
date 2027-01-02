@@ -1,6 +1,11 @@
 import {walkThroughThreshold} from "./firstPersonController.ts";
 import type {Journey} from "./escapeJourney.ts";
-import type {EscapeContext,EscapeStory} from "./escapeStage.ts";
+import type {EscapeContext,EscapeStory,EscapeStage} from "./escapeStage.ts";
+import {createWell} from "./escapeWell.ts";
+import {createRetirement} from "./escapeRetirement.ts";
+import {createTable,createMimic} from "./escapeTreasury.ts";
+import {createReplacement,createLastCustomer} from "./escapeBargain.ts";
+import {createStairs} from "./escapeStairs.ts";
 import {createMarket} from "./escapeMarket.ts";
 import {createTrapdoor} from "./escapeTrapdoor.ts";
 import {createFerry,createWake} from "./escapeUnderworld.ts";
@@ -63,9 +68,14 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
     return light;
   };
   const stage={scene,lens,surface,lamp};
-  const story:EscapeStory|undefined=kind==="trapdoor"?createTrapdoor(stage,context):
-    kind==="market"?createMarket(stage,context):
-    kind==="ferry"?createFerry(stage,context):kind==="wake"?createWake(stage,context):undefined;
+  const stories={
+    trapdoor:createTrapdoor,market:createMarket,ferry:createFerry,wake:createWake,
+    well:createWell,table:createTable,retirement:createRetirement,replacement:createReplacement,
+    stairs:createStairs,lastCustomer:createLastCustomer,mimic:createMimic,
+  } satisfies Record<Exclude<Journey,"choices"|"leash"|"daylight">,
+    (stage:EscapeStage,context:EscapeContext)=>EscapeStory>;
+  const story:EscapeStory|undefined=kind==="choices"||kind==="leash"||kind==="daylight"?
+    undefined:stories[kind](stage,context);
   function walk(dt:number){
     const wasOutside=lens.position.z>=gate+1.1;
     if(dt>0)walkThroughThreshold(player,lens);

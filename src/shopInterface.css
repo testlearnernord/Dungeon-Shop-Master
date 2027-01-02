@@ -78,24 +78,24 @@ body.shop-audio-open:has(dialog[open]) #music-panel,body:has(dialog[open]) #worl
  #hud .shop-quick-actions .ui-compact-action{width:31px!important;min-width:31px!important}
 }
 /* Management windows share the same controls. Native dialogs keep focus and Esc. */
-:where(#trade,#roster-dialog,#employee-dialog,#cellar-forge-dialog,#graveyard-dialog,#beggar-dialog,#debt-book-dialog){
+:where(#trade,#roster-dialog,#employee-dialog,#cellar-forge-dialog,#graveyard-dialog,#beggar-dialog,#debt-book-dialog,#escape-picker){
  --sheet:760px;box-sizing:border-box;width:min(var(--sheet),96vw);max-width:96vw;max-height:94dvh;
  overflow:auto;margin:auto;padding:clamp(14px,2vw,30px);color:var(--ld-text);font:var(--shop-face);font-size:clamp(16px,1vw,20px);
  font-variant-numeric:tabular-nums;background:var(--shop-paper);box-shadow:0 16px 70px #000b,inset 0 1px #e4c18588;
  border:var(--shop-seam);border-radius:var(--ld-radius);scrollbar-color:var(--ld-line) transparent;color-scheme:dark
 }
-:is(#trade,#roster-dialog,#employee-dialog,#cellar-forge-dialog,#graveyard-dialog,#beggar-dialog,#debt-book-dialog)::backdrop{background:#08060475;backdrop-filter:blur(3px)}
-:where(#trade,#roster-dialog,#employee-dialog,#cellar-forge-dialog,#graveyard-dialog,#beggar-dialog,#debt-book-dialog) :is(button,summary,input,select){
+:is(#trade,#roster-dialog,#employee-dialog,#cellar-forge-dialog,#graveyard-dialog,#beggar-dialog,#debt-book-dialog,#escape-picker)::backdrop{background:#08060475;backdrop-filter:blur(3px)}
+:where(#trade,#roster-dialog,#employee-dialog,#cellar-forge-dialog,#graveyard-dialog,#beggar-dialog,#debt-book-dialog,#escape-picker) :is(button,summary,input,select){
  font:inherit;cursor:pointer;color:var(--ld-text);background:transparent;border:1px solid transparent;
  padding:7px 11px;min-height:36px;border-radius:3px;box-shadow:none
 }
-:where(#trade,#roster-dialog,#employee-dialog,#cellar-forge-dialog,#graveyard-dialog,#beggar-dialog,#debt-book-dialog) :is(input,select){
+:where(#trade,#roster-dialog,#employee-dialog,#cellar-forge-dialog,#graveyard-dialog,#beggar-dialog,#debt-book-dialog,#escape-picker) :is(input,select){
  border-color:var(--ld-divider);background:#100f0dab;max-width:100%;min-width:0
 }
-:where(#trade,#roster-dialog,#employee-dialog,#cellar-forge-dialog,#graveyard-dialog,#beggar-dialog,#debt-book-dialog) :is(button:not(:disabled):hover,summary:hover,button[aria-pressed=true]){
+:where(#trade,#roster-dialog,#employee-dialog,#cellar-forge-dialog,#graveyard-dialog,#beggar-dialog,#debt-book-dialog,#escape-picker) :is(button:not(:disabled):hover,summary:hover,button[aria-pressed=true]){
  background-color:#c4954d1f;color:var(--ld-gold);border-bottom-color:var(--ld-gold)
 }
-:where(#trade,#roster-dialog,#employee-dialog,#cellar-forge-dialog,#graveyard-dialog,#beggar-dialog,#debt-book-dialog) :is(h1,h2,h3,p){font-family:var(--ld-face);margin:.3em 0}
+:where(#trade,#roster-dialog,#employee-dialog,#cellar-forge-dialog,#graveyard-dialog,#beggar-dialog,#debt-book-dialog,#escape-picker) :is(h1,h2,h3,p){font-family:var(--ld-face);margin:.3em 0}
 dialog .merchant-primary,dialog button.bag-assign{
  background:linear-gradient(180deg,#b889463d,#8c5a2324);border:1px solid var(--ld-line);color:#ffe0a2;
  padding:9px 24px;min-width:120px;font-weight:bold
