@@ -378,9 +378,25 @@ export async function inspectLivingShop(snap:(name:string,src:string)=>Promise<v
     const three=await measure("three");
     const views=[...seen];
     const waved=[...waves],wrist=worker.dragGrip().y;
+    // A corpse occupies the drag grip without setting a merchandise ID.
+    // Observe the actual aperture draw, since the turn is undone afterwards.
+    worker.root.rotation.y=2.57;
+    for(let i=0;i<4;i++){
+      await new Promise(requestAnimationFrame);
+      engine.beginFrame();
+      worker.animate("move",.42+i*.05,1,null,Infinity,0,0,null,true);
+      engine.endFrame();
+    }
+    const carryAngles:number[]=[];
+    for(const mesh of worker.root.getChildMeshes())if(mesh instanceof Mesh)mesh.onBeforeRenderObservable.add(()=>{
+      if(shop.activeCamera?.name==="MERCY-eye")carryAngles.push(worker.root.rotation.y);
+    });
+    walk(.01);
+    const carried=worker.root.metadata.carryBlend>.02&&carryAngles.length>0&&carryAngles.every(a=>a===2.57);
+    worker.root.rotation.y=Math.PI;
     const id=pose(.32,9.43,.05),arrival=passage!.crossing;
     scene.dispose();
-    return {views,waved,wrist,extra,closed,one,three,id,arrival,
+    return {views,waved,wrist,carried,extra,closed,one,three,id,arrival,
       restored:shop.activeCamera===player&&shop.cameras.length===cameras&&
         worker.root.rotation.y===Math.PI&&JSON.stringify(state)===before};
   }finally{engine.dispose();canvas.remove();}

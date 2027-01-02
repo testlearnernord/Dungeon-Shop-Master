@@ -107,6 +107,7 @@ test("the same buyer is drawn through different doors at a relocated till",async
   expect(result.views.sort()).toEqual(["FREEDOM-eye","HOME-eye","MERCY-eye"]);
   expect(result.wrist).toBeGreaterThan(1.3);
   expect(result.waved).toContain("MERCY-eye");
+  expect(result.carried).toBe(true);
   expect(result.extra).toBe(0);
   expect(result.restored).toBe(true);
   expect(result.id).toBe(1);

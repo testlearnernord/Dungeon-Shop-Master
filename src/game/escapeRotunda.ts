@@ -205,7 +205,7 @@ export function createRotunda(stage:EscapeStage,context:EscapeContext){
     const root=worker.root,yaw=root.rotation.y,mercy=doors[2];
     const wave=ease(mercy.open,.28,.84)*(1-ease(mercy.elapsed,3.3,4.1));
     try{
-      if(wave>0&&root.isEnabled()&&root.position.z>=-6.5&&!root.metadata.cargoItem){
+      if(wave>0&&root.isEnabled()&&root.position.z>=-6.5&&worker.canWave){
         const to=destinations[2];
         const turn=Math.atan2(to.x-root.position.x,to.z-root.position.z)-yaw;
         root.rotation.y+=wave*Math.atan2(Math.sin(turn),Math.cos(turn));
