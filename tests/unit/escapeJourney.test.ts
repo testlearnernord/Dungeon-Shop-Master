@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {journeyAt,IMPACT,DROP,ARRIVAL,GRIP,SHOP_BLINK,RESCUE_END,rescueBeat} from "../../src/game/escapeJourney.ts";
+import {cartBeat,CART_VOICE,journeyAt,IMPACT,DROP,ARRIVAL,GRIP,SHOP_BLINK,RESCUE_END,rescueBeat} from "../../src/game/escapeJourney.ts";
 import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
@@ -57,4 +57,21 @@ test("only completed visits leave rare keepsakes, independent of simulation and 
   skip.finishEscape();
   assert.equal(skip.state.escapeKeepsakes,undefined);
   for(const escapeKeepsakes of [-1,.5,4])assert.throws(()=>createSave({...state,escapeKeepsakes}));
+});
+
+test("the cart wakes before speech, leaves a pause, then reveals Tettel before the cut",()=>{
+  assert.equal(cartBeat(1).blackout,1);
+  assert(cartBeat(4.79).blackout>cartBeat(4.79,true).blackout);
+  assert.equal(cartBeat(7).blackout,0);
+  assert.equal(cartBeat(CART_VOICE).caption,"");
+  assert(cartBeat(CART_VOICE+1.28).jaw>.4);
+  assert.equal(cartBeat(CART_VOICE+1.77).jaw,0);
+  assert.match(cartBeat(CART_VOICE+2.6).caption,/finally awake/);
+  assert.equal(cartBeat(15.8).change,0);
+  assert.equal(cartBeat(17).phase,"grin");
+  assert.equal(cartBeat(17).caption,"");
+  assert.equal(cartBeat(18).change,1);
+  assert.equal(cartBeat(18.9,true).blackout,0);
+  assert.equal(cartBeat(19.9).blackout,1);
+  assert.equal(cartBeat(20).done,true);
 });

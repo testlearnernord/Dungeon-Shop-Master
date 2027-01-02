@@ -4,7 +4,7 @@ import {shopFinish} from "./shopJoinery.ts";
 import {buildCaveTrollArenaArt} from "./caveTrollArenaArt.ts";
 import {createTripoCaveTrollVisual} from "./tripoCaveTrollVisual.ts";
 import {CAVE_LAVA_RADIUS} from "./groupCombat.ts";
-import {ease} from "./escapeJourney.ts";
+import {cartBeat,ease} from "./escapeJourney.ts";
 import type {EscapeStage,EscapeStory,EscapeContext} from "./escapeStage.ts";
 import {winterCart} from "./escapeCart.ts";
 import {gildedSign} from "./escapeUnderworld.ts";
@@ -127,7 +127,7 @@ export function createWell(stage:EscapeStage,context:EscapeContext):EscapeStory{
   }
   let previous=0;
   return {
-    castReady:()=>loaded,
+    castReady:()=>loaded&&cart.ready(),
     interact:jump,
     walk(dt){
       time+=dt;animateArena(time);
@@ -174,14 +174,11 @@ export function createWell(stage:EscapeStage,context:EscapeContext):EscapeStory{
       }
       if(roadTime<0)return {phase:t<cut?"strike":"impact",blackout:ease(t,cut-.055,cut+.04),
         flashColor:"#000",done:false,caption:""};
-      ride.update(roadTime);cart(roadTime,reducedMotion);
-      const title=roadTime<2.86,awake=roadTime>=6.35;
-      const blink=reducedMotion?0:.64*ease(roadTime,3.82,4.06)*(1-ease(roadTime,4.06,4.57));
-      return {phase:title?"title":awake?"awake":"cart",flashColor:"#000",
-        blackout:Math.min(1,1-ease(roadTime,2.94,4.88)+blink+ease(roadTime,9.12,9.65)),
-        caption:title?"Bethesda presents…":awake&&roadTime<9.12?"Ralof: Hey, you’re finally awake.":"",
-        done:roadTime>=10.18};
+      ride.update(roadTime);
+      const beat=cartBeat(roadTime,reducedMotion);
+      cart(roadTime,reducedMotion,beat);
+      return beat;
     },
-    dispose(){wind?.stop();ride.stop();},
+    dispose(){wind?.stop();ride.stop();cart.dispose();},
   };
 }

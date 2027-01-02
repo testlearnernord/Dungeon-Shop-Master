@@ -132,7 +132,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       fade("#100e16");response.hidden=true;return;
     }
     sfx.play(cellar?"light-kindled":"register-cash");
-    fade(cellar?"#080507":kind==="daylight"?"#ffeac4":"#9063af");
+    fade(kind==="well"?"#000":cellar?"#080507":kind==="daylight"?"#ffeac4":"#9063af");
     say(abandoned?"Back to work, then.":rescued&&!cellar?
       "Couldn’t open the cellar. He left me at the till.":verdict[kind][exit],4.8);
   }
@@ -264,12 +264,13 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     veil(time,aperture);
     if(armed&&opening===1&&camera.position.z>=SHOP_PORTAL_DOOR_Z-.88)enter();
   }
+  const onCart=()=>!!trip&&kind==="well"&&["title","cart","awake","grin"].includes(ui.dataset.phase??"");
   return {door,update,cancel,
-    get cartMusic(){return !!trip&&kind==="well"&&["title","cart","awake"].includes(ui.dataset.phase??"");},
+    get cartMusic(){return onCart();},
     get quiet(){return !!trip&&(kind==="lastCustomer"||kind==="well"&&ui.dataset.phase==="impact");},
     get marketMusic(){return !!trip&&ready&&kind==="market"&&ui.dataset.phase!=="lightning";},
     get active(){return !!trip;},
-    render:(seconds:number)=>renderTrip(document.hidden?0:Math.min(.1,seconds))};
+    render:(seconds:number)=>renderTrip(document.hidden?0:onCart()?seconds:Math.min(.1,seconds))};
 }
 
 /** Wind carries two streams of ash away from Galvik's outstretched hands. */

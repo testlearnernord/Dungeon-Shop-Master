@@ -14,6 +14,6 @@ test("the other side, pension, both contracts, stair, reunion, mimic and well pl
   const phases=await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/escapeFixture.ts")).playRooms(
     ["table","retirement","replacement","replacement","stairs","lastCustomer","mimic","well"],window.saveFrame));
   expect(phases).toEqual(["trap","master","knock","customers","refuse","signature","gate","hatch",
-    "recognition","embrace","teeth","swallowed","spit","strike","impact","title","cart","awake"]);
+    "recognition","embrace","teeth","swallowed","spit","strike","impact","title","cart","awake","grin"]);
   expect(errors).toEqual([]);
 });

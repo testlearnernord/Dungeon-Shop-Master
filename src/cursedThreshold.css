@@ -35,3 +35,12 @@ body.curse-active:not(.curse-ending) #threshold p{
  letter-spacing:.16em;animation:cart-title 2.8s ease-in-out both
 }
 @keyframes cart-title{0%,100%{opacity:0}32%,72%{opacity:1}}
+#threshold[data-journey="well"]:is([data-phase="cart"],[data-phase="awake"],[data-phase="grin"]) .ward-letterbox{
+ background:radial-gradient(ellipse at 50% 47%,transparent 38%,#070f185c 82%,#05090dc9 108%);
+}
+#threshold[data-journey="well"][data-phase="cart"] .ward-letterbox{
+ backdrop-filter:blur(calc(var(--blink,0) * 7px));
+}
+@media (prefers-reduced-motion: reduce){
+ #threshold[data-journey="well"][data-phase="cart"] .ward-letterbox{backdrop-filter:none}
+}

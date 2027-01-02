@@ -1,3 +1,4 @@
+import {CART_VOICE} from "./game/escapeJourney.ts";
 import {registerSoundGain} from "./game/registerAudio.ts";
 import {
   blankSfxDebugFilters,passesSfxDebugFilter,sfxDetails,
@@ -432,7 +433,7 @@ export class GameSfx {
         cart.volume=this.soundEnabled&&this.passesPreviewMix("world","environment")?this.soundVolume*.88:0;
         prisoner.volume=this.soundEnabled&&this.passesPreviewMix("world","voice")?this.soundVolume:0;
         if(!started){started=true;play(cart);}
-        if(!spoken&&time>=5.96){spoken=true;play(prisoner);}
+        if(!spoken&&time>=CART_VOICE){spoken=true;play(prisoner);}
       },
       stop:()=>{for(const clip of clips){clip.pause();clip.removeAttribute("src");clip.load();}},
     };

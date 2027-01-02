@@ -89,13 +89,22 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       }
       if(end<0)throw Error(kind+" never ended");
       let done=false;
-      for(let i=0;!done&&i<=360;i++){
+      for(let i=0;!done&&i<=(kind==="well"?445:360);i++){
         const beat=story.finish(i/20,false);done=beat.done;
+        if(kind==="well"&&i===405){
+          const grin=scene.getMeshByName("tettel-grin");
+          if(!grin?.isEnabled()||scene.getTransformNodeByName("northman")?.isEnabled()||
+            !scene.getTransformNodeByName("captive")?.isEnabled()||
+            (grin.morphTargetManager?.getTarget(0).influence??0)<.9)
+            throw Error("Tettel did not replace the first prisoner");
+        }
+        if(kind==="well"&&i===328&&!scene.getTransformNodeByName("northman")?.isEnabled())
+          throw Error("missing lead during speech");
         if(!phases.includes(beat.phase)){
           phases.push(beat.phase);
           if(!beat.rendered)await draw(beat.phase);
         }
-        if((kind==="well"?[6,10,157,184]:[73,109,144]).includes(i)&&!done&&!beat.rendered)await draw("beat"+i);
+        if((kind==="well"?[6,10,176,292,328,376,405]:[73,109,144]).includes(i)&&!done&&!beat.rendered)await draw("beat"+i);
       }
       if(!done)throw Error(kind+" stuck");
       story.dispose?.();scene.dispose();

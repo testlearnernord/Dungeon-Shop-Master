@@ -43,3 +43,19 @@ export function rescueBeat(t:number){
     drop:Math.min(DROP+1.4,4.905*Math.max(0,t-RELEASE)**2),
     pitch:ease(t,.06,.65)*1.23-ease(t,IMPACT-.86,IMPACT)*2.22};
 }
+
+// Seconds on the road, starting at the first hoofbeats under the title.
+// The recording has 1.15 s of lead-in and a pause after "Hey".
+export const CART_VOICE=12.25, CART_END=20;
+export function cartBeat(time:number,reduced=false){
+  const voice=time-CART_VOICE;
+  const phase=time<2.86?"title":voice<1.09?"cart":time<16.1?"awake":"grin";
+  const blink=reduced?0:.78*ease(time,4.41,4.78)*(1-ease(time,4.82,5.63));
+  const mouth=(centre:number,width:number)=>Math.max(0,1-Math.abs(voice-centre)/width);
+  return {phase,done:time>=CART_END,flashColor:"#000",
+    blackout:Math.min(1,1-ease(time,2.95,6.32)+blink+ease(time,18.96,19.82)),
+    caption:phase==="title"?"Bethesda presents…":phase==="awake"?"Ralof: Hey, you’re finally awake.":"",
+    jaw:Math.max(.52*mouth(1.28,.19),.29*mouth(2.33,.16),.64*mouth(2.57,.16),
+      .37*mouth(2.78,.16),.26*mouth(2.93,.12),.65*mouth(3.13,.19)),
+    change:ease(time,16.12,17.92),lean:ease(time,15.4,18.53)};
+}

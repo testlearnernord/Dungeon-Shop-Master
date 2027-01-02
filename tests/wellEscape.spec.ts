@@ -49,7 +49,12 @@ test("the fourteenth door gives the player a chase and a ride, then restores the
   await expect(page.locator("body")).toHaveAttribute("data-hooves","playing");
   await expect(ward.locator("p")).toContainText("finally awake",{timeout:60000});
   await expect(page.locator("body")).toHaveAttribute("data-voice","playing");
-  if(process.env.DSM_THRESHOLD_STILLS)await page.screenshot({path:info.outputPath("awake.jpg")});
+  await expect(ward).toHaveAttribute("data-phase","grin",{timeout:24000});
+  await expect(ward.locator("p")).toBeEmpty();
+  await expect(music).toHaveText("A Road Through Snow");
+  // Software-rendered screenshots can take longer than the entire reveal.
+  // The stepped fixture covers the individual frames. Capture only after the timed checks.
+  if(process.env.DSM_THRESHOLD_STILLS)await page.screenshot({path:info.outputPath("reveal.jpg")});
   await expect(ward).not.toHaveAttribute("data-journey","well",{timeout:38000});
   await expect(music).toHaveText("A Place to Return – Reimagined");
   await expect(page.locator("#music-cart-audio")).toHaveJSProperty("paused",true);
