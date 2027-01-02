@@ -28,6 +28,7 @@ export function setupWallPortraitVisuals(scene:Scene,store:GameStore):Mesh[]{
   paint.diffuseTexture=new Texture(import.meta.env.BASE_URL+
     "assets/galvik-lost-fiancee.jpg",scene);
   paint.emissiveColor=new Color3(.34,.26,.19);
+  paint.specularColor.setAll(0);
   paint.backFaceCulling=false;
   canvas.material=paint;
   const wood=new StandardMaterial("galvik-portrait-frame-wood",scene);

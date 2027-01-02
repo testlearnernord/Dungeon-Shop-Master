@@ -47,7 +47,7 @@ Build shelves with N, buy wholesale stock with B, organize your bag/quickbar wit
 | --- | --- |
 | WASD / mouse / Shift | Move, look and sprint in the shop and beyond the seal |
 | O at the violet seal | Close or reopen the shop to arriving adventurers. Visitors inside may finish shopping and Tettel can still pass. |
-| E at the seal, then walk forward | Try fourteen escape routes in turn. In Dev Mode, choose a numbered preview or **Next in order**. Use E or left-click to serve, fish, choose a contract response or jump into the well. Press Q to cut an attempt short and return to the till. |
+| E at the seal, then walk forward | Try twenty escape routes in turn. In Dev Mode, choose a numbered preview or **Next in order**. Use E or left-click to serve, fish, answer the contract, jump into the well, knock, pay the toll, pick up change or take her hand. Press Q to cut an attempt short and return to the till. |
 | 1–6 / mouse wheel | Select a custom quickbar slot |
 | Tab | Open inventory; drag owned stock onto the six quickbar slots |
 | Left / right click on shelf | Add / remove one item; the product assignment persists at zero stock |

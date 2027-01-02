@@ -1,6 +1,8 @@
-export type SoundtrackScene="menu"|"cart"|"market"|"shop"|"dungeon"|"combat"|"boss";
+export type SoundtrackScene="menu"|"home"|"credits"|"cart"|"market"|"shop"|"dungeon"|"combat"|"boss";
 export type MusicTrack={readonly title:string;readonly file:string};
 export const SCENE_TRACKS:Readonly<Record<SoundtrackScene,readonly MusicTrack[]>>={
+  home:[{title:"The Long Way Home",file:"the-long-way-home.mp3"}],
+  credits:[{title:"A Hero at Last",file:"a-hero-at-last.mp3"}],
   cart:[{title:"A Road Through Snow",file:"a-road-through-snow.mp3"}],
   market:[{title:"A Penny for Tomorrow",file:"a-penny-for-tomorrow.mp3"}],
   menu:[{title:"The Things That Remain",file:"the-things-that-remain.mp3"}],

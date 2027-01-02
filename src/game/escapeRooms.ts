@@ -1,6 +1,9 @@
 import {walkThroughThreshold} from "./firstPersonController.ts";
 import type {Journey} from "./escapeJourney.ts";
 import type {EscapeContext,EscapeStory,EscapeStage} from "./escapeStage.ts";
+import {createBoot,createPenny} from "./escapeToll.ts";
+import {createGhoul,createGlass} from "./escapeReversal.ts";
+import {createCredits,createHome} from "./escapeHome.ts";
 import {createWell} from "./escapeWell.ts";
 import {createRetirement} from "./escapeRetirement.ts";
 import {createTable,createMimic} from "./escapeTreasury.ts";
@@ -69,6 +72,7 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
   };
   const stage={scene,lens,surface,lamp};
   const stories={
+    boot:createBoot,penny:createPenny,ghoul:createGhoul,glass:createGlass,credits:createCredits,home:createHome,
     trapdoor:createTrapdoor,market:createMarket,ferry:createFerry,wake:createWake,
     well:createWell,table:createTable,retirement:createRetirement,replacement:createReplacement,
     stairs:createStairs,lastCustomer:createLastCustomer,mimic:createMimic,

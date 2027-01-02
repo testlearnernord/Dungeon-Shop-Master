@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cartBeat,CART_VOICE,journeyAt,IMPACT,DROP,ARRIVAL,GRIP,SHOP_BLINK,RESCUE_END,rescueBeat} from "../../src/game/escapeJourney.ts";
+import {homeSpeech,homeLines,cartBeat,CART_VOICE,journeyAt,IMPACT,DROP,ARRIVAL,GRIP,SHOP_BLINK,RESCUE_END,rescueBeat} from "../../src/game/escapeJourney.ts";
 import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
 
-test("the fourteen visits keep their order through reload and wrap to the three doors",()=>{
+test("the twenty visits keep their order through reload and wrap to the three doors",()=>{
   const state=createGameState(7351);
   let store=new GameStore({...state,shopClosed:true});
-  for(const [index,name] of ["choices","leash","daylight","trapdoor","ferry","wake","market","table","retirement","replacement","stairs","lastCustomer","mimic","well","choices"].entries()){
+  for(const [index,name] of ["choices","leash","daylight","trapdoor","ferry","wake","market","table","retirement","replacement","stairs","lastCustomer","mimic","well","boot","penny","ghoul","glass","credits","home","choices"].entries()){
     assert.equal(journeyAt(store.beginEscape()),name);
     assert.deepEqual(store.state,{...state,shopClosed:true,escapeAttempts:index+1});
     store=new GameStore(parseSave(JSON.stringify(createSave(store.state))));
@@ -41,17 +41,17 @@ test("impact and blinks separate the entrance, retrieval and shop at different f
 test("only completed visits leave rare keepsakes, independent of simulation and reloads",()=>{
   const state=createGameState(7351);
   const visits=new GameStore(state);
-  for(let i=0;i<56;i++){
+  for(let i=0;i<80;i++){
     visits.beginEscape();
     const before=visits.state;
-    const earned=i===20?1:i===50?2:0;
+    const earned=i===26?1:i===68?2:0;
     visits.finishEscape();
     visits.finishEscape();
     assert.deepEqual(visits.state,earned?{...before,escapeKeepsakes:(before.escapeKeepsakes??0)|earned}:before);
     assert.deepEqual(parseSave(JSON.stringify(createSave(visits.state))),visits.state);
   }
   assert.equal(visits.state.escapeKeepsakes,3);
-  const skip=new GameStore({...state,escapeAttempts:20});
+  const skip=new GameStore({...state,escapeAttempts:26});
   assert.equal(journeyAt(skip.beginEscape()),"market");
   skip.beginEscape();
   skip.finishEscape();
@@ -74,4 +74,19 @@ test("the cart wakes before speech, leaves a pause, then reveals Tettel before t
   assert.equal(cartBeat(18.9,true).blackout,0);
   assert.equal(cartBeat(19.9).blackout,1);
   assert.equal(cartBeat(20).done,true);
+});
+
+test("the companion speaks only her part and lets the portrait have the last word",()=>{
+  for(const name of Object.keys(homeLines) as Array<keyof typeof homeLines>){
+    let previous=0;
+    for(const [a,b,her,words] of homeLines[name]){
+      assert(a>previous&&b>a);
+      const speech=homeSpeech(name,(a+b)/2);
+      assert.equal(speech.jaw>0,her);
+      assert.equal(speech.caption,(her?"":"Galvik: ")+words);
+      assert.deepEqual(homeSpeech(name,b),{caption:"",jaw:0});
+      previous=b;
+    }
+  }
+  assert.match(homeSpeech("tomorrow",1.3).caption,/I’d like that/);
 });

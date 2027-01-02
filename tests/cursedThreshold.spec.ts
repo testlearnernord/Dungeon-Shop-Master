@@ -19,7 +19,7 @@ test("all three false doors return to the till across two full escape cycles",as
   await page.keyboard.press("o");
   await expect(hint).toContainText("Open shop");
   const count=(await inspect()).scenes;
-  const cycle=["choices","leash","daylight","trapdoor","ferry","wake","market","table","retirement","replacement","stairs","lastCustomer","mimic","well"];
+  const cycle=["choices","leash","daylight","trapdoor","ferry","wake","market","table","retirement","replacement","stairs","lastCustomer","mimic","well","boot","penny","ghoul","glass","credits","home"];
   const attempts=[...cycle,...cycle,"choices"];
   for(const [index,kind] of attempts.entries()){
     await place(10.98);

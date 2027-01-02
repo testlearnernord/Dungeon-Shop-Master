@@ -420,6 +420,9 @@ export class GameSfx {
     };
   }
 
+  visionVolume(family:"voice"|"environment"){
+    return this.soundEnabled&&this.passesPreviewMix("world",family)?this.soundVolume:0;
+  }
   cartRide(){
     const clips=["prison-cart","awake"].map(name=>{
       const audio=new Audio(import.meta.env.BASE_URL+"audio/sfx/"+name+".mp3");

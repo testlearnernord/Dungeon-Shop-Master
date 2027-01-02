@@ -2,6 +2,7 @@ import type {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
 import type {Scene} from "@babylonjs/core/scene";
 import type {GameStore} from "./game/gameStore.ts";
 import type {GameSfx} from "./gameSfx.ts";
+import {portraitLanding} from "./game/escapeHome.ts";
 import {counterDockPoint} from "./game/shopLayout.ts";
 import {DOOR_CLOSED_Y,DOOR_OPEN_Y,SHOP_PORTAL_DOOR_Z,SHOP_PORTAL_X} from "./game/shopPortal.ts";
 import {createThresholdDoor,portalVeil} from "./game/thresholdDoor.ts";
@@ -15,6 +16,8 @@ import {createEscapePicker,routeName,type DoorChoice} from "./escapePicker.ts";
 import "./cursedThreshold.css";
 
 const lines={
+  boot:["Only one set of footprints. All left."],penny:["Freedom. One penny."],
+  ghoul:["What’s that smell?"],glass:["Tettel? Step away from the table."],credits:[""],home:[""],
   well:["I’ve dropped a fortune down wells. My turn."],
   table:["I know these flagstones. I put them there."],
   retirement:["Nobody’s ringing the bell."],
@@ -31,6 +34,8 @@ const lines={
   daylight:["I’d forgotten what green looked like.","Gods. It’s still there."],
 };
 const verdict={
+  boot:[],penny:[],ghoul:[],glass:[],
+  credits:["I’d like a word with the director."],home:[""],
   well:["Wrong bloody game."],
   table:["I’m taking his table privileges away."],
   retirement:["I was retired for a whole afternoon."],
@@ -101,7 +106,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     trip=createEscapeRoom({shop:scene,player:camera,state:store.state,sfx,employee},kind);
     age=ending=ash=0;ready=false;
     body=createMerchantActions(trip.scene,trip.lens,()=>sfx.soundEnabled,()=>sfx.soundVolume,
-      ()=>!trip?.story||!ending,()=>ash);
+      ()=>kind!=="ghoul"&&(!trip?.story||!ending),()=>ash);
 
     if(!preview)store.beginEscape();
     armed=null;opening=0;hint.hidden=true;response.hidden=true;
@@ -122,7 +127,12 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     // blocked legacy portrait swings instead of trapping the player below.
     if(rescued&&!store.state.cellarDoorOpen)store.toggleCellarDoor();
     const cellar=rescued&&store.state.cellarDoorOpen;
-    if(cellar){
+    const home=kind==="home"&&!abandoned;
+    const landing=home?portraitLanding(store.state):null;
+    if(landing){
+      camera.position.copyFrom(landing);
+      camera.rotation.set(-.12,Math.PI,0);
+    }else if(cellar){
       camera.position.set(CELLAR_ENTRY_X,CELLAR_FLOOR_Y+1.7,-20.56);
       camera.rotation.set(.12,Math.PI,0);
     }else{
@@ -137,13 +147,16 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     flash.style.opacity="0";
     delete ui.dataset.journey;delete ui.dataset.phase;
     vision.style.removeProperty("--blink");
+    saying.classList.remove("credits-roll");saying.style.removeProperty("--travel");
     document.body.classList.remove("curse-active","curse-ending");
     camera.attachControl(canvas,true);canvas.focus({preventScroll:true});
+    if(home){response.hidden=true;return;}
     if(kind==="lastCustomer"&&!abandoned){
       fade("#100e16");response.hidden=true;return;
     }
     sfx.play(cellar?"light-kindled":"register-cash");
     fade(kind==="well"?"#000":cellar?"#080507":kind==="daylight"?"#ffeac4":"#9063af");
+    if(!abandoned&&!verdict[kind].length){response.hidden=true;return;}
     say(abandoned?"Back to work, then.":rescued&&!cellar?
       "Couldn’t open the cellar. He left me at the till.":verdict[kind][exit],4.8);
   }
@@ -216,7 +229,10 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       age+=dt;
       exit=trip.walk(dt);
       if(trip.story?.caption){
-        const line=trip.story.caption();
+        const roll=reduced.matches?undefined:trip.story.roll;
+        const line=roll?.text??trip.story.caption();
+        saying.classList.toggle("credits-roll",!!roll);
+        if(roll)saying.style.setProperty("--travel",String(roll.progress));
         if(saying.textContent!==line)saying.textContent=line;
       }else if(kind==="daylight"&&lens.position.z>8){
         if(saying.textContent!=="Oh. It’s warm.")saying.textContent="Oh. It’s warm.";
@@ -289,10 +305,19 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   const onCart=()=>!!trip&&kind==="well"&&["title","cart","awake","grin"].includes(ui.dataset.phase??"");
   return {door,update,cancel,
     get cartMusic(){return onCart();},
-    get quiet(){return !!trip&&(kind==="lastCustomer"||kind==="well"&&ui.dataset.phase==="impact");},
+    get visionMusic(){const score=ready?trip?.story?.score:undefined;return score==="silence"?undefined:score;},
+    get visionGain(){
+      if(!trip)return 1;
+      if(trip.story?.score==="silence"||kind==="lastCustomer"||kind==="well"&&ui.dataset.phase==="impact")return 0;
+      return trip.story?.gain??1;
+    },
     get marketMusic(){return !!trip&&ready&&kind==="market"&&ui.dataset.phase!=="lightning";},
     get active(){return !!trip;},
-    render:(seconds:number)=>renderTrip(document.hidden?0:onCart()?seconds:Math.min(.1,seconds))};
+    render(seconds:number){
+      const recorded=onCart()||kind==="credits"||kind==="home"||ending&&["boot","penny","ghoul","glass"].includes(kind);
+      renderTrip(document.hidden?0:ready&&recorded?seconds:Math.min(.1,seconds));
+    }};
+
 }
 
 /** Wind carries two streams of ash away from Galvik's outstretched hands. */

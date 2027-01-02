@@ -1,6 +1,14 @@
 import {test,expect} from "@playwright/test";
 
-test("the other side, pension, both contracts, stair, reunion, mimic and well play to completion",async({page},info)=>{
+for(const [title,rooms,expected] of [
+  ["the other side, pension, both contracts, stair, reunion, mimic and well",
+   ["table","retirement","replacement","replacement","stairs","lastCustomer","mimic","well"],
+   ["trap","master","knock","customers","refuse","signature","gate","hatch",
+     "recognition","embrace","teeth","swallowed","spit","strike","impact","title","cart","awake","grin"]],
+  ["the six new escapes, both toll endings and the quiet portrait",
+   ["home","boot","penny","penny","ghoul","glass","credits"],
+   ["hand","door","portrait","family","drapes","refund","pursuit","attack","slain","glass","paper","lift","curtain"]],
+] as const)test(title+" play to completion",async({page},info)=>{
   test.setTimeout(300000);
   const errors:string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
@@ -11,9 +19,8 @@ test("the other side, pension, both contracts, stair, reunion, mimic and well pl
     const {writeFile}=await import("node:fs/promises");
     await writeFile(info.outputPath(name+".jpg"),Buffer.from(src.split(",")[1],"base64"));
   });
-  const phases=await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/escapeFixture.ts")).playRooms(
-    ["table","retirement","replacement","replacement","stairs","lastCustomer","mimic","well"],window.saveFrame));
-  expect(phases).toEqual(["trap","master","knock","customers","refuse","signature","gate","hatch",
-    "recognition","embrace","teeth","swallowed","spit","strike","impact","title","cart","awake","grin"]);
+  const phases=await page.evaluate(async kinds=>(await import("/Dungeon-Shop-Master/tests/escapeFixture.ts"))
+    .playRooms(kinds,window.saveFrame),[...rooms]);
+  expect(phases).toEqual(expected);
   expect(errors).toEqual([]);
 });
