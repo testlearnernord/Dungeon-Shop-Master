@@ -57,10 +57,30 @@ function cottage({scene,lamp,surface}:EscapeStage){
   for(const h of [.31,1.94])door.block(iron,.87,h,.09,1.73,.131,.056);
   door.ring(gold,1.48,1.11,.144,.21,.046);
   door.finish(hinge);
-  const valley=buildHighlands(scene,17);
+  const valley=buildHighlands(scene,24,false);
+  const shore=new Stonework(scene,"reed-bed");
+  const rush=metal(scene,"rush","#597c38"),reed=metal(scene,"reed","#926c38");
+  for(const s of [-1,1]){
+    for(let i=0;i<74;i++){
+      const x=s*(2.15+.038*i+.39*Math.sin(i*17)),z=5.1+1.68*Math.cos(i*13)+i*.055;
+      const h=.52+.26*Math.cos(i*2.7)+.033*(i%9);
+      shore.drum(rush,x,h*.5-.26,z,.051,h,.012,5).rotation.z=s*.11;
+      if(i%3===0)shore.drum(reed,x-.055*s*h,h-.2,z,.067,.21,.062,6).rotation.z=s*.11;
+    }
+    for(let i=0;i<17;i++){
+      const x=s*(2.18+.85*Math.sin(i*29)),z=7.65+.21*i+Math.sin(i);
+      shore.drum(rush,x,-.195,z,.27,.021,.24,10);
+      if(i%4===0)shore.drum(plaster,x,-.14,z,.066,.094,.14,7);
+    }
+    for(const z of [5.24,6.51]){
+      shore.drum(woodEdge,s*1.72,-.11,z,.21,1.31,.24);
+      shore.drum(bronze,s*1.72,.44,z,.26,.068);
+    }
+  }
+  shore.finish();
   const lake=MeshBuilder.CreateGround("lake",{width:46,height:34},scene);
   lake.position.set(0,-.21,12.4);
-  const ripples=createRipplingWater(scene,46,34);lake.material=ripples;
+  const ripples=createRipplingWater(scene,46,34,"lake");lake.material=ripples;
   lamp(.1,2.35,4.56,"#ffe7b0",1.58,8);lamp(0,2.81,-3.94,"#ffe6b4",1.82,9);
   return (time:number,open:number)=>{
     hinge.rotation.y=-1.52*open;valley(time);ripples.setFloat("time",time);

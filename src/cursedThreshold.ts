@@ -8,7 +8,7 @@ import {DOOR_CLOSED_Y,DOOR_OPEN_Y,SHOP_PORTAL_DOOR_Z,SHOP_PORTAL_X} from "./game
 import {createThresholdDoor,portalVeil} from "./game/thresholdDoor.ts";
 import {createEscapeRoom} from "./game/escapeRooms.ts";
 import {displayKeepsakes} from "./game/escapeKeepsakes.ts";
-import {journeyAt,type Journey} from "./game/escapeJourney.ts";
+import {ease,journeyAt,type Journey} from "./game/escapeJourney.ts";
 import {CELLAR_ENTRY_X,CELLAR_FLOOR_Y} from "./game/cellarRoom.ts";
 import type {TettelVisual} from "./game/tettelVisual.ts";
 import {createMerchantActions} from "./game/merchantActions.ts";
@@ -98,6 +98,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     response.textContent=text;response.hidden=false;captionUntil=time+seconds;
   };
   function fade(colour:string){
+    flash.getAnimations().forEach(a=>a.cancel());
     flash.style.background=colour;
     flash.animate([{opacity:reduced.matches?.35:.98},{opacity:0}],{duration:720,easing:"ease-out"});
   }
@@ -115,10 +116,11 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     vision.hidden=false;saying.textContent=lines[kind][0];
     // Keep a veil until Babylon has compiled the new set. Shader warmup
     // must not spend any of the player's walk or expose a missing room.
+    flash.getAnimations().forEach(a=>a.cancel());
     flash.style.background="#301c3f";flash.style.opacity="1";
     sfx.play("light-kindled");
   }
-  function leave(abandoned=false){
+  function leave(abandoned=false,cover?:string){
     if(!trip)return;
     if(!abandoned&&!preview)store.finishEscape();
     const {shopLayout}=store.state;
@@ -156,7 +158,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       fade("#100e16");response.hidden=true;return;
     }
     sfx.play(cellar?"light-kindled":"register-cash");
-    fade(kind==="well"?"#000":cellar?"#080507":kind==="daylight"?"#ffeac4":"#9063af");
+    fade(cover??(cellar?"#080507":kind==="daylight"?"#ffeac4":"#9063af"));
     if(!abandoned&&!verdict[kind].length){response.hidden=true;return;}
     say(abandoned?"Back to work, then.":rescued&&!cellar?
       "Couldn’t open the cellar. He left me at the till.":verdict[kind][exit],4.8);
@@ -221,6 +223,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       // Settle a stalled cast before rendering its first visible frame.
       const expired=performance.now()-enteredAt>=14000;
       const castReady=trip.story?.castReady?.(expired)??true;
+      if((castReady||expired)&&!revealFrames)trip.story?.walk(0);
       trip.scene.render();
       if(!castReady&&!expired)return;
       age+=dt;revealFrames++;
@@ -253,9 +256,9 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     }else{
       ending+=dt;
       if(trip.story){
-        if(!reduced.matches)lens.fov=camera.fov+(.96-camera.fov)*clamp(ending/.6);
+        if(!reduced.matches)lens.fov=camera.fov+(.96-camera.fov)*ease(ending,0,.6);
         const beat=trip.story.finish(ending,reduced.matches);
-        if(beat.done){leave();return;}
+        if(beat.done){leave(false,beat.flashColor??"#060408");return;}
         if(ui.dataset.phase!==beat.phase)ui.dataset.phase=beat.phase;
         if(saying.textContent!==beat.caption)saying.textContent=beat.caption;
         flash.style.background=beat.flashColor??"#060408";flash.style.opacity=String(beat.blackout);

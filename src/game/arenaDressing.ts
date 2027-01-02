@@ -14,7 +14,7 @@ import {arenaStone,stoneSize} from "./arenaStone.ts";
 const rgb=Color3.FromHexString;
 const circle=Math.PI*2;
 type Paint=(c:CanvasRenderingContext2D)=>void;
-function painted(scene:Scene,name:string,size:number,draw:Paint){
+export function painted(scene:Scene,name:string,size:number,draw:Paint){
   const map=new DynamicTexture(name,{width:size,height:size},scene,true,Texture.TRILINEAR_SAMPLINGMODE);
   draw(map.getContext() as CanvasRenderingContext2D);
   map.update();

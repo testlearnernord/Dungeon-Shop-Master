@@ -17,7 +17,7 @@ export function createStairs({scene,lens,lamp}:EscapeStage,context:EscapeContext
   const {stone,floor,iron,bronze,gold}=shopFinish(scene);
   const tau=Math.PI*2,steps=40,turns=3,da=tau/steps,rise=.15,top=steps*turns*rise;
   const radius=3.35,outer=4.83,eye=lens.position.y;
-  const sky=buildHighlands(scene,-6);
+  const sky=buildHighlands(scene,-6,false);
   const masonry=new Stonework(scene,"winding-stairs");
   const cloud=metal(scene,"sea-of-clouds","#dbeaff");
   cloud.emissiveColor.set(.64,.69,.76);
@@ -83,15 +83,24 @@ export function createStairs({scene,lens,lamp}:EscapeStage,context:EscapeContext
   const gate=createThresholdDoor(scene,"heavens-door",.28,1.36);
   gate.root.position.y+=top;
   gate.root.rotation.y=.36;
-  for(const m of gate.root.getChildMeshes())if(m.material===iron||m.material===shopFinish(scene).wood)
-    m.material=gold;
+  // Keep the oak and iron contrast around the seal. A solid gold leaf
+  // loses its detail under the final lamp.
+  const trim=new Stonework(scene,"tower-lantern");
+  for(const s of [-1,1]){
+    const x=.28+1.24*s*Math.cos(.36),z=1.36-1.24*s*Math.sin(.36);
+    trim.drum(bronze,x,top+2,z,.25,4.22,.19);
+    for(const y of [.29,3.59])trim.drum(gold,x,top+y,z,.32,.11);
+  }
+  trim.finish();
   const radiance=metal(scene,"beyond","#ffdda4");
-  radiance.emissiveColor=Color3.FromHexString("#fff7d9");
+  radiance.disableLighting=true;
+  radiance.emissiveColor=Color3.FromHexString("#ffdfa1");
+  const corona=aura(scene,.37,top+1.73,1.56,"#fff9df",4.4,0);
   const beyond=MeshBuilder.CreateBox("daybreak",{width:4,height:4.7,depth:.11},scene);
   beyond.position.set(.56,top+1.97,1.92);beyond.rotation.y=.36;beyond.material=radiance;
   const warm=lamp(0,2.5,0,"#ffbc74",1.64,6);
-  lamp(.2,top+2.6,.33,"#ffdd88",2.5,5);
-  const start=lens.rotation.clone();
+  lamp(.2,top+2.6,.33,"#ffdd88",.88,5);
+  const start=lens.rotation.clone(),landing=lens.position.clone();
   let angle=0,clock=0,travel=0,returning:ReturnType<typeof emerge>|undefined;
   const sound=scoreEffects(context.sfx,[[.5,"portal-lock"],[2.32,"light-kindled"],[3.3,"rock-crumble"]]);
   return {
@@ -108,18 +117,23 @@ export function createStairs({scene,lens,lamp}:EscapeStage,context:EscapeContext
       p.set(radius-r*Math.cos(angle),eye+angle/da*rise,r*Math.sin(angle));
       warm.position.copyFrom(p);warm.position.y+=.65;
       warm.intensity=1.56-.7*ease(angle,tau,2*tau);
-      start.copyFrom(lens.rotation);
-      return angle>=tau*turns?0:-1;
+      // Stop two treads short. From the last tread the camera was
+      // less than a metre from the door and could face a solid jamb.
+      if(angle<tau*turns-2*da)return -1;
+      start.copyFrom(lens.rotation);landing.copyFrom(p);return 0;
     },
     caption(){
       return angle<3?"A draught. From above.":angle>tau&&angle<tau+3?"Trees. Actual trees.":
         (angle>2*tau&&angle<2*tau+4?"If there’s a fourth flight, I’m finding a god to sue.":"");
     },
     finish(t,reduced){
-      sound(t);
-      const q=ease(t,0,1.1);
-      lens.rotation.set(start.x*(1-q),.25+Math.atan2(Math.sin(start.y-.25),Math.cos(start.y-.25))*(1-q),0);
-      gate.pose(ease(t,.55,2.34));
+      sound(t);sky(clock+t);
+      const q=ease(t,0,1.12),enter=ease(t,1.74,2.96),yaw=.18;
+      lens.position.set(landing.x*(1-q)-.14*q+.22*enter,landing.y+.27*enter,
+        landing.z*(1-q)-1.12*q+1.34*enter);
+      lens.rotation.set(start.x*(1-q)-.09*q+.13*enter,yaw+Math.atan2(Math.sin(start.y-yaw),Math.cos(start.y-yaw))*(1-q),0);
+      const open=ease(t,.73,2.32);
+      gate.pose(open);corona.visibility=(reduced?.36:.93)*open;
       if(t>=3){
         returning??=emerge(context,false);returning.render(t-3,reduced);
       }
