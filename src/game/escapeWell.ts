@@ -155,7 +155,9 @@ export function createWell(stage:EscapeStage,context:EscapeContext):EscapeStory{
         launch.z+(CENTRE-launch.z)*takeoff);
       spray(flight,fall,reduced.matches);
       const look=ease(flight,0,.81)*(1-ease(flight,DOWN-.9,DOWN));
-      lens.rotation.x=context.player.rotation.x+(reduced.matches?.27:1.28)*look;
+      // Looking down to jump must not pitch the camera through vertical.
+      const aim=context.player.rotation.x;
+      lens.rotation.x=aim+(Math.max(aim,reduced.matches?.27:1.28)-aim)*look;
       travelLight.position.y=p.y;wind?.follow(Math.min(1,fall/(HEIGHT+1.18)));
       if(flight>=DOWN){
         wind?.stop();wind=undefined;travelLight.setEnabled(false);

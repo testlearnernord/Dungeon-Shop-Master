@@ -17,7 +17,9 @@ export function marketSquare({scene,surface}:EscapeStage){
   const sky=scene.getLightByName("borrowed-sky")!;
   sky.intensity=1.03;sky.diffuse.set(1,.97,.92);
   scene.ambientColor.set(.11,.092,.08);
-  const meadow=buildHighlands(scene,5);
+  // The valley starts beyond the cobbled square. Keep its hillside
+  // and wildflowers outside the stall and the customer queue.
+  const meadow=buildHighlands(scene,13,false);
   const {wood,woodEdge,bronze,gold,floor}=shopFinish(scene);
   const stalls=new Stonework(scene,"market-square");
   const colour=(hex:string)=>metal(scene,"market-"+hex,hex,.05);
@@ -29,7 +31,8 @@ export function marketSquare({scene,surface}:EscapeStage){
     return batch.add(MeshBuilder.CreateSphere("market-round",{diameter:r,segments:5},scene),m,x,y,z);
   };
   surface(0,-.12,2.4,8,.24,10,wood);
-  surface(0,-.11,9,7,.2,9,floor);
+  surface(0,-.12,8.5,26,.2,10,floor);
+  surface(0,-.26,1,29,.28,9,floor);
   // A timber-framed shop with glazed side windows, an open front and a striped valance.
   surface(0,1.9,-2.36,8,4,.2,linen);
   surface(0,4,.1,8,.21,5.6,wood);

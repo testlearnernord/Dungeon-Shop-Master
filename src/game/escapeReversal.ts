@@ -1,8 +1,9 @@
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
-import {brazier,inlay,metal,Stonework} from "./arenaDressing.ts";
+import {brazier,inlay,metal,painted,Stonework} from "./arenaDressing.ts";
 import {createRipplingWater} from "./cellarPondVisuals.ts";
+import {HQ_COMBAT_WALK_DISTANCE} from "./hqCombatCue.ts";
 import {hqHeroBodyForIdentity} from "./heroIdentity.ts";
 import {tableChamber} from "./escapeTreasury.ts";
 import {escapeCast} from "./escapeCast.ts";
@@ -94,26 +95,34 @@ export function createGhoul(stage:EscapeStage,{state,sfx}:EscapeContext):EscapeS
     root.position.set(i===1?-2:i===2?2:0,0,i===0?8.6:10);
     root.rotation.y=Math.PI;
   });
-  function animate(time:number,advance:number,swing=0){
+  const travel=party.map(()=>0);
+  function animate(time:number,advance:number,swing=0,lunge=0){
     flames(time);cold.position.copyFrom(lens.position);cold.position.y+=.44;
     const p=lens.position;
     party.forEach((root,i)=>{
       const x=p.x-root.position.x,z=p.z-root.position.z;
-      const walk=Math.max(0,Math.min(advance,Math.hypot(x,z)-(i?2.54:1.04)));
+      const gap=Math.hypot(x,z),attack=i===0&&swing>0;
+      // The final step covers the remaining gap, even if the player ran
+      // until the chase timed out. Stay clear of the first-person camera.
+      const walk=Math.max(0,attack?(gap-.86)*lunge:Math.min(advance,gap-(i?2.54:1.04)));
       root.rotation.y=Math.atan2(x,z);
       root.position.x+=Math.sin(root.rotation.y)*walk;root.position.z+=Math.cos(root.rotation.y)*walk;
-      const step=(time*2.35+i*.21)%1,attack=i===0&&swing>0;
+      travel[i]+=walk;
+      const step=((walk?travel[i]/HQ_COMBAT_WALK_DISTANCE:time*.43)+i*.21)%1;
       const motion=attack?"combat.attack.sword_shield":walk?"hero.walk":"hero.idle";
       const actor=cast.pose(i,motion,attack?swing:step,{time});
       if(!actor)return;
-      const stride=walk?.5*Math.sin(step*6.28):0;
+      const stride=walk&&!attack?.5*Math.sin(travel[i]*4.3):0;
       actor.legs[0].rotation.x=stride;actor.legs[1].rotation.x=-stride;
       actor.arms[0].rotation.x=.85-stride;
       actor.arms[1].rotation.x=.91+stride+1.93*Math.sin(swing*4.1);
     });
   }
   const sounds=scoreEffects(sfx,[[.58,"ghoul-growl"],[2.62,"ghoul-aggro"],[3.29,"hero-step"],[3.7,"hero-step"]]);
-  const strike=scoreEffects(sfx,[[.69,"hero-attack"],[.97,"ghoul-hurt"],[1.33,"ghoul-death"]]);
+  // The blade crosses the lens late in the baked downswing.
+  const impact=1.22;
+  const strike=scoreEffects(sfx,[[.88,"hero-attack"],[impact,"ghoul-hurt"],[impact+.34,"ghoul-death"]]);
+  let stepIn=0;
   const heading=lens.rotation.clone();
   let time=0;
   return {
@@ -136,14 +145,17 @@ export function createGhoul(stage:EscapeStage,{state,sfx}:EscapeContext):EscapeS
     },
     caption:()=>time<2.68?"What’s that smell?":buyer?"Wait. I sold you that sword!":lead.name+"? It’s me!",
     finish(t,reduced){
-      const look=ease(t,0,.53),fall=ease(t,.99,1.83),hero=party[0].position;
+      const look=ease(t,0,.53),fall=ease(t,impact,2.06),hero=party[0].position;
       const yaw=Math.atan2(hero.x-lens.position.x,hero.z-lens.position.z);
       lens.rotation.set(heading.x*(1-look)-.13*look-.47*fall,heading.y+wrap(yaw-heading.y)*look,reduced?0:.93*fall);
       lens.position.y=1.38-1.19*fall;
-      animate(time+t,0,ease(t,.44,1.53));hands(time+t,fall);strike(t);
+      const reach=ease(t,.68,impact);
+      animate(time+t,0,ease(t,.44,1.53),stepIn<1?(reach-stepIn)/(1-stepIn):0);
+      stepIn=reach;hands(time+t,fall);strike(t);
       voice.update(t>1.92?"ghoul":undefined);
-      return {phase:t<1?"attack":"slain",caption:t>2.09?"Well. At least the bloody sword works.":"",
-        flashColor:t<1.42?"#9e1912":"#070509",blackout:t<1.42?(reduced?.1:.64)*ease(t,.93,1.02)*(1-ease(t,1.02,1.38)):ease(t,4.36,5.69),done:t>6};
+      return {phase:t<impact?"attack":"slain",caption:t>2.09?"Well. At least the bloody sword works.":"",
+        flashColor:t<1.62?"#9e1912":"#070509",
+        blackout:t<1.62?(reduced?.1:.64)*ease(t,impact-.05,impact+.04)*(1-ease(t,impact+.04,1.62)):ease(t,4.36,5.69),done:t>6};
     },dispose:voice.dispose,
   };
 }
@@ -181,20 +193,49 @@ export function createGlass(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
   }
   rim.drum(gold,0,4.89,0,1.19,.25);
   rim.finish(jar);
-  const note=new TransformNode("scrap",scene),slip=new Stonework(scene,"parchment");
-  const paper=metal(scene,"receipt","#ecce8d");
-  slip.block(paper,0,0,0,5.74,.042,6);
-  for(let i=-5;i<=5;i++)slip.block(iron,0,.023,i*.48,5.14,.005,.014);
-  for(const x of [-2.49,1.56,2.48])slip.block(iron,x,.024,0,.018,.005,5.04);
-  slip.finish(note);note.setEnabled(false);
+  // The bill is a prop beneath the glass. Light it like parchment even
+  // under the giant work lamp, which otherwise blows out the writing.
+  const note=new TransformNode("scrap",scene);
+  const paper=metal(scene,"receipt","#a57846",0);
+  const stock=MeshBuilder.CreateBox("slip",{width:5.74,height:.042,depth:5.74},scene);
+  stock.parent=note;stock.material=paper;
+  const face=MeshBuilder.CreateGround("stock-note",{width:5.74,height:5.74},scene);
+  face.parent=note;face.position.y=.022;
+  const print=metal(scene,"stock-ink","#ffffff",0);
+  print.disableLighting=true;
+  const ink=painted(scene,"galviks-ledger",1536,c=>{
+    const tint=c.createRadialGradient(782,560,130,768,768,840);
+    tint.addColorStop(0,"#edd398");tint.addColorStop(.72,"#cfa465");tint.addColorStop(1,"#855132");
+    c.fillStyle=tint;c.fillRect(0,0,1536,1536);
+    c.fillStyle="rgba(88,39,12,.075)";
+    for(let i=1;i<29000;i++)c.fillRect((i*937)%1536,(i*i*73+i*19)%1531,1+i%6,1);
+    c.strokeStyle="#704225";c.lineWidth=3;
+    c.strokeRect(54,56,1428,1424);c.strokeRect(62,64,1412,1408);
+    c.fillStyle="rgba(88,39,12,.42)";
+    for(const y of [373,379,507,513,619,876,883,980,1077,1174,1271,1368])c.fillRect(116,y,1304,3);
+    c.fillStyle="#442312";c.textAlign="center";
+    c.font="bold 54px Georgia, serif";c.fillText("GALVIK’S SHOP",768,462);
+    c.font="bold 38px Georgia, serif";c.fillText("1   ×   SHOPKEEPER",768,580);
+    c.font="italic 32px Georgia, serif";c.fillText("Condition: used",768,943);
+  });
+  print.emissiveTexture=ink;face.material=print;note.setEnabled(false);
+  let stamped=false;
+  function stamp(){
+    const c=ink.getContext() as CanvasRenderingContext2D;
+    c.save();c.translate(768,703);c.rotate(-.08);c.strokeStyle=c.fillStyle="#922b1e";
+    c.lineWidth=7;c.strokeRect(-249,-50,498,100);
+    c.lineWidth=2;c.strokeRect(-239,-40,478,80);
+    c.font="bold 46px Georgia, serif";c.textAlign="center";c.fillText("RETURN TO STOCK",0,16,450);
+    c.restore();ink.update();stamped=true;
+  }
   const voice=dialogue(sfx,["glass"]);
   const spell=scoreEffects(sfx,[[1.38,"wall-raise"],[2.12,"wall-raise"],[2.86,"wall-raise"],[4.13,"water-rise"],[7,"relic-lightning"]]);
-  const catchIt=scoreEffects(sfx,[[1.31,"portal-lock"],[2.45,"curse-drag"],[3.88,"light-kindled"]]);
+  const catchIt=scoreEffects(sfx,[[1.31,"portal-lock"],[2.18,"curse-drag"],[3.27,"cottage-knock"],[3.88,"light-kindled"]]);
   const pos=lens.position.clone(),heading=lens.rotation.clone();
   let time=0;
   function pose(t:number){
     flames(t);giant.animate("idle",t);
-    for(const {block,at} of walls)block.position.y=-1.38+2.59*ease(t,at,at+.77);
+    for(const {block,at} of walls)block.position.y=-1.38+2.59*ease(t,at,at+.77)*(1-ease(t,8,9.43));
     waves.setFloat("time",t);water.position.y=-.07+.99*ease(t,4.1,6.14)-.99*ease(t,7.36,9.28);
     bolt.setEnabled(t>7&&t<7.41);
     storm.intensity=9*ease(t,6.72,7.05)*(1-ease(t,7.05,7.86));
@@ -213,16 +254,17 @@ export function createGlass(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
     },
     caption:()=>time<3?"Tettel? Step away from the table.":time<6.6?"Where did you learn to do that?":"Careful with the—",
     finish(t,reduced){
-      const catchGlass=ease(t,.21,1.41),tilt=ease(t,0,.74),read=ease(t,1.48,2.65),lift=ease(t,3.72,6.93);
+      const catchGlass=ease(t,.21,1.41),tilt=ease(t,0,.74),read=ease(t,1.48,2.77),lift=ease(t,4.14,6.93);
       pose(time+t);catchIt(t);
       const y=3.12*lift,x=pos.x*(1-lift),z=pos.z+(10.7-pos.z)*lift;
       jar.position.set(x,10*(1-catchGlass)+.08+y,z);
-      note.setEnabled(t>1.71);note.position.set(x+6*(1-ease(t,1.71,3.71)),y+.033,z);
+      if(!stamped&&t>=3.27)stamp();
+      note.setEnabled(t>1.71);note.position.set(x+6*(1-ease(t,1.71,2.96)),y+.033,z);
       lens.position.set(x,1.7+y,z);
-      lens.rotation.set(heading.x*(1-tilt)+tilt*((reduced?-.23:-.69)*(1-read)+.97*read*(1-lift)+.09*lift),
+      lens.rotation.set(heading.x*(1-tilt)+tilt*((reduced?-.23:-.69)*(1-read)+1.24*read*(1-lift)+.09*lift),
         wrap(heading.y)*(1-tilt),reduced?0:.09*lift*Math.sin(t*3));
       voice.update(t>=3.89?"glass":undefined);
-      return {phase:t<1.45?"glass":t<3.72?"paper":"lift",caption:t>=4.1?"Put. The fucking glass. Down!":"",
+      return {phase:t<1.45?"glass":t<4.14?"paper":"lift",caption:t>=4.1?"Put. The fucking glass. Down!":"",
         blackout:ease(t,7.53,8.52),done:t>=8.56};
     },dispose(){voice.dispose();giant.dispose();},
   };

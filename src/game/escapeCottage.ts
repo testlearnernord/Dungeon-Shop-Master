@@ -47,6 +47,47 @@ export function cottage({scene,lamp}:EscapeStage,z:number,winter=false){
     wall.block(oak,0,.34,0,3.38,.68,.28);
     wall.block(wood,0,.68,-.08,3.79,.16,.62);
   }else{
+    // A supper for two, just out of reach. The loaf has already been
+    // "checked for freshness" on the walk home.
+    const linen=metal(scene,"table-runner","#7f1f27",.025);
+    const glaze=metal(scene,"blue-glaze","#2c6872");
+    const crust=metal(scene,"bread-crust","#c7772c",.03);
+    wall.block(oak,0,1.83,3.91,1.65,1.49,.14);
+    for(const s of [-1,1]){
+      for(const row of [-1,1])wall.block(panes,s*.356,1.83+row*.328,3.81,.648,.592,.048);
+      wall.block(linen,s*.906,1.8,3.748,.37,1.67,.092);
+      wall.block(gold,s*.906,1.42,3.69,.39,.046,.054);
+    }
+    wall.block(wood,0,1.11,3.72,1.83,.08,.28);
+    wall.block(wood,0,.85,2.52,1.52,.113,1.29);
+    wall.block(linen,0,.914,2.52,.56,.018,1.324);
+    wall.block(linen,0,.701,1.857,.56,.438,.028);
+    wall.block(gold,0,.563,1.839,.56,.024,.016);
+    for(const s of [-1,1]){
+      wall.block(gold,.239*s,.701,1.839,.017,.427,.016);
+      for(const d of [-1,1]){
+        wall.drum(oak,.644*s,.443,2.52+.5*d,.082,.746,.12);
+        wall.drum(oak,1.18*s,.735,2.52+.252*d,.06,1.31);
+        wall.drum(oak,.79*s,.31,2.52+.252*d,.06,.47);
+      }
+      wall.block(wood,.994*s,.565,2.52,.475,.073,.58);
+      for(const h of [1.01,1.24])wall.block(wood,1.18*s,h,2.52,.075,.142,.54);
+      wall.drum(chalk,.5*s,.921,2.5,.24,.028,.358,24);
+      wall.ring(glaze,.5*s,.94,2.5,.32,.012).rotation.x=0;
+      wall.block(iron,.5*s,.922,2.27,.26,.02,.026);
+      wall.drum(glaze,.48*s,1.008,2.872,.135,.194,.17);
+      wall.ring(glaze,.57*s,1.01,2.87,.094,.021);
+      wall.drum(gold,.48*s,1.104,2.872,.174,.012);
+    }
+    wall.drum(wood,0,.938,2.118,.485,.026);
+    wall.drum(crust,0,1.004,2.118,.413,.116,.376,24);
+    wall.ring(crust,0,1.06,2.118,.29,.118).rotation.x=0;
+    wall.drum(oak,0,1.065,2.118,.194,.01);
+    wall.drum(gold,0,.97,2.739,.258,.098,.123);
+    wall.drum(chalk,0,1.185,2.739,.084,.368);
+    wall.drum(panes,0,1.415,2.739,.059,.127,.005);
+    aura(scene,0,1.465,2.702,"#ffab3d",.735,.56).parent=root;
+    lamp(0,1.54,z+2.35,"#ffb25a",1.14,4);
     for(let i=0;i<7;i++)door.block(wood,.095+i*.185,1.1,0,.18,2.23,.11);
     for(const y of [.23,1.93])door.block(iron,.65,y,-.066,1.28,.116,.044);
     door.ring(gold,1.064,1.14,-.121,.164,.027);

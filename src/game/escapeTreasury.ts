@@ -177,7 +177,7 @@ export function createTable(stage:EscapeStage,context:EscapeContext):EscapeStory
   lamp(0,2.42,12,"#ffc46c",2.63,7);lamp(1,11,17,"#ffd49a",3.3,20);
   let clock=0,previousZ=0;
   const walk=aisle(lens,3.48,12.2),heading=lens.rotation.clone();
-  const sounds=scoreEffects(context.sfx,[[.25,"portal-lock"],[1.2,"wall-raise"],[2.26,"curse-recoil"]]);
+  const sounds=scoreEffects(context.sfx,[[.25,"portal-lock"],[1.2,"wall-raise"],[2.71,"curse-recoil"]]);
   function animate(time:number){
     giant.animate("idle",time);
     const active=walls[1].age>=0?walls[1]:walls[0];
@@ -216,12 +216,15 @@ export function createTable(stage:EscapeStage,context:EscapeContext):EscapeStory
     finish(t,reduced){
       sounds(t);animate(clock+t);open(ease(t,.15,1.07));
       spikes.position.y=-1.85+1.79*ease(t,1.2,1.43);
-      const q=ease(t,0,.95),look=ease(t,1.46,2.7);
+      const q=ease(t,0,.95),look=ease(t,1.92,3.16);
+      const flinch=ease(t,1.12,1.59)*(1-ease(t,1.92,2.92));
       lens.position.x=walk.start.x*(1-q);
-      lens.position.y=walk.start.y+(reduced?0:.32*Math.sin(Math.PI*ease(t,1.25,1.83)));
-      lens.rotation.set(heading.x*(1-q)+.32*q-1.05*look,Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*(1-q),0);
+      lens.position.z=walk.start.z-(reduced?.26:.67)*flinch;
+      lens.position.y=walk.start.y+(reduced?0:.18*flinch);
+      lens.rotation.set(heading.x*(1-q)+.39*q+.31*flinch-.96*look,
+        Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*(1-q),0);
       giant.root.position.y=-28+10.4*look;
-      return {phase:t<1.46?"trap":"master",caption:t>2.55?"Tettel. Put. That. Down.":"",
+      return {phase:t<1.46?"trap":"master",caption:t>2.97?"Tettel. Put. That. Down.":"",
         blackout:ease(t,5.18,5.84),done:t>=5.85};
     },
     dispose(){giant.dispose();},

@@ -46,7 +46,7 @@ export function setupCellarPondVisuals(scene:Scene,store:GameStore):Mesh{
   return water;
 }
 
-export function createRipplingWater(scene:Scene,width:number,depth:number){
+export function createRipplingWater(scene:Scene,width:number,depth:number,setting:"pond"|"lake"="pond"){
   // One opaque draw. Use the same submerged flagstones as the cellar floor,
   // with local refraction, two wave directions and an expanding surface ring.
   const surface=new ShaderMaterial("cellar-pond-surface",scene,{
@@ -85,6 +85,16 @@ export function createRipplingWater(scene:Scene,width:number,depth:number){
         water+=vec3(.12,.45,.43)*pow(max(0.,1.-lace*.65),7.)*(.46-.31*depth);
         water+=vec3(.37,.83,.94)*(.44*max(0.,ripples)+.34*smoothstep(1.25,1.79,wave.x+.34*wave.y));
         water+=vec3(.89,.46,.19)*exp(-15.*abs(p.x+.42+.12*wave.x)-2.5*abs(p.y-.7));
+        ${setting==="lake"?`
+        // Daylight on the lake. Broaden the reflected sky towards the
+        // far bank and break the sun path up with the existing ripples.
+        float farBank=smoothstep(-9.,10.,p.y+.26*wave.x);
+        vec3 sky=mix(vec3(.045,.23,.27),vec3(.39,.75,.81),farBank);
+        float glimmer=smoothstep(.86,1.65,wave.x+.53*wave.y);
+        float sun=exp(-.51*abs(p.x+2.7+wave.x+.11*p.y));
+        water=mix(water,sky,.81)+vec3(.052,.102,.091)*wave.y;
+        water+=vec3(.98,.82,.39)*sun*(.16+.84*glimmer);
+        `:""}
         gl_FragColor=vec4(water*(.34+.66*smoothstep(.0,.126,edge)),1.);
       }`
   },{attributes:["position","uv"],uniforms:["worldViewProjection","time","extent"],samplers:["bed"]});

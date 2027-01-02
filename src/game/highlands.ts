@@ -7,7 +7,7 @@ import {aura} from "./arenaDressing.ts";
 
 /** The impossible valley. Flat shaded triangles, lit and misted at generation
  * time, keep all the mountains, firs, flowers and shadows in a single draw. */
-export function buildHighlands(scene:Scene,entrance:number,walkable=true){
+export function buildHighlands(scene:Scene,entrance:number,walkable:boolean){
   // Author the entire basin in one coordinate system, including the lake,
   // sail and tree line. Only the meadow allows a walk around the jambs.
   const gate=8,offset=entrance-gate;

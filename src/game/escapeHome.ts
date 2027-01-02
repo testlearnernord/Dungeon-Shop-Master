@@ -2,6 +2,7 @@ import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {FreeCamera} from "@babylonjs/core/Cameras/freeCamera";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {aura,metal,Stonework} from "./arenaDressing.ts";
+import {drawCurtains} from "./escapeCurtain.ts";
 import {flecks} from "./escapeFlecks.ts";
 import {shopFinish} from "./shopJoinery.ts";
 import {createTettelVisual} from "./tettelVisual.ts";
@@ -30,7 +31,7 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
   const house=cottage(stage,42),fields=countryside(stage,42),love=companion(stage);
   const sparks=flecks(stage.scene,"fireflies",104,["#fff8a0","#ffe66b","#fffad7"]);
   const quiet=matchMedia("(prefers-reduced-motion: reduce)");
-  const hingeSound=scoreEffects(context.sfx,[[8.22,"timber-strain"]]);
+  const hingeSound=scoreEffects(context.sfx,[[8.04,"timber-strain"]]);
   function evening(clock:number,fade=0){
     fields.update(clock);house.update(clock);
     const t=quiet.matches?0:clock;
@@ -46,6 +47,7 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
   const voices=dialogue(context.sfx,["lane","bread","slow","hand","tomorrow"],true);
   const bedroom=new FreeCamera("one-more-walk",portraitLanding(context.state)??new Vector3(-.85,1.7,-10.46),context.shop);
   bedroom.setTarget(new Vector3(SECRET_DOOR.hingeX+SECRET_DOOR.panelOffset,1.94,SECRET_DOOR.hingeZ));
+  const portrait=bedroom.rotation.clone();
   const hinge=context.shop.getTransformNodeByName("galvik-portrait-secret-hinge");
   const heading=lens.rotation.clone(),start=lens.position.clone();
   let time=0,z=0,x=0,age=0,chapter:Exchange="lane",selected=false,text="",last=0;
@@ -91,15 +93,15 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
     finish(t,reduced){
       const dt=t-last;last=t;
       duck=1-ease(t,6.42,7.58);
-      const take=ease(t,1.42,2.77),turn=ease(t,6.45,8.52),open=ease(t,8.1,9.78);
-      const q=ease(t,0,1.36),black=ease(t,9.05,10.17);
-      inside=t>=10.18;
+      const take=ease(t,1.42,2.77),turn=ease(t,6.45,8.52),open=ease(t,7.95,9.35);
+      const q=ease(t,0,1.36),black=ease(t,9.91,10.88);
+      inside=t>=10.89;
       const elapsed=voices.update(t>=11.53?"tomorrow":"hand",1-black);
       const speech=homeSpeech(t>=11.53?"tomorrow":"hand",elapsed??(t>=11.53?t-11.53:t));
       if(!inside){
         evening(time+t,ease(t,5.8,8.2));hingeSound(t);
         lens.position.set(start.x*(1-q)-.14*q*(1-turn),1.7-.098*take+.098*turn,start.z+(39.44-start.z)*q+1.84*open);
-        lens.rotation.set(heading.x*(1-q)+.067*q+(reduced?.13:.289)*take*(1-ease(t,2.84,4.53)),
+        lens.rotation.set(heading.x*(1-q)+.067*q+.148*open+(reduced?.13:.289)*take*(1-ease(t,2.84,4.53)),
           wrap(heading.y)*(1-q)+.53*q*(1-turn),0);
         love.root.position.x=.58+.56*turn;
         love.pose(time+t,dt,40.76,speech.jaw,take*(1-turn));
@@ -108,7 +110,9 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
         // Borrow the shop only for the last line. The portrait may already
         // be open. Its latch, collision state and saved pose remain intact.
         const shop=context.shop,old=shop.activeCamera,angle=hinge?.rotation.y;
-        bedroom.fov=1.27-.24*ease(t,10.1,14.54);
+        const wake=ease(t,13.4,15.07);
+        bedroom.fov=reduced?context.player.fov:1.27-.24*ease(t,10.97,13.4)+(context.player.fov-1.03)*wake;
+        bedroom.rotation.set(portrait.x+(-.12-portrait.x)*wake,portrait.y+wrap(Math.PI-portrait.y)*wake,0);
         try{
           if(hinge)hinge.rotation.y=0;
           shop.activeCamera=bedroom;shop.render();
@@ -118,7 +122,7 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
         }
       }
       return {phase:inside?"portrait":turn?"door":"hand",caption:speech.caption,
-        flashColor:"#100b0b",blackout:black*(1-ease(t,10.38,11.74)),rendered:inside,done:t>=15.1};
+        flashColor:"#100b0b",blackout:black*(1-ease(t,10.97,11.91)),rendered:inside,done:t>=15.1};
     },
     dispose(){voices.dispose();love.dispose();bedroom.dispose();},
   };
@@ -128,10 +132,10 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
   const {scene,lens,lamp}=stage;
   const fields=countryside(stage,36,true);
   const {woodEdge,wood,iron,gold}=shopFinish(scene);
-  const wings=new TransformNode("backstage",scene),flat=new TransformNode("painted-flat",scene);
-  wings.setEnabled(false);flat.setEnabled(false);
+  const wings=new TransformNode("backstage",scene),curtains=drawCurtains(stage);
+  wings.setEnabled(false);
   const curtain=metal(scene,"velvet","#7c142c");
-  const theatre=new Stonework(scene,"stage"),canvas=new Stonework(scene,"scenery");
+  const theatre=new Stonework(scene,"stage");
   theatre.block(wood,0,-.17,0,45,.29,66);theatre.block(woodEdge,0,6,9,38,12,.5);
   // Enclose the fly loft and the house for reversed views as the
   // cloth falls. This whole set moves to wherever the credits ended.
@@ -167,10 +171,14 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
     theatre.block(wood,s*2.9,3.8,7.53,.39,8,.31);
     theatre.block(wood,0,4.23,7.43,8.18,.34,.34).rotation.z=s*.74;
   }
-  const paint=metal(scene,"stage-sky","#f2ac75");
-  canvas.block(paint,0,4.5,0,21,9,.16);
-  canvas.block(wood,0,4.5,.15,21,9,.12);
-  for(let i=-16;i<=16;i++)canvas.drum(woodEdge,i*.61,1.48,-.17,2,2.4+Math.cos(i*.91),0,6);
+  // A stamped brass seal on the back wall echoes the door that started it.
+  theatre.ring(gold,0,3.54,8.52,2.1,.059);
+  theatre.ring(gold,0,3.54,8.52,1.8,.024);
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    theatre.block(gold,.53*Math.sin(a),3.54+.53*Math.cos(a),8.52,.045,.58,.04).rotation.z=-a;
+  }
+  theatre.block(bulbs,0,3.54,8.52,.3,.3,.05).rotation.z=.785;
   // A floor-mounted winch with the backdrop rope running up to the flies.
   for(const s of [-1,1]){
     theatre.block(wood,.83+s*.26,.48,5.21,.14,.96,.29);
@@ -179,7 +187,7 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
   }
   theatre.drum(iron,.83,.78,5.07,.129,.56).rotation.x=Math.PI/2;
   theatre.drum(woodEdge,.83,4.36,5.13,.061,7.25);
-  theatre.finish(wings);canvas.finish(flat);
+  theatre.finish(wings);
   const crank=new TransformNode("crank",scene);crank.parent=wings;
   const hub=new Stonework(scene,"winch");
   hub.ring(iron,0,0,0,1.27,.1);
@@ -201,7 +209,7 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
   const text=headings.join("\n\n");
   let time=0,age=-1;
   const start=lens.position.clone(),look=lens.rotation.clone();
-  const sounds=scoreEffects(context.sfx,[[.25,"portal-lock"],[.56,"timber-strain"],[1.69,"rock-crumble"],[3.45,"cottage-knock"]]);
+  const sounds=scoreEffects(context.sfx,[[.18,"timber-strain"],[.79,"portal-lock"],[1.31,"timber-strain"],[3.45,"cottage-knock"]]);
   return {
     castReady:()=>ready,
     get score(){return age<0?undefined:age>=15.62?"silence":"credits";},
@@ -222,9 +230,12 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
     caption:()=>age<0?"":headings[age<3.6?0:age<5.55?1:age<7.36?2:age<9.18?3:age<11.45?4:5],
     finish(t,reduced){
       age=15.5+t;
-      const drop=ease(t,.17,1.84),approach=ease(t,1.54,4.4);
-      fields.root.setEnabled(false);wings.setEnabled(true);flat.setEnabled(true);
-      scene.getLightByName("last-light")?.setEnabled(false);
+      const backstage=t>=.92;
+      const cover=curtains(t,reduced);
+      const drop=ease(t,1.11,2.52),approach=ease(t,1.54,4.4);
+      fields.root.setEnabled(!backstage);wings.setEnabled(backstage);
+      if(!backstage)fields.update(time+t);
+      scene.getLightByName("last-light")?.setEnabled(!backstage);
       spot.intensity=.88+2.08*drop;
       scraps.mesh.setEnabled(!reduced);
       if(!reduced){
@@ -237,14 +248,18 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
         }
         scraps.flush();
       }
-      wings.position.z=start.z;flat.position.z=start.z+2.25;flat.rotation.x=2.24*drop;
-      lens.position.set(start.x*(1-drop),1.7-.26*approach,start.z+1.97*approach);
-      lens.rotation.set(look.x*(1-drop)+.11*approach,wrap(look.y)*(1-drop),0);
+      wings.position.z=start.z;
+      // Preserve the player's heading until the curtains meet. Reframe
+      // while covered, including a player looking back down the road.
+      const reframe=ease(t,.74,1.11);
+      lens.position.set(start.x*(1-reframe),1.7-.26*approach,start.z+1.97*approach);
+      lens.rotation.set(look.x*(1-reframe)+.11*approach,wrap(look.y)*(1-reframe),0);
       crank.rotation.z=-5.2*drop;
-      worker.animate(t<2?"stock":"idle",t);
+      worker.animate(t<2.66?"stock":"idle",t);
+      worker.root.rotation.y=Math.PI-.73*(1-ease(t,2.53,3.5));
       sounds(t);
-      return {phase:"curtain",caption:t>3.1?"Tettel.":"",flashColor:"#ffeaae",
-        blackout:Math.max((reduced?.22:1)*(1-ease(t,0,.45)),ease(t,5.66,6.3)),done:t>=6.32};
+      return {phase:"curtain",caption:t>3.1?"Tettel.":"",flashColor:"#160913",
+        blackout:Math.max(cover,ease(t,5.66,6.3)),done:t>=6.32};
     },
     dispose:()=>worker.dispose(),
   };

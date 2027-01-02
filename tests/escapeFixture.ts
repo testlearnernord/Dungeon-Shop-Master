@@ -1,4 +1,5 @@
 import {displayKeepsakes} from "../src/game/escapeKeepsakes.ts";
+import {Ray} from "@babylonjs/core/Culling/ray";
 import {Engine} from "@babylonjs/core/Engines/engine";
 import {Scene} from "@babylonjs/core/scene";
 import {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
@@ -92,7 +93,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         return result;
       };
       const cast=kind==="ghoul"?["hunters",3] as const:kind==="replacement"?["notary",1] as const:
-        kind==="retirement"?["visitor",6] as const:null;
+        kind==="retirement"?["visitor",6] as const:kind==="market"?["neighbour",2] as const:null;
       const hq=!!cast&&import.meta.env.VITE_HQ_SHOP_PREVIEW==="1";
       // The fixture seeks through fishing much faster than a player. Let the
       // background queue load before seeking to the knock.
@@ -103,8 +104,9 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       while((!assembled()||story.castReady?.()===false)&&performance.now()<deadline)
         await new Promise(r=>setTimeout(r,40));
       if(!assembled()||story.castReady?.()===false)throw Error(kind+" never assembled the cast");
-      step(.1);
+      story.walk(0);
       await draw("start");
+      step(.1);
       if(kind==="table"||kind==="glass"||kind==="boot"||kind==="retirement")await enclosed();
       let end=-1;
       if(kind==="trapdoor"||kind==="wake"||kind==="ferry"){
@@ -118,9 +120,21 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         p.x=2.74;p.z=6.9;step(1.1);p.x=-2.64;p.z=10;step(.1);
         p.x=.37;p.z=12.4;end=step(.1);
       }
+      if(kind==="market"){
+        step(2.6);
+        if(!story.interact!())throw Error("missing pie customer");
+        step(2.8);await draw("order");
+        if(!story.interact!())throw Error("missing honey drop customer");
+        end=step(2.5);
+        if(sounds.filter(c=>c==="register-cash").length!==2)throw Error("wrong market sale count");
+      }
       if(kind==="retirement"){
         p.z=2;step(.1);story.interact!();step(1.04);story.interact!();step(2.4);
-        eye.x=.25;await draw("fish");story.interact!();end=step(5);
+        eye.x=.25;await draw("fish");
+        const acrossLake=new Ray(p.clone(),new Vector3(0,0,1),19);
+        if(scene.pickWithRay(acrossLake,m=>m.name==="freedom")?.hit)
+          throw Error("the hillside crosses the view from the fishing chair");
+        story.interact!();end=step(5);
         if(!sounds.includes("fishing-catch"))throw Error("no catch");
       }
       if(kind==="replacement"){
@@ -138,7 +152,10 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       if(kind==="lastCustomer"){p.z=2.42;end=step(.1);}
       if(kind==="mimic"){p.z=2.97;step(1.76);await draw("teeth");p.z=8.5;end=step(.1);await enclosed();}
       if(kind==="well"){
+        player.rotation.x=1.21;
         p.z=2.3;step(1.7);await draw("fall");
+        if(eye.x>Math.PI/2)throw Error("well dive turned the horizon upside down");
+        player.rotation.x=0;
         step(2.31);await draw("foundry");
         p.x=4.26;p.z=-3.4;step(1.58);
         if(p.x!==4.26||p.z!==-3.4)throw Error("movement in the arena was blocked");
@@ -168,7 +185,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       }
       if(kind==="credits"){
         p.z=4;step(4);if(story.score!=="credits")throw Error("no fanfare");
-        p.z=27;end=step(14);
+        p.x=1.6;p.z=27;eye.y=-2.7;end=step(14);
       }
       if(kind==="home"){
         const companion=scene.getTransformNodeByName("walking-companion")!;
@@ -192,6 +209,33 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       let done=false;
       for(let i=0;!done&&i<=(kind==="well"||kind==="trapdoor"?445:360);i++){
         const beat=story.finish(i/20,false);done=beat.done;
+        if(kind==="table"&&i===33){
+          if(eye.x<.6)throw Error("the trap is below the frame");
+          await draw("spikes");
+        }
+        if(kind==="stairs"&&i===26){
+          const aim=Math.atan2(.28-p.x,1.36-p.z);
+          if(Math.abs(Math.sin(eye.y-aim))>.09||Math.cos(eye.y-aim)<0)throw Error("missed the gate");
+          await draw("arrival");
+        }
+        if(kind==="ghoul"&&(i===24||i===25)){
+          if(sounds.includes("ghoul-hurt")!==(i===25)||beat.phase!==(i===25?"slain":"attack"))
+            throw Error("the hit and the downswing disagree");
+        }
+        if(kind==="glass"&&i===70){
+          await draw("receipt");
+          const pixels=await engine.readPixels(0,0,canvas.width,canvas.height);
+          let ink=0;
+          for(let j=0;j<pixels.length;j+=4)
+            if(pixels[j]>100&&pixels[j]>pixels[j+1]*2&&pixels[j+1]<90)ink++;
+          if(ink<1200||sounds.filter(s=>s==="cottage-knock").length!==1)
+            throw Error("missing return stamp");
+        }
+        if(kind==="credits"&&i===18){
+          if(scene.meshes.filter(m=>m.name==="house-curtain"&&m.isEnabled()).length!==2)
+            throw Error("the stage change is exposed");
+          await draw("curtains");
+        }
         if(kind==="credits"&&i===65){
           await draw("stage");
           await enclosed();
@@ -218,7 +262,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
             throw Error("the reply must land in the quiet bedroom");
           await snap("home-portrait",canvas.toDataURL("image/jpeg",.9));
         }
-        if((kind==="home"?[51,90,178]:kind==="glass"?[19,66,142]:kind==="ghoul"?[14,36]:kind==="penny"?[25,46]:kind==="well"?[6,10,176,292,328,376,405]:[73,109,144]).includes(i)&&!done&&!beat.rendered)await draw("beat"+i);
+        if((kind==="home"?[51,90,178,193]:kind==="glass"?[19,66,142]:kind==="ghoul"?[14,24,27,36]:kind==="penny"?[25,46]:kind==="well"?[6,10,176,292,328,376,405]:[73,109,144]).includes(i)&&!done&&!beat.rendered)await draw("beat"+i);
       }
       if(kind==="retirement"&&sounds.filter(c=>c==="hero-step").length!==4)throw Error("visitors did not walk in");
       if(kind==="boot"&&sounds.filter(c=>c==="hero-step").length!==3)throw Error("boot hops lost sync");

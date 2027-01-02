@@ -1,9 +1,9 @@
 import {test,expect} from "@playwright/test";
 
 for(const [title,rooms,expected] of [
-  ["the binding, valley, rescue, ferry and wake",
-   ["choices","leash","daylight","trapdoor","ferry","wake"],
-   ["choices","leash","daylight","fall","blackout","entrance","arrival","drag","shop","crossing","bank","vigil","refused"]],
+  ["the binding, valley, rescue, ferry, wake and market",
+   ["choices","leash","daylight","trapdoor","ferry","wake","market"],
+   ["choices","leash","daylight","fall","blackout","entrance","arrival","drag","shop","crossing","bank","vigil","refused","tomorrow","lightning"]],
   ["the other side, pension, both contracts, stair, reunion, mimic and well",
    ["table","retirement","replacement","replacement","stairs","lastCustomer","mimic","well"],
    ["trap","master","knock","customers","refuse","signature","gate","hatch",
