@@ -40,6 +40,13 @@ export function readHqPreviewAssets(directory,{deployed=false}={}){
 }
 
 /** Only an explicitly constructed preview build/server receives these files. */
+// Legacy dev servers have just one story actor that needs this library.
+// Share a single materialization across simultaneous manifest requests.
+export function lazyHqPreviewAssetsPlugin(load){
+  let files;
+  return modelPlugin("dsm-story-assets",HQ_PREVIEW_PATH,()=>files??=load());
+}
+
 export function hqPreviewAssetsPlugin(directory){
   return modelPlugin("dsm-hq-preview-assets",HQ_PREVIEW_PATH,readHqPreviewAssets(directory));
 }
@@ -68,7 +75,7 @@ function modelPlugin(name,path,files){
         const relative=url.startsWith(prefix)?url.slice(prefix.length):
           url.startsWith("/"+path)?url.slice(path.length+1):null;
         if(relative===null)return next();
-        const data=files.get(relative);
+        const data=(typeof files==="function"?files():files).get(relative);
         if(!data)return next();
         res.setHeader("Content-Type",relative.endsWith(".glb")?"model/gltf-binary":"application/json");
         res.setHeader("Content-Length",data.length);
@@ -76,6 +83,7 @@ function modelPlugin(name,path,files){
       });
     },
     generateBundle(){
+      if(typeof files==="function")return;
       for(const [name,source] of files)this.emitFile({type:"asset",fileName:path+name,source});
     },
   };

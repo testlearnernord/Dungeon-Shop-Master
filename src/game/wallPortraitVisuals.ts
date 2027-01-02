@@ -11,7 +11,7 @@ import {SECRET_DOOR} from "./secretDoorSwing.ts";
 /** Galvik's lost beloved is a FIXED architectural interaction at the private
  * bedroom's hidden opening. This deliberately does not use movable furniture.
  * A save records only whether the door is open, not its camera animation. */
-export function setupWallPortraitVisuals(scene:Scene,store:GameStore):Mesh[]{
+export function setupWallPortraitVisuals(scene:Scene,store?:GameStore):Mesh[]{
   const hinge=new TransformNode("galvik-portrait-secret-hinge",scene);
   hinge.position.set(SECRET_DOOR.hingeX,0,SECRET_DOOR.hingeZ);
   const panel=new TransformNode("galvik-portrait-secret-panel",scene);
@@ -50,6 +50,12 @@ export function setupWallPortraitVisuals(scene:Scene,store:GameStore):Mesh[]{
     add("edge-"+side,SECRET_DOOR.width,.08,.12,0,1.50+side*1.30,.05);
   }
   const blocker=scene.getMeshByName("cellar-portrait-barrier");
+  // A memory borrows the open passage without subscribing to a campaign.
+  if(!store){
+    hinge.rotation.y=SECRET_DOOR.openAngle;
+    if(blocker)blocker.checkCollisions=false;
+    return interactables;
+  }
   let angle=store.state.cellarDoorOpen?SECRET_DOOR.openAngle:0;
   hinge.rotation.y=angle;
   const sync=()=>{

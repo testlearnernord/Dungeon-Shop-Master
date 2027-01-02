@@ -18,7 +18,7 @@ export const TETTEL_VISUAL_HEIGHT=1.65;
 export interface TettelVisual {
   readonly root:TransformNode;
   readonly ready:Promise<boolean>;
-  sit(anchor:Vector3,lookAt:Vector3,time:number):void;
+  sit(anchor:Vector3,lookAt:Vector3,time:number,weight?:number):void;
   standOn(ground:(z:number)=>number):void;
   dragGrip():Vector3;
   readonly canWave:boolean;
@@ -252,12 +252,12 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   })();
   return {
     root,ready,animate,
-    sit(anchor,lookAt,time){
+    sit(anchor,lookAt,time,weight=1){
       if(!seat||disposed)return;
       const yaw=Math.atan2(lookAt.x-anchor.x,lookAt.z-anchor.z)-root.rotation.y;
       animate("idle",time,0,null,Infinity,Math.atan2(Math.sin(yaw),Math.cos(yaw)),-.12,"player",false,0,time-seatTime);
       seatTime=time;
-      seat(anchor);
+      seat(anchor,weight);
     },
     get canWave(){return !!armPose&&!root.metadata.cargoItem&&carryBlend<.02;},
     wave(blend,swing){
@@ -333,17 +333,17 @@ function seatedPose(root:TransformNode,nodes:TransformNode[],rig:TransformNode){
     thigh:bone(side+"UpLeg"),shin:bone(side+"Leg"),arm:findArm(nodes,side),
   }));
   const point=(node:TransformNode)=>node.computeWorldMatrix(true).getTranslation();
-  return (anchor:Vector3)=>{
-    root.position.addInPlace(anchor.subtract(point(hips)));
+  return (anchor:Vector3,weight:number)=>{
+    root.position.addInPlace(anchor.subtract(point(hips)).scaleInPlace(weight));
     const forward=new Vector3(Math.sin(root.rotation.y),0,Math.cos(root.rotation.y));
     for(const {thigh,shin,arm} of legs){
       if(!thigh||!shin)continue;
-      aimBone(thigh,point(thigh).add(forward).addInPlaceFromFloats(0,-.16,0),1);
+      aimBone(thigh,point(thigh).add(forward).addInPlaceFromFloats(0,-.16,0),weight);
       const knee=point(shin);
-      aimBone(shin,knee.add(Vector3.Down()),1);
+      aimBone(shin,knee.add(Vector3.Down()),weight);
       if(arm){
-        reachRigWrist(arm,knee.subtract(forward.scale(.106)).addInPlaceFromFloats(0,.132,0),Vector3.Down());
-        orientRigPalm(rig,arm,Vector3.Down(),1,forward);
+        reachRigWrist(arm,knee.subtract(forward.scale(.106)).addInPlaceFromFloats(0,.132,0),Vector3.Down(),weight);
+        orientRigPalm(rig,arm,Vector3.Down(),weight,forward);
       }
     }
   };

@@ -9,7 +9,8 @@ import {cottage} from "./escapeCottage.ts";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {visionSky} from "./escapeFields.ts";
 import {mountainPass} from "./escapePines.ts";
-import {dialogue,thresholdLines as lines} from "./escapeDialogue.ts";
+import {createGalvikBody} from "./galvikBody.ts";
+import {thresholdLines as lines} from "./escapeDialogue.ts";
 import {noticeBoard,glass} from "./escapeUnderworld.ts";
 import {ease} from "./escapeJourney.ts";
 import {scoreEffects,type EscapeStage,type EscapeContext,type EscapeStory} from "./escapeStage.ts";
@@ -22,7 +23,7 @@ export function createBoot(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
   const cabin=cottage(stage,13,true);
   scene.fogMode=Scene.FOGMODE_EXP2;scene.fogDensity=.049;
   scene.clearColor.set(.36,.44,.58,1);scene.fogColor=new Color3(.36,.44,.58);
-  const prints=new Stonework(scene,"one-left-foot");
+  const prints=new Stonework(scene,"paired-footprints");
   const sole=metal(scene,"sole","#475061");
   // Windblown drifts across the far end of the lane, beyond the footprints.
   for(let i=0;i<7;i++){
@@ -30,14 +31,51 @@ export function createBoot(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
     prints.add(drift,snow,(i%3-1)*3.1,-.38,-17-i*1.53);
   }
   for(let i=0;i<18;i++){
-    const x=.29*Math.sin(i*.48),z=.62*i+.83;
-    prints.block(sole,x,.004,z,.117,.006,.107).rotation.y=-.12;
-    prints.drum(sole,x-.026,.006,z+.163,.153,.008,.153,12).scaling.z=1.38;
-    for(let j=0;j<3;j++)prints.block(snow,x-.025,.013,z+.12+j*.052,.161,.006,.014);
+    const side=i%2?1:-1;
+    const x=.29*Math.sin(i*.48)+side*.115,z=.62*i+.83;
+    prints.block(sole,x,.004,z,.117,.006,.107).rotation.y=side*.12;
+    prints.drum(sole,x+side*.025,.006,z+.163,.153,.008,.153,12).scaling.z=1.38;
+    for(let j=0;j<3;j++)prints.block(snow,x+side*.025,.013,z+.12+j*.052,.161,.006,.014);
   }
-  prints.block(woodEdge,.04,.48,14.14,3.3,.96,.96);
-  prints.block(woodEdge,0,.98,14.14,3.65,.079,1.08);
-  const flicker=brazier(scene,prints,iron,-1.69,1.12,15.16,false);
+  const {wood:oak}=shopFinish(scene);
+  const stew=metal(scene,"winter-stew","#a7441b"),glaze=metal(scene,"stoneware","#38616b");
+  const wool=metal(scene,"checked-runner","#7f2635"),linen=metal(scene,"thread","#efc484");
+  // A single place setting. The stool matches the seated height of the
+  // merchant rig. Keep the entire front open to the window.
+  prints.block(oak,0,.837,14.21,2.38,.096,.76);
+  prints.block(woodEdge,0,.483,14.96,.68,.095,.64);
+  for(const s of [-1,1]){
+    for(const d of [-1,1]){
+      prints.block(woodEdge,s*.984,.43,14.21+d*.27,.12,.76,.105);
+      prints.block(oak,s*.23,.26,14.96+d*.241,.072,.37,.075);
+    }
+    for(let i=0;i<5;i++){
+      const y=.18+.24*i;
+      prints.drum(oak,2.4*s,y,16.58,.22,1.34,.235,9).rotation.z=1.56;
+      prints.drum(oak,2.4*s,y,16.86,.22,1.34,.235,9).rotation.z=1.56;
+    }
+  }
+  prints.block(wool,-.68,.892,14.21,.56,.014,.77);
+  prints.block(wool,-.68,.721,13.821,.56,.352,.014);
+  for(const s of [-1,1])prints.block(linen,-.68+s*.218,.72,13.81,.023,.34,.015);
+  prints.drum(glaze,-.71,1.008,14.19,.137,.22,.186,22);
+  prints.ring(gold,-.71,1.113,14.19,.191,.013).rotation.x=0;
+  prints.ring(glaze,-.81,1.015,14.19,.116,.023);
+  prints.drum(glaze,.224,.964,14.31,.188,.145,.372,28);
+  prints.drum(stew,.224,1.046,14.31,.349,.013,.35,28);
+  prints.ring(linen,.224,1.045,14.31,.372,.016).rotation.x=0;
+  for(let i=0;i<9;i++)
+    prints.block(i%2?linen:oak,.224+.125*Math.sin(i*12),1.054,14.31+.077*Math.cos(i*23),.038,.017,.041);
+  prints.block(woodEdge,0,1.75,16.67,3.55,.105,.69);
+  for(let i=0;i<7;i++){
+    const x=i*.49-1.42;
+    prints.drum(i%2?glaze:bronze,x,1.95,16.63,.32,.28,.27,12);
+    prints.drum(iron,x,2.13,16.63,.155,.13,.24,10);
+  }
+  const flicker=brazier(scene,prints,iron,-1.69,1.12,15.16);
+  stage.lamp(-1.41,1.67,14.87,"#ff9755",1.58,4.7);
+  const key=stage.lamp(.92,2.12,14.25,"#ffe6c0",1.31,3);
+  key.specular.setAll(.18);
   prints.finish();
   const flakes=new TransformNode("flurries",scene),flurry=new Stonework(scene,"flurry");
   const frost=glass(scene,"#d6edff");
@@ -46,64 +84,62 @@ export function createBoot(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
     for(let j=0;j<2;j++)flurry.block(frost,x,(i*.411%6)+6*j,z,.018,.024,.015);
   }
   flurry.finish(flakes);
-  function boot(name:string,x:number,z:number,scale:number,shade:string){
-    const leather=metal(scene,name,shade,.15);
-    const root=new TransformNode(name,scene),shoe=new Stonework(scene,name);
-    root.position.set(x,1.022,z);root.scaling.setAll(scale);
-    shoe.drum(leather,0,.37,0,.255,.51,.306);
-    shoe.drum(woodEdge,0,.61,0,.34,.11,.364);
-    shoe.drum(sole,0,.672,0,.282,.01);
-    shoe.add(MeshBuilder.CreateSphere("toe",{diameterX:.32,diameterY:.25,diameterZ:.55},scene),leather,0,.158,-.123);
-    shoe.block(iron,0,.048,-.116,.3,.06,.474);
-    shoe.drum(woodEdge,0,.286,0,.301,.076);
-    shoe.block(gold,0,.294,-.153,.089,.073,.021);
-    for(let i=0;i<4;i++)shoe.block(bronze,0,.361+i*.048,-.146,.09,.019,.016).rotation.z=i%2?.39:-.39;
-    shoe.finish(root);return root;
-  }
-  const free=boot("emancipated-boot",-.77,14.22,1.18,"#692f19");
-  const partner=boot("wife",.77,14.22,.95,"#a33336");
-  const children=[boot("little-left",.18,13.89,.57,"#9c5f22"),boot("little-right",.47,13.93,.48,"#884829")];
-  const drapes=[-1,1].map(s=>{
-    const rod=new TransformNode("drape",scene),folds=new Stonework(scene,"curtain");
-    const velvet=metal(scene,"wine","#8d1c26",.04);
-    rod.position.set(s*1.67,1.5,12.85);
-    for(let i=0;i<19;i++)folds.drum(velvet,-s*(i+.48)*.09,0,.025*Math.sin(i*3),.15,1.58,.11);
-    folds.finish(rod);return rod;
-  });
-  const voice=dialogue(sfx,["boot"]);
+  const spoon=new TransformNode("soup-spoon",scene),silver=new Stonework(scene,"spoon");
+  silver.drum(bronze,0,.153,0,.021,.294,.033,9);
+  silver.add(MeshBuilder.CreateSphere("bowl",{diameterX:.077,diameterY:.097,diameterZ:.025},scene),gold,0,0,0);
+  silver.finish(spoon);
+  const guest=createGalvikBody(scene,"free-galvik","elder");
+  guest.root.rotation.y=Math.PI;
   const start=lens.position.clone(),heading=lens.rotation.clone();
   let time=0,knock=false;
-  const hops=scoreEffects(sfx,[[1.61,"hero-step"],[1.99,"hero-step"],[2.68,"hero-step"]]);
+  const beats=scoreEffects(sfx,[[.68,"timber-strain"],[9.66,"timber-strain"],[11.37,"supper-spoon"],[12.41,"supper-spoon"]]);
   function pose(t:number){
-    hops(t);clouds(time+t);cabin.update(time+t);flicker(time+t);
-    flakes.position.set(.56*Math.sin((time+t)*.62),-((time+t)*.78%6),0);
-    partner.rotation.y=-.51+.69*ease(t,.41,1);
-    children.forEach((c,i)=>c.position.y=1.02+.061*Math.max(0,Math.sin((time+t)*6+i)));
-    free.rotation.y=.72*(1-ease(t,0,.79))-.38*ease(t,2.1,2.68);
-    free.position.z=14.22-.31*ease(t,1.07,2.68);
-    free.position.y=1.03+.111*Math.abs(Math.sin(3*Math.PI*ease(t,1.07,2.68)));
-    free.position.x=-.77+.52*ease(t,1.07,2.68);
-    free.rotation.z=.21*Math.sin(t*5)*ease(t,1,1.27)*(1-ease(t,2.27,2.65));
-    drapes.forEach(d=>d.scaling.x=.081+.919*ease(t,3.21,4.98));
-    voice.update(t>5.34?"boot":undefined);
+    const clock=time+t;
+    clouds(clock);cabin.update(clock);flicker(clock);
+    flakes.position.set(.56*Math.sin(clock*.62),-((clock*.78)%6),0);
+    const up=ease(t,.54,1.98)*(1-ease(t,9.24,10.64));
+    const look=ease(t,.22,1.14)*(1-ease(t,9.47,10.92));
+    const speaking=t>3.32&&t<6.57||t>8.38&&t<9.91;
+    const tap=t<10.41?0:Math.sin(Math.PI*(t-11.37)/1.04)**2*ease(t,10.41,10.96);
+    const eat=.5+.5*Math.sin(clock*2.7);
+    const lift=t>0?tap:eat*.62;
+    guest.root.position.set(0,-.331+.427*up,14.976-.091*up);
+    spoon.position.set(.236-.046*lift,1.063+.09*up+.113*lift,14.478-.031*lift);
+    spoon.rotation.set(.68-.32*up+.11*lift,0,-.24);
+    const hand=Vector3.TransformCoordinates(new Vector3(0,.247,0),spoon.computeWorldMatrix(true));
+    const local=Vector3.TransformCoordinates(hand,guest.root.computeWorldMatrix(true).clone().invert());
+    guest.pose({time:clock,seated:1-up,nod:.36*(1-look)+.047*Math.sin(clock*2.2)+.113*ease(t,8.36,9.34),
+      jaw:speaking?.22+.19*Math.sin(29*t)+.06*Math.sin(13*t):0,
+      hands:[
+        {wrist:local.add(new Vector3(-.052,.07,-.066)),forward:new Vector3(.28,-.45,1),palm:new Vector3(1,-.28,.08),curl:.83,
+          contact:{point:hand,amount:1}},
+        {wrist:new Vector3(.38,1.32-.33*up,.456),forward:new Vector3(-.3,-.17,1),palm:Vector3.Down(),curl:.17},
+      ]});
+  }
+  function near(){
+    const {x,z}=lens.position;
+    return z>10.55&&Math.cos(lens.rotation.y-Math.atan2(-x,14.96-z))>.68&&Math.abs(lens.rotation.x)<.72;
   }
   return {
+    castReady:expired=>guest.available||(!guest.settled&&!expired?false:"unavailable"),
     walk(dt){
       time+=dt;pose(0);
       const p=lens.position;
       p.x=Math.max(-1.43,Math.min(1.43,p.x));p.z=Math.max(-1,Math.min(11.98,p.z));
       start.copyFrom(p);heading.copyFrom(lens.rotation);return knock?0:-1;
     },
-    interact(){if(lens.position.z<10.55||knock)return false;knock=true;sfx.play("cottage-knock");return true;},
-    caption:()=>lens.position.z>=10.55?"Knock on the window   ·   E":time<4?"One set of footprints. All left.":"",
-    finish(t){
-      pose(t);
-      const q=ease(t,0,1.35);
-      lens.position.set(start.x*(1-q),1.7-.18*q,start.z+(11.52-start.z)*q);
-      lens.rotation.set(heading.x*(1-q)+.075*q,Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*(1-q),0);
-      return {phase:t<3.21?"family":"drapes",caption:t>5.54&&t<8.76?"Good for you, you little bastard.":"",
-        blackout:ease(t,8.35,9.23),done:t>9.24};
-    },dispose:voice.dispose,
+    interact(){if(!near()||knock)return false;knock=true;sfx.play("cottage-knock");return true;},
+    caption:()=>near()?"Knock on the window   ·   E":time<4?lines["winter.trail"]:"",
+    finish(t,reduced){
+      beats(t);pose(t);
+      const q=ease(t,0,1.35),lean=ease(t,2.15,5.75),pan=ease(t,9.61,11.31);
+      lens.position.set(start.x*(1-q)-.14*lean,1.7-.16*q-.179*pan,start.z+(12.34-start.z)*q+.16*lean);
+      lens.rotation.set(heading.x*(1-q)-.037*q+.144*pan,Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*(1-q)+.064*lean,0);
+      if(!reduced)lens.fov=.96-.25*lean+.1*pan;
+      return {phase:t<9.91?"winter":"supper",caption:t<1.42?"":t<3.32?lines["winter.ask"]:t<6.57?lines["winter.no"]:
+        t<8.38?lines["winter.could"]:t<10.07?lines["winter.first"]:"",
+        blackout:ease(t,13.35,13.45),done:t>=13.45};
+    },dispose:guest.dispose,
   };
 }
 

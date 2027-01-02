@@ -24,6 +24,8 @@ type PresentationMode="world"|"scaled"|"miniature";
 export interface HqPresentationIdentity {
   readonly id:string;
   readonly name:string|null;
+  /** Named story actors can have a fixed portrait without entering the campaign roster. */
+  readonly portraitOverride?:{portrait:number;body:HqHeroBody};
   readonly traits?:readonly TraitId[];
   readonly role:AdventurerRole;
   readonly equipment:{readonly weapon:string|null;readonly armor:string|null};
@@ -69,7 +71,8 @@ export class HqHeroPresentation {
     assets:HqHeroSceneAssets,weaponAssets:HqWeaponAssets,garmentAssets:HqHeroGarmentAssets,library:HqHeroPreviewLibrary,
     private readonly release:()=>void,preview?:NonNullable<ReturnType<typeof hqAppearanceForIdentity>>,headAssets?:HqRuntimeHeadAssets,mode:PresentationMode="world"){
     const miniature=this.miniature=mode==="miniature";
-    const appearance=preview??hqAppearanceForIdentity(identity.id,identity.name);
+    const fixed=identity.portraitOverride;
+    const appearance=preview??(fixed?hqAppearanceForPreview(fixed.portrait,fixed.body):hqAppearanceForIdentity(identity.id,identity.name));
     this.appearance=appearance;
     const body=appearance?.body;
     if(!body){

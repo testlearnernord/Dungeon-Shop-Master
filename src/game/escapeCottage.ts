@@ -4,7 +4,7 @@ import {metal,Stonework,aura,contact} from "./arenaDressing.ts";
 import {shopFinish} from "./shopJoinery.ts";
 import type {EscapeStage} from "./escapeStage.ts";
 
-/** Local front at z=0. Either an open window into the boot's parlour or
+/** Local front at z=0. Either an open window into the snowbound parlour or
  * a hinged oak door under the porch of the house on the lane. */
 export function cottage({scene,lamp}:EscapeStage,z:number,winter=false){
   const root=new TransformNode("cottage",scene);root.position.z=z;

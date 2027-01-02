@@ -55,13 +55,7 @@ function laidBody(body:HeroVisual,at:Vector3){
  body.root.parent=null;body.root.position.copyFrom(at);
  body.root.rotationQuaternion=Quaternion.RotationYawPitchRoll(0,Math.PI/2,0);slackBody(body,0);
 }
-export function setupTutorialShopBody(scene:Scene){
- const drag=createBodyDrag(employeeFloorY);
- let body:HeroVisual|null=null;let id="";
- const detail=corpseDetail(scene);
- let resting:HeroVisual|null=null,restingId="";
- const restingPoint=new Vector3(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.39,GRAVEYARD_POSITION.z-.92);
- const graves=new Map<string,Mesh>();
+export function createGraveyardFixture(scene:Scene){
  const fixture=new TransformNode("cellar-graveyard-root",scene);
  const paint=new StandardMaterial("graveyard-stone",scene);paint.diffuseColor=new Color3(.28,.29,.32);
  const gold=new StandardMaterial("graveyard-runes",scene);gold.emissiveColor=new Color3(.49,.32,.13);
@@ -86,6 +80,18 @@ export function setupTutorialShopBody(scene:Scene){
  for(const m of scene.meshes.filter(m=>m.name.startsWith("graveyard-")&&!m.parent)){m.parent=fixture;m.position.x-=GRAVEYARD_POSITION.x;m.position.z-=GRAVEYARD_POSITION.z;}
  monument.isPickable=head.isPickable=trim.isPickable=true;
  const vigil=new PointLight("graveyard-vigil",new Vector3(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+1.15,GRAVEYARD_POSITION.z-.65),scene);vigil.diffuse=new Color3(1,.55,.24);vigil.intensity=.48;vigil.range=3.2;
+ fixture.position.set(GRAVEYARD_POSITION.x,0,GRAVEYARD_POSITION.z);
+ return {fixture,monument,gold,vigil};
+}
+
+export function setupTutorialShopBody(scene:Scene){
+ const drag=createBodyDrag(employeeFloorY);
+ let body:HeroVisual|null=null;let id="";
+ const detail=corpseDetail(scene);
+ let resting:HeroVisual|null=null,restingId="";
+ const restingPoint=new Vector3(GRAVEYARD_POSITION.x,CELLAR_FLOOR_Y+.39,GRAVEYARD_POSITION.z-.92);
+ const graves=new Map<string,Mesh>();
+ const {fixture,monument,gold,vigil}=createGraveyardFixture(scene);
  return (state:GameState,tettel:TettelVisual)=>{
   const pose=cellarGraveyardPose(state);fixture.position.set(pose.x,0,pose.z);fixture.rotation.y=pose.rotation*Math.PI/2;
   const rest=graveyardPoint(pose,0,-.92);restingPoint.set(rest.x,CELLAR_FLOOR_Y+.39,rest.z);

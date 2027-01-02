@@ -65,3 +65,32 @@ test("the shop controller keeps a held step, mouse look and the same reticle thr
   await expect.poll(async()=>Math.abs((await inspect()).yaw-back.yaw)).toBeGreaterThan(.005);
   expect(errors).toEqual([]);
 });
+
+test("the abandoned shop reverses the entrance, keeps WASD and cancels back to the real till",async({page})=>{
+  test.setTimeout(155000);
+  const errors:string[]=[];
+  page.on("pageerror",error=>errors.push(error.message));
+  await page.goto("./?e2e-main-menu&e2e-pause-world");
+  await page.locator("#menu-dev").click();
+  await expect(page.locator("#save-status")).toContainText("Dev Mode",{timeout:50000});
+  const inspect=()=>page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectThreshold());
+  const ward=page.locator("#threshold"),before=await inspect();
+  await page.evaluate(async()=>(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectPlayer({x:-4,y:1.7,z:10.98}));
+  await expect(page.locator(".ward-hint")).toContainText("Choose escape",{timeout:20000});
+  await page.keyboard.press("e");
+  await page.getByRole("button",{name:/The Last Customer/}).click();
+  await expect(ward).toHaveAttribute("data-journey","lastCustomer",{timeout:45000});
+  const start=await inspect();
+  expect(Math.cos(start.yaw-start.playerYaw)).toBeCloseTo(-1);
+  await page.keyboard.down("w");
+  try{await expect.poll(async()=>(await inspect()).walkZ).toBeLessThan(4);}
+  finally{await page.keyboard.up("w");}
+  await page.keyboard.down("s");
+  try{await expect.poll(async()=>(await inspect()).walkZ).toBeGreaterThan(4.5);}
+  finally{await page.keyboard.up("s");}
+  await page.keyboard.press("q");
+  await expect(ward).not.toHaveAttribute("data-journey","lastCustomer");
+  await expect.poll(async()=>(await inspect()).scenes).toBe(before.scenes);
+  expect((await inspect()).playerZ).toBeCloseTo(-4.5,1);
+  expect(errors).toEqual([]);
+});

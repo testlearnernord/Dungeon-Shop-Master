@@ -93,6 +93,8 @@ test("the companion speaks only her part and lets the portrait have the last wor
       assert(a>previous&&b>a);
       const speech=homeSpeech(name,(a+b)/2);
       assert.equal(speech.jaw>0,her);
+      assert.equal(speech.speechTime,her?(a+b)/2-a:undefined);
+      assert.equal(homeSpeech(name,a).speechTime,her?0:undefined);
       assert.equal(speech.caption,(her?"":"Galvik: ")+words);
       assert.deepEqual(homeSpeech(name,b),{caption:"",jaw:0});
       previous=b;

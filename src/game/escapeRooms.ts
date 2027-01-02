@@ -10,7 +10,8 @@ import {createCredits,createHome} from "./escapeHome.ts";
 import {createWell} from "./escapeWell.ts";
 import {createRetirement} from "./escapeRetirement.ts";
 import {createTable,createMimic} from "./escapeTreasury.ts";
-import {createReplacement,createLastCustomer} from "./escapeBargain.ts";
+import {createLastCustomer} from "./escapeVigil.ts";
+import {createReplacement} from "./escapeBargain.ts";
 import {createStairs} from "./escapeStairs.ts";
 import {createMarket} from "./escapeMarket.ts";
 import {createTrapdoor} from "./escapeTrapdoor.ts";
@@ -71,7 +72,7 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
     undefined:stories[kind](stage,context);
   function walk(dt:number){
     const wasOutside=lens.position.z>=gate+1.1;
-    if(dt>0)walkThroughThreshold(player,lens,!story?.controls);
+    if(dt>0)walkThroughThreshold(player,lens,!story?.controls,story?.reverseEntrance);
     return passage?passage.walk(dt):story?story.walk(dt):corridor(dt,wasOutside);
   }
   const render=story?.render??(()=>scene.render());

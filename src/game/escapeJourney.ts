@@ -88,6 +88,7 @@ export function homeSpeech(exchange:Exchange,t:number){
   const line=homeLines[exchange].find(([a,b])=>t>=a&&t<b);
   if(!line)return {caption:"",jaw:0};
   const [a,b,her,words]=line;
-  const syllables=Math.max(.02,.23+.165*Math.sin(24*t)+.18*Math.sin(t*35));
-  return {caption:(her?"":"Galvik: ")+words,jaw:her?syllables*ease(t,a,a+.13)*(1-ease(t,b-.22,b)):0};
+  const elapsed=t-a;
+  const syllables=Math.max(.02,.23+.165*Math.sin(24*elapsed)+.18*Math.sin(elapsed*35));
+  return {caption:(her?"":"Galvik: ")+words,speechTime:her?elapsed:undefined,jaw:her?syllables*ease(t,a,a+.13)*(1-ease(t,b-.22,b)):0};
 }

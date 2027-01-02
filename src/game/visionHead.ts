@@ -56,7 +56,6 @@ export function morph(mesh:Mesh,name:string,points:ArrayLike<number>){
 // The female rig has a higher neck cut. Use the same skull dimensions in
 // its local frame, then position both fits relative to the eyes.
 const collar=[-.026,.804,-.025,.026,.804,.025,-.03655,.937,-.0505,.03655,.937,.0505];
-const femaleCollar=collar.map((v,i)=>i%3===1?v+.032:v);
 type Part={positions:number[];indices:number[];colors:number[];open?:number[];blink?:number[]};
 
 // Galvik is outside the adventurer atlas. Keep his expression, sculpt and
@@ -68,18 +67,22 @@ const merchant={
   beard:"full",beardLength:2.55,beardThickness:2.05,mustache:1.3,hoops:false,rest:[.24,-.04],
 } as const;
 
-export async function visionHead(assets:HqRuntimeHeadAssets,parent:TransformNode,role:"lead"|"other"|"beloved"|"galvik",change=()=>0){
-  const galvik=role==="galvik",lead=role==="lead",beloved=role==="beloved";
+const olderMerchant={...merchant,hair:[242,237,221],brow:[154,142,125],skin:[193,139,110],
+  age:1,length:.48,beardLength:3.37,beardThickness:2.28,browHeight:.129,
+  shape:[.069,-.041,.16,.08,.102,.127]} as const;
+
+export async function visionHead(assets:HqRuntimeHeadAssets,parent:TransformNode,role:"lead"|"other"|"galvik"|"elder",change=()=>0){
+  const elder=role==="elder",galvik=elder||role==="galvik",lead=role==="lead";
   const scene=parent.getScene();
-  const pair=await assets.load(beloved?49:lead?41:29,beloved?"female":"male");
+  const pair=await assets.load(lead?41:29,"male");
   if(scene.isDisposed||parent.isDisposed())return;
   if(!pair)throw Error("Missing anatomical source");
-  const {oral}=pair,profile=galvik?merchant:undefined;
+  const {oral}=pair,profile=elder?olderMerchant:galvik?merchant:undefined;
   const asset=profile?{...pair.asset,skin:profile.skin,iris:profile.iris}:pair.asset;
-  const fit=hqAnatomicalIdentity(asset,fitHqAnatomicalHead(asset,beloved?femaleCollar:collar,oral),profile);
+  const fit=hqAnatomicalIdentity(asset,fitHqAnatomicalHead(asset,collar,oral),profile);
   fit.colors=hqSkinColors(fit.positions,fit.colors);
   const groom=buildHqAnatomicalGroom(asset,fit,[],profile);
-  const skull=new TransformNode(galvik?"galvik-face":beloved?"beloved-face":lead?"northman":"captive",scene);
+  const skull=new TransformNode(galvik?"galvik-face":lead?"northman":"captive",scene);
   skull.parent=parent;skull.rotation.y=Math.PI;
   skull.scaling.set(lead?2.36:2.16,2.12,2.12);skull.position.y=-fit.eyes[0].center[1]*2.12;
   if(galvik){
@@ -88,7 +91,6 @@ export async function visionHead(assets:HqRuntimeHeadAssets,parent:TransformNode
     skull.position.y=-fit.eyes[0].center[1]*2.21;
   }
   const lids:MorphTarget[]=[],lips:MorphTarget[]=[];
-  let smile:MorphTarget|undefined;
   function part(name:string,shape:Part,shade:string,shine=.045){
     if(!shape.positions.length)return;
     const mesh=new Mesh(name,scene);
@@ -105,11 +107,10 @@ export async function visionHead(assets:HqRuntimeHeadAssets,parent:TransformNode
     mat.backFaceCulling=false;
     if(lead)new Ash(mat,change,false);
     mesh.material=mat;mesh.parent=skull;mesh.isPickable=false;
-    if(beloved&&name==="windburn")smile=morph(mesh,"smile",fit.smile);
     if(shape.open)lips.push(morph(mesh,"jaw",shape.open));
     if(shape.blink){
       lids.push(morph(mesh,"blink",shape.blink));
-      if(galvik){
+      if(galvik&&!elder){
         // Reopen just one eyelid, including its lashes, from the closed pose.
         const wink=shape.blink.map((value,i)=>shape.positions[i-i%3]>0?shape.positions[i]:value);
         lids.push(morph(mesh,"one-eye",wink));
@@ -130,9 +131,26 @@ export async function visionHead(assets:HqRuntimeHeadAssets,parent:TransformNode
       groom.hair.positions[i]-=.037*ease(fit.eyes[0].center[1]-groom.hair.positions[i],.001,.059);
     }
   }
+  if(elder){
+    // Creases and hollow cheeks in skull space, kept identical across
+    // the blink and speech shapes to preserve eyelid and lip registration.
+    const eye=fit.eyes[0].center;
+    for(let i=0;i<fit.positions.length;i+=3){
+      const x=Math.abs(fit.positions[i]),h=fit.positions[i+1]-eye[1];
+      const front=ease(fit.positions[i+2],.009,.025);
+      const cheek=Math.exp(-(((x-.026)/.012)**2+((h+.022)/.012)**2))*front;
+      const brow=ease(h,.01,.018)*(1-ease(h,.026,.034))*(1-ease(x,.019,.032))*front;
+      const crease=Math.sin(1140*h+Math.cos(122*x))**6*brow;
+      for(const shape of [fit.positions,fit.blink,fit.open]){
+        shape[i+1]-=.002*cheek;
+        shape[i+2]-=.0031*cheek+.00048*crease;
+      }
+      for(let k=0;k<3;k++)groom.beardShadow[i/3*4+k]*=1-.19*cheek-.26*crease;
+    }
+  }
   const skin=part("windburn",{...fit,colors:groom.beardShadow},"#ffffff")!;
   skin.diffuseColor=Color3.FromInts(...asset.skin).scale(galvik?.79:.92);
-  part("locks",groom.hair,beloved?"#b48461":"#b6b7b4",.061);
+  part("locks",groom.hair,"#b6b7b4",.061);
   part("beard",groom.beard,galvik?"#fbeedb":"#bca284");
   part("brows",groom.brows,"#ceb499");
   part("lashes",groom.lashes,"#c6b7a3");
@@ -142,9 +160,8 @@ export async function visionHead(assets:HqRuntimeHeadAssets,parent:TransformNode
   return (time:number,jaw:number,amount:number,warmth=0)=>{
     skull.setEnabled(amount<1);
     const blink=Math.max(0,1-Math.abs(((time+(lead?0:1.75))%4.35)-2.5)/.14);
-    for(const lid of lids)lid.influence=galvik?
+    for(const lid of lids)lid.influence=elder?.14+.86*blink:galvik?
       (lid.name==="one-eye"?warmth:1-warmth):.11+.89*blink;
-    if(smile)smile.influence=warmth*(1-jaw);
-    for(const lip of lips)lip.influence=beloved?.55*jaw:jaw;
+    for(const lip of lips)lip.influence=jaw;
   };
 }

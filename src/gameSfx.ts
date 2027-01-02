@@ -728,6 +728,12 @@ export class GameSfx {
         this.tone(output,now,.19,166,68,.44,"triangle");
         this.tone(output,now+.041,.21,419,347,.084,"sine");
         break;
+      case "supper-spoon":
+        this.noise(output,now,.038,1800,.13,"bandpass");
+        this.tone(output,now,.14,866,848,.18,"sine");
+        this.tone(output,now,.26,2182,2177,.076,"sine");
+        this.tone(output,now,.23,3130,3125,.036,"sine");
+        break;
       case "auction-bell":
         this.noise(output,now,.046,2100,.21);
         this.tone(output,now,.97,1532,1526,.104,"sine");

@@ -17,7 +17,8 @@ export type MerchantView={
   ash?:number;
   seated?:boolean|number;
   boundSeat?:{anchor:TransformNode;lift:number;pose:(cuffs:readonly TransformNode[])=>void};
-  contact?:{point:Vector3;amount:number};
+  contact?:{point:Vector3;amount:number;clasp?:boolean};
+  embrace?:{points:readonly Vector3[];amount:number};
   fishing?:Vector3;
 };
 
@@ -185,7 +186,7 @@ export function createMerchantActions(
     const bound=view.boundSeat;
     bodyRoot.parent=bound?.anchor??null;
     bodyRoot.rotation.y=bound?0:yaw;
-    const lean=seat||view.fishing||view.contact?0:.075*ease(camera.rotation.x,.82,1.5);
+    const lean=seat||view.fishing||view.contact||view.embrace?0:.075*ease(camera.rotation.x,.82,1.5);
     const eyeOffset=.085+lean;
     if(bound)bodyRoot.position.setAll(0);
     else bodyRoot.position.set(camera.position.x-eyeOffset*Math.sin(yaw),camera.position.y-1.7+gait.sway,
@@ -242,6 +243,14 @@ export function createMerchantActions(
         Vector3.LerpToRef(palm,new Vector3(-side*.38,-1+1.68*heat,-.32),lift,palm);
         curl=.09+.26*heat*ease(ash,.18,.42);
       }
+      if(view.embrace){
+        const {points,amount}=view.embrace,point=points[i];
+        const to=Vector3.TransformCoordinates(point,bodyRoot.getWorldMatrix().clone().invert());
+        Vector3.LerpToRef(wrist,to.addInPlaceFromFloats(side*.074,-.028,-.081),amount,wrist);
+        Vector3.LerpToRef(forward,new Vector3(-side*.65,-.19,1),amount,forward);
+        Vector3.LerpToRef(palm,new Vector3(-side,-.58,-.16),amount,palm);
+        return {wrist,palm,forward,curl:.25*amount,contact:{point,amount}};
+      }
       const touch=i?view.fishing:view.contact?.point;
       if(touch){
         const a=i?1:view.contact!.amount;
@@ -249,9 +258,10 @@ export function createMerchantActions(
         if(i){to.x+=.057;to.y+=.028;to.z-=.024;}
         else{to.x-=.024;to.y-=.044;to.z-=.071;}
         Vector3.LerpToRef(wrist,to,a,wrist);
-        Vector3.LerpToRef(forward,new Vector3(i?-.88:-.29,i?.08:-.15,i?.29:1),a,forward);
-        Vector3.LerpToRef(palm,new Vector3(i?-.1:.25,i?-.8:.94,-.1),a,palm);
-        curl+=a*(i?.86:.055);
+        const clasp=!i&&view.contact?.clasp;
+        Vector3.LerpToRef(forward,clasp?new Vector3(.31,.14,1):new Vector3(i?-.88:-.29,i?.08:-.15,i?.29:1),a,forward);
+        Vector3.LerpToRef(palm,clasp?new Vector3(.72,-.74,-.06):new Vector3(i?-.1:.25,i?-.8:.94,-.1),a,palm);
+        curl+=a*(i?.86:clasp?.61:.055);
         return {wrist,palm,forward,curl,contact:{point:touch,amount:a}};
       }
       return {wrist,palm,forward,curl};
