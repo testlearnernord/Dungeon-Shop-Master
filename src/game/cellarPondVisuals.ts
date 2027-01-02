@@ -1,3 +1,5 @@
+import {MirrorTexture} from "@babylonjs/core/Materials/Textures/mirrorTexture";
+import {Plane} from "@babylonjs/core/Maths/math.plane";
 import {Vector2} from "@babylonjs/core/Maths/math.vector";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {ShaderMaterial} from "@babylonjs/core/Materials/shaderMaterial";
@@ -46,7 +48,7 @@ export function setupCellarPondVisuals(scene:Scene,store:GameStore):Mesh{
   return water;
 }
 
-export function createRipplingWater(scene:Scene,width:number,depth:number,setting:"pond"|"lake"="pond"){
+export function createRipplingWater(scene:Scene,width:number,depth:number,lake?:{bank:Mesh,y:number}){
   // One opaque draw. Use the same submerged flagstones as the cellar floor,
   // with local refraction, two wave directions and an expanding surface ring.
   const surface=new ShaderMaterial("cellar-pond-surface",scene,{
@@ -56,14 +58,17 @@ export function createRipplingWater(scene:Scene,width:number,depth:number,settin
       attribute vec2 uv;
       uniform mat4 worldViewProjection;
       varying vec2 vUV;
+      ${lake?"varying vec4 screen;":""}
       void main(){
         vUV=uv;
         gl_Position=worldViewProjection*vec4(position,1.0);
+        ${lake?"screen=gl_Position;":""}
       }`,
     fragmentSource:`
       precision highp float;
       varying vec2 vUV;
       uniform sampler2D bed;
+      ${lake?"uniform sampler2D reflection; varying vec4 screen;":""}
       uniform float time;
       uniform vec2 extent;
       void main(){
@@ -85,19 +90,35 @@ export function createRipplingWater(scene:Scene,width:number,depth:number,settin
         water+=vec3(.12,.45,.43)*pow(max(0.,1.-lace*.65),7.)*(.46-.31*depth);
         water+=vec3(.37,.83,.94)*(.44*max(0.,ripples)+.34*smoothstep(1.25,1.79,wave.x+.34*wave.y));
         water+=vec3(.89,.46,.19)*exp(-15.*abs(p.x+.42+.12*wave.x)-2.5*abs(p.y-.7));
-        ${setting==="lake"?`
-        // Daylight on the lake. Broaden the reflected sky towards the
-        // far bank and break the sun path up with the existing ripples.
-        float farBank=smoothstep(-9.,10.,p.y+.26*wave.x);
-        vec3 sky=mix(vec3(.045,.23,.27),vec3(.39,.75,.81),farBank);
-        float glimmer=smoothstep(.86,1.65,wave.x+.53*wave.y);
-        float sun=exp(-.51*abs(p.x+2.7+wave.x+.11*p.y));
-        water=mix(water,sky,.81)+vec3(.052,.102,.091)*wave.y;
-        water+=vec3(.98,.82,.39)*sun*(.16+.84*glimmer);
+        ${lake?`
+        // Project the reflected bank through irregular crossing wave fronts.
+        // Fade fine detail with distance to keep the horizon from shimmering.
+        float distanceFade=smoothstep(4.,24.,screen.w);
+        vec2 drift=p+vec2(.13,-.08)*time;
+        vec2 swellUV=sin(drift.yx*vec2(4.2,2.1)+sin(drift*2.7+time*.32));
+        swellUV+=.37*sin(drift*vec2(7.5,12.)+swellUV.yx+time*.64);
+        swellUV+=.18*wave*(1.-distanceFade);
+        vec2 uv=screen.xy/screen.w*.5+.5;
+        vec2 offset=swellUV*vec2(.007,.021)*(1.-.84*distanceFade);
+        vec3 hills=texture2D(reflection,clamp(uv+offset,.002,.998)).rgb;
+        float glimmer=smoothstep(1.05,1.38,swellUV.x+.43*swellUV.y);
+        float sun=exp(-.51*abs(p.x+.23*screen.w+swellUV.x));
+        water=mix(vec3(.026,.215,.226),vec3(.11,.39,.45),.51+.23*swellUV.y);
+        water=mix(water,hills*vec3(.74,.93,.97),.25+.46*distanceFade);
+        water+=vec3(.92,.83,.47)*sun*(.04+.72*glimmer)*(1.-distanceFade);
         `:""}
         gl_FragColor=vec4(water*(.34+.66*smoothstep(.0,.126,edge)),1.);
       }`
-  },{attributes:["position","uv"],uniforms:["worldViewProjection","time","extent"],samplers:["bed"]});
+  },{attributes:["position","uv"],uniforms:["worldViewProjection","time","extent"],samplers:lake?["bed","reflection"]:["bed"]});
+  if(lake){
+    // One extra draw of the static valley only. Never reflect the rig, the
+    // water itself, or the visitors waiting behind the cottage.
+    const mirror=new MirrorTexture("lake-bank",{ratio:.38},scene,false);
+    mirror.mirrorPlane=new Plane(0,-1,0,lake.y);
+    mirror.renderList=[lake.bank];
+    scene.customRenderTargets.push(mirror);
+    surface.setTexture("reflection",mirror);
+  }
   surface.setVector2("extent",new Vector2(width,depth));
   surface.setTexture("bed",shopFinish(scene).floor.diffuseTexture!);
   return surface;

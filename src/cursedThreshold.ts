@@ -359,7 +359,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       if(trip.story?.score==="silence"||kind==="lastCustomer")return 0;
       return trip.story?.gain??1;
     },
-    get marketMusic(){return !!trip&&ready&&kind==="market"&&ui.dataset.phase!=="lightning";},
+    get marketMusic(){return !!trip&&ready&&kind==="market"&&trip.story?.score!=="silence";},
     get active(){return !!trip;},
     get showsShop(){return !!trip?.passage&&ready;},
     render(seconds:number){

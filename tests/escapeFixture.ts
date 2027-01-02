@@ -238,15 +238,35 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         p.x=.37;p.z=12.4;end=step(.1);
       }
       if(kind==="market"){
-        step(2.6);
+        await enclosed();step(2.6);await draw("pie");
+        if(story.caption!().indexOf("Hot this time")<0)throw Error("wrong first order");
         if(!story.interact!())throw Error("missing pie customer");
         step(2.8);await draw("order");
         if(!story.interact!())throw Error("missing honey drop customer");
-        end=step(2.5);
+        step(2);await draw("gift");
+        if(!scene.getTransformNodeByName("gift")?.isEnabled())throw Error("missing the extra sweet");
+        end=step(.5);
         if(sounds.filter(c=>c==="register-cash").length!==2)throw Error("wrong market sale count");
       }
       if(kind==="retirement"){
-        p.z=2;step(.1);story.interact!();step(1.04);story.interact!();step(2.4);
+        if(story.interact!())throw Error("sat down from the door");
+        p.z=2;step(.1);if(p.z>1.45)throw Error("walked through the wing chair");
+        for(const x of [-1.12,1.12]){
+          p.x=x;p.z=2.44;step(.1);
+          if(!story.caption!().includes("Sit down"))throw Error("missing the side approach");
+        }
+        p.z=3.63;step(.1);p.x=0;step(.1);
+        if(!story.caption!().includes("Sit down"))throw Error("missing the front approach");
+        eye.y=Math.PI;eye.x=.42;await draw("chair");
+        p.x=1.12;step(.1);p.z=1.22;step(.1);p.x=0;eye.setAll(0);step(.1);
+        if(!story.interact!())throw Error("missing rear approach");
+        function checkChair(){
+          if(p.z>1.47&&p.z<3.36&&Math.abs(p.x)<.91&&p.y>1.66)
+            throw Error("through the backrest");
+        }
+        for(let i=0;i<56;i++){step(.05);checkChair();}
+        if(!story.interact!())throw Error("could not cast");
+        step(2.4);
         eye.x=.25;await draw("fish");
         const grip=scene.getTransformNodeByName("galvik-grounded-body-grip-1")!;
         const rod=story.merchantView?.fishing;
@@ -255,7 +275,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         const acrossLake=new Ray(p.clone(),new Vector3(0,0,1),19);
         if(scene.pickWithRay(acrossLake,m=>m.name==="freedom")?.hit)
           throw Error("the hillside crosses the view from the fishing chair");
-        story.interact!();end=step(5);
+        story.interact!();end=step(8);
         if(!sounds.includes("fishing-catch"))throw Error("no catch");
       }
       if(kind==="replacement"){
@@ -263,12 +283,38 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         step(.1);await draw("contract");story.interact!();end=step(.1);
       }
       if(kind==="stairs"){
-        for(let i=0;i<500&&end<0;i++){
-          p.z+=.206*Math.cos(eye.y);p.x+=.206*Math.sin(eye.y);
-          end=step(.05);
+        const arc=(a:number)=>{
+          p.x=3.35-3.35*Math.cos(a);p.z=3.35*Math.sin(a);
+          eye.y=a;const result=step(.05);
+          if(eye.y!==a||player.rotation.y!==0)throw Error("the tower turned the controller");
+          return result;
+        };
+        for(let i=0;i<60;i++){p.z+=.18;step(.05);}
+        if(p.y>3.32||eye.y!==0)throw Error("holding W climbed the tower");
+        const top=5.9*Math.PI;
+        for(let i=20;i<=308;i++){
+          const a=Math.min(top,i*.061);
+          arc(a);
+          if(i===130){
+            const count=sounds.length;step(1);
+            if(sounds.slice(count).join()!=="hero-step,hero-step")throw Error("no follower on the stairs");
+          }
           if(i===168||i===270)await draw("level"+i);
         }
-        if(p.y<19||!sounds.includes("hero-step"))throw Error("stairs");
+        if(p.y<19||!sounds.includes("tower-echo"))throw Error("stairs");
+        eye.y=6*Math.PI+.13;await draw("gate");await enclosed();
+        step(3.96);await draw("visitor");
+        if(story.score!=="chase"||!sounds.includes("ghoul-aggro"))throw Error("lost the chase");
+        const lower=scene.getTransformNodeByName("dungeon-ghoul-pursuer-1")!;
+        if(!lower.isEnabled()||lower.position.y!==9)throw Error("missing the second runner");
+        for(let i=0;i<200&&end<0;i++){
+          const a=top-i*.066;
+          p.x=3.35-3.35*Math.cos(a);p.z=3.35*Math.sin(a);
+          eye.y=a+Math.PI;eye.x=.34;
+          end=step(.05);
+          if(i===75)await draw("descent");
+        }
+        if(p.y>14||p.y<9||!sounds.includes("ghoul-attack"))throw Error("the lower runner missed");
       }
       if(kind==="lastCustomer"){p.z=2.42;end=step(.1);}
       if(kind==="mimic"){
@@ -378,6 +424,11 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       let done=false;
       for(let i=0;!done&&i<=(kind==="well"||kind==="trapdoor"?445:360);i++){
         const beat=story.finish(i/20,false);done=beat.done;
+        if(kind==="retirement"){
+          if(p.z>1.47&&p.z<3.36&&Math.abs(p.x)<.91&&p.y>1.66)throw Error("stood through the back");
+          if(i===136)await draw("bread");
+          if(i===320&&!beat.caption.includes("thoughtful"))throw Error("lost Tettel's delivery");
+        }
         if(kind==="mimic"&&i===134){
           if(!beat.rendered||beat.caption!=="Hundred and one.")throw Error("lost the last coin");
           await snap("mimic-till",canvas.toDataURL("image/jpeg",.9));
@@ -402,10 +453,28 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
           if(eye.x<.6)throw Error("the trap is below the frame");
           await draw("spikes");
         }
-        if(kind==="stairs"&&i===26){
-          const aim=Math.atan2(.28-p.x,1.36-p.z);
-          if(Math.abs(Math.sin(eye.y-aim))>.09||Math.cos(eye.y-aim)<0)throw Error("missed the gate");
-          await draw("arrival");
+        if(kind==="stairs"&&i===13)await draw("caught");
+        if(kind==="market"){
+          if(i===63&&story.score!=="silence")throw Error("music did not stop");
+          if(i===70){
+            const buyers=scene.transformNodes.filter(n=>/^neighbour-[01]$/.test(n.name));
+            if(buyers.length!==2||buyers.some(b=>b.position.z<6))throw Error("stuck at the counter");
+          }
+          if(i===81)await draw("flash");
+          if(i===125){
+            if(scene.getTransformNodeByName("striped-awning")!.isEnabled()||
+              !scene.getTransformNodeByName("burned-stall")!.isEnabled()||
+              scene.transformNodes.some(n=>/^neighbour-[01]$/.test(n.name)&&n.isEnabled())||
+              scene.transformNodes.filter(n=>n.name.startsWith("dungeon-ghoul-pursuer-")&&n.isEnabled()).length!==2)
+              throw Error("wrong cast or stall after lightning");
+            await draw("burning");
+          }
+          if(i===154){
+            if(!beat.caption.includes("cold")||!scene.getTransformNodeByName("cold-pie")!.isEnabled())
+              throw Error("lost the refund");
+            await draw("refund");
+          }
+          if(i===220)await draw("lunge");
         }
         if(kind==="glass"&&i===66){
           const jar=scene.getTransformNodeByName("tumbler")!,paper=scene.getTransformNodeByName("scrap")!;
@@ -487,6 +556,8 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       if(kind==="trapdoor"&&sounds.filter(c=>c==="stone-impact").length!==1)
         throw Error("the hatch must produce exactly one stone impact");
       if(kind==="retirement"&&sounds.filter(c=>c==="hero-step").length!==4)throw Error("visitors did not walk in");
+      if((kind==="stairs"||kind==="market")&&sounds.filter(c=>c==="ghoul-claw-hit").length!==1)
+        throw Error("missing claw contact");
       if(kind==="boot"&&sounds.filter(c=>c==="hero-step").length!==3)throw Error("boot hops lost sync");
       if(kind==="replacement"&&sounds.includes("passing-bell")!==(end===1))
         throw Error("deed bell fired on wrong choice");

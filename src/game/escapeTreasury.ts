@@ -278,7 +278,7 @@ export function createMimic(stage:EscapeStage,context:EscapeContext):EscapeStory
         reduced?0:.32*Math.sin(t*5)*snap);
       lens.position.y=start.y-.93*ease(t,.98,1.49);
       breath.diffuse.set(1,.03,.015);
-      if(t>=5.1){returning??=emerge(context,true);returning.render(t-5.1,reduced);}
+      if(t>=5.1){returning??=emerge(context);returning.render(t-5.1,reduced);}
       return {phase:t<1.45?"teeth":t<5.1?"swallowed":"spit",
         caption:t>=6.15?thresholdLines["mimic.one"]:t>2&&t<4.64?"Oh, good. It’s got indigestion.":"",
         blackout:t<5.1?ease(t,1.14,1.41):1-ease(t,5.1,5.42)+ease(t,8.27,8.82),

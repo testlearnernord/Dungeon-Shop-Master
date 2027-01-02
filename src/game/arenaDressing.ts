@@ -146,8 +146,8 @@ export function aura(scene:Scene,x:number,y:number,z:number,colour:string,size:n
   return mesh;
 }
 
-export function fireMaterial(scene:Scene,cold=false){
-  const id=cold?"crypt-witchfire":"arena-fire";
+export function fireMaterial(scene:Scene,cold=false,softBase=false){
+  const id=(cold?"crypt-witchfire":"arena-fire")+(softBase?"-open":"");
   let mat=scene.getMaterialByName(id) as StandardMaterial|null;
   if(!mat){
     mat=flat(scene,id,painted(scene,id,128,c=>{
@@ -162,6 +162,12 @@ export function fireMaterial(scene:Scene,cold=false){
         c.bezierCurveTo(x+2,y+22,x+34,99,x+9,122);c.fill();
       }
       for(let i=1;i<=13;i++)c.fillRect(9+(i*17)%110,5+(i*23)%74,1.8,3);
+      if(softBase){
+        // Exposed fires have no bowl to conceal the rectangular bottom.
+        const fade=c.createLinearGradient(0,79,0,120);
+        fade.addColorStop(0,"#fff");fade.addColorStop(1,"#fff0");
+        c.globalCompositeOperation="destination-in";c.fillStyle=fade;c.fillRect(0,0,128,128);
+      }
     }));
   }
   return mat;

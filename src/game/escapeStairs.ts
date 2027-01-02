@@ -8,21 +8,23 @@ import {shopFinish} from "./shopJoinery.ts";
 import {buildHighlands} from "./highlands.ts";
 import {createThresholdDoor} from "./thresholdDoor.ts";
 import {ease} from "./escapeJourney.ts";
-import {emerge} from "./escapeReturn.ts";
+import {pursuit} from "./escapePursuit.ts";
 import {scoreEffects,type EscapeStage,type EscapeStory,type EscapeContext} from "./escapeStage.ts";
 
-/** Walking distance along the helix sets altitude. Walking back down and
- * looking independently still work. Turn the local forward axis with the stair. */
-export function createStairs({scene,lens,lamp}:EscapeStage,context:EscapeContext):EscapeStory{
+/** Unwrap the tread under the foot, not the camera. The two pursuers
+ * follow the same helix, so proximity across a ceiling is never a hit. */
+export function createStairs(stage:EscapeStage,context:EscapeContext):EscapeStory{
+  const {scene,lens,lamp}=stage;
+  const hunt=pursuit(stage,context);
   const {stone,floor,iron,bronze,gold}=shopFinish(scene);
   const tau=Math.PI*2,steps=40,turns=3,da=tau/steps,rise=.15,top=steps*turns*rise;
   const radius=3.35,outer=4.83,eye=lens.position.y;
-  const sky=buildHighlands(scene,-6,false);
+  const sky=buildHighlands(scene,-6,"tower");
   const masonry=new Stonework(scene,"winding-stairs");
   const cloud=metal(scene,"sea-of-clouds","#dbeaff");
   cloud.emissiveColor.set(.64,.69,.76);
   for(let i=0;i<48;i++){
-    const a=2.4*i,r=12+(i%9)*3;
+    const a=2.4*i,r=16+(i%9)*3;
     const puff=MeshBuilder.CreateSphere("cloud",{diameterX:10+i%6,diameterY:2+i%4,diameterZ:9,segments:5},scene);
     masonry.add(puff,cloud,radius+r*Math.cos(a),12.8+Math.sin(i),r*Math.sin(a));
   }
@@ -50,7 +52,7 @@ export function createStairs({scene,lens,lamp}:EscapeStage,context:EscapeContext
     part(iron,outer-.16,.86,.11,.14,.86);
     part(bronze,outer-.055,.98,.44,.066,.86);
     part(stone,outer,4.54,.48,2.15,.88);
-    if(i<30||i%5<2){
+    if(i<18||i%5<2){
       part(stone,outer,2.13,.45,2.94,.87);
       if(i%5===1){
         part(iron,outer-.22,2.28,.19,2.7,.22);
@@ -62,7 +64,13 @@ export function createStairs({scene,lens,lamp}:EscapeStage,context:EscapeContext
       }
     }else{
       part(bronze,outer,3.42,.59,.14,.95);
+      // Splayed stone heads and tracery frame the windows above the firs.
+      const offset=i%5-3;
+      part(stone,outer,3.54,.48,offset?.87:.42,.89);
       part(iron,outer,2.2,.055,2.55,.055);
+      part(bronze,outer-.09,2.91,.083,.074,1.08).rotation.x=.64*offset;
+      part(iron,outer,1.42,.09,.062,.89).rotation.x=-.19; // slope matches the rising sill
+      part(iron,outer,1.42,.062,.18,.062);
     }
     if(i%10===1){
       part(bronze,2.02,1.78,.27,.54,.24);
@@ -100,47 +108,90 @@ export function createStairs({scene,lens,lamp}:EscapeStage,context:EscapeContext
   beyond.position.set(.56,top+1.97,1.92);beyond.rotation.y=.36;beyond.material=radiance;
   const warm=lamp(0,2.5,0,"#ffbc74",1.64,6);
   lamp(.2,top+2.6,.33,"#ffdd88",.88,5);
-  const start=lens.rotation.clone(),landing=lens.position.clone();
-  let angle=0,clock=0,travel=0,returning:ReturnType<typeof emerge>|undefined;
-  const sound=scoreEffects(context.sfx,[[.5,"portal-lock"],[2.32,"light-kindled"],[3.3,"rock-crumble"]]);
+  const summit=tau*turns-2*da,route=[tau*turns+.3,1.5*tau],lanes=[radius,radius];
+  const sound=scoreEffects(context.sfx,[[1.42,"portal-lock"],[2.97,"light-extinguished"],[3.48,"ghoul-aggro"]]);
+  let angle=0,clock=0,travel=0,gateAt=-1,extraAt=Infinity,extraSteps=0,footfall=0;
+  let announced=false,warningUntil=0;
+  const still=matchMedia("(prefers-reduced-motion: reduce)");
+  const elapsed=()=>gateAt<0?-1:clock-gateAt;
+  const toward=(from:number,to:number,step:number)=>from+Math.max(-step,Math.min(step,to-from));
+  function climb(dt:number){
+    const p=lens.position,raw=Math.atan2(p.z,radius-p.x);
+    const delta=Math.atan2(Math.sin(raw-angle),Math.cos(raw-angle));
+    const next=Math.max(-.14,Math.min(summit,angle+delta));
+    const r=Math.max(2.44,Math.min(4.14,Math.hypot(radius-p.x,p.z)));
+    travel+=Math.abs(next-angle)*r;angle=next;
+    p.set(radius-r*Math.cos(angle),eye+angle/da*rise,r*Math.sin(angle));
+    warm.position.copyFrom(p);warm.position.y+=.65;
+    warm.intensity=1.56-.7*ease(angle,tau,2*tau);
+    if(travel>=.93){
+      travel%=.93;
+      // MerchantActions already plays Galvik’s own dry steps.
+      hunt.play("tower-echo",{x:radius-4.6*Math.cos(angle+.44),y:p.y,z:4.6*Math.sin(angle+.44)});
+      if(angle>tau*.68&&gateAt<0){extraAt=clock+.48;extraSteps=2;}
+    }
+    if(gateAt<0&&extraSteps&&clock>=extraAt){
+      // A second walker carries on after Galvik stops.
+      hunt.play("hero-step",{x:radius-r*Math.cos(angle-.78),y:p.y-1,z:r*Math.sin(angle-.78)});
+      extraAt+=.36;extraSteps--;warningUntil=clock+1.6;
+    }
+    if(gateAt<0&&angle>summit-.18&&Math.cos(lens.rotation.y)>.62)gateAt=clock;
+    const t=elapsed();
+    if(t<0)return -1;
+    sound(t);
+    const open=ease(t,2.71,3.45);
+    gate.pose(open);corona.visibility=(still.matches?.12:.49)*open*(1-ease(t,3.33,3.57));
+    radiance.emissiveColor.set(1-.86*open,.89-.87*open,.65-.57*open);
+    warm.diffuse.set(1,.74-.44*open,.46-.29*open);
+    warm.intensity+=open*.94;
+    let caught=false;
+    for(const [i,actor] of hunt.pair.entries()){
+      if(t<(i?3.48:3.33))continue;
+      actor.root.setEnabled(true);
+      const run=t>4.94;
+      // The first lunge stops short for a beat. The player can already
+      // backpedal or turn. The lower runner closes the gap from below.
+      if(run){
+        route[i]=toward(route[i],angle,dt*(i?2.16:3.26)/radius);
+        lanes[i]=toward(lanes[i],r,dt*2.83);
+      }else if(!i){
+        route[i]=tau*turns+.32-.15*ease(t,3.33,3.94);
+        lanes[i]=toward(lanes[i],r,dt*1.27);
+      }
+      const a=route[i],u=lanes[i];
+      const root=actor.root;
+      root.position.set(radius-u*Math.cos(a),Math.min(top,rise*a/da),u*Math.sin(a));
+      const distance=Math.abs(a-angle)*radius;
+      root.rotation.y=distance>1.8?a+(a>angle?Math.PI:0):Math.atan2(p.x-root.position.x,p.z-root.position.z);
+      actor.animate(run?"roll":i?"idle":"grab",run?t-4.94:t-3.33);
+      if(run&&distance<1.85&&!caught&&hunt.reach(i))caught=true;
+      if(i&&distance<6.2&&!announced){
+        hunt.play("ghoul-growl",root.position);announced=true;
+      }
+    }
+    if(t>4.94&&clock>=footfall){
+      const closest=Math.abs(route[0]-angle)<Math.abs(route[1]-angle)?0:1;
+      hunt.play("tower-echo",hunt.pair[closest].root.position);footfall=clock+.41;
+    }
+    return caught?0:-1;
+  }
   return {
+    castReady:hunt.ready,
+    get score(){return elapsed()>=3.48&&!hunt.hit?"chase":"silence";},
     walk(dt){
-      clock+=dt;sky(clock);
-      const p=lens.position,raw=Math.atan2(p.z,radius-p.x);
-      const delta=Math.atan2(Math.sin(raw-angle),Math.cos(raw-angle));
-      const next=Math.max(-.14,Math.min(tau*turns,angle+delta));
-      travel+=Math.abs(next-angle);
-      if(travel>=2*da){context.sfx.play("hero-step");travel%=2*da;}
-      context.player.rotation.y+=next-angle;
-      lens.rotation.y+=next-angle;angle=next;
-      const r=Math.max(2.37,Math.min(4.21,Math.hypot(radius-p.x,p.z)));
-      p.set(radius-r*Math.cos(angle),eye+angle/da*rise,r*Math.sin(angle));
-      warm.position.copyFrom(p);warm.position.y+=.65;
-      warm.intensity=1.56-.7*ease(angle,tau,2*tau);
-      // Stop two treads short. From the last tread the camera was
-      // less than a metre from the door and could face a solid jamb.
-      if(angle<tau*turns-2*da)return -1;
-      start.copyFrom(lens.rotation);landing.copyFrom(p);return 0;
+      clock+=dt;sky(clock,ease(elapsed(),2.81,3.51));
+      return climb(dt);
     },
     caption(){
-      return angle<3?"A draught. From above.":angle>tau&&angle<tau+3?"Trees. Actual trees.":
-        (angle>2*tau&&angle<2*tau+4?"If there’s a fourth flight, I’m finding a god to sue.":"");
+      const t=elapsed();
+      if(t>=0)return t<1.48?"“Are you alone?”":t<3.19?"Aye. You?":t<3.48?"":"Run!";
+      if(angle>summit-.18)return "Behind the door…";
+      if(angle<3)return "A draught. From above.";
+      if(clock<warningUntil)return "I stopped.";
+      if(angle>tau&&angle<tau+3)return "That’s one more pair of boots than I’ve got.";
+      return angle>2*tau&&angle<2*tau+4?"If there’s a fourth flight, I’m finding a god to sue.":"";
     },
-    finish(t,reduced){
-      sound(t);sky(clock+t);
-      const q=ease(t,0,1.12),enter=ease(t,1.74,2.96),yaw=.18;
-      lens.position.set(landing.x*(1-q)-.14*q+.22*enter,landing.y+.27*enter,
-        landing.z*(1-q)-1.12*q+1.34*enter);
-      lens.rotation.set(start.x*(1-q)-.09*q+.13*enter,yaw+Math.atan2(Math.sin(start.y-yaw),Math.cos(start.y-yaw))*(1-q),0);
-      const open=ease(t,.73,2.32);
-      gate.pose(open);corona.visibility=(reduced?.36:.93)*open;
-      if(t>=3){
-        returning??=emerge(context,false);returning.render(t-3,reduced);
-      }
-      return {phase:t<3?"gate":"hatch",caption:t>4.6?"I could have sworn I was going up.":"",
-        blackout:t<3?ease(t,2.28,2.96):1-ease(t,3,3.55)+ease(t,6.45,7),
-        flashColor:reduced?"#100a19":"#fff7dd",done:t>=7,rendered:t>=3};
-    },
-    dispose(){returning?.dispose();},
+    finish:hunt.strike,
+    dispose:hunt.dispose,
   };
 }
