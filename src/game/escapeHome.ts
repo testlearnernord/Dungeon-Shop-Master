@@ -49,12 +49,13 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
   bedroom.setTarget(new Vector3(SECRET_DOOR.hingeX+SECRET_DOOR.panelOffset,1.94,SECRET_DOOR.hingeZ));
   const portrait=bedroom.rotation.clone();
   const hinge=context.shop.getTransformNodeByName("galvik-portrait-secret-hinge");
-  const heading=lens.rotation.clone(),start=lens.position.clone();
+  const heading=lens.rotation.clone(),start=lens.position.clone(),fov=lens.fov;
   let time=0,z=0,x=0,age=0,chapter:Exchange="lane",selected=false,text="",last=0;
   let still=false,inside=false,duck=0,steps=0,elapsed=0;
   return {
     castReady:love.ready,
     get gain(){return (1-.34*duck)*(1-ease(last,7.66,10.15));},
+    get merchantView(){return !inside&&love.contactPoint?{contact:love.contactPoint}:undefined;},
     get score(){return inside?"silence":"home";},
     walk(dt){
       time+=dt;
@@ -100,9 +101,10 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
       const speech=homeSpeech(t>=11.53?"tomorrow":"hand",elapsed??(t>=11.53?t-11.53:t));
       if(!inside){
         evening(time+t,ease(t,5.8,8.2));hingeSound(t);
-        lens.position.set(start.x*(1-q)-.14*q*(1-turn),1.7-.098*take+.098*turn,start.z+(39.44-start.z)*q+1.84*open);
-        lens.rotation.set(heading.x*(1-q)+.067*q+.148*open+(reduced?.13:.289)*take*(1-ease(t,2.84,4.53)),
+        lens.position.set(start.x*(1-q)-(.14-.13*take)*q*(1-turn),1.7-.098*take+.098*turn,start.z+(39.44-start.z)*q+.61*take*(1-turn)+1.84*open);
+        lens.rotation.set(heading.x*(1-q)+.067*q+.148*open+.042*take*(1-turn)+(reduced?.13:.289)*take*(1-ease(t,2.84,4.53)),
           wrap(heading.y)*(1-q)+.53*q*(1-turn),0);
+        lens.fov=fov+.17*take*(1-turn);
         love.root.position.x=.58+.56*turn;
         love.pose(time+t,dt,40.76,speech.jaw,take*(1-turn));
         house.hinge.rotation.y=-1.52*open;

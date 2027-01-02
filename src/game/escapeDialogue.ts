@@ -41,6 +41,7 @@ export function dialogue(sfx:GameSfx,names:Take[],outside=false){
 
 /** Text-first cues. Keys stay stable when a take is added or a line is cut. */
 export const thresholdLines={
+  "wake.shift":"Your shift.",
   "ferry.board":"Passage to the other side. One way.",
   "ferry.paid":"For once, the fare’s already paid.",
   "ferry.bank":"Oh, you can’t be serious.",

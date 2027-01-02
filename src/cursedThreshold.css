@@ -16,7 +16,7 @@ body.shop-closed:not(:has(#threshold[data-journey="market"])) #hud #day::after{c
 #threshold strong{display:block;color:var(--ld-gold);text-transform:uppercase;letter-spacing:.15em}
 #threshold strong{font-size:.84em;margin-bottom:.3em}
 #threshold .ward-verdict{top:32%;font-size:clamp(15px,1.42vw,24px)}
-#threshold :is(canvas,.ward-flash,.ward-letterbox){position:absolute;inset:0;width:100%;height:100%}
+#threshold :is(.ward-flash,.ward-letterbox){position:absolute;inset:0;width:100%;height:100%}
 body.curse-ending #threshold .ward-letterbox{background:linear-gradient(#090510b8,transparent 16% 76%,#090510d6)}
 body.curse-active:not(.curse-ending) #threshold p{
  bottom:max(17vh,108px);font:var(--shop-face);padding:0 6vw

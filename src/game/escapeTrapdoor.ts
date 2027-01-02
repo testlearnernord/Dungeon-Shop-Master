@@ -1,3 +1,4 @@
+import {createGalvikBody} from "./galvikBody.ts";
 import type {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {Color3} from "@babylonjs/core/Maths/math.color";
@@ -25,45 +26,24 @@ import {createThresholdDoor,portalVeil} from "./thresholdDoor.ts";
 /** The same ankle grip as a normal recovery, seen from the other end.
  * The player sees his heels, the floor and the worker pulling him. */
 function draggedView(scene:Scene){
-  const rig=new TransformNode("galvik-dragged",scene);
-  const pants=metal(scene,"travel-wool","#45374b",.025);
-  const boots=metal(scene,"travel-boots","#42261c",.12);
-  const buckle=metal(scene,"travel-buckles","#c79758",.32);
-  const legs=new Stonework(scene,"merchant-on-his-back");
-  for(const s of [-1,1]){
-    const x=s*.112;
-    legs.drum(pants,x,1.07,0,.174,.93,.238,16);
-    legs.drum(boots,x,.635,.003,.198,.065,.201,14);
-    legs.drum(boots,x,.42,0,.155,.48,.198,10);
-    for(const y of [.23,.58]){
-      legs.drum(buckle,x,y,0,.184,.028,.19,10);
-      legs.block(buckle,x,y,.083,.07,.057,.018);
-    }
-    legs.block(boots,x,.135,.021,.171,.16,.22);
-    legs.block(boots,x,.089,.113,.168,.085,.103);
-  }
-  // Joined boot strap under the fingers and the near hem of the coat.
-  legs.block(boots,0,.115,.084,.31,.043,.041);
-  legs.block(boots,0,1.35,.04,.47,.35,.152);
-  legs.block(buckle,0,1.22,.12,.43,.022,.016);
-  legs.finish(rig);rig.setEnabled(false);
+  const actor=createGalvikBody(scene,"galvik-dragged"),rig=actor.root;
+  rig.setEnabled(false);
   return {
+    get settled(){return actor.settled;},
     pose(worker:TettelVisual,lens:FreeCamera,distance:number,t:number,reduced:boolean){
       worker.animate("move",t,distance,null,Infinity,0,0,null,true);
       const yaw=worker.root.rotation.y;
       const pose=dragPose(worker.dragGrip(),yaw,()=>0);
       rig.setEnabled(true);
       rig.position.copyFrom(pose.boots);rig.rotationQuaternion=pose.rotation;
+      actor.pose({resting:true,dragged:true});
       const bump=reduced?0:Math.sin(distance*16)*.013+Math.sin(distance*5)*.021;
       lens.position.copyFrom(pose.shoulders);
       lens.position.z-=Math.cos(yaw)*.24;
       lens.position.y=.39+bump;
       lens.rotation.set(-.235+bump*.51,yaw-.135,.115+bump);
     },
-    dispose(){
-      rig.dispose();
-      for(const mat of [pants,boots,buckle])mat.dispose();
-    },
+    dispose:actor.dispose,
   };
 }
 
@@ -75,6 +55,7 @@ function shopGlimpse(context:EscapeContext){
   lens.minZ=.025;lens.fov=1.03;
   const boots=draggedView(shop);
   return {
+    get settled(){return boots.settled;},
     render(t:number,reduced:boolean){
       const worker=context.employee(),root=worker.root;
       const pos=root.position.clone(),yaw=root.rotation.y,shown=root.isEnabled();
@@ -213,7 +194,7 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
   let loaded=false;
   void porter.ready.then(()=>{loaded=true;});
   const boots=draggedView(scene);
-  let blink:ReturnType<typeof shopGlimpse>|undefined;
+  const blink=shopGlimpse(context);
   let wind:ReturnType<typeof context.sfx.shaftWind>;
   const stopWind=()=>{wind?.stop();wind=undefined;};
   const sounds=scoreEffects(context.sfx,[[0,"portal-lock"],[.11,"rock-crumble"],
@@ -223,7 +204,7 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
     [SHOP_BLINK+1.75,"curse-drag"],[SHOP_BLINK+2.86,"curse-drag"]]);
   porter.root.setEnabled(false);
   return {
-    castReady:()=>loaded,
+    castReady:()=>loaded&&boots.settled&&blink.settled,
     walk(){heading.copyFrom(lens.rotation);return walk.walk();},
     finish(t,reduced){
       const beat=rescueBeat(t);
@@ -261,12 +242,11 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
         boots.pose(porter,lens,distance,t,reduced);
         if(t>GRIP+.5)caption="Tettel? I’m still breathing.";
       }else{
-        blink??=shopGlimpse(context);
         blink.render(t,reduced);
         if(t>SHOP_BLINK+.6)caption="That’s the good pair of boots, you little bastard.";
       }
       return {...beat,caption,rendered:beat.shop};
     },
-    dispose(){stopWind();blink?.dispose();porter.dispose();boots.dispose();},
+    dispose(){stopWind();blink.dispose();porter.dispose();boots.dispose();},
   };
 }

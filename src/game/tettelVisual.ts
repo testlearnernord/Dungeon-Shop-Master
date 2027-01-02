@@ -10,13 +10,14 @@ import {createDungeonGhoulVisual,type GhoulVisual} from "./dungeonGhoulVisual.ts
 import {sampleTettelMotion,sampleTettelAmbient,sampleTettelCashierGesture,tettelCarryStyle,
   TETTEL_CLIP_INDICES,TETTEL_IDLE_SAFE_SECONDS,type TettelPhase,type TettelCarryStyle} from "./tettelMotion.ts";
 import type {ItemId} from "./economy.ts";
-import {createTettelArmPose,type TettelArmPose} from "./tettelArmPose.ts";
+import {aimBone,findArm,orientRigPalm,reachRigWrist,createTettelArmPose,type TettelArmPose} from "./tettelArmPose.ts";
 
 /** Target: a shorter worker than the 1.95m dungeon Ghoul. */
 export const TETTEL_VISUAL_HEIGHT=1.65;
 export interface TettelVisual {
   readonly root:TransformNode;
   readonly ready:Promise<boolean>;
+  sit(anchor:Vector3,lookAt:Vector3,time:number):void;
   dragGrip():Vector3;
   readonly canWave:boolean;
   wave(blend:number,swing:number):void;
@@ -41,6 +42,8 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   let transition:{previous:AnimationGroup,frame:number,elapsed:number}|null=null;
   let fallback:GhoulVisual|null=null;
   let armPose:TettelArmPose|null=null;
+  let seatTime=0;
+  let seat:ReturnType<typeof seatedPose>|undefined;
   let carryBlend=0;
   let scratchBlend=0;
   let apronBlend=0;
@@ -54,7 +57,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   scene.onDisposeObservable.addOnce(()=>{disposed=true;});
   const animate=(phase:TettelPhase,time:number,walkDistanceMetres=0,
     cargoItemId:ItemId|null=null,cashierServiceAgeSeconds=Infinity,
-    nearbyLookYaw=0,nearbyLookPitch=0,lookTargetKind:string|null=null,carryingBody=false,embrace=0)=>{
+    nearbyLookYaw=0,nearbyLookPitch=0,lookTargetKind:string|null=null,carryingBody=false,embrace=0,elapsed=scene.getEngine().getDeltaTime()/1000)=>{
     if(disposed)return;
     if(fallback){
       fallback.animate(phase==="move"?"move":"idle",time);
@@ -70,7 +73,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       next.start(false);
       next.pause();
     }
-    const dt=Math.min(.1,Math.max(0,scene.getEngine().getDeltaTime()/1000));
+    const dt=Math.min(.1,Math.max(0,elapsed));
     const frame=next.from+(next.to-next.from)*sample.progress;
     // Explicit, short crossfade between distinct authored clips. Babylon's
     // per-group enableBlending alone does not retain the old sampled pose.
@@ -204,6 +207,7 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
         if(node&&!rigNodes.includes(node))rigNodes.push(node);
       }
       const rigOrigin=rigNodes.find(node=>node.name==="Armature");
+      if(rigOrigin)seat=seatedPose(root,rigNodes,rigOrigin);
       armPose=rigOrigin?createTettelArmPose(rigNodes,rigOrigin):null;
       if(!armPose)console.warn("Tettel optional arm pose unavailable; original rig stays visible");
       clips=staged.animationGroups;
@@ -245,6 +249,13 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
   })();
   return {
     root,ready,animate,
+    sit(anchor,lookAt,time){
+      if(!seat||disposed)return;
+      const yaw=Math.atan2(lookAt.x-anchor.x,lookAt.z-anchor.z)-root.rotation.y;
+      animate("idle",time,0,null,Infinity,Math.atan2(Math.sin(yaw),Math.cos(yaw)),-.12,"player",false,0,time-seatTime);
+      seatTime=time;
+      seat(anchor);
+    },
     get canWave(){return !!armPose&&!root.metadata.cargoItem&&carryBlend<.02;},
     wave(blend,swing){
       if(this.canWave)armPose?.wave(blend,swing);
@@ -261,5 +272,31 @@ export function createTettelVisual(scene:Scene,id:string):TettelVisual{
       fallback?.dispose();
       root.dispose(false,true);
     },
+  };
+}
+
+/** Pin the hips after sampling idle so the head and chest keep their
+ * authored movement while the thighs and hands stay on the bench. */
+function seatedPose(root:TransformNode,nodes:TransformNode[],rig:TransformNode){
+  const bone=(key:string)=>nodes.find(n=>n.name==="mixamorig:"+key);
+  const hips=bone("Hips");
+  if(!hips)return;
+  const legs=(["Left","Right"] as const).map(side=>({
+    thigh:bone(side+"UpLeg"),shin:bone(side+"Leg"),arm:findArm(nodes,side),
+  }));
+  const point=(node:TransformNode)=>node.computeWorldMatrix(true).getTranslation();
+  return (anchor:Vector3)=>{
+    root.position.addInPlace(anchor.subtract(point(hips)));
+    const forward=new Vector3(Math.sin(root.rotation.y),0,Math.cos(root.rotation.y));
+    for(const {thigh,shin,arm} of legs){
+      if(!thigh||!shin)continue;
+      aimBone(thigh,point(thigh).add(forward).addInPlaceFromFloats(0,-.16,0),1);
+      const knee=point(shin);
+      aimBone(shin,knee.add(Vector3.Down()),1);
+      if(arm){
+        reachRigWrist(arm,knee.subtract(forward.scale(.106)).addInPlaceFromFloats(0,.132,0),Vector3.Down());
+        orientRigPalm(rig,arm,Vector3.Down(),1,forward);
+      }
+    }
   };
 }

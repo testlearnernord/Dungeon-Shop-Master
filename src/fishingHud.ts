@@ -1,3 +1,4 @@
+import type {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {galvikUnlockBlock} from "./game/galvikProgression.ts";
 import {uiIcon} from "./uiIcons.ts";
 import type {UniversalCamera} from "@babylonjs/core/Cameras/universalCamera";
@@ -22,7 +23,7 @@ type Phase="ready"|"waiting"|"tracking"|"flick"|"recover"|"landing"|"escaped";
 export function setupFishingHud(
   canvas:HTMLCanvasElement,camera:UniversalCamera,scene:Scene,
   store:GameStore,sfx:GameSfx,
-):{open:()=>boolean;close:()=>void;readonly isActive:boolean}{
+):{open:()=>boolean;close:()=>void;readonly isActive:boolean;readonly grip:Vector3|undefined}{
   const panel=document.createElement("aside");
   panel.id="fishing-hud";
   panel.hidden=true;
@@ -388,5 +389,6 @@ export function setupFishingHud(
     },
     close,
     get isActive(){return active;},
+    get grip(){return rod.grip;},
   };
 }

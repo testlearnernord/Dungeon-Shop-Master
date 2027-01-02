@@ -28,9 +28,17 @@ function selectDraft(audit,draft,semantics){
   return selected;
 }
 
-function compactCandidate(candidateBytes,selected,parseGlb,encode,decode){
+function compactCandidate(candidateBytes,selected,parseGlb,encode,decode,bindOnly=false){
   const assert=(ok,message)=>{if(!ok)throw Error(message);};
   const source=parseGlb(candidateBytes,decode),j=JSON.parse(JSON.stringify(source.json));
+  if(bindOnly){
+    assert(!selected.length&&j.skins.length===1&&j.skins[0].joints.length===65,"Expected the HQ bind rig");
+    for(const key of ["images","textures","samplers","materials"])delete j[key];
+    for(const mesh of j.meshes)for(const primitive of mesh.primitives){
+      delete primitive.material;
+      delete primitive.attributes.TEXCOORD_0;
+    }
+  }
   const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   const bytesEqual=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
   // The audited Tripo format uses only core glTF references; fail closed on new extensions.
@@ -51,6 +59,8 @@ function compactCandidate(candidateBytes,selected,parseGlb,encode,decode){
     assert(a,"Missing selected candidate "+s.id);
     return a;
   });
+  if(bindOnly)delete j.animations;
+  const expected=JSON.parse(JSON.stringify(j));
   const oldAccessors=j.accessors,oldViews=j.bufferViews,accessorMap=new Map(),viewMap=new Map();
   const accessors=[],views=[],chunks=[];let cursor=0;
   function view(index){
@@ -85,7 +95,7 @@ function compactCandidate(candidateBytes,selected,parseGlb,encode,decode){
     assert(image.bufferView!==undefined&&!image.uri,"Expected embedded image");
     image.bufferView=view(image.bufferView);
   }
-  for(const animation of j.animations)for(const sampler of animation.samplers){
+  for(const animation of j.animations??[])for(const sampler of animation.samplers){
     sampler.input=accessor(sampler.input);sampler.output=accessor(sampler.output);
   }
   j.accessors=accessors;j.bufferViews=views;j.buffers[0].byteLength=cursor;
@@ -113,17 +123,16 @@ function compactCandidate(candidateBytes,selected,parseGlb,encode,decode){
   }
   for(const skin of restored.skins??[])if(skin.inverseBindMatrices!==undefined)skin.inverseBindMatrices=inverseA.get(skin.inverseBindMatrices);
   for(const image of restored.images??[])image.bufferView=inverseV.get(image.bufferView);
-  for(const animation of restored.animations)for(const sampler of animation.samplers){
+  for(const animation of restored.animations??[])for(const sampler of animation.samplers){
     sampler.input=inverseA.get(sampler.input);sampler.output=inverseA.get(sampler.output);
   }
   for(const [oldIndex,newIndex] of accessorMap){
     const a=restored.accessors[newIndex];
     assert(equal({...a,bufferView:inverseV.get(a.bufferView)},oldAccessors[oldIndex]),"Changed accessor "+oldIndex);
   }
-  const expected={...source.json,animations:selected.map(s=>source.json.animations.find(a=>a.name===s.id))};
   for(const key of Object.keys(expected))if(!["accessors","bufferViews","buffers"].includes(key))assert(equal(restored[key],expected[key]),"Changed retained glTF graph "+key);
   assert(bytes.length<candidateBytes.length&&accessors.length<oldAccessors.length&&views.length<oldViews.length,"No actual compacting");
-  return {bytes,stats:{candidateBytes:candidateBytes.length,bytes:bytes.length,clips:j.animations.length,accessors:accessors.length,removedAccessors:oldAccessors.length-accessors.length,bufferViews:views.length,removedBufferViews:oldViews.length-views.length,retainedGraphAndBytesVerified:true}};
+  return {bytes,stats:{candidateBytes:candidateBytes.length,bytes:bytes.length,clips:j.animations?.length??0,accessors:accessors.length,removedAccessors:oldAccessors.length-accessors.length,bufferViews:views.length,removedBufferViews:oldViews.length-views.length,retainedGraphAndBytesVerified:true}};
 }
 
 // Preserve the 37 accepted source decisions. The previously reviewed spear

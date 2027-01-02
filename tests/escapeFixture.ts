@@ -1,3 +1,4 @@
+import {TETTEL_BIND_FACE_FORWARD_LOCAL} from "../src/game/tettelArmPose.ts";
 import {displayKeepsakes} from "../src/game/escapeKeepsakes.ts";
 import {Ray} from "@babylonjs/core/Culling/ray";
 import {Mesh} from "@babylonjs/core/Meshes/mesh";
@@ -42,7 +43,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       sounds.length=0;
       const count=engine.scenes.length;
       player.rotation.setAll(0);
-      const {scene,lens,story,walk,afterWalk,poseArms}=createEscapeRoom({shop,player,state,sfx,employee:()=>employee},kind);
+      const {scene,lens,story,walk,afterWalk,cords}=createEscapeRoom({shop,player,state,sfx,employee:()=>employee},kind);
       const p=lens.position,eye=lens.rotation;
       async function draw(name:string){
         scene.render();
@@ -67,17 +68,33 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       if(!story){
         if(!afterWalk&&kind!=="choices")throw Error("missing corridor clock");
         const tether=kind==="leash";
-        const hands=createMerchantActions(scene,lens,()=>false,()=>0,()=>true,()=>0,poseArms);
+        let ash=0;
+        const hands=createMerchantActions(scene,lens,()=>false,()=>0,()=>true,()=>({ash}),cords);
+        await hands.ready;
         p.z=tether?21:6;
         for(let i=0;i<20;i++)walk(.05);
         await draw("approach");
         if(tether){
           const knots=scene.meshes.filter(m=>m.name==="curse-knot"&&m.isEnabled());
-          if(knots.length!==2||knots.some(k=>!k.parent?.name.startsWith("galvik-arm-pivot-")))
+          if(knots.length!==2||knots.some(k=>!k.parent?.name.startsWith("galvik-grounded-body-cuff-")))
             throw Error("unbound");
           eye.y=Math.PI;afterWalk!(.05,0);await draw("seal");eye.y=0;
         }
-        if(kind==="daylight"){p.z=11.2;walk(.05);await draw("valley");await enclosed();}
+        if(kind==="daylight"){p.z=11.2;walk(.05);await draw("valley");await enclosed();
+          const terrain=scene.getMeshByName("freedom")!;
+          for(const x of [-2,0,2])for(const z of [-1,2,5,7]){
+            const ray=new Ray(new Vector3(x,4,z),Vector3.Down(),4);
+            if(ray.intersectsMesh(terrain).hit)throw Error("the meadow cuts through the corridor");
+          }
+          eye.y=Math.PI;await draw("portal");eye.set(.18,0,0);
+          const skin=scene.getMeshByName("galvik-grounded-body-skin")!;
+          ash=.24;await draw("fingertips");
+          if(!skin.isEnabled()||!scene.getMeshByName("galvik-embers"))
+            throw Error("the bind skin is missing from the burn");
+          ash=.98;scene.render();
+          if(skin.isEnabled())throw Error("merchant survived daylight");
+          eye.x=0;ash=0;
+        }
         if(kind==="choices"){
           // A single large step can hop over an invisible stop at the seam.
           while(p.z<9.35){
@@ -114,10 +131,27 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       while((!assembled()||story.castReady?.()===false)&&performance.now()<deadline)
         await new Promise(r=>setTimeout(r,40));
       if(!assembled()||story.castReady?.()===false)throw Error(kind+" never assembled the cast");
+      const viewer=kind==="home"||kind==="well"?
+        createMerchantActions(scene,lens,()=>false,()=>0,()=>!!story.merchantView,()=>story.merchantView??{}):null;
+      await viewer?.ready;
       story.walk(0);
       await draw("start");
       step(.1);
       if(kind==="table"||kind==="glass"||kind==="boot"||kind==="retirement")await enclosed();
+      if(kind==="wake"){
+        const guest=scene.getTransformNodeByName("employee-mourner")!;
+        const head=guest.getChildTransformNodes().find(n=>n.name==="mixamorig:Head")!;
+        const looks:Vector3[]=[];
+        for(const z of [3,5.8]){
+          p.z=z;eye.y=z<4?1:2.1;
+          for(let n=0;n<6;n++)step(.1);
+          await draw("mourner"+z);
+          if(!guest.isEnabled()||!head)throw Error("missing mourner");
+          looks.push(Vector3.TransformNormal(TETTEL_BIND_FACE_FORWARD_LOCAL,head.computeWorldMatrix(true)).normalize());
+        }
+        if(Vector3.Distance(looks[0],looks[1])<.2)throw Error("Tettel did not turn");
+        eye.y=0;
+      }
       let end=-1;
       if(kind==="trapdoor"||kind==="wake"||kind==="ferry"){
         p.z=kind==="trapdoor"?5:kind==="ferry"?6.5:8;
@@ -219,6 +253,22 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       let done=false;
       for(let i=0;!done&&i<=(kind==="well"||kind==="trapdoor"?445:360);i++){
         const beat=story.finish(i/20,false);done=beat.done;
+        if(kind==="wake"&&[85,122,158].includes(i)){
+          await draw("rest"+i);
+          const lids=scene.getMeshByName("windburn")!.morphTargetManager!;
+          const wink=lids.getTargetByName("one-eye")!.influence;
+          if(!scene.getMeshByName("galvik-at-rest-skin")?.isEnabled()||scene.getMeshByName("register-base")||
+             sounds.includes("register-cash")||wink!==(i===122?1:0)||
+             i===122&&(beat.caption!=="Your shift."||lids.getTargetByName("jaw")!.influence<.4))
+            throw Error("mistimed last shift");
+        }
+        if(kind==="home"&&i===57){
+          await draw("grip");
+          const hand=scene.getTransformNodeByName("galvik-grounded-body-grip--1")!;
+          const contact=story.merchantView!.contact!;
+          if(!hand.isEnabled()||Vector3.Distance(hand.computeWorldMatrix(true).getTranslation(),contact.point)>.024)
+            throw Error("the hands did not meet");
+        }
         if(kind==="table"&&i===33){
           if(eye.x<.6)throw Error("the trap is below the frame");
           await draw("spikes");
@@ -254,6 +304,17 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         }
         if((kind==="trapdoor"&&i===45)||(kind==="wake"&&i===49)||(kind==="mimic"&&i===20))
           await draw("reveal");
+        if(kind==="well"&&i===176){
+          await draw("seat");
+          const actor=scene.getMeshByName("galvik-grounded-body-skin")!;
+          const joint=(part:string)=>actor.skeleton!.bones.find(b=>b.name==="mixamorig:Left"+part)!
+            .getTransformNode()!.computeWorldMatrix(true).getTranslation();
+          const hip=joint("UpLeg"),knee=joint("Leg");
+          if(!actor.isEnabled()||Math.abs(hip.y-knee.y)>.13||knee.y-joint("Foot").y<.24)
+            throw Error("the first-person passenger is standing through the cart");
+        }
+        if(kind==="trapdoor"&&beat.phase==="drag"&&!scene.getMeshByName("galvik-dragged-skin")?.isEnabled())
+          throw Error("dragging invisible boots");
         if(kind==="well"&&i===405){
           const grin=scene.getMeshByName("tettel-grin");
           if(!grin?.isEnabled()||scene.getTransformNodeByName("northman")?.isEnabled()||
@@ -279,7 +340,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       if(kind==="replacement"&&sounds.includes("passing-bell")!==(end===1))
         throw Error("deed bell fired on wrong choice");
       if(!done)throw Error(kind+" stuck");
-      story.dispose?.();scene.dispose();
+      viewer?.dispose();story.dispose?.();scene.dispose();
       if(engine.scenes.length!==count||shop.activeCamera!==player||JSON.stringify(state)!==before)
         throw Error(kind+" leaked a scene, camera or world change");
     }

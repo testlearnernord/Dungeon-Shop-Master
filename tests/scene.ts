@@ -1001,21 +1001,43 @@ export function inspectLevel5Rock(x:number,z:number) {
 /** Browser probe uses the rendered first-person meshes, not private game hooks. */
 export function inspectGalvikBody(){
   const scene=currentTestScene()!;
-  const hands=[-1,1].map(side=>scene.getMeshByName(`galvik-hand-${side}`));
-  const boots=[-1,1].map(side=>scene.getMeshByName(`galvik-boot-${side}`));
-  const arms=[-1,1].map(side=>scene.getTransformNodeByName(`galvik-arm-pivot-${side}`));
-  const legs=[-1,1].map(side=>scene.getTransformNodeByName(`galvik-leg-pivot-${side}`));
-  return {
-    hands:hands.filter(Boolean).length,boots:boots.filter(Boolean).length,
-    allUnpickable:[...hands,...boots].every(mesh=>mesh&&!mesh.isPickable&&!mesh.checkCollisions),
-    pickaxeVisible:!!scene.getMeshByName("galvik-pick-handle")?.isEnabled(),
-    bodyVisible:!!scene.getTransformNodeByName("galvik-grounded-body")?.isEnabled(),
-    leftLegAngle:legs[0]?.rotation.x??null,
-    rightLegAngle:legs[1]?.rotation.x??null,
-    leftArmAngle:arms[0]?.rotation.x??null,
-    bodyHeight:scene.getTransformNodeByName("galvik-grounded-body")?.position.y??null,
-    cameraHeight:scene.activeCamera?.position.y??null,
+  const mesh=scene.getMeshByName("galvik-grounded-body-skin");
+  const body=scene.getTransformNodeByName("galvik-grounded-body");
+  const bones=mesh?.skeleton?.bones??[];
+  const joint=(part:string)=>bones.find(b=>b.name==="mixamorig:"+part)?.getTransformNode();
+  const inverse=body?.computeWorldMatrix(true).clone().invert();
+  const knee=(side:string)=>{
+    const node=joint(side+"Leg");
+    return inverse&&node?Vector3.TransformCoordinates(node.computeWorldMatrix(true).getTranslation(),inverse).z:null;
   };
+  const grip=scene.getTransformNodeByName("galvik-grounded-body-grip-1");
+  const rod=scene.getMeshByName("fishing-rod-visible-grip");
+  let rodDistance=Infinity;
+  if(grip&&rod){
+    const p=Vector3.TransformCoordinates(grip.computeWorldMatrix(true).getTranslation(),
+      rod.computeWorldMatrix(true).clone().invert());
+    const axis=new Vector3(-.06,.06,.37),offset=p.subtract(new Vector3(.18,-.16,.02));
+    rodDistance=offset.subtract(axis.scale(Math.min(1,Math.max(0,Vector3.Dot(offset,axis)/axis.lengthSquared())))).length();
+  }
+  return {
+    hands:["Left","Right"].filter(s=>joint(s+"Hand")&&joint(s+"HandIndex3")).length,
+    boots:["Left","Right"].filter(s=>joint(s+"Foot")).length,
+    allUnpickable:!!mesh&&!mesh.isPickable&&!mesh.checkCollisions,
+    pickaxeVisible:!!scene.getMeshByName("galvik-pick-handle")?.isEnabled(),
+    bodyVisible:!!mesh?.isEnabled(),rodDistance,
+    leftKnee:knee("Left"),rightKnee:knee("Right"),
+    bodyHeight:body?.position.y??null,cameraHeight:scene.activeCamera?.position.y??null,
+  };
+}
+
+/** Sample a known horizontal step within a single frame, even when the
+ * software renderer takes longer than one stride between browser polls. */
+export function sampleGalvikStep(){
+  const scene=currentTestScene()!;
+  return new Promise<ReturnType<typeof inspectGalvikBody>>(resolve=>{
+    scene.activeCamera!.position.z+=.13;
+    scene.onAfterRenderObservable.addOnce(()=>resolve(inspectGalvikBody()));
+  });
 }
 
 /** E2E-only camera target inside the private room, aimed at real floor geometry. */

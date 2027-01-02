@@ -3,7 +3,7 @@ import {execFileSync} from "node:child_process";
 import {mkdtempSync,rmSync,readFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join,resolve} from "node:path";
-import {hqPreviewAssetsPlugin} from "./tools/asset_generation/hq_hero_preview_assets.mjs";
+import {hqPreviewAssetsPlugin,merchantAssetPlugin} from "./tools/asset_generation/hq_hero_preview_assets.mjs";
 import {hqBakedAssetsPlugin} from "./tools/asset_generation/hq_anatomical_release_assets.mjs";
 
 // Keep generated model bytes external; the plugin captures the exact audited
@@ -32,7 +32,7 @@ export default defineConfig(({command})=>{
   return {
   base: "/Dungeon-Shop-Master/",
   define: {"import.meta.env.VITE_HQ_SHOP_PREVIEW": JSON.stringify(hq?"1":"0")},
-  plugins:hq?releaseHqAssets(command==="build"&&process.env.HQ_ANATOMY_BAKE!=="off"):[],
+  plugins:[merchantAssetPlugin(),...(hq?releaseHqAssets(command==="build"&&process.env.HQ_ANATOMY_BAKE!=="off"):[])],
   // Playwright imports browser-side probes on demand. Scan their dependency
   // graph before the first page loads, rather than discovering Babylon
   // modules halfway through a forge transaction or combat presentation.

@@ -2,7 +2,7 @@ import {unlockGalvikForBrowserFixture} from "./browserGalvikFixture";
 import {test,expect} from "@playwright/test";
 
 test("the pond is visible on first entry, unlocks at level 4 and opens fishing by E @ci-smoke",async({page})=>{
-  test.setTimeout(90000);
+  test.setTimeout(180000);
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
   await page.goto("./?e2e-pause-world");
@@ -20,6 +20,10 @@ test("the pond is visible on first entry, unlocks at level 4 and opens fishing b
     await import("/Dungeon-Shop-Master/tests/scene.ts")).aimAtFishingPond());
   await page.keyboard.press("e");
   await expect(page.locator("#fishing-hud")).toBeVisible();
+  await expect.poll(async()=>page.evaluate(async()=>{
+    const pose=(await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectGalvikBody();
+    return pose.bodyVisible?pose.rodDistance:1;
+  })).toBeLessThan(.045);
   const rodBefore=await page.evaluate(async()=>(
     await import("/Dungeon-Shop-Master/tests/scene.ts")).inspectFishingRod());
   expect(rodBefore).toMatchObject({
@@ -64,6 +68,9 @@ test("the pond is visible on first entry, unlocks at level 4 and opens fishing b
   // Browsers normalize the CSS zero percentage as either "0%" or "0.0%".
   // The real contract is zero progress, not its string formatting.
   expect(Number.parseFloat(presentation.progress??"NaN")).toBe(0);
+  // Choose a repeatable bite and breakout time. A random ten-second
+  // wait could already outlive the nine-second tracking assertion.
+  await page.evaluate(()=>{Math.random=()=>.5;});
   await page.locator("#fishing-cast").click();
   await expect.poll(()=>page.locator("#fishing-phase").textContent(),
     {timeout:7000}).toMatch(/Flick|Line cast/);
@@ -98,6 +105,8 @@ test("the pond is visible on first entry, unlocks at level 4 and opens fishing b
   });
   // A random escape now interrupts the ongoing reel session. The old
   // immediate-on-bite flick flow no longer exists.
+  // The reel advances at most 50 ms a frame. Allow 100 rendered frames
+  // even on SwiftShader, retaining the real 2.2 s counter window.
   // Read the active target, hooked shadow, water motion and camera offset
   // in ONE browser frame. Reading them across separate await calls races
   // with the real 2200ms flick window and can see the next recovery phase.
@@ -123,7 +132,7 @@ test("the pond is visible on first entry, unlocks at level 4 and opens fishing b
     const cameraShake=Math.hypot(fish.cameraTug.yaw??0,
       fish.cameraTug.pitch??0);
     return alignment<-.95&&waterMove>.02&&cameraShake>.0001;
-  }),{timeout:11000,intervals:[90,120,160]}).toBe(true);
+  }),{timeout:65000,intervals:[90,120,160]}).toBe(true);
   // End without granting a fake catch. Esc must restore the real FPS camera.
   await page.keyboard.press("Escape");
   await expect(page.locator("#fishing-hud")).toBeHidden();

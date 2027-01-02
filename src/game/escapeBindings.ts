@@ -24,27 +24,27 @@ export function bindings({scene,lens}:EscapeStage){
     const path=Array.from({length:25},(_,i)=>new Vector3(side,0,-i));
     const cord=MeshBuilder.CreateTube("curse-thread",{path,radius:.008,tessellation:6,updatable:true},scene);
     cord.material=thread;cord.isPickable=false;
-    const ring=MeshBuilder.CreateTorus("curse-knot",{diameter:.233,thickness:.015,tessellation:24},scene);
-    ring.material=core;ring.position.y=-.44;
+    const ring=MeshBuilder.CreateTorus("curse-knot",{diameter:.137,thickness:.009,tessellation:24},scene);
+    ring.material=core;
     for(const part of [cord,knot,ring])part.setEnabled(false);
     return {path,cord,ring,knot,side};
   });
   let power=0,time=0,reduced=false;
   return {
+    get strain(){return ease(power,0,.79);},
     update(clock:number,progress:number,still:boolean){
       time=clock;reduced=still;
       power=ease(lens.position.z,10,23)*(1-ease(progress,.66,.85));
     },
     // Sample the exact cuff transforms after breathing and before drawing.
-    pose(arms:readonly TransformNode[]){
+    pose(cuffs:readonly TransformNode[]){
       for(const [index,{path,cord,knot,ring,side}] of strands.entries()){
-        const shoulder=arms[index];
-        if(!ring.parent)ring.parent=shoulder;
+        const cuff=cuffs[index];
+        if(!ring.parent)ring.parent=cuff;
         for(const mesh of [cord,knot,ring])mesh.setEnabled(power>.002);
         if(power<=.002)continue;
-        shoulder.rotation.x-=2.02*ease(power,0,.79);
         ring.visibility=power;
-        Vector3.TransformCoordinatesToRef(ring.position,shoulder.computeWorldMatrix(true),knot.position);
+        Vector3.TransformCoordinatesToRef(ring.position,cuff.computeWorldMatrix(true),knot.position);
         knot.visibility=.82*power;
         for(let i=0;i<path.length;i++){
           const f=i/(path.length-1),arc=Math.sin(f*Math.PI);

@@ -1,3 +1,6 @@
+import {createGalvikBody,type HandTarget} from "./galvikBody.ts";
+import {ease} from "./escapeJourney.ts";
+import type {bindings} from "./escapeBindings.ts";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -10,6 +13,13 @@ import { SHELF_GOODS, type ItemId } from "./economy.ts";
 import {getShopStockTemplates,cloneShopStockModel} from "./shopStockAssets.ts";
 import { merchantActionPose, merchantGaitPose, type MerchantAction } from "./merchantMotion.ts";
 
+export type MerchantView={
+  ash?:number;
+  seated?:boolean;
+  contact?:{point:Vector3;amount:number};
+  fishing?:Vector3;
+};
+
 export type {MerchantAction} from "./merchantMotion.ts";
 
 /** First-person hands + a grounded lower body. Body geometry follows the
@@ -18,19 +28,14 @@ export type {MerchantAction} from "./merchantMotion.ts";
 export function createMerchantActions(
   scene:Scene,camera:UniversalCamera,enabled:()=>boolean,volume:()=>number,
   isShopView:()=>boolean=()=>true,
-  ashProgress?:()=>number,
-  poseArms?:(arms:readonly TransformNode[])=>void,
+  vision?:()=>MerchantView,
+  cords?:ReturnType<typeof bindings>,
 ){
-  const skin=new StandardMaterial("galvik-skin",scene);
-  skin.diffuseColor=new Color3(.65,.49,.39);
-  const sleeve=new StandardMaterial("galvik-sleeve-cloth",scene);
-  sleeve.diffuseColor=new Color3(.20,.16,.13);
-  const cuff=new StandardMaterial("galvik-worn-cuff",scene);
-  cuff.diffuseColor=new Color3(.28,.22,.17);
-  const trousers=new StandardMaterial("galvik-trousers",scene);
-  trousers.diffuseColor=new Color3(.22,.21,.19);
-  const boots=new StandardMaterial("galvik-leather-boots",scene);
-  boots.diffuseColor=new Color3(.15,.11,.09);
+  const actor=createGalvikBody(scene,"galvik-grounded-body");
+  const bodyRoot=actor.root;
+  bodyRoot.setEnabled(false);
+  const grips=actor.sockets.map(s=>s.grip);
+  const cuffs=actor.sockets.map(s=>s.cuff);
   const wood=new StandardMaterial("galvik-pickaxe-wood",scene);
   wood.diffuseColor=new Color3(.30,.19,.12);
   const iron=new StandardMaterial("galvik-pickaxe-iron",scene);
@@ -38,12 +43,8 @@ export function createMerchantActions(
   const coins=new StandardMaterial("galvik-coins",scene);
   coins.diffuseColor=new Color3(.86,.65,.20);
   coins.specularColor=new Color3(.5,.4,.2);
-  const materials=[skin,sleeve,cuff,trousers,boots,wood,iron,coins];
+  const materials=[wood,iron,coins];
   const meshes:Mesh[]=[];
-  const viewRoot=new TransformNode("galvik-viewmodel",scene);
-  viewRoot.parent=camera;
-  const bodyRoot=new TransformNode("galvik-grounded-body",scene);
-
   const box=(name:string,size:{width:number;height:number;depth:number},
     parent:TransformNode,at:[number,number,number],mat:StandardMaterial):Mesh=>{
     const mesh=MeshBuilder.CreateBox(name,size,scene);
@@ -65,34 +66,8 @@ export function createMerchantActions(
     mesh.material=mat;mesh.isPickable=false;mesh.checkCollisions=false;
     meshes.push(mesh);return mesh;
   };
-  const arms=[-1,1].map(side=>{
-    const shoulder=new TransformNode(`galvik-arm-pivot-${side}`,scene);
-    shoulder.parent=viewRoot;
-    shoulder.position.set(side*.38,ashProgress?-.54:-.35,.83);
-    const forearm=cylinder(`galvik-forearm-${side}`,.48,.19,shoulder,
-      [0,-.22,0],sleeve);
-    forearm.rotation.z=side*.10;
-    cylinder(`galvik-wrist-cuff-${side}`,.12,.21,shoulder,
-      [0,-.44,0],cuff);
-    const palm=sphere(`galvik-hand-${side}`,.19,shoulder,
-      [0,-.54,.025],skin);
-    palm.scaling.set(.9,1.2,.7);
-    // Four recognizable fingers, not one floating ball at the sleeve.
-    for(let finger=0;finger<4;finger++){
-      const tip=cylinder(`galvik-finger-${side}-${finger}`,.12,.043,shoulder,
-        [(finger-1.5)*.041,-.67,.045],skin);
-      tip.rotation.x=.18;
-    }
-    sphere(`galvik-thumb-${side}`,.075,shoulder,
-      [side*.11,-.56,.06],skin);
-    return shoulder;
-  });
-  // The grip is at the wrist and the wooden shaft extends UP, past the
-  // hand, to a distinct iron crosshead. The old mesh extended mostly below
-  // the hand, leaving only a thin metallic bar visible during its upswing.
   const pickGrip=new TransformNode("galvik-pick-grip",scene);
-  pickGrip.parent=arms[1];
-  pickGrip.position.set(0,-.55,.10);
+  pickGrip.parent=grips[1];
   const pickHandle=cylinder("galvik-pick-handle",.98,.075,pickGrip,
     [0,.43,0],wood);
   pickHandle.rotation.z=-.08;
@@ -117,39 +92,25 @@ export function createMerchantActions(
   // item at the action boundary, not the next inventory selection.
   let held:Mesh|null=null,heldId:ItemId|null=null;
   let templates:ReadonlyMap<ItemId,Mesh>|null=null,disposed=false;
-  if(!ashProgress)void getShopStockTemplates(scene).then(stock=>{
+  if(camera.name==="player-camera")void getShopStockTemplates(scene).then(stock=>{
     if(!disposed&&!scene.isDisposed)templates=stock;
   }).catch(error=>console.error("Galvik stock GLB loading failed",error));
-  const coin=sphere("galvik-held-coin",.14,arms[0],
-    [0,-.79,.12],coins);
-  coin.scaling.set(1,.25,1);
-  box("galvik-torso",{width:.55,height:.67,depth:.35},
-    bodyRoot,[0,-.52,-.16],sleeve);
-  box("galvik-belt",{width:.57,height:.13,depth:.39},
-    bodyRoot,[0,-.89,-.16],boots);
-  const legs=[-1,1].map(side=>{
-    const hip=new TransformNode(`galvik-leg-pivot-${side}`,scene);
-    hip.parent=bodyRoot;hip.position.set(side*.16,-.94,-.09);
-    cylinder(`galvik-thigh-${side}`,.38,.18,hip,[0,-.19,0],trousers);
-    cylinder(`galvik-shin-${side}`,.42,.15,hip,[0,-.57,.01],trousers);
-    box(`galvik-boot-${side}`,{width:.20,height:.18,depth:.32},
-      hip,[0,-.72,.095],boots);
-    return hip;
-  });
+  const coin=sphere("galvik-held-coin",.072,grips[0],[0,.016,0],coins);
+  coin.scaling.set(1,.17,1);
   const setItems=(visible:boolean)=>{
     if(!held&&heldId&&templates){
       const item=SHELF_GOODS.find(entry=>entry.id===heldId);
       const template=templates.get(heldId);
       if(item&&template){
         held=cloneShopStockModel(template,"galvik-held-stock");
-        held.parent=arms[1];
+        held.parent=grips[1];
         const weapon=item.kind==="weapon",armor=item.kind==="armor";
         const scale=weapon?.72:armor?.68:.78;
         held.scaling.setAll(scale);
         // Assets sit on their local shelf origin; bring their centre towards
         // the palm instead of anchoring the bottom of a tall vest to it.
         const center=template.getBoundingInfo().boundingBox.center;
-        held.position.set(.04-center.x*scale,-.70-center.y*scale,.16-center.z*scale);
+        held.position.set(-center.x*scale,(weapon?.05:center.y*scale)-center.y*scale,-center.z*scale);
         held.rotation.set(weapon?-.12:0,0,weapon?.32:0);
         held.metadata={...held.metadata,heldItemId:heldId};
       }
@@ -205,9 +166,10 @@ export function createMerchantActions(
   let distanceWalked=0,lastFootstep=0,lastX=camera.position.x,lastZ=camera.position.z;
   let lastShow=false;
   const observer=scene.onBeforeRenderObservable.add(()=>{
-    const show=isShopView()&&!document.querySelector("dialog[open]");
+    const view=vision?.()??{};
+    const show=actor.available&&(isShopView()||!!view.fishing)&&!document.querySelector("dialog[open]:not(#cashier-overlay)");
     if(lastShow!==show){
-      viewRoot.setEnabled(show);bodyRoot.setEnabled(show);lastShow=show;
+      bodyRoot.setEnabled(show);lastShow=show;
     }
     if(!show){
       lastX=camera.position.x;lastZ=camera.position.z;return;
@@ -218,35 +180,63 @@ export function createMerchantActions(
     const walking=moved>.001&&moved<.5;
     if(walking)distanceWalked+=moved;
     const gait=merchantGaitPose(distanceWalked,walking);
-    bodyRoot.position.copyFrom(camera.position);
-    bodyRoot.rotation.y=camera.rotation.y;
-    bodyRoot.position.y+=gait.sway;
-    legs[0].rotation.x=gait.leftSwing;
-    legs[1].rotation.x=gait.rightSwing;
-    legs[0].position.y=-.94+gait.leftFootLift;
-    legs[1].position.y=-.94+gait.rightFootLift;
+    const yaw=camera.rotation.y,seat=!!view.seated;
+    bodyRoot.rotation.y=yaw;
+    bodyRoot.position.set(camera.position.x-.085*Math.sin(yaw),camera.position.y-1.7+gait.sway,
+      camera.position.z-.085*Math.cos(yaw));
+    bodyRoot.computeWorldMatrix(true);
     if(walking&&distanceWalked-lastFootstep>=.53){
       lastFootstep=distanceWalked;sound("step");
     }
     let elapsed=action?(now-started)/durations[action]:1;
     if(action&&elapsed>=1){action=null;elapsed=1;}
     const pose=merchantActionPose(action,elapsed);
-    const breathing=Math.sin(now*.002)*.012;
-    arms[0].rotation.x=pose.leftPitch+breathing;
-    arms[1].rotation.x=pose.rightPitch-breathing;
-    arms[1].rotation.z=pose.rightRoll;
-    poseArms?.(arms);
-    const ash=ashProgress?.()??0;
-    if(ash>0){
-      const lift=Math.min(1,ash*3);
-      for(const arm of arms)arm.rotation.x-=lift*2.35;
-      // Fingertips go first, then the palms and finally the sleeves.
-      for(const mesh of meshes){
-        const edge=mesh.material===skin?.26:mesh.material===cuff?.42:.5;
-        mesh.visibility=1-Math.min(1,Math.max(0,(ash-edge)*3));
+    const ash=view.ash??0,heat=ease(ash,0,.22),strain=cords?.strain??0;
+    const hands=actor.sockets.map(({side},i):HandTarget=>{
+      const pitch=i?pose.rightPitch:pose.leftPitch;
+      const tool=i===1&&pose.toolVisible;
+      const lift=Math.max(strain,heat);
+      const work=tool?1:Math.abs(pitch);
+      const breath=.007*Math.sin(now*.002)*side;
+      const forward=new Vector3(-side*.21,-.91,1);
+      const palm=new Vector3(-side,.19,.015);
+      const wrist=new Vector3(side*(.295-.089*work),1.076+breath-.028*side*gait.leftSwing,.17);
+      let curl=.26;
+      if(tool){
+        wrist.set(.237,1.48-.275*Math.sin(pitch),.344-.08*Math.abs(pitch));
+        forward.set(-.35,.04,1);palm.set(-1,0,-.4);curl=1.13;
+      }else if(work>0){
+        wrist.y+=.36*work;wrist.z+=.158*work;
+        forward.y+=1.03*work;palm.y+=2.97*work;curl=.16;
       }
-      skin.emissiveColor.set(.91,.42,.08).scaleInPlace(lift);
-    }
+      if(seat){
+        wrist.set(side*.13,1.19,.322);forward.set(-side*.58,-.06,.92);palm.set(0,-1,.1);
+      }
+      if(lift>0){
+        const angle=Math.max(-.36,Math.min(.62,camera.rotation.x));
+        Vector3.LerpToRef(wrist,new Vector3(side*(.162+.023*heat),1.613-.37*angle+breath,
+          .448-.06*Math.abs(angle)),lift,wrist);
+        Vector3.LerpToRef(forward,new Vector3(side*.16,.23+.24*heat-angle,1),lift,forward);
+        Vector3.LerpToRef(palm,new Vector3(-side*.38,-1+1.68*heat,-.32),lift,palm);
+        curl=.09+.26*heat*ease(ash,.18,.42);
+      }
+      const touch=i?view.fishing:view.contact?.point;
+      if(touch){
+        const a=i?1:view.contact!.amount;
+        const to=Vector3.TransformCoordinates(touch,bodyRoot.getWorldMatrix().clone().invert());
+        if(i){to.x+=.057;to.y+=.028;to.z-=.024;}
+        else{to.x-=.024;to.y-=.044;to.z-=.071;}
+        Vector3.LerpToRef(wrist,to,a,wrist);
+        Vector3.LerpToRef(forward,new Vector3(i?-.88:-.29,i?.08:-.15,i?.29:1),a,forward);
+        Vector3.LerpToRef(palm,new Vector3(i?-.1:.25,i?-.8:.94,-.1),a,palm);
+        curl+=a*(i?.86:.055);
+        return {wrist,palm,forward,curl,contact:{point:touch,amount:a}};
+      }
+      return {wrist,palm,forward,curl};
+    });
+    actor.pose({stride:seat?0:gait.leftSwing,seated:seat,hands,ash});
+    cords?.pose(cuffs);
+    pickGrip.rotation.set(pose.rightPitch,0,pose.rightRoll);
     pickParts.forEach(mesh=>mesh.setEnabled(pose.toolVisible));
     setItems(pose.itemVisible);
     coin.setEnabled(pose.coinVisible);
@@ -256,6 +246,8 @@ export function createMerchantActions(
   pickParts.forEach(mesh=>mesh.setEnabled(false));
   setItems(false);coin.setEnabled(false);
   return {
+    ready:actor.ready,
+    get settled(){return actor.settled;},
     play(next:MerchantAction,itemId?:ItemId){
       if(!isShopView())return;
       const product=next==="stock"||next==="destock"?itemId??null:null;
@@ -271,8 +263,7 @@ export function createMerchantActions(
       scene.onBeforeRenderObservable.remove(observer);
       meshes.forEach(mesh=>mesh.dispose());
       pickGrip.dispose();
-      arms.forEach(node=>node.dispose());legs.forEach(node=>node.dispose());
-      viewRoot.dispose();bodyRoot.dispose();
+      actor.dispose();
       materials.forEach(material=>material.dispose());
       if(context)void context.close().catch(()=>{});
     },

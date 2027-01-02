@@ -82,8 +82,8 @@ function grid(out:Surface,rows:number,cols:number,vertex:(r:number,c:number)=>vo
  * radial hair cap: many overlapping sculpted locks sit on a thin root layer;
  * the curls are tapered curved tubes, not spheres or painted circles.
  * All fitting happens against the actual anatomical source triangles. */
-export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit,emotionTargets:readonly number[][]=[]){
-  const batch=hqBatchOneProfile(asset.portrait),bald=batch?.style==="bald-full-beard",braided=batch?.style==="warrior-braids"||batch?.family==="braid",tied=batch?.style==="tied-dark-tendrils"||batch?.style==="rugged-tied-back";
+export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit,emotionTargets:readonly number[][]=[],batch=hqBatchOneProfile(asset.portrait)){
+  const bald=batch?.style==="bald-full-beard",braided=batch?.style==="warrior-braids"||batch?.family==="braid",tied=batch?.style==="tied-dark-tendrils"||batch?.style==="rugged-tied-back";
   const female=asset.body==="female",coiled=asset.portrait===37,sidecut=!!batch?.side,asymmetric=coiled||sidecut,contrast=asset.portrait===41,style=batch?.style??(coiled?"asymmetric-dark-sidecut":female?"auburn-side-wave":contrast?"long-golden-waves":"short-dark-curls");
   const rgb:V3=batch?[...batch.hair]:coiled?[39,25,23]:female?[143,57,25]:contrast?[190,145,82]:[36,25,22],browColor:V3=batch?[...batch.brow]:coiled?[34,23,20]:female?[99,44,25]:contrast?[105,70,37]:[35,23,19];
   const p=asset.positions,eyeY=(asset.eyes[0].center[1]+asset.eyes[1].center[1])/2;
@@ -507,7 +507,7 @@ export function buildHqAnatomicalGroom(asset:HqAnatomicalAsset,fit:Fit,emotionTa
       const tangent=unit(sub(flow,mul(normal,dot(flow,normal))));
       const sideways=unit(cross(normal,tangent));
       const len=(batch?.beard==="full"?(region==="mustache"?.041:region==="chin"?.078:.054):contrast?(region==="mustache"?.055:region==="chin"?.066:region==="sideburn"?.037:.023):(region==="mustache"?.023:region==="chin"?.032:.026))*(.66+.60*noise(seed+9))*(region==="mustache"?(batch?.mustache??1):region==="chin"?(batch?.beardLength??1):1);
-      const diameter=(.0032+.0020*noise(seed+10))*(.70+.30*zone.density);
+      const diameter=(.0032+.0020*noise(seed+10))*(.70+.30*zone.density)*Math.max(1,(batch?.beardLength??1)-.5);
       const bend=(noise(seed+12)-.5)*.009;
       const offsets:V3[]=[];
       for(let j=0;j<=3;j++)for(let k=0;k<4;k++){

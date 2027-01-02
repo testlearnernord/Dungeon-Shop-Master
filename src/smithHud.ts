@@ -9,7 +9,8 @@ import {smithScene,aimAt} from "./smithScene.ts";
 /** Local input and drawing only. The game store validates the complete
  * sequence and the current order before committing any inventory change. */
 export function mountSmithing(dialog:HTMLDialogElement,store:GameStore,
-  onImpact:(output:ForgeOutput)=>void,onReturn:(message:string)=>void){
+  onImpact:(output:ForgeOutput)=>void,onReturn:(message:string)=>void,
+  grip:()=>Promise<HTMLCanvasElement|undefined>|undefined){
   const panel=document.createElement("section");panel.className="smith-work";panel.hidden=true;
   panel.innerHTML=`
     <header><div><small></small><h2></h2></div><strong></strong></header>
@@ -40,7 +41,7 @@ export function mountSmithing(dialog:HTMLDialogElement,store:GameStore,
   return (output:ForgeOutput,order?:{eventId:string;customer:string;minimum?:Quality})=>{
     if(!panel.hidden)return;
     const leather=output==="ghoul-leather-vest";
-    const draw=smithScene(canvas);
+    const draw=smithScene(canvas,grip());
     const events:SmithInput[]=[];
     const controller=new AbortController(),signal=controller.signal;
     let work=beginWork(output),time=0,last=performance.now(),aim=.5,turnAt=-1,lastX=.5;

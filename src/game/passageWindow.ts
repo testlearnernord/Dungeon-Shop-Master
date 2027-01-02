@@ -70,7 +70,11 @@ export function passageWindow({scene,lens}:EscapeStage,shop:Scene,
       target=new RenderTargetTexture(name+"-shop",{width,height},shop,false,true);
       target.activeCamera=camera;
       target.renderParticles=false;
+      const player=shop.getTransformNodeByName("galvik-grounded-body");
       target.renderListPredicate=mesh=>{
+        // The shop only animates during this pass. Its last first-person
+        // pose would otherwise stand headless in the destination doorway.
+        if(player&&mesh.isDescendantOf(player))return false;
         if(!mesh.isVisible||!mesh.isEnabled()||!mesh.visibility||!(mesh.layerMask&camera.layerMask))return false;
         mesh.computeWorldMatrix();
         if(!camera.isInFrustum(mesh))return false;

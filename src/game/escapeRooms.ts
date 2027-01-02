@@ -73,7 +73,7 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
     if(dt>0)walkThroughThreshold(player,lens);
     return passage?passage.walk(dt):story?story.walk(dt):corridor(dt,wasOutside);
   }
-  if(story||passage)return {scene,lens,walk,story,passage,afterWalk:undefined,poseArms:undefined};
+  if(story||passage)return {scene,lens,walk,story,passage,afterWalk:undefined,cords:undefined};
   const end=gate;
   surface(0,-.17,(end-3)/2,width+.5,.34,end+3,floor);
   surface(0,4.7,(end-3)/2,width+.5,.4,end+3);
@@ -137,7 +137,7 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
   }
   const meadow=outside||sun?buildHighlands(scene,gate,outside):null;
   const pollen=outside?flecks(scene,"summer-ash",114,["#ffdb7d","#fff9d6","#fff1a7"]):null;
-  const cords=sun?bindings(stage):null;
+  const cords=sun?bindings(stage):undefined;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   let bound=false;
   let latched=true,opening=0;
@@ -180,5 +180,5 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
       p.z=wasOutside?gate+1.1:gate-.9;
     return p.z>=gate+5.8?0:-1;
   }
-  return {scene,lens,walk,story,passage,afterWalk,poseArms:cords?.pose};
+  return {scene,lens,walk,story,passage,afterWalk,cords};
 }

@@ -11,7 +11,9 @@ import {ease} from "./escapeJourney.ts";
 import {aisle,scoreEffects,type EscapeContext,type EscapeStage,type EscapeStory} from "./escapeStage.ts";
 import {shopFinish} from "./shopJoinery.ts";
 import {createThresholdDoor} from "./thresholdDoor.ts";
-import {buildCounter} from "./world.ts";
+import {Vector3} from "@babylonjs/core/Maths/math.vector";
+import {createGalvikBody} from "./galvikBody.ts";
+import {createTettelVisual} from "./tettelVisual.ts";
 
 export function gildedSign(scene:Scene,x:number,y:number,z:number,width:number,line:string,sub:string){
   const map=new DynamicTexture(line,{width:1024,height:256},scene,true);
@@ -248,15 +250,24 @@ export function createWake(stage:EscapeStage,context:EscapeContext):EscapeStory{
     pool.visibility=.31+.23*ease(t,1.46,2.55);
   }
   const coffin=10.12;
-  // The oak case conceals the one thing that came to pay its respects.
-  const register=buildCounter(scene,0,coffin);
-  const pedestal=new TransformNode("sole-beneficiary",scene);
-  register.parent=pedestal;
-  scene.getMeshByName("register-base")!.parent=pedestal;
-  const plinth=new Stonework(scene,"velvet-plinth");
-  plinth.block(velvet,register.position.x,.69,register.position.z,.59,.56,.47);
-  plinth.block(bronze,register.position.x,.94,register.position.z,.61,.045,.49);
-  plinth.finish(pedestal);
+  const guest=createTettelVisual(scene,"mourner");
+  const seat=new Vector3(2.37,.68,4.59);
+  guest.root.rotation.y=-1.24;
+  let seated=false;
+  void guest.ready.then(()=>{seated=true;});
+  function attend(){
+    if(!seated||guest.root.metadata.tripoStatus!=="ready")return;
+    guest.sit(seat,lens.position,clock);
+    guest.root.setEnabled(true);
+  }
+  const dead=createGalvikBody(scene,"galvik-at-rest",true);
+  dead.root.position.set(.9,1.176,coffin);
+  dead.root.rotation.set(-Math.PI/2,Math.PI/2,0);
+  void dead.ready.then(()=>dead.pose({resting:true}));
+  const candle=lamp(-.68,2.24,9.76,"#ffcc91",0,2.8);
+  const lining=metal(scene,"coffin-lining","#261526",.022);
+  hall.block(lining,0,.996,coffin,2.33,.16,1.16);
+  hall.block(velvet,-.83,1.065,coffin,.39,.09,.63);
   for(const s of [-1,1]){
     hall.block(woodEdge,0,1.21,coffin+s*.61,2.45,.49,.1);
     hall.block(bronze,0,1.41,coffin+s*.668,2.46,.052,.04);
@@ -271,24 +282,33 @@ export function createWake(stage:EscapeStage,context:EscapeContext):EscapeStory{
   for(const x of [-1.12,-.94,.94,1.12])board.block(bronze,x,0,-.66,.067,.15,1.43);
   board.finish(lid);
   gildedSign(scene,0,.91,coffin-.695,1.65,"GALVIK","At last, off duty");
-  const notice=gildedSign(scene,0,-.075,-.69,1.72,"RETURN TO SENDER","Still under contract");
-  notice.parent=lid;notice.rotation.x=-Math.PI/2;
   const walk=aisle(lens,.88,7.94);
   const heading=lens.rotation.clone();
-  const sounds=scoreEffects(context.sfx,[[0,"passing-bell"],[1.7,"light-extinguished"],[2.62,"portal-lock"],[2.95,"timber-strain"],[4.34,"register-cash"]]);
+  const sounds=scoreEffects(context.sfx,[[0,"passing-bell"],[1.7,"light-extinguished"],[2.62,"portal-lock"],[2.95,"timber-strain"]]);
   return {
-    walk(dt){clock+=dt;vigil(clock,0,false);heading.copyFrom(lens.rotation);return walk.walk();},
+    castReady:()=>seated&&dead.settled,
+    walk(dt){clock+=dt;vigil(clock,0,false);attend();heading.copyFrom(lens.rotation);return walk.walk();},
     finish(t,reduced){
       sounds(t);
-      const approach=ease(t,0,2.47);
-      lens.position.set(walk.start.x*(1-approach),walk.start.y+(reduced?0:.32*approach),walk.start.z);
-      lens.rotation.set(heading.x*(1-approach)+.37*approach-.21*ease(t,2.5,4.2),
+      const approach=ease(t,0,2.47),rise=ease(t,2.51,4.47),lean=ease(t,4.18,5.75);
+      const close=dead.available?lean:0;
+      const height=reduced?.28:.49;
+      lens.position.set(walk.start.x*(1-approach)-.745*close,
+        walk.start.y+.32*approach+height*rise-(height+.15)*close,
+        walk.start.z+1.25*rise+.64*close);
+      lens.rotation.set(heading.x*(1-approach)+.37*approach+(.3+.23*height)*rise+(.49-.23*height)*close,
         Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*(1-approach),0);
       vigil(clock+t,t,reduced);
-      lid.rotation.x=1.58*ease(t,2.64,4.22);
-      pedestal.position.y=.48*ease(t,3.54,4.34);
-      const caption=t<2.61?"I’d have thought somebody would come.":t>4.5?"Ah. My sole beneficiary.":"";
-      return {phase:t<2.64?"vigil":"refused",caption,blackout:ease(t,6.8,7.57),done:t>=7.6};
+      lid.rotation.x=dead.available?1.58*ease(t,2.64,4.22):0;
+      candle.intensity=.93*rise;
+      if(t>=5.4){
+        const eye=ease(t,5.4,5.72)*(1-ease(t,7.37,7.75));
+        const syllable=(at:number)=>Math.max(0,1-Math.abs(t-at)/.19);
+        dead.pose({resting:true,eye,jaw:.69*syllable(6.11)+.53*syllable(6.55)});
+      }
+      const caption=t>=5.94&&t<7.7?thresholdLines["wake.shift"]:"";
+      return {phase:t<2.64?"vigil":"refused",caption,blackout:ease(t,8,8.65),done:t>=8.7};
     },
+    dispose(){guest.dispose();dead.dispose();},
   };
 }

@@ -1,3 +1,5 @@
+import type {Scene} from "@babylonjs/core/scene";
+import {smithGrip} from "./game/smithGrip.ts";
 import {galvikUnlockBlock} from "./game/galvikProgression.ts";
 import {mountSmithing} from "./smithHud.ts";
 import {itemIcon,uiIcon,setIconButton} from "./uiIcons.ts";
@@ -10,7 +12,8 @@ import {FORGE_OUTPUTS,FORGE_RECIPES,type ForgeOutput} from "./game/cellarForge.t
 
 /** Physical interaction opens the forge; all decisions/consumption happen
  * in one existing GameStore. A visual DOM panel cannot grant inventory. */
-export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>void=()=>{}){
+export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>void=()=>{},scene?:Scene){
+  let grip:ReturnType<typeof smithGrip>|undefined;
   const dialog=document.createElement("dialog");
   dialog.id="cellar-forge-dialog";
   dialog.className="cellar-forge-dialog";
@@ -54,7 +57,7 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
   dialog.append(heading,close,stock,orders,rows,detail,message);
   const start=mountSmithing(dialog,store,onCrafted,text=>{
     message.textContent=text;render();smith.focus({preventScroll:true});
-  });
+  },()=>grip);
   smith.onclick=()=>start(selected);
   document.body.append(dialog);
   let previous:typeof store.state|undefined;
@@ -165,6 +168,7 @@ export function setupCellarForgeHud(store:GameStore,onCrafted:(id:ForgeOutput)=>
       if(document.querySelector("dialog[open]"))return false;
       if(document.pointerLockElement)document.exitPointerLock();
       message.textContent="";
+      if(scene)grip??=smithGrip(scene);
       render();dialog.showModal();
       return true;
     },
