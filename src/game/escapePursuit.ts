@@ -1,40 +1,52 @@
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {rotateWorldAxis} from "./tettelArmPose.ts";
-import {createDungeonGhoulVisual} from "./dungeonGhoulVisual.ts";
+import {createDungeonGhoulVisual,type GhoulVisual} from "./dungeonGhoulVisual.ts";
 import type {EscapeStage,EscapeContext,EscapeBeat} from "./escapeStage.ts";
 import {ease} from "./escapeJourney.ts";
 import type {GameSfxCue,SoundPosition} from "../gameSfx.ts";
+
+/** Only this instance looks up from the authored crouch. Restore the
+ * sampled quaternions before sampling again, even on a repeated frame. */
+function visitor(scene:EscapeStage["scene"],i:number):GhoulVisual{
+  const actor=createDungeonGhoulVisual(scene,"pursuer-"+i,"vision");
+  let sample:GhoulVisual["animate"]=actor.animate;
+  const ready=actor.ready.then(ok=>{
+    if(!ok||scene.isDisposed)return false;
+    const bones=actor.root.getChildTransformNodes();
+    const joint=(name:string)=>bones.find(n=>n.name==="mixamorig:"+name);
+    const neck=joint("Neck"),head=joint("Head"),crown=joint("HeadTop_End");
+    if(!neck?.rotationQuaternion||!head?.rotationQuaternion||!crown)return true;
+    const neckPose=neck.rotationQuaternion.clone(),headPose=head.rotationQuaternion.clone();
+    sample=(phase,time)=>{
+      neck.rotationQuaternion!.copyFrom(neckPose);
+      head.rotationQuaternion!.copyFrom(headPose);
+      actor.animate(phase,time);
+      neckPose.copyFrom(neck.rotationQuaternion!);
+      headPose.copyFrom(head.rotationQuaternion!);
+      const up=crown.computeWorldMatrix(true).getTranslation()
+        .subtract(head.computeWorldMatrix(true).getTranslation()).normalize();
+      const forward=actor.root.getDirection(Vector3.Forward());
+      const right=actor.root.getDirection(Vector3.Right());
+      const lift=Math.max(0,Math.min(1.05,Math.atan2(Vector3.Dot(up,forward),up.y)+.11));
+      rotateWorldAxis(neck,right,-lift*.46);
+      rotateWorldAxis(head,right,-lift*.54);
+    };
+    return true;
+  });
+  return {root:actor.root,ready,animate:(phase,time)=>sample(phase,time),
+    dispose:actor.dispose};
+}
 
 /** Two dream actors share the dungeon's rig and attack clips. The room
  * supplies the route. Only a claw within reach starts the return to the
  * till, without adding enemies, hits or deaths to a campaign. */
 export function pursuit({scene,lens}:EscapeStage,{sfx}:EscapeContext){
-  const pair=[0,1].map(i=>createDungeonGhoulVisual(scene,"pursuer-"+i,"vision"));
+  const pair=[0,1].map(i=>visitor(scene,i));
   const heading=lens.rotation.clone();
   let ready:boolean|"unavailable"=false,attacker=-1,hit=false;
   sfx.prepareCombatSamples();
   void Promise.all(pair.map(actor=>actor.ready)).then(results=>{
-    if(scene.isDisposed||!results.every(Boolean)){ready="unavailable";return;}
-    // Lift the gaze on these two private actors only. The dungeon attack
-    // leans over its target. At eye level that can hide the entire face.
-    for(const actor of pair){
-      const bones=actor.root.getChildTransformNodes();
-      const joint=(name:string)=>bones.find(n=>n.name==="mixamorig:"+name);
-      const neck=joint("Neck"),head=joint("Head"),crown=joint("HeadTop_End");
-      if(!neck||!head||!crown)continue;
-      const sample=actor.animate;
-      actor.animate=(phase,time)=>{
-        sample(phase,time);
-        const up=crown.computeWorldMatrix(true).getTranslation()
-          .subtract(head.computeWorldMatrix(true).getTranslation()).normalize();
-        const forward=actor.root.getDirection(Vector3.Forward());
-        const right=actor.root.getDirection(Vector3.Right());
-        const lift=Math.max(0,Math.min(1.05,Math.atan2(Vector3.Dot(up,forward),up.y)+.11));
-        rotateWorldAxis(neck,right,-lift*.46);
-        rotateWorldAxis(head,right,-lift*.54);
-      };
-    }
-    ready=true;
+    ready=results.every(Boolean)?true:"unavailable";
   });
   const play=(cue:GameSfxCue,where:SoundPosition)=>{
     const {x,y,z}=lens.position;

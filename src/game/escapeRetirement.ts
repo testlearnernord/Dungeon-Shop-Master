@@ -14,6 +14,25 @@ const seatZ=2.42;
 function armchair(scene:EscapeStage["scene"]){
   const frame=new Stonework(scene,"wing-chair"),{wood,woodEdge,bronze,gold}=shopFinish(scene);
   const hide=metal(scene,"oxblood","#733428",.14),welt=metal(scene,"piping","#57261d",.12);
+  // Fine grain and worn folds catch the hearth light without adding
+  // separate meshes or using the campaign's random stream.
+  hide.diffuseTexture=painted(scene,"worn-hide",256,c=>{
+    const grain=c.createImageData(256,256);
+    let seed=315;
+    for(let i=0;i<grain.data.length;i+=4){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const shade=191+(seed>>>26);
+      grain.data[i]=grain.data[i+1]=grain.data[i+2]=shade;
+      grain.data[i+3]=255;
+    }
+    c.putImageData(grain,0,0);
+    c.strokeStyle="#2e161025";
+    for(let i=0;i<110;i++){
+      const x=i*73%256,y=i*31%256;
+      c.beginPath();c.moveTo(x,y);
+      c.quadraticCurveTo(x+2,y-2,x+4+i%9,y+3*Math.sin(i));c.stroke();
+    }
+  });
   const wool=metal(scene,"wool","#ffffff",.025);
   wool.diffuseTexture=painted(scene,"tartan",256,c=>{
     c.fillStyle="#235250";c.fillRect(0,0,256,256);
@@ -254,7 +273,11 @@ export function createRetirement(stage:EscapeStage,context:EscapeContext):Escape
           }
         }
         if((caught>=0&&time-caught>4.32&&t>lower+8)||(caught<0&&t>lower+27)){
-          heading.copyFrom(lens.rotation);rod.setActive(false);
+          heading.copyFrom(lens.rotation);
+          // The cellar rod restores the pre-cast view when stowed. Here
+          // the knock must start from the last direction the player saw.
+          rod.setActive(false);
+          lens.rotation.copyFrom(heading);
           return 0;
         }
       }

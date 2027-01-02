@@ -92,7 +92,7 @@ export function buildHighlands(scene:Scene,entrance:number,site:"meadow"|"market
     for(let i=0;i<540;i++){
       const x=random()*80-40,z=23+random()*31;
       tri([x,-.97,z],[x+.25+random()*2,-.97,z],[x+.34,-.97,z+.09],rgb("#a7edf2"));
-  }
+    }
   }
   // Coordinates for authored clearances are in the room, never the translated basin.
   function reserved(x:number,z:number,pad:number){
@@ -105,6 +105,7 @@ export function buildHighlands(scene:Scene,entrance:number,site:"meadow"|"market
     }
   }
   const height=(x:number,z:number)=>{
+    if(site==="tower"&&reserved(x,z,1))return -.16;
     if(cottage){
       const edge=Math.max((z-gate)-2.4*Math.cos(x*.45)-1.2*Math.sin(x*.88),
         Math.abs(x)-14-1.6*Math.cos(z*.54));
@@ -149,9 +150,9 @@ export function buildHighlands(scene:Scene,entrance:number,site:"meadow"|"market
   const pine=rgb("#123f42"),tips=rgb("#57915e");
   for(let i=0;i<760;i++){
     const x=random()*56-28,z=random()*47-17;
-    if(site==="portal"&&z<gate)continue;
+    if(site==="portal"&&z<gate||walkable&&z< -12)continue;
     if(Math.abs(x)<4.4+Math.max(0,z-14)*.22)continue;
-    const y=height(x,z),h=1.1+random()*5;
+    const y=walkable&&z<gate?height(x,gate)+(gate-z)*.15:height(x,z),h=1.1+random()*5;
     if(y<(cottage?.02:-.9)||reserved(x,z,h*.19))continue;
     tri([x-.25,y,z],[x+.25,y,z],[x,y+h*.68,z],rgb("#573e2b"));
     for(let j=0;j<4;j++)for(let k=0;k<8;k++){
@@ -169,14 +170,14 @@ export function buildHighlands(scene:Scene,entrance:number,site:"meadow"|"market
     for(let i=0;i<11;i++){
       const z=31.98-i*.18;
       tri([3.9+i*.035,-.94,z],[4.94-i*.04,-.94,z],[4.3,-.94,z-.07],rgb("#d1ead6"));
-  }
+    }
   }
   const petals=["#fffad1","#ffae2b","#fb6741","#af83f6"].map(c=>rgb(c));
   for(let i=0;i<5200;i++){
     const x=random()*22-11,z=gate+random()*14;
     if(reserved(x,z,.14)||!cottage&&Math.abs(x-path(z))<.88)continue;
     const y=height(x,z),h=.09+random()*.31;
-    if(cottage&&(y<0||i%4!==0))continue;
+    if(cottage&&(y<0||i%5!==0))continue;
     tri([x-.055,y,z],[x+.055,y,z],[x+.065,y+h,z],blend(pine,rgb("#dae74b"),random()));
     if(i%3===0){
       const color=petals[i%4],u=x+.06,v=y+h;

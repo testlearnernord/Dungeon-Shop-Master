@@ -3,7 +3,7 @@ import {applyCaveWorldUV} from "./dungeonSurfaces.ts";
 import {CAVE_SURFACE_METRES_PER_REPEAT} from "./caveSurfaceProjection.ts";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
-import {aura,metal,Stonework} from "./arenaDressing.ts";
+import {aura,feather,metal,Stonework} from "./arenaDressing.ts";
 import {shopFinish} from "./shopJoinery.ts";
 import {buildHighlands} from "./highlands.ts";
 import {createThresholdDoor} from "./thresholdDoor.ts";
@@ -21,12 +21,13 @@ export function createStairs(stage:EscapeStage,context:EscapeContext):EscapeStor
   const radius=3.35,outer=4.83,eye=lens.position.y;
   const sky=buildHighlands(scene,-6,"tower");
   const masonry=new Stonework(scene,"winding-stairs");
-  const cloud=metal(scene,"sea-of-clouds","#dbeaff");
-  cloud.emissiveColor.set(.64,.69,.76);
-  for(let i=0;i<48;i++){
+  // One soft cloud belt beyond the battlements. Its colour follows
+  // the same blackout as the mountains when the visitor steps out.
+  const cloud=feather(scene,"#e1efff",false);
+  for(let i=0;i<82;i++){
     const a=2.4*i,r=16+(i%9)*3;
-    const puff=MeshBuilder.CreateSphere("cloud",{diameterX:10+i%6,diameterY:2+i%4,diameterZ:9,segments:5},scene);
-    masonry.add(puff,cloud,radius+r*Math.cos(a),12.8+Math.sin(i),r*Math.sin(a));
+    const puff=MeshBuilder.CreatePlane("cloud",{width:24+i%11,height:4+i%6},scene);
+    masonry.add(puff,cloud,radius+r*Math.sin(a),12.8+Math.sin(i),r*Math.cos(a)).rotation.y=a;
   }
   // Unwrap the curved shaft by circumference. One texture stretched
   // over the entire tower makes the masonry look like vertical boards.
@@ -48,9 +49,9 @@ export function createStairs(stage:EscapeStage,context:EscapeContext):EscapeStor
     };
     part(floor,radius,-.17,3.11,.34,.8);
     part(gold,radius,.007,2.77,.014,.025);
-    part(stone,outer,0,.34,1.96,.85);
-    part(iron,outer-.16,.86,.11,.14,.86);
-    part(bronze,outer-.055,.98,.44,.066,.86);
+    part(stone,outer,-.064,.34,1.832,.85);
+    part(iron,outer-.16,.86,.11,.14,.86).rotation.x=-.19;
+    part(bronze,outer-.055,.98,.44,.066,.86).rotation.x=-.19;
     part(stone,outer,4.54,.48,2.15,.88);
     if(i<18||i%5<2){
       part(stone,outer,2.13,.45,2.94,.87);
@@ -179,7 +180,10 @@ export function createStairs(stage:EscapeStage,context:EscapeContext):EscapeStor
     castReady:hunt.ready,
     get score(){return elapsed()>=3.48&&!hunt.hit?"chase":"silence";},
     walk(dt){
-      clock+=dt;sky(clock,ease(elapsed(),2.81,3.51));
+      clock+=dt;
+      const dark=ease(elapsed(),2.81,3.51);
+      sky(clock,dark);
+      cloud.emissiveColor.set(1-dark*.84,1-dark*.9,1-dark*.85);
       return climb(dt);
     },
     caption(){

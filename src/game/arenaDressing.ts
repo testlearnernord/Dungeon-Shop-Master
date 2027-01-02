@@ -119,7 +119,7 @@ function flat(scene:Scene,name:string,map:DynamicTexture){
 
 /** Radial shading for pools of light, soot and soft contacts. The alpha
  * falls off to zero inside the quad, even from a low free-fly angle. */
-function feather(scene:Scene,colour:string,additive:boolean){
+export function feather(scene:Scene,colour:string,additive:boolean){
   const name="arena-feather-"+colour;
   const cached=scene.getMaterialByName(name);
   if(cached)return cached as StandardMaterial;

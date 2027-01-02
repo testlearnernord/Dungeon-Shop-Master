@@ -275,7 +275,10 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         const acrossLake=new Ray(p.clone(),new Vector3(0,0,1),19);
         if(scene.pickWithRay(acrossLake,m=>m.name==="freedom")?.hit)
           throw Error("the hillside crosses the view from the fishing chair");
-        story.interact!();end=step(8);
+        story.interact!();
+        eye.set(.37,-.61,0);
+        end=step(8);
+        if(eye.x!==.37||eye.y!==-.61)throw Error("stowing the rod snapped the chair view");
         if(!sounds.includes("fishing-catch"))throw Error("no catch");
       }
       if(kind==="replacement"){
@@ -283,6 +286,15 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         step(.1);await draw("contract");story.interact!();end=step(.1);
       }
       if(kind==="stairs"){
+        // Closed sky alone cannot catch a tree growing through a tread.
+        const basin=scene.getMeshByName("freedom")!;
+        const vertices=basin.getVerticesData("position")!;
+        const world=basin.computeWorldMatrix(true);
+        for(let i=0;i<vertices.length;i+=3){
+          if(vertices[i+1]<0||vertices[i+1]>22.5)continue;
+          const v=Vector3.TransformCoordinates(Vector3.FromArray(vertices,i),world);
+          if(Math.hypot(v.x-3.35,v.z)<4.83)throw Error("terrain inside the tower");
+        }
         const arc=(a:number)=>{
           p.x=3.35-3.35*Math.cos(a);p.z=3.35*Math.sin(a);
           eye.y=a;const result=step(.05);
@@ -454,6 +466,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
           await draw("spikes");
         }
         if(kind==="stairs"&&i===13)await draw("caught");
+        if(kind==="stairs"&&i===16&&story.score!=="silence")throw Error("the tower score outlasted the claw");
         if(kind==="market"){
           if(i===63&&story.score!=="silence")throw Error("music did not stop");
           if(i===70){
