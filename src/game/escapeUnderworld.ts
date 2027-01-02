@@ -1,3 +1,4 @@
+import {thresholdLines} from "./escapeDialogue.ts";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
@@ -148,7 +149,7 @@ export function createFerry(stage:EscapeStage,context:EscapeContext):EscapeStory
       river(clock+t,reduced?0:Math.sin(Math.PI*distance/21.53));
       lens.position.set(walk.start.x*(1-q),walk.start.y+(1.26-walk.start.y)*q+roll*2,walk.start.z+distance-.89*q);
       lens.rotation.set(heading.x*(1-q)-.14*ease(t,4.9,7),Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*(1-q),roll);
-      const caption=t<3.65?"For once, the fare’s already paid.":t>6.04?"Oh, you can’t be serious.":"";
+      const caption=t<3.65?thresholdLines["ferry.paid"]:t>6.04?thresholdLines["ferry.bank"]:"";
       return {phase:t<6?"crossing":"bank",caption,blackout:ease(t,8.15,8.95),done:t>=9};
     },
   };

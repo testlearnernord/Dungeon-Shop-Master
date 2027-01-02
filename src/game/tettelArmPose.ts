@@ -30,6 +30,7 @@ export interface TettelArmInput {
 }
 export interface TettelArmPose {
   dragGrip():Vector3;
+  wave(blend:number,swing:number):void;
   apply(input:TettelArmInput):number;
 }
 const UP=new Vector3(0,1,0);
@@ -348,6 +349,12 @@ export function createTettelArmPose(
   };
   return {
     dragGrip:()=>point(right.hand),
+    wave(blend,swing){
+      const matrix=rigOrigin.computeWorldMatrix(true);
+      aim(right,new Vector3(-.34+.055*swing,.92,.19),blend);
+      orientPalm(right,Vector3.TransformNormal(new Vector3(0,0,1),matrix),blend,
+        Vector3.TransformNormal(new Vector3(.38*swing,1,0),matrix));
+    },
     apply(input:TettelArmInput){
       const carry=clamp(input.carryWeight,0,1);
       const receive=clamp(input.receiveWeight,0,1);

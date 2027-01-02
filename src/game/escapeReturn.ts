@@ -3,9 +3,28 @@ import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {Stonework} from "./arenaDressing.ts";
 import {shopFinish} from "./shopJoinery.ts";
-import {counterDockPoint} from "./shopLayout.ts";
+import {staffLanding,type Passage} from "./escapePassage.ts";
+import {SHOP_PORTAL_DOOR_Z,SHOP_PORTAL_X} from "./shopPortal.ts";
+import {CELLAR_ENTRY_X,CELLAR_FLOOR_Y} from "./cellarRoom.ts";
+import {portraitLanding} from "./escapeHome.ts";
+import type {GameState} from "./gameState.ts";
 import {ease} from "./escapeJourney.ts";
 import type {EscapeContext} from "./escapeStage.ts";
+
+/** Destination and heading are resolved together, before revealing the shop.
+ * The physical door is in the protected tunnel outside the editable floor. */
+export function escapeLanding(state:GameState,place:"staff"|"door"|"cellar"|"portrait"){
+  if(place==="door")return {x:SHOP_PORTAL_X,y:1.7,z:SHOP_PORTAL_DOOR_Z-1.4,yaw:Math.PI,pitch:.05};
+  if(place==="cellar"&&state.cellarDoorOpen)
+    return {x:CELLAR_ENTRY_X,y:CELLAR_FLOOR_Y+1.7,z:-20.56,yaw:Math.PI,pitch:.12};
+  if(place==="portrait"){
+    const p=portraitLanding(state);
+    if(p)return {x:p.x,y:p.y,z:p.z,yaw:Math.PI,pitch:-.12};
+  }
+  return {...staffLanding(state),y:1.7,pitch:.26};
+}
+
+export interface Crossing extends Passage {y:number;pitch:number}
 
 // The last few seconds take place in the live shop, even with moved furniture.
 // Only the borrowed camera and the little rim at its feet belong to the dream.
@@ -22,7 +41,7 @@ export function emerge(context:EscapeContext,fromChest:boolean){
     lip.block(iron,0,.134,.42*s,.8,.026,.08);
   }
   lip.finish(rim);
-  const {shopLayout}=context.state,dock=counterDockPoint(shopLayout,"staff");
+  const dock=staffLanding(context.state);
   const chest=scene.getMeshByName("bed-chest-lid"),lock=scene.getMeshByName("bed-chest-lock");
   if(fromChest&&chest&&lock){
     rim.position.copyFrom(chest.getAbsolutePosition());
@@ -32,7 +51,7 @@ export function emerge(context:EscapeContext,fromChest:boolean){
     rim.scaling.z=.68;
   }else{
     rim.position.set(dock.x,.05,dock.z);
-    rim.rotation.y=Math.atan2(shopLayout.counter.x-dock.x,shopLayout.counter.z-dock.z);
+    rim.rotation.y=dock.yaw;
   }
   return {
     render(t:number,reduced:boolean){
