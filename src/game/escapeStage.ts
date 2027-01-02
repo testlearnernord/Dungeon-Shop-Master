@@ -33,13 +33,13 @@ export interface EscapeBeat{
 export interface EscapeStory{
   walk(dt:number):number;
   finish(t:number,reduced:boolean):EscapeBeat;
-  interact?():boolean;
+  interact?(source?:"keyboard"|"pointer"):boolean;
   caption?():string;
   castReady?(expired?:boolean):boolean;
   readonly roll?:{text:string,progress:number};
   readonly gain?:number;
   readonly merchantView?:import("./merchantActions.ts").MerchantView;
-  readonly score?:"home"|"credits"|"silence"|"combat";
+  readonly score?:"home"|"credits"|"silence"|"combat"|"chase";
   readonly controls?:ReturnType<typeof import("./combatInput.ts").combatInput>;
   dispose?():void;
 }

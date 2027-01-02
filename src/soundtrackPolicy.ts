@@ -1,5 +1,6 @@
-export type SoundtrackScene="menu"|"home"|"credits"|"cart"|"market"|"shop"|"dungeon"|"combat"|"boss";
+export type SoundtrackScene="menu"|"home"|"credits"|"cart"|"chase"|"market"|"shop"|"dungeon"|"combat"|"boss";
 export type MusicTrack={readonly title:string;readonly file:string};
+const reimaginedFight={title:"A Place to Die – Reimagined V10",file:"a-place-to-die-reimagined-v10.mp3"};
 export const SCENE_TRACKS:Readonly<Record<SoundtrackScene,readonly MusicTrack[]>>={
   home:[{title:"The Long Way Home",file:"the-long-way-home.mp3"}],
   credits:[{title:"A Hero at Last",file:"a-hero-at-last.mp3"}],
@@ -12,17 +13,18 @@ export const SCENE_TRACKS:Readonly<Record<SoundtrackScene,readonly MusicTrack[]>
   dungeon:[{title:"A Place Beneath – Deep Below",file:"a-place-beneath-deep-below.mp3"},
     {title:"Beneath the Threshold V2",file:"beneath-the-threshold-v2.mp3"},
     {title:"Beneath the Surface",file:"beneath-the-surface.mp3"}],
-  combat:[{title:"A Place to Die – Reimagined V10",file:"a-place-to-die-reimagined-v10.mp3"},
+  combat:[reimaginedFight,
     {title:"Blood on Credit",file:"blood-on-credit.mp3"},
     {title:"No Safe Passage",file:"no-safe-passage.mp3"}],
-  boss:[{title:"A Place to Die – Reimagined V10",file:"a-place-to-die-reimagined-v10.mp3"},
+  chase:[reimaginedFight],
+  boss:[reimaginedFight,
     {title:"Blood on Credit",file:"blood-on-credit.mp3"},
     {title:"Desperate Measures",file:"desperate-measures.mp3"}],
 };
 // The accepted V10 export has a quiet opening; its sustained louder section begins near 20 s.
-// This is a LIVE spectator cue, not a change to the authored local cinematics.
+// LIVE and the well chase use this cue. Local arena cinematics keep their own timing.
 export function liveCombatEntryCue(file:string,cinematicCue:number):number{
-  return file==="a-place-to-die-reimagined-v10.mp3"?20:cinematicCue;
+  return file===reimaginedFight.file?20:cinematicCue;
 }
 export const SCENE_FADE_MS=1100;
 export const COMBAT_ENTRY_FADE_MS=450;

@@ -7,7 +7,7 @@ import type {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {galleryTint,dungeonRoomContains} from "./dungeonLayout.ts";
 import {waterTint} from "./floodedHalls.ts";
 import {battleAction,battleClock,paintBattleTitle} from "../combatInterface.ts";
-import {shadeWallCrown,createRoomStones,createGalleryLanterns} from "./dungeonMasonry.ts";
+import {WALL_HEIGHT,dungeonTileSources,createGalleryLanterns} from "./dungeonMasonry.ts";
 import { UniversalCamera } from "@babylonjs/core/Cameras/universalCamera";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
@@ -38,11 +38,10 @@ import {
 import {LiveGroupCombatArena,type CombatArenaView} from "./liveGroupCombatArena.ts";
 import { heroDisplayNames } from "./heroIdentity.ts";
 import {selectHeroFloorPerception} from "./heroPerception.ts";
-import {getDungeonSurfaces} from "./dungeonSurfaces.ts";
 import {WORLD_TICK_SECONDS} from "./worldClock.ts";
 import {createChamberAtmosphere} from "./chamberAtmosphere.ts";
 import {createDungeonRoomArt,createDungeonPassageArt} from "./ghoulCryptArt.ts";
-import {dungeonRoomArtPlan,dungeonPassageArtPlan,dungeonRoomTileThemes,ROOM_THEMES,ROOM_THEME_NAMES,dungeonOverviewTileColor,dungeonOverviewRoomLabel,type DungeonRoomTheme} from "./dungeonRoomArtPlan.ts";
+import {dungeonPassageArtPlan,ROOM_THEME_NAMES,dungeonOverviewTileColor,dungeonOverviewRoomLabel,type DungeonRoomTheme} from "./dungeonRoomArtPlan.ts";
 import {projectMonsterCards,type MonsterCardView} from "./monsterCardView.ts";
 import {renderMonsterCard} from "../monsterCard.ts";
 import {createGhoulMapIconMaterial} from "./dungeonGhoulMapIcon.ts";
@@ -81,7 +80,6 @@ import {
 } from "./dungeonLayout.ts";
 
 const TILE_SIZE = DUNGEON_WORLD_TILE_SIZE;
-const WALL_HEIGHT = 4.5;
 const getWorld = (map: DungeonLayout, p: DungeonPoint) => {
   const at=dungeonTileWorldCenter(map,p);
   return new Vector3(at.x,0,at.z);
@@ -1167,18 +1165,8 @@ export class DungeonViewer {
       if(emissive) mat.emissiveColor=Color3.FromHexString(hex).scale(0.55);
       return mat;
     };
-    // Spectator geometry uses the SAME authored stone/flagstone textures as
-    // Galvik's main cave, cellar and excavated passages. Room tint preserves
-    // the existing room/corridor readability without an alternate stone art.
-    const cave=getDungeonSurfaces(scene);
-    const rock=cave.stone;
-    const floor=cave.floor;
-    // DynamicTexture.clone does not guarantee copying its painted canvas.
-    // Use the same baked texture as corridors and Galvik's Table.
-    const roomArt=dungeonRoomArtPlan(layout);
-    const roomThemes=dungeonRoomTileThemes(layout,roomArt);
+    const {roomArt,roomThemes,wallPrefab,floorAt}=dungeonTileSources(scene,layout);
     this.roomThemes=roomThemes;
-    const roomStone=createRoomStones(scene,floor);
     const featurePaint=createDungeonFeaturePalette(scene);
     const ghoulIcon=createGhoulMapIconMaterial(scene);
     const ghoulMarkerMat=makeMat("dungeon-3d-ghoul-site-hitbox","#442d26");
@@ -1189,33 +1177,9 @@ export class DungeonViewer {
     underlay.position.y=-0.25;
     underlay.material=makeMat("dungeon-underlay","#171b20");
 
-    // Instances share GPU buffers. Each layout cell is an actual rendered tile,
-    // while the exact same tile map can later drive physical navigation.
-    const wallPrefab=MeshBuilder.CreateBox("dungeon-wall-template",{
-      width:TILE_SIZE-0.025,height:WALL_HEIGHT,depth:TILE_SIZE-0.025,
-    },scene);
-    shadeWallCrown(wallPrefab,layout.floor);
-    wallPrefab.material=rock;
-    wallPrefab.isPickable=false;
-    const floorPrefab=MeshBuilder.CreateBox("dungeon-floor-template",{
-      width:TILE_SIZE,height:0.09,depth:TILE_SIZE,
-    },scene);
-    floorPrefab.material=floor;
-    const roomPrefabs=new Map(ROOM_THEMES.map(theme=>{
-      const mesh=MeshBuilder.CreateBox(theme==="hall"?"dungeon-room-template":"dungeon-room-template-"+theme,{
-        width:TILE_SIZE,height:0.10,depth:TILE_SIZE,
-      },scene);
-      mesh.material=roomStone.get(theme)!;
-      mesh.position.y=-900;
-      return [theme,mesh] as const;
-    }));
     const replayTiles:DungeonTileMesh[]=[];
     const replayMarkers:DungeonMarkerMesh[]=[];
     const replayDecorations:DungeonRoomDecoration[]=[];
-    // Keep source geometry enabled off-map: Babylon instances depend on
-    // their source mesh remaining visible even when individual tiles are fogged.
-    wallPrefab.position.y=-900;
-    floorPrefab.position.y=-900;
     const lighting=galleryLightingPlan(layout);
     const lightGroups=new Map<string,Mesh>(),sourceMembers=new Map<number,import("@babylonjs/core/Meshes/abstractMesh").AbstractMesh[]>();
     // Only groups with identical light lists share one instanced draw. The
@@ -1257,7 +1221,7 @@ export class DungeonViewer {
         walls++;
       } else {
         const useRoom=kind==="room";
-        const prefab=useRoom?roomPrefabs.get(roomThemes.get(z*layout.width+x)??"hall")!:floorPrefab;
+        const prefab=floorAt(z*layout.width+x,useRoom);
         const mesh=createTile(prefab,
           "dungeon-"+(useRoom?"room":"corridor")+"-tile-"+x+"-"+z,z*layout.width+x);
         if(useRoom){

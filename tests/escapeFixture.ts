@@ -201,10 +201,15 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       if(kind==="mimic"){p.z=2.97;step(1.76);await draw("teeth");p.z=8.5;end=step(.1);await enclosed();}
       if(kind==="well"){
         player.rotation.x=1.21;
-        p.z=2.3;step(1.7);await draw("fall");
+        if(story.interact!("keyboard"))throw Error("jumped too far from the rim");
+        p.z=2.3;step(4);
+        if(p.z!==2.24||story.interact!("pointer")||!story.caption?.().includes("Jump")||
+          !story.interact!("keyboard")||story.interact!("keyboard"))throw Error("the well requires one E at the rim");
+        step(1.7);await draw("fall");
         if(eye.x>Math.PI/2)throw Error("well dive turned the horizon upside down");
         player.rotation.x=0;
         step(2.31);await draw("foundry");
+        if(story.score!=="chase"||story.gain!==1)throw Error("missing the landing cue");
         p.x=4.26;p.z=-3.4;step(1.58);
         if(p.x!==4.26||p.z!==-3.4)throw Error("movement in the arena was blocked");
         end=step(30);
@@ -343,6 +348,20 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         }
         if((kind==="trapdoor"&&i===45)||(kind==="wake"&&i===49)||(kind==="mimic"&&i===20))
           await draw("reveal");
+        if(kind==="well"){
+          const pursuing=beat.phase==="strike"||beat.phase==="impact";
+          if((story.score==="chase")!==pursuing||story.gain!==(beat.phase==="impact"?0:1))
+            throw Error("the score continued across the blow");
+        }
+        if(kind==="trapdoor"&&[62,210,312,326,333].includes(i))await draw("rescue"+i);
+        if(kind==="well"&&i===144){
+          await draw("wrists");
+          const actor=scene.getTransformNodeByName("galvik-grounded-body");
+          const wraps=scene.transformNodes.filter(node=>node.name.startsWith("cart-cuff-"));
+          if(actor?.parent?.name!=="cart-seat"||!scene.getMeshByName("cart-tie")?.isEnabled()||
+            wraps.length!==2||wraps.some(w=>!w.isEnabled()||!w.parent?.name.includes("cuff")))
+            throw Error("the ropes left Galvik's seated rig");
+        }
         if(kind==="well"&&i===176){
           await draw("seat");
           const actor=scene.getMeshByName("galvik-grounded-body-skin")!;
@@ -374,6 +393,8 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         }
         if((kind==="home"?[51,90,178,193]:kind==="glass"?[19,66,142]:kind==="ghoul"?[14,24,27,36]:kind==="penny"?[25,46]:kind==="well"?[6,10,176,292,328,376,405]:[73,109,144]).includes(i)&&!done&&!beat.rendered)await draw("beat"+i);
       }
+      if(kind==="trapdoor"&&sounds.filter(c=>c==="stone-impact").length!==1)
+        throw Error("the hatch must produce exactly one stone impact");
       if(kind==="retirement"&&sounds.filter(c=>c==="hero-step").length!==4)throw Error("visitors did not walk in");
       if(kind==="boot"&&sounds.filter(c=>c==="hero-step").length!==3)throw Error("boot hops lost sync");
       if(kind==="replacement"&&sounds.includes("passing-bell")!==(end===1))

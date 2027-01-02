@@ -178,8 +178,8 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   hud.addEventListener("click",event=>{
     if(trip){event.preventDefault();event.stopImmediatePropagation();}
   },true);
-  function interact(){
-    if(ready&&!ending&&trip?.story?.interact?.()&&kind==="market")body?.play("checkout");
+  function interact(source:"keyboard"|"pointer"){
+    if(ready&&!ending&&trip?.story?.interact?.(source)&&kind==="market")body?.play("checkout");
   }
   window.addEventListener("keydown",event=>{
     if(picker?.active){picker.key(event);return;}
@@ -195,7 +195,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       }
       if(code==="KeyM"||travel)return;
       event.stopImmediatePropagation();event.preventDefault();
-      if(!event.repeat&&code==="KeyE")interact();
+      if(!event.repeat&&code==="KeyE")interact("keyboard");
       if(!event.repeat&&(code==="Escape"||code==="KeyQ"))leave(true);
       return;
     }
@@ -245,7 +245,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   canvas.addEventListener("contextmenu",event=>{if(trip?.story?.controls)event.preventDefault();});
   canvas.addEventListener("pointerdown",event=>{
     if(trip?.story?.controls)pressButton(event);
-    else if(trip&&event.button===0)interact();
+    else if(trip&&event.button===0)interact("pointer");
     if(trip&&!document.pointerLockElement)void canvas.requestPointerLock()?.catch(()=>{});
   });
   function renderTrip(dt:number){
@@ -353,7 +353,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     get visionMusic(){const score=ready?trip?.story?.score:undefined;return score==="silence"?undefined:score;},
     get visionGain(){
       if(!trip)return 1;
-      if(trip.story?.score==="silence"||kind==="lastCustomer"||kind==="well"&&ui.dataset.phase==="impact")return 0;
+      if(trip.story?.score==="silence"||kind==="lastCustomer")return 0;
       return trip.story?.gain??1;
     },
     get marketMusic(){return !!trip&&ready&&kind==="market"&&ui.dataset.phase!=="lightning";},

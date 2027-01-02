@@ -3,6 +3,9 @@ import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {VertexData} from "@babylonjs/core/Meshes/mesh.vertexData";
 import type {Scene} from "@babylonjs/core/scene";
+import type {GameSfx} from "../gameSfx.ts";
+import type {EscapeStage} from "./escapeStage.ts";
+import {ease,type shaftMotion} from "./escapeJourney.ts";
 import {metal} from "./arenaDressing.ts";
 
 /** One dynamic batch per set. Positions come from the story clock, including
@@ -36,7 +39,7 @@ export function flecks(scene:Scene,name:string,count:number,palette:string[]){
 
 /** Loose grit or beads of water passing the shaft beams. World coordinates
  * keep the streaks attached to the shaft when the player looks down. */
-export function shaftFall(scene:Scene,top:number,bottom:number,z:number,wet:boolean){
+function shaftFall(scene:Scene,top:number,bottom:number,z:number,wet:boolean){
   const specks=flecks(scene,"shaft-fall",88,wet?["#79bfd6","#c0edff"]:["#da956a","#bca281"]);
   specks.mesh.setEnabled(false);
   return (time:number,drop:number,reduced:boolean)=>{
@@ -50,5 +53,37 @@ export function shaftFall(scene:Scene,top:number,bottom:number,z:number,wet:bool
         .012,.021+Math.min(.13,drop*.005),.014);
     }
     specks.flush();
+  };
+}
+
+/** The two shafts share one physical camera path, particle pass and wind
+ * lifetime. The player can still look around during the voluntary jump. */
+export function shaftDescent({scene,lens}:EscapeStage,sfx:GameSfx,clock:ReturnType<typeof shaftMotion>,
+  top:number,bottom:number,centre:number,vault=0){
+  const wet=vault>0,particles=shaftFall(scene,top,bottom,centre,wet);
+  const launch=lens.position.clone();
+  const {release,impact}=clock;
+  let wind:ReturnType<GameSfx["shaftWind"]>;
+  function stop(){wind?.stop();wind=undefined;}
+  return {
+    launch,stop,
+    draw(t:number,reduced:boolean,aim:{x:number;y:number},frame=clock.sample(t)){
+      const {drop,landed,depth}=frame;
+      particles(t,drop,reduced);
+      if(landed){stop();return;}
+      if(t>=release){wind??=sfx.shaftWind();wind?.follow(depth);}
+      const travel=ease(t,0,release+.22);
+      lens.position.set(launch.x*(1-travel),launch.y+vault*ease(t,0,release)-drop,
+        launch.z+(centre-launch.z)*travel);
+      const look=ease(t,0,release+.32),settle=ease(t,impact-.81,impact);
+      const pitch=Math.max(aim.x,reduced?.27:1.28);
+      lens.rotation.x=aim.x+(pitch-aim.x)*look*(wet?1-settle:1);
+      if(!wet){
+        // Keep the flagstones in sight at contact. Recover looking up only
+        // after the blackout, never flip through the vertical on the way down.
+        lens.rotation.y=Math.atan2(Math.sin(aim.y),Math.cos(aim.y))*(1-travel);
+        lens.rotation.z=reduced?0:-.32*ease(t,.6,impact);
+      }
+    },
   };
 }

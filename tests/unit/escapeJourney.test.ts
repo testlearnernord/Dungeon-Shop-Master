@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {homeSpeech,homeLines,cartBeat,CART_VOICE,journeyAt,IMPACT,DROP,ARRIVAL,GRIP,SHOP_BLINK,RESCUE_END,rescueBeat} from "../../src/game/escapeJourney.ts";
+import {homeSpeech,homeLines,cartBeat,CART_VOICE,journeyAt,hatchFall,wellFall,IMPACT,DROP,ARRIVAL,GRIP,SHOP_BLINK,RESCUE_END,rescueBeat} from "../../src/game/escapeJourney.ts";
 import {createGameState} from "../../src/game/gameState.ts";
 import {GameStore} from "../../src/game/gameStore.ts";
 import {createSave,parseSave} from "../../src/game/campaignSave.ts";
@@ -12,6 +12,16 @@ test("the twenty visits keep their order through reload and wrap to the three do
     assert.equal(journeyAt(store.beginEscape()),name);
     assert.deepEqual(store.state,{...state,shopClosed:true,escapeAttempts:index+1});
     store=new GameStore(parseSave(JSON.stringify(createSave(store.state))));
+  }
+});
+
+test("the hatch and well share gravity and clamp at their own contact frames",()=>{
+  for(const clock of [hatchFall,wellFall]){
+    assert.equal(clock.sample(clock.release).depth,0);
+    assert.equal(clock.sample(clock.release+1).drop,9.81/2);
+    assert.equal(clock.sample(clock.impact-.001).landed,false);
+    for(const t of [clock.impact,clock.impact+.12,100])
+      assert.deepEqual(clock.sample(t),{drop:clock.travel,depth:1,landed:true});
   }
 });
 

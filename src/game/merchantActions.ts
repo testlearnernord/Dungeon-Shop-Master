@@ -16,6 +16,7 @@ import { merchantActionPose, merchantGaitPose, merchantWalkDistance, type Mercha
 export type MerchantView={
   ash?:number;
   seated?:boolean;
+  boundSeat?:{anchor:TransformNode;lift:number;pose:(cuffs:readonly TransformNode[])=>void};
   contact?:{point:Vector3;amount:number};
   fishing?:Vector3;
 };
@@ -181,10 +182,13 @@ export function createMerchantActions(
     const step=merchantWalkDistance(moved,seat);
     distanceWalked+=step;
     const gait=merchantGaitPose(distanceWalked,step>0);
-    bodyRoot.rotation.y=yaw;
+    const bound=view.boundSeat;
+    bodyRoot.parent=bound?.anchor??null;
+    bodyRoot.rotation.y=bound?0:yaw;
     const lean=seat||view.fishing||view.contact?0:.075*ease(camera.rotation.x,.82,1.5);
     const eyeOffset=.085+lean;
-    bodyRoot.position.set(camera.position.x-eyeOffset*Math.sin(yaw),camera.position.y-1.7+gait.sway,
+    if(bound)bodyRoot.position.setAll(0);
+    else bodyRoot.position.set(camera.position.x-eyeOffset*Math.sin(yaw),camera.position.y-1.7+gait.sway,
       camera.position.z-eyeOffset*Math.cos(yaw));
     bodyRoot.computeWorldMatrix(true);
     if(step>0&&distanceWalked-lastFootstep>=.53){
@@ -224,6 +228,12 @@ export function createMerchantActions(
       if(seat){
         wrist.set(side*.13,1.19,.322);forward.set(-side*.58,-.06,.92);palm.set(0,-1,.1);
       }
+      if(bound){
+        const up=bound.lift;
+        wrist.set(side*.125,1.224+.106*up+breath*.34,.417+.043*up);
+        forward.set(-side*.095,.14+.39*up,1);palm.set(-side,-.51,.13);
+        curl=.5-.26*up;
+      }
       if(lift>0){
         const angle=Math.max(-.36,Math.min(.62,camera.rotation.x));
         Vector3.LerpToRef(wrist,new Vector3(side*(.162+.023*heat),1.613-.37*angle+breath,
@@ -248,6 +258,7 @@ export function createMerchantActions(
     });
     actor.pose({stride:gait.leftSwing,seated:seat,hands,ash});
     cords?.pose(cuffs);
+    bound?.pose(cuffs);
     pickGrip.rotation.set(pose.rightPitch,0,pose.rightRoll);
     pickParts.forEach(mesh=>mesh.setEnabled(pose.toolVisible));
     setItems(pose.itemVisible);

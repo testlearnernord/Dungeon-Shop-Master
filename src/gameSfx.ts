@@ -652,6 +652,16 @@ export class GameSfx {
         this.noise(output,now+.08,.43,1480,.21,"bandpass",.76);
         this.noise(output,now+.4,.16,493,.23);
         break;
+      case "stone-impact":
+        // Crack, body weight and chips skittering away, then only the ring.
+        this.noise(output,now,.095,3800,.47,"highpass",.83);
+        this.noise(output,now,.32,780,.64,"lowpass",.7);
+        this.tone(output,now,.46,182,34,.48,"triangle");
+        for(const [delay,hz] of [[.084,980],[.17,1420],[.29,790],[.47,1210]]){
+          this.noise(output,now+delay,.095,hz,.17/(1+delay*6),"bandpass");
+        }
+        this.tone(output,now+.071,2.77,1990,1730,.032,"sine");
+        break;
       case "curse-impact":
         this.noise(output,now,.14,630,.35,"lowpass",.72);
         this.tone(output,now,.37,149,32,.32,"sine");

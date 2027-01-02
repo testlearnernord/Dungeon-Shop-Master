@@ -57,6 +57,7 @@ export const SFX_CATALOG = [
   {id:"cottage-knock",label:"Cottage · knuckles on oak",owner:"world",family:"environment"},
   {id:"mimic-swallow",label:"Mimic · swallow and rumble",owner:"world",family:"environment"},
   {id:"mimic-spit",label:"Mimic · rejected goods",owner:"world",family:"environment"},
+  {id:"stone-impact",label:"Galvik · flagstones and ringing ears",owner:"world",family:"environment"},
   {id:"curse-impact",label:"Galvik · impact and ringing ears",owner:"world",family:"environment"},
   {id:"curse-drag",label:"Tettel · boots over flagstones",owner:"world",family:"movement"},
   {id:"passing-bell",label:"Galvik · passing bell",owner:"world",family:"environment"},
