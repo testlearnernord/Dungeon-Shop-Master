@@ -18,8 +18,9 @@ export function tableWalk(layout:DungeonLayout,state:GameState){
   const bounds=[state.cellarChest,cellarForgePose(state),cellarPondPose(state),
     cellarGraveyardPose(state)].map(p=>furnitureBounds(p));
   const {tileWidth,tileDepth}=tableDioramaFit(layout);
-  let best:{scale:number,x:number,z:number,side:number,stance:number}|undefined;
-  let score=-Infinity;
+  type Site={scale:number,x:number,z:number,side:number,stance:number|null};
+  let best:Site|undefined,room:Site|undefined;
+  let score=-Infinity,roomScore=-Infinity;
   for(const side of [1,-1]){
     for(let z=1;z<layout.height-1;z++)for(let x=1;x<layout.width-1;x++){
       if(layout.tiles[z*layout.width+x]!=="room")continue;
@@ -34,22 +35,28 @@ export function tableWalk(layout:DungeonLayout,state:GameState){
           for(let i=x-(cols-1)/2;i<=x+(cols-1)/2;i++)
             if(i<0||i>=layout.width||layout.tiles[j*layout.width+i]!=="room"){clear=false;break;}
         if(!clear)continue;
-        for(const offset of [0,-.26,.26,-.5,.5]){
+        // Keep the walk playable even if Tettel cannot stand at either
+        // edge. Off-camera casting never needs an invented floor position.
+        const fit=localZ*side+scale*21-Math.abs(localX)*.12+(side===1?.06:0);
+        if(fit>roomScore){
+          room={x:localX,z:localZ,scale,side,stance:null};roomScore=fit;
+        }
+        for(const offset of [0,-.26,.26]){
           const stance=localX+side*offset;
           const feet=worldPoint(frame,stance,side*TABLE_STANCE);
           // The cellar walls extend 20 cm into the outermost floor cells.
           const free=[-.48,.48].every(dx=>[-.48,.48].every(dz=>
             isCellarFloor(state.cellarRoom,feet.x+dx,feet.z+dz)))&&
-            !bounds.some(b=>pointTouchesShopBounds(b,feet,.35));
-          const rank=(free?10:0)+localZ*side+scale*21-Math.abs(offset)*.38-Math.abs(localX)*.12+(side===1?.06:0);
+            !bounds.some(b=>pointTouchesShopBounds(b,feet,.42));
+          if(!free)continue;
+          const rank=fit-Math.abs(offset)*.38;
           if(rank>score){
             best={x:localX,z:localZ,scale,side,stance};score=rank;
           }
-          if(free)break;
+          break;
         }
       }
     }
   }
-  if(!best)throw Error("No walkable chamber on floor "+layout.floor);
-  return best;
+  return best??room;
 }

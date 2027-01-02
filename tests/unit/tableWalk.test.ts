@@ -15,7 +15,9 @@ test("the glass, bill, walls and small coffer fit real room tiles on every selec
       const fit=tableDioramaFit(layout);
       for(const rotation of [0,1,2,3] as const){
         const cellarTable={...initial.cellarTable,rotation,x:-2,z:-27};
-        const {x,z,side,scale,stance}=tableWalk(layout,{...initial,cellarTable});
+        const site=tableWalk(layout,{...initial,cellarTable});
+        assert.ok(site&&site.stance!==null);
+        const {x,z,side,scale,stance}=site;
         const feet=worldPoint({...cellarTable,yaw:rotation*Math.PI/2},stance,side*TABLE_STANCE);
         assert.ok(isCellarFloor(initial.cellarRoom,feet.x,feet.z));
         // The observation adapter rotates the canonical grid by pi.
@@ -32,6 +34,15 @@ test("the glass, bill, walls and small coffer fit real room tiles on every selec
 test("rotating against the rear wall moves Tettel to the accessible edge",()=>{
   const state=createGameState(7351),layout=liveExpeditionLayout(state,1);
   const turned={...state,cellarTable:{...state.cellarTable,rotation:2 as const}};
-  assert.equal(tableWalk(layout,state).side,1);
-  assert.equal(tableWalk(layout,turned).side,-1);
+  assert.equal(tableWalk(layout,state)?.side,1);
+  assert.equal(tableWalk(layout,turned)?.side,-1);
+});
+
+test("a chest and a wall can block both edges without taking away the walk",()=>{
+  const state=createGameState(7351),layout=liveExpeditionLayout(state,1);
+  const blocked={...state,cellarChest:{...state.cellarChest,x:0,z:-31.25}};
+  const site=tableWalk(layout,blocked);
+  assert.ok(site&&site.scale>0);
+  assert.equal(site.stance,null);
+  assert.equal(tableWalk({...layout,tiles:layout.tiles.map(()=>"wall")},blocked),undefined);
 });

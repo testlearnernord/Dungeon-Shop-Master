@@ -26,33 +26,40 @@ export function atTable({scene,lens,lamp}:EscapeStage,{shop,state,table}:EscapeC
   const ground=TABLE_DIORAMA_WELL.floorY+.0017;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const fill=lamp(0,0,0,"#ffdda5",1.24,1);
-  let frame:ReturnType<typeof tableWalk>|undefined;
+  let frame:ReturnType<typeof tableWalk>;
   let stage:ReturnType<typeof visuals.prepareWalk>=null;
-  let loaded=false,rig:ReturnType<typeof workHands>|undefined;
+  let loaded=false,available=false,rig:ReturnType<typeof workHands>|undefined;
   let yaw=0,clock=0;
   const position=new Vector3();
   void worker.ready.then(ok=>{
     if(scene.isDisposed||root.isDisposed())return;
-    loaded=true;root.setEnabled(ok);
+    loaded=true;available=ok;
     if(ok)rig=workHands(worker);
+    root.setEnabled(available&&frame?.stance!=null);
   });
-  const ready=(expired=false)=>{
+  const ready=(expired=false):boolean|"unavailable"=>{
     if(!frame){
       stage=visuals.prepareWalk(floor,expired);
-      if(!stage||stage.layout.floor!==floor)return false;
+      if(!stage||stage.layout.floor!==floor)return expired?"unavailable":false;
       frame=tableWalk(stage.layout,state);
+      if(!frame)return "unavailable";
       const {scale,x,z,side,stance}=frame;
       const at=worldPoint({...placement,yaw:placement.rotation*Math.PI/2},x,z);
       yaw=placement.rotation*Math.PI/2+(side<0?Math.PI:0);
       position.set(at.x,ground+CELLAR_FLOOR_Y,at.z);
-      root.rotation.y=Math.PI;
-      root.scaling.setAll(1/scale);
-      root.position.set((stance-x)*side/scale,-ground/scale,centre+(TABLE_STANCE-side*z)/scale);
+      if(stance===null){
+        root.setEnabled(false);shadow.setEnabled(false);
+      }else{
+        root.rotation.y=Math.PI;
+        root.scaling.setAll(1/scale);
+        root.position.set((stance-x)*side/scale,-ground/scale,centre+(TABLE_STANCE-side*z)/scale);
+        root.setEnabled(available);
+      }
       fill.position.set(-.34/scale,.55/scale,.11/scale);fill.range=1.36/scale;
       lens.maxZ=38/scale;
       scene.autoClear=scene.autoClearDepthAndStencil=false;
     }
-    return loaded;
+    return frame.stance===null||loaded;
   };
   function render(){
     if(!frame){scene.render();return;}
@@ -86,7 +93,7 @@ export function atTable({scene,lens,lamp}:EscapeStage,{shop,state,table}:EscapeC
     metres:(length:number)=>length/(frame?.scale??.009),
     pose(time:number,target:Vector3,reach:number,paper?:Vector3){
       clock=time;
-      if(!frame)return;
+      if(!frame||frame.stance===null)return;
       const {scale}=frame;
       const focus=Vector3.Lerp(lens.position,target,reach);
       worker.animate("cashier",time,0,null,Infinity,Math.atan2(root.position.x-focus.x,

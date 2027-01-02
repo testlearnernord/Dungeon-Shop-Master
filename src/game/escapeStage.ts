@@ -37,7 +37,7 @@ export interface EscapeStory{
   render?():void;
   interact?(source?:"keyboard"|"pointer"):boolean;
   caption?():string;
-  castReady?(expired?:boolean):boolean;
+  castReady?(expired?:boolean):boolean|"unavailable";
   readonly roll?:{text:string,progress:number};
   readonly gain?:number;
   readonly merchantView?:import("./merchantActions.ts").MerchantView;

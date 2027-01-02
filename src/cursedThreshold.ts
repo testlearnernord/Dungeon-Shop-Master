@@ -256,7 +256,9 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       // Shader frames spent waiting for actors do not warm the actors themselves.
       // Settle a stalled cast before rendering its first visible frame.
       const expired=performance.now()-enteredAt>=14000;
-      const castReady=(trip.story?.castReady?.(expired)??true)&&(!body||body.settled);
+      const cast=trip.story?.castReady?.(expired)??true;
+      if(cast==="unavailable"){leave(true);return;}
+      const castReady=cast&&(!body||body.settled);
       if((castReady||expired)&&!revealFrames)trip.story?.walk(0);
       trip.render();
       if(!castReady&&!expired)return;
