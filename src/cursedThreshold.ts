@@ -98,9 +98,10 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   }
   let revealFrames=0,enteredAt=0;
   let kind:Journey="choices",age=0,ending=0,exit=0,ash=0,ready=false;
-  const near=()=>shopActive()&&Math.abs(camera.position.x-SHOP_PORTAL_X)<1.32&&
-    camera.position.z>=6.55&&camera.position.y>1&&Math.cos(camera.rotation.y)>.48&&
-    !document.querySelector("dialog[open]")&&!document.body.classList.contains("blueprint-active");
+  const shopInput=()=>shopActive()&&!document.querySelector("dialog[open]")&&
+    !document.body.classList.contains("blueprint-active");
+  const near=()=>Math.abs(camera.position.x-SHOP_PORTAL_X)<1.32&&
+    camera.position.z>=6.55&&camera.position.y>1&&Math.cos(camera.rotation.y)>.48&&shopInput();
   const say=(text:string,seconds:number)=>{
     response.textContent=text;response.hidden=false;captionUntil=time+seconds;
   };
@@ -212,12 +213,20 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       if(!event.repeat&&(code==="Escape"||code==="KeyQ"))leave(true);
       return;
     }
-    if((code!=="KeyO"&&code!=="KeyE")||!near()||
-      (event.target instanceof HTMLElement&&(event.target.isContentEditable||
-        ["INPUT","TEXTAREA","SELECT"].includes(event.target.tagName))))return;
+    if(code!=="KeyQ"&&code!=="KeyO"&&code!=="KeyE")return;
+    if(event.target instanceof HTMLElement&&(event.target.isContentEditable||
+      ["INPUT","TEXTAREA","SELECT"].includes(event.target.tagName)))return;
+    // The reply can outlive the room, even on the far side of the shop.
+    if(code==="KeyQ"){
+      if(!speech||response.hidden||!shopInput()||event.repeat)return;
+      event.preventDefault();event.stopImmediatePropagation();
+      cancel();return;
+    }
+    if(!near())return;
     event.preventDefault();event.stopImmediatePropagation();
     if(event.repeat)return;
     if(code==="KeyO"){
+      silence();
       const closed=store.toggleShopClosed();
       armed=null;
       say(closed?"Closed. Those already inside may finish bleeding on the floor.":
