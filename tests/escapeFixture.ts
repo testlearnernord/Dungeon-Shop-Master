@@ -371,6 +371,15 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         eye.y=0;eye.x=.34;step(.1);await draw("bell");
         if(!story.interact!()||story.interact!())throw Error("double ring");
         eye.x=0;step(5.9);await draw("point");
+        if(hq){
+          const nodes=scene.getTransformNodeByName("auction-1-hq:anchor")!.getChildTransformNodes();
+          const pointing=["Left","Right"].some(side=>{
+            const at=(part:string)=>nodes.find(n=>n.name.endsWith("mixamorig:"+side+part))!.computeWorldMatrix(true).getTranslation();
+            const finger=at("HandIndex1"),direction=at("HandIndex4").subtract(finger).normalize();
+            return Math.abs(finger.y-p.y)<.22&&Vector3.Dot(direction,p.subtract(finger).normalize())>.96;
+          });
+          if(!pointing)throw Error("the witness never pointed at the lot");
+        }
         step(2);
         if(story.interact!())throw Error("spent a hundred gold");
         await draw("gold");step(7.2);

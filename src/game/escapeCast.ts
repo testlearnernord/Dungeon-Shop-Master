@@ -1,5 +1,7 @@
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import type {Scene} from "@babylonjs/core/scene";
+import {Vector3} from "@babylonjs/core/Maths/math.vector";
+import {aimBone} from "./tettelArmPose.ts";
 import {createTettelVisual} from "./tettelVisual.ts";
 import {contact} from "./arenaDressing.ts";
 import type {GameState} from "./gameState.ts";
@@ -77,6 +79,38 @@ export function escapeCast(scene:Scene,name:string,identities:HqPresentationIden
     ready(expired=false){
       if(expired)fallback();
       return settled;
+    },
+    // A party gesture alone can be a nod or a lowered hand. Aim the
+    // aisle-side arm after sampling the clip, in the actor's current pose.
+    pointAt(i:number,target:Vector3,weight:number){
+      if(legacy){legacy[i].arms[0].rotation.x=1.41*weight;return;}
+      const state=requests[i]?.state;
+      if(state?.status!=="ready"||weight<=0)return;
+      const bone=(part:string)=>state.actor.skeleton.bones.find(b=>b.name==="mixamorig:"+part)?.getTransformNode();
+      const left=bone("LeftArm"),right=bone("RightArm");
+      if(!left||!right)return;
+      const dx=target.x-roots[i].position.x;
+      const side=dx*(left.computeWorldMatrix(true).getTranslation().x-right.computeWorldMatrix(true).getTranslation().x)>0?"Left":"Right";
+      const elbow=bone(side+"ForeArm"),wrist=bone(side+"Hand");
+      if(!elbow||!wrist)return;
+      const upper=side==="Left"?left:right;
+      const shoulder=upper.computeWorldMatrix(true).getTranslation();
+      const guide=target.subtract(shoulder).normalize();
+      guide.x+=Math.sign(dx)*1.13;guide.y-=.16;
+      aimBone(upper,shoulder.add(guide),weight);
+      aimBone(elbow,target,weight);aimBone(wrist,target,weight);
+      // Keep the index straight and fold the remaining fingers towards
+      // the palm. Aim in world space so the two body rigs share the pose.
+      const palm=wrist.computeWorldMatrix(true).getTranslation();
+      for(const joint of [1,2,3]){
+        const index=bone(side+"HandIndex"+joint);
+        if(index)aimBone(index,target,weight);
+      }
+      for(const finger of ["Middle","Ring","Pinky"]){
+        const base=bone(side+"Hand"+finger+"1"),tip=bone(side+"Hand"+finger+"2");
+        if(base)aimBone(base,base.computeWorldMatrix(true).getTranslation().add(Vector3.Down()),weight);
+        if(tip)aimBone(tip,palm,weight);
+      }
     },
     pose(i:number,action:HqHeroAction,progress:number,face?:HqRuntimeFaceContext,
       transition?:ReturnType<typeof import("./hqCombatCue.ts").hqCombatTransition>,variant=0){

@@ -223,6 +223,11 @@ export function createPenny(stage:EscapeStage,{sfx,state}:EscapeContext):EscapeS
     const a=lens.rotation.y;
     return p.z>=2.74&&Math.cos(a-Math.atan2(-p.x,4.29-p.z))>.79&&Math.abs(lens.rotation.x)<.98;
   }
+  // Babylon applies sampled animation groups just before the scene
+  // renders. Point afterwards so even the idle fallback identifies Galvik.
+  scene.onAfterAnimationsObservable.add(()=>{
+    cast.pointAt(1,p,ease(age,5.12,5.86)*(1-ease(age,6.99,firstAsk)));
+  });
   function stageLot(clock:number,t=-1){
     const self=buyer===1,raise=self?0:ease(t,.06,1.12);
     const reveal=ease(t,3.22,4.64)*raise;
@@ -243,10 +248,7 @@ export function createPenny(stage:EscapeStage,{sfx,state}:EscapeContext):EscapeS
       const actor=cast.pose(i,gesture?"dungeon.party.gesture":i===0&&talking?"shop.conversation":"hero.idle",
         gesture?(age-4.5)/3.1:(clock*.42+i*.17)%1,
         {time:clock,worldTarget:[targetX,1.7,targetZ],speech:i===0&&talking?"speaker":"silent"});
-      if(actor){
-        actor.headPivot.rotation.x=.047*Math.sin(clock*(i===0&&talking?7:2)+i);
-        actor.arms[0].rotation.x=gesture?1.41*pointAt:0;
-      }
+      if(actor)actor.headPivot.rotation.x=.047*Math.sin(clock*(i===0&&talking?7:2)+i);
     }
     worker.animate("idle",clock);worker.wave(raise*(1-ease(t,4.81,5.98)),.15*Math.sin(clock*4));
     hood.position.set(1.78+.39*reveal,1.57-.69*reveal,6.09+.59*reveal);
