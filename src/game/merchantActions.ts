@@ -19,6 +19,7 @@ export function createMerchantActions(
   scene:Scene,camera:UniversalCamera,enabled:()=>boolean,volume:()=>number,
   isShopView:()=>boolean=()=>true,
   ashProgress?:()=>number,
+  poseArms?:(arms:readonly TransformNode[])=>void,
 ){
   const skin=new StandardMaterial("galvik-skin",scene);
   skin.diffuseColor=new Color3(.65,.49,.39);
@@ -234,6 +235,7 @@ export function createMerchantActions(
     arms[0].rotation.x=pose.leftPitch+breathing;
     arms[1].rotation.x=pose.rightPitch-breathing;
     arms[1].rotation.z=pose.rightRoll;
+    poseArms?.(arms);
     const ash=ashProgress?.()??0;
     if(ash>0){
       const lift=Math.min(1,ash*3);

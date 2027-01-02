@@ -1,3 +1,4 @@
+import {shaftFall} from "./escapeFlecks.ts";
 import {aura,Stonework} from "./arenaDressing.ts";
 import {applyCaveWorldUV} from "./dungeonSurfaces.ts";
 import {shopFinish} from "./shopJoinery.ts";
@@ -45,6 +46,14 @@ function wishingWell({scene,lamp,surface}:EscapeStage){
   surface(0,HEIGHT+2.5,10.36,11,6,.45);
   surface(0,HEIGHT+5.73,3.3,11,.35,14.5);
   well.drum(woodEdge,0,HEIGHT+3.46,CENTRE,.22,4.39).rotation.z=1.57;
+  for(let i=0;i<13;i++)well.drum(bronze,.61+.045*i,HEIGHT+3.46,CENTRE,.32,.038).rotation.z=1.57;
+  well.ring(bronze,1.02,HEIGHT+1.98,CENTRE,.51,.034);
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI/5;
+    const stave=well.block(woodEdge,1.02+.282*Math.sin(a),HEIGHT+1.75,CENTRE+.282*Math.cos(a),.024,.49,.032);
+    stave.rotation.y=a;stave.rotation.x=.12;
+  }
+  well.drum(bronze,1.02,HEIGHT+1.53,CENTRE,.55,.045);
   well.drum(bronze,1.02,HEIGHT+2.71,CENTRE,.041,1.52);
   well.drum(wood,1.02,HEIGHT+1.75,CENTRE,.51,.51,.64,10);
   well.drum(bronze,1.02,HEIGHT+1.95,CENTRE,.66,.054);
@@ -63,6 +72,7 @@ export function createWell(stage:EscapeStage,context:EscapeContext):EscapeStory{
   const troll=mauler.root;
   troll.position.set(0,0,14.36);troll.rotation.y=Math.PI;
   const travelLight=wishingWell(stage);
+  const spray=shaftFall(scene,HEIGHT,12,CENTRE,true);
   lamp(-4,6,8,"#ff8745",2.31,17);lamp(5,7,10,"#ffc39e",1.82,18);
   const cart=winterCart(stage),ride=sfx.cartRide();
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
@@ -143,6 +153,7 @@ export function createWell(stage:EscapeStage,context:EscapeContext):EscapeStory{
       const takeoff=ease(flight,0,JUMP+.22),fall=4.905*Math.max(0,flight-JUMP)**2;
       p.set(launch.x*(1-takeoff),eye+HEIGHT+1.18*ease(flight,0,JUMP)-fall,
         launch.z+(CENTRE-launch.z)*takeoff);
+      spray(flight,fall,reduced.matches);
       const look=ease(flight,0,.81)*(1-ease(flight,DOWN-.9,DOWN));
       lens.rotation.x=context.player.rotation.x+(reduced.matches?.27:1.28)*look;
       travelLight.position.y=p.y;wind?.follow(Math.min(1,fall/(HEIGHT+1.18)));

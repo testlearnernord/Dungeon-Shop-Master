@@ -647,6 +647,25 @@ export class GameSfx {
         }
         this.tone(output,now+.18,.68,1140,1080,.036,"sine");
         break;
+      case "binding-taut":
+        this.noise(output,now,.55,1650,.065,"bandpass",2);
+        this.tone(output,now,.96,84,218,.08,"triangle");
+        this.tone(output,now+.03,.92,88,223,.056,"sine");
+        break;
+      case "timber-strain":
+        for(let i=0;i<7;i++){
+          const start=now+.043*i+.005*i*i;
+          this.noise(output,start,.104,340+i*46,.065,"bandpass",2);
+          this.tone(output,start,.092,(147+i*18)*pitch,105+i*17,.044,"triangle");
+        }
+        break;
+      case "copper-roll":
+        for(let i=0;i<8;i++){
+          const start=now+.135*i-.008*i*i,amp=.051-.004*i;
+          this.noise(output,start,.05,1600,amp,"bandpass",1.3);
+          this.tone(output,start,.13,2310*pitch,2230*pitch,amp,"sine");
+        }
+        break;
       case "curse-recoil":
         // Strain, release and a rapidly damped rubber twang.
         this.tone(output,now,.45,98,740,.12,"triangle");

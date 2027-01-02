@@ -3,12 +3,14 @@ import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {DynamicTexture} from "@babylonjs/core/Materials/Textures/dynamicTexture";
-import {aura,metal,Stonework} from "./arenaDressing.ts";
+import {aura,contact,metal,Stonework} from "./arenaDressing.ts";
 import {shopFinish,dressShelf} from "./shopJoinery.ts";
 import {buildWorld} from "./world.ts";
 import {createTettelVisual} from "./tettelVisual.ts";
 import {escapeCast} from "./escapeCast.ts";
-import {ease} from "./escapeJourney.ts";
+import {displayKeepsakes} from "./escapeKeepsakes.ts";
+import {flecks} from "./escapeFlecks.ts";
+import {ease,FORGET_ME_NOT} from "./escapeJourney.ts";
 import {aisle,scoreEffects,type EscapeStage,type EscapeStory,type EscapeContext} from "./escapeStage.ts";
 import {gildedSign,glass} from "./escapeUnderworld.ts";
 
@@ -151,7 +153,7 @@ export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:
   };
 }
 
-export function createLastCustomer(stage:EscapeStage):EscapeStory{
+export function createLastCustomer(stage:EscapeStage,context:EscapeContext):EscapeStory{
   const {scene,lens,lamp}=stage;
   buildWorld(scene);
   scene.lights[0].intensity=.14;
@@ -177,10 +179,14 @@ export function createLastCustomer(stage:EscapeStage):EscapeStory{
   ruin.block(wood,0,.89,5,.94,1.36,.14);
   for(const x of [-.39,.39])ruin.block(iron,x,.23,4.46,.093,.51,.094);
   ruin.finish();
-  const dust=new Stonework(scene,"dust"),float=new TransformNode("centuries",scene);
-  for(let i=0;i<140;i++)dust.block(thread,5*Math.sin(i*37),2+1.93*Math.sin(13*i),2+3*Math.cos(i*31),.012,.013,.012);
-  dust.finish(float);
-  lamp(-.61,1.86,3.04,"#ffca88",1.7,4.3);
+  // Keep the key ahead of distant wall torches in the material light budget.
+  const key=lamp(-.68,1.93,3.04,"#ffd49e",1.58,4.3);
+  key.renderPriority=2;
+  const rim=lamp(.89,2.1,5.51,"#a4baff",1.25,3.1);
+  rim.renderPriority=1;
+  contact(scene,0,.014,4.68,2.42,1.81);
+  const dust=flecks(scene,"centuries",112,["#bd976e","#ecc693","#a59c9c"]);
+  const sounds=scoreEffects(context.sfx,[[1.48,"timber-strain"],[4.2,"hero-step"],[5.13,"hero-step"]]);
   const elder=createTettelVisual(scene,"old-tettel");
   let ready=false;
   void elder.ready.then(ok=>{
@@ -196,6 +202,9 @@ export function createLastCustomer(stage:EscapeStage):EscapeStory{
       }
     }
   });
+  // The same flower he wears in the shop, only if this campaign earned it.
+  const pin=displayKeepsakes(scene);
+  let pinned=false;
   const aisleWalk=aisle(lens,1.13,2.35),heading=lens.rotation.clone();
   let time=0;
   function pose(clock:number,t:number){
@@ -204,13 +213,25 @@ export function createLastCustomer(stage:EscapeStage):EscapeStory{
     elder.root.rotation.set(.11-.21*ease(t,0,1.46)+.055*step,Math.PI,0);
     elder.root.scaling.set(1,.76+.21*rise,1);
     elder.animate(step>0&&step<.92?"move":"idle",clock,step*.69,null,Infinity,0,.1,"player",false,hug);
-    float.position.y=Math.sin(clock*.41)*.17;
+    key.position.z=3.04-1.11*step;
+    for(let i=0;i<112;i++){
+      const y=(i*.618+clock*.027)%1;
+      const r=(.003+.004*Math.cos(i+clock*.47)**2)*Math.sin(y*Math.PI);
+      dust.put(i,1.85*Math.sin(i*94)+.21*Math.sin(clock*.65+i)-.41*y,.09+3.68*y,1.33+i%33*.116,r,r,.003);
+    }
+    dust.flush();
   }
   return {
     castReady:()=>ready,
-    walk(dt){time+=dt;pose(time,0);heading.copyFrom(lens.rotation);return aisleWalk.walk();},
+    walk(dt){
+      if(ready&&!pinned){
+        pin((context.state.escapeKeepsakes??0)&FORGET_ME_NOT,()=>elder);
+        pinned=true;
+      }
+      time+=dt;pose(time,0);heading.copyFrom(lens.rotation);return aisleWalk.walk();
+    },
     finish(t,reduced){
-      pose(time+t,t);
+      sounds(t);pose(time+t,t);
       const q=ease(t,0,1.59),stepToHim=ease(t,3.8,5.5),hug=ease(t,5.56,7.42);
       lens.position.x=aisleWalk.start.x*(1-q)-.26*hug;lens.position.y=aisleWalk.start.y-.12*stepToHim-.11*hug;
       lens.rotation.set(heading.x*(1-q)+q*(.34-.18*ease(t,1.4,3.45)+.14*stepToHim+.17*hug),

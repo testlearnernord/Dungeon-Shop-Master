@@ -1,7 +1,8 @@
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {FreeCamera} from "@babylonjs/core/Cameras/freeCamera";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
-import {metal,Stonework} from "./arenaDressing.ts";
+import {aura,metal,Stonework} from "./arenaDressing.ts";
+import {flecks} from "./escapeFlecks.ts";
 import {shopFinish} from "./shopJoinery.ts";
 import {createTettelVisual} from "./tettelVisual.ts";
 import {cottage} from "./escapeCottage.ts";
@@ -27,6 +28,21 @@ const wrap=(v:number)=>Math.atan2(Math.sin(v),Math.cos(v));
 export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
   const {lens}=stage;
   const house=cottage(stage,42),fields=countryside(stage,42),love=companion(stage);
+  const sparks=flecks(stage.scene,"fireflies",104,["#fff8a0","#ffe66b","#fffad7"]);
+  const quiet=matchMedia("(prefers-reduced-motion: reduce)");
+  const hingeSound=scoreEffects(context.sfx,[[8.22,"timber-strain"]]);
+  function evening(clock:number,fade=0){
+    fields.update(clock);house.update(clock);
+    const t=quiet.matches?0:clock;
+    for(let i=0;i<104;i++){
+      const phase=t*.72+i*3.1,side=i%2?1:-1;
+      const x=side*(1.48+2.17*Math.sin(i*71)**2)+.32*Math.cos(phase);
+      const y=1.07+.56*Math.sin(phase*.81)+.32*Math.sin(i*14);
+      const size=(1-fade)*(.003+.017*(.5+.5*Math.cos(t*2.3+i*8))**3);
+      sparks.put(i,x,y,.39*i+.46*Math.sin(phase),size,1.2*size,.004);
+    }
+    sparks.flush();
+  }
   const voices=dialogue(context.sfx,["lane","bread","slow","hand","tomorrow"],true);
   const bedroom=new FreeCamera("one-more-walk",portraitLanding(context.state)??new Vector3(-.85,1.7,-10.46),context.shop);
   bedroom.setTarget(new Vector3(SECRET_DOOR.hingeX+SECRET_DOOR.panelOffset,1.94,SECRET_DOOR.hingeZ));
@@ -64,7 +80,7 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
       const target=Math.min(40.76,Math.max(3.54,z+1.57));
       const here=love.root.position.z;
       love.pose(time,dt,here+Math.max(-1.7*dt,Math.min(1.7*dt,target-here)),speech.jaw);
-      fields.update(time);house.update(time);
+      evening(time);
       still=chapter==="slow"&&age>=14.25&&z>=38.65&&here>40.11;
       text=still?"Take her hand   ·   E":speech.caption;
       if(selected){start.copyFrom(p);heading.copyFrom(lens.rotation);}
@@ -81,7 +97,7 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
       const elapsed=voices.update(t>=11.53?"tomorrow":"hand",1-black);
       const speech=homeSpeech(t>=11.53?"tomorrow":"hand",elapsed??(t>=11.53?t-11.53:t));
       if(!inside){
-        fields.update(time+t);house.update(time+t);
+        evening(time+t,ease(t,5.8,8.2));hingeSound(t);
         lens.position.set(start.x*(1-q)-.14*q*(1-turn),1.7-.098*take+.098*turn,start.z+(39.44-start.z)*q+1.84*open);
         lens.rotation.set(heading.x*(1-q)+.067*q+(reduced?.13:.289)*take*(1-ease(t,2.84,4.53)),
           wrap(heading.y)*(1-q)+.53*q*(1-turn),0);
@@ -117,7 +133,32 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
   const curtain=metal(scene,"velvet","#7c142c");
   const theatre=new Stonework(scene,"stage"),canvas=new Stonework(scene,"scenery");
   theatre.block(wood,0,-.17,0,45,.29,66);theatre.block(woodEdge,0,6,9,38,12,.5);
-  for(const s of [-1,1])theatre.block(woodEdge,s*14,5,0,.4,12,30);
+  // Enclose the fly loft and the house for reversed views as the
+  // cloth falls. This whole set moves to wherever the credits ended.
+  theatre.block(woodEdge,0,5,-8,29,12,.44);
+  theatre.block(woodEdge,0,11,0,29,.46,20);
+  for(const s of [-1,1]){
+    theatre.block(woodEdge,s*14,5,0,.4,12,30);
+    for(const z of [-6,-2,2,6]){
+      if(s>0)theatre.block(iron,0,10.36,z,28,.62,.48);
+      theatre.block(iron,s*12.1,9.3,z,.32,4,.4).rotation.z=-s*.85;
+    }
+  }
+  const bulbs=metal(scene,"limelight","#ffb65c");
+  bulbs.emissiveColor.set(1,.68,.26);
+  for(const side of [-1,1]){
+    for(let i=0;i<4;i++){
+      const x=side*(1.54+i*.61);
+      theatre.drum(iron,x,.128,3.89,.38,.26,.28);
+      theatre.drum(bulbs,x,.303,3.89,.24,.14,.12);
+      aura(scene,x,.39,3.89,"#ff9635",1.24,.68).parent=wings;
+    }
+    for(let i=0;i<3;i++){
+      const x=side*(2.44+.18*i);
+      theatre.drum(gold,x,5.44,6.48,.038,9.68);
+      theatre.drum(iron,x,1.28+.32*i,6.48,.15,.78);
+    }
+  }
   for(const s of [-1,1]){
     for(let i=0;i<16;i++){
       theatre.drum(curtain,s*(4+i*.45),5.41,6+.36*Math.cos(i*3),1.19,11,.67);
@@ -149,7 +190,9 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
   worker.root.position.set(-.04,0,5.36);worker.root.rotation.y=Math.PI-.73;
   let ready=false;
   void worker.ready.then(ok=>{ready=true;if(!scene.isDisposed)worker.root.setEnabled(ok);});
-  const spot=lamp(-.18,2.75,2.6,"#ffdf95",3,6);spot.setEnabled(false);
+  const spot=lamp(-.18,2.75,2.6,"#ffdf95",3,6);spot.parent=wings;
+  const scraps=flecks(scene,"paper-applause",95,["#ffe59f","#cf5261","#ecac4e"]);
+  scraps.mesh.parent=wings;
   const headings=[
     "DUNGEON SHOP MASTER\nYou have broken the curse.",
     "Directed by   ·   Tettel","Written by   ·   Tettel","Original Score   ·   Tettel",
@@ -158,7 +201,7 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
   const text=headings.join("\n\n");
   let time=0,age=-1;
   const start=lens.position.clone(),look=lens.rotation.clone();
-  const sounds=scoreEffects(context.sfx,[[.25,"portal-lock"],[1.69,"rock-crumble"],[3.45,"cottage-knock"]]);
+  const sounds=scoreEffects(context.sfx,[[.25,"portal-lock"],[.56,"timber-strain"],[1.69,"rock-crumble"],[3.45,"cottage-knock"]]);
   return {
     castReady:()=>ready,
     get score(){return age<0?undefined:age>=15.62?"silence":"credits";},
@@ -180,7 +223,20 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
     finish(t,reduced){
       age=15.5+t;
       const drop=ease(t,.17,1.84),approach=ease(t,1.54,4.4);
-      fields.root.setEnabled(false);wings.setEnabled(true);flat.setEnabled(true);spot.setEnabled(true);
+      fields.root.setEnabled(false);wings.setEnabled(true);flat.setEnabled(true);
+      scene.getLightByName("last-light")?.setEnabled(false);
+      spot.intensity=.88+2.08*drop;
+      scraps.mesh.setEnabled(!reduced);
+      if(!reduced){
+        for(let i=0;i<95;i++){
+          const age=Math.max(0,t-.82-(i*.618%1)*1.55);
+          const y=Math.max(.012,5.63-age*(1.42+.69*Math.cos(i)**2));
+          const size=age>0?.041:0;
+          scraps.put(i,3.8*Math.sin(i*176)+.29*Math.sin(3*age+i),y,3.46+(i*17%29)*.125,
+            size*.56,y>.02?size*Math.sin(age*7+i):0,size*.62,size*Math.cos(age*3+i));
+        }
+        scraps.flush();
+      }
       wings.position.z=start.z;flat.position.z=start.z+2.25;flat.rotation.x=2.24*drop;
       lens.position.set(start.x*(1-drop),1.7-.26*approach,start.z+1.97*approach);
       lens.rotation.set(look.x*(1-drop)+.11*approach,wrap(look.y)*(1-drop),0);

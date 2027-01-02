@@ -13,6 +13,7 @@ import {DUNGEON_WORLD_TILE_SIZE} from "./dungeonObservationOrientation.ts";
 import {dungeonRoomArtPlan,dungeonPassageArtPlan} from "./dungeonRoomArtPlan.ts";
 import {createDungeonStairwayProp} from "./dungeonStairProps.ts";
 import {dungeonFloorStairways} from "./dungeonStairways.ts";
+import {shaftFall} from "./escapeFlecks.ts";
 import {DROP,RELEASE,IMPACT,ARRIVAL,GRIP,SHOP_BLINK,ease,rescueBeat} from "./escapeJourney.ts";
 import {aisle,scoreEffects,type EscapeContext,type EscapeStage,type EscapeStory} from "./escapeStage.ts";
 import {createDungeonRoomArt,createDungeonPassageArt} from "./ghoulCryptArt.ts";
@@ -158,6 +159,7 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
     }
   }
   shaft.finish();
+  const grit=shaftFall(scene,DROP,ceiling,centre,false);
   const fallLight=lamp(0,DROP-1,centre,"#f99247",1.58,4.2);
 
   // Use the viewer's tile size, one atlas per block, entrance decoration,
@@ -225,6 +227,7 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
     walk(){heading.copyFrom(lens.rotation);return walk.walk();},
     finish(t,reduced){
       const beat=rescueBeat(t);
+      grit(t,beat.drop,reduced);
       if(t>=RELEASE&&t<IMPACT-.045){
         wind??=context.sfx.shaftWind();
         wind?.follow(beat.drop/(DROP+1.4));
