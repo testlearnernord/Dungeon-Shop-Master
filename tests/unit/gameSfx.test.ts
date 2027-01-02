@@ -13,7 +13,9 @@ test("every registered effect has one explicit owner and audible category",()=>{
   assert.equal(SFX_CATALOG.find(e=>e.id==="curse-recoil")?.family,"magic");
   assert.equal(SFX_CATALOG.find(e=>e.id==="stone-impact")?.family,"environment");
   assert.equal(SFX_CATALOG.find(e=>e.id==="mimic-bite")?.family,"environment");
-  assert.equal(SFX_CATALOG.length,60);
+  assert.equal(SFX_CATALOG.find(e=>e.id==="tower-echo")?.family,"movement");
+  assert.equal(SFX_CATALOG.find(e=>e.id==="market-fire")?.family,"environment");
+  assert.equal(SFX_CATALOG.length,62);
   const anvil=SFX_CATALOG.find(e=>e.id==="forge-hammer")!;
   assert.equal(anvil.family,"environment");
   assert.equal(passesSfxDebugFilter(anvil.owner,anvil.family,

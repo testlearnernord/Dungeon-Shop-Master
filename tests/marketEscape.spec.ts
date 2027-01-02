@@ -1,6 +1,7 @@
 import {expect,test} from "@playwright/test";
 
-test("the seventh door takes two dream orders and returns to the real shop on lightning",async({page},info)=>{
+test("the seventh door takes two dream orders and returns to the real shop after the claw strike",async({page},info)=>{
+  test.setTimeout(300000);
   const errors:string[]=[];
   page.on("pageerror",error=>{errors.push(error.message);console.error(error.message);});
   await page.goto("./?e2e-main-menu");
@@ -25,7 +26,7 @@ test("the seventh door takes two dream orders and returns to the real shop on li
   await expect(hint).toContainText("Open shop",{timeout:15000});
   await page.keyboard.press("e");
   await expect(ward).toHaveAttribute("data-journey","market",{timeout:40000});
-  await expect(line).toContainText("hot pie",{timeout:35000});
+  await expect(line).toContainText("One meat pie",{timeout:35000});
   await expect(page.locator("#music-track")).toHaveText("A Penny for Tomorrow");
   await expect(page.locator("#hud .crosshair")).toBeVisible();
   expect((await inspect()).fov).toBe(before.fov);
@@ -38,7 +39,12 @@ test("the seventh door takes two dream orders and returns to the real shop on li
   await expect(ward).toHaveAttribute("data-phase","tomorrow",{timeout:35000});
   await snap("tomorrow");
   await expect(ward).toHaveAttribute("data-phase","lightning",{timeout:35000});
-  await expect(ward).not.toHaveAttribute("data-journey","market",{timeout:20000});
+  await expect(ward).toHaveAttribute("data-phase","ashes",{timeout:35000});
+  await snap("fire");
+  await expect(line).toContainText("It’s cold.",{timeout:35000});
+  await snap("cold");
+  await expect(ward).toHaveAttribute("data-phase","claw",{timeout:55000});
+  await expect(ward).not.toHaveAttribute("data-journey","market",{timeout:30000});
   await expect(page.locator("#music-track")).toHaveText("A Place to Return – Reimagined");
   await expect(gold).toHaveAttribute("data-amount","20g");
   await expect(page.locator("#music-market-audio")).toHaveJSProperty("paused",true);

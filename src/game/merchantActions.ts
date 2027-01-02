@@ -15,7 +15,7 @@ import { merchantActionPose, merchantGaitPose, merchantWalkDistance, type Mercha
 
 export type MerchantView={
   ash?:number;
-  seated?:boolean;
+  seated?:boolean|number;
   boundSeat?:{anchor:TransformNode;lift:number;pose:(cuffs:readonly TransformNode[])=>void};
   contact?:{point:Vector3;amount:number};
   fishing?:Vector3;
@@ -256,7 +256,7 @@ export function createMerchantActions(
       }
       return {wrist,palm,forward,curl};
     });
-    actor.pose({stride:gait.leftSwing,seated:seat,hands,ash});
+    actor.pose({stride:gait.leftSwing,seated:view.seated,hands,ash});
     cords?.pose(cuffs);
     bound?.pose(cuffs);
     pickGrip.rotation.set(pose.rightPitch,0,pose.rightRoll);

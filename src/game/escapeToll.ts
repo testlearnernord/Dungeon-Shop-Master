@@ -123,7 +123,7 @@ export function createPenny(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
       for(const h of [.3,4.97,1.8])hall.drum(gold,s*3.23,h,z,.83,.14);
     }
   }
-  const horizon=buildHighlands(scene,17,false);
+  const horizon=buildHighlands(scene,17,"portal");
   for(const s of [-1,1]){
     surface(3.24*s,2.7,17,2.63,5.6,.72);
     hall.drum(iron,s*1.94,2.45,16.56,.54,4.9,.45);

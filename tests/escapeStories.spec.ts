@@ -3,10 +3,10 @@ import {test,expect} from "@playwright/test";
 for(const [title,rooms,expected] of [
   ["the binding, valley, rescue, ferry, wake and market",
    ["choices","leash","daylight","trapdoor","ferry","wake","market"],
-   ["choices","leash","daylight","fall","blackout","entrance","arrival","drag","shop","crossing","bank","vigil","refused","tomorrow","lightning"]],
+   ["choices","leash","daylight","fall","blackout","entrance","arrival","drag","shop","crossing","bank","vigil","refused","tomorrow","lightning","ashes","cold","claw"]],
   ["the other side, pension, both contracts, stair, reunion, mimic and well",
    ["table","retirement","replacement","replacement","stairs","lastCustomer","mimic","well"],
-   ["trap","master","knock","customers","refuse","signature","gate","hatch",
+   ["trap","master","knock","customers","refuse","signature","claw",
      "recognition","embrace","teeth","swallowed","spit","strike","impact","title","cart","awake","grin"]],
   ["the Ghoul can clear the first two parties on real motor contact",
    ["ghoul"],["pair","trio","slain"]],

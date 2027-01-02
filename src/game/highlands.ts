@@ -7,7 +7,8 @@ import {aura} from "./arenaDressing.ts";
 
 /** The impossible valley. Flat shaded triangles, lit and misted at generation
  * time, keep all the mountains, firs, flowers and shadows in a single draw. */
-export function buildHighlands(scene:Scene,entrance:number,walkable:boolean){
+export function buildHighlands(scene:Scene,entrance:number,site:"meadow"|"market"|"lakeside"|"tower"|"portal"){
+  const walkable=site==="meadow",cottage=site==="lakeside";
   // Author the entire basin in one coordinate system, including the lake,
   // sail and tree line. Only the meadow allows a walk around the jambs.
   const gate=8,offset=entrance-gate;
@@ -39,7 +40,7 @@ export function buildHighlands(scene:Scene,entrance:number,walkable:boolean){
     }
   }
   const sun=aura(scene,-54,44,144+offset,"#ffedab",139,.65);
-  aura(scene,-54,44,144+offset,"#fff9e2",28,2.7);
+  const disc=aura(scene,-54,44,144+offset,"#fff9e2",28,2.7);
   for(let i=0;i<33;i++){
     const x=random()*280-140,y=random()*48+24;
     for(let j=0;j<10;j++){
@@ -79,14 +80,38 @@ export function buildHighlands(scene:Scene,entrance:number,walkable:boolean){
       }
     }
   }
+  // A continuous valley floor under the banks extends into the foot of
+  // the ridges. Cover the reverse view from high windows and side streets.
+  const base=rgb("#547342");
+  tri([-62,-1.23,-48],[62,-1.23,-48],[62,-1.23,76],base);
+  tri([-62,-1.23,-48],[-62,-1.23,76],[62,-1.23,76],base);
   const lake=rgb("#34afc2"),shore=rgb("#a3e6cd");
-  tri([-60,-1,22],[60,-1,22],[60,-1,74],shore,shore,lake);
-  tri([-60,-1,22],[-60,-1,74],[60,-1,74],shore,lake,lake);
-  for(let i=0;i<540;i++){
-    const x=random()*80-40,z=23+random()*31;
-    tri([x,-.97,z],[x+.25+random()*2,-.97,z],[x+.34,-.97,z+.09],rgb("#a7edf2"));
+  if(!cottage){
+    tri([-60,-1,22],[60,-1,22],[60,-1,74],shore,shore,lake);
+    tri([-60,-1,22],[-60,-1,74],[60,-1,74],shore,lake,lake);
+    for(let i=0;i<540;i++){
+      const x=random()*80-40,z=23+random()*31;
+      tri([x,-.97,z],[x+.25+random()*2,-.97,z],[x+.34,-.97,z+.09],rgb("#a7edf2"));
+    }
+  }
+  // Coordinates for authored clearances are in the room, never the translated basin.
+  function reserved(x:number,z:number,pad:number){
+    const worldZ=z+offset;
+    switch(site){
+      case "tower":return Math.hypot(x-3.35,worldZ)<5.4+pad;
+      case "market":return Math.abs(x)<10+pad&&worldZ<21.8+pad;
+      case "lakeside":return worldZ<22+pad&&Math.abs(x)<6+pad;
+      default:return z<gate+pad&&Math.abs(x)<3+pad;
+    }
   }
   const height=(x:number,z:number)=>{
+    if(site==="tower"&&reserved(x,z,1))return -.16;
+    if(cottage){
+      const edge=Math.max((z-gate)-2.4*Math.cos(x*.45)-1.2*Math.sin(x*.88),
+        Math.abs(x)-14-1.6*Math.cos(z*.54));
+      return Math.max(-2,Math.min(1.7+.51*Math.cos(z*.51+x*.54),edge*.56-.21));
+    }
+    if(site==="market"&&Math.abs(x)<12&&z+offset<22)return -.15;
     const bank=Math.min(1,Math.max(0,(Math.abs(x)-3)/7));
     return -.018+bank*(1.6+.84*Math.sin(z*.43+x*.38))-
       Math.max(0,z-17)*.23+Math.max(0,gate-z)*.12;
@@ -103,23 +128,32 @@ export function buildHighlands(scene:Scene,entrance:number,walkable:boolean){
     tri(edge(x),edge(x+.6),back(x),rgb("#8fa645"));
     tri(edge(x+.6),back(x+.6),back(x),rgb("#719446"));
   }
+  if(site==="tower"||site==="market"||cottage){
+    for(let i=-21;i<21;i++)for(let j=-22;j<0;j++){
+      const point=(u:number,v:number):Point=>[u,height(u,v),v];
+      const x=i*1.8,z=gate+j*1.8;
+      const a=point(x,z),b=point(x+1.8,z),c=point(x,z+1.8),d=point(x+1.8,z+1.8);
+      const tint=blend(base,rgb("#b4b644"),.21+random()*.46);
+      tri(a,b,c,tint);tri(b,c,d,tint.scale(.93));
+    }
+  }
   const path=(z:number)=>Math.sin((z-gate)*.51)*Math.max(0,z-gate-4)*.26;
-  for(let i=-54;i<54;i++)for(let j=0;j<48;j++){
+  for(let i=-63;i<63;i++)for(let j=0;j<48;j++){
     const x=i*.6,z=gate+j*.6;
     const point=(u:number,v:number):Point=>[u,height(u,v),v];
     const a=point(x,z),b=point(x+.6,z),c=point(x,z+.6),d=point(x+.6,z+.6);
-    const trail=Math.abs(x+.3-path(z))<.98&&z<21;
+    const trail=!cottage&&Math.abs(x+.3-path(z))<.98&&z<21;
     const grass=blend(rgb("#73963d"),rgb("#eed855"),.36+.19*Math.sin(x*.48+z)+random()*.24);
     const col=trail?rgb("#ecc28b"):grass;
     tri(a,b,c,col);tri(b,c,d,col.scale(.92+.17*random()));
   }
   const pine=rgb("#123f42"),tips=rgb("#57915e");
-  for(let i=0;i<440;i++){
-    const x=random()*56-28,z=random()*28;
-    if(!walkable&&z<gate)continue;
+  for(let i=0;i<760;i++){
+    const x=random()*56-28,z=random()*47-17;
+    if(site==="portal"&&z<gate||walkable&&z< -12)continue;
     if(Math.abs(x)<4.4+Math.max(0,z-14)*.22)continue;
-    const y=height(x,z),h=1.1+random()*5;
-    if(y<-.9)continue;
+    const y=walkable&&z<gate?height(x,gate)+(gate-z)*.15:height(x,z),h=1.1+random()*5;
+    if(y<(cottage?.02:-.9)||reserved(x,z,h*.19))continue;
     tri([x-.25,y,z],[x+.25,y,z],[x,y+h*.68,z],rgb("#573e2b"));
     for(let j=0;j<4;j++)for(let k=0;k<8;k++){
       const r=h*(.19-j*.035);
@@ -128,19 +162,22 @@ export function buildHighlands(scene:Scene,entrance:number,walkable:boolean){
         blend(pine,tips,.18+j*.09+.26*Math.cos(k)+.19*random()));
     }
   }
-  // A tiny sail and its reflection give the lake a sense of scale.
-  tri([3.5,-.92,32],[5.3,-.92,32],[4.3,-.68,32],rgb("#593f42"));
-  tri([3.6,-.65,32],[4.35,-.65,32],[4.35,1.3,32],rgb("#fff9d8"));
-  tri([4.45,-.66,32],[5.19,-.66,32],[4.45,.85,32],rgb("#ffd48e"));
-  for(let i=0;i<11;i++){
-    const z=31.98-i*.18;
-    tri([3.9+i*.035,-.94,z],[4.94-i*.04,-.94,z],[4.3,-.94,z-.07],rgb("#d1ead6"));
+  if(!cottage){
+    // A tiny sail and its reflection give the lake a sense of scale.
+    tri([3.5,-.92,32],[5.3,-.92,32],[4.3,-.68,32],rgb("#593f42"));
+    tri([3.6,-.65,32],[4.35,-.65,32],[4.35,1.3,32],rgb("#fff9d8"));
+    tri([4.45,-.66,32],[5.19,-.66,32],[4.45,.85,32],rgb("#ffd48e"));
+    for(let i=0;i<11;i++){
+      const z=31.98-i*.18;
+      tri([3.9+i*.035,-.94,z],[4.94-i*.04,-.94,z],[4.3,-.94,z-.07],rgb("#d1ead6"));
+    }
   }
   const petals=["#fffad1","#ffae2b","#fb6741","#af83f6"].map(c=>rgb(c));
   for(let i=0;i<5200;i++){
     const x=random()*22-11,z=gate+random()*14;
-    if(Math.abs(x-path(z))<.88)continue;
+    if(reserved(x,z,.14)||!cottage&&Math.abs(x-path(z))<.88)continue;
     const y=height(x,z),h=.09+random()*.31;
+    if(cottage&&(y<0||i%5!==0))continue;
     tri([x-.055,y,z],[x+.055,y,z],[x+.065,y+h,z],blend(pine,rgb("#dae74b"),random()));
     if(i%3===0){
       const color=petals[i%4],u=x+.06,v=y+h;
@@ -156,5 +193,9 @@ export function buildHighlands(scene:Scene,entrance:number,walkable:boolean){
   mat.backFaceCulling=false;mat.disableLighting=true;
   mat.emissiveColor=Color3.White();mesh.material=mat;
   mesh.position.z=offset;mesh.freezeWorldMatrix();
-  return (time:number)=>{sun.visibility=.64+Math.sin(time*.6)*.035;};
+  return Object.assign((time:number,storm=0)=>{
+    sun.visibility=(.64+Math.sin(time*.6)*.035)*(1-storm);
+    disc.visibility=2.7*(1-storm);
+    mat.emissiveColor.set(1-.72*storm,1-.87*storm,1-.79*storm);
+  },{mesh});
 }

@@ -14,7 +14,7 @@ export type HandTarget={wrist:Vector3;forward:Vector3;palm:Vector3;curl:number;c
 export type BodyPose={
   hands?:readonly HandTarget[];
   stride?:number;
-  seated?:boolean;
+  seated?:boolean|number;
   resting?:boolean;
   dragged?:boolean;
   ash?:number;
@@ -97,8 +97,9 @@ export function createGalvikBody(scene:Scene,name:string,external=false){
       const chains:Vector3[][]=[];
       for(const [i,{arm,side,fingers,hip,knee,foot,cuff,grip,tip}] of sides.entries()){
         const stride=-side*(pose.stride??0);
-        rotateWorldAxis(hip,right,pose.seated?-1.49:stride);
-        rotateWorldAxis(knee,right,pose.seated?1.54:Math.max(0,stride)*.52);
+        const seated=Number(pose.seated??0);
+        rotateWorldAxis(hip,right,stride*(1-seated)-1.49*seated);
+        rotateWorldAxis(knee,right,Math.max(0,stride)*.52*(1-seated)+1.54*seated);
         if(pose.resting)rotateWorldAxis(hip,axis(root,Vector3.Forward()),-side*.119);
         const target=pose.hands?.[i]??(pose.dragged?
           {wrist:new Vector3(side*.301,.998,.077),forward:new Vector3(.018,-1,-.12),palm:new Vector3(-side,0,0),curl:.41}:

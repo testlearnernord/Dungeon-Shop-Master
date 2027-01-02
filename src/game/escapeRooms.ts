@@ -137,7 +137,7 @@ export function createEscapeRoom(context:EscapeContext,kind:Journey){
     surface(0,4.62,gate,5.21,.38,1.6);
     surface(0,-.071,gate+.37,3,.12,.84,floor);
   }
-  const meadow=outside||sun?buildHighlands(scene,gate,outside):null;
+  const meadow=outside||sun?buildHighlands(scene,gate,outside?"meadow":"portal"):null;
   const pollen=outside?flecks(scene,"summer-ash",114,["#ffdb7d","#fff9d6","#fff1a7"]):null;
   const cords=sun?bindings(stage):undefined;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");

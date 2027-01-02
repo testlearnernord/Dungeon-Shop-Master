@@ -563,6 +563,19 @@ export class GameSfx {
         this.noise(output, now, .84, 190, .19, "lowpass", .67);
         this.tone(output, now, .75, 53*pitch, 48*pitch, .085, "triangle");
         break;
+      case "tower-echo":
+        for(const [delay,gain] of [[.11,.025],[.27,.014],[.42,.007]]){
+          this.noise(output,now+delay,.21,680,gain,"bandpass");
+          this.tone(output,now+delay,.19,112*pitch,72*pitch,gain*.73,"triangle");
+        }
+        break;
+      case "market-fire":
+        this.noise(output,now,1.9,390,.26,"lowpass",.56);
+        for(let i=0;i<18;i++){
+          const at=now+i*.09+.06*Math.sin(i*17+variant);
+          this.noise(output,Math.max(now,at),.026+i%4*.015,1600+i%5*800,.1/(1+i%3),"highpass");
+        }
+        break;
       case "hero-step":
         this.noise(output, now, .12, 450, .12);
         this.tone(output, now, .09, 135*pitch, 78*pitch, .08, "triangle");

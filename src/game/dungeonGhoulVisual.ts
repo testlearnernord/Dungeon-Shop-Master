@@ -22,7 +22,7 @@ export interface GhoulVisual {
 /** One skinned, textured model per actual recorded enemy, not a second
  * monster or combat simulator. Failures are visible in metadata and log.
  * The standalone spawn markers are labels in development preview only. */
-export function createDungeonGhoulVisual(scene:Scene,id:string,usage:"combat"|"employee"|"first-person"="combat",
+export function createDungeonGhoulVisual(scene:Scene,id:string,usage:"combat"|"employee"|"first-person"|"vision"="combat",
   prepareView?:(model:AssetContainer,mesh:Mesh)=>void):GhoulVisual{
   const root=new TransformNode((usage==="employee"?"employee-":"dungeon-ghoul-")+id,scene);
   root.metadata={replayOnly:usage==="combat",recordedActorId:usage==="combat"?id:null,
@@ -90,7 +90,7 @@ export function createDungeonGhoulVisual(scene:Scene,id:string,usage:"combat"|"e
         group.stop();
         // Babylon glTF rig blending interpolates from the preceding bone
         // pose rather than snapping at every recorded phase boundary.
-        // Animation groups are sampled ONLY in the opt-in fight scene.
+        // Presentations sample the same clips on their own local clock.
         group.enableBlending=usage!=="first-person";
         group.blendingSpeed=.09;
       }
