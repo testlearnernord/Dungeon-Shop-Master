@@ -1,9 +1,9 @@
 import {FreeCamera} from "@babylonjs/core/Cameras/freeCamera";
-import {Vector3} from "@babylonjs/core/Maths/math.vector";
+import {Vector3,Matrix} from "@babylonjs/core/Maths/math.vector";
 import {contact} from "./arenaDressing.ts";
 import {CELLAR_FLOOR_Y} from "./cellarRoom.ts";
 import {TABLE_DIORAMA_WELL} from "./tableDioramaGeometry.ts";
-import {tableWalk} from "./tableWalk.ts";
+import {tableWalk,TABLE_STANCE} from "./tableWalk.ts";
 import {worldPoint} from "./escapePassage.ts";
 import {createTettelVisual} from "./tettelVisual.ts";
 import {TETTEL_BIND_FACE_FORWARD_LOCAL,aimBone,findArm,orientRigPalm,reachRigWrist,rotateWorldAxis} from "./tettelArmPose.ts";
@@ -47,7 +47,7 @@ export function atTable({scene,lens,lamp}:EscapeStage,{shop,state,table}:EscapeC
       position.set(at.x,ground+CELLAR_FLOOR_Y,at.z);
       root.rotation.y=Math.PI;
       root.scaling.setAll(1/scale);
-      root.position.set((stance-x)*side/scale,-ground/scale,centre+(1.10-side*z)/scale);
+      root.position.set((stance-x)*side/scale,-ground/scale,centre+(TABLE_STANCE-side*z)/scale);
       fill.position.set(-.34/scale,.55/scale,.11/scale);fill.range=1.36/scale;
       lens.maxZ=38/scale;
       scene.autoClear=scene.autoClearDepthAndStencil=false;
@@ -111,6 +111,9 @@ function workHands(worker:ReturnType<typeof createTettelVisual>){
   function hand(side:"Right"|"Left",arm:NonNullable<typeof right>){
     const chain=nodes.filter(n=>n.name.startsWith("mixamorig:"+side+"HandIndex"))
       .sort((a,b)=>a.name.localeCompare(b.name));
+    // Measured lowest points of the animated pads relative to Index4.
+    // The Tripo skin and weights are slightly asymmetric, in metres.
+    const pad=side==="Right"?new Vector3(-.0157,.0051,.0319):new Vector3(.0179,.0066,.0277);
     const pole=new Vector3(arm.side,-.46,.12);
     const down=new Vector3(0,-.85,-.54);
     const at=(i:number)=>chain[i].computeWorldMatrix(true).getTranslation();
@@ -118,20 +121,24 @@ function workHands(worker:ReturnType<typeof createTettelVisual>){
       if(chain.length!==4)return;
       // Preserve source bone lengths. First extend the index along the
       // palm, then compensate the wrist for the real fingertip offset.
-      // On the Tripo skin the fleshy contact patch sits behind and
-      // slightly above Index4. Offsets are physical metres, mirrored.
-      const end=tip.add(new Vector3(-arm.side*.0157,-.0051,-.0319).scale(1/scale));
-      const goal=end.add(new Vector3(arm.side*.054,.38,.123).scale(1/scale));
+      // Rear chambers on some seeds sit further inside the well.
+      // Reach forward from the wrist instead of extending either bone.
+      const distance=(worker.root.position.z-tip.z)*scale;
+      const extension=ease(distance,.75,1.08);
+      const tilt=Matrix.RotationX(.78*extension+.19*ease(tip.y*scale,.14,.27)*ease(distance,.72,.90));
+      const end=tip.subtract(Vector3.TransformNormal(pad,tilt).scale(1/scale));
+      const offset=Vector3.TransformNormal(new Vector3(arm.side*.054,.38,.123),tilt);
+      const goal=end.add(offset.scale(1/scale));
       const aim=()=>{
         reachRigWrist(arm,goal,pole);
-        orientRigPalm(origin!,arm,Vector3.Down(),1,down);
+        orientRigPalm(origin!,arm,Vector3.TransformNormal(Vector3.Down(),tilt),1,Vector3.TransformNormal(down,tilt));
       };
       aim();
-      const direction=new Vector3(-arm.side*.1,-1,.012);
+      const direction=Vector3.TransformNormal(new Vector3(-arm.side*.1,-1,.012),tilt);
       for(let i=0;i<3;i++)aimBone(chain[i],at(i).add(direction),1);
       for(const finger of arm.fingerRoots){
         if(!finger.name.endsWith("Index1")&&!finger.name.endsWith("Thumb1"))
-          rotateWorldAxis(finger,Vector3.Right(),-1.10);
+          rotateWorldAxis(finger,Vector3.Right(),-1.10-.36*extension);
       }
       goal.addInPlace(end.subtract(at(3)));
       aim();
@@ -140,7 +147,8 @@ function workHands(worker:ReturnType<typeof createTettelVisual>){
   const tap=hand("Right",right),slide=hand("Left",left);
   return (target:Vector3,focus:Vector3,reach:number,paper:Vector3|undefined,scale:number)=>{
     const raising=ease(target.y*scale,.07,.29);
-    rotateWorldAxis(spine,Vector3.Right(),-.36-.29*reach+.28*raising);
+    const stretch=ease((worker.root.position.z-target.z)*scale,.96,1.12)*reach;
+    rotateWorldAxis(spine,Vector3.Right(),-.36-.29*reach+.28*raising-(paper?.245:.215)*stretch);
     if(head){
       const world=head.computeWorldMatrix(true);
       const face=Vector3.TransformNormal(TETTEL_BIND_FACE_FORWARD_LOCAL,world).normalize();

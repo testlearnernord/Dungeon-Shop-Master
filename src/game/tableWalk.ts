@@ -5,6 +5,10 @@ import {furnitureBounds,pointTouchesShopBounds} from "./furnitureRegistry.ts";
 import type {GameState} from "./gameState.ts";
 import {worldPoint} from "./escapePassage.ts";
 
+// Half the depth of the furniture plus clearance for the forward leg
+// of Tettel's working stance, including the leather apron.
+export const TABLE_STANCE=1.21;
+
 /** Fit both walks (including the glass and bill) inside one solid rectangle
  * of actual room tiles. Bounding boxes alone include clipped corners, water
  * channels and sealed bays. Prefer a short reach from the free long edge. */
@@ -32,7 +36,7 @@ export function tableWalk(layout:DungeonLayout,state:GameState){
         if(!clear)continue;
         for(const offset of [0,-.26,.26,-.5,.5]){
           const stance=localX+side*offset;
-          const feet=worldPoint(frame,stance,side*1.10);
+          const feet=worldPoint(frame,stance,side*TABLE_STANCE);
           // The cellar walls extend 20 cm into the outermost floor cells.
           const free=[-.48,.48].every(dx=>[-.48,.48].every(dz=>
             isCellarFloor(state.cellarRoom,feet.x+dx,feet.z+dz)))&&

@@ -3,7 +3,7 @@ import test from "node:test";
 import {createGameState} from "../../src/game/gameState.ts";
 import {liveExpeditionLayout,tileAt} from "../../src/game/dungeonLayout.ts";
 import {tableDioramaFit,TABLE_DIORAMA_WELL} from "../../src/game/tableDioramaGeometry.ts";
-import {tableWalk} from "../../src/game/tableWalk.ts";
+import {tableWalk,TABLE_STANCE} from "../../src/game/tableWalk.ts";
 import {worldPoint} from "../../src/game/escapePassage.ts";
 import {isCellarFloor} from "../../src/game/cellarRoom.ts";
 
@@ -16,7 +16,7 @@ test("the glass, bill, walls and small coffer fit real room tiles on every selec
       for(const rotation of [0,1,2,3] as const){
         const cellarTable={...initial.cellarTable,rotation,x:-2,z:-27};
         const {x,z,side,scale,stance}=tableWalk(layout,{...initial,cellarTable});
-        const feet=worldPoint({...cellarTable,yaw:rotation*Math.PI/2},stance,side*1.1);
+        const feet=worldPoint({...cellarTable,yaw:rotation*Math.PI/2},stance,side*TABLE_STANCE);
         assert.ok(isCellarFloor(initial.cellarRoom,feet.x,feet.z));
         // The observation adapter rotates the canonical grid by pi.
         for(let i=-6;i<=6;i++)for(let j=-9;j<=9;j++){

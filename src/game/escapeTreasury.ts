@@ -273,7 +273,7 @@ export function createMimic(stage:EscapeStage,context:EscapeContext):EscapeStory
     finish(t,reduced){
       sounds(t);
       const look=ease(t,0,.68),snap=ease(t,.93,1.39);
-      open(1-snap,ease(t,.05,.79),reduced?0:clock+t,1);
+      open(1-snap,.31+.69*ease(t,.05,.79),reduced?0:clock+t,1);
       lens.rotation.set(heading.x*(1-look)-1.12*look,Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*(1-look),
         reduced?0:.32*Math.sin(t*5)*snap);
       lens.position.y=start.y-.93*ease(t,.98,1.49);

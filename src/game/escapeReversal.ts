@@ -121,7 +121,7 @@ export function createGlass(stage:EscapeStage,context:EscapeContext):EscapeStory
       if(!stamped&&t>=3.27)stamp();
       note.setEnabled(t>1.71);note.position.set(x+6*(1-ease(t,1.71,2.96)),y+.033,z);
       const slide=ease(t,1.52,2.12)*(1-ease(t,3.38,4.16));
-      const finger=new Vector3(note.position.x+2.72,note.position.y+.06,z+1.59);
+      const finger=new Vector3(note.position.x+2.72,note.position.y+.03,z+2.61);
       const hovering=new Vector3(24,22,z+28);
       table.pose(time+t,jar.position.add(new Vector3(0,5,0)),1,Vector3.Lerp(hovering,finger,slide));
       lens.position.set(x,1.7+y,z);

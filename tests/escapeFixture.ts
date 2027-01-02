@@ -46,6 +46,28 @@ function checkRescueContact(scene:Scene,dragging:boolean){
   }
 }
 
+// Test the deforming finger pad, independently of the arm solver. A
+// correct wrist or fingertip bone can still leave the skin in mid-air.
+function checkFinger(scene:Scene,side:"Right"|"Left",target:Vector3){
+  const actor=scene.getTransformNodeByName("employee-table")!;
+  const skin=actor.getChildMeshes().find(m=>m.skeleton)!;
+  const joints=new Set(skin.skeleton!.bones.filter(b=>b.name.includes(side+"HandIndex")).map(b=>b.getIndex()));
+  const world=skin.computeWorldMatrix(true);
+  skin.skeleton!.prepare(true);
+  const xyz=skin.getPositionData(true,true)!;
+  const indices=skin.getVerticesData("matricesIndices")!,weights=skin.getVerticesData("matricesWeights")!;
+  const point=Vector3.Zero(),low=new Vector3(0,Infinity,0);
+  for(let i=0;i<xyz.length/3;i++){
+    for(let k=i*4;k<i*4+4;k++)if(weights[k]>.2&&joints.has(indices[k])){
+      Vector3.TransformCoordinatesFromFloatsToRef(xyz[3*i],xyz[3*i+1],xyz[3*i+2],world,point);
+      if(point.y<low.y)low.copyFrom(point);
+      break;
+    }
+  }
+  const miss=Vector3.Distance(low,target)/actor.scaling.y;
+  if(!(miss<.0018))throw Error(side+" index missed contact by "+miss+" m");
+}
+
 export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>Promise<void>,holdAttack=false){
   const canvas=document.createElement("canvas");
   canvas.width=800;canvas.height=486;document.body.append(canvas);
@@ -207,7 +229,9 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         end=step(.1);
       }
       if(kind==="table"){
-        p.z=3.65;step(.55);await draw("tap");step(.65);
+        p.z=3.65;step(.55);await draw("tap");
+        checkFinger(scene,"Right",new Vector3(-3.84,0,9.33));
+        step(.65);
         if(p.z>3.1)throw Error("walked through first wall");
         await draw("wall");
         p.x=2.74;p.z=6.9;step(1.1);p.x=-2.64;p.z=10;step(.1);
@@ -382,6 +406,11 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
           const aim=Math.atan2(.28-p.x,1.36-p.z);
           if(Math.abs(Math.sin(eye.y-aim))>.09||Math.cos(eye.y-aim)<0)throw Error("missed the gate");
           await draw("arrival");
+        }
+        if(kind==="glass"&&i===66){
+          const jar=scene.getTransformNodeByName("tumbler")!,paper=scene.getTransformNodeByName("scrap")!;
+          checkFinger(scene,"Right",jar.position.add(new Vector3(0,5.015,0)));
+          checkFinger(scene,"Left",paper.position.add(new Vector3(2.72,.022,2.61)));
         }
         if(kind==="glass"&&i===70){
           await draw("receipt");
