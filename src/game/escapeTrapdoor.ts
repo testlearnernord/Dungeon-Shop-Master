@@ -1,3 +1,4 @@
+import {thresholdLines} from "./escapeDialogue.ts";
 import {createGalvikBody} from "./galvikBody.ts";
 import {employeeFloorY} from "./employeeNavigation.ts";
 import {Color3} from "@babylonjs/core/Maths/math.color";
@@ -222,17 +223,17 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
           porter.root.rotation.y=Math.PI*(1-ease(t,GRIP-1.02,GRIP-.25));
           porter.animate("move",t,arrival*3.88,null,Infinity,0,0,null,false);
           porter.standOn(footing);
-          if(t>ARRIVAL+.32)caption="Oh, thank the gods. Tettel.";
-        }else if(t>IMPACT+3.22)caption="Floor One. I know that stain.";
+          if(t>ARRIVAL+.32)caption=thresholdLines["trapdoor.arrival"];
+        }else if(t>IMPACT+3.22)caption=thresholdLines["trapdoor.floor"];
       }else if(!beat.shop){
         const distance=(t-GRIP)*1.02;
         placePorter(distance-3.29);
         porter.root.rotation.y=0;
         boots.pose(porter,lens,distance,t,reduced);
-        if(t>GRIP+.5)caption="Tettel? I’m still breathing.";
+        if(t>GRIP+.5)caption=thresholdLines["trapdoor.drag"];
       }else{
         blink.render(t,reduced);
-        if(t>SHOP_BLINK+.6)caption="That’s the good pair of boots, you little bastard.";
+        if(t>SHOP_BLINK+.6)caption=thresholdLines["trapdoor.shop"];
       }
       return {...beat,caption,rendered:beat.shop};
     },

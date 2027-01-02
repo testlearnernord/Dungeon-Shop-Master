@@ -8,8 +8,11 @@ import {pathToFileURL} from "node:url";
 import {merchantAsset,verifyHqPreviewDeployment,HQ_PREVIEW_PATH} from "../asset_generation/hq_hero_preview_assets.mjs";
 import {verifyHqBakedDeployment,HQ_ANATOMY_PATH} from "../asset_generation/hq_anatomical_release_assets.mjs";
 
+import {thresholdCues} from "../../src/game/escapeVoiceCues.ts";
+
 const BASE="/Dungeon-Shop-Master/";
 const REQUIRED_MUSIC=[
+  ...Object.keys(thresholdCues).map(room=>"voice/threshold-"+room+".mp3"),
   "the-long-way-home.mp3","a-hero-at-last.mp3","sfx/barley.mp3",
   "voice/lane.mp3","voice/bread.mp3","voice/slow.mp3","voice/hand.mp3","voice/tomorrow.mp3",
   "voice/boot.mp3","voice/penny.mp3","voice/ghoul.mp3","voice/glass.mp3",

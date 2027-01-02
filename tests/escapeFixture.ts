@@ -242,11 +242,17 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         await enclosed();step(2.6);await draw("pie");
         if(story.caption!().indexOf("Hot this time")<0)throw Error("wrong first order");
         if(!story.interact!())throw Error("missing pie customer");
-        step(2.8);await draw("order");
+        step(1);
+        if(!story.caption!().includes("Hot this time")||story.interact!())throw Error("cut off the first order");
+        step(1.7);
+        if(!story.caption!().includes("bring it back"))throw Error("lost the refund promise");
+        step(2.6);await draw("order");
         if(!story.interact!())throw Error("missing honey drop customer");
-        step(2);await draw("gift");
+        step(1);
+        if(!story.caption!().includes("honey drops")||story.interact!())throw Error("cut off the second order");
+        step(3.4);await draw("gift");
         if(!scene.getTransformNodeByName("gift")?.isEnabled())throw Error("missing the extra sweet");
-        end=step(.5);
+        end=step(.7);
         if(sounds.filter(c=>c==="register-cash").length!==2)throw Error("wrong market sale count");
       }
       if(kind==="retirement"){

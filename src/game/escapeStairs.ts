@@ -1,3 +1,4 @@
+import {thresholdLines} from "./escapeDialogue.ts";
 import {VertexBuffer} from "@babylonjs/core/Buffers/buffer";
 import {applyCaveWorldUV} from "./dungeonSurfaces.ts";
 import {CAVE_SURFACE_METRES_PER_REPEAT} from "./caveSurfaceProjection.ts";
@@ -188,12 +189,12 @@ export function createStairs(stage:EscapeStage,context:EscapeContext):EscapeStor
     },
     caption(){
       const t=elapsed();
-      if(t>=0)return t<1.48?"“Are you alone?”":t<3.19?"Aye. You?":t<3.48?"":"Run!";
-      if(angle>summit-.18)return "Behind the door…";
-      if(angle<3)return "A draught. From above.";
-      if(clock<warningUntil)return "I stopped.";
-      if(angle>tau&&angle<tau+3)return "That’s one more pair of boots than I’ve got.";
-      return angle>2*tau&&angle<2*tau+4?"If there’s a fourth flight, I’m finding a god to sue.":"";
+      if(t>=0)return t<1.48?thresholdLines["stairs.alone"]:t<3.19?thresholdLines["stairs.you"]:t<3.48?"":thresholdLines["stairs.run"];
+      if(angle>summit-.18)return thresholdLines["stairs.door"];
+      if(angle<3)return thresholdLines["stairs.air"];
+      if(clock<warningUntil)return thresholdLines["stairs.stop"];
+      if(angle>tau&&angle<tau+3)return thresholdLines["stairs.boots"];
+      return angle>2*tau&&angle<2*tau+4?thresholdLines["stairs.sue"]:"";
     },
     finish:hunt.strike,
     dispose:hunt.dispose,
