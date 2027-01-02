@@ -70,12 +70,16 @@ export function escapeCast(scene:Scene,name:string,identities:HqPresentationIden
     }
     settled=true;
   }
-  if(import.meta.env.VITE_HQ_SHOP_PREVIEW==="1")void load().catch(error=>{
+  if(import.meta.env.VITE_HQ_SHOP_PREVIEW==="1"||identities.some(id=>id.portraitOverride))void load().catch(error=>{
     if(!scene.isDisposed&&!settled){console.warn("Escape cast unavailable",error);fallback();}
   });
   else fallback();
   return {
     roots,
+    actor(i:number){
+      const state=requests[i]?.state;
+      return settled&&!legacy&&state?.status==="ready"?state.actor:undefined;
+    },
     ready(expired=false){
       if(expired)fallback();
       return settled;

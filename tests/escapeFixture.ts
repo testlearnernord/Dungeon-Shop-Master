@@ -68,7 +68,7 @@ function checkFinger(scene:Scene,side:"Right"|"Left",target:Vector3){
   if(!(miss<.0018))throw Error(side+" index missed contact by "+miss+" m");
 }
 
-export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>Promise<void>,holdAttack=false){
+export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>Promise<void>,holdAttack=false,expireCast=false){
   const canvas=document.createElement("canvas");
   canvas.width=800;canvas.height=486;document.body.append(canvas);
   const engine=new Engine(canvas,true,{preserveDrawingBuffer:true});
@@ -180,6 +180,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         for(let i=0;i<Math.round(seconds*20)&&result<0;i++)result=story!.walk(.05);
         return result;
       };
+      if(expireCast)story.castReady?.(true);
       const cast=kind==="ghoul"?["hunters",1] as const:kind==="replacement"?["notary",1] as const:
         kind==="penny"?["auction",6] as const:kind==="retirement"?["visitor",6] as const:kind==="market"?["neighbour",2] as const:null;
       const hq=!!cast&&import.meta.env.VITE_HQ_SHOP_PREVIEW==="1";
@@ -342,7 +343,11 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       if(kind==="lastCustomer"){
         if(story.castReady?.()!==true||story.interact?.())throw Error("unavailable or remote Tettel");
         await enclosed();
+        p.set(-1.4,1.7,-7);step(.1);
+        if(p.z< -6.24)throw Error("walked through the bedroom pier");
         p.set(0,1.7,-9.6);step(.1);await draw("portrait");
+        p.set(-1.4,1.7,-7);step(.1);
+        if(p.z> -7.62)throw Error("backed through the bedroom pier");
         p.set(-.85,1.7,-16.1);step(.1);await draw("stairs");await enclosed();
         if(Math.abs(p.y+.5)>.02)throw Error("missed the ramp");
         p.z=-10;step(.2);
@@ -476,8 +481,8 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       }
       if(kind==="home"){
         const companion=scene.getTransformNodeByName("walking-companion")!;
-        if(!scene.getTransformNodeByName("beloved-hq:anchor")?.isEnabled()||
-          scene.getTransformNodeByName("waiting-portrait")?.isEnabled())throw Error("missing portrait rig");
+        if(!scene.getTransformNodeByName(expireCast?"beloved-0-legacy":"beloved-0-hq:anchor")?.isEnabled())
+          throw Error("missing companion");
         if(story.interact!())throw Error("premature hand");
         for(let i=0;i<743;i++){
           p.z+=.11;step(.05);
@@ -511,7 +516,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
               const points=story.merchantView?.embrace?.points;
               for(const [index,side] of [-1,1].entries()){
                 const grip=scene.getTransformNodeByName("galvik-grounded-body-grip-"+side)!;
-                if(!points||!grip.isEnabled()||Vector3.Distance(grip.computeWorldMatrix(true).getTranslation(),points[index])>.069)
+                if(!points||!grip.isEnabled()||Vector3.Distance(grip.computeWorldMatrix(true).getTranslation(),points[index])>.035)
                   throw Error("missed Tettel’s shoulder "+side);
               }
             }
@@ -559,7 +564,13 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
              i===122&&(beat.caption!=="Your shift."||lids.getTargetByName("jaw")!.influence<.4))
             throw Error("mistimed last shift");
         }
-        if(kind==="home"&&(i===57||i===100)){
+        if(kind==="home"&&expireCast&&i===100){
+          await draw("stand-in");
+          if(!scene.getTransformNodeByName("beloved-0-legacy")?.isEnabled()||
+            scene.getTransformNodeByName("beloved-0-hq:anchor")?.isEnabled()||
+            !beat.caption.includes("long way")||!story.merchantView?.contact)throw Error("late companion swap");
+        }
+        if(kind==="home"&&!expireCast&&(i===57||i===100)){
           await draw(i===57?"grip":"thumb");
           const target=story.merchantView!.contact!.point;
           for(const name of ["galvik-grounded-body-grip--1","companion-grip"]){
@@ -567,8 +578,13 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
             if(!grip.isEnabled()||Vector3.Distance(grip.computeWorldMatrix(true).getTranslation(),target)>.024)
               throw Error("the hands did not meet");
           }
-          const tip=scene.getTransformNodeByName("beloved-hq:mixamorig:RightHandThumb4")!;
+          const tip=scene.getTransformNodeByName("beloved-0-hq:mixamorig:RightHandThumb4")!;
           const posed=tip.computeWorldMatrix(true).getTranslation();
+          const knuckle=scene.getTransformNodeByName("beloved-0-hq:mixamorig:RightHandMiddle3")!;
+          const before=knuckle.computeWorldMatrix(true).getTranslation();
+          render();render();
+          if(Vector3.Distance(before,knuckle.computeWorldMatrix(true).getTranslation())>.001)
+            throw Error("finger curl accumulated on a paused pose");
           if(i===57)thumb=posed;
           else if(!thumb||!beat.caption.includes("long way")||Vector3.Distance(posed,thumb)<.021)
             throw Error("the thumb should move while the palms stay together");

@@ -84,7 +84,7 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
       duck+=(Number(!!speech.caption)-duck)*Math.min(1,dt*4);
       const target=Math.min(40.76,Math.max(3.54,z+1.57));
       const here=love.root.position.z;
-      love.pose(time,dt,here+Math.max(-1.7*dt,Math.min(1.7*dt,target-here)),speech.jaw);
+      love.pose(time,dt,here+Math.max(-1.7*dt,Math.min(1.7*dt,target-here)),speech.speechTime);
       evening(time);
       const toward=Math.atan2(love.root.position.x-x,here-z);
       still=Math.cos(lens.rotation.y-toward)>.65&&Math.abs(lens.rotation.x)<.9&&chapter==="slow"&&age>=14.25&&z>=38.65&&here>40.11;
@@ -110,7 +110,7 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
           wrap(heading.y)*(1-q)+.53*q*(1-turn),0);
         lens.fov=fov+.17*take*(1-turn);
         love.root.position.x=.58+.56*turn;
-        love.pose(time+t,dt,40.76,speech.jaw,take*(1-turn),takeTime);
+        love.pose(time+t,dt,40.76,speech.speechTime,take*(1-turn),takeTime);
         house.hinge.rotation.y=-1.52*open;
       }else{
         // Borrow the shop only for the last line. The portrait may already
@@ -130,7 +130,7 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
       return {phase:inside?"portrait":turn?"door":"hand",caption:speech.caption,
         flashColor:"#100b0b",blackout:black*(1-ease(t,10.97,11.91)),rendered:inside,done:t>=15.1};
     },
-    dispose(){voices.dispose();love.dispose();bedroom.dispose();},
+    dispose(){voices.dispose();bedroom.dispose();},
   };
 }
 

@@ -88,7 +88,10 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
     }
     sync();
   }
-  function syncVoiceGap(){voice.muted=prologueVoiceGap(voice.currentTime);}
+  function syncVoiceGap(){
+    const muted=prologueVoiceGap(voice.currentTime);
+    if(voice.muted!==muted)voice.muted=muted;
+  }
   voice.addEventListener("timeupdate",syncVoiceGap,{signal});
   voice.addEventListener("seeking",syncVoiceGap,{signal});
   voice.addEventListener("playing",()=>{playing=true;sync();},{signal});
@@ -154,7 +157,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       scene.activeCamera=lens;
       candle=promiseCandle(scene,true);
       candle.parent=scene.getMeshByName("counter-top");
-      candle.position.set(.56,.06,.03);
+      candle.position.set(-.409,.06,.093);
       strike=flash;
       portal=entrance;
       const labels=scene.meshes.filter(mesh=>mesh.isVisible&&

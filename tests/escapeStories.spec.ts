@@ -10,6 +10,7 @@ for(const [title,rooms,expected] of [
      "recognition","embrace","teeth","swallowed","spit","strike","impact","title","cart","awake","grin"]],
   ["the Ghoul can clear the first two parties on real motor contact",
    ["ghoul"],["pair","trio","slain"]],
+  ["the homecoming and portrait after a companion timeout",["home"],["hand","door","portrait"]],
   ["the six new escapes, both auction endings and the quiet portrait",
    ["home","boot","penny","penny","ghoul","glass","credits"],
    ["hand","door","portrait","winter","supper","bid","shift","slain","glass","paper","lift","curtain","encore"]],
@@ -25,7 +26,7 @@ for(const [title,rooms,expected] of [
     await writeFile(info.outputPath(name+".jpg"),Buffer.from(src.split(",")[1],"base64"));
   });
   const phases=await page.evaluate(async kinds=>(await import("/Dungeon-Shop-Master/tests/escapeFixture.ts"))
-    .playRooms(kinds,window.saveFrame,kinds.length===1&&kinds[0]==="ghoul"),[...rooms]);
+    .playRooms(kinds,window.saveFrame,kinds.length===1&&kinds[0]==="ghoul",kinds.length===1&&kinds[0]==="home"),[...rooms]);
   expect(phases).toEqual(expected);
   expect(errors).toEqual([]);
 });

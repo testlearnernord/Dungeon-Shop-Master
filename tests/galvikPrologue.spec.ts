@@ -39,7 +39,11 @@ test("the full prologue holds the real opening tick and hands the running shop t
   await expect(reel).toHaveAttribute("data-shot","promise",{timeout:25000});
   await expect(reel.locator("audio")).toHaveJSProperty("muted",true);
   await expect(reel).toContainText(/Tettel I’d|candle burned/);
-  if(process.env.DSM_THRESHOLD_STILLS)await page.screenshot({path:info.outputPath("promise.jpg")});
+  if(process.env.DSM_THRESHOLD_STILLS){
+    await page.keyboard.press("Space");
+    await page.screenshot({path:info.outputPath("promise.jpg")});
+    await page.keyboard.press("Space");
+  }
   await expect.poll(()=>reel.getAttribute("data-shot"),{timeout:60000}).toMatch(/portrait|tettel|forge|table|catacombs/);
   expect(await tick()).toBe(opening);
   const audio=await reel.locator("audio").evaluate((v:HTMLAudioElement)=>({

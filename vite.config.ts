@@ -3,15 +3,21 @@ import {execFileSync} from "node:child_process";
 import {mkdtempSync,rmSync,readFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join,resolve} from "node:path";
-import {hqPreviewAssetsPlugin,merchantAssetPlugin} from "./tools/asset_generation/hq_hero_preview_assets.mjs";
+import {hqPreviewAssetsPlugin,merchantAssetPlugin,readHqPreviewAssets,lazyHqPreviewAssetsPlugin} from "./tools/asset_generation/hq_hero_preview_assets.mjs";
 import {hqBakedAssetsPlugin} from "./tools/asset_generation/hq_anatomical_release_assets.mjs";
 
 // Keep generated model bytes external; the plugin captures the exact audited
 // compact library before staging is removed. No generated HQ files in public/.
-function releaseHqAssets(bake:boolean){
+function withHqLibrary<T>(read:(stage:string)=>T){
   const stage=mkdtempSync(join(tmpdir(),"dsm-hq-release-"));
   try{
     execFileSync(process.execPath,[resolve("tools/asset_generation/build_hq_hero_library.mjs"),stage],{stdio:"pipe",timeout:120_000});
+    return read(stage);
+  }finally{rmSync(stage,{recursive:true,force:true});}
+}
+
+function releaseHqAssets(bake:boolean){
+  return withHqLibrary(stage=>{
     const plugins=[hqPreviewAssetsPlugin(stage)];
     if(bake){
       const out=stage+"-anatomy";
@@ -22,7 +28,7 @@ function releaseHqAssets(bake:boolean){
       }finally{rmSync(out,{recursive:true,force:true});}
     }
     return plugins;
-  }finally{rmSync(stage,{recursive:true,force:true});}
+  });
 }
 
 export default defineConfig(({command})=>{
@@ -34,7 +40,8 @@ export default defineConfig(({command})=>{
   define: {"import.meta.env.VITE_HQ_SHOP_PREVIEW": JSON.stringify(hq?"1":"0")},
   // Story actors such as Galvik’s companion need the HQ library even
   // when the dev server is testing the legacy campaign roster.
-  plugins:[merchantAssetPlugin(),...(hq||command==="serve"?releaseHqAssets(command==="build"&&process.env.HQ_ANATOMY_BAKE!=="off"):[])],
+  plugins:[merchantAssetPlugin(),...(hq?releaseHqAssets(command==="build"&&process.env.HQ_ANATOMY_BAKE!=="off"):
+    command==="serve"?[lazyHqPreviewAssetsPlugin(()=>withHqLibrary(readHqPreviewAssets))]:[])],
   // Playwright imports browser-side probes on demand. Scan their dependency
   // graph before the first page loads, rather than discovering Babylon
   // modules halfway through a forge transaction or combat presentation.

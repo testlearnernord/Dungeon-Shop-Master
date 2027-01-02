@@ -190,7 +190,7 @@ export function createLastCustomer(stage:EscapeStage,context:EscapeContext):Esca
     embrace.amount=hug;
     for(const [i,target] of embrace.points.entries()){
       const side=i?-1:1;
-      target.set(graveX+side*(.439-.113*hug),floor+1.411+.014*side,z+.26-.071*hug);
+      target.set(graveX+side*(.439-.158*hug),floor+1.401+.014*side,z+.26-.041*hug);
     }
   }
   return {
@@ -206,12 +206,18 @@ export function createLastCustomer(stage:EscapeStage,context:EscapeContext):Esca
       // The stair throat is narrower than either hall. Slide along its
       // entrance from both sides until the player's shoulders clear it.
       p.z=clamp(p.z,seatZ+1.39,5.92);
+      // Leave space for the actual bedroom jambs and the end of the bed.
+      if(Math.abs(p.x)>.77){
+        if(start.z>=-6.24)p.z=Math.max(p.z,-6.24);
+        if(start.z<=-7.62)p.z=Math.min(p.z,-7.62);
+      }
       if(Math.abs(p.x-CELLAR_ENTRY_X)>.71){
         if(start.z>=-11.48)p.z=Math.max(p.z,-11.48);
         if(start.z<=-20.63)p.z=Math.min(p.z,-20.63);
       }
-      if(p.z> -6.19)p.x=clamp(p.x,-1.62,1.62);
-      else if(p.z>=-11.48)p.x=clamp(p.x,-1.43,.69);
+      if(p.z>=-6.24)p.x=clamp(p.x,-1.62,1.62);
+      else if(p.z> -7.62)p.x=clamp(p.x,-.77,.77);
+      else if(p.z>=-11.48)p.x=clamp(p.x,-1.43,p.z< -9.14?-.31:.69);
       else if(p.z> -20.63)p.x=clamp(p.x,CELLAR_ENTRY_X-.7,CELLAR_ENTRY_X+.7);
       else p.x=clamp(p.x,-2.62,6.81);
       p.y=1.7+cellarRampHeight(p.z);
@@ -222,11 +228,11 @@ export function createLastCustomer(stage:EscapeStage,context:EscapeContext):Esca
       const look=ease(t,0,1.77),bend=ease(t,1.21,3.54),up=ease(t,8.21,10.3);
       const step=ease(t,9.91,12.32),hug=ease(t,10.64,12.61);
       const glance=ease(t,2.78,3.84)*(1-ease(t,4.37,5.37));
-      p.set(start.x*(1-look)+(graveX+.064+.164*hug)*look,
-        floor+1.7-.64*(bend-up)-.194*hug,start.z*(1-look)+(seatZ+1.85-.41*bend-.215*step)*look);
+      p.set(start.x*(1-look)+(graveX+.064+.112*hug)*look,
+        floor+1.7-.64*(bend-up)-.194*hug,start.z*(1-look)+(seatZ+1.85-.41*bend-.265*step)*look);
       const yaw=Math.atan2(Math.sin(heading.y-Math.PI),Math.cos(heading.y-Math.PI));
       eye.set(heading.x*(1-look)+(.33-.225*bend-.025*up+.33*glance+.29*hug)*look,
-        Math.PI+yaw*(1-look)+.339*glance+.25*hug,reduced?0:-.067*hug);
+        Math.PI+yaw*(1-look)+.339*glance+.156*hug,reduced?0:-.067*hug);
       sounds(t);waitOrRise(t);
       return {phase:t<10.64?"recognition":"embrace",caption:t<1.46?lines["vigil.enter"]:
         t>2.19&&t<5.29?lines["vigil.promise"]:t>5.46&&t<8.1?lines["vigil.answer"]:"",
