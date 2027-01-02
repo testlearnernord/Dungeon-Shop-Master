@@ -14,7 +14,12 @@ test("the crypt takes over shop input only while the Ghoul is present",async({pa
   await page.keyboard.press("e");
   await page.locator('[data-route="ghoul"]').click();
   const hud=page.locator("#threshold .combat-player");
-  await expect(hud).toBeVisible({timeout:60000});
+  // One keydown before crossing. No browser key repeat during shader warmup.
+  await page.keyboard.down("w");
+  try{
+    await expect(hud).toBeVisible({timeout:60000});
+    await expect.poll(async()=>(await inspect()).walkZ,{timeout:30000}).toBeGreaterThan(-2.95);
+  }finally{await page.keyboard.up("w");}
   await expect(hud).toContainText("1 / 3");
   const still=async(name:string)=>{
     if(process.env.DSM_THRESHOLD_STILLS)await page.screenshot({path:info.outputPath(name+".jpg"),quality:90});

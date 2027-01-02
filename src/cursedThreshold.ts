@@ -85,6 +85,8 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     armed=choice;
     if(choice)sfx.play("portal-lock");
   }):null;
+  // A walk can begin in the shop, before a vision or its shaders exist.
+  const heldTravel=new Set<string>();
   let trip:ReturnType<typeof createEscapeRoom>|null=null;
   let body:ReturnType<typeof createMerchantActions>|null=null;
   let revealFrames=0,enteredAt=0;
@@ -104,6 +106,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     preview=choice!=="next";
     kind=choice==="next"?journeyAt(store.state.escapeAttempts??0):choice;
     trip=createEscapeRoom({shop:scene,player:camera,state:store.state,sfx,employee,overlay:ui},kind);
+    if(trip.story?.controls)for(const key of heldTravel)trip.story.controls.set(key,true);
     age=ending=ash=revealFrames=0;ready=false;enteredAt=performance.now();
     body=trip.story?.controls?null:createMerchantActions(trip.scene,trip.lens,()=>sfx.soundEnabled,()=>sfx.soundVolume,
       ()=>!trip?.story||!ending||!!trip.story.merchantView,
@@ -182,13 +185,15 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     if(picker?.active){picker.key(event);return;}
     if(event.ctrlKey||event.metaKey||event.altKey)return;
     const code=event.code;
+    const travel=travelKeys.has(code);
+    if(travel)heldTravel.add(code);
     if(trip){
-      if(ready&&!ending&&trip.story?.controls&&(travelKeys.has(code)||code==="Space")){
+      if(!ending&&trip.story?.controls&&(travel||ready&&code==="Space")){
         event.preventDefault();event.stopImmediatePropagation();
-        if(!event.repeat)trip.story.controls.set(code,true);
+        if(travel||!event.repeat)trip.story.controls.set(code,true);
         return;
       }
-      if(code==="KeyM"||travelKeys.has(code))return;
+      if(code==="KeyM"||travel)return;
       event.stopImmediatePropagation();event.preventDefault();
       if(!event.repeat&&code==="KeyE")interact();
       if(!event.repeat&&(code==="Escape"||code==="KeyQ"))leave(true);
@@ -218,7 +223,10 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     }
     sfx.play("portal-lock");
   },true);
-  window.addEventListener("keyup",event=>trip?.story?.controls?.set(event.code,false),true);
+  window.addEventListener("keyup",event=>{
+    heldTravel.delete(event.code);
+    trip?.story?.controls?.set(event.code,false);
+  },true);
   // Pointer events only report the first button down and last button up.
   // Also catch mouse chords so blocking during a held attack works and
   // releasing either button cannot leave it stuck under pointer lock.
@@ -229,7 +237,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   canvas.addEventListener("mousedown",pressButton,true);
   window.addEventListener("mouseup",releaseButton,true);
   window.addEventListener("pointerup",releaseButton,true);
-  const release=()=>trip?.story?.controls?.clear();
+  const release=()=>{heldTravel.clear();trip?.story?.controls?.clear();};
   window.addEventListener("blur",release);
   window.addEventListener("pointercancel",release);
   document.addEventListener("visibilitychange",release);
