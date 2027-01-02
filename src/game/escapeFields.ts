@@ -15,7 +15,6 @@ const sky=`
 precision highp float;
 varying vec3 dir;
 uniform float time;
-uniform float dawn;
 uniform float winter;
 float hash(vec2 p){return fract(sin(dot(mod(p,256.),vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){
@@ -32,8 +31,6 @@ void main(){
  vec3 tint=mix(vec3(1.,.74,.54),vec3(.53,.37,.45),smoothstep(.38,.77,cloud));
  c=mix(c,tint,smoothstep(.42,.66,cloud)*smoothstep(0.,.11,h)*.79);
  c+=vec3(.78,.51,.26)*exp(-a*9.)+vec3(1.,1.,.8)*(1.-smoothstep(.036,.039,a));
- c=mix(c,mix(vec3(1.,.88,.7),vec3(.31,.59,.78),smoothstep(.0,.4,h))
-    +cloud*.15+vec3(1.,.88,.52)*exp(-a*9.)+vec3(1.-smoothstep(.028,.03,a)),dawn);
  if(winter>.5){
    float moon=length(d-normalize(vec3(.11,.326,1.)));
    vec3 night=mix(vec3(.36,.44,.58),vec3(.055,.108,.216),smoothstep(.0,.68,h));
@@ -60,13 +57,13 @@ void main(){
  shade=color.rgb*(1.+.087*gust*color.a);
  gl_Position=worldViewProjection*vec4(p,1.);
 }`;
-export function visionSky({scene,lens}:EscapeStage,root:TransformNode,dawn=false,winter=false){
+export function visionSky({scene,lens}:EscapeStage,root:TransformNode,winter=false){
   const dome=MeshBuilder.CreateSphere("apricot-sky",{diameter:380,segments:24},scene);
   const heavens=new ShaderMaterial("evening",scene,{vertexSource:`
     precision highp float;attribute vec3 position;uniform mat4 worldViewProjection;varying vec3 dir;
     void main(){dir=position;gl_Position=worldViewProjection*vec4(position,1.);}`,fragmentSource:sky},
-    {attributes:["position"],uniforms:["worldViewProjection","time","dawn","winter"]});
-  heavens.setFloat("dawn",Number(dawn));heavens.setFloat("winter",Number(winter));
+    {attributes:["position"],uniforms:["worldViewProjection","time","winter"]});
+  heavens.setFloat("winter",Number(winter));
   heavens.backFaceCulling=false;dome.material=heavens;dome.parent=root;
   return (time:number)=>{
     dome.position.copyFrom(lens.position);
@@ -75,16 +72,15 @@ export function visionSky({scene,lens}:EscapeStage,root:TransformNode,dawn=false
 }
 
 type P=[number,number,number];
-export function countryside(stage:EscapeStage,end:number,dawn=false){
+export function countryside(stage:EscapeStage,end:number){
   const {scene,lens}=stage;
   const root=new TransformNode("horizon",scene);
-  const clouds=visionSky(stage,root,dawn);
+  const clouds=visionSky(stage,root);
   const light=scene.getLightByName("borrowed-sky") as HemisphericLight;
   light.intensity=.93;light.diffuse.set(1,.89,.82);light.groundColor.set(.51,.32,.28);
   const sun=new DirectionalLight("last-light",new Vector3(.44,-.23,-1),scene);
   sun.diffuse.set(1,.67,.29);sun.intensity=1.55;
-  if(dawn){sun.diffuse.set(1,.93,.8);light.diffuse.set(.77,.94,1);}
-  let seed=dawn?1254:739;
+  let seed=739;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const points:number[]=[],colors:number[]=[],indices:number[]=[];
   const rgb=Color3.FromHexString;
@@ -125,13 +121,13 @@ export function countryside(stage:EscapeStage,end:number,dawn=false){
   }
   const work=new Stonework(scene,"meadow"),{woodEdge,wood}=shopFinish(scene);
   const bark=metal(scene,"bark","#623921"),leaf=["#554920","#81702c","#3b371a","#c38c29"].map(s=>metal(scene,"leaf",s,.02));
-  const umber=rgb(dawn?"#304325":"#663719"),gold=rgb(dawn?"#9ac862":"#ffc342"),sunlit=rgb(dawn?"#d1e283":"#ffe392");
+  const umber=rgb("#663719"),gold=rgb("#ffc342"),sunlit=rgb("#ffe392");
   const poppy=rgb("#db4229"),daisy=rgb("#fff4d1");
   for(const side of [-1,1]){
-    for(let i=0;i<(dawn?12200:20200);i++){
+    for(let i=0;i<20200;i++){
       const x=side*(1.46+rand()**2*37),z=rand()*(end+24)-12;
       if(z>end-3&&Math.abs(x)<5.2)continue;
-      const h=(dawn?.54:1)*(.61+rand()*.49+.11*Math.cos(2*x+z))*Math.min(1,(Math.abs(x)-1.44)*2);
+      const h=(.61+rand()*.49+.11*Math.cos(2*x+z))*Math.min(1,(Math.abs(x)-1.44)*2);
       const b=x+.06+rand()*.155,w=.009+.006*Math.abs(x),v=.014+.025*rand();
       const c=gold.scale(.45+rand()*.52+.18*Math.sin(z*.7+x*.56));
       tri([x-w,-.09,z],[x+w,-.09,z],[b,h,z+.018],umber,umber,c,0,0,1);
@@ -155,23 +151,6 @@ export function countryside(stage:EscapeStage,end:number,dawn=false){
       if(side<0){
         const shadow=rgb("#855338");
         tri([x,.011,z-.15],[x+2.34,.011,z-4.9],[x+.29,.011,z],shadow);
-      }
-    }
-  }
-  if(dawn){
-    const wine=metal(scene,"silk","#921f3e"),rope=metal(scene,"braid","#e9b955");
-    for(let z=6;z<end;z+=7){
-      for(const s of [-1,1]){
-        work.drum(bark,s*2.19,2.38,z,.143,4.76,.112);
-        work.drum(rope,s*2.19,4.67,z,.28,.49,0);
-        work.block(wine,s*2.56,3.54,z,.73,1.97,.055);
-        work.block(rope,s*2.56,4.54,z,.95,.08,.102);
-        work.ring(rope,s*2.56,3.61,z-.056,.46,.046);
-        for(let i=0;i<4;i++)work.block(rope,s*2.56,3.61,z-.057,.36,.052,.044).rotation.z=i*.785;
-      }
-      for(let i=-6;i<=6;i++){
-        const x=i*.34,y=3.54+.22*x*x;
-        tri([x-.17,y-.072*x,z],[x+.17,y+.072*x,z],[x,y-.45,z],rgb(i%2?"#a43646":"#ffd670"));
       }
     }
   }

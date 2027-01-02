@@ -1,5 +1,6 @@
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import type {Scene} from "@babylonjs/core/scene";
+import {createTettelVisual} from "./tettelVisual.ts";
 import {contact} from "./arenaDressing.ts";
 import type {GameState} from "./gameState.ts";
 import {createHeroVisual,type HeroVisual} from "./heroVisual.ts";
@@ -16,6 +17,21 @@ export function neighbours(state:GameState,count:number):HqPresentationIdentity[
     return {id:hero?.id??"villager-"+i,name:hero?.name??locals[i%locals.length],
       role:hero?.role??"healer",equipment:{armor:null,weapon:null}};
   });
+}
+
+export const joss:HqPresentationIdentity={id:"deed-witness",name:"Joss Graves",role:"healer",
+  equipment:{armor:"Ghoul Leather Vest",weapon:null}};
+
+/** Never reveal an empty stage, or substitute a Ghoul for the punch line. */
+export function escapeTettel(scene:Scene,name:string){
+  const worker=createTettelVisual(scene,name);
+  let ready:boolean|"unavailable"=false;
+  void worker.ready.then(ok=>{
+    if(scene.isDisposed)return;
+    if(!ok||worker.root.metadata.tripoStatus!=="ready"){ready="unavailable";return;}
+    worker.root.setEnabled(true);ready=true;
+  });
+  return {worker,castReady:(expired=false)=>expired&&!ready?"unavailable" as const:ready};
 }
 
 /** One scene owner, one reveal. Never replace a visible actor as a late

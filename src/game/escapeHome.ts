@@ -5,11 +5,13 @@ import {aura,metal,Stonework} from "./arenaDressing.ts";
 import {drawCurtains} from "./escapeCurtain.ts";
 import {flecks} from "./escapeFlecks.ts";
 import {shopFinish} from "./shopJoinery.ts";
-import {createTettelVisual} from "./tettelVisual.ts";
+import {escapeTettel} from "./escapeCast.ts";
+import {findArm,reachRigWrist} from "./tettelArmPose.ts";
+import {pageant} from "./escapePageant.ts";
 import {cottage} from "./escapeCottage.ts";
 import {companion} from "./escapeCompanion.ts";
 import {countryside} from "./escapeFields.ts";
-import {dialogue} from "./escapeDialogue.ts";
+import {dialogue,thresholdLines as lines} from "./escapeDialogue.ts";
 import {ease,homeSpeech,type Exchange} from "./escapeJourney.ts";
 import {scoreEffects,type EscapeStage,type EscapeContext,type EscapeStory} from "./escapeStage.ts";
 import type {GameState} from "./gameState.ts";
@@ -132,15 +134,15 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
 
 export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeStory{
   const {scene,lens,lamp}=stage;
-  const fields=countryside(stage,36,true);
+  const celebration=pageant(stage),quiet=matchMedia("(prefers-reduced-motion: reduce)");
   const {woodEdge,wood,iron,gold}=shopFinish(scene);
   const wings=new TransformNode("backstage",scene),curtains=drawCurtains(stage);
-  wings.setEnabled(false);
+  wings.position.z=5;
   const curtain=metal(scene,"velvet","#7c142c");
   const theatre=new Stonework(scene,"stage");
   theatre.block(wood,0,-.17,0,45,.29,66);theatre.block(woodEdge,0,6,9,38,12,.5);
   // Enclose the fly loft and the house for reversed views as the
-  // cloth falls. This whole set moves to wherever the credits ended.
+  // cloth falls. The fly loft stays behind the moving city.
   theatre.block(woodEdge,0,5,-8,29,12,.44);
   theatre.block(woodEdge,0,11,0,29,.46,20);
   for(const s of [-1,1]){
@@ -181,87 +183,89 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
     theatre.block(gold,.53*Math.sin(a),3.54+.53*Math.cos(a),8.52,.045,.58,.04).rotation.z=-a;
   }
   theatre.block(bulbs,0,3.54,8.52,.3,.3,.05).rotation.z=.785;
-  // A floor-mounted winch with the backdrop rope running up to the flies.
+  // A floor-mounted winch. Both the scenery and the wrist follow the
+  // same drum, even when a frame is missed during the reveal.
+  const x=.46,y=1.09;
   for(const s of [-1,1]){
-    theatre.block(wood,.83+s*.26,.48,5.21,.14,.96,.29);
-    theatre.block(iron,.83+s*.26,.118,5.21,.34,.23,.55);
-    theatre.drum(gold,.83+s*.15,.78,5.18,.377,.08).rotation.z=Math.PI/2;
+    theatre.block(wood,x+s*.16,.53,5.14,.086,1.14,.22);
+    theatre.block(iron,x+s*.16,.118,5.14,.29,.23,.55);
+    theatre.drum(gold,x+s*.15,y,5.14,.377,.08).rotation.z=Math.PI/2;
   }
-  theatre.drum(iron,.83,.78,5.07,.129,.56).rotation.x=Math.PI/2;
-  theatre.drum(woodEdge,.83,4.36,5.13,.061,7.25);
+  theatre.drum(iron,x,y,5.07,.129,.56).rotation.x=Math.PI/2;
+  theatre.drum(woodEdge,x,5.31,5.13,.061,8.52);
   theatre.finish(wings);
   const crank=new TransformNode("crank",scene);crank.parent=wings;
   const hub=new Stonework(scene,"winch");
   hub.ring(iron,0,0,0,1.27,.1);
   for(let i=0;i<4;i++)hub.block(gold,0,0,0,1.27,.051,.041).rotation.z=i*.785;
   hub.drum(wood,0,.54,.146,.11,.44).rotation.x=Math.PI/2;
-  hub.finish(crank);crank.position.set(.83,.78,4.84);crank.scaling.setAll(.74);
-  const worker=createTettelVisual(scene,"director");worker.root.parent=wings;
-  worker.root.position.set(-.04,0,5.36);worker.root.rotation.y=Math.PI-.73;
-  let ready=false;
-  void worker.ready.then(ok=>{ready=true;if(!scene.isDisposed)worker.root.setEnabled(ok);});
+  hub.finish(crank);crank.position.set(x,y,4.84);crank.scaling.setAll(.415);
+  const {worker,castReady}=escapeTettel(scene,"director");
+  worker.root.parent=wings;
+  worker.root.position.set(-.03,0,5.27);worker.root.rotation.y=Math.PI-.38;
   const spot=lamp(-.18,2.75,2.6,"#ffdf95",3,6);spot.parent=wings;
-  const scraps=flecks(scene,"paper-applause",95,["#ffe59f","#cf5261","#ecac4e"]);
-  scraps.mesh.parent=wings;
+  let arm:ReturnType<typeof findArm>;
+  const handle=new Vector3(0,.54,.23),pole=new Vector3(1,-.7,.1);
   const headings=[
-    "DUNGEON SHOP MASTER\nYou have broken the curse.",
     "Directed by   ·   Tettel","Written by   ·   Tettel","Original Score   ·   Tettel",
     "Emotional Damage   ·   Tettel","Special thanks to Galvik\nfor his continued employment.",
   ];
   const text=headings.join("\n\n");
-  let time=0,age=-1;
+  let time=0,age=-1,opening=-1,clap=-1;
   const start=lens.position.clone(),look=lens.rotation.clone();
-  const sounds=scoreEffects(context.sfx,[[.18,"timber-strain"],[.79,"portal-lock"],[1.31,"timber-strain"],[3.45,"cottage-knock"]]);
+  const sounds=scoreEffects(context.sfx,[[.18,"timber-strain"],[.79,"portal-lock"],[1.31,"timber-strain"],
+    [3.44,"cottage-knock"],[3.95,"timber-strain"],[5.72,"timber-strain"],[7.04,"portal-lock"]]);
+  function perform(t:number,reduced:boolean){
+    const lift=ease(t,3.98,7.04);
+    celebration.pose(age,t,lift,reduced);
+    const burst=Math.floor(age/.45);
+    if(age>=0&&t<2.8&&burst>clap){
+      clap=burst;context.sfx.play("ovation");
+    }
+    spot.intensity=.54+2.42*lift;
+    crank.rotation.z=-Math.PI*4.5*lift;
+    worker.root.rotation.y=Math.PI-.38*(1-ease(t,7.05,7.92));
+    worker.animate("idle",time+Math.max(0,t));
+    if(t>=3.88&&t<7.74){
+      arm??=findArm(worker.root.getChildTransformNodes(),"Left");
+      if(arm)reachRigWrist(arm,Vector3.TransformCoordinates(handle,crank.computeWorldMatrix(true)),
+        pole,1-ease(t,7.04,7.74));
+    }
+  }
   return {
-    castReady:()=>ready,
+    castReady,
     get score(){return age<0?undefined:age>=15.62?"silence":"credits";},
     walk(dt){
-      time+=dt;fields.update(time);
+      time+=dt;
       const p=lens.position;
-      p.x=Math.max(-1.6,Math.min(1.6,p.x));p.z=Math.max(-1,Math.min(27,p.z));
-      if(age<0&&p.z>=1.55)age=0;
+      if(opening<0&&p.z>=.45){opening=time;context.sfx.play("timber-strain");}
+      const open=opening<0?0:ease(time-opening,0,1.47);
+      celebration.gate.pose(open);
+      p.z=Math.max(-2,Math.min(open<.97?1.95:5.52,p.z));
+      p.x=Math.max(-1.26,Math.min(1.26,p.x));
+      if(age<0&&p.z>=3.86)age=0;
       if(age>=0)age+=dt;
+      perform(-1,quiet.matches);
       start.copyFrom(p);look.copyFrom(lens.rotation);
       return age>=15.5?0:-1;
     },
     get roll(){
-      if(age<0||age>=15.5)return;
-      // The final thanks hang in the air as the orchestra winds down.
-      return {text,progress:Math.min(1,Math.max(0,(age-1.6)/11.54))};
+      if(age<4.2||age>=15.5)return;
+      return {text,progress:Math.min(1,(age-4.2)/9.6)};
     },
-    caption:()=>age<0?"":headings[age<3.6?0:age<5.55?1:age<7.36?2:age<9.18?3:age<11.45?4:5],
+    caption:()=>age<0?"":age<2.56?"CONGRATULATIONS!\nYou have broken the curse.":
+      age<4.2?lines["credits.free"]:headings[age<6.12?0:age<8.04?1:age<9.96?2:age<11.88?3:4],
     finish(t,reduced){
       age=15.5+t;
-      const backstage=t>=.92;
       const cover=curtains(t,reduced);
-      const drop=ease(t,1.11,2.52),approach=ease(t,1.54,4.4);
-      fields.root.setEnabled(!backstage);wings.setEnabled(backstage);
-      if(!backstage)fields.update(time+t);
-      scene.getLightByName("last-light")?.setEnabled(!backstage);
-      spot.intensity=.88+2.08*drop;
-      scraps.mesh.setEnabled(!reduced);
-      if(!reduced){
-        for(let i=0;i<95;i++){
-          const age=Math.max(0,t-.82-(i*.618%1)*1.55);
-          const y=Math.max(.012,5.63-age*(1.42+.69*Math.cos(i)**2));
-          const size=age>0?.041:0;
-          scraps.put(i,3.8*Math.sin(i*176)+.29*Math.sin(3*age+i),y,3.46+(i*17%29)*.125,
-            size*.56,y>.02?size*Math.sin(age*7+i):0,size*.62,size*Math.cos(age*3+i));
-        }
-        scraps.flush();
-      }
-      wings.position.z=start.z;
-      // Preserve the player's heading until the curtains meet. Reframe
-      // while covered, including a player looking back down the road.
-      const reframe=ease(t,.74,1.11);
-      lens.position.set(start.x*(1-reframe),1.7-.26*approach,start.z+1.97*approach);
-      lens.rotation.set(look.x*(1-reframe)+.11*approach,wrap(look.y)*(1-reframe),0);
-      crank.rotation.z=-5.2*drop;
-      worker.animate(t<2.66?"stock":"idle",t);
-      worker.root.rotation.y=Math.PI-.73*(1-ease(t,2.53,3.5));
-      sounds(t);
-      return {phase:"curtain",caption:t>3.1?"Tettel.":"",flashColor:"#160913",
-        blackout:Math.max(cover,ease(t,5.66,6.3)),done:t>=6.32};
+      const reframe=ease(t,.74,1.11),approach=ease(t,3.86,7.36);
+      // Any heading can end the roll. Hide the return to the balcony
+      // between the meeting of the curtains and the first gap in them.
+      lens.position.set(start.x*(1-reframe),1.7-.16*approach,start.z+(5.19-start.z)*reframe+.81*approach);
+      lens.rotation.set(look.x*(1-reframe)+.092*reframe,wrap(look.y)*(1-reframe),0);
+      perform(t,reduced);sounds(t);
+      return {phase:t<3.44?"curtain":"encore",caption:t<7.11?"":t<8.37?lines["credits.director"]:lines["credits.after"],
+        flashColor:"#090509",blackout:Math.max(cover,ease(t,11.38,12.16)),done:t>=12.22};
     },
     dispose:()=>worker.dispose(),
   };

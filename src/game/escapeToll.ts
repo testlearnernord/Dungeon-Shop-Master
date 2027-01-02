@@ -4,13 +4,13 @@ import {Scene} from "@babylonjs/core/scene";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {brazier,aura,contact,metal,Stonework} from "./arenaDressing.ts";
 import {shopFinish} from "./shopJoinery.ts";
-import {createThresholdDoor} from "./thresholdDoor.ts";
+import {escapeCast,escapeTettel,joss,neighbours} from "./escapeCast.ts";
 import {cottage} from "./escapeCottage.ts";
-import {buildHighlands} from "./highlands.ts";
+import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {visionSky} from "./escapeFields.ts";
 import {mountainPass} from "./escapePines.ts";
-import {dialogue} from "./escapeDialogue.ts";
-import {gildedSign,glass} from "./escapeUnderworld.ts";
+import {dialogue,thresholdLines as lines} from "./escapeDialogue.ts";
+import {noticeBoard,glass} from "./escapeUnderworld.ts";
 import {ease} from "./escapeJourney.ts";
 import {scoreEffects,type EscapeStage,type EscapeContext,type EscapeStory} from "./escapeStage.ts";
 
@@ -18,7 +18,7 @@ export function createBoot(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
   const {scene,lens}=stage;
   const {woodEdge,gold,iron,bronze}=shopFinish(scene);
   const wood=new TransformNode("woodland",scene);
-  const snow=mountainPass(wood,false),clouds=visionSky(stage,wood,false,true);
+  const snow=mountainPass(wood,false),clouds=visionSky(stage,wood,true);
   const cabin=cottage(stage,13,true);
   scene.fogMode=Scene.FOGMODE_EXP2;scene.fogDensity=.049;
   scene.clearColor.set(.36,.44,.58,1);scene.fogColor=new Color3(.36,.44,.58);
@@ -107,58 +107,72 @@ export function createBoot(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
   };
 }
 
-export function createPenny(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
+/** A Dutch auction. The only money in the room belongs to the stage. */
+export function createPenny(stage:EscapeStage,{sfx,state}:EscapeContext):EscapeStory{
   const {scene,lens,surface,lamp}=stage;
-  const {floor,iron,bronze,gold,woodEdge}=shopFinish(scene);
-  const gate=createThresholdDoor(scene,"toll",0,6);
-  const hall=new Stonework(scene,"toll-house");
-  surface(0,-.16,7,9,.32,23,floor);surface(0,5.5,7,9,.33,23);surface(0,2.71,-4,9,5.6,.24);
-  surface(0,4.44,6,9,1.94,.39);
+  const {floor,iron,bronze,gold,woodEdge,wood}=shopFinish(scene);
+  const hall=new Stonework(scene,"auction-house");
+  const velvet=metal(scene,"velvet","#661a32"),linen=metal(scene,"lot-number","#d9ba84");
+  scene.lights[0].intensity=.41;
+  surface(0,-.16,3,10,.32,13,floor);surface(0,5.5,3,10,.33,13);
+  surface(0,2.71,-3.22,10,5.6,.24);surface(0,2.71,9.3,10,5.6,.24);
+  hall.block(velvet,0,.009,1.03,1.95,.016,7.88);
+  const flames:ReturnType<typeof brazier>[]=[];
   for(const s of [-1,1]){
-    surface(s*2.88,1.86,6,3.29,3.82,.38);
-    surface(s*4.43,2.65,7,.35,5.6,23);
-    for(let i=0;i<5;i++){
-      const z=4*i-1;
-      hall.drum(iron,s*3.23,2.57,z,.65,5.35,.49);
-      for(const h of [.3,4.97,1.8])hall.drum(gold,s*3.23,h,z,.83,.14);
+    surface(s*4.83,2.65,3,.35,5.6,13);
+    hall.block(gold,s*.87,.021,1.03,.024,.008,7.88);
+    for(let i=0;i<4;i++){
+      const z=3*i-1.6;
+      hall.drum(iron,s*4.21,2.57,z,.65,5.35,.49);
+      for(const h of [.3,4.97,1.8])hall.drum(gold,s*4.21,h,z,.83,.14);
+      hall.block(woodEdge,s*3.47,4.7,z,.32,2.64,.31).rotation.z=s*.85;
     }
+    for(let i=0;i<2;i++){
+      const x=s*(2.08+i*1.12);
+      hall.block(wood,x,.13+i*.22,4.12,1.16,.26+i*.44,5.65);
+      hall.block(woodEdge,x-s*.56,.49+i*.44,4.12,.08,.51,5.65);
+      hall.block(gold,x-s*.56,.78+i*.44,4.12,.13,.06,5.72);
+    }
+    hall.drum(iron,s*3.21,.84,7.91,.73,1.67,.56);
+    flames.push(brazier(scene,hall,iron,s*3.21,1.93,7.91));
+    for(let i=0;i<8;i++)hall.drum(velvet,s*(.22+i*.43),2.74,8.94+.14*(i%2),.59,5.37,.64);
+    hall.block(bronze,s*2.08,4.56,8.23,.04,1.88,.04);
   }
-  const horizon=buildHighlands(scene,17,"portal");
-  for(const s of [-1,1]){
-    surface(3.24*s,2.7,17,2.63,5.6,.72);
-    hall.drum(iron,s*1.94,2.45,16.56,.54,4.9,.45);
-    for(const h of [.19,4.47])hall.drum(gold,s*1.94,h,16.56,.63,.17);
-  }
-  surface(0,5,17,4,1.24,.72);
-  aura(scene,0,2.2,16.53,"#ffe9a1",8,.37);
-  gildedSign(scene,1.67,2.18,4.71,1.51,"FREEDOM","Exact change only");
-  hall.block(woodEdge,1.67,2.18,4.8,1.56,.43,.14);
-  for(const s of [-1,1])hall.drum(bronze,1.53+s*.26,1.81,4.8,.062,.36);
-  hall.block(woodEdge,1.53,.61,4.82,.66,1.28,.6);
-  hall.block(iron,1.53,1.39,4.82,.76,.44,.74);
-  const indicator=glass(scene,"#ffc558");
-  for(const height of [.09,1.16,1.63])hall.block(bronze,1.53,height,4.82,.82,.078,.79);
-  for(const side of [-1,1]){
-    hall.block(bronze,1.53+side*.28,.63,4.51,.045,1.08,.05);
-    for(const y of [1.28,1.52])hall.drum(gold,1.53+side*.312,y,4.43,.054,.06).rotation.x=1.57;
-  }
-  hall.block(gold,1.53,1.45,4.448,.47,.13,.024);
-  hall.block(indicator,1.53,1.265,4.431,.14,.037,.04);
-  hall.drum(iron,1.53,.81,4.475,.43,.09).rotation.x=1.57;
-  hall.ring(gold,1.53,.81,4.413,.414,.027);
-  const dial=new TransformNode("turnstile",scene),wheel=new Stonework(scene,"brass-dial");
-  dial.position.set(1.53,.81,4.38);
-  for(let i=0;i<4;i++)wheel.block(bronze,0,0,0,.37,.025,.048).rotation.z=i*Math.PI/4;
-  wheel.drum(indicator,0,0,0,.084,.085).rotation.x=1.57;
-  wheel.finish(dial);
-  // A return chute on the far side of the door. The coin comes out
-  // here even if the player has already started backing away.
-  hall.block(iron,1.53,1.18,6.21,.54,.51,.22);
-  hall.block(woodEdge,1.53,1.16,6.34,.38,.32,.052);
-  hall.block(bronze,1.53,.98,6.39,.57,.07,.45);
-  hall.ring(gold,0,.009,7.23,.54,.026).rotation.x=0;
-  hall.block(iron,1.53,1.45,4.434,.38,.07,.031);
-  hall.finish();lamp(0,2.7,3,"#ffb95a",2.9,6);lamp(0,3.3,12,"#ffd283",3.7,11);
+  hall.block(woodEdge,0,.24,7.29,2.83,.48,2.82);
+  hall.block(wood,0,.97,6.32,1.96,1.08,.56);
+  hall.block(woodEdge,0,1.55,6.32,2.1,.081,.79);
+  hall.block(velvet,0,.97,6.02,1.47,1.09,.046);
+  for(const x of [-.67,.67])hall.block(gold,x,.99,5.99,.033,1.13,.027);
+  hall.ring(gold,0,1.13,5.975,.52,.034);
+  hall.block(linen,0,1.13,5.98,.2,.2,.03).rotation.z=Math.PI/4;
+  const board=noticeBoard(scene,0,3.21,8.19,4.66,"lot-16");
+  hall.block(woodEdge,0,.53,4.29,1.02,1.06,.64);
+  hall.block(wood,0,1.06,4.29,1.16,.09,.75);
+  hall.block(velvet,0,1.111,4.29,1.08,.012,.67);
+  for(const y of [.08,.91])hall.block(bronze,0,y,4.29,1.08,.077,.69);
+  for(const s of [-1,1])hall.block(gold,s*.39,.51,3.962,.032,.81,.032);
+  hall.ring(bronze,0,.5,3.939,.42,.04);
+  hall.drum(iron,.21,1.153,4.29,.34,.075);
+  hall.drum(gold,.21,1.2,4.29,.322,.032);
+  hall.add(MeshBuilder.CreateSphere("bell",{diameter:.3,slice:.5},scene),bronze,.21,1.211,4.29);
+  const button=MeshBuilder.CreateCylinder("bell-button",{diameter:.091,height:.081},scene);
+  button.material=gold;button.position.set(.21,1.395,4.29);
+  hall.drum(bronze,.51,1.62,6.22,.33,.06);
+  // The bell and the gavel share a brass escapement.
+  for(const z of [6.15,6.29])hall.block(bronze,.03,1.67,z,.09,.19,.048);
+  hall.drum(gold,.03,1.74,6.22,.067,.21).rotation.x=Math.PI/2;
+  const hammer=new TransformNode("gavel",scene),gavel=new Stonework(scene,"hammer");
+  hammer.position.set(.03,1.74,6.22);
+  gavel.drum(woodEdge,.22,0,0,.049,.52).rotation.z=Math.PI/2;
+  gavel.drum(wood,.48,0,0,.145,.207);
+  for(const h of [-.066,.066])gavel.drum(gold,.48,h,0,.16,.022);
+  gavel.finish(hammer);
+  hall.finish();contact(scene,0,.027,4.19,1.71,1.24,.88);
+  lamp(0,2.84,3.29,"#ffbe74",2.09,5.53);
+  lamp(-.86,2.24,5.41,"#ffc794",1.33,4.02);
+  lamp(2.42,2.76,6.83,"#afb9ff",1.73,5.11);
+  lamp(0,3.35,7.85,"#ffc380",1.83,4.8);
+  aura(scene,-.21,1.139,4.23,"#ff9b37",.39,.4);
   const coin=new TransformNode("change",scene),mint=new Stonework(scene,"penny");
   const copper=metal(scene,"worn-copper","#994927",.16);
   mint.drum(copper,0,0,0,1,.082,1,32);
@@ -178,72 +192,104 @@ export function createPenny(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
   }
   const face=new TransformNode("obverse",scene);
   face.parent=coin;face.rotation.x=1.571;mint.finish(face);
-  coin.scaling.setAll(.18);coin.setEnabled(false);
-  const shadow=contact(scene,0,.008,7.23,.46,.31,.89);
-  shadow.setEnabled(false);
-  const voice=dialogue(sfx,["penny"]);
-  const highlight=lamp(0,.66,6,"#ffb030",1.3,2);
-  const start=lens.position.clone(),heading=lens.rotation.clone();
-  let paid=-1,collect=false,time=0;
-  const payment=scoreEffects(sfx,[[.39,"register-cash"],[1.32,"copper-roll"]]);
-  const cues=scoreEffects(sfx,[[.3,"register-cash"],[1.47,"copper-roll"],[2.62,"curse-impact"]]);
-  return {
-    walk(dt){
-      const p=lens.position;
-      time+=dt;horizon(time);
-      if(paid>=0)paid+=dt;
-      const open=ease(paid,.35,1.61);
-      gate.pose(open);
-      p.z=Math.max(-2,Math.min(open<1?4.92:12.5,p.z));
-      p.x=Math.max(-.79,Math.min(.79,p.x));
-      payment(paid);
-      dial.rotation.z=-open*Math.PI*1.25;
-      indicator.emissiveColor.set(1-.84*open,.37+.47*open,.046+.48*open);
-      const insert=ease(paid,0,.39),toss=ease(paid,.65,1.32);
-      coin.setEnabled(paid>=0&&(paid<.39||paid>=.65));
-      if(paid<.65){
-        coin.position.set(1.53*insert+(p.x+.17)*(1-insert),1.36+.09*insert,(p.z+.46)*(1-insert)+4.5*insert);
-        coin.rotation.x=insert*Math.PI/2;
-      }else{
-        const age=Math.max(0,paid-1.32),bounce=.14*Math.exp(-age*5)*Math.abs(Math.sin(age*15));
-        coin.position.set(1.53*(1-toss),1.17-1.077*toss+.39*Math.sin(toss*Math.PI)+bounce,6.34+.89*toss);
-        coin.rotation.set(0,.35*Math.sin(6*age)*Math.exp(-age*2),Math.PI*2*toss);
-        shadow.setEnabled(true);shadow.position.x=coin.position.x;shadow.position.z=coin.position.z;
+  coin.scaling.setAll(.147);coin.position.set(-.21,1.128,4.23);coin.rotation.x=-Math.PI/2;
+
+  const cast=escapeCast(scene,"auction",[joss,...neighbours(state,5)]);
+  const seats:[number,number,number][]=[[0,.48,6.94],[-1.78,.26,6.36],[1.97,.26,3.63],[-3.13,.7,3.56],[3.17,.7,5.38],[-2.08,.26,2.41]];
+  cast.roots.forEach((root,i)=>root.position.set(...seats[i]));
+  const {worker,castReady}=escapeTettel(scene,"silent-bidder");
+  worker.root.position.set(1.87,.26,6.25);
+  worker.root.rotation.y=Math.PI+.55;
+  const hood=new TransformNode("bidder-hood",scene),cloak=new Stonework(scene,"mourning-cloak");
+  const wool=metal(scene,"disguise","#231e30");
+  cloak.add(MeshBuilder.CreateSphere("cowl",{diameterX:.83,diameterY:.92,diameterZ:.92},scene),wool,0,.08,0);
+  cloak.drum(wool,0,-.21,0,.98,.53,.76,16);
+  cloak.drum(wool,0,.47,.12,.66,.55,.045,12).rotation.x=.38;
+  cloak.drum(bronze,0,.024,0,.86,.036,.84,16);
+  cloak.drum(bronze,0,-.46,0,.99,.032,.98,16);
+  cloak.finish(hood);
+  const p=lens.position,heading=lens.rotation.clone(),start=p.clone(),point=new Vector3();
+  const prices=["100 GOLD","50 GOLD","10 GOLD","1 GOLD","1 COPPER"];
+  const firstAsk=7.6,lastAsk=firstAsk+4*1.36,close=lastAsk+7;
+  const sales=scoreEffects(sfx,prices.map((_,i)=>[firstAsk+1.36*i,"auction-bell"]));
+  const sold=scoreEffects(sfx,[[2.42,"seal-stamp"],[2.62,"register-cash"]]);
+  let time=0,age=-1,buyer=-1;
+  function facing(){
+    const a=lens.rotation.y;
+    return p.z>=2.74&&Math.cos(a-Math.atan2(-p.x,4.29-p.z))>.79&&Math.abs(lens.rotation.x)<.98;
+  }
+  function stageLot(clock:number,t=-1){
+    const self=buyer===1,raise=self?0:ease(t,.06,1.12);
+    const reveal=ease(t,3.22,4.64)*raise;
+    const pointAt=ease(age,4.46,5.8),auction=age>=firstAsk;
+    const talking=age>=0&&(t<0?age<4.2||auction&&age<lastAsk+2.02:t>=2.42&&t<5.13);
+    const price=prices.reduce((n,_,i)=>age>=firstAsk+i*1.36?i:n,-1);
+    board.write(t>=2.42?"SOLD":price<0?"LOT XVI":prices[price],
+      t>=2.42?self?"To Mr Galvik":"To the gentleman in the back":age<0?"Ring for service":"One shopkeeper");
+    for(const glow of flames)glow(clock);
+    button.position.y=1.395-.059*(ease(age,0,.09)-ease(age,.09,.27));
+    hammer.rotation.z=.03+.93*(ease(t,1.4,2.1)-ease(t,2.23,2.42));
+    for(const [i,root] of cast.roots.entries()){
+      const {x,z}=root.position;
+      const turn=i===0?1:pointAt;
+      const targetX=p.x*turn,targetZ=6.9+(p.z-6.9)*turn;
+      root.rotation.y=Math.atan2(targetX-x,targetZ-z);
+      const gesture=i===1&&age>4.5&&age<7.6;
+      const actor=cast.pose(i,gesture?"dungeon.party.gesture":i===0&&talking?"shop.conversation":"hero.idle",
+        gesture?(age-4.5)/3.1:(clock*.42+i*.17)%1,
+        {time:clock,worldTarget:[targetX,1.7,targetZ],speech:i===0&&talking?"speaker":"silent"});
+      if(actor){
+        actor.headPivot.rotation.x=.047*Math.sin(clock*(i===0&&talking?7:2)+i);
+        actor.arms[0].rotation.x=gesture?1.41*pointAt:0;
       }
-      highlight.intensity=paid<0?0:.67;highlight.position.copyFrom(coin.position);highlight.position.z-=.36;
-      start.copyFrom(p);heading.copyFrom(lens.rotation);
-      return collect?1:p.z>=12.5?0:-1;
+    }
+    worker.animate("idle",clock);worker.wave(raise*(1-ease(t,4.81,5.98)),.15*Math.sin(clock*4));
+    hood.position.set(1.78+.39*reveal,1.57-.69*reveal,6.09+.59*reveal);
+    hood.rotation.x=1.67*reveal;hood.setEnabled(reveal<1);
+    const lift=self?ease(t,.44,1.31):0;
+    point.set(-.16-.05*(1-lift),1.128+lift*.49,4.23-.31*lift);
+    coin.position.copyFrom(point);coin.rotation.x=-Math.PI/2+lift*1.36;
+  }
+  return {
+    castReady:(expired)=>cast.ready(expired)&&castReady(expired),
+    get merchantView(){return buyer===1?{contact:{point,amount:ease(point.y,1.13,1.43)}}:undefined;},
+    walk(dt){
+      time+=dt;
+      p.x=Math.max(-.93,Math.min(.93,p.x));p.z=Math.max(-2,Math.min(3.04,p.z));
+      if(age>=0){
+        age+=dt;sales(age);
+        if(age>=close&&buyer<0)buyer=0;
+      }
+      if(buyer>=0){heading.copyFrom(lens.rotation);start.copyFrom(p);}
+      stageLot(time);
+      return buyer;
     },
     interact(){
-      if(paid<0&&lens.position.z>=3.3){paid=0;sfx.play("portal-lock");return true;}
-      if(paid>=1.35&&Math.abs(lens.position.z-7.23)<2.57){collect=true;return true;}
-      return false;
+      if(buyer>=0||!facing())return false;
+      if(age<0){age=0;sfx.play("auction-bell");return true;}
+      if(age<lastAsk||age>=close)return false;
+      buyer=1;sfx.play("copper-roll");return true;
     },
     caption(){
-      if(paid<0)return lens.position.z<3.3?"Freedom. One penny.":"Pay the toll   ·   E";
-      if(paid<1.36)return "";
-      if(lens.position.z<4.67)return "The gate is open.";
-      return lens.position.z>9.78?"Keep the bloody change.":"Take the change   ·   E";
+      if(age<0)return facing()?"Ring the bell   ·   E":lines["lot.enter"];
+      if(age<4.2)return lines["lot.sale"];
+      if(age<6.36)return lines["lot.who"];
+      if(age<firstAsk)return lines["lot.me"];
+      if(age<lastAsk)return lines["lot.price"];
+      if(age<lastAsk+1.85)return lines["lot.last"];
+      return (facing()?"Bid one penny   ·   E":"Return to the bell to bid")+"     /     Pass   ·   Wait";
     },
-    finish(t,reduced){
-      horizon(time+t);
-      const crush=ease(t,1.74,2.71),q=ease(t,0,.98);
-      const size=.18+(collect?4.42:6.42)*ease(t,.4,2.21);
-      coin.scaling.setAll(size);
-      coin.rotation.y=(collect?0:Math.PI)*q;
-      coin.rotation.z=(collect?1:-1)*t*2.39;
-      const sign=collect&&start.z<=7.23?1:-1;
-      coin.position.set(0,size*.51-.7*crush,7.23*(1-q)+(start.z+sign*(4*(1-crush)+.28))*q);
-      shadow.position.z=coin.position.z;shadow.scaling.setAll(size/.18);
-      highlight.intensity=.67-.46*q;
-      highlight.position.set(0,1.71,coin.position.z-sign*.73);
-      const yaw=Math.atan2(-start.x,sign*4)-heading.y;
-      lens.rotation.set(heading.x*(1-q)+(.24-.37*crush)*q,
-        heading.y+Math.atan2(Math.sin(yaw),Math.cos(yaw))*q,0);
-      lens.position.y=1.7-(reduced?0:1.41)*crush;
-      gate.pose(collect?1:1-q);cues(t);voice.update(t>3.32?"penny":undefined);
-      return {phase:collect?"refund":"pursuit",caption:t<2.5?collect?"Oh, that’s quite a lot of change.":"It’s following me.":
-        t>3.48?"I should’ve asked for a receipt.":"",flashColor:t<2.8?"#ffd692":"#110908",blackout:ease(t,2.48,2.74),done:t>6.67};
-    },dispose:voice.dispose,
+    finish(t){
+      const self=buyer===1,focus=self?0:ease(t,2.54,4.58);
+      const q=ease(t,0,1.2);
+      p.set(start.x*(1-q)+focus*.78,1.7,start.z+(3.47-start.z)*q+focus*.92);
+      lens.rotation.set(heading.x*(1-q)+.031*q,Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*(1-q)+focus*.52,0);
+      sold(t);stageLot(time+t,t);
+      const end=self?7.46:9.55;
+      return {phase:self?"bid":"shift",caption:self?t<2.42?lines["lot.bid"]:lines["lot.sold"]:
+        t<2.42?"":t<5.25?lines["lot.back"]:t<6.89?lines["lot.owner"]:lines["lot.shift"],
+        blackout:ease(t,end-.83,end),done:t>=end};
+    },
+    dispose:()=>worker.dispose(),
   };
 }

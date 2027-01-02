@@ -2,7 +2,7 @@ import {journeys,type Journey} from "./game/escapeJourney.ts";
 import {uiIcon,type InterfaceIcon} from "./uiIcons.ts";
 
 const routes:Record<Journey,[string,InterfaceIcon]>={
-  boot:["The Free Man","users"],penny:["The Last Penny","coin"],
+  boot:["The Free Man","users"],penny:["The Last Penny · Lot 16","coin"],
   ghoul:["A Change of Perspective","skull"],glass:["The Power of Tettel","spark"],
   credits:["Congratulations!","play"],home:["The Long Way Home","heart"],
   choices:["Three Doors","grid"],leash:["The Endless Tunnel","lock"],

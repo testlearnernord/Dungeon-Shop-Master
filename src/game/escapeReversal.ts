@@ -6,7 +6,7 @@ import {createRipplingWater} from "./cellarPondVisuals.ts";
 import {atTable} from "./escapeTable.ts";
 import {shopFinish} from "./shopJoinery.ts";
 import {dialogue,thresholdLines} from "./escapeDialogue.ts";
-import {glass} from "./escapeUnderworld.ts";
+import {glass,inkStamp} from "./escapeUnderworld.ts";
 import {ease} from "./escapeJourney.ts";
 import {scoreEffects,type EscapeStage,type EscapeContext,type EscapeStory} from "./escapeStage.ts";
 
@@ -73,11 +73,8 @@ export function createGlass(stage:EscapeStage,context:EscapeContext):EscapeStory
   let stamped=false;
   function stamp(){
     const c=ink.getContext() as CanvasRenderingContext2D;
-    c.save();c.translate(768,703);c.rotate(-.08);c.strokeStyle=c.fillStyle="#922b1e";
-    c.lineWidth=7;c.strokeRect(-249,-50,498,100);
-    c.lineWidth=2;c.strokeRect(-239,-40,478,80);
-    c.font="bold 46px Georgia, serif";c.textAlign="center";c.fillText("RETURN TO STOCK",0,16,450);
-    c.restore();ink.update();stamped=true;
+    inkStamp(c,768,703,498,"RETURN TO STOCK");
+    ink.update();stamped=true;
   }
   const voice=dialogue(sfx,["glass"]);
   const spell=scoreEffects(sfx,[[1.38,"wall-raise"],[2.12,"wall-raise"],[2.86,"wall-raise"],[4.13,"water-rise"],[7,"relic-lightning"]]);

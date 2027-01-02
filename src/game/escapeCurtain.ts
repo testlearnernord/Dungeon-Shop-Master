@@ -5,7 +5,7 @@ import {metal} from "./arenaDressing.ts";
 import {ease} from "./escapeJourney.ts";
 import type {EscapeStage} from "./escapeStage.ts";
 
-/** Two pleated velvet drops. Draw together over the last view of the road,
+/** Two pleated velvet drops. Draw together over the last view from the balcony,
  * then part from the middle to reveal the stage. Gold braid follows the folds. */
 export function drawCurtains({scene,lens}:EscapeStage){
   const velvet=metal(scene,"velvet-and-braid","#ffffff",0);

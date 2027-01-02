@@ -99,7 +99,7 @@ test("a normal shop keeps the automatic door and never mounts the Dev Mode picke
   await expect(page.locator("#escape-picker")).toHaveCount(0);
 });
 
-test("the false victory rolls over a playable road, then the set falls",async({page},info)=>{
+test("the false victory rolls on the balcony, then the painted city rises",async({page},info)=>{
   test.setTimeout(160000);
   await page.goto("./?e2e-main-menu&e2e-pause-world");
   await page.locator("#menu-dev").click();
@@ -112,12 +112,12 @@ test("the false victory rolls over a playable road, then the set falls",async({p
   await expect(ward).toHaveAttribute("data-journey","credits",{timeout:40000});
   await page.keyboard.down("w");
   try{
-    await expect(roll).toContainText("continued employment",{timeout:20000});
+    await expect(roll).toContainText("continued employment",{timeout:35000});
   }finally{await page.keyboard.up("w");}
   await expect(page.locator("#music-track")).toHaveText("A Hero at Last");
   await expect.poll(()=>roll.evaluate(p=>getComputedStyle(p).transform)).not.toBe("none");
   if(process.env.DSM_THRESHOLD_STILLS)await page.screenshot({path:info.outputPath("victory.jpg")});
   await expect(ward).toHaveAttribute("data-phase","curtain",{timeout:28000});
-  await expect(page.locator(".ward-verdict")).toContainText("director",{timeout:22000});
+  await expect(page.locator(".ward-verdict")).toContainText("One waybread, please.",{timeout:32000});
   await expect(page.locator("#music-credits-audio")).toHaveJSProperty("paused",true);
 });
