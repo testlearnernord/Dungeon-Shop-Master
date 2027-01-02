@@ -78,7 +78,7 @@ export function tettelWorldRotationAxis(parentWorld:Matrix,worldAxis:Vector3){
   if(parentWorld.determinant()<0)axis.scaleInPlace(-1);
   return axis.normalize();
 }
-function rotateWorldAxis(node:TransformNode,worldAxis:Vector3,angle:number){
+export function rotateWorldAxis(node:TransformNode,worldAxis:Vector3,angle:number){
   const parent=node.parent as TransformNode|null;
   const original=node.rotationQuaternion;
   if(!parent||!original||!Number.isFinite(angle)||Math.abs(angle)<1e-5)return;
@@ -152,7 +152,7 @@ function alignDirections(from:Vector3,to:Vector3):Quaternion{
   const cross=Vector3.Cross(a,b);
   return new Quaternion(cross.x,cross.y,cross.z,1+cosine).normalize();
 }
-function aimBone(node:TransformNode,target:Vector3,weight:number){
+export function aimBone(node:TransformNode,target:Vector3,weight:number){
   const parent=node.parent as TransformNode|null;
   const original=node.rotationQuaternion;
   if(!parent||!original||weight<=0)return;
@@ -171,7 +171,7 @@ function aimBone(node:TransformNode,target:Vector3,weight:number){
   node.rotationQuaternion=Quaternion.Slerp(original,final,clamp(weight,0,1)).normalize();
   node.computeWorldMatrix(true);
 }
-function findArm(nodes:readonly TransformNode[],side:"Left"|"Right"):Arm|null{
+export function findArm(nodes:readonly TransformNode[],side:"Left"|"Right"):Arm|null{
   const find=(part:string)=>nodes.find(n=>n.name==="mixamorig:"+side+part);
   const upper=find("Arm"),fore=find("ForeArm"),hand=find("Hand");
   const fingerRoots=["Index1","Middle1","Ring1","Pinky1","Thumb1"]
@@ -276,6 +276,55 @@ function curlFingers(arm:Arm,amount:number){
   }
 }
 
+export function orientRigPalm(rigOrigin:TransformNode,arm:Arm,targetNormal:Vector3,blend:number,
+  desiredFingertipDirection?:Vector3){
+  const index=arm.fingerRoots.find(n=>n.name.endsWith("Index1"));
+  const pinky=arm.fingerRoots.find(n=>n.name.endsWith("Pinky1"));
+  const middle=arm.fingerRoots.find(n=>n.name.endsWith("Middle1"));
+  const parent=arm.hand.parent as TransformNode|null;
+  if(!index||!pinky||!middle||!parent||!arm.hand.rotationQuaternion||
+    blend<=.001)return 0;
+  const parentInverse=parent.computeWorldMatrix(true).clone().invert();
+  // A palm cannot point UP if its fingers still hang DOWN. First pitch
+  // the existing wrist so fingers extend over the carried object.
+  if(desiredFingertipDirection){
+    const forward=point(middle).subtract(point(arm.hand));
+    const sourceLocal=Vector3.TransformNormal(forward,parentInverse);
+    const targetLocal=Vector3.TransformNormal(desiredFingertipDirection,parentInverse);
+    if(sourceLocal.lengthSquared()>1e-8&&targetLocal.lengthSquared()>1e-8){
+      const correction=alignDirections(sourceLocal,targetLocal);
+      const eased=Quaternion.Slerp(Quaternion.Identity(),correction,clamp(blend,0,1));
+      arm.hand.rotationQuaternion=eased.multiply(arm.hand.rotationQuaternion).normalize();
+      arm.hand.computeWorldMatrix(true);
+    }
+  }
+  const wrist=point(arm.hand),forwardWorld=point(middle).subtract(wrist);
+  const rigWorld=rigOrigin.computeWorldMatrix(true);
+  const palmWorld=tettelPhysicalPalmNormal(wrist,point(index),point(pinky),
+    point(middle),rigWorld.determinant()<0,arm.side);
+  const forwardLocal=Vector3.TransformNormal(forwardWorld,parentInverse);
+  const palmLocal=Vector3.TransformNormal(palmWorld,parentInverse);
+  const targetLocal=Vector3.TransformNormal(targetNormal,parentInverse);
+  const angle=tettelPalmTwistRadians(forwardLocal,palmLocal,targetLocal);
+  if(forwardLocal.lengthSquared()<1e-8)return 0;
+  const correction=Quaternion.RotationAxis(forwardLocal.normalize(),
+    angle*clamp(blend,0,1));
+  arm.hand.rotationQuaternion=correction.multiply(arm.hand.rotationQuaternion).normalize();
+  arm.hand.computeWorldMatrix(true);
+  return Math.abs(angle);
+}
+
+export function reachRigWrist(arm:Arm,goal:Vector3,pole:Vector3,blend=1){
+  const shoulder=point(arm.upper),oldElbow=point(arm.fore),oldHand=point(arm.hand);
+  const upperLength=Vector3.Distance(shoulder,oldElbow);
+  const foreLength=Vector3.Distance(oldElbow,oldHand);
+  if(upperLength<.05||foreLength<.05)return Infinity;
+  const elbow=solveTettelElbow(shoulder,goal,upperLength,foreLength,pole);
+  aimBone(arm.upper,elbow,blend);
+  aimBone(arm.fore,goal,blend);
+  return Vector3.Distance(point(arm.hand),goal);
+}
+
 export function createTettelArmPose(
   nodes:readonly TransformNode[],rigOrigin:TransformNode,
 ):TettelArmPose|null{
@@ -286,50 +335,13 @@ export function createTettelArmPose(
   // This loader constructs the pose BEFORE starting authored clips.
   const scratchFrame=head?tettelScratchFrame(head.computeWorldMatrix(true),
     rigOrigin.computeWorldMatrix(true)):null;
-  const orientPalm=(arm:Arm,targetNormal:Vector3,blend:number,
-    desiredFingertipDirection?:Vector3)=>{
-    const index=arm.fingerRoots.find(n=>n.name.endsWith("Index1"));
-    const pinky=arm.fingerRoots.find(n=>n.name.endsWith("Pinky1"));
-    const middle=arm.fingerRoots.find(n=>n.name.endsWith("Middle1"));
-    const parent=arm.hand.parent as TransformNode|null;
-    if(!index||!pinky||!middle||!parent||!arm.hand.rotationQuaternion||
-      blend<=.001)return 0;
-    const parentInverse=parent.computeWorldMatrix(true).clone().invert();
-    // A palm cannot point UP if its fingers still hang DOWN. First pitch
-    // the existing wrist so fingers extend over the carried object.
-    if(desiredFingertipDirection){
-      const forward=point(middle).subtract(point(arm.hand));
-      const sourceLocal=Vector3.TransformNormal(forward,parentInverse);
-      const targetLocal=Vector3.TransformNormal(desiredFingertipDirection,parentInverse);
-      if(sourceLocal.lengthSquared()>1e-8&&targetLocal.lengthSquared()>1e-8){
-        const correction=alignDirections(sourceLocal,targetLocal);
-        const eased=Quaternion.Slerp(Quaternion.Identity(),correction,clamp(blend,0,1));
-        arm.hand.rotationQuaternion=eased.multiply(arm.hand.rotationQuaternion).normalize();
-        arm.hand.computeWorldMatrix(true);
-      }
-    }
-    const wrist=point(arm.hand),forwardWorld=point(middle).subtract(wrist);
-    const rigWorld=rigOrigin.computeWorldMatrix(true);
-    const palmWorld=tettelPhysicalPalmNormal(wrist,point(index),point(pinky),
-      point(middle),rigWorld.determinant()<0,arm.side);
-    const forwardLocal=Vector3.TransformNormal(forwardWorld,parentInverse);
-    const palmLocal=Vector3.TransformNormal(palmWorld,parentInverse);
-    const targetLocal=Vector3.TransformNormal(targetNormal,parentInverse);
-    const angle=tettelPalmTwistRadians(forwardLocal,palmLocal,targetLocal);
-    if(forwardLocal.lengthSquared()<1e-8)return 0;
-    const correction=Quaternion.RotationAxis(forwardLocal.normalize(),
-      angle*clamp(blend,0,1));
-    arm.hand.rotationQuaternion=correction.multiply(arm.hand.rotationQuaternion).normalize();
-    arm.hand.computeWorldMatrix(true);
-    return Math.abs(angle);
-  };
   const palmUp=(arm:Arm,blend:number)=>{
     // Shallow tray: actual fingertips forward, physical palm toward world UP.
     // The true Armature root preserves Babylon's mirrored source coordinates.
     const sourceForward=new Vector3(-arm.side*.045,-.045,.24);
     const desired=Vector3.TransformNormal(sourceForward,
       rigOrigin.computeWorldMatrix(true));
-    return orientPalm(arm,UP,blend,desired);
+    return orientRigPalm(rigOrigin,arm,UP,blend,desired);
   };
   const aim=(arm:Arm,localTarget:Vector3,blend:number)=>{
     if(blend<=.001)return 0;
@@ -338,21 +350,14 @@ export function createTettelArmPose(
     const matrix=rigOrigin.computeWorldMatrix(true);
     const goal=Vector3.TransformCoordinates(localTarget,matrix);
     const pole=Vector3.TransformNormal(new Vector3(arm.side,0,0),matrix).normalize();
-    const shoulder=point(arm.upper),oldElbow=point(arm.fore),oldHand=point(arm.hand);
-    const upperLength=Vector3.Distance(shoulder,oldElbow);
-    const foreLength=Vector3.Distance(oldElbow,oldHand);
-    if(upperLength<.05||foreLength<.05)return Infinity;
-    const elbow=solveTettelElbow(shoulder,goal,upperLength,foreLength,pole);
-    aimBone(arm.upper,elbow,blend);
-    aimBone(arm.fore,goal,blend);
-    return Vector3.Distance(point(arm.hand),goal);
+    return reachRigWrist(arm,goal,pole,blend);
   };
   return {
     dragGrip:()=>point(right.hand),
     wave(blend,swing){
       const matrix=rigOrigin.computeWorldMatrix(true);
       aim(right,new Vector3(-.34+.055*swing,.92,.19),blend);
-      orientPalm(right,Vector3.TransformNormal(new Vector3(0,0,1),matrix),blend,
+      orientRigPalm(rigOrigin,right,Vector3.TransformNormal(new Vector3(0,0,1),matrix),blend,
         Vector3.TransformNormal(new Vector3(.38*swing,1,0),matrix));
     },
     apply(input:TettelArmInput){
@@ -417,7 +422,7 @@ export function createTettelArmPose(
           rigWorld.clone().invert());
         const error=aim(left,localWrist,scratch);
         aimBone(left.hand,fingertips,scratch*.82);
-        orientPalm(left,palmInward,scratch*.93);
+        orientRigPalm(rigOrigin,left,palmInward,scratch*.93);
         curlFingers(left,.17*scratch);
         return error;
       }

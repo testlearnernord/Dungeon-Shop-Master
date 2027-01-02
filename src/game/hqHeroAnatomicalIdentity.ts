@@ -142,10 +142,9 @@ function compareTriangles(a:number[],b:number[],indices:number[]){
   }
   return {minAreaRatio,minNormalDot};
 }
-export function hqAnatomicalIdentity<T extends Fit>(asset:HqAnatomicalAsset,fit:T){
+export function hqAnatomicalIdentity<T extends Fit>(asset:HqAnatomicalAsset,fit:T,batch=hqBatchOneProfile(asset.portrait)){
   const base=hqAnatomicalSourcePortrait(asset.portrait),profile=asset.portrait===HQ_CONTRAST_PORTRAIT?HQ_CONTRAST_FACE_SHAPE:HQ_NEUTRAL_FACE_SHAPE;
   const neutral={basePortrait:base,profile,femaleContrast:{strength:0,...femaleIdentityChanges(asset.positions,fit.positions,fit.positions)},strength:0,maxDisplacement:0,minAreaRatio:1,minNormalDot:1,regions:hqIdentityRegionChanges(asset.positions,fit.positions,fit.positions),nasalRecovery:{strength:0,minAreaRatio:1,minNormalDot:1,...recoveryChanges(asset.positions,fit.positions,fit.positions),profile:hqNasalProfile(asset.positions,fit.positions)}};
-  const batch=hqBatchOneProfile(asset.portrait);
   if(batch){
     const source=asset.positions,scale=fit.frame.scale,eye=asset.eyes[0].center;
     for(const strength of [1,.85,.7,.55,.4,.25,.125]){

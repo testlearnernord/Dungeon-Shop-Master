@@ -37,6 +37,7 @@ export interface EscapeStory{
   castReady?(expired?:boolean):boolean;
   readonly roll?:{text:string,progress:number};
   readonly gain?:number;
+  readonly merchantView?:import("./merchantActions.ts").MerchantView;
   readonly score?:"home"|"credits"|"silence";
   dispose?():void;
 }

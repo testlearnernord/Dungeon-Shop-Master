@@ -5,7 +5,9 @@ export const aimAt=(x:number)=>Math.max(0,Math.min(1,(x*900-left)/span));
 
 /** Draw the stationary stone hearth and forged anvil once. The swinging
  * head, workpiece, reflected light and sparks are projected on top. */
-export function smithScene(canvas:HTMLCanvasElement){
+export function smithScene(canvas:HTMLCanvasElement,portrait?:Promise<HTMLCanvasElement|undefined>){
+  let grip:HTMLCanvasElement|undefined;
+  void portrait?.then(frame=>{grip=frame;});
   const base=document.createElement("canvas");
   base.width=canvas.width=1350;base.height=canvas.height=570;
   let c=base.getContext("2d")!;
@@ -154,6 +156,12 @@ export function smithScene(canvas:HTMLCanvasElement){
     path("M-39 0L-41 -17L-34 -33L-39 -83L-26 -97H27L42 -86L36 -28L44 -18L41 0Z",
       gradient(-39,-45,42,-40,"#252630","#95959b","#484c56","#272731","#65616a","#252733"),"#161622",3);
     path("M-41 -15H43L40 0H-39Z",gradient(0,-15,0,0,"#a49684","#65574d","#ffb65c"));
+    if(grip){
+      // The projection faces the back of the hand. Align the grip socket
+      // with the shaft and flip WebGL's bottom-up pixel rows.
+      c.save();c.translate(414,76);c.rotate(.82);c.scale(-1,-1);
+      c.drawImage(grip,-374,-99,528,352);c.restore();
+    }
     disk(0,-49,17,"#362b25","#c19057",3);disk(0,-49,9,"#8f6235","#231c17",2);
     c.restore();
     if(quench&&!still&&dt<1.6){

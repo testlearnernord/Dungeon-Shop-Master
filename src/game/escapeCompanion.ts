@@ -4,7 +4,7 @@ import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {metal,Stonework,contact} from "./arenaDressing.ts";
 import {HqRuntimeHeadAssets} from "./hqHeroRuntimeFace.ts";
-import {visionHead} from "./escapeCartFaces.ts";
+import {visionHead} from "./visionHead.ts";
 import type {EscapeStage} from "./escapeStage.ts";
 
 /** Brown gown, linen neckline, loose dark hair and the little pendant
@@ -85,16 +85,10 @@ export function companion({scene,lens}:EscapeStage){
   });
   const shadow=contact(scene,0,.022,0,1.18,1,.95);shadow.parent=root;
   const long=contact(scene,.61,.018,-1.7,.76,5.6,.59);long.parent=root;
-  const reach=new TransformNode("galvik-reaches",scene);reach.parent=lens;
-  const palm=new Stonework(scene,"palm"),cuff=metal(scene,"cuff","#543521");
-  palm.drum(cuff,-.041,-.056,-.216,.143,.493,.103).rotation.set(1.33,.18,0);
-  oval(palm,skin,0,0,.042,.135,.083,.162);
-  for(let i=0;i<4;i++)oval(palm,skin,i*.028-.044,.014,.132,.029,.041,.107);
-  oval(palm,skin,.057,.043,.039,.046,.051,.134).rotation.y=-.44;
-  palm.finish(reach);reach.setEnabled(false);
+  let contactPoint:{point:Vector3;amount:number}|undefined;
   root.position.set(.58,0,3.54);
   let distance=0,facing=0,stride=0,attention=0;
-  return {root,ready:()=>loaded,dispose:()=>assets.dispose(),
+  return {root,get contactPoint(){return contactPoint;},ready:()=>loaded,dispose:()=>assets.dispose(),
     pose(t:number,dt:number,z:number,jaw:number,hold=0){
       const step=z-root.position.z;
       root.position.z=z;distance+=Math.abs(step);
@@ -117,14 +111,7 @@ export function companion({scene,lens}:EscapeStage){
         arm.rotation.set(.035+.4*swing*s+1.31*lift,0,s*(.184+.06*stride+.04*lift));
         boot.position.z=-.194*s*swing;boot.position.y=.066*Math.max(0,swing*s);
       }
-      reach.setEnabled(hold>.035);
-      if(hold>.035){
-        const hand=arms[0].arm;
-        hand.computeWorldMatrix(true);
-        const point=Vector3.TransformCoordinates(new Vector3(0,-.56,-.068),hand.getWorldMatrix());
-        const local=Vector3.TransformCoordinates(point,lens.getViewMatrix(true));
-        Vector3.LerpToRef(new Vector3(-.21,-.51,.22),local,hold,reach.position);
-        reach.position.z-=.077;reach.position.y-=.036;reach.rotation.x=-.26;
-      }
+      contactPoint=hold>.01?{amount:hold,point:Vector3.TransformCoordinates(
+        new Vector3(0,-.56,-.068),arms[0].arm.computeWorldMatrix(true))}:undefined;
     }};
 }

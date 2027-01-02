@@ -201,7 +201,7 @@ worldItems.push({id:"cellar-forge-anvil",mesh:forgeVisuals.anvil,kind:"cellar-fo
 const forgeHud=setupCellarForgeHud(store,output=>{
   if(output==="ghoul-leather-vest")sfx.play("forge-leather");
   else {forgeVisuals.flash();sfx.play("forge-hammer");}
-});
+},scene);
 const tableVisuals=setupCellarTableVisuals(scene,store);
 setupWorldClockVisuals(scene,store);
 const roomVisuals=createShopRoomVisuals(scene);
@@ -497,7 +497,8 @@ let fishing:ReturnType<typeof setupFishingHud>|null=null;
 let cashier:ReturnType<typeof setupCashierHud>|null=null;
 beggarHud=setupBeggarHud(canvas,camera,store,npcVisuals,
   ()=>isShopActive(),message=>{statusHud.textContent=message;});
-const merchantActions=createMerchantActions(scene,camera,()=>sfx.soundEnabled,()=>sfx.soundVolume,()=>isShopActive());
+const merchantActions=createMerchantActions(scene,camera,()=>sfx.soundEnabled,()=>sfx.soundVolume,
+  ()=>isShopActive(),()=>({fishing:fishing?.grip}));
 const interactions = new InteractionSystem(scene, canvas, camera, shop, worldItems, (message) => {
   statusHud.textContent = message;
   inventoryView?.refreshSelection();

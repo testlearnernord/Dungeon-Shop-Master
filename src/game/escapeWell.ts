@@ -137,6 +137,7 @@ export function createWell(stage:EscapeStage,context:EscapeContext):EscapeStory{
   }
   let previous=0;
   return {
+    get merchantView(){return cart.seated()?{seated:true}:undefined;},
     castReady:()=>loaded&&cart.ready(),
     interact:jump,
     walk(dt){

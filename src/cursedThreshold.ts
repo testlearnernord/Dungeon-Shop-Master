@@ -64,7 +64,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   const ui=document.createElement("section");
   ui.id="threshold";
   ui.innerHTML=`<div class="ward-hint" hidden><strong></strong><span></span></div>
-    <div class="ward-letterbox" hidden><p></p></div><div class="ward-flash"></div><canvas hidden></canvas>
+    <div class="ward-letterbox" hidden><p></p></div><div class="ward-flash"></div>
     <div class="ward-verdict" role="status" hidden></div>`;
   document.body.append(ui);
   const hint=ui.querySelector<HTMLElement>(".ward-hint")!;
@@ -73,7 +73,6 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   const hud=document.querySelector<HTMLElement>("#hud")!;
   const saying=vision.querySelector("p")!;
   const response=ui.querySelector<HTMLElement>(".ward-verdict")!;
-  const dust=ui.querySelector("canvas")!;
   const flash=ui.querySelector<HTMLElement>(".ward-flash")!;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   let time=0,opening=0,captionUntil=0;
@@ -107,7 +106,8 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     trip=createEscapeRoom({shop:scene,player:camera,state:store.state,sfx,employee},kind);
     age=ending=ash=revealFrames=0;ready=false;enteredAt=performance.now();
     body=createMerchantActions(trip.scene,trip.lens,()=>sfx.soundEnabled,()=>sfx.soundVolume,
-      ()=>kind!=="ghoul"&&(!trip?.story||!ending),()=>ash,trip.poseArms);
+      ()=>kind!=="ghoul"&&(!trip?.story||!ending||!!trip.story.merchantView),
+      ()=>trip?.story?.merchantView??{ash},trip.cords);
 
     if(!preview)store.beginEscape();
     armed=null;opening=0;hint.hidden=true;response.hidden=true;
@@ -143,7 +143,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     camera.getViewMatrix(true);
     body?.dispose();body=null;
     trip.story?.dispose?.();trip.scene.dispose();trip=null;
-    vision.hidden=dust.hidden=true;
+    vision.hidden=true;
     flash.style.opacity="0";
     delete ui.dataset.journey;delete ui.dataset.phase;
     vision.style.removeProperty("--blink");
@@ -159,7 +159,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     if(kind==="lastCustomer"&&!abandoned){
       fade("#100e16");response.hidden=true;return;
     }
-    if(!ferry)sfx.play(cellar?"light-kindled":"register-cash");
+    if(!ferry&&kind!=="wake")sfx.play(cellar?"light-kindled":"register-cash");
     fade(cover??(cellar?"#080507":kind==="daylight"?"#ffeac4":"#9063af"));
     if(!abandoned&&!verdict[kind].length){response.hidden=true;return;}
     say(abandoned?"Back to work, then.":rescued&&!preview&&!cellar?
@@ -224,7 +224,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       // Shader frames spent waiting for actors do not warm the actors themselves.
       // Settle a stalled cast before rendering its first visible frame.
       const expired=performance.now()-enteredAt>=14000;
-      const castReady=trip.story?.castReady?.(expired)??true;
+      const castReady=(trip.story?.castReady?.(expired)??true)&&body?.settled;
       if((castReady||expired)&&!revealFrames)trip.story?.walk(0);
       trip.scene.render();
       if(!castReady&&!expired)return;
@@ -281,7 +281,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       trip.afterWalk?.(dt,progress);
       if(kind==="daylight"){
         ash=progress;
-        drawAsh(dust,ash);
+        if(!reduced.matches)lens.rotation.x+=(.21+.53*ease(ash,.35,.88)-lens.rotation.x)*Math.min(1,dt*6);
       }
       flash.style.background=kind==="daylight"?"#fff0c8":"#8052a5";
       flash.style.opacity=String(clamp((progress-.75)*4));
@@ -333,24 +333,4 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       renderTrip(document.hidden?0:ready&&recorded?seconds:Math.min(.1,seconds));
     }};
 
-}
-
-/** Wind carries two streams of ash away from Galvik's outstretched hands. */
-function drawAsh(canvas:HTMLCanvasElement,t:number){
-  if(canvas.hidden){
-    canvas.hidden=false;canvas.width=innerWidth;canvas.height=innerHeight;
-  }
-  const c=canvas.getContext("2d")!,w=canvas.width,h=canvas.height;
-  c.clearRect(0,0,w,h);
-  for(let i=0;i<1400;i++){
-    const u=(t-.21-(i%127)/277)*2;
-    if(u<=0||u>=1)continue;
-    const side=i%2?1:-1;
-    const x=w*.5+h*(side*(.26+.083*Math.sin(i*12))+u*(.24+.26*Math.cos(i)));
-    const y=h*(.62+.086*Math.cos(i*13)-u*(.33+.46*Math.sin(i*7)));
-    const size=h*(.0017+.0038*(i%13)/13);
-    c.globalAlpha=Math.sin(u*Math.PI);
-    c.fillStyle=["#33252b","#ffeb98","#8f613c","#fffbd0","#38202a"][i%5];
-    c.fillRect(x,y,size,size);
-  }
 }

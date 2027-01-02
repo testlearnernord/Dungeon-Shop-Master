@@ -140,5 +140,5 @@ export function winterCart({scene,lens,lamp}:EscapeStage){
       -.39+.18*wake+.306*look+.177*lean+.015*rock,
       motion*(-.32+.19*wake+.12*look-.09*Math.sin(t*.81)*(1-look))+.012*rock);
   }
-  return Object.assign(draw,{ready:()=>ready,dispose:faces.dispose});
+  return Object.assign(draw,{seated:()=>riding,ready:()=>ready,dispose:faces.dispose});
 }

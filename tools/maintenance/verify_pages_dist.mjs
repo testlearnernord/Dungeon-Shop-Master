@@ -5,7 +5,7 @@
 import {existsSync,readFileSync,readdirSync,statSync} from "node:fs";
 import {resolve,join,relative,sep} from "node:path";
 import {pathToFileURL} from "node:url";
-import {verifyHqPreviewDeployment,HQ_PREVIEW_PATH} from "../asset_generation/hq_hero_preview_assets.mjs";
+import {merchantAsset,verifyHqPreviewDeployment,HQ_PREVIEW_PATH} from "../asset_generation/hq_hero_preview_assets.mjs";
 import {verifyHqBakedDeployment,HQ_ANATOMY_PATH} from "../asset_generation/hq_anatomical_release_assets.mjs";
 
 const BASE="/Dungeon-Shop-Master/";
@@ -94,10 +94,14 @@ export function verifyPagesDist(root){
     requireFile(join(modelDir,name),"Required curated/generated model");
   const audio=checkMirrored(project,"audio");
   const models=checkMirrored(project,"assets/models");
+  const merchant=merchantAsset(project);
+  const rig=requireFile(join(dist,"assets/models",merchant.name),"Galvik rig");
+  verifyGlb(rig);
+  if(!merchant.bytes.equals(readFileSync(rig)))throw Error("Published Galvik rig differs from the HQ bind skin");
   const hq=verifyHqPreviewDeployment(dist);
   if(existsSync(resolve(project,"public",HQ_ANATOMY_PATH)))throw Error("HQ baked library leaked into public tree");
   const anatomy=verifyHqBakedDeployment(dist,process.env.HQ_ANATOMY_BAKE==="required");
-  return {base:BASE,htmlAssets:assets.length,audio,models,hq,anatomy};
+  return {base:BASE,htmlAssets:assets.length,audio,models,galvikBytes:merchant.bytes.length,hq,anatomy};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
   const result=verifyPagesDist(process.cwd());

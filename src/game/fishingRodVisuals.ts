@@ -19,7 +19,7 @@ import type {ScreenPull} from "./fishingPullPresentation.ts";
 export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPond:()=>CellarPondPlacement=()=>DEFAULT_CELLAR_POND,waterY=CELLAR_FLOOR_Y+.09){
   const rig=new TransformNode("fishing-first-person-rod-rig",scene);
   rig.parent=camera;
-  rig.position.set(.36,-.32,.58);
+  rig.position.set(.045,-.012,.272);
 
   const wood=new StandardMaterial("fishing-rod-polished-wood",scene);
   wood.diffuseColor=new Color3(.30,.19,.10);
@@ -206,6 +206,9 @@ export function setupFishingRodVisuals(scene:Scene,camera:UniversalCamera,getPon
         basePitch+dy*.000025))+tug.pitch;
     },
     get isResolving(){return resolveRemaining>0;},
+    get grip(){
+      return active?Vector3.TransformCoordinates(Vector3.Lerp(points[0],points[1],.19),rig.computeWorldMatrix(true)):undefined;
+    },
     get isVisible(){return rig.isEnabled()&&active;},
     get fishPull(){return hookedFish.pullDirection;},
     get cameraPull(){return hookedFish.cameraTug;},

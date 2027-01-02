@@ -95,6 +95,9 @@ export function buildHighlands(scene:Scene,entrance:number,walkable:boolean){
   // outside either jamb and look back along the exterior of the tunnel.
   if(walkable)for(let i=-54;i<54;i++){
     const x=i*.6;
+    // The inside faces are at ±2.35 m. End both banks inside the
+    // masonry (±2.40) so looking back still shows a continuous hillside.
+    if(i>=-4&&i<4)continue;
     const edge=(u:number):Point=>[u,height(u,gate),gate];
     const back=(u:number):Point=>[u,height(u,gate)+3,-12];
     tri(edge(x),edge(x+.6),back(x),rgb("#8fa645"));

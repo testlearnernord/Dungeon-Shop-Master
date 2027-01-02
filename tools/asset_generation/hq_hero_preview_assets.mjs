@@ -4,6 +4,8 @@
 import {readFileSync,readdirSync,statSync} from "node:fs";
 import {resolve,join} from "node:path";
 import {createHash} from "node:crypto";
+import {parseGlb} from "./build_hq_hero_candidates.mjs";
+import {compactCandidate} from "./build_hq_hero_library.mjs";
 import {generateGearModels} from "./build_gear_models.mjs";
 
 export const HQ_PREVIEW_PATH="assets/models/hq-hero-preview/";
@@ -39,27 +41,42 @@ export function readHqPreviewAssets(directory,{deployed=false}={}){
 
 /** Only an explicitly constructed preview build/server receives these files. */
 export function hqPreviewAssetsPlugin(directory){
-  const files=readHqPreviewAssets(directory);
+  return modelPlugin("dsm-hq-preview-assets",HQ_PREVIEW_PATH,readHqPreviewAssets(directory));
+}
+
+// The merchant needs the same weights and joints even in legacy NPC tests.
+// Omit the roster's animation library, textures and unused material graph.
+export function merchantAsset(root=process.cwd()){
+  const input=readFileSync(resolve(root,"assets/tripo/source/muscular male 3d model (1).glb"));
+  const {bytes}=compactCandidate(input,[],parseGlb,s=>Buffer.from(s),b=>new TextDecoder().decode(b),true);
+  return {name:"galvik-"+digest(bytes).slice(0,16)+".glb",bytes:Buffer.from(bytes)};
+}
+export function merchantAssetPlugin(){
+  const {name,bytes}=merchantAsset(),path="assets/models/";
+  return {...modelPlugin("dsm-merchant",path,new Map([[name,bytes]])),
+    config:()=>({define:{"import.meta.env.GALVIK_RIG":JSON.stringify(path+name)}})};
+}
+function modelPlugin(name,path,files){
   return {
-    name:"dsm-hq-preview-assets",
+    name,
     configureServer(server){
       const base=server.config.base;
       server.middlewares.use((req,res,next)=>{
         const url=(req.url??"").split("?")[0];
-        const prefix=base+HQ_PREVIEW_PATH;
+        const prefix=base+path;
         // Vite may strip its configured base before downstream middleware.
         const relative=url.startsWith(prefix)?url.slice(prefix.length):
-          url.startsWith("/"+HQ_PREVIEW_PATH)?url.slice(HQ_PREVIEW_PATH.length+1):null;
+          url.startsWith("/"+path)?url.slice(path.length+1):null;
         if(relative===null)return next();
         const data=files.get(relative);
-        if(!data){res.statusCode=404;res.end();return;}
+        if(!data)return next();
         res.setHeader("Content-Type",relative.endsWith(".glb")?"model/gltf-binary":"application/json");
         res.setHeader("Content-Length",data.length);
         res.end(data);
       });
     },
     generateBundle(){
-      for(const [name,source] of files)this.emitFile({type:"asset",fileName:HQ_PREVIEW_PATH+name,source});
+      for(const [name,source] of files)this.emitFile({type:"asset",fileName:path+name,source});
     },
   };
 }

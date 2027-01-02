@@ -34,6 +34,10 @@ export function merchantActionPose(action:MerchantAction|null,progress:number):M
     coinVisible:action==="checkout"&&t>.16&&t<.83,
   };
 }
+/** Exclude camera cuts and passive travel from both gait and step audio. */
+export function merchantWalkDistance(displacement:number,seated:boolean){
+  return !seated&&displacement>.001&&displacement<.5?displacement:0;
+}
 export interface MerchantGaitPose {
   readonly leftSwing:number;
   readonly rightSwing:number;
