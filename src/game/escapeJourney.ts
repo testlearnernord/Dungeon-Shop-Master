@@ -70,17 +70,17 @@ export function cartBeat(time:number,reduced=false){
     change:ease(time,16.12,17.92),lean:ease(time,15.4,18.53)};
 }
 
-// In seconds within each conversation. Long pauses and exploration between
-// exchanges are deliberate. The last line is heard only in the bedroom.
+// In seconds from the start of each exchange. Allow quiet walking between
+// conversations. Galvik only answers the invitation back at the portrait.
 export const homeLines={
-  lane:[[.15,2.1,true,"You took your time."],[2.65,5.35,false,"I… had to lock up."]],
-  bread:[[.25,2.15,true,"Did you bring the bread?"],[2.58,4,false,"Most of it."],
-    [4.42,8.07,true,"Oh, you didn’t! You hollowed it out again!"],
-    [8.78,11,false,"Had to check it was fresh."],[11.3,13.43,true,"All the way through?"]],
-  slow:[[.29,1.98,true,"Are you limping?"],[2.38,3.54,false,"No."],
-    [3.83,6.83,true,"Then why are we walking so slowly?"],
-    [7.28,10.22,false,"I know where the road ends."],[10.61,13.72,true,"Well… we can stand here a while."]],
-  hand:[[.63,2.58,true,"Give me your hand."],[2.99,6.58,true,"We could take the long way tomorrow."]],
+  lane:[[.15,1.98,true,"Who locked up?"],[2.25,5.63,false,"Tettel. Gave him the key and everything."]],
+  bread:[[.25,2.52,true,"Did you go back and check?"],[3.18,4.2,false,"Once."],
+    [5.1,8.52,false,"I didn’t go in. I just tried the door."],
+    [9.08,10.96,true,"And was it locked?"],[11.52,13.43,false,"Course it was."]],
+  slow:[[.29,2.52,true,"How much bread did you have?"],[2.87,3.98,false,"A bit."],
+    [4.42,7.27,true,"My thumb went straight through that loaf."],
+    [7.85,9.33,false,"I missed dinner."],[9.91,13.94,true,"Come home for it, then. It’s only down the road."]],
+  hand:[[.63,1.55,true,"Here."],[2.65,7.25,true,"Leave him the key tomorrow. We’ll go the long way round."]],
   tomorrow:[[.46,2.48,false,"I’d like that."]],
 } as const;
 export type Exchange=keyof typeof homeLines;

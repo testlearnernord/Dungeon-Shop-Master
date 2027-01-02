@@ -765,7 +765,7 @@ cashier=setupCashierHud(canvas,camera,store,()=>npcVisuals.readyCheckoutHeroId()
 let prologueAction=prologue?createPrologueAction(scene,employeeVisuals.tettel,hqOwner):undefined;
 if(prologue){
   worldClockPacer.setPaused("prologue",true);
-  prologue.mount(scene,camera,canvas,threshold.door,forgeVisuals.flash,()=>{
+  prologue.mount(scene,camera,canvas,threshold.door,()=>{
     prologueAction?.dispose();prologueAction=undefined;employeeVisuals.reset();
     worldClockPacer.setPaused("prologue",false);
     ignoreNextClockFrame=true;

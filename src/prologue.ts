@@ -7,7 +7,7 @@ import {createProloguePicture} from "./prologuePicture.ts";
 import {SHOP_PORTAL_X,SHOP_PORTAL_DOOR_Z} from "./game/shopPortal.ts";
 import type {GameSfx} from "./gameSfx.ts";
 import type {Scene} from "@babylonjs/core/scene";
-import {PROLOGUE_SECONDS,PrologueTime,prologueVoiceGap,prologueFrame,prologueAccent} from "./game/galvikPrologue.ts";
+import {PROLOGUE_SECONDS,PrologueTime,prologueFrame,prologueAccent} from "./game/galvikPrologue.ts";
 import {galvikSprite} from "./galvikPowerSprites.ts";
 import type {SceneSoundtrack} from "./soundtrack.ts";
 import "./prologue.css";
@@ -20,6 +20,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
   const chapter=root.querySelector<HTMLElement>(".prologue-chapter")!;
   const title=root.querySelector<HTMLElement>(".prologue-title")!;
   const dialogue=root.querySelector<HTMLElement>(".prologue-dialogue")!;
+  const speaker=dialogue.querySelector("span")!;
   const caption=dialogue.querySelector("p")!;
   const progress=root.querySelector<HTMLElement>(".prologue-progress")!;
   const pause=root.querySelector<HTMLButtonElement>("#pause-prologue")!;
@@ -35,6 +36,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
   const voice=new Audio();
   voice.hidden=true;voice.preload="auto";voice.volume=sfx.soundVolume||.65;
   root.append(voice);
+  voiceButton.title="Original voice excerpts · unrecorded lines are captioned";
   let voiced=sfx.soundEnabled&&sfx.soundVolume>0;
   let active=true,started=false,paused=false,skipped=false,leaving=false;
   let current=prologueFrame(0,motion.matches);
@@ -42,7 +44,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
   let picture:ReturnType<typeof createProloguePicture>;
   let candle:ReturnType<typeof promiseCandle>;
   let lens:FreeCamera,fill:PointLight,restore:()=>void;
-  let portal:ReturnType<typeof createThresholdDoor>,strike:()=>void;
+  let portal:ReturnType<typeof createThresholdDoor>;
   game.inert=true;
   title.prepend(galvikSprite("eye"));
   root.hidden=false;
@@ -83,17 +85,11 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
   function setVoice(enabled:boolean){
     voiced=enabled;blocked=false;playing=false;
     if(enabled){
-      if(!voice.src||voice.error)voice.src=import.meta.env.BASE_URL+"audio/voice/galvik-prologue.mp3?v=promise";
+      if(!voice.src||voice.error)voice.src=import.meta.env.BASE_URL+"audio/voice/galvik-prologue-alric.mp3";
       if(time.seconds>0)voice.currentTime=time.seconds;
     }
     sync();
   }
-  function syncVoiceGap(){
-    const muted=prologueVoiceGap(voice.currentTime);
-    if(voice.muted!==muted)voice.muted=muted;
-  }
-  voice.addEventListener("timeupdate",syncVoiceGap,{signal});
-  voice.addEventListener("seeking",syncVoiceGap,{signal});
   voice.addEventListener("playing",()=>{playing=true;sync();},{signal});
   voice.addEventListener("waiting",()=>{playing=false;sync();},{signal});
   voice.addEventListener("ended",()=>{playing=false;sync();},{signal});
@@ -151,7 +147,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       fill.range=5;fill.renderPriority=10;
       picture=createProloguePicture(scene,root);
     },
-    mount(scene:Scene,player:FreeCamera,canvas:HTMLCanvasElement,entrance:typeof portal,flash:()=>void,onReturn:()=>void){
+    mount(scene:Scene,player:FreeCamera,canvas:HTMLCanvasElement,entrance:typeof portal,onReturn:()=>void){
       player.detachControl();
       lens=new FreeCamera("galvik-prologue",Vector3.Zero(),scene);
       lens.minZ=.012;
@@ -159,15 +155,19 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       candle=promiseCandle(scene,true);
       candle.parent=scene.getMeshByName("counter-top");
       candle.position.set(-.409,.06,.093);
-      strike=flash;
       portal=entrance;
       const labels=scene.meshes.filter(mesh=>mesh.isVisible&&
         (mesh.name==="employee-label-tettel"||mesh.name.startsWith("npc-")&&mesh.name.endsWith("-label")));
+      // The first customers are already queued behind the portal. Keep
+      // their real avatars out of Alric’s shot until the shop clock starts.
+      const queue=scene.transformNodes.filter(node=>node.name.startsWith("npc-")&&!node.parent&&node.isEnabled());
+      for(const actor of queue)actor.setEnabled(false);
       for(const label of labels)label.isVisible=false;
       restore=()=>{
         scene.activeCamera=player;
         candle.dispose();fill.dispose();lens.dispose();
-        portal.root.setEnabled(true);
+        portal.pose(0);portal.root.setEnabled(true);
+        for(const actor of queue)actor.setEnabled(true);
         for(const label of labels)label.isVisible=true;
         player.attachControl(canvas,true);canvas.focus({preventScroll:true});
         onReturn();
@@ -187,18 +187,21 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
         music.setScene("shop");
       }
       const previous=time.seconds;
-      if(voiced)syncVoiceGap();
       const t=advancing?time.sample(now,playing?voice.currentTime:null):previous;
       if(t>=PROLOGUE_SECONDS){finish();return null;}
       const frame=prologueFrame(t,motion.matches);
       current=frame;
       const cue=prologueAccent(previous,t);
-      if(cue==="forge-hammer"&&!motion.matches)strike();
+
       if(cue)sfx.play(cue);
-      music.setPrologueGain(playing ? .52+.48*Math.max(0,t-102.6)/2.5 : 1);
+      // Duck the score only under speech actually present on the cut.
+      const distance=Math.min(Math.abs(t-34.75)-.69,Math.abs(t-61)-1.21);
+      music.setPrologueGain(playing?.52+.48*Math.max(0,Math.min(1,distance/.36)):1);
       const pulse=motion.matches?0:Math.sin(t*2.52);
-      const atDoor=frame.id==="threshold"||frame.id==="footsteps";
-      portal.root.setEnabled(atDoor);
+      const atDoor=frame.id==="threshold";
+      candle.setEnabled(frame.id!=="credit");
+      portal.root.setEnabled(atDoor||frame.id==="home");
+      portal.pose(atDoor?Math.min(1,(t-8)/1.21):0);
       portal.glow.visibility=.36+.09*pulse;
       lens.position.set(frame.x,frame.y,frame.z);
       aim.set(frame.aimX,frame.aimY,frame.aimZ);
@@ -222,7 +225,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
         fill.intensity=.24;
       }
       if(atDoor){
-        fill.position.set(SHOP_PORTAL_X,1.53,SHOP_PORTAL_DOOR_Z-1.3);
+        fill.position.set(SHOP_PORTAL_X-.7,1.86,SHOP_PORTAL_DOOR_Z-1.72);
         fill.diffuse.set(.57,.33,1);fill.intensity=.85+.16*pulse;
       }
       if(started&&root.dataset.shot!==frame.id)root.dataset.shot=frame.id;
@@ -230,6 +233,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       chapter.style.opacity=String(Math.max(0,Math.min(1,9-t)));
       title.style.opacity=String(frame.title);
       dialogue.style.opacity=String(frame.captionAlpha);
+      if(speaker.textContent!==frame.speaker)speaker.textContent=frame.speaker;
       if(caption.textContent!==frame.caption)caption.textContent=frame.caption;
       progress.style.transform="scaleX("+frame.fraction+")";
       return lens;

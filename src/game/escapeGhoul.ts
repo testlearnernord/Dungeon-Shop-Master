@@ -107,13 +107,10 @@ export function createGhoul({scene,lens,lamp}:EscapeStage,{state,sfx,overlay,pla
     }
   }
   function caption(){
-    if(interval)return wave.state.outcome==="retreat"?lines["ghoul.retreat"]:lines["ghoul.next"];
-    if(!wave.index&&age<1.6)return lines["ghoul.awake"];
-    if(!wave.index&&age<3.12)return lines["ghoul.hands"];
-    if(age>(wave.index?3.2:5.72))return "";
-    const lead=wave.party[0];
-    return lead.buyer?lines["ghoul.buyer"]:wave.index===2?lines["ghoul.trio"]:
-      wave.index?lines["ghoul.pair"]:lines["ghoul.me"];
+    if(interval)return wave.state.outcome==="retreat"?lines["ghoul.retreat"]:"";
+    if(wave.index===2&&age<3.2&&wave.party.some(hero=>hero.buyer))return lines["ghoul.forged"];
+    if(wave.index||age<1.42||age>5.28)return "";
+    return wave.party[0].buyer?lines["ghoul.buyer"]:lines["ghoul.me"];
   }
   return {
     controls,score:"combat",caption,
@@ -169,15 +166,13 @@ export function createGhoul({scene,lens,lamp}:EscapeStage,{state,sfx,overlay,pla
       return ended?0:-1;
     },
     finish(t,still){
-      const {state:fight,player:a,party}=wave;
+      const {state:fight,player:a}=wave;
       const dead=a.hp===0,draw=fight.outcome==="draw";
       const fall=dead?ease(t,0,.94):0;
-      const killer=fight.events.find(e=>e.kind==="death"&&e.actorId===a.id)?.targetId;
-      const sword=party.find(h=>h.id===killer)?.role==="tank";
       lens.position.y=1.42-1.23*fall;
       lens.rotation.set(heading.x*(1-fall)-.4*fall,heading.y,still?0:.89*fall);
       flames(time+t);hands.pose(followThrough(a,t),time+t,fall,false,still);paintHeroes(t);
-      const line=dead?(sword?lines["ghoul.sword"]:lines["ghoul.spear"]):draw?lines["ghoul.draw"]:lines["ghoul.won"];
+      const line=!dead&&draw?lines["ghoul.draw"]:"";
       const blood=dead&&t<.42;
       return {phase:dead?"slain":draw?"stalemate":"survived",caption:t>.68?line:"",
         flashColor:blood?"#9e1912":"#070509",

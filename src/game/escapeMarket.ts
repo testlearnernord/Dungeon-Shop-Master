@@ -21,10 +21,10 @@ export function createMarket(stage:EscapeStage,context:EscapeContext):EscapeStor
   // Accept input as soon as the order appears. Leave the buyer enough
   // time to finish speaking before the reply and handoff, even on a tap.
   const sales:number[]=[];
-  const pieAt=2.55,secondArrival=2.62,giftTime=2.46;
+  const pieAt=2.55,secondArrival=7.1,giftTime=5.68;
   let hand:ReturnType<typeof scene.getTransformNodeByName>=null;
   const arrive=(i:number)=>i===0?ease(time,0,pieAt):
-    sales.length?ease(time-sales[0],.25,secondArrival):0;
+    sales.length?ease(time-sales[0],4.37,secondArrival):0;
   const canServe=()=>{
     if(sales.length>=2||arrive(sales.length)<1)return false;
     const dx=(sales.length ? .55 : -.55)-lens.position.x,dz=3.32-lens.position.z;
@@ -32,7 +32,7 @@ export function createMarket(stage:EscapeStage,context:EscapeContext):EscapeStor
   };
   function customer(i:number,arrival:number,paid:number,speaking:boolean){
     const root=cast.roots[i],side=i?1:-1;
-    const turn=i?2.16:1.04,exit=Math.max(0,paid-turn-.36);
+    const turn=i?5.38:4.19,exit=Math.max(0,paid-turn-.36);
     // Head for the well, then keep walking up the lane even if Galvik
     // leaves the second order sitting on the counter all afternoon.
     const lane=ease(exit,0,2.1);
@@ -65,7 +65,7 @@ export function createMarket(stage:EscapeStage,context:EscapeContext):EscapeStor
     gift.rotation.y=.42+Math.PI*2*give;
     for(let i=0;i<2;i++){
       const paid=i<sales.length?time-sales[i]:-1;
-      const buyer=customer(i,arrive(i),paid,arrive(i)===1&&paid<0||i===1&&paid>=0&&paid<2);
+      const buyer=customer(i,arrive(i),paid,arrive(i)===1&&paid<0||paid>=(i?1.67:2.13)&&paid<(i?4.39:4.11));
       const pass=ease(paid,0,.91),side=i?1:-1;
       const goods=parcel[i];
       goods.position.set(side*.78*(1-pass)+(buyer.x-side*.33)*pass,
@@ -95,16 +95,23 @@ export function createMarket(stage:EscapeStage,context:EscapeContext):EscapeStor
     },
     interact(){
       if(!canServe())return false;
-      const end=sales.length?sales[0]+secondArrival+2.72:pieAt+2.64;
+      const end=sales.length?sales[0]+secondArrival+2.17:pieAt+3.84;
       sales.push(Math.max(time,end));
       if(sales.length===2){heading.copyFrom(lens.rotation);lastPosition.copyFrom(lens.position);}
       context.sfx.play("register-cash");return true;
     },
     caption(){
-      if(time<pieAt)return thresholdLines["market.butter"];
-      if(sales.length===2)return time<sales[1]?thresholdLines["market.drops"]:thresholdLines["market.extra"];
-      if(sales.length===1&&time<sales[0])return thresholdLines["market.pie"];
-      if(sales.length===1&&arrive(1)<1)return thresholdLines["market.back"];
+      if(time<pieAt)return "";
+      if(sales.length===2){
+        const age=time-sales[1];
+        return age<0?thresholdLines["market.drops"]:age<1.67?thresholdLines["market.left"]:
+          age<4.39?thresholdLines["market.extra"]:thresholdLines["market.did"];
+      }
+      if(sales.length===1&&arrive(1)<1){
+        const age=time-sales[0];
+        return age<0?thresholdLines["market.pie"]:age<2.13?thresholdLines["market.why"]:
+          age<4.11?thresholdLines["market.mill"]:thresholdLines["market.back"];
+      }
       const serve=canServe()?"   ·   E":"";
       return (sales.length?thresholdLines["market.drops"]:thresholdLines["market.pie"])+serve;
     },

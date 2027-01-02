@@ -123,7 +123,7 @@ export function createGlass(stage:EscapeStage,context:EscapeContext):EscapeStory
       lens.position.set(x,1.7+y,z);
       lens.rotation.set(heading.x*(1-tilt)+tilt*((reduced?-.23:-.69)*(1-read)+1.24*read*(1-lift)-(reduced?.52:.54)*lift),
         wrap(heading.y)*(1-tilt),reduced?0:.09*lift*Math.sin(t*3));
-      return {phase:t<1.45?"glass":t<4.14?"paper":"lift",caption:t>=4.1?thresholdLines["glass.down"]:"",
+      return {phase:t<1.45?"glass":t<4.14?"paper":"lift",caption:t<.84?thresholdLines["glass.care"]:"",
         blackout:ease(t,7.53,8.52),done:t>=8.56};
     },dispose(){table.dispose();},
   };

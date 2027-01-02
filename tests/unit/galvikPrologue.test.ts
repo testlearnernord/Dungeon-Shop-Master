@@ -1,37 +1,39 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {hasRoomPicture,lines,PROLOGUE_SECONDS,PrologueTime,prologueVoiceGap,prologueFrame,prologueAccent,shots} from "../../src/game/galvikPrologue.ts";
+import {hasRoomPicture,lines,PROLOGUE_SECONDS,PrologueTime,prologueFrame,prologueAccent,shots} from "../../src/game/galvikPrologue.ts";
 
-test("the entire monologue has non-overlapping captions on the same timeline as the shots",()=>{
+test("the prologue has non-overlapping captions on the same timeline as the shots",()=>{
   let end=0;
-  for(const [a,b,text] of lines){
+  for(const [a,b,text,speaker] of lines){
+    assert.equal(prologueFrame((a+b)/2).speaker,speaker);
     assert.ok(a>=end&&a<b&&b<=PROLOGUE_SECONDS);
     assert.equal(prologueFrame((a+b)/2).caption,text);
     assert.equal(prologueFrame(b).caption,"");
     end=b;
   }
-  assert.equal(prologueFrame(34).id,"portrait");
-  assert.equal(prologueFrame(64).id,"tettel");
-  assert.equal(prologueFrame(50).id,"forge");
+  assert.equal(lines.length,27);
+  assert.equal(lines.filter(([, ,line])=>/bloody/i.test(line)).length,1);
+  assert.equal(prologueFrame(34).id,"contract");
+  assert.match(prologueFrame(34.4).caption,/Well, love/);
+  assert.equal(prologueFrame(48).id,"forge");
+  assert.equal(prologueFrame(53).id,"table");
   assert.equal(prologueFrame(60).id,"trap");
   assert.match(prologueFrame(60).caption,/spikes/);
-  assert.equal(prologueAccent(60.8,61),"hero-death");
-  assert.equal(prologueFrame(83.62).id,"wall");
-  assert.match(prologueFrame(83.62).caption,/wall/);
-  assert.equal(prologueAccent(83.52,83.8),"wall-raise");
-  assert.equal(prologueFrame(74).id,"catacombs");
+  assert.equal(prologueAccent(62.1,62.3),"hero-death");
+  assert.equal(prologueFrame(75).id,"tettel");
+  assert.equal(prologueFrame(85.6).id,"wall");
+  assert.equal(prologueAccent(85.4,85.6),"wall-raise");
   assert.equal(prologueFrame(103).title,1);
 });
 
-test("the candle replaces both obsolete boot passages without silencing the adjacent lines",()=>{
-  assert.equal(prologueFrame(10).id,"promise");
-  assert.match(prologueFrame(13).caption,/candle/);
-  for(const [a,b,text] of lines){
-    assert.doesNotMatch(text,/boot/i);
-    const silent=/Tettel I’d|candle|Leave a light/.test(text);
-    assert.equal(prologueVoiceGap(a),silent);
-    assert.equal(prologueVoiceGap(b),silent);
-  }
+test("Alric spells his name on credit and Galvik remembers it at the grave",()=>{
+  assert.equal(prologueFrame(5).id,"promise");
+  assert.match(prologueFrame(5).caption,/burns down/);
+  assert.equal(prologueFrame(31).id,"credit");
+  assert.equal(prologueFrame(31).caption,"Alric. With a C.");
+  assert.equal(prologueFrame(98).id,"marker");
+  assert.equal(prologueFrame(98).caption,"With a C.");
+  assert.equal(prologueFrame(98).speaker,"Galvik");
 });
 
 test("lenses stay finite, reduced motion holds a live pose per shot, last dolly lands at spawn",()=>{
@@ -70,17 +72,17 @@ test("a delayed or buffering voice cannot be overtaken by the camera",()=>{
   assert.ok(silent.sample(109000,null)>=PROLOGUE_SECONDS);
 });
 
-test("hammer and footsteps are crossed once and never batched after stalls",()=>{
-  assert.equal(prologueAccent(49.74,49.92),"forge-hammer");
-  assert.equal(prologueAccent(49.92,50.1),undefined);
-  assert.equal(prologueAccent(90.3,90.68),"hero-step");
+test("glass and footsteps are crossed once and never batched after stalls",()=>{
+  assert.equal(prologueAccent(19.02,19.22),"copper-roll");
+  assert.equal(prologueAccent(19.22,19.31),undefined);
+  assert.equal(prologueAccent(102.7,103),"hero-step");
   assert.equal(prologueAccent(54,58.4),undefined);
 });
 
 test("the moving lens eases into and out of every cut without a held frame",()=>{
   for(const [i,shot] of shots.entries()){
     const end=shots[i+1]?.at??PROLOGUE_SECONDS;
-    assert.ok(shot.fade>=1.5&&end-shot.at-shot.fade>4.5);
+    assert.ok(shot.fade>=.28&&end-shot.at-shot.fade>1.3);
     assert.equal(prologueFrame(shot.at).fade,1);
     assert.equal(prologueFrame((shot.at+end)/2).fade,0);
     if(i>0)for(const sign of [-1,1]){

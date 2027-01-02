@@ -11,7 +11,7 @@ import {pageant} from "./escapePageant.ts";
 import {cottage} from "./escapeCottage.ts";
 import {companion} from "./escapeCompanion.ts";
 import {countryside} from "./escapeFields.ts";
-import {dialogue,thresholdLines as lines} from "./escapeDialogue.ts";
+import {barleyWind,thresholdLines as lines} from "./escapeDialogue.ts";
 import {ease,homeSpeech,type Exchange} from "./escapeJourney.ts";
 import {scoreEffects,type EscapeStage,type EscapeContext,type EscapeStory} from "./escapeStage.ts";
 import type {GameState} from "./gameState.ts";
@@ -46,17 +46,17 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
     }
     sparks.flush();
   }
-  const voices=dialogue(context.sfx,["lane","bread","slow","hand","tomorrow"],true);
+  const wind=barleyWind(context.sfx);
   const bedroom=new FreeCamera("one-more-walk",portraitLanding(context.state)??new Vector3(-.85,1.7,-10.46),context.shop);
   bedroom.setTarget(new Vector3(SECRET_DOOR.hingeX+SECRET_DOOR.panelOffset,1.94,SECRET_DOOR.hingeZ));
   const portrait=bedroom.rotation.clone();
   const hinge=context.shop.getTransformNodeByName("galvik-portrait-secret-hinge");
   const heading=lens.rotation.clone(),start=lens.position.clone(),fov=lens.fov;
   let time=0,z=0,x=0,age=0,chapter:Exchange="lane",selected=false,text="",last=0;
-  let still=false,inside=false,duck=0,steps=0,elapsed=0;
+  let still=false,inside=false,steps=0;
   return {
     castReady:love.ready,
-    get gain(){return (1-.34*duck)*(1-ease(last,7.66,10.15));},
+    get gain(){return 1-ease(last,7.66,10.15);},
     get merchantView(){return !inside&&love.contactPoint?{contact:love.contactPoint}:undefined;},
     get score(){return inside?"silence":"home";},
     walk(dt){
@@ -72,16 +72,11 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
       z=p.z=Math.max(-1,Math.min(limit,z+dz*pace));
       steps+=Math.hypot(x-oldX,z-oldZ);
       if(steps>=.71){steps-=.71;context.sfx.play("hero-step");}
-      if(chapter==="lane"&&age>=5.9&&z>=8){chapter="bread";age=elapsed=0;}
-      if(chapter==="bread"&&age>=14&&z>=24){chapter="slow";age=elapsed=0;}
-      const voice=voices.update(time>.94?chapter:undefined);
-      if(time>.94){
-        // A stalled media element must never wall off the rest of the path.
-        elapsed+=dt;
-        age=voice!==undefined&&voice>elapsed-1.6?voice:elapsed;
-      }
+      if(chapter==="lane"&&age>=5.9&&z>=8){chapter="bread";age=0;}
+      if(chapter==="bread"&&age>=14&&z>=24){chapter="slow";age=0;}
+      wind.update();
+      if(time>.94)age+=dt;
       const speech=homeSpeech(chapter,age);
-      duck+=(Number(!!speech.caption)-duck)*Math.min(1,dt*4);
       const target=Math.min(40.76,Math.max(3.54,z+1.57));
       const here=love.root.position.z;
       love.pose(time,dt,here+Math.max(-1.7*dt,Math.min(1.7*dt,target-here)),speech.speechTime);
@@ -96,12 +91,11 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
     caption:()=>text,
     finish(t,reduced){
       const dt=t-last;last=t;
-      duck=1-ease(t,6.42,7.58);
       const take=ease(t,1.42,2.77),turn=ease(t,6.45,8.52),open=ease(t,7.95,9.35);
       const q=ease(t,0,1.36),black=ease(t,9.91,10.88);
       inside=t>=10.89;
-      const elapsed=voices.update(t>=11.53?"tomorrow":"hand",1-black);
-      const takeTime=elapsed??(t>=11.53?t-11.53:t);
+      wind.update(1-black);
+      const takeTime=t>=11.53?t-11.53:t;
       const speech=homeSpeech(t>=11.53?"tomorrow":"hand",takeTime);
       if(!inside){
         evening(time+t,ease(t,5.8,8.2));hingeSound(t);
@@ -130,7 +124,7 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
       return {phase:inside?"portrait":turn?"door":"hand",caption:speech.caption,
         flashColor:"#100b0b",blackout:black*(1-ease(t,10.97,11.91)),rendered:inside,done:t>=15.1};
     },
-    dispose(){voices.dispose();bedroom.dispose();},
+    dispose(){wind.dispose();bedroom.dispose();},
   };
 }
 
@@ -210,7 +204,7 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
   const handle=new Vector3(0,.54,.23),pole=new Vector3(1,-.7,.1);
   const headings=[
     "Directed by   ·   Tettel","Written by   ·   Tettel","Original Score   ·   Tettel",
-    "Emotional Damage   ·   Tettel","Special thanks to Galvik\nfor his continued employment.",
+    "Scenery   ·   Tettel","Special thanks to Galvik\nfor his continued employment.",
   ];
   const text=headings.join("\n\n");
   let time=0,age=-1,opening=-1,clap=-1;
@@ -265,8 +259,8 @@ export function createCredits(stage:EscapeStage,context:EscapeContext):EscapeSto
       if(age<4.2||age>=15.5)return;
       return {text,progress:Math.min(1,(age-4.2)/9.6)};
     },
-    caption:()=>age<0?"":age<2.56?"CONGRATULATIONS!\nYou have broken the curse.":
-      age<4.2?lines["credits.free"]:headings[age<6.12?0:age<8.04?1:age<9.96?2:age<11.88?3:4],
+    caption:()=>age<0?"":age<4.2?"CONGRATULATIONS!\nYou have broken the curse.":
+      headings[age<6.12?0:age<8.04?1:age<9.96?2:age<11.88?3:4],
     finish(t,reduced){
       age=15.5+t;
       const cover=curtains(t,reduced);

@@ -87,6 +87,7 @@ export function verifyPagesDist(root){
   for(const music of REQUIRED_MUSIC)
     requireFile(join(audioDir,music),"Canonical soundtrack");
   requireFile(join(audioDir,"voice/galvik-prologue.mp3"),"Prologue narration");
+  requireFile(join(audioDir,"voice/galvik-prologue-alric.mp3"),"The Price of Bread dialogue");
   const ghoul=listFiles(join(audioDir,"sfx/ghoul")).filter(x=>x.endsWith(".wav"));
   const troll=listFiles(join(audioDir,"sfx/cave-troll")).filter(x=>x.endsWith(".mp3"));
   if(ghoul.length!==21||troll.length!==11)

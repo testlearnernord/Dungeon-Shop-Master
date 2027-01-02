@@ -200,7 +200,7 @@ export function createLastCustomer(stage:EscapeStage,context:EscapeContext):Esca
   return {
     castReady,reverseEntrance:true,
     get merchantView(){return embrace.amount>0?{embrace}:undefined;},
-    caption(){return near()?"Tettel?   ·   E":p.z> -11?lines["vigil.trail"]:"";},
+    caption(){return near()?"Tettel?   ·   E":"";},
     interact(){
       if(chosen||!near())return false;
       chosen=true;return true;
@@ -239,7 +239,7 @@ export function createLastCustomer(stage:EscapeStage,context:EscapeContext):Esca
         Math.PI+yaw*(1-look)+.339*glance+.156*hug,reduced?0:-.067*hug);
       sounds(t);waitOrRise(t);
       return {phase:t<10.64?"recognition":"embrace",caption:t<1.46?lines["vigil.enter"]:
-        t>2.19&&t<5.29?lines["vigil.promise"]:t>5.46&&t<8.1?lines["vigil.answer"]:"",
+        t>2.19&&t<5.29?lines["vigil.promise"]:t>5.46&&t<8.32?lines["vigil.answer"]:"",
         blackout:ease(t,14.01,15.91),done:t>=16.47};
     },
     dispose(){worker.dispose();},

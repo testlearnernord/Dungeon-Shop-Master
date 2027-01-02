@@ -240,19 +240,28 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       }
       if(kind==="market"){
         await enclosed();step(2.6);await draw("pie");
-        if(story.caption!().indexOf("Hot this time")<0)throw Error("wrong first order");
+        if(story.caption!().indexOf("cold in the middle")<0)throw Error("wrong first order");
         if(!story.interact!())throw Error("missing pie customer");
         step(1);
-        if(!story.caption!().includes("Hot this time")||story.interact!())throw Error("cut off the first order");
-        step(1.7);
-        if(!story.caption!().includes("bring it back"))throw Error("lost the refund promise");
+        if(!story.caption!().includes("cold in the middle")||story.interact!())throw Error("cut off the first order");
+        step(3);
+        if(!story.caption!().includes("bring it back"))throw Error("lost Galvik’s question");
+        step(2);
+        if(!story.caption!().includes("mill"))throw Error("missing the buyer’s explanation");
+        step(2.4);
+        if(!story.caption!().includes("change it"))throw Error("lost the refund promise");
         step(2.6);await draw("order");
         if(!story.interact!())throw Error("missing honey drop customer");
         step(1);
         if(!story.caption!().includes("honey drops")||story.interact!())throw Error("cut off the second order");
-        step(3.4);await draw("gift");
+        step(1.8);
+        if(!story.caption!().includes("left one"))throw Error("lost the second sweet");
+        step(2);await draw("gift");
+        if(!story.caption!().includes("yesterday"))throw Error("missing the gift’s context");
+        step(2.1);
+        if(!story.caption!().includes("Did I?"))throw Error("forgot the reply");
         if(!scene.getTransformNodeByName("gift")?.isEnabled())throw Error("missing the extra sweet");
-        end=step(.7);
+        end=step(1.1);
         if(sounds.filter(c=>c==="register-cash").length!==2)throw Error("wrong market sale count");
       }
       if(kind==="retirement"){
@@ -297,6 +306,10 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         eye.y=sign?.25:-.25;step(.1);
         p.z=1;step(.1);if(story.interact!())throw Error("remote choice");
         p.z=3.08;step(.1);
+        if(!story.caption!().includes("asked Tettel"))throw Error("missing the question");
+        step(2);
+        if(!story.caption!().includes("say yes"))throw Error("missing Joss’s offer");
+        step(2.5);
         await draw(sign?"sign":"contract");
         if(!story.caption!().includes(sign?"Sign":"Refuse")||!story.interact!()||story.interact!())
           throw Error("not a single deliberate choice");
@@ -478,9 +491,9 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         if(story.score!=="credits"||!story.caption!().includes("broken"))throw Error("no fanfare");
         await draw("kingdom");
         p.z=27;step(2);
-        if(p.z>4.3||!story.caption!().includes("free"))throw Error("escaped the balcony");
+        if(p.z>4.3||!story.caption!().includes("broken"))throw Error("escaped the balcony");
         step(2);
-        if(!story.roll?.text.includes("Emotional Damage"))throw Error("lost the credits");
+        if(!story.roll?.text.includes("Scenery"))throw Error("lost the credits");
         await draw("balcony");await enclosed();
         p.x=1.6;p.z=-5;eye.y=-2.7;end=step(12);
         if(p.z< -2||!sounds.includes("ovation"))throw Error("missed the cheers");
@@ -539,23 +552,24 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
             throw Error("spoon left his fingers");
         }
         if(kind==="replacement"){
+          if(!end&&i===92&&!beat.caption.includes("Take his name off"))throw Error("lost the refusal");
           if(i===41)await draw("ink"+end);
           if(i===164&&end===1)await draw("press");
           if(i===182){
-            if(!beat.caption.includes(end?"renewal":"tomorrow")||sounds.filter(s=>s==="seal-stamp").length!==1)
+            if((end?!beat.caption.includes("renewal"):!!beat.caption)||sounds.filter(s=>s==="seal-stamp").length!==1)
               throw Error("deed and dialogue disagree");
             await draw(end?"renewed":"declined");
           }
         }
         if(kind==="penny"&&i===140){
-          if(!beat.caption.includes(end?"self-employed":"Morning shift")||sounds.filter(s=>s==="seal-stamp").length!==1)
+          if(!beat.caption.includes(end?"Sold to Mr Galvik":"take you")||sounds.filter(s=>s==="seal-stamp").length!==1)
             throw Error("wrong verdict or gavel");
           await draw(end?"sold":"owner");
         }
         if(kind==="retirement"){
           if(p.z>1.47&&p.z<3.36&&Math.abs(p.x)<.91&&p.y>1.66)throw Error("stood through the back");
           if(i===136)await draw("bread");
-          if(i===320&&!beat.caption.includes("thoughtful"))throw Error("lost Tettel's delivery");
+          if(i===320&&!beat.caption.includes("One at a time"))throw Error("lost Tettel's delivery");
         }
         if(kind==="mimic"&&i===134){
           if(!beat.rendered||beat.caption!=="Hundred and one.")throw Error("lost the last coin");
@@ -662,7 +676,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
           await draw("winch");
         }
         if(kind==="credits"&&i===186){
-          if(!beat.caption.includes("after the credits")||scene.getTransformNodeByName("painted-city")!.position.y<8||
+          if(!beat.caption.includes("one more bit")||scene.getTransformNodeByName("painted-city")!.position.y<8||
             scene.getTransformNodeByName("employee-director")?.metadata.tripoStatus!=="ready")throw Error("no director");
           await draw("stage");
           await enclosed();

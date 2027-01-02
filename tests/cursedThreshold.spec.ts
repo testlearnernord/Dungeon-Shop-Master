@@ -68,8 +68,12 @@ test("all three open doors lead back to the same shop across two full escape cyc
     }
     expect(back.collisions&&back.gravity).toBe(true);
     expect((await inspect()).scenes).toBe(count);
-    if(kind==="choices")await expect(page.locator(".ward-verdict")).toContainText(
-      index===0?"Freedom":index===cycle.length?"Home":"Mercy");
+    if(kind==="choices"){
+      const reply=page.locator(".ward-verdict");
+      if(index===0)await expect(reply).toContainText("Alric");
+      else if(index===cycle.length)await expect(reply).toContainText("our house");
+      else await expect(reply).toBeHidden();
+    }
     if(index<3)await still("return-"+kind);
   }
   await place(8);
