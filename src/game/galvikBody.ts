@@ -20,13 +20,15 @@ export type BodyPose={
   ash?:number;
   eye?:number;
   jaw?:number;
+  nod?:number;
+  time?:number;
 };
 const point=(node:TransformNode)=>node.computeWorldMatrix(true).getTranslation();
 const axis=(root:TransformNode,p:Vector3)=>Vector3.TransformNormal(p,root.getWorldMatrix()).normalize();
 
 /** One skin with two viewing modes. A head is only needed when the lens
  * is outside the actor. Socket frames are in metres, relative to the feet. */
-export function createGalvikBody(scene:Scene,name:string,external=false){
+export function createGalvikBody(scene:Scene,name:string,external:boolean|"elder"=false){
   const root=new TransformNode(name,scene);
   const pivot=new TransformNode(name+"-scale",scene);
   pivot.parent=root;pivot.scaling.setAll(1.94);pivot.setEnabled(false);
@@ -71,10 +73,11 @@ export function createGalvikBody(scene:Scene,name:string,external=false){
     // Keep the entire original head as an outage fallback until the face is
     // ready. Clip the source at the collar without touching weights or bones.
     let face:Awaited<ReturnType<typeof visionHead>>;
+    let eyes:TransformNode|undefined;
     if(assets){
-      const eyes=new TransformNode(name+"-eyes",scene);eyes.parent=root;
+      eyes=new TransformNode(name+"-eyes",scene);eyes.parent=root;
       eyes.position.set(0,1.698,-.008);
-      try{face=await visionHead(assets,eyes,"galvik");}
+      try{face=await visionHead(assets,eyes,external==="elder"?"elder":"galvik");}
       catch(e){if(!disposed)console.warn("Galvik head unavailable",e);}
       if(disposed)return;
       if(!face)eyes.dispose();
@@ -133,7 +136,10 @@ export function createGalvikBody(scene:Scene,name:string,external=false){
       }
       if(burn>0)dust??=fallingAsh(scene);
       dust?.update(burn,chains);
-      face?.(0,pose.jaw??0,0,pose.eye??0);
+      if(face&&eyes){
+        eyes.rotation.x=pose.nod??0;
+        face(pose.time??0,pose.jaw??0,0,pose.eye??0);
+      }
       pivot.setEnabled(burn<.965);
     };
   }

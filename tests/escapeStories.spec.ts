@@ -12,7 +12,7 @@ for(const [title,rooms,expected] of [
    ["ghoul"],["pair","trio","slain"]],
   ["the six new escapes, both auction endings and the quiet portrait",
    ["home","boot","penny","penny","ghoul","glass","credits"],
-   ["hand","door","portrait","family","drapes","bid","shift","slain","glass","paper","lift","curtain","encore"]],
+   ["hand","door","portrait","winter","supper","bid","shift","slain","glass","paper","lift","curtain","encore"]],
 ] as const)test(title+" play to completion",async({page},info)=>{
   test.setTimeout(300000);
   const errors:string[]=[];

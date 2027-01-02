@@ -15,11 +15,11 @@ test("every registered effect has one explicit owner and audible category",()=>{
   assert.equal(SFX_CATALOG.find(e=>e.id==="mimic-bite")?.family,"environment");
   assert.equal(SFX_CATALOG.find(e=>e.id==="tower-echo")?.family,"movement");
   assert.equal(SFX_CATALOG.find(e=>e.id==="market-fire")?.family,"environment");
-  for(const name of ["seal-stamp","auction-bell","ovation"]){
+  for(const name of ["seal-stamp","supper-spoon","auction-bell","ovation"]){
     const effect=SFX_CATALOG.find(e=>e.id===name);
     assert.equal(effect?.owner,"world");assert.equal(effect?.family,"environment");
   }
-  assert.equal(SFX_CATALOG.length,65);
+  assert.equal(SFX_CATALOG.length,66);
   const anvil=SFX_CATALOG.find(e=>e.id==="forge-hammer")!;
   assert.equal(anvil.family,"environment");
   assert.equal(passesSfxDebugFilter(anvil.owner,anvil.family,

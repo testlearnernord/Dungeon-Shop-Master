@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {hasRoomPicture,lines,PROLOGUE_SECONDS,PrologueTime,prologueFrame,prologueAccent,shots} from "../../src/game/galvikPrologue.ts";
+import {hasRoomPicture,lines,PROLOGUE_SECONDS,PrologueTime,prologueVoiceGap,prologueFrame,prologueAccent,shots} from "../../src/game/galvikPrologue.ts";
 
 test("the entire monologue has non-overlapping captions on the same timeline as the shots",()=>{
   let end=0;
@@ -21,6 +21,17 @@ test("the entire monologue has non-overlapping captions on the same timeline as 
   assert.equal(prologueAccent(83.52,83.8),"wall-raise");
   assert.equal(prologueFrame(74).id,"catacombs");
   assert.equal(prologueFrame(103).title,1);
+});
+
+test("the candle replaces both obsolete boot passages without silencing the adjacent lines",()=>{
+  assert.equal(prologueFrame(10).id,"promise");
+  assert.match(prologueFrame(13).caption,/candle/);
+  for(const [a,b,text] of lines){
+    assert.doesNotMatch(text,/boot/i);
+    const silent=/Tettel I’d|candle|Leave a light/.test(text);
+    assert.equal(prologueVoiceGap(a),silent);
+    assert.equal(prologueVoiceGap(b),silent);
+  }
 });
 
 test("lenses stay finite, reduced motion holds a live pose per shot, last dolly lands at spawn",()=>{

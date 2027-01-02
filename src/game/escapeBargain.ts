@@ -1,18 +1,13 @@
-import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {DynamicTexture} from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import {aura,contact,metal,Stonework} from "./arenaDressing.ts";
-import {shopFinish,dressShelf} from "./shopJoinery.ts";
-import {buildWorld} from "./world.ts";
-import {createTettelVisual} from "./tettelVisual.ts";
+import {shopFinish} from "./shopJoinery.ts";
 import {thresholdLines as lines} from "./escapeDialogue.ts";
 import {escapeCast,joss} from "./escapeCast.ts";
-import {displayKeepsakes} from "./escapeKeepsakes.ts";
-import {flecks} from "./escapeFlecks.ts";
-import {ease,FORGET_ME_NOT} from "./escapeJourney.ts";
-import {aisle,scoreEffects,type EscapeStage,type EscapeStory,type EscapeContext} from "./escapeStage.ts";
+import {ease} from "./escapeJourney.ts";
+import {scoreEffects,type EscapeStage,type EscapeStory,type EscapeContext} from "./escapeStage.ts";
 import {gildedSign,glass,inkStamp} from "./escapeUnderworld.ts";
 
 export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:EscapeContext):EscapeStory{
@@ -230,95 +225,5 @@ export function createReplacement({scene,lens,lamp,surface}:EscapeStage,context:
         t<2.02?lines["deed.refuse"]:t<4.26?lines["deed.offer"]:t<7.14?lines["deed.answer"]:t<7.72?"":lines["deed.decline"],
         blackout:ease(t,end-.72,end),done:t>=end};
     },
-  };
-}
-
-export function createLastCustomer(stage:EscapeStage,context:EscapeContext):EscapeStory{
-  const {scene,lens,lamp}=stage;
-  buildWorld(scene);
-  scene.lights[0].intensity=.14;
-  scene.fogDensity=.062;scene.fogColor.set(.21,.17,.14);
-  const {wood,woodEdge,iron}=shopFinish(scene);
-  const ruin=new Stonework(scene,"ruin"),thread=metal(scene,"silk","#abaaa0");
-  for(const s of [-1,1]){
-    const rack=new TransformNode("broken-shelf",scene);
-    rack.position.set(s*4.97,-.21,1);rack.rotation.z=s*.27;rack.rotation.y=s>0?Math.PI:0;
-    dressShelf(scene,rack);
-    for(let j=0;j<8;j++){
-      ruin.block(wood,s*(1.69+.38*j),.063,.6+3*Math.sin(j),.13,.09,1.8).rotation.y=j*2.7;
-      const x=s*2.8;
-      const points=Array.from({length:10},(_,i)=>{
-        const angle=i*Math.PI/18;
-        return new Vector3(x+s*(j*.44)*Math.cos(angle),3.94-j*.39*Math.sin(angle),4.75-.28*Math.sin(i*.35));
-      });
-      if(j>0)ruin.add(MeshBuilder.CreateTube("silk",{path:points,radius:.008,tessellation:4},scene),thread,0,0,0);
-      ruin.add(MeshBuilder.CreateTube("silk",{path:[new Vector3(x,3.94,4.75),points[9-j]],radius:.009,tessellation:4},scene),thread,0,0,0);
-    }
-  }
-  ruin.block(woodEdge,0,.39,4.63,.93,.16,.92);
-  ruin.block(wood,0,.89,5,.94,1.36,.14);
-  for(const x of [-.39,.39])ruin.block(iron,x,.23,4.46,.093,.51,.094);
-  ruin.finish();
-  // Keep the key ahead of distant wall torches in the material light budget.
-  const key=lamp(-.68,1.93,3.04,"#ffd49e",1.58,4.3);
-  key.renderPriority=2;
-  const rim=lamp(.89,2.1,5.51,"#a4baff",1.25,3.1);
-  rim.renderPriority=1;
-  contact(scene,0,.014,4.68,2.42,1.81);
-  const dust=flecks(scene,"centuries",112,["#bd976e","#ecc693","#a59c9c"]);
-  const sounds=scoreEffects(context.sfx,[[1.48,"timber-strain"],[4.2,"hero-step"],[5.13,"hero-step"]]);
-  const elder=createTettelVisual(scene,"old-tettel");
-  let ready=false;
-  void elder.ready.then(ok=>{
-    ready=true;
-    if(scene.isDisposed)return;
-    elder.root.setEnabled(ok);
-    for(const mesh of elder.root.getChildMeshes())if(mesh.material){
-      const mat=mesh.material.clone("old-apron");
-      if(mat&&"albedoColor" in mat){
-        Object.assign(mat,{metallic:0,roughness:.97,albedoColor:new Color3(.64,.66,.72),
-          emissiveColor:new Color3(.064,.061,.059)});
-        mesh.material=mat;
-      }
-    }
-  });
-  // The same flower he wears in the shop, only if this campaign earned it.
-  const pin=displayKeepsakes(scene);
-  let pinned=false;
-  const aisleWalk=aisle(lens,1.13,2.35),heading=lens.rotation.clone();
-  let time=0;
-  function pose(clock:number,t:number){
-    const rise=ease(t,1.18,3.63),step=ease(t,3.79,6.78),hug=ease(t,5.59,7.15);
-    elder.root.position.set(0,.31*(1-rise),4.39-.37*rise-.69*step);
-    elder.root.rotation.set(.11-.21*ease(t,0,1.46)+.055*step,Math.PI,0);
-    elder.root.scaling.set(1,.76+.21*rise,1);
-    elder.animate(step>0&&step<.92?"move":"idle",clock,step*.69,null,Infinity,0,.1,"player",false,hug);
-    key.position.z=3.04-1.11*step;
-    for(let i=0;i<112;i++){
-      const y=(i*.618+clock*.027)%1;
-      const r=(.003+.004*Math.cos(i+clock*.47)**2)*Math.sin(y*Math.PI);
-      dust.put(i,1.85*Math.sin(i*94)+.21*Math.sin(clock*.65+i)-.41*y,.09+3.68*y,1.33+i%33*.116,r,r,.003);
-    }
-    dust.flush();
-  }
-  return {
-    castReady:()=>ready,
-    walk(dt){
-      if(ready&&!pinned){
-        pin((context.state.escapeKeepsakes??0)&FORGET_ME_NOT,()=>elder);
-        pinned=true;
-      }
-      time+=dt;pose(time,0);heading.copyFrom(lens.rotation);return aisleWalk.walk();
-    },
-    finish(t,reduced){
-      sounds(t);pose(time+t,t);
-      const q=ease(t,0,1.59),stepToHim=ease(t,3.8,5.5),hug=ease(t,5.56,7.42);
-      lens.position.x=aisleWalk.start.x*(1-q)-.26*hug;lens.position.y=aisleWalk.start.y-.12*stepToHim-.11*hug;
-      lens.rotation.set(heading.x*(1-q)+q*(.34-.18*ease(t,1.4,3.45)+.14*stepToHim+.17*hug),
-        Math.atan2(Math.sin(heading.y),Math.cos(heading.y))*(1-q),reduced?0:-.12*hug);
-      return {phase:t<5.6?"recognition":"embrace",caption:t<2.82?"Tettel?":
-        t<6.24?"How long have you been here, little bastard?":"",blackout:ease(t,7.58,9.34),done:t>=10.26};
-    },
-    dispose(){elder.dispose();},
   };
 }

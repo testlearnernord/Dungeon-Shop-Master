@@ -1,6 +1,6 @@
 import type {GameSfx} from "../gameSfx.ts";
 
-type Take="boot"|"ghoul"|"glass"|"lane"|"bread"|"slow"|"hand"|"tomorrow";
+type Take="ghoul"|"glass"|"lane"|"bread"|"slow"|"hand"|"tomorrow";
 
 /** Each exchange is one mixed recording. A new playthrough owns its own
  * players. A missing file never gates the walk, subtitles or the return. */
@@ -41,6 +41,14 @@ export function dialogue(sfx:GameSfx,names:Take[],outside=false){
 
 /** Text-first cues. Keys stay stable when a take is added or a line is cut. */
 export const thresholdLines={
+  "vigil.enter":"Tettel? It’s me.",
+  "vigil.promise":"I said I’d be back before that candle burned out.",
+  "vigil.answer":"“I know, boss. I blew it out.”",
+  "winter.trail":"Somebody’s walked this way.",
+  "winter.ask":"How did you break the curse?",
+  "winter.no":"“Oh. When they offered me the shop, I said no.”",
+  "winter.could":"You could do that?",
+  "winter.first":"“The first time, aye.”",
   "deed.enter":"“One signature, Mr Galvik. Then you’re free to go.”",
   "deed.read":"You’ve put Tettel’s name on it.",
   "deed.refuse":"No. He’s done his time.",

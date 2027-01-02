@@ -1,50 +1,27 @@
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
 import {Mesh} from "@babylonjs/core/Meshes/mesh";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
-import {Vector3} from "@babylonjs/core/Maths/math.vector";
+import {Quaternion,Vector3} from "@babylonjs/core/Maths/math.vector";
 import {metal,Stonework,contact} from "./arenaDressing.ts";
-import {HqRuntimeHeadAssets} from "./hqHeroRuntimeFace.ts";
-import {visionHead} from "./visionHead.ts";
+import {createHqShopPreviewOwner} from "./hqShopPreviewBootstrap.ts";
+import type {HqHeroPresentation} from "./hqHeroPresentation.ts";
+import type {HqHeroActor} from "./hqHeroSceneAssets.ts";
+import {findArm,orientRigPalm,reachRigWrist,rotateWorldAxis} from "./tettelArmPose.ts";
+import {ease,homeLines} from "./escapeJourney.ts";
 import type {EscapeStage} from "./escapeStage.ts";
 
-/** Brown gown, linen neckline, loose dark hair and the little pendant
- * from the bedroom painting. Her gait is driven by actual metres walked. */
+const point=(n:TransformNode)=>n.computeWorldMatrix(true).getTranslation();
+const wrap=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle));
+
+/** Keep the painted gown and pendant. Locomotion, skin, face and fingers
+ * all belong to one ordinary, full-size HQ actor with a fixed identity. */
 export function companion({scene,lens}:EscapeStage){
   const root=new TransformNode("walking-companion",scene);
-  const waist=new TransformNode("waist",scene);waist.parent=root;
-  const head=new TransformNode("home-gaze",scene);head.parent=waist;head.position.set(0,1.56,-.012);
+  root.position.set(.58,0,3.54);root.rotation.y=-2.98;
   const dress=metal(scene,"chestnut","#632f25",.029),sleeve=metal(scene,"velvet","#462426",.055);
-  const trim=metal(scene,"linen","#f7dfb3",.033),skin=metal(scene,"complexion","#e1a47f",.03);
-  const hair=metal(scene,"walnut","#442621",.078),gold=metal(scene,"filigree","#edad46",.47);
-  const eyes=metal(scene,"eyes","#3a2322");
-  function oval(w:Stonework,m:typeof dress,x:number,y:number,z:number,a:number,b:number,c:number){
-    return w.add(MeshBuilder.CreateSphere("oval",{segments:11,diameterX:a,diameterY:b,diameterZ:c},scene),m,x,y,z);
-  }
-  const standIn=new TransformNode("waiting-portrait",scene);standIn.parent=head;
-  const face=new Stonework(scene,"profile");
-  oval(face,skin,0,-.013,0,.187,.241,.205);
-  oval(face,hair,0,.038,.036,.213,.222,.219);
-  for(const s of [-1,1])oval(face,eyes,.041*s,.002,-.094,.021,.011,.014);
-  oval(face,dress,0,-.062,-.089,.046,.008,.01);face.finish(standIn);
-  let loaded=false;
-  const assets=new HqRuntimeHeadAssets(import.meta.env.BASE_URL);
-  let animate:Awaited<ReturnType<typeof visionHead>>;
-  void visionHead(assets,head,"beloved").then(pose=>{
-    if(pose&&!scene.isDisposed){animate=pose;standIn.setEnabled(false);}
-  }).catch(error=>{if(!scene.isDisposed)console.warn('Portrait fallback',error);}).finally(()=>{loaded=true;});
-  const plait=new Stonework(scene,"locks");
-  for(let i=0;i<14;i++){
-    const r=.134-.0049*i;
-    oval(plait,hair,.014*Math.sin(i*2.7),.018-i*.032,.083+i*.004,r*1.41,r,r);
-  }
-  for(const s of [-1,1])for(let i=0;i<6;i++){
-    const path=Array.from({length:18},(_,k)=>new Vector3(
-      s*(.065+i*.006+.012*Math.sin(k*.5+i*.86)+.016*Math.sin(k*.16)),
-      .068-k*(.014+.0012*i),-.065+.009*k+.018*Math.sin(k*.22+i)));
-    plait.add(MeshBuilder.CreateTube("tendril",{path,radius:.006,tessellation:5},scene),hair,0,0,0);
-  }
-  plait.finish(head);
-  const bodice=new Stonework(scene,"bodice");
+  const gold=metal(scene,"filigree","#edad46",.47),linen=metal(scene,"linen","#f7dfb3",.033);
+  const skirt=new TransformNode("pleated-skirt",scene);skirt.parent=root;
+  const hems=new Stonework(scene,"dress");
   function folds(w:Stonework,m:typeof dress,rings:number[][]){
     const pathArray=rings.map(([y,x,z,dip=0])=>Array.from({length:65},(_,i)=>{
       const a=i/32*Math.PI,r=.037*Math.sin(a*14+y*2)+.016*Math.sin(a*9);
@@ -52,66 +29,144 @@ export function companion({scene,lens}:EscapeStage){
     }));
     w.add(MeshBuilder.CreateRibbon("pleated",{pathArray,sideOrientation:Mesh.DOUBLESIDE},scene),m,0,0,0);
   }
-  folds(bodice,dress,[[.83,.183,.134],[1,.139,.118],[1.23,.193,.162],[1.377,.19,.147,.067]]);
-  folds(bodice,trim,[[1.377,.19,.147,.067],[1.407,.156,.132,.068],[1.423,.124,.114,.05]]);
-  folds(bodice,skin,[[1.423,.124,.114,.05],[1.433,.118,.089,.033],[1.461,.064,.073],[1.56,.058,.068]]);
-  folds(bodice,sleeve,[[.945,.162,.13],[1.009,.149,.124]]);
-  for(let i=-14;i<=14;i++){
-    const y=1.293+Math.abs(i)*.011;
-    oval(bodice,gold,i*.004,y,-.169+.004*Math.abs(i)**1.16,.009,.009,.009);
-  }
-  oval(bodice,gold,0,1.277,-.167,.031,.047,.015);
-  for(let i=0;i<5;i++)oval(bodice,gold,0,1.03+i*.042,-.13-.008*i,.018,.018,.013);
-  bodice.finish(waist);
-  const skirt=new TransformNode("skirt",scene);skirt.parent=root;
-  const hems=new Stonework(scene,"gown");
-  folds(hems,dress,[[.052,.389,.39],[.25,.341,.32],[.55,.266,.24],[.79,.221,.192],[.965,.154,.132]]);
-  folds(hems,sleeve,[[.045,.398,.401],[.132,.389,.39]]);
-  folds(hems,gold,[[.125,.391,.393],[.136,.391,.393]]);
+  folds(hems,dress,[[.052,.399,.41],[.25,.354,.356],[.55,.283,.269],[.79,.237,.219],[1.042,.174,.159]]);
+  folds(hems,sleeve,[[.045,.406,.421],[.132,.397,.41]]);
+  folds(hems,gold,[[.125,.399,.413],[.136,.399,.413]]);
+  folds(hems,sleeve,[[.957,.216,.193],[1.056,.197,.183]]);
   hems.finish(skirt);
-  const arms=[-1,1].map(s=>{
-    const arm=new TransformNode("sleeve",scene);arm.parent=waist;arm.position.set(.19*s,1.355,0);
-    const w=new Stonework(scene,"arm");
-    oval(w,sleeve,0,-.082,0,.156,.284,.183);
-    w.drum(dress,0,-.295,0,.096,.313,.126).rotation.x=.075;
-    w.drum(trim,0,-.468,-.022,.092,.057,.105);
-    oval(w,skin,0,-.532,-.046,.082,.135,.086);
-    for(let i=-1;i<=2;i++)oval(w,skin,i*.016-.009,-.595,-.061,.019,.079-.007*Math.abs(i),.026);
-    w.finish(arm);
-    const boot=new TransformNode("shoe",scene);boot.parent=root;
-    const leather=new Stonework(scene,"shoe");
-    oval(leather,hair,s*.095,.082,-.059,.124,.147,.255);leather.finish(boot);
-    return {arm,boot,s};
-  });
-  const shadow=contact(scene,0,.022,0,1.18,1,.95);shadow.parent=root;
-  const long=contact(scene,.61,.018,-1.7,.76,5.6,.59);long.parent=root;
-  let contactPoint:{point:Vector3;amount:number}|undefined;
-  root.position.set(.58,0,3.54);
-  let distance=0,facing=0,stride=0,attention=0;
-  return {root,get contactPoint(){return contactPoint;},ready:()=>loaded,dispose:()=>assets.dispose(),
-    pose(t:number,dt:number,z:number,jaw:number,hold=0){
+  const yoke=new TransformNode("linen-collar",scene);
+  const necklace=new Stonework(scene,"locket");
+  folds(necklace,linen,[[-.038,.171,.143],[.024,.119,.108]]);
+  for(const s of [-1,1]){
+    const chain=necklace.block(gold,s*.046,-.057,.155,.008,.201,.009);
+    chain.rotation.set(-.31,0,-s*.52);
+  }
+  necklace.ring(gold,0,-.139,.188,.044,.009);
+  necklace.finish(yoke);
+  contact(scene,0,.022,0,1.18,1,.95).parent=root;
+  contact(scene,.61,.018,-1.7,.76,5.6,.59).parent=root;
+  // Bind the loose dark plait to the moving nape. Its ends settle on
+  // the shoulders and keep their own weight when she turns to look back.
+  const plait=new TransformNode("walnut-plait",scene),locks=new Stonework(scene,"locks");
+  const hair=metal(scene,"walnut","#301b1b",.069),light=metal(scene,"chestnut-locks","#4e3026",.057);
+  for(let i=0;i<15;i++){
+    const r=.117-i*.004;
+    locks.add(MeshBuilder.CreateSphere("braid",{segments:9,diameterX:r*1.52,diameterY:r,diameterZ:r},scene),
+      hair,.012*Math.sin(2.7*i),.146-.031*i,-.064-.008*i);
+  }
+  for(const s of [-1,1])for(let i=0;i<12;i++){
+    const path=Array.from({length:18},(_,k)=>new Vector3(
+      s*(.059+i*.003+.014*Math.sin(k*.44+i*.39)+.029*Math.sin(k*.148)),
+      .193-k*(.016+.00065*i),.044-.007*k+.016*Math.sin(k*.23+i)));
+    locks.add(MeshBuilder.CreateTube("tendril",{path,radiusFunction:k=>.011-.00051*k,tessellation:6},scene),
+      i%4?hair:light,0,0,0);
+  }
+  locks.finish(plait);
+  const clasp={point:new Vector3(),amount:0,clasp:true};
+  let caress=0,distance=0,stride=0;
+  let request:HqHeroPresentation|undefined,disposed=false,loaded:boolean|"unavailable"=false;
+  function fit(actor:HqHeroActor){
+    const tunic=scene.getMeshByName(actor.name+":garment:tunic");
+    if(tunic)tunic.material=dress;
+    const nodes=actor.skeleton.bones.map(b=>b.getTransformNode()!);
+    const joint=(part:string)=>nodes.find(n=>n.name.endsWith("mixamorig:"+part))!;
+    const neck=joint("Neck"),arm=findArm(nodes,"Right")!,free=findArm(nodes,"Left")!;
+    const sleeves=[arm,free].map(side=>{
+      const puff=new TransformNode("puffed-sleeve",scene),cloth=new Stonework(scene,"velvet");
+      cloth.add(MeshBuilder.CreateSphere("puff",{diameterX:.19,diameterY:.247,diameterZ:.194,segments:15},scene),dress,0,.068,0);
+      cloth.drum(sleeve,0,.176,0,.156,.047,.14,24);
+      cloth.drum(gold,0,.188,0,.154,.007,.152,24);
+      cloth.finish(puff);
+      return {puff,side};
+    });
+    const tip=joint("RightHandThumb4");
+    const rig=actor.anchor.getChildTransformNodes().find(n=>n.name.endsWith("Armature"))!;
+    const fingers=["Index","Middle","Ring","Pinky","Thumb"].map(f=>[1,2,3].map(i=>joint("RightHand"+f+i)));
+    const palm=new Vector3(-.863,.08,.55).normalize(),forward=new Vector3(-.5,-.49,-.71).normalize();
+    const pole=new Vector3(-.21,-1,.21),bend=Vector3.Cross(forward,palm).normalize();
+    const middle=fingers[1][0];
+    const hand=new TransformNode("companion-grip",scene);
+    function grasp(){
+      return Vector3.Lerp(point(arm.hand),point(middle),.74).addInPlace(palm.scale(.038));
+    }
+    return ()=>{
+      const at=point(neck);
+      yoke.position.set(at.x,at.y-.041,at.z);
+      yoke.rotation.y=root.rotation.y;
+      plait.position.copyFrom(at);plait.rotation.y=root.rotation.y;
+      const natural=Vector3.TransformCoordinates(new Vector3(-.285,1.05,.153),root.computeWorldMatrix(true));
+      reachRigWrist(free,natural,new Vector3(-.31,-.5,-1),.85*(1-stride));
+      const weight=clasp.amount;
+      if(weight>0){
+        const wrist=clasp.point.subtract(forward.scale(.079)).subtractInPlace(palm.scale(.038));
+        reachRigWrist(arm,wrist,pole,weight);
+        orientRigPalm(rig,arm,palm,weight,forward);
+        const error=clasp.point.subtract(grasp());
+        reachRigWrist(arm,point(arm.hand).addInPlace(error),pole,weight);
+        orientRigPalm(rig,arm,palm,weight,forward);
+        for(const [i,digits] of fingers.entries()){
+          const thumb=i===4;
+          for(const [j,digit] of digits.entries()){
+            const amount=thumb?.28:.34+.064*i;
+            rotateWorldAxis(digit,bend,weight*amount*[.84,1.1,.64][j]);
+          }
+        }
+        // Roll across the back of his hand on the spoken line. Only the
+        // thumb moves, so neither the palm contact nor his wrist drifts.
+        const target=clasp.point.add(new Vector3(-.013-.045*caress,.077-.018*caress,.037-.04*caress));
+        for(const digit of fingers[4]){
+          const base=point(digit),from=point(tip).subtract(base).normalize(),toward=target.subtract(base).normalize();
+          const axis=Vector3.Cross(from,toward);
+          const angle=Math.atan2(axis.length(),Vector3.Dot(from,toward));
+          rotateWorldAxis(digit,axis,weight*Math.min(.85,angle));
+        }
+        hand.position.copyFrom(grasp());
+      }
+      for(const {puff,side} of sleeves){
+        puff.position.copyFrom(point(side.upper));
+        const axis=point(side.fore).subtract(puff.position).normalize();
+        puff.rotationQuaternion=Quaternion.FromUnitVectorsToRef(Vector3.Up(),axis,puff.rotationQuaternion??Quaternion.Identity());
+      }
+    };
+  }
+  async function load(){
+    const owner=await createHqShopPreviewOwner(scene,import.meta.env.BASE_URL);
+    if(!owner||scene.isDisposed||disposed)return;
+    const actor=owner.create({id:"long-way-home",name:null,role:"healer",
+      portraitOverride:{portrait:49,body:"female"},equipment:{armor:null,weapon:null}},"beloved-hq");
+    request=actor;
+    await actor.ready;
+    if(scene.isDisposed||disposed||actor.state.status!=="ready")return;
+    actor.state.actor.anchor.parent=root;
+    actor.setAfterSync(fit(actor.state.actor));
+    loaded=actor.pose("hero.idle",0).status==="selected";
+  }
+  void load().catch(error=>{
+    if(!disposed&&!scene.isDisposed)console.warn("Companion could not enter",error);
+  }).finally(()=>{if(!loaded)loaded="unavailable";});
+  return {
+    root,get contactPoint(){return clasp.amount>.001?clasp:undefined;},
+    ready:(expired=false)=>expired&&!loaded?"unavailable" as const:loaded,
+    dispose(){disposed=true;request?.dispose();},
+    pose(t:number,dt:number,z:number,jaw:number,hold=0,lineTime=0){
       const step=z-root.position.z;
       root.position.z=z;distance+=Math.abs(step);
       const walking=Math.abs(step)>.0001;
       stride+=(Number(walking)-stride)*Math.min(1,dt*7);
-      const swing=Math.sin(distance*5)*stride;
-      const toPlayer=Math.atan2(root.position.x-lens.position.x,z-lens.position.z);
-      attention+=(Number(walking&&step>0&&jaw>0)-attention)*Math.min(1,dt*4);
-      const goal=walking&&step>0?Math.PI-.77*attention:toPlayer;
-      const angle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a));
-      facing+=angle(goal-facing)*Math.min(1,dt*4.2);
-      root.rotation.y=facing;
-      waist.position.y=.019*Math.abs(swing)+.004*Math.sin(t*2.57);
-      waist.rotation.y=swing*.057;skirt.rotation.set(.041*swing,.095*swing,.023*swing);
-      head.rotation.set(-.05+.037*Math.sin(t*1.94)+.13*hold,
-        Math.max(-.78,Math.min(.78,angle(toPlayer-facing)))*(.85-(.61-.6*attention)*stride),.046*Math.sin(t*1.3)+.082*hold);
-      animate?.(t,jaw,0,.4+.16*Math.sin(.82*t)+.21*hold);
-      for(const {arm,boot,s} of arms){
-        const lift=s<0?hold:0;
-        arm.rotation.set(.035+.4*swing*s+1.31*lift,0,s*(.184+.06*stride+.04*lift));
-        boot.position.z=-.194*s*swing;boot.position.y=.066*Math.max(0,swing*s);
-      }
-      contactPoint=hold>.01?{amount:hold,point:Vector3.TransformCoordinates(
-        new Vector3(0,-.56,-.068),arms[0].arm.computeWorldMatrix(true))}:undefined;
-    }};
+      const toward=Math.atan2(lens.position.x-root.position.x,lens.position.z-z);
+      const goal=walking&&step>0?0:toward;
+      root.rotation.y+=wrap(goal-root.rotation.y)*Math.min(1,dt*4.2);
+      skirt.rotation.y=.095*Math.sin(distance*5)*stride;
+      skirt.scaling.z=1+.14*stride;
+      clasp.amount=hold;
+      clasp.point.set(.148,1.329,40.453);
+      const [from,to]=homeLines.hand[1];
+      caress=ease(lineTime,from+.25,from+1.74)*(1-ease(lineTime,to-1.17,to-.21));
+      if(loaded!==true)return;
+      const p=lens.position;
+      request!.pose(walking?"hero.walk":"hero.idle",walking?distance/1.26%1:t/4%1,0,1,undefined,
+        {time:t,worldTarget:[p.x,p.y,p.z],speech:jaw>0?"speaker":"silent",speechTime:t,
+          emotion:{emotion:"happy",intensity:.23+.15*hold,sourceId:"walk-home"}});
+    },
+  };
 }

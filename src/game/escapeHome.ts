@@ -86,12 +86,13 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
       const here=love.root.position.z;
       love.pose(time,dt,here+Math.max(-1.7*dt,Math.min(1.7*dt,target-here)),speech.jaw);
       evening(time);
-      still=chapter==="slow"&&age>=14.25&&z>=38.65&&here>40.11;
+      const toward=Math.atan2(love.root.position.x-x,here-z);
+      still=Math.cos(lens.rotation.y-toward)>.65&&Math.abs(lens.rotation.x)<.9&&chapter==="slow"&&age>=14.25&&z>=38.65&&here>40.11;
       text=still?"Take her hand   ·   E":speech.caption;
       if(selected){start.copyFrom(p);heading.copyFrom(lens.rotation);}
       return selected?0:-1;
     },
-    interact(){if(!still)return false;selected=true;return true;},
+    interact(){if(!still||selected)return false;selected=true;return true;},
     caption:()=>text,
     finish(t,reduced){
       const dt=t-last;last=t;
@@ -100,15 +101,16 @@ export function createHome(stage:EscapeStage,context:EscapeContext):EscapeStory{
       const q=ease(t,0,1.36),black=ease(t,9.91,10.88);
       inside=t>=10.89;
       const elapsed=voices.update(t>=11.53?"tomorrow":"hand",1-black);
-      const speech=homeSpeech(t>=11.53?"tomorrow":"hand",elapsed??(t>=11.53?t-11.53:t));
+      const takeTime=elapsed??(t>=11.53?t-11.53:t);
+      const speech=homeSpeech(t>=11.53?"tomorrow":"hand",takeTime);
       if(!inside){
         evening(time+t,ease(t,5.8,8.2));hingeSound(t);
         lens.position.set(start.x*(1-q)-(.14-.13*take)*q*(1-turn),1.7-.098*take+.098*turn,start.z+(39.44-start.z)*q+.61*take*(1-turn)+1.84*open);
-        lens.rotation.set(heading.x*(1-q)+.067*q+.148*open+.042*take*(1-turn)+(reduced?.13:.289)*take*(1-ease(t,2.84,4.53)),
+        lens.rotation.set(heading.x*(1-q)+.067*q+.148*open+.042*take*(1-turn)+(reduced?.14:.268)*take*(1-ease(t,4.77,6.51)),
           wrap(heading.y)*(1-q)+.53*q*(1-turn),0);
         lens.fov=fov+.17*take*(1-turn);
         love.root.position.x=.58+.56*turn;
-        love.pose(time+t,dt,40.76,speech.jaw,take*(1-turn));
+        love.pose(time+t,dt,40.76,speech.jaw,take*(1-turn),takeTime);
         house.hinge.rotation.y=-1.52*open;
       }else{
         // Borrow the shop only for the last line. The portrait may already

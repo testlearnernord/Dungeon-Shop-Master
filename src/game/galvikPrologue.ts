@@ -2,12 +2,17 @@
  * Coordinates use shop or crypt metres in the New Game scene. No path
  * moves a player, opens a door or asks the simulation to advance. */
 export const PROLOGUE_SECONDS=106.6;
+// The continuous narration still supplies the clock. Hold only the two
+// superseded passages silent until the replacement take is recorded.
+export function prologueVoiceGap(seconds:number){
+  return seconds>=9.05&&seconds<15.23||seconds>=99.72;
+}
 export const lines=[
   [.98,2.18,"Well, love,"],
   [3.02,5.83,"I finally got a foot out the door this morning."],
   [6.5,8.8,"The curse hauled me back, of course."],
-  [9.4,11.3,"But my left boot…"],
-  [12.4,14.25,"is a free man."],
+  [9.4,11.3,"I told Tettel I’d be back"],
+  [12.4,14.25,"before the candle burned out."],
   [15.74,20.54,"You did say, “Galvik, read the small print.”"],
   [21.32,22.2,"Oh, I read it."],
   [22.85,24.07,"A shop of my own."],
@@ -34,7 +39,7 @@ export const lines=[
   [91.3,91.98,"Hear that?"],
   [93.31,94.82,"Our first customer."],
   [96.25,99.07,"Oh, don’t look at me like that."],
-  [100.37,103.05,"One of us needs a new pair of boots."],
+  [100.37,103.05,"Leave a light on for me, love."],
 ] as const;
 
 type Pose=readonly [x:number,y:number,z:number,lookX:number,lookY:number,lookZ:number,fov:number];
@@ -48,7 +53,8 @@ interface Shot {
 }
 export const shots:readonly Shot[]=[
   {at:0,id:"threshold",from:[-1.6,2.38,-1.7,-3.6,1.66,6.6,.79],to:[-3.98,1.15,4.44,-4,1.52,10.7,.67],arc:-.53,fade:1.55},
-  {at:14.33,id:"credit",from:[-1.08,1.97,-8.32,-2.14,1.09,-9.26,.77],to:[-1.9,1.61,-8.56,-2.22,1.08,-9.34,.66],arc:.1,shade:"fire",fade:1.94},
+  {at:8.52,id:"promise",from:[-.39,.58,.85,0,.27,0,.78],to:[-.13,.436,.716,0,.27,0,.72],arc:.05,shade:"fire",fade:1.55},
+  {at:14.74,id:"credit",from:[-1.08,1.97,-8.32,-2.14,1.09,-9.26,.77],to:[-1.9,1.61,-8.56,-2.22,1.08,-9.34,.66],arc:.1,shade:"fire",fade:1.94},
   {at:21.78,id:"shop",from:[-4.1,2.46,5.23,-1.3,1.4,-5.7,.9],to:[-2.27,1.41,-1.41,-3.98,1.29,-4.66,.72],arc:.44,fade:1.66},
   {at:29.81,id:"portrait",from:[-1.45,1.37,-8.19,-.9,1.5,-11.99,.84],to:[-1.08,1.91,-9.8,-.84,1.79,-11.95,.72],arc:.22,fade:2.28},
   {at:38.44,id:"table",from:[-1.42,-2.37,-29.47,0,-3.48,-33,.78],to:[.07,-1.28,-32.31,0,-3.47,-33,.58],arc:.23,shade:"ice",fade:2.55},

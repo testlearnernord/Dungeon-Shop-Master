@@ -8,6 +8,10 @@ import {CELLAR_WALL_X,CELLAR_ORIGIN_Z,CELLAR_FLOOR_Y,CELLAR_ENTRY_X} from "./cel
 /** Existing cave world, not a second scene or simulation. All world coordinates
  * stay physical, allowing the first-person camera to walk down the ramp.
  * The hall has one continuous floor and a permanent open pond alcove. */
+const stairRun=8,stairTopZ=-12.1;
+export function cellarRampHeight(z:number){
+  return CELLAR_FLOOR_Y*Math.max(0,Math.min(1,(stairTopZ-z)/stairRun));
+}
 const ROCK_SPAN=15,WIDTH=2*CELLAR_WALL_X;
 export function buildCellarGeometry(scene:Scene,surfaces:DungeonSurfaces):void{
   const cube=(name:string,width:number,height:number,depth:number,
@@ -41,8 +45,8 @@ export function buildCellarGeometry(scene:Scene,surfaces:DungeonSurfaces):void{
   // began at z=-12.7 while the bedroom floor ended at -12.5, leaving an
   // unwalkable threshold seam. Submerge its top surface a few centimetres
   // so that the ramp never creates a vertical lip under the FPS ellipsoid.
-  const run=8.0,drop=-CELLAR_FLOOR_Y;
-  const upperZ=-12.1,midZ=upperZ-run/2;
+  const run=stairRun,drop=-CELLAR_FLOOR_Y;
+  const upperZ=stairTopZ,midZ=upperZ-run/2;
   const ramp=cube("cellar-stair-walkable-ramp",1.92,.18,
     Math.hypot(run,drop),CELLAR_ENTRY_X,CELLAR_FLOOR_Y/2-.10,midZ);
   ramp.rotation.x=-Math.atan2(drop,run);

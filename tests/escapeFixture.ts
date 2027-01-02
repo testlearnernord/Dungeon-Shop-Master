@@ -192,7 +192,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       while((!assembled()||story.castReady?.()===false)&&performance.now()<deadline)
         await new Promise(r=>setTimeout(r,40));
       if(!assembled()||story.castReady?.()===false)throw Error(kind+" never assembled the cast");
-      const viewer=kind==="home"||kind==="well"||kind==="retirement"||kind==="penny"?
+      const viewer=kind==="lastCustomer"||kind==="home"||kind==="well"||kind==="retirement"||kind==="penny"?
         createMerchantActions(scene,lens,()=>false,()=>0,()=>!!story.merchantView,()=>story.merchantView??{}):null;
       await viewer?.ready;
       story.walk(0);
@@ -339,7 +339,20 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         }
         if(p.y>14||p.y<9||!sounds.includes("ghoul-attack"))throw Error("the lower runner missed");
       }
-      if(kind==="lastCustomer"){p.z=2.42;end=step(.1);}
+      if(kind==="lastCustomer"){
+        if(story.castReady?.()!==true||story.interact?.())throw Error("unavailable or remote Tettel");
+        await enclosed();
+        p.set(0,1.7,-9.6);step(.1);await draw("portrait");
+        p.set(-.85,1.7,-16.1);step(.1);await draw("stairs");await enclosed();
+        if(Math.abs(p.y+.5)>.02)throw Error("missed the ramp");
+        p.z=-10;step(.2);
+        p.z=-21;step(.2);eye.y=2.46;await draw("cellar");
+        p.set(5.5,0,-29);eye.set(.41,0,0);
+        if(step(2)>=0||story.interact?.())throw Error("the vigil should wait for Galvik");
+        eye.y=Math.PI;step(.2);await draw("waiting");await enclosed();
+        if(!story.interact?.()||story.interact?.())throw Error("recognition must happen once");
+        end=step(.1);
+      }
       if(kind==="mimic"){
         p.z=2.97;step(1.76);await draw("bait");
         p.z=5.56;step(.1);eye.x=.52;await draw("gold");eye.x=0;
@@ -362,7 +375,10 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         if(!sounds.includes("troll-swing"))throw Error("no pursuit");
       }
       if(kind==="boot"){
-        p.z=11.6;step(.1);await draw("hearth");story.interact!();end=step(.1);
+        p.z=11.6;eye.y=Math.PI;step(.1);if(story.interact!())throw Error("knocked facing the forest");
+        eye.y=0;step(.1);await draw("hearth");
+        if(!story.interact!()||story.interact!())throw Error("expected a single knock");
+        end=step(.1);
       }
       if(kind==="penny"){
         if(story.interact!())throw Error("rang from the door");
@@ -460,7 +476,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       }
       if(kind==="home"){
         const companion=scene.getTransformNodeByName("walking-companion")!;
-        if(!scene.getTransformNodeByName("beloved-face")?.isEnabled()||
+        if(!scene.getTransformNodeByName("beloved-hq:anchor")?.isEnabled()||
           scene.getTransformNodeByName("waiting-portrait")?.isEnabled())throw Error("missing portrait rig");
         if(story.interact!())throw Error("premature hand");
         for(let i=0;i<743;i++){
@@ -470,16 +486,47 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
             const z=companion.position.z;step(5);
             if(z!==companion.position.z)throw Error("she walked away");
             await draw("wait");
+            for(let j=0;j<20;j++){p.z-=.09;step(.05);}
+            if(companion.position.z>=z)throw Error("she did not follow Galvik back");
           }
         }
         step(5);
-        if(!story.interact!()||story.score!=="home")throw Error("no hand");
+        eye.y=Math.PI;step(.2);
+        if(story.interact!())throw Error("hand was behind Galvik");
+        eye.y=0;step(.2);
+        if(!story.interact!()||story.interact!()||story.score!=="home")throw Error("no hand");
         end=step(.1);
       }
       if(end<0)throw Error(kind+" never ended");
-      let done=false;
+      let done=false,thumb:Vector3|undefined;
       for(let i=0;!done&&i<=(kind==="well"||kind==="trapdoor"?445:360);i++){
         const beat=story.finish(i/20,false);done=beat.done;
+        if(kind==="lastCustomer"){
+          if(i===122||i===261){
+            await draw(i===122?"answer":"hug");
+            const worker=scene.getTransformNodeByName("employee-old-tettel")!;
+            if(!worker.scaling.equals(Vector3.One())||!scene.getTransformNodeByName("promise-candle"))
+              throw Error("missing the candle or the original worker proportions");
+            if(i===261){
+              const points=story.merchantView?.embrace?.points;
+              for(const [index,side] of [-1,1].entries()){
+                const grip=scene.getTransformNodeByName("galvik-grounded-body-grip-"+side)!;
+                if(!points||!grip.isEnabled()||Vector3.Distance(grip.computeWorldMatrix(true).getTranslation(),points[index])>.069)
+                  throw Error("missed Tettel’s shoulder "+side);
+              }
+            }
+          }
+          if(i===130&&!beat.caption.includes("blew it out"))throw Error("missing the candle answer");
+          if(i===260&&(beat.caption||!story.merchantView?.embrace))throw Error("missing the silent hug");
+        }
+        if(kind==="boot"&&i===228){
+          await draw("bowl");
+          const spoon=scene.getTransformNodeByName("soup-spoon")!;
+          const grip=scene.getTransformNodeByName("free-galvik-grip--1")!;
+          const held=Vector3.TransformCoordinates(new Vector3(0,.247,0),spoon.computeWorldMatrix(true));
+          if(Vector3.Distance(held,grip.computeWorldMatrix(true).getTranslation())>.03)
+            throw Error("spoon left his fingers");
+        }
         if(kind==="replacement"){
           if(i===41)await draw("ink"+end);
           if(i===164&&end===1)await draw("press");
@@ -512,12 +559,19 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
              i===122&&(beat.caption!=="Your shift."||lids.getTargetByName("jaw")!.influence<.4))
             throw Error("mistimed last shift");
         }
-        if(kind==="home"&&i===57){
-          await draw("grip");
-          const hand=scene.getTransformNodeByName("galvik-grounded-body-grip--1")!;
-          const contact=story.merchantView!.contact!;
-          if(!hand.isEnabled()||Vector3.Distance(hand.computeWorldMatrix(true).getTranslation(),contact.point)>.024)
-            throw Error("the hands did not meet");
+        if(kind==="home"&&(i===57||i===100)){
+          await draw(i===57?"grip":"thumb");
+          const target=story.merchantView!.contact!.point;
+          for(const name of ["galvik-grounded-body-grip--1","companion-grip"]){
+            const grip=scene.getTransformNodeByName(name)!;
+            if(!grip.isEnabled()||Vector3.Distance(grip.computeWorldMatrix(true).getTranslation(),target)>.024)
+              throw Error("the hands did not meet");
+          }
+          const tip=scene.getTransformNodeByName("beloved-hq:mixamorig:RightHandThumb4")!;
+          const posed=tip.computeWorldMatrix(true).getTranslation();
+          if(i===57)thumb=posed;
+          else if(!thumb||!beat.caption.includes("long way")||Vector3.Distance(posed,thumb)<.021)
+            throw Error("the thumb should move while the palms stay together");
         }
         if(kind==="table"&&i===33){
           if(eye.x<.6)throw Error("the trap is below the frame");
@@ -650,7 +704,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       if(kind==="retirement"&&sounds.filter(c=>c==="hero-step").length!==4)throw Error("visitors did not walk in");
       if((kind==="stairs"||kind==="market")&&sounds.filter(c=>c==="ghoul-claw-hit").length!==1)
         throw Error("missing claw contact");
-      if(kind==="boot"&&sounds.filter(c=>c==="hero-step").length!==3)throw Error("boot hops lost sync");
+      if(kind==="boot"&&sounds.filter(c=>c==="supper-spoon").length!==2)throw Error("supper lost sync");
       if(kind==="replacement"&&sounds.includes("passing-bell")!==(end===1))
         throw Error("deed bell fired on wrong choice");
       if(!done)throw Error(kind+" stuck");

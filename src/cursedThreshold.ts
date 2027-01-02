@@ -15,14 +15,14 @@ import {createEscapePicker,routeName,type DoorChoice} from "./escapePicker.ts";
 import "./cursedThreshold.css";
 
 const lines={
-  boot:["Only one set of footprints. All left."],penny:[thresholdLines["lot.enter"]],
+  boot:[thresholdLines["winter.trail"]],penny:[thresholdLines["lot.enter"]],
   ghoul:[thresholdLines["ghoul.awake"]],glass:["Tettel? Step away from the table."],credits:[""],home:[""],
   well:["I’ve dropped a fortune down wells. My turn."],
   table:["I know these flagstones. I put them there."],
   retirement:["Nobody’s ringing the bell."],
   replacement:[thresholdLines["deed.enter"]],
   stairs:["A draught. From above."],
-  lastCustomer:["How long was I gone?"],
+  lastCustomer:[thresholdLines["vigil.enter"]],
   mimic:["Oh, you glorious, vulgar thing."],
   market:["Is that… fresh butter?"],
   trapdoor:["Fresh timber. Somebody’s been busy."],

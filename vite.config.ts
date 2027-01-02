@@ -32,7 +32,9 @@ export default defineConfig(({command})=>{
   return {
   base: "/Dungeon-Shop-Master/",
   define: {"import.meta.env.VITE_HQ_SHOP_PREVIEW": JSON.stringify(hq?"1":"0")},
-  plugins:[merchantAssetPlugin(),...(hq?releaseHqAssets(command==="build"&&process.env.HQ_ANATOMY_BAKE!=="off"):[])],
+  // Story actors such as Galvik’s companion need the HQ library even
+  // when the dev server is testing the legacy campaign roster.
+  plugins:[merchantAssetPlugin(),...(hq||command==="serve"?releaseHqAssets(command==="build"&&process.env.HQ_ANATOMY_BAKE!=="off"):[])],
   // Playwright imports browser-side probes on demand. Scan their dependency
   // graph before the first page loads, rather than discovering Babylon
   // modules halfway through a forge transaction or combat presentation.

@@ -1,6 +1,6 @@
 import {expect,test} from "@playwright/test";
 
-test("the full prologue holds the real opening tick and hands the running shop track to Day 1",async({page})=>{
+test("the full prologue holds the real opening tick and hands the running shop track to Day 1",async({page},info)=>{
   test.setTimeout(240000);
   const errors:string[]=[];
   let release!:()=>void;
@@ -36,6 +36,10 @@ test("the full prologue holds the real opening tick and hands the running shop t
   await page.locator("#pause-prologue").click();
   await expect.poll(()=>reel.locator("audio").evaluate((a:HTMLAudioElement)=>a.currentTime),{timeout:20000}).toBeGreaterThan(1);
   await expect.poll(async()=>(await camera()).z,{timeout:15000}).not.toEqual(held.z);
+  await expect(reel).toHaveAttribute("data-shot","promise",{timeout:25000});
+  await expect(reel.locator("audio")).toHaveJSProperty("muted",true);
+  await expect(reel).toContainText(/Tettel I’d|candle burned/);
+  if(process.env.DSM_THRESHOLD_STILLS)await page.screenshot({path:info.outputPath("promise.jpg")});
   await expect.poll(()=>reel.getAttribute("data-shot"),{timeout:60000}).toMatch(/portrait|tettel|forge|table|catacombs/);
   expect(await tick()).toBe(opening);
   const audio=await reel.locator("audio").evaluate((v:HTMLAudioElement)=>({

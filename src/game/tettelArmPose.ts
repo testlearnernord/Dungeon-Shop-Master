@@ -172,7 +172,7 @@ export function aimBone(node:TransformNode,target:Vector3,weight:number){
   node.computeWorldMatrix(true);
 }
 export function findArm(nodes:readonly TransformNode[],side:"Left"|"Right"):Arm|null{
-  const find=(part:string)=>nodes.find(n=>n.name==="mixamorig:"+side+part);
+  const find=(part:string)=>nodes.find(n=>n.name.endsWith("mixamorig:"+side+part));
   const upper=find("Arm"),fore=find("ForeArm"),hand=find("Hand");
   const fingerRoots=["Index1","Middle1","Ring1","Pinky1","Thumb1"]
     .map(part=>find("Hand"+part)).filter((n):n is TransformNode=>!!n);

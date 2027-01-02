@@ -48,18 +48,19 @@ export function createFirstPersonCamera(canvas: HTMLCanvasElement, scene: Scene)
 /** The shop scene is not rendered during a walk beyond the seal. Run its
  * attached controller once per frame, sending the step to the visible room.
  * That room owns its bounds. Keep the physical player parked at the door. */
-export function walkThroughThreshold(player:UniversalCamera,view:UniversalCamera,translate=true){
+export function walkThroughThreshold(player:UniversalCamera,view:UniversalCamera,translate=true,reverse=false){
   const {x,y,z}=player.position;
   const collisions=player.checkCollisions;
   try{
     player.checkCollisions=false;
     player.update();
     view.rotation.copyFrom(player.rotation);
+    if(reverse)view.rotation.y+=Math.PI;
     if(!translate)return; // Combat movement belongs to the controlled actor.
     // A long shader warmup can produce a multi-metre first step. Keep
     // discrete doorway and pillar checks within one collision radius.
     const dx=player.position.x-x,dz=player.position.z-z;
-    const scale=player.ellipsoid.x/Math.max(player.ellipsoid.x,Math.hypot(dx,dz));
+    const scale=(reverse?-1:1)*player.ellipsoid.x/Math.max(player.ellipsoid.x,Math.hypot(dx,dz));
     view.position.x+=dx*scale;
     view.position.z+=dz*scale;
   }finally{

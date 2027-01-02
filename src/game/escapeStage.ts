@@ -42,6 +42,7 @@ export interface EscapeStory{
   readonly gain?:number;
   readonly merchantView?:import("./merchantActions.ts").MerchantView;
   readonly score?:"home"|"credits"|"silence"|"combat"|"chase";
+  readonly reverseEntrance?:boolean;
   readonly controls?:ReturnType<typeof import("./combatInput.ts").combatInput>;
   dispose?():void;
 }

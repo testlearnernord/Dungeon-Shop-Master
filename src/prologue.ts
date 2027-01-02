@@ -1,3 +1,4 @@
+import {promiseCandle} from "./game/promiseCandle.ts";
 import {FreeCamera} from "@babylonjs/core/Cameras/freeCamera";
 import {PointLight} from "@babylonjs/core/Lights/pointLight";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
@@ -6,7 +7,7 @@ import {createProloguePicture} from "./prologuePicture.ts";
 import {SHOP_PORTAL_X,SHOP_PORTAL_DOOR_Z} from "./game/shopPortal.ts";
 import type {GameSfx} from "./gameSfx.ts";
 import type {Scene} from "@babylonjs/core/scene";
-import {PROLOGUE_SECONDS,PrologueTime,prologueFrame,prologueAccent} from "./game/galvikPrologue.ts";
+import {PROLOGUE_SECONDS,PrologueTime,prologueVoiceGap,prologueFrame,prologueAccent} from "./game/galvikPrologue.ts";
 import {galvikSprite} from "./galvikPowerSprites.ts";
 import type {SceneSoundtrack} from "./soundtrack.ts";
 import "./prologue.css";
@@ -39,6 +40,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
   let current=prologueFrame(0,motion.matches);
   let roomDrawn=false,playing=false,blocked=false;
   let picture:ReturnType<typeof createProloguePicture>;
+  let candle:ReturnType<typeof promiseCandle>;
   let lens:FreeCamera,fill:PointLight,restore:()=>void;
   let portal:ReturnType<typeof createThresholdDoor>,strike:()=>void;
   game.inert=true;
@@ -86,6 +88,9 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
     }
     sync();
   }
+  function syncVoiceGap(){voice.muted=prologueVoiceGap(voice.currentTime);}
+  voice.addEventListener("timeupdate",syncVoiceGap,{signal});
+  voice.addEventListener("seeking",syncVoiceGap,{signal});
   voice.addEventListener("playing",()=>{playing=true;sync();},{signal});
   voice.addEventListener("waiting",()=>{playing=false;sync();},{signal});
   voice.addEventListener("ended",()=>{playing=false;sync();},{signal});
@@ -147,6 +152,9 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       lens=new FreeCamera("galvik-prologue",Vector3.Zero(),scene);
       lens.minZ=.012;
       scene.activeCamera=lens;
+      candle=promiseCandle(scene,true);
+      candle.parent=scene.getMeshByName("counter-top");
+      candle.position.set(.56,.06,.03);
       strike=flash;
       portal=entrance;
       const labels=scene.meshes.filter(mesh=>mesh.isVisible&&
@@ -154,7 +162,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       for(const label of labels)label.isVisible=false;
       restore=()=>{
         scene.activeCamera=player;
-        fill.dispose();lens.dispose();
+        candle.dispose();fill.dispose();lens.dispose();
         portal.root.setEnabled(true);
         for(const label of labels)label.isVisible=true;
         player.attachControl(canvas,true);canvas.focus({preventScroll:true});
@@ -175,6 +183,7 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
         music.setScene("shop");
       }
       const previous=time.seconds;
+      if(voiced)syncVoiceGap();
       const t=advancing?time.sample(now,playing?voice.currentTime:null):previous;
       if(t>=PROLOGUE_SECONDS){finish();return null;}
       const frame=prologueFrame(t,motion.matches);
@@ -188,9 +197,14 @@ export function createPrologue(mode:"new"|"preview",music:SceneSoundtrack,sfx:Ga
       portal.root.setEnabled(atDoor);
       portal.glow.visibility=.36+.09*pulse;
       lens.position.set(frame.x,frame.y,frame.z);
-      lens.setTarget(aim.set(frame.aimX,frame.aimY,frame.aimZ));
+      aim.set(frame.aimX,frame.aimY,frame.aimZ);
+      if(frame.id==="promise"){
+        const base=candle.computeWorldMatrix(true).getTranslation();
+        lens.position.addInPlace(base);aim.addInPlace(base);
+      }
+      lens.setTarget(aim);
       lens.fov=frame.fov;
-      fill.position.set(frame.x-.45,frame.y+.39,frame.z);
+      fill.position.set(lens.position.x-.45,lens.position.y+.39,lens.position.z);
       if(frame.shade==="ice")fill.diffuse.set(.36,.7,1);
       else if(frame.shade==="violet")fill.diffuse.set(.7,.44,1);
       else fill.diffuse.set(1,frame.shade==="fire" ? .62 : .78,.44);
