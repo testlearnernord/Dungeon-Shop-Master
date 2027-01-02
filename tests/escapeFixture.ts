@@ -13,6 +13,8 @@ import type {Journey} from "../src/game/escapeJourney.ts";
 import type {GameSfx} from "../src/gameSfx.ts";
 import {GameStore} from "../src/game/gameStore.ts";
 import {setupWallPortraitVisuals} from "../src/game/wallPortraitVisuals.ts";
+import {Shop} from "../src/game/shop.ts";
+import {setupCellarTableVisuals} from "../src/game/cellarTableVisuals.ts";
 import {buildWorld} from "../src/game/world.ts";
 import {createTettelVisual} from "../src/game/tettelVisual.ts";
 
@@ -52,8 +54,14 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
   const employee=createTettelVisual(shop,"fixture");
   const player=new UniversalCamera("shop",new Vector3(0,1.7,0),shop);
   player.minZ=.04;
-  const state=createGameState(7351),before=JSON.stringify(state);
-  setupWallPortraitVisuals(shop,new GameStore(state));
+  const fresh=createGameState(7351);
+  const store=new GameStore({...fresh,cellarTable:{...fresh.cellarTable,x:-2,z:-27,rotation:1}});
+  const tabletop=kinds.some(k=>k==="table"||k==="glass");
+  if(tabletop)store.enableLiveDungeon();
+  if(kinds.includes("mimic"))new Shop(shop,store);
+  const state=store.state,before=JSON.stringify(state);
+  const visuals=tabletop?setupCellarTableVisuals(shop,store):undefined;
+  setupWallPortraitVisuals(shop,store);
   const sounds:string[]=[];
   const sfx={placedAmbience:()=>({update(){},stop(){}}),visionVolume:()=>0,play:(name:string)=>sounds.push(name),marketAmbience:()=>({update(){},stop(){}}),
     prepareCombatSamples(){},cartRide:()=>({update(){},stop(){}}),shaftWind:()=>({follow(){},stop(){}}),soundEnabled:false,soundVolume:0} as unknown as GameSfx;
@@ -71,27 +79,30 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       sounds.length=0;
       const count=engine.scenes.length;
       player.rotation.setAll(0);
-      const {scene,lens,story,walk,afterWalk,cords}=createEscapeRoom({shop,player,state,sfx,employee:()=>employee},kind);
+      const {scene,lens,story,walk,afterWalk,cords,render}=createEscapeRoom({shop,player,state,sfx,employee:()=>employee,
+        table:()=>({visuals:visuals!,floor:kind==="glass"?3:1})},kind);
       const p=lens.position,eye=lens.rotation;
       async function draw(name:string){
-        scene.render();
+        render();
         await scene.whenReadyAsync();
-        scene.render();
+        if(story?.render)await shop.whenReadyAsync();
+        render();
         await snap(kind+"-"+name,canvas.toDataURL("image/jpeg",.9));
       }
       async function enclosed(){
-        const rotation=eye.clone(),clear=scene.clearColor.clone();
-        scene.clearColor.set(1,0,1,1);
+        const background=story?.render?shop:scene;
+        const rotation=eye.clone(),clear=background.clearColor.clone();
+        background.clearColor.set(1,0,1,1);
         for(const [yaw,pitch] of [[0,0],[Math.PI,0],[0,-1.23],[-1.57,0],[1.57,0],[0,1.23]]){
           eye.set(pitch,yaw,0);
-          scene.render();
+          render();
           const pixels=await engine.readPixels(0,0,canvas.width,canvas.height);
           let missing=0;
           for(let i=0;i<pixels.length;i+=4)
             if(pixels[i]>248&&pixels[i+1]<7&&pixels[i+2]>248)missing++;
           if(missing>canvas.width*canvas.height*.001)throw Error(kind+" exposed the clear colour at "+yaw+","+pitch);
         }
-        eye.copyFrom(rotation);scene.clearColor.copyFrom(clear);
+        eye.copyFrom(rotation);background.clearColor.copyFrom(clear);
       }
       if(!story){
         if(!afterWalk&&kind!=="choices")throw Error("missing corridor clock");
@@ -164,6 +175,16 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       await viewer?.ready;
       story.walk(0);
       await draw("start");
+      if(kind==="table"||kind==="glass"){
+        const chamber=shop.getTransformNodeByName("cellar-table-diorama-root")!;
+        const actor=scene.getTransformNodeByName("employee-table")!;
+        if(!chamber.isEnabled()||chamber.metadata.floor!==(kind==="glass"?3:1)||
+          actor.metadata.tripoStatus!=="ready"||actor.scaling.y<60||scene.getTransformNodeByName("tettels-glove"))
+          throw Error("missing the selected LIVE table or worker");
+        step(2);
+        await draw("land");
+        eye.x=-.83;await draw("look");eye.x=0;
+      }
       step(.1);
       if(kind==="table"||kind==="glass"||kind==="boot"||kind==="retirement"||kind==="ghoul")await enclosed();
       if(kind==="wake"){
@@ -186,7 +207,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         end=step(.1);
       }
       if(kind==="table"){
-        p.z=3.65;step(1.2);
+        p.z=3.65;step(.55);await draw("tap");step(.65);
         if(p.z>3.1)throw Error("walked through first wall");
         await draw("wall");
         p.x=2.74;p.z=6.9;step(1.1);p.x=-2.64;p.z=10;step(.1);
@@ -226,7 +247,11 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         if(p.y<19||!sounds.includes("hero-step"))throw Error("stairs");
       }
       if(kind==="lastCustomer"){p.z=2.42;end=step(.1);}
-      if(kind==="mimic"){p.z=2.97;step(1.76);await draw("teeth");p.z=8.5;end=step(.1);await enclosed();}
+      if(kind==="mimic"){
+        p.z=2.97;step(1.76);await draw("bait");
+        p.z=5.56;step(.1);eye.x=.52;await draw("gold");eye.x=0;
+        p.z=8.5;end=step(.1);await enclosed();
+      }
       if(kind==="well"){
         player.rotation.x=1.21;
         if(story.interact!("keyboard"))throw Error("jumped too far from the rim");
@@ -300,7 +325,7 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         if(sounds.filter(c=>c==="ghoul-death").length!==1)throw Error("missing fatal contact");
       }
       if(kind==="glass"){
-        step(5.85);await draw("flood");step(1.21);await draw("bolt");end=step(5);
+        step(3.85);await draw("flood");step(1.21);await draw("bolt");end=step(5);
         if(!sounds.includes("relic-lightning"))throw Error("no power");
       }
       if(kind==="credits"){
@@ -329,6 +354,10 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       let done=false;
       for(let i=0;!done&&i<=(kind==="well"||kind==="trapdoor"?445:360);i++){
         const beat=story.finish(i/20,false);done=beat.done;
+        if(kind==="mimic"&&i===134){
+          if(!beat.rendered||beat.caption!=="Hundred and one.")throw Error("lost the last coin");
+          await snap("mimic-till",canvas.toDataURL("image/jpeg",.9));
+        }
         if(kind==="wake"&&[85,122,158].includes(i)){
           await draw("rest"+i);
           const lids=scene.getMeshByName("windburn")!.morphTargetManager!;
@@ -424,6 +453,8 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         }
         if((kind==="home"?[51,90,178,193]:kind==="glass"?[19,66,142]:kind==="ghoul"?[14,24,27,36]:kind==="penny"?[25,46]:kind==="well"?[6,10,176,292,328,376,405]:[73,109,144]).includes(i)&&!done&&!beat.rendered)await draw("beat"+i);
       }
+      if(kind==="mimic"&&sounds.join(",")!=="portal-lock,mimic-bite,mimic-swallow,mimic-swallow,mimic-spit,register-cash")
+        throw Error("mistimed bite "+sounds.join(","));
       if(kind==="trapdoor"&&sounds.filter(c=>c==="stone-impact").length!==1)
         throw Error("the hatch must produce exactly one stone impact");
       if(kind==="retirement"&&sounds.filter(c=>c==="hero-step").length!==4)throw Error("visitors did not walk in");
@@ -432,7 +463,9 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         throw Error("deed bell fired on wrong choice");
       if(!done)throw Error(kind+" stuck");
       viewer?.dispose();story.dispose?.();scene.dispose();
-      if(engine.scenes.length!==count||shop.activeCamera!==player||JSON.stringify(state)!==before)
+      if(engine.scenes.length!==count||shop.activeCamera!==player||JSON.stringify(state)!==before||
+        shop.getCameraByName("in-the-well")||shop.getTransformNodeByName("way-back")||
+        shop.getTransformNodeByName("cellar-table-diorama-live-art-scale")?.isEnabled()===false)
         throw Error(kind+" leaked a scene, camera or world change");
     }
     return phases;

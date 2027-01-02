@@ -41,7 +41,7 @@ const verdict={
   replacement:["He’s had quite enough of this place.","Apparently, even the curse has standards."],
   stairs:["Well. At least I got some exercise."],
   lastCustomer:[""],
-  mimic:["I’ve been through worse. Usually in the other direction."],
+  mimic:[],
   market:["I was going to open on Sundays."],
   trapdoor:["He put me with the returns. Fair enough."],
   ferry:[thresholdLines["ferry.return"]],
@@ -56,7 +56,8 @@ const travelKeys=new Set(["KeyW","KeyS","KeyA","KeyD","ArrowUp","ArrowDown","Arr
 
 /** The world continues on its own clock. Nothing in the vision owns a tick. */
 export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:HTMLCanvasElement,
-  store:GameStore,sfx:GameSfx,shopActive:()=>boolean,employee:()=>TettelVisual){
+  store:GameStore,sfx:GameSfx,shopActive:()=>boolean,employee:()=>TettelVisual,
+  table:NonNullable<import("./game/escapeStage.ts").EscapeContext["table"]>){
   const door=createThresholdDoor(scene,"shop-threshold",SHOP_PORTAL_X,SHOP_PORTAL_DOOR_Z-.16);
   const driver=scene.getMeshByName("cursed-portal-door")!;
   const veil=portalVeil(scene,SHOP_PORTAL_X,SHOP_PORTAL_DOOR_Z+1.25);
@@ -105,7 +106,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
   function enter(choice:DoorChoice){
     preview=choice!=="next";
     kind=choice==="next"?journeyAt(store.state.escapeAttempts??0):choice;
-    trip=createEscapeRoom({shop:scene,player:camera,state:store.state,sfx,employee,overlay:ui},kind);
+    trip=createEscapeRoom({shop:scene,player:camera,state:store.state,sfx,employee,table,overlay:ui},kind);
     if(trip.story?.controls)for(const key of heldTravel)trip.story.controls.set(key,true);
     age=ending=ash=revealFrames=0;ready=false;enteredAt=performance.now();
     body=trip.story?.controls?null:createMerchantActions(trip.scene,trip.lens,()=>sfx.soundEnabled,()=>sfx.soundVolume,
@@ -162,7 +163,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
     if(kind==="lastCustomer"&&!abandoned){
       fade("#100e16");response.hidden=true;return;
     }
-    if(!ferry&&kind!=="wake")sfx.play(cellar?"light-kindled":"register-cash");
+    if(!ferry&&kind!=="wake"&&(kind!=="mimic"||abandoned))sfx.play(cellar?"light-kindled":"register-cash");
     fade(cover??(cellar?"#080507":kind==="daylight"?"#ffeac4":"#9063af"));
     if(!abandoned&&!verdict[kind].length){response.hidden=true;return;}
     say(abandoned?"Back to work, then.":rescued&&!preview&&!cellar?
@@ -257,7 +258,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
       const expired=performance.now()-enteredAt>=14000;
       const castReady=(trip.story?.castReady?.(expired)??true)&&(!body||body.settled);
       if((castReady||expired)&&!revealFrames)trip.story?.walk(0);
-      trip.scene.render();
+      trip.render();
       if(!castReady&&!expired)return;
       age+=dt;revealFrames++;
       if(trip.scene.isReady()||age>=5||revealFrames>=45){
@@ -299,7 +300,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
         if(saying.textContent!==beat.caption)saying.textContent=beat.caption;
         flash.style.background=beat.flashColor??"#060408";flash.style.opacity=String(beat.blackout);
         vision.style.setProperty("--blink",String(beat.blackout));
-        if(!beat.rendered)trip.scene.render();
+        if(!beat.rendered)trip.render();
         return;
       }
       const progress=clamp(ending/(kind==="daylight"?2.45:kind==="leash"?1.43:.49));
@@ -320,7 +321,7 @@ export function setupCursedThreshold(scene:Scene,camera:UniversalCamera,canvas:H
         leave();return;
       }
     }
-    trip.scene.render();
+    trip.render();
   }
   function update(seconds:number){
     const dt=document.hidden?0:Math.min(.1,seconds);

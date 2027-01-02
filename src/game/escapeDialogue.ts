@@ -41,6 +41,13 @@ export function dialogue(sfx:GameSfx,names:Take[],outside=false){
 
 /** Text-first cues. Keys stay stable when a take is added or a line is cut. */
 export const thresholdLines={
+  "glass.left":"Tettel: Left, boss.",
+  "glass.ask":"You could’ve just asked!",
+  "glass.did":"Tettel: I did.",
+  "glass.down":"Put. The fucking glass. Down!",
+  "mimic.count":"Ninety-eight… ninety-nine…",
+  "mimic.hundred":"One hundred. Now, those stairs…",
+  "mimic.one":"Hundred and one.",
   "ghoul.awake":"What’s that smell?",
   "ghoul.hands":"Oh. That’s me.",
   "ghoul.buyer":"Wait. I sold you that sword!",

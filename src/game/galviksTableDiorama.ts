@@ -205,6 +205,11 @@ void main(void){
     this.miniatureNear=false;this.miniatures.clear();
     if(this.root.metadata)this.root.metadata.hqMiniatures=this.miniatures.snapshot();
   }
+  /** The two threshold walks need any selected floor, including non-pilot maps. */
+  get walkStage(){
+    const {layout,root,miniatureWorldRoot:art,floorPlaque:label}=this;
+    return layout&&art?{layout,root,art,label}:null;
+  }
   /** The prologue lens lives in the same scene as the physical table. */
   get filmStage(){
     const layout=this.layout,root=this.miniatureWorldRoot;

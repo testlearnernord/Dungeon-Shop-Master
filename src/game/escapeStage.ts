@@ -21,6 +21,7 @@ export interface EscapeContext{
   sfx:GameSfx;
   employee:()=>TettelVisual;
   overlay?:HTMLElement;
+  table?:()=>{visuals:import("./cellarTableVisuals.ts").CellarTableVisuals,floor:number};
 }
 export interface EscapeBeat{
   phase:string;
@@ -33,6 +34,7 @@ export interface EscapeBeat{
 export interface EscapeStory{
   walk(dt:number):number;
   finish(t:number,reduced:boolean):EscapeBeat;
+  render?():void;
   interact?(source?:"keyboard"|"pointer"):boolean;
   caption?():string;
   castReady?(expired?:boolean):boolean;

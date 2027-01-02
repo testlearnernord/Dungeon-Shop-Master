@@ -10,12 +10,14 @@ import type {GameStore} from "./gameStore.ts";
 import type {HqHeroPresentationScene} from "./hqHeroPresentation.ts";
 import {CELLAR_FLOOR_Y} from "./cellarRoom.ts";
 import {furnitureDefinition} from "./furnitureRegistry.ts";
+import {TABLE_DIORAMA_WELL} from "./tableDioramaGeometry.ts";
 import {GalviksTableDiorama} from "./galviksTableDiorama.ts";
 import "@babylonjs/loaders/glTF/2.0";
 
 /** The physical furniture and its child mini-world share the same transform.
  * The shop is still the only rendered Scene and the only FPS control owner. */
 export interface CellarTableVisuals {
+  prepareWalk(floor:number,expired:boolean):GalviksTableDiorama["walkStage"];
   readonly filmStage:GalviksTableDiorama["filmStage"];
   updateLiveFloor(selectedFloor:number,cameraPosition:Vector3,filmTime?:number):void;
   setHqOwner(owner:HqHeroPresentationScene|undefined):void;
@@ -34,7 +36,7 @@ export function setupCellarTableVisuals(scene:Scene,store:GameStore):CellarTable
   const backup=MeshBuilder.CreateBox("cellar-table-fallback",{
     width:def.width,height:.18,depth:def.depth,
   },scene);
-  backup.parent=root;backup.position.y=def.height-.12;
+  backup.parent=root;backup.position.y=TABLE_DIORAMA_WELL.baseY-.096;
   backup.checkCollisions=false;
   const material=new StandardMaterial("cellar-table-fallback-wood",scene);
   material.diffuseColor=new Color3(.19,.12,.07);
@@ -77,12 +79,23 @@ export function setupCellarTableVisuals(scene:Scene,store:GameStore):CellarTable
     backup.dispose();
     diorama.setModelReady();
   }).catch(error=>{
+    if(scene.isDisposed)return;
+    diorama.setModelReady();
     console.warn("Galvik's Table GLB unavailable; keeping pickable fallback.",error);
   });
 
   return {
     setHqOwner:owner=>diorama.setHqOwner(owner),
     suspendHq:()=>diorama.suspendHq(),
+    prepareWalk(floor,expired){
+      // A stalled GLB must not strand a tiny player under a full-height
+      // fallback. The collider retains the furniture's full dimensions.
+      if(expired)diorama.setModelReady();
+      root.computeWorldMatrix(true);
+      diorama.root.computeWorldMatrix(true);
+      diorama.update(floor,store.state,root.position,0);
+      return diorama.walkStage;
+    },
     get filmStage(){return diorama.filmStage;},
     updateLiveFloor:(selectedFloor,cameraPosition,filmTime)=>{
       diorama.update(selectedFloor,store.state,cameraPosition,filmTime);

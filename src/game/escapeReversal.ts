@@ -1,12 +1,11 @@
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
 import {TransformNode} from "@babylonjs/core/Meshes/transformNode";
 import {MeshBuilder} from "@babylonjs/core/Meshes/meshBuilder";
-import {brazier,inlay,metal,painted,Stonework} from "./arenaDressing.ts";
+import {inlay,metal,painted,Stonework} from "./arenaDressing.ts";
 import {createRipplingWater} from "./cellarPondVisuals.ts";
-import {tableChamber} from "./escapeTreasury.ts";
-import {createTettelVisual} from "./tettelVisual.ts";
+import {atTable} from "./escapeTable.ts";
 import {shopFinish} from "./shopJoinery.ts";
-import {dialogue} from "./escapeDialogue.ts";
+import {dialogue,thresholdLines} from "./escapeDialogue.ts";
 import {glass} from "./escapeUnderworld.ts";
 import {ease} from "./escapeJourney.ts";
 import {scoreEffects,type EscapeStage,type EscapeContext,type EscapeStory} from "./escapeStage.ts";
@@ -14,36 +13,11 @@ import {scoreEffects,type EscapeStage,type EscapeContext,type EscapeStory} from 
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
 const wrap=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle));
 
-function vault({scene,surface,lamp}:EscapeStage){
-  const {floor,iron,gold,woodEdge}=shopFinish(scene),w=new Stonework(scene,"crypt");
-  const h=1.34;
-  surface(0,-.17,4,13,.34,17,floor);
-  inlay(scene,0,.009,4,4,false);
-  const flames:Array<(time:number)=>void>=[];
-  for(const s of [-1,1]){
-    surface(6.46*s,h/2,4,.4,h,17);
-    surface(0,h/2,4+s*8.46,13,h,.4);
-    for(let i=0;i<5;i++){
-      const z=4*i-4;
-      w.drum(iron,s*6,h/2,z,.79,h,.72,8);
-      for(const y of [.12,h-.12])w.drum(gold,s*6,y,z,.97,.18,.97,8);
-    }
-    flames.push(brazier(scene,w,iron,s*5.45,1.08,s*3+4,false));
-    lamp(s*4.74,2.1,s*3+4,"#ff9748",4.4,9);
-    w.block(woodEdge,s*8,-.4,4,3.8,.92,24);
-    w.block(woodEdge,0,-.4,s*10+4,20,.92,3.8);
-  }
-  w.finish();
-  return (time:number)=>flames.forEach(f=>f(time));
-}
-
-export function createGlass(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
-  const {scene,lens,lamp,surface}=stage,flames=vault(stage);
+export function createGlass(stage:EscapeStage,context:EscapeContext):EscapeStory{
+  const {scene,lens,lamp,surface}=stage,{sfx}=context;
+  const table=atTable(stage,context,4);
   const {gold,iron}=shopFinish(scene);
-  tableChamber(stage);
-  const giant=createTettelVisual(scene,"apprentice");let ready=false;
-  giant.root.scaling.setAll(17);giant.root.position.set(0,-21,23);giant.root.rotation.y=Math.PI;
-  void giant.ready.then(ok=>{ready=true;if(!scene.isDisposed)giant.root.setEnabled(ok);});
+  inlay(scene,0,.037,4,4,false);
   lamp(3,10,9,"#ffce94",3.9,22);
   const walls=[-1,1,0].map((s,i)=>{
     const block=surface(4.41*s,-2,4+(s?0:6.4),s?1.25:7.4,2.48,s?11:1.26);
@@ -111,14 +85,13 @@ export function createGlass(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
   const pos=lens.position.clone(),heading=lens.rotation.clone();
   let time=0;
   function pose(t:number){
-    flames(t);giant.animate("idle",t);
     for(const {block,at} of walls)block.position.y=-1.38+2.59*ease(t,at,at+.77)*(1-ease(t,8,9.43));
     waves.setFloat("time",t);water.position.y=-.07+.99*ease(t,4.1,6.14)-.99*ease(t,7.36,9.28);
     bolt.setEnabled(t>7&&t<7.41);
     storm.intensity=9*ease(t,6.72,7.05)*(1-ease(t,7.05,7.86));
   }
   return {
-    castReady:()=>ready,
+    castReady:table.castReady,render:table.render,
     walk(dt){
       time+=dt;
       const p=lens.position;
@@ -126,23 +99,37 @@ export function createGlass(stage:EscapeStage,{sfx}:EscapeContext):EscapeStory{
       if(time<6.68)bolt.position.set(p.x,0,p.z+2.24);
       storm.position.copyFrom(bolt.position);storm.position.y=1.48;
       pose(time);spell(time);
-      jar.position.set(p.x,10,p.z);heading.copyFrom(lens.rotation);pos.copyFrom(p);
+      const cue=walls.find(w=>time<w.at+.42);
+      const tap=cue?ease(time,cue.at-.32,cue.at)*(1-ease(time,cue.at+.07,cue.at+.42)):0;
+      const summon=ease(time,8.17,9.54);
+      jar.position.set(p.x,34-24*summon,p.z);
+      jar.setEnabled(time>=8.17);
+      const focus=cue?new Vector3(cue.block.position.x,.16,cue.block.position.z):
+        time<8.17?bolt.position:jar.position.add(new Vector3(0,5,0));
+      table.pose(time,focus,cue?tap:time<8.17?.45*ease(time,4,5)*(1-ease(time,7,8)):summon);
+      heading.copyFrom(lens.rotation);pos.copyFrom(p);
       return time>=9.54?0:-1;
     },
-    caption:()=>time<3?"Tettel? Step away from the table.":time<6.6?"Where did you learn to do that?":"Careful with the—",
+    caption:()=>time<2.24?"Tettel? Step away from the table.":time<3.86?thresholdLines["glass.left"]:
+      time<6.64?thresholdLines["glass.ask"]:time<8.48?thresholdLines["glass.did"]:"Careful with the—",
     finish(t,reduced){
       const catchGlass=ease(t,.21,1.41),tilt=ease(t,0,.74),read=ease(t,1.48,2.77),lift=ease(t,4.14,6.93);
       pose(time+t);catchIt(t);
-      const y=3.12*lift,x=pos.x*(1-lift),z=pos.z+(10.7-pos.z)*lift;
+      const y=table.metres(reduced?.11:.277)*lift,x=pos.x*(1-lift);
+      const z=pos.z+(table.metres(.158)-pos.z)*lift*lift;
       jar.position.set(x,10*(1-catchGlass)+.08+y,z);
       if(!stamped&&t>=3.27)stamp();
       note.setEnabled(t>1.71);note.position.set(x+6*(1-ease(t,1.71,2.96)),y+.033,z);
+      const slide=ease(t,1.52,2.12)*(1-ease(t,3.38,4.16));
+      const finger=new Vector3(note.position.x+2.72,note.position.y+.06,z+1.59);
+      const hovering=new Vector3(24,22,z+28);
+      table.pose(time+t,jar.position.add(new Vector3(0,5,0)),1,Vector3.Lerp(hovering,finger,slide));
       lens.position.set(x,1.7+y,z);
-      lens.rotation.set(heading.x*(1-tilt)+tilt*((reduced?-.23:-.69)*(1-read)+1.24*read*(1-lift)+.09*lift),
+      lens.rotation.set(heading.x*(1-tilt)+tilt*((reduced?-.23:-.69)*(1-read)+1.24*read*(1-lift)-(reduced?.52:.54)*lift),
         wrap(heading.y)*(1-tilt),reduced?0:.09*lift*Math.sin(t*3));
       voice.update(t>=3.89?"glass":undefined);
-      return {phase:t<1.45?"glass":t<4.14?"paper":"lift",caption:t>=4.1?"Put. The fucking glass. Down!":"",
+      return {phase:t<1.45?"glass":t<4.14?"paper":"lift",caption:t>=4.1?thresholdLines["glass.down"]:"",
         blackout:ease(t,7.53,8.52),done:t>=8.56};
-    },dispose(){voice.dispose();giant.dispose();},
+    },dispose(){voice.dispose();table.dispose();},
   };
 }
