@@ -95,8 +95,8 @@ export function createMerchantActions(
   if(camera.name==="player-camera")void getShopStockTemplates(scene).then(stock=>{
     if(!disposed&&!scene.isDisposed)templates=stock;
   }).catch(error=>console.error("Galvik stock GLB loading failed",error));
-  const coin=sphere("galvik-held-coin",.072,grips[0],[0,.016,0],coins);
-  coin.scaling.set(1,.17,1);
+  const coin=sphere("galvik-held-coin",.061,grips[0],[.009,0,-.008],coins);
+  coin.scaling.set(1,.17,1);coin.rotation.x=-.14;
   const setItems=(visible:boolean)=>{
     if(!held&&heldId&&templates){
       const item=SHELF_GOODS.find(entry=>entry.id===heldId);
@@ -182,8 +182,10 @@ export function createMerchantActions(
     const gait=merchantGaitPose(distanceWalked,walking);
     const yaw=camera.rotation.y,seat=!!view.seated;
     bodyRoot.rotation.y=yaw;
-    bodyRoot.position.set(camera.position.x-.085*Math.sin(yaw),camera.position.y-1.7+gait.sway,
-      camera.position.z-.085*Math.cos(yaw));
+    const lean=seat||view.fishing||view.contact?0:.075*ease(camera.rotation.x,.82,1.5);
+    const eyeOffset=.085+lean;
+    bodyRoot.position.set(camera.position.x-eyeOffset*Math.sin(yaw),camera.position.y-1.7+gait.sway,
+      camera.position.z-eyeOffset*Math.cos(yaw));
     bodyRoot.computeWorldMatrix(true);
     if(walking&&distanceWalked-lastFootstep>=.53){
       lastFootstep=distanceWalked;sound("step");
@@ -205,9 +207,19 @@ export function createMerchantActions(
       if(tool){
         wrist.set(.237,1.48-.275*Math.sin(pitch),.344-.08*Math.abs(pitch));
         forward.set(-.35,.04,1);palm.set(-1,0,-.4);curl=1.13;
-      }else if(work>0){
-        wrist.y+=.36*work;wrist.z+=.158*work;
-        forward.y+=1.03*work;palm.y+=2.97*work;curl=.16;
+      }else if(work>0&&action!=="mine"){
+        // Present the coin or goods below the reticle even when the
+        // counter or shelf is well below eye level. Keep both feet grounded.
+        const reach=ease(Math.sin(Math.PI*elapsed),0,.88);
+        const angle=Math.max(-.22,Math.min(1.23,camera.rotation.x));
+        const active=action==="checkout"?i===0:i===1;
+        const arc=angle+(active?.365:.68);
+        const target=new Vector3(side*(active?.169:.224),
+          1.7-.41*Math.sin(arc),eyeOffset+.41*Math.cos(arc));
+        Vector3.LerpToRef(wrist,target,reach,wrist);
+        Vector3.LerpToRef(forward,new Vector3(-side*.36,-.43*Math.sin(angle),1),reach,forward);
+        Vector3.LerpToRef(palm,new Vector3(-side*.08,1,-.12),reach,palm);
+        curl=.18;
       }
       if(seat){
         wrist.set(side*.13,1.19,.322);forward.set(-side*.58,-.06,.92);palm.set(0,-1,.1);
