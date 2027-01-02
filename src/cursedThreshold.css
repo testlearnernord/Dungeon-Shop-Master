@@ -21,13 +21,18 @@ body.curse-ending #threshold .ward-letterbox{background:linear-gradient(#090510b
 body.curse-active:not(.curse-ending) #threshold p{
  bottom:max(17vh,108px);font:var(--shop-face);padding:0 6vw
 }
+/* Leave the lower half of the document and both seals unobscured. */
+body.curse-active:not(.curse-ending) #threshold[data-journey="replacement"] p{
+ top:max(11vh,64px);bottom:auto;box-sizing:border-box;
+ text-shadow:0 1px 5px #000,0 1px 2px #000
+}
 #threshold p{position:absolute;bottom:5vh;width:100%;margin:0;font:clamp(19px,2vw,34px)/1.35 var(--ld-face)}
 body.curse-active #threshold:is([data-journey="home"],[data-journey="credits"]) p:not(:empty){
  box-sizing:border-box;font:clamp(18px,1.9vw,31px)/1.44 var(--ld-face);
  text-shadow:0 2px 6px black,0 1px 3px black,0 0 12px #10090b;
  padding:.35em 5vw;background:linear-gradient(90deg,transparent 11%,#2315119e 39% 61%,transparent 89%)
 }
-body.curse-active:not(.curse-ending) #threshold[data-journey="credits"] .ward-letterbox{
+body.curse-active:not(.curse-ending) #threshold[data-journey="credits"] .ward-letterbox:has(.credits-roll){
  overflow:hidden;background:radial-gradient(ellipse at center,#1f100c73,#140b1487);
  mask-image:linear-gradient(transparent 8%,black 31% 68%,transparent 87%)
 }
@@ -35,6 +40,9 @@ body.curse-active:not(.curse-ending) #threshold[data-journey="credits"] p.credit
  top:43%;bottom:auto;white-space:pre-line;background:none;line-height:1.75;
  transform:translateY(calc((3.5em - 100%) * var(--travel)));
  font-size:clamp(17px,3.8vh,44px)
+}
+body.curse-active:not(.curse-ending) #threshold[data-journey="credits"] p:not(.credits-roll){
+ white-space:pre-line;bottom:15vh
 }
 #threshold .credits-roll::first-line{color:var(--ld-gold);letter-spacing:.13em;font-weight:700}
 #threshold:is([data-journey="penny"],[data-journey="ghoul"]) p{z-index:3}
@@ -98,8 +106,8 @@ body.curse-active #threshold:not([data-journey]) .ward-flash::before{
  #escape-picker footer button{width:100%}
 }
 
-/* In the crypt the observer owns a pair of claws, not the shop reticle. */
-body:has(#threshold[data-journey="ghoul"]) #hud{visibility:hidden!important}
+/* Keep the crypt controls and the false victory clear of the shop HUD. */
+body:has(#threshold:is([data-journey="ghoul"],[data-journey="credits"])) #hud{visibility:hidden!important}
 #threshold:not([data-journey]) .combat-player,body.curse-ending .combat-player{display:none}
 #threshold[data-journey="ghoul"] p{box-sizing:border-box}
 .combat-player{position:absolute;inset:0;background:linear-gradient(#050c10bc,transparent 19% 73%,#060609da)}

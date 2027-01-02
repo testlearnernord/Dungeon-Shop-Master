@@ -15,12 +15,12 @@ import {createEscapePicker,routeName,type DoorChoice} from "./escapePicker.ts";
 import "./cursedThreshold.css";
 
 const lines={
-  boot:["Only one set of footprints. All left."],penny:["Freedom. One penny."],
+  boot:["Only one set of footprints. All left."],penny:[thresholdLines["lot.enter"]],
   ghoul:[thresholdLines["ghoul.awake"]],glass:["Tettel? Step away from the table."],credits:[""],home:[""],
   well:["I’ve dropped a fortune down wells. My turn."],
   table:["I know these flagstones. I put them there."],
   retirement:["Nobody’s ringing the bell."],
-  replacement:["“All I need is the name of your successor.”"],
+  replacement:[thresholdLines["deed.enter"]],
   stairs:["A draught. From above."],
   lastCustomer:["How long was I gone?"],
   mimic:["Oh, you glorious, vulgar thing."],
@@ -34,11 +34,11 @@ const lines={
 };
 const verdict={
   boot:[],penny:[],ghoul:[],glass:[],
-  credits:["I’d like a word with the director."],home:[""],
+  credits:[thresholdLines["credits.bread"]],home:[""],
   well:["Wrong bloody game."],
   table:["I’m taking his table privileges away."],
   retirement:["I was retired for a whole afternoon."],
-  replacement:["He’s had quite enough of this place.","Apparently, even the curse has standards."],
+  replacement:["He’s had quite enough of this place.","Should’ve read the small print."],
   stairs:["Well. At least I got some exercise."],
   lastCustomer:[""],
   mimic:[],

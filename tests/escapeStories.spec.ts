@@ -10,9 +10,9 @@ for(const [title,rooms,expected] of [
      "recognition","embrace","teeth","swallowed","spit","strike","impact","title","cart","awake","grin"]],
   ["the Ghoul can clear the first two parties on real motor contact",
    ["ghoul"],["pair","trio","slain"]],
-  ["the six new escapes, both toll endings and the quiet portrait",
+  ["the six new escapes, both auction endings and the quiet portrait",
    ["home","boot","penny","penny","ghoul","glass","credits"],
-   ["hand","door","portrait","family","drapes","refund","pursuit","slain","glass","paper","lift","curtain"]],
+   ["hand","door","portrait","family","drapes","bid","shift","slain","glass","paper","lift","curtain","encore"]],
 ] as const)test(title+" play to completion",async({page},info)=>{
   test.setTimeout(300000);
   const errors:string[]=[];

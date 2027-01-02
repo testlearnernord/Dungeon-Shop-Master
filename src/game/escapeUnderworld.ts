@@ -16,17 +16,40 @@ import {createGalvikBody} from "./galvikBody.ts";
 import {createTettelVisual} from "./tettelVisual.ts";
 
 export function gildedSign(scene:Scene,x:number,y:number,z:number,width:number,line:string,sub:string){
-  const map=new DynamicTexture(line,{width:1024,height:256},scene,true);
+  const sign=noticeBoard(scene,x,y,z,width,line);
+  sign.write(line,sub);
+  return sign.panel;
+}
+
+/** Update price or verdict only on a change of wording, in world space. */
+export function noticeBoard(scene:Scene,x:number,y:number,z:number,width:number,name:string){
+  const map=new DynamicTexture(name,{width:1024,height:256},scene,true);
   const c=map.getContext() as CanvasRenderingContext2D;
-  c.fillStyle="#1d151b";c.fillRect(0,0,1024,256);
-  c.strokeStyle="#b38852";c.lineWidth=7;c.strokeRect(7,7,1010,242);
-  c.lineWidth=2;c.strokeRect(22,22,980,212);
-  c.fillStyle="#f5d399";c.textAlign="center";c.font="bold 80px Georgia, serif";
-  c.fillText(line,512,117,943);c.font="italic 55px Georgia, serif";c.fillText(sub,512,200,931);map.update();
+  let last="";
+  function write(line:string,sub:string){
+    const key=line+"\n"+sub;
+    if(last===key)return;
+    last=key;
+    c.fillStyle="#1d151b";c.fillRect(0,0,1024,256);
+    c.strokeStyle="#b38852";c.lineWidth=7;c.strokeRect(7,7,1010,242);
+    c.lineWidth=2;c.strokeRect(22,22,980,212);
+    c.fillStyle="#f5d399";c.textAlign="center";c.font="bold 80px Georgia, serif";
+    c.fillText(line,512,117,943);c.font="italic 55px Georgia, serif";c.fillText(sub,512,200,931);map.update();
+  }
   const mat=metal(scene,"gilt-letters","#fff4da");mat.disableLighting=true;mat.emissiveTexture=map;
-  const panel=MeshBuilder.CreatePlane(line,{width,height:width/4},scene);
+  const panel=MeshBuilder.CreatePlane(name,{width,height:width/4},scene);
   panel.position.set(x,y,z);panel.material=mat;
-  return panel;
+  return {panel,write};
+}
+
+/** Shared impression on the deed and the miniature returns slip. */
+export function inkStamp(c:CanvasRenderingContext2D,x:number,y:number,width:number,label:string){
+  c.save();c.translate(x,y);c.rotate(-.08);c.scale(width/498,width/498);
+  c.strokeStyle=c.fillStyle="#922b1e";
+  c.lineWidth=7;c.strokeRect(-249,-50,498,100);
+  c.lineWidth=2;c.strokeRect(-239,-40,478,80);
+  c.font="bold 46px Georgia, serif";c.textAlign="center";c.fillText(label,0,16,450);
+  c.restore();
 }
 export function glass(scene:Scene,colour:string){
   const mat=metal(scene,"lit-glass",colour);

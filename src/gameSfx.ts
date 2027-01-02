@@ -722,6 +722,26 @@ export class GameSfx {
           this.tone(output,start,.092,(147+i*18)*pitch,105+i*17,.044,"triangle");
         }
         break;
+      case "seal-stamp":
+        this.noise(output,now,.095,2100,.47,"bandpass");
+        this.noise(output,now+.017,.26,410,.34);
+        this.tone(output,now,.19,166,68,.44,"triangle");
+        this.tone(output,now+.041,.21,419,347,.084,"sine");
+        break;
+      case "auction-bell":
+        this.noise(output,now,.046,2100,.21);
+        this.tone(output,now,.97,1532,1526,.104,"sine");
+        this.tone(output,now,.52,2707,2703,.048,"sine");
+        this.tone(output,now,.4,3992,3983,.033,"sine");
+        break;
+      case "ovation":
+        // Short bursts let the room cut the applause as a prop falls.
+        this.noise(output,now,.58,890,.12,"bandpass");
+        for(let i=0;i<32;i++){
+          const at=now+.46*((i*.617+.15*variant+1)%1);
+          this.noise(output,at,.035+i%3*.02,1460+471*(i%6),.128/(1+i%4),"bandpass",.81+i*.019);
+        }
+        break;
       case "copper-roll":
         for(let i=0;i<8;i++){
           const start=now+.135*i-.008*i*i,amp=.051-.004*i;

@@ -1,6 +1,6 @@
 import type {GameSfx} from "../gameSfx.ts";
 
-type Take="boot"|"penny"|"ghoul"|"glass"|"lane"|"bread"|"slow"|"hand"|"tomorrow";
+type Take="boot"|"ghoul"|"glass"|"lane"|"bread"|"slow"|"hand"|"tomorrow";
 
 /** Each exchange is one mixed recording. A new playthrough owns its own
  * players. A missing file never gates the walk, subtitles or the return. */
@@ -41,6 +41,31 @@ export function dialogue(sfx:GameSfx,names:Take[],outside=false){
 
 /** Text-first cues. Keys stay stable when a take is added or a line is cut. */
 export const thresholdLines={
+  "deed.enter":"“One signature, Mr Galvik. Then you’re free to go.”",
+  "deed.read":"You’ve put Tettel’s name on it.",
+  "deed.refuse":"No. He’s done his time.",
+  "deed.offer":"“You could walk out of here today.”",
+  "deed.answer":"And leave him here tomorrow? Give it back.",
+  "deed.decline":"“Very well. I’ll see you tomorrow.”",
+  "deed.name":"That’s my name.",
+  "deed.soul":"“You can only sign away a soul you own.”",
+  "deed.ask":"Then what did I just sign?",
+  "deed.renew":"“A renewal.”",
+  "lot.enter":"A copper penny. Must be my lucky day.",
+  "lot.sale":"“Lot sixteen. One shopkeeper. Excellent with figures. Practically immortal.”",
+  "lot.who":"Where’s the poor bastard?",
+  "lot.me":"Oh.",
+  "lot.price":"“A hundred gold? Fifty? Ten? One?”",
+  "lot.last":"“Surely somebody’s got a penny?”",
+  "lot.bid":"I’ll buy myself. Then I’m free.",
+  "lot.sold":"“Sold! Congratulations, sir. You’re now self-employed.”",
+  "lot.back":"“Sold! To the gentleman in the back.”",
+  "lot.owner":"You bought me?",
+  "lot.shift":"“Morning shift starts at six.”",
+  "credits.free":"I’m free?",
+  "credits.director":"Tettel.",
+  "credits.after":"“Shh, boss. There’s a bit after the credits.”",
+  "credits.bread":"“One waybread, please.”",
   "glass.left":"Tettel: Left, boss.",
   "glass.ask":"You could’ve just asked!",
   "glass.did":"Tettel: I did.",

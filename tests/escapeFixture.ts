@@ -181,18 +181,18 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         return result;
       };
       const cast=kind==="ghoul"?["hunters",1] as const:kind==="replacement"?["notary",1] as const:
-        kind==="retirement"?["visitor",6] as const:kind==="market"?["neighbour",2] as const:null;
+        kind==="penny"?["auction",6] as const:kind==="retirement"?["visitor",6] as const:kind==="market"?["neighbour",2] as const:null;
       const hq=!!cast&&import.meta.env.VITE_HQ_SHOP_PREVIEW==="1";
       // The fixture seeks through fishing much faster than a player. Let the
       // background queue load before seeking to the knock.
       const assembled=()=>!hq||!cast||Array.from({length:cast[1]},(_,i)=>
         scene.getTransformNodeByName(cast[0]+"-"+i+"-hq:anchor")?.isEnabled()).every(Boolean);
       // Development can be preparing all six unbaked portraits on one worker.
-      const deadline=performance.now()+(kind==="retirement"||kind==="ghoul"?90000:40000);
+      const deadline=performance.now()+(kind==="retirement"||kind==="ghoul"||kind==="penny"?90000:40000);
       while((!assembled()||story.castReady?.()===false)&&performance.now()<deadline)
         await new Promise(r=>setTimeout(r,40));
       if(!assembled()||story.castReady?.()===false)throw Error(kind+" never assembled the cast");
-      const viewer=kind==="home"||kind==="well"||kind==="retirement"?
+      const viewer=kind==="home"||kind==="well"||kind==="retirement"||kind==="penny"?
         createMerchantActions(scene,lens,()=>false,()=>0,()=>!!story.merchantView,()=>story.merchantView??{}):null;
       await viewer?.ready;
       story.walk(0);
@@ -282,8 +282,19 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         if(!sounds.includes("fishing-catch"))throw Error("no catch");
       }
       if(kind==="replacement"){
-        p.z=3.21;eye.x=.18;eye.y=phases.includes("refuse")?.19:-.19;
-        step(.1);await draw("contract");story.interact!();end=step(.1);
+        await enclosed();
+        const sign=phases.includes("refuse");
+        p.z=3.21;eye.x=-.3;eye.y=sign?.25:-.25;
+        step(.1);if(story.interact!())throw Error("signed above the paper");
+        eye.x=.38;eye.y=0;step(.1);if(story.interact!())throw Error("signed in the gutter");
+        eye.y=sign?.25:-.25;step(.1);
+        p.z=1;step(.1);if(story.interact!())throw Error("remote choice");
+        p.z=3.08;step(.1);
+        await draw(sign?"sign":"contract");
+        if(!story.caption!().includes(sign?"Sign":"Refuse")||!story.interact!()||story.interact!())
+          throw Error("not a single deliberate choice");
+        end=step(.1);
+        if(end!==Number(sign))throw Error("wrong decision");
       }
       if(kind==="stairs"){
         // Closed sky alone cannot catch a tree growing through a tread.
@@ -354,14 +365,37 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         p.z=11.6;step(.1);await draw("hearth");story.interact!();end=step(.1);
       }
       if(kind==="penny"){
-        p.z=8;step(.15);
-        if(p.z>5||!story.interact!())throw Error("toll");
+        if(story.interact!())throw Error("rang from the door");
+        p.z=8;eye.y=Math.PI;step(.15);
+        if(p.z>3.55||story.interact!())throw Error("rang behind the player");
+        eye.y=0;eye.x=.34;step(.1);await draw("bell");
+        if(!story.interact!()||story.interact!())throw Error("double ring");
+        eye.x=0;step(5.9);await draw("point");
+        if(hq){
+          const nodes=scene.getTransformNodeByName("auction-1-hq:anchor")!.getChildTransformNodes();
+          const pointing=["Left","Right"].some(side=>{
+            const at=(part:string)=>nodes.find(n=>n.name.endsWith("mixamorig:"+side+part))!.computeWorldMatrix(true).getTranslation();
+            const finger=at("HandIndex1"),direction=at("HandIndex4").subtract(finger).normalize();
+            return Math.abs(finger.y-p.y)<.22&&Vector3.Dot(direction,p.subtract(finger).normalize())>.96;
+          });
+          if(!pointing)throw Error("the witness never pointed at the lot");
+        }
         step(2);
-        if(sounds.filter(c=>c==="copper-roll").length!==1)throw Error("missing or repeated return");
-        p.z=6.01;step(.1);
-        if(phases.includes("refund"))p.z=13;
-        else if(!story.interact!())throw Error("change");
-        end=step(.1);
+        if(story.interact!())throw Error("spent a hundred gold");
+        await draw("gold");step(7.2);
+        if(!story.caption!().includes("Bid")||sounds.filter(s=>s==="auction-bell").length!==6)
+          throw Error("lost the final bid");
+        await draw("penny");
+        const pass=phases.includes("bid");
+        if(pass){
+          p.z=-3;eye.y=Math.PI;step(.1);
+          if(story.interact!())throw Error("bid from the corridor");
+          end=step(6);
+        }else{
+          if(!story.interact!()||story.interact!())throw Error("multiple bids");
+          end=step(.1);
+        }
+        if(end!==Number(!pass))throw Error("wrong buyer");
       }
       if(kind==="ghoul"&&holdAttack){
         story.controls!.set("Mouse0",true);
@@ -411,8 +445,18 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
         if(!sounds.includes("relic-lightning"))throw Error("no power");
       }
       if(kind==="credits"){
-        p.z=4;step(4);if(story.score!=="credits")throw Error("no fanfare");
-        p.x=1.6;p.z=27;eye.y=-2.7;end=step(14);
+        p.z=5;step(.2);
+        if(p.z>2||story.score)throw Error("walked through the gate");
+        step(1.5);p.z=4;step(1);
+        if(story.score!=="credits"||!story.caption!().includes("broken"))throw Error("no fanfare");
+        await draw("kingdom");
+        p.z=27;step(2);
+        if(p.z>4.3||!story.caption!().includes("free"))throw Error("escaped the balcony");
+        step(2);
+        if(!story.roll?.text.includes("Emotional Damage"))throw Error("lost the credits");
+        await draw("balcony");await enclosed();
+        p.x=1.6;p.z=-5;eye.y=-2.7;end=step(12);
+        if(p.z< -2||!sounds.includes("ovation"))throw Error("missed the cheers");
       }
       if(kind==="home"){
         const companion=scene.getTransformNodeByName("walking-companion")!;
@@ -436,6 +480,20 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
       let done=false;
       for(let i=0;!done&&i<=(kind==="well"||kind==="trapdoor"?445:360);i++){
         const beat=story.finish(i/20,false);done=beat.done;
+        if(kind==="replacement"){
+          if(i===41)await draw("ink"+end);
+          if(i===164&&end===1)await draw("press");
+          if(i===182){
+            if(!beat.caption.includes(end?"renewal":"tomorrow")||sounds.filter(s=>s==="seal-stamp").length!==1)
+              throw Error("deed and dialogue disagree");
+            await draw(end?"renewed":"declined");
+          }
+        }
+        if(kind==="penny"&&i===140){
+          if(!beat.caption.includes(end?"self-employed":"Morning shift")||sounds.filter(s=>s==="seal-stamp").length!==1)
+            throw Error("wrong verdict or gavel");
+          await draw(end?"sold":"owner");
+        }
         if(kind==="retirement"){
           if(p.z>1.47&&p.z<3.36&&Math.abs(p.x)<.91&&p.y>1.66)throw Error("stood through the back");
           if(i===136)await draw("bread");
@@ -509,6 +567,27 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
           await draw("curtains");
         }
         if(kind==="credits"&&i===65){
+          if(scene.getTransformNodeByName("painted-fan")!.rotation.x>-.8)throw Error("the prop never fell");
+          await draw("fan");
+        }
+        if(kind==="credits"&&i>=94&&i<=140){
+          const director=scene.getTransformNodeByName("employee-director")!;
+          const wrist=director.getChildTransformNodes().find(n=>n.name==="mixamorig:LeftHand")!;
+          const wheel=scene.getTransformNodeByName("crank")!;
+          const handle=Vector3.TransformCoordinates(new Vector3(0,.54,.23),wheel.computeWorldMatrix(true));
+          const knuckle=director.getChildTransformNodes().find(n=>n.name==="mixamorig:LeftHandMiddle1")!;
+          const palm=Vector3.Lerp(wrist.computeWorldMatrix(true).getTranslation(),knuckle.computeWorldMatrix(true).getTranslation(),.74);
+          const gap=Vector3.Distance(palm,handle);
+          if(!(gap<.035))throw Error("director missed the winch by "+gap+" m at "+i);
+        }
+        if(kind==="credits"&&i===117){
+          const city=scene.getTransformNodeByName("painted-city")!;
+          if(city.position.y<=0||city.position.y>=8.94)throw Error("instant backdrop");
+          await draw("winch");
+        }
+        if(kind==="credits"&&i===186){
+          if(!beat.caption.includes("after the credits")||scene.getTransformNodeByName("painted-city")!.position.y<8||
+            scene.getTransformNodeByName("employee-director")?.metadata.tripoStatus!=="ready")throw Error("no director");
           await draw("stage");
           await enclosed();
           const spot=scene.lights.find(l=>l.parent?.name==="backstage");
