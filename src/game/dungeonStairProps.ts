@@ -4,7 +4,7 @@ import {StandardMaterial} from "@babylonjs/core/Materials/standardMaterial";
 import {Color3} from "@babylonjs/core/Maths/math.color";
 import {Scene} from "@babylonjs/core/scene";
 import {Vector3} from "@babylonjs/core/Maths/math.vector";
-import {EXIT_STEPS,exitStairSurface,type DungeonStairway} from "./dungeonStairways.ts";
+import {EXIT_STEPS,exitTreadTop,type DungeonStairway} from "./dungeonStairways.ts";
 import {getDungeonSurfaces} from "./dungeonSurfaces.ts";
 
 const material=(scene:Scene,name:string,hex:string,glow=0)=>{
@@ -41,10 +41,10 @@ export function createDungeonStairwayProp(
     const slate=getDungeonSurfaces(scene).stone;
     for(let i=0;i<count;i++){
       const front=first+i*run,depth=i===count-1?end-front:run;
-      const h=exitStairSurface(front)-base;
+      const h=exitTreadTop(front)-base;
       make("step-"+i,1.77,h,depth,0,base+h/2,front+depth/2,slate);
     }
-    const crown=exitStairSurface(end)+2.16;
+    const crown=exitTreadTop(end)+2.16;
     for(const side of [-1,1]){
       const x=.94*side;
       make(side<0?"post-left":"post-right",.23,crown,.34,x,crown/2,.83,slate);

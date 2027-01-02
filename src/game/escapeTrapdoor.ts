@@ -12,7 +12,7 @@ import {dungeonTileSources,WALL_HEIGHT} from "./dungeonMasonry.ts";
 import {DUNGEON_WORLD_TILE_SIZE} from "./dungeonObservationOrientation.ts";
 import {dungeonPassageArtPlan} from "./dungeonRoomArtPlan.ts";
 import {createDungeonStairwayProp} from "./dungeonStairProps.ts";
-import {dungeonFloorStairways,exitStairSurface} from "./dungeonStairways.ts";
+import {dungeonFloorStairways,exitStairSurface,exitTreadTop} from "./dungeonStairways.ts";
 import {shaftDescent} from "./escapeFlecks.ts";
 import {DROP,hatchFall,IMPACT,ARRIVAL,GRIP,SHOP_BLINK,ease,rescueBeat} from "./escapeJourney.ts";
 import {aisle,scoreEffects,type EscapeContext,type EscapeStage,type EscapeStory} from "./escapeStage.ts";
@@ -24,7 +24,7 @@ import {createThresholdDoor,portalVeil} from "./thresholdDoor.ts";
 
 /** The same ankle grip as a normal recovery, seen from the other end.
  * The player sees his heels, the floor and the worker pulling him. */
-function draggedView(scene:Scene,ground:(z:number)=>number){
+function draggedView(scene:Scene,ground:(z:number)=>number,footing=ground){
   const actor=createGalvikBody(scene,"galvik-dragged"),rig=actor.root;
   rig.setEnabled(false);
   return {
@@ -32,8 +32,10 @@ function draggedView(scene:Scene,ground:(z:number)=>number){
     hide(){rig.setEnabled(false);},
     pose(worker:TettelVisual,lens:FreeCamera,distance:number,t:number,reduced:boolean){
       worker.animate("move",t,distance,null,Infinity,0,0,null,true);
+      worker.standOn(footing);
       const yaw=worker.root.rotation.y;
-      const pose=dragPose(worker.dragGrip(),yaw,ground);
+      // Allow the bulk of Galvik's coat under his shoulder blades.
+      const pose=dragPose(worker.dragGrip(),yaw,z=>ground(z)+.045);
       rig.setEnabled(true);
       rig.position.copyFrom(pose.boots);rig.rotationQuaternion=pose.rotation;
       actor.pose({resting:true,dragged:true});
@@ -170,6 +172,7 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
   surface(0,ceiling+.14,centre+8.1,3,.28,13);
   createDungeonStairwayProp(scene,way,world(way));
   const ground=(at:number)=>exitStairSurface(at-z);
+  const footing=(at:number)=>exitTreadTop(at-z);
   const veil=portalVeil(scene,0,z+.91,2.96,1.82);
   const blue=lamp(0,2.4,z-.67,"#6aedff",1,7);
   for(const side of [-1,1]){
@@ -179,11 +182,11 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
   const porter=createTettelVisual(scene,"curse-rescue");
   let loaded=false;
   void porter.ready.then(()=>{loaded=true;});
-  const boots=draggedView(scene,ground);
+  const boots=draggedView(scene,ground,footing);
   function placePorter(offset:number){
     const at=z+offset;
     porter.root.setEnabled(true);
-    porter.root.position.set(-.23,ground(at+.12),at);
+    porter.root.position.set(-.23,ground(at),at);
   }
   const blink=shopGlimpse(context);
   const sounds=scoreEffects(context.sfx,[[0,"portal-lock"],[.11,"rock-crumble"],
@@ -218,6 +221,7 @@ export function createTrapdoor(stage:EscapeStage,context:EscapeContext):EscapeSt
           placePorter(.59-3.88*arrival);
           porter.root.rotation.y=Math.PI*(1-ease(t,GRIP-1.02,GRIP-.25));
           porter.animate("move",t,arrival*3.88,null,Infinity,0,0,null,false);
+          porter.standOn(footing);
           if(t>ARRIVAL+.32)caption="Oh, thank the gods. Tettel.";
         }else if(t>IMPACT+3.22)caption="Floor One. I know that stain.";
       }else if(!beat.shop){

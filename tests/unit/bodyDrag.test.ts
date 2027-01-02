@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Vector3} from "@babylonjs/core/Maths/math.vector.js";
-import {exitStairSurface,EXIT_STEPS} from "../../src/game/dungeonStairways.ts";
+import {exitStairSurface,exitTreadTop,EXIT_STEPS} from "../../src/game/dungeonStairways.ts";
 import {dragPose,DRAG_LENGTH} from "../../src/game/bodyDrag.ts";
 
 test("Tettel keeps the shoulders on the floor and the boots at his wrist on both ramp headings",()=>{
@@ -22,6 +22,8 @@ test("each exit nosing supports the porter and the shoulders climb without break
   for(let i=0;i<count;i++){
     const front=first+run*i;
     assert.ok(Math.abs(exitStairSurface(front)-base-(i+1)*rise)<1e-6);
+    assert.ok(Math.abs(exitTreadTop(front)-exitStairSurface(front))<1e-6);
+    assert.ok(Math.abs(exitTreadTop(front-.001)-base-i*rise)<1e-6);
   }
   let previous=base+.19;
   for(let z=first-1;z<end;z+=.01){

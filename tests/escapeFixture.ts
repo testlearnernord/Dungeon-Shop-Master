@@ -16,6 +16,34 @@ import {setupWallPortraitVisuals} from "../src/game/wallPortraitVisuals.ts";
 import {buildWorld} from "../src/game/world.ts";
 import {createTettelVisual} from "../src/game/tettelVisual.ts";
 
+// Measure the rendered skin against actual mesh bounds, independently of
+// the runtime support sampler. The back foot can be two treads uphill.
+function checkRescueContact(scene:Scene,dragging:boolean){
+  const porter=scene.getTransformNodeByName("employee-curse-rescue")!;
+  const stairs=scene.meshes.filter(m=>m.metadata?.kind==="exit"&&m.name.includes("-step-"));
+  if(!stairs.length)throw Error("missing the live exit steps");
+  const boxes=stairs.map(step=>{
+    step.computeWorldMatrix(true);return step.getBoundingInfo().boundingBox;
+  });
+  const skins=[porter.getChildMeshes().find(m=>m.skeleton)!];
+  if(dragging)skins.push(scene.getMeshByName("galvik-dragged-skin")!);
+  for(const mesh of skins){
+    const world=mesh.computeWorldMatrix(true),p=Vector3.Zero();
+    mesh.skeleton!.prepare(true);
+    const xyz=mesh.getPositionData(true,true)!;
+    let clearance=Infinity;
+    for(let i=0;i<xyz.length;i+=3){
+      Vector3.TransformCoordinatesFromFloatsToRef(xyz[i],xyz[i+1],xyz[i+2],world,p);
+      let floor=.05;
+      for(const {minimumWorld:a,maximumWorld:b} of boxes)
+        if(p.x>=a.x&&p.x<=b.x&&p.z>=a.z&&p.z<=b.z)floor=Math.max(floor,b.y);
+      clearance=Math.min(clearance,p.y-floor);
+    }
+    if(clearance<-.003||mesh===skins[0]&&clearance>.012)
+      throw Error(mesh.name+" missed the stairs by "+clearance+" m");
+  }
+}
+
 export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>Promise<void>,holdAttack=false){
   const canvas=document.createElement("canvas");
   canvas.width=800;canvas.height=486;document.body.append(canvas);
@@ -353,7 +381,10 @@ export async function playRooms(kinds:Journey[],snap:(name:string,src:string)=>P
           if((story.score==="chase")!==pursuing||story.gain!==(beat.phase==="impact"?0:1))
             throw Error("the score continued across the blow");
         }
-        if(kind==="trapdoor"&&[62,210,312,326,333].includes(i))await draw("rescue"+i);
+        if(kind==="trapdoor"&&[62,205,210,287,312,316,326,333].includes(i)){
+          await draw("rescue"+i);
+          if(i!==62)checkRescueContact(scene,beat.phase==="drag");
+        }
         if(kind==="well"&&i===144){
           await draw("wrists");
           const actor=scene.getTransformNodeByName("galvik-grounded-body");

@@ -9,6 +9,13 @@ export function exitStairSurface(z:number){
   return base+rise*Math.max(0,Math.min(count,1+(z-first)/run));
 }
 
+/** A sole rests on a flat tread until it reaches the next edge. The much
+ * longer dragged body still spans the continuous line between nosings. */
+export function exitTreadTop(z:number){
+  const {first,run,rise,count,base}=EXIT_STEPS;
+  return base+rise*Math.max(0,Math.min(count,1+Math.floor((z-first)/run+1e-6)));
+}
+
 export type StairwayKind="exit"|"ascend"|"descend"|"sealed";
 export interface DungeonStairway extends DungeonPoint{
   readonly id:string;
